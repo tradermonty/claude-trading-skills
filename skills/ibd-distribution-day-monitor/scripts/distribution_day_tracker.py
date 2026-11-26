@@ -25,6 +25,7 @@ from models import DDRecord, DistributionDayRule
 
 EPSILON = 1e-12
 D25_PRIOR_SESSIONS = 50
+STALLING_TOLERANCE = 1e-9  # boundary tolerance on the max-gain comparison
 
 
 def detect_distribution_days(
@@ -59,7 +60,16 @@ def detect_distribution_days(
 
         pct_change = today["close"] / yesterday["close"] - 1
         volume_up = today["volume"] > reference["volume"]
+        kind = None
         if pct_change <= rule.min_decline_pct + EPSILON and volume_up:
+            kind = "distribution"
+        elif (
+            rule.stalling_dd
+            and today["volume"] > yesterday["volume"]
+            and _is_stalling(today, pct_change, rule)
+        ):
+            kind = "stalling"
+        if kind is not None:
             volume_change_pct = today["volume"] / reference["volume"] - 1
             records.append(
                 DDRecord(
@@ -79,9 +89,26 @@ def detect_distribution_days(
                         if reference_basis == "previous_full_session"
                         else None
                     ),
+                    kind=kind,
                 )
             )
     return records, skipped
+
+
+def _is_stalling(today: dict, pct_change: float, rule: DistributionDayRule) -> bool:
+    """A day that is not a normal DD: no decline beyond the DD threshold, a gain of at most
+    stalling_max_gain_pct, and (optionally) a close in the lower half of a valid range.
+    The caller has already checked that volume is strictly above the previous session."""
+    if pct_change <= rule.min_decline_pct + EPSILON:
+        return False
+    if pct_change > rule.stalling_max_gain_pct / 100 + STALLING_TOLERANCE:
+        return False
+    if not rule.stalling_require_lower_half:
+        return True
+    high, low, close = today.get("high"), today.get("low"), today["close"]
+    if high is None or low is None or high <= 0 or low <= 0 or high <= low:
+        return False
+    return (close - low) / (high - low) < 0.5
 
 
 def enrich_records(

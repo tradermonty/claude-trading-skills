@@ -109,6 +109,11 @@ RESUME_52W_SESSIONS = 252
 ENV_RESUME_NEW_HIGH = "FTD_RESUME_NEW_HIGH"
 ENV_CORRECTION_DD_COUNT = "FTD_CORRECTION_DD_COUNT"  # integer 6..10
 ENV_CORRECTION_MIN_DRAWDOWN = "FTD_CORRECTION_MIN_DRAWDOWN_PCT"  # float 0..9.99, 0 = none
+ENV_STALLING_DD = "FTD_STALLING_DD"  # on/off, default off
+ENV_STALLING_MAX_GAIN = "FTD_STALLING_MAX_GAIN_PCT"  # float 0..1.0, default 0.4
+ENV_STALLING_LOWER_HALF = "FTD_STALLING_REQUIRE_LOWER_HALF"  # on/off, default on
+STALLING_MAX_GAIN_RANGE = (0.0, 1.0)
+DEFAULT_STALLING_MAX_GAIN_PCT = 0.4
 DD_COUNT_RANGE = (DD_CORRECTION_COUNT, 10)
 MIN_DRAWDOWN_RANGE = (0.0, 9.99)
 
@@ -124,6 +129,9 @@ def resolve_parameters(environ=None) -> dict:
         "resume_new_high": DEFAULT_RESUME_MODE,
         "correction_dd_count": DD_CORRECTION_COUNT,
         "correction_min_drawdown_pct": 0.0,
+        "stalling_dd": False,
+        "stalling_max_gain_pct": DEFAULT_STALLING_MAX_GAIN_PCT,
+        "stalling_require_lower_half": True,
     }
     raw = environ.get(ENV_RESUME_NEW_HIGH)
     if raw is not None and raw != "":
@@ -159,6 +167,32 @@ def resolve_parameters(environ=None) -> dict:
             _warn(
                 f"invalid {ENV_CORRECTION_MIN_DRAWDOWN}={raw!r} (use a number "
                 f"{MIN_DRAWDOWN_RANGE[0]}..{MIN_DRAWDOWN_RANGE[1]}); using 0"
+            )
+    for env, key, default in (
+        (ENV_STALLING_DD, "stalling_dd", False),
+        (ENV_STALLING_LOWER_HALF, "stalling_require_lower_half", True),
+    ):
+        raw = environ.get(env)
+        if raw is None or raw == "":
+            continue
+        value = raw.strip().lower()
+        if value in ("on", "off"):
+            params[key] = value == "on"
+        else:
+            _warn(f"invalid {env}={raw!r} (use on or off); using {'on' if default else 'off'}")
+    raw = environ.get(ENV_STALLING_MAX_GAIN)
+    if raw is not None and raw != "":
+        try:
+            gain = float(raw)
+        except ValueError:
+            gain = None
+        if gain is not None and STALLING_MAX_GAIN_RANGE[0] <= gain <= STALLING_MAX_GAIN_RANGE[1]:
+            params["stalling_max_gain_pct"] = gain
+        else:
+            _warn(
+                f"invalid {ENV_STALLING_MAX_GAIN}={raw!r} (use a number "
+                f"{STALLING_MAX_GAIN_RANGE[0]}..{STALLING_MAX_GAIN_RANGE[1]}); "
+                f"using {DEFAULT_STALLING_MAX_GAIN_PCT}"
             )
     return params
 
@@ -618,16 +652,22 @@ class _Replay:
         dd_reference_volume = (
             read_price(self.h[dd_reference_idx], "volume") if dd_reference_idx is not None else None
         )
+        kind = None
         if (
             close <= prev["close"] * (1 - DD_MIN_DECLINE_PCT / 100)
             and dd_reference_volume is not None
             and bar["volume"] > dd_reference_volume
         ):
+            kind = "distribution"
+        elif self._distribution_kind(bar, prev) == "stalling":
+            kind = "stalling"
+        if kind is not None:
             distribution_day = {
                 "idx": t,
                 "date": self._date(t),
                 "close": close,
                 "change_pct": round((close / prev["close"] - 1) * 100, 2),
+                "kind": kind,
                 "active": True,
             }
             if dd_reference_basis == "previous_full_session" and dd_reference_idx is not None:
@@ -652,6 +692,27 @@ class _Replay:
             self._end_uptrend(t, "deep_drawdown")
         else:
             self._update_status(t)
+
+    def _distribution_kind(self, bar, prev):
+        """ "distribution" for a normal DD, "stalling" for an optional stalling day, else None."""
+        close = bar["close"]
+        volume_up = bar["volume"] > prev["volume"]
+        if close <= prev["close"] * (1 - DD_MIN_DECLINE_PCT / 100) and volume_up:
+            return "distribution"
+        if not self.params["stalling_dd"] or not volume_up:
+            return None
+        change_pct = (close / prev["close"] - 1) * 100
+        if change_pct <= -DD_MIN_DECLINE_PCT:  # a normal-DD-sized decline (volume was checked)
+            return None
+        if not _at_least(self.params["stalling_max_gain_pct"], change_pct):
+            return None
+        if self.params["stalling_require_lower_half"]:
+            high, low = read_price(bar, "high"), read_price(bar, "low")
+            if high is None or low is None or high - low <= 0:
+                return None
+            if not (close - low) / (high - low) < 0.5:
+                return None
+        return "stalling"
 
     def _update_status(self, t):
         """confirmed <-> under_pressure.
@@ -836,6 +897,7 @@ class _Replay:
                     "date": d["date"],
                     "close": d["close"],
                     "change_pct": d["change_pct"],
+                    "kind": d.get("kind", "distribution"),
                     **(
                         {"volume_reference": d["volume_reference"]}
                         if "volume_reference" in d

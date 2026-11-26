@@ -29,6 +29,9 @@ def test_defaults_reproduce_the_current_behavior():
         "resume_new_high": "pre_correction_high",
         "correction_dd_count": 6,
         "correction_min_drawdown_pct": 0.0,
+        "stalling_dd": False,
+        "stalling_max_gain_pct": 0.4,
+        "stalling_require_lower_half": True,
     }
     _, bars = history(6)
     result = run(bars)
