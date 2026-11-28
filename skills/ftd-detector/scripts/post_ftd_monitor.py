@@ -17,6 +17,7 @@ with ``data_gap: True`` and a ``reason``. The quality score then stays an int:
 from _market_calendar import previous_full_session_index
 from _price_bars import find_bar_gaps, read_price
 from ftd_lifecycle import assess_lifecycle, select_ftd_source
+from history_dates import validate_history
 
 UNAVAILABLE_SIGNAL = "Unavailable: data gap"
 
@@ -516,6 +517,20 @@ def assess_post_ftd_health(
         ``data_quality`` per index. A power-trend-only gap leaves ``data_gap``
         False and shows up as ``power_trend: None`` with a reason.
     """
+    histories = []
+    for key, history in (("sp500", sp500_history), ("nasdaq", nasdaq_history)):
+        clean, audit, error = validate_history(history or [])
+        index = market_state.setdefault(key, {})
+        quality = index.setdefault("data_quality", {})
+        if audit["duplicate_rows_dropped"]:
+            quality.update(audit)
+        if error:
+            index.update(data_gap=True, error=error, state="NO_SIGNAL", market_status=None)
+            market_state.update(
+                data_gap=True, combined_state="NO_SIGNAL", dual_confirmation=False, ftd_index=None
+            )
+        histories.append(clean)
+    sp500_history, nasdaq_history = histories
     # Recompute primary-event health; never reuse a past evaluation's fields.
     market_state.pop("post_ftd_distribution", None)
     market_state.pop("ftd_invalidation", None)

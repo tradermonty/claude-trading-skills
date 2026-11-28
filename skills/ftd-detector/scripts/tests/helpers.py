@@ -1,10 +1,19 @@
 """Importable test helpers for FTD Detector tests"""
 
 from datetime import date, timedelta
+from datetime import date as session_date
+
+_next_session = 0
 
 
-def make_bar(close, volume=1_000_000, date="2026-01-15", open_=None, high=None, low=None):
-    """Create a single OHLCV bar dict."""
+def make_bar(close, volume=1_000_000, date=None, open_=None, high=None, low=None):
+    """Create a bar, mapping legacy descriptive labels to real session dates."""
+    global _next_session
+    if date in ("day-000", "day-00", "pre-ftd"):
+        _next_session = 0
+    if date is None or not (len(date) == 10 and date[4:5] == "-" and date[:4].isdigit()):
+        date = (session_date(2020, 1, 1) + timedelta(days=_next_session)).isoformat()
+        _next_session += 1
     if open_ is None:
         open_ = close
     if high is None:
@@ -113,7 +122,7 @@ def make_rally_history(
 
 def assign_session_dates(bars, start=None):
     """Give chronological bars consecutive weekday ISO dates (mutates and returns)."""
-    session = start or date(2026, 3, 2)
+    session = start or date(2024, 3, 4)
     for bar in bars:
         bar["date"] = session.isoformat()
         session += timedelta(days=1)

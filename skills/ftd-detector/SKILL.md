@@ -196,3 +196,27 @@ A missing or non-finite close/volume (or a non-positive close) is never read as 
 FTD-day-low pressure caps published quality at 59 (uncalibrated conservative heuristic); it does not erase the event or imply rally failure.
 
 - **Lifecycle-low gap:** If only a Day 1/post-FTD low is missing, per-index and combined state are `NO_SIGNAL` with `data_gap: true`. Known prices and any already-established historical event evidence may remain visible; this does not mean the lifecycle is assessable.
+
+### Session identity validation (issue #921)
+
+Before replay, require real `YYYY-MM-DD` dates in ascending order. Reject a
+future date (relative to the New York calendar date), an invalid date, a
+conflicting same-date row, or an out-of-order new date. The index then returns
+`NO_SIGNAL`, `data_gap: true`, and an `error` naming the date; the combined
+signal is unavailable. Drop only exact duplicate dictionaries, preserving the
+first occurrence. Record `duplicate_rows_dropped` and `duplicate_dates` in
+per-index `data_quality`, and show the warning in the Markdown report.
+Post-FTD health uses the same deduplicated session sequence for event lookup,
+distribution, invalidation, and power trend. Revalidation preserves an earlier
+duplicate warning without adding the same count twice.
+
+Sibling audit: `post_ftd_monitor.py:assess_post_ftd_health` is covered by this
+validation. The independent `ibd-distribution-day-monitor` consumer
+(`distribution_day_tracker.py:detect_distribution_days`, `enrich_records`)
+and `market-top-detector`
+(`calculators/distribution_day_calculator.py:_count_distribution_days`) also
+count rows positionally and remain affected by duplicate provider sessions.
+Their remediation and regression tests remain open under #921; this change
+does not claim full completion of that Issue. Direct calls to the low-level
+post-FTD calculation helpers require validated chronological unique history;
+use `assess_post_ftd_health` as the validated public entry point.

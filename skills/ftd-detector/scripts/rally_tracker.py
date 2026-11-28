@@ -57,6 +57,7 @@ from enum import Enum
 from _market_calendar import previous_full_session_index
 from _price_bars import find_bar_gaps, read_price
 from ftd_lifecycle import assess_lifecycle
+from history_dates import validate_history
 
 
 class MarketState(Enum):
@@ -887,11 +888,16 @@ def analyze_single_index(history: list[dict], index_name: str) -> dict:
         "market_status": None,
     }
 
-    history = history or []
+    history, date_quality, date_error = validate_history(history or [])
+    if date_error:
+        result.update(data_gap=True, error=date_error, data_quality=date_quality)
+        return result
     lookback = min(ANALYSIS_LOOKBACK, len(history))
     analysis_window = history[-lookback:] if lookback else []
     window_gaps = bar_gaps(analysis_window)
     result["data_quality"] = window_quality(window_gaps)
+    if date_quality["duplicate_rows_dropped"]:
+        result["data_quality"].update(date_quality)
 
     gaps = find_bar_gaps(history, REPLAY_FIELDS, order="chronological")
     if len(history) < 10:

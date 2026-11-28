@@ -454,6 +454,11 @@ def _data_quality_line(analysis: dict) -> str:
                 f"{dq['bad_bars']} bad bar(s) in the {dq.get('window_sessions')}-session window "
                 f"(latest bad: {dq.get('latest_bad')})"
             )
+        if dq.get("duplicate_rows_dropped"):
+            notes.append(
+                f"{dq['duplicate_rows_dropped']} exact duplicate session row(s) dropped "
+                f"on {', '.join(dq['duplicate_dates'])}"
+            )
         if dq.get("power_trend_bad_bars"):
             notes.append(
                 f"{dq['power_trend_bad_bars']} bad close(s) in the power-trend input "
