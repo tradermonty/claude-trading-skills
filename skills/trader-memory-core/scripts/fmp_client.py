@@ -159,8 +159,8 @@ class FMPClient:
                 "or pass api_key parameter."
             )
         self.session = requests.Session()
-        self.cache = {}
-        self.last_call_time = 0
+        self.cache: dict = {}
+        self.last_call_time: float = 0
         self.rate_limit_reached = False
         self.retry_count = 0
         self.max_retries = 1
