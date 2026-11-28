@@ -196,11 +196,13 @@ files = [
     "skills/trader-memory-core/scripts",
     "skills/position-sizer/scripts",
 ]
+# skills/trader-memory-core/scripts/fmp_client.py is a rendered copy of
+# scripts/fmp_client/core_template.py.tmpl (mypy cannot read .tmpl), so it is the
+# checked instance of the template: fix findings in the template, then run
+# scripts/generate_fmp_client.py.
 # thesis_store_parts/*.py are source fragments exec'd into thesis_store's namespace
 # (not importable modules), so they cannot be type-checked in isolation.
-exclude = ["/tests/", "/test_[^/]*\\.py$", "conftest\\.py$", "/thesis_store_parts/",
-    # Generated vendored client: fix its source in scripts/fmp_client/ (checked above).
-    "^skills/trader-memory-core/scripts/fmp_client\\.py$"]
+exclude = ["/tests/", "/test_[^/]*\\.py$", "conftest\\.py$", "/thesis_store_parts/"]
 ignore_missing_imports = true
 explicit_package_bases = true
 namespace_packages = true
