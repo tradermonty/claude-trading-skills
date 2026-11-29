@@ -463,6 +463,37 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  hash-locked-install:
+    name: Hash-locked install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.10"
+      - name: requirements.lock matches uv.lock
+        run: |
+          uv export --locked --no-dev --no-emit-project --format requirements-txt \
+            | diff -u requirements.lock - \
+            || { echo "::error::requirements.lock is stale; re-run the uv export command in its header"; exit 1; }
+      - name: Install with --require-hashes in a clean venv
+        run: |
+          python -m venv "$RUNNER_TEMP/hashed"
+          "$RUNNER_TEMP/hashed/bin/python" -m pip install --require-hashes -r requirements.lock
+      - name: Smoke test
+        run: |
+          PY="$RUNNER_TEMP/hashed/bin/python"
+          "$PY" -c "import jsonschema, packaging, requests, scipy, yaml, yfinance"
+          "$PY" scripts/check_skill_permissions.py --strict
+          "$PY" scripts/validate_skills_index.py
+          "$PY" skills/position-sizer/scripts/position_sizer.py --entry 155 --stop 148.5 \
+            --account-size 100000 --risk-pct 1.0 --output-dir "$RUNNER_TEMP"
+
   dependency-review:
     name: Dependency review
     if: github.event_name == 'pull_request'

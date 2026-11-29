@@ -25,9 +25,12 @@ def test_every_project_job_uses_locked_environment():
             # Exemptions are keyed by (workflow, job) so a same-named job elsewhere
             # is still checked. `preflight` (fmp-contract-canary.yml) is a bash-only
             # gate: it runs no Python and has no project environment to lock.
+            # `hash-locked-install` deliberately installs into a clean venv from
+            # requirements.lock with --require-hashes instead of the uv environment.
             if (name, job_id) in {
                 ("ci.yml", "market-calendar-compat"),
                 ("ci.yml", "dependency-review"),
+                ("ci.yml", "hash-locked-install"),
                 ("fmp-contract-canary.yml", "preflight"),
             }:
                 continue
