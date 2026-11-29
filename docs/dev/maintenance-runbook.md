@@ -180,6 +180,42 @@ rather than assuming.
 | `com.trade-analysis.skill-generation-weekly.plist` | `com.trade-analysis.skill-generation-weekly` | Saturday 06:00 | `scripts/run_skill_generation.sh` (weekly: mine + score) |
 | `com.trade-analysis.skill-heartbeat.plist` | `com.trade-analysis.skill-heartbeat` | daily 08:00 | `scripts/run_skill_heartbeat.sh` (independent success watchdog) |
 
+### Where these jobs may run
+
+The improvement and generation jobs run `claude -p` with `Read,Edit,Write,Glob,Grep`
+on an unattended schedule, then pull, push and open pull requests. Run them **only**
+inside the `Dockerfile.sandbox` container or as a dedicated OS user that has no
+access to personal or work data (no home-directory documents, browser profiles,
+SSH keys or broker credentials beyond a repo-scoped GitHub token). Never load them
+under your everyday account. The safety rails below limit what a run can publish;
+they do not stop the model reading files the job's user can read, and they do not
+cover a file it writes outside the commit (for example under `.git/hooks`).
+
+Safety rails (`scripts/automation_guard.py`, tested in
+`scripts/tests/test_automation_guard.py`):
+
+- **Diff guard.** Just before `git commit`, both jobs check the staged diff and
+  fail (and roll back) if it touches anything outside `skills/**`, `docs/**` or
+  `skills-index.yaml`, or if added lines bring in `subprocess`, `exec(`/`eval(`,
+  `pip install`, or a URL host that appears nowhere in the repository at `HEAD`.
+  The one exception is the generation pipeline's own `"skills/<name>/scripts/tests",`
+  testpaths line in `pyproject.toml`. A refused run exits non-zero; inspect the log.
+  Many legitimate skills mention `subprocess` or `pip install`; those runs stop for
+  a human by design.
+- **No auto-merge.** The jobs may open a pull request; a human reviews and merges
+  it. Neither job runs `gh pr merge` or enables auto-merge, and a test fails if one
+  is added.
+- **Kill switch.** `SKILL_LOOP_DISABLED=1` makes every launcher
+  (`run_skill_generation.sh`, `run_skill_generation_isolated.py`,
+  `run_skill_improvement.sh`, `run_skill_heartbeat.sh` and both Python entry points)
+  exit 0 before doing anything. Set it in the plist `EnvironmentVariables` or with
+  `launchctl setenv SKILL_LOOP_DISABLED 1`.
+- **Spend cap.** `SKILL_LOOP_MAX_SPEND_USD` (default `40`) is a per-run ceiling. A
+  run whose worst-case spend, the sum of the `--max-budget-usd` caps it may use,
+  exceeds it does not start. Worst cases: weekly generation $1.50, daily generation
+  $5.00, improvement 6 × `SKILL_LOOP_REVIEW_BUDGET_USD` (default $5) + $2 = $32.
+  To lower the cap below $32, lower the review budget too.
+
 Install all four maintenance templates from the repository root with one command:
 
 ```bash
