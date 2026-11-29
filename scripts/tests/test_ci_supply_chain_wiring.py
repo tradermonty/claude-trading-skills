@@ -132,9 +132,13 @@ def test_compat_jobs_do_isolated_packaged_import():
 
 def test_dependabot_tracks_all_manifest_families_weekly():
     config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
-    assert {(item["package-ecosystem"], item["directory"]) for item in config["updates"]} == {
+    assert {
+        (item["package-ecosystem"], item.get("directory") or tuple(item["directories"]))
+        for item in config["updates"]
+    } == {
         ("uv", "/"),
         ("github-actions", "/"),
+        ("pip", ("/skills/*",)),  # standalone skills/*/requirements.txt
         ("docker", "/"),  # Dockerfile.sandbox base-image digests
         ("bundler", "/docs"),
     }
@@ -145,7 +149,8 @@ def test_dependabot_holds_market_calendar_at_python39_floor():
     # pandas-market-calendars > 5.2.2 breaks the standalone Python 3.9 floor
     # (config/market-calendar-dependency.yaml); bumps need a policy change, not a PR.
     config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
-    uv = next(item for item in config["updates"] if item["package-ecosystem"] == "uv")
-    assert {"dependency-name": "pandas-market-calendars"} in uv.get("ignore", [])
+    for ecosystem in ("uv", "pip"):
+        entry = next(item for item in config["updates"] if item["package-ecosystem"] == ecosystem)
+        assert {"dependency-name": "pandas-market-calendars"} in entry.get("ignore", [])
     authority = yaml.safe_load((ROOT / "config/market-calendar-dependency.yaml").read_text())
     assert authority["requirement"] == "pandas-market-calendars==5.2.2"

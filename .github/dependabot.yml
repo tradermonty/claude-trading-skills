@@ -14,6 +14,15 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # Standalone skill manifests. Their floors keep the Python 3.9 contract, so the
+  # shared market-calendar pin is held back exactly as for uv above.
+  - package-ecosystem: pip
+    directories:
+      - /skills/*
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: pandas-market-calendars
   # Keeps the digest-pinned base images in Dockerfile.sandbox current.
   - package-ecosystem: docker
     directory: /
