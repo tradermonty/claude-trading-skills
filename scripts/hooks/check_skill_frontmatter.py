@@ -4,11 +4,16 @@
 Ensures every skills/*/SKILL.md has:
   - A `name` field matching its parent directory name
   - A non-empty `description` field
+  - A `permissions:` block covering every host / env var its scripts use
+    (scripts/check_skill_permissions.py --strict)
 """
 
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from check_skill_permissions import skill_problems  # noqa: E402
 
 FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---", re.DOTALL)
 FIELD_RE = re.compile(r"^(\w+):\s*(.+)$", re.MULTILINE)
@@ -54,6 +59,7 @@ def check_skill_md(filepath: str) -> list[str]:
     if not desc:
         errors.append(f"  {filepath}: missing or empty 'description' field")
 
+    errors.extend(f"  {filepath}: {msg}" for msg in skill_problems(path.parent, strict=True))
     return errors
 
 

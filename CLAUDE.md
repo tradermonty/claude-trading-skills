@@ -25,6 +25,7 @@ Each skill follows a standardized directory structure:
 **SKILL.md Format:**
 - YAML frontmatter with `name` and `description` fields
 - `name` must match the directory name for proper skill detection
+- Skills whose scripts reference network hosts or env vars declare them in a `permissions:` block (`network`, `links`, `env`); `scripts/check_skill_permissions.py --strict` enforces this in CI and the `skill-frontmatter` hook
 - Description defines when the skill should be triggered
 - Body contains workflow instructions written in imperative/infinitive form
 - All instructions assume Claude will execute them, not the user

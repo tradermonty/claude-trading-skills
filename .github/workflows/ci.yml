@@ -211,6 +211,11 @@ jobs:
       - name: Validate API integration contracts
         run: python3 scripts/check_api_requirements.py
 
+      # Every network host / env var a skill's scripts reference must be
+      # declared in its SKILL.md `permissions:` block.
+      - name: Validate skill permission declarations
+        run: python3 scripts/check_skill_permissions.py --strict
+
       # 2. Strict workflow validation — workflow files exist, schema rules
       # pass (artifact parity, required_skills coverage, decision-gate
       # questions, no deprecated skills in required_skills, etc.).
