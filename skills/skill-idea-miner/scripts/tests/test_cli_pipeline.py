@@ -29,6 +29,7 @@ def isolated_runtime(monkeypatch, tmp_path):
     monkeypatch.setattr(miner, "datetime", FixedDatetime)
     monkeypatch.setattr(scorer, "datetime", FixedDatetime)
     monkeypatch.delenv("FMP_API_KEY", raising=False)
+    monkeypatch.setenv(miner.OPT_IN_ENV, "1")
 
     def forbidden(*args, **kwargs):
         raise AssertionError("Unexpected external operation")
@@ -305,3 +306,83 @@ def test_invalid_or_empty_candidates_preserve_backlog(monkeypatch, tmp_path, con
     )
     assert backlog.read_bytes() == before
     assert not list(tmp_path.glob(".backlog_*.tmp"))
+
+
+def test_mining_without_opt_in_refuses_and_reads_nothing(monkeypatch, tmp_path, isolated_runtime):
+    session(isolated_runtime)
+    monkeypatch.delenv(miner.OPT_IN_ENV)
+    monkeypatch.setattr(miner, "parse_session", lambda path: pytest.fail("log was read"))
+    output = tmp_path / "output"
+    assert cli(monkeypatch, miner, "--output-dir", output, "--dry-run") == 1
+    assert not output.exists()
+
+
+def test_list_logs_prints_paths_without_reading(monkeypatch, tmp_path, isolated_runtime, capsys):
+    recent = session(isolated_runtime)
+    session(isolated_runtime, name="old", age_days=8)
+    monkeypatch.delenv(miner.OPT_IN_ENV)  # listing is a preview, allowed before opting in
+    monkeypatch.setattr(Path, "read_text", lambda *a, **k: pytest.fail("log content was read"))
+    output = tmp_path / "output"
+    assert cli(monkeypatch, miner, "--output-dir", output, "--list-logs") == 0
+    assert capsys.readouterr().out.splitlines() == [str(recent)]
+    assert not output.exists()
+
+
+FAKE_KEY = "sk-FAKEfake1234567890abcdEFGH"
+FAKE_EMAIL = "jane.doe@example.com"
+FAKE_SORT_CODE = "12-34-56"
+
+
+def test_secrets_never_reach_prompts_or_output_files(monkeypatch, tmp_path, isolated_runtime):
+    secret_text = f"use key {FAKE_KEY}, mail {FAKE_EMAIL}, sort code {FAKE_SORT_CODE} 12345678"
+    log = session(isolated_runtime)
+    entries = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    entries[0]["message"]["content"] = f"Please automate this: {secret_text}"
+    entries.append(
+        {
+            "type": "tool_result",
+            "is_error": True,
+            "timestamp": "2026-10-03T10:02:00Z",
+            "message": {"content": f"Error: auth failed for {secret_text}"},
+        }
+    )
+    log.write_text("\n".join(json.dumps(e) for e in entries), encoding="utf-8")
+    stamp = NOW.timestamp() - 86400
+    os.utime(log, (stamp, stamp))
+    calls = fake_claude(
+        monkeypatch,
+        # The LLM echoes the secret back; it must still be masked on disk.
+        {"candidates": [{"title": "Risk alert", "description": secret_text, "category": "risk"}]},
+        {
+            "candidates": [
+                {"id": "raw_20261004_001", "novelty": 50, "feasibility": 50, "trading_value": 50}
+            ]
+        },
+    )
+    output = tmp_path / "reports"
+    assert cli(monkeypatch, miner, "--output-dir", output) == 0
+    backlog = output / "backlog.yaml"
+    args = ("--project-root", tmp_path, "--candidates", output / "raw_candidates.yaml")
+    assert cli(monkeypatch, scorer, *args, "--backlog", backlog) == 0
+
+    assert len(calls) == 2
+    written = [p.read_text(encoding="utf-8") for p in (output / "raw_candidates.yaml", backlog)]
+    for text in [*calls, *written]:
+        for secret in (FAKE_KEY, FAKE_EMAIL, FAKE_SORT_CODE, "12345678"):
+            assert secret not in text
+    assert "[REDACTED]" in written[0] and "[REDACTED]" in written[1]
+
+
+def test_scorer_redacts_unredacted_candidate_files(monkeypatch, tmp_path):
+    write_yaml(
+        tmp_path / "input.yaml",
+        {"candidates": [{"id": "new", "title": "momentum", "description": f"mail {FAKE_EMAIL}"}]},
+    )
+    calls = fake_claude(
+        monkeypatch,
+        {"candidates": [{"id": "new", "novelty": 70, "feasibility": 80, "trading_value": 90}]},
+    )
+    args = ("--project-root", tmp_path, "--candidates", "input.yaml", "--backlog", "backlog.yaml")
+    assert cli(monkeypatch, scorer, *args) == 0
+    assert FAKE_EMAIL not in calls[0]
+    assert FAKE_EMAIL not in (tmp_path / "backlog.yaml").read_text(encoding="utf-8")

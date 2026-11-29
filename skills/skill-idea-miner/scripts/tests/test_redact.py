@@ -18,8 +18,15 @@ def test_masks_secrets_and_pii():
         "card 4111 1111 1111 1111, GB82 WEST 1234 5698 7654 32"
     )
     out = redact(text)
-    for leaked in ("sk-abcdef", "SECRET123456", "bob@example.com", "hunter2hunter2",
-                   "12-34-56", "4111 1111", "GB82 WEST"):
+    for leaked in (
+        "sk-abcdef",
+        "SECRET123456",
+        "bob@example.com",
+        "hunter2hunter2",
+        "12-34-56",
+        "4111 1111",
+        "GB82 WEST",
+    ):
         assert leaked not in out
     assert "a=1" in out
 
@@ -31,7 +38,15 @@ def test_masks_account_numbers_and_alpaca_keys():
         "bare id AKZYXWVUTSRQPONMLK12, sk-ant-api03-abcdefghijklmnop-qrst"
     )
     out = redact(text)
-    for leaked in ("12345678", "87654321", "PKABCDEFGHIJ", "abcDEF123456", "AKZYXWVU", "sk-ant", "qrst"):
+    for leaked in (
+        "12345678",
+        "87654321",
+        "PKABCDEFGHIJ",
+        "abcDEF123456",
+        "AKZYXWVU",
+        "sk-ant",
+        "qrst",
+    ):
         assert leaked not in out, leaked
 
 
@@ -40,7 +55,10 @@ def test_query_param_name_kept():
 
 
 def test_plain_text_untouched():
-    assert redact("run the breadth screener on the S&P 500") == "run the breadth screener on the S&P 500"
+    assert (
+        redact("run the breadth screener on the S&P 500")
+        == "run the breadth screener on the S&P 500"
+    )
 
 
 def test_empty():

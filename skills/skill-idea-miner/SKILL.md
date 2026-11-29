@@ -28,7 +28,18 @@ prioritized backlog for downstream skill generation.
 
 Run these from the repository root, so the backlog is the one the pipeline reads.
 
+Mining reads private session logs, so it is opt-in: pass `--project <name>` or set
+`SKILL_IDEA_MINER_OPT_IN=1` (needed by the weekly pipeline too). User messages, error
+output, the `claude -p` prompts and every written file pass through `scripts/redact.py`;
+redaction is best effort, so review output before sharing it.
+
 ```bash
+# List the session log files that would be read, without reading them
+python3 skills/skill-idea-miner/scripts/mine_session_logs.py --list-logs
+
+# Opt in for the default project allowlist
+export SKILL_IDEA_MINER_OPT_IN=1
+
 # Dry-run: preview mined candidates without LLM scoring
 python3 skills/skill-idea-miner/scripts/mine_session_logs.py --dry-run --output-dir reports/
 

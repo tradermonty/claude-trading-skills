@@ -19,7 +19,10 @@ _RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), _PLACEHOLDER),
     (re.compile(r"\b[PA]K[0-9A-Z]{18}\b"), _PLACEHOLDER),  # Alpaca key IDs (paper PK…, live AK…)
     (re.compile(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}\b"), _PLACEHOLDER),
-    (re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b"), _PLACEHOLDER),  # JWT
+    (
+        re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b"),
+        _PLACEHOLDER,
+    ),  # JWT
     # Query-string keys (keep the parameter name)
     (re.compile(r"(?i)([?&](?:apikey|api_key|token|key)=)[^&\s\"']+"), r"\1" + _PLACEHOLDER),
     # key=value / key: value style secrets, incl. env names like APCA_API_SECRET_KEY=...
@@ -31,7 +34,10 @@ _RULES: list[tuple[re.Pattern[str], str]] = [
         _PLACEHOLDER,
     ),
     # Private key blocks
-    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S), _PLACEHOLDER),
+    (
+        re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.S),
+        _PLACEHOLDER,
+    ),
     # Emails
     (re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"), _PLACEHOLDER),
     # IBAN, UK sort code (+ following 8-digit account number), card-like numbers
@@ -49,3 +55,14 @@ def redact(text: str) -> str:
     for pat, repl in _RULES:
         text = pat.sub(repl, text)
     return text
+
+
+def redact_obj(obj):
+    """Recursively redact every string (including dict keys) in a YAML/JSON-like object."""
+    if isinstance(obj, str):
+        return redact(obj)
+    if isinstance(obj, dict):
+        return {redact_obj(k): redact_obj(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [redact_obj(v) for v in obj]
+    return obj

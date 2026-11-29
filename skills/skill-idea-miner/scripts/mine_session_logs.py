@@ -10,10 +10,14 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from redact import redact, redact_obj  # noqa: E402
 
 logger = logging.getLogger("skill_idea_miner")
 
@@ -68,6 +72,9 @@ REJECTED_KEYWORDS = [
     "jira-integration",
     "confluence-page",
 ]
+
+# Mining reads private session logs, so it is opt-in: pass --project or set this to 1.
+OPT_IN_ENV = "SKILL_IDEA_MINER_OPT_IN"
 
 AUTOMATED_PROMPT_PREFIXES = [
     "# LLM Skill Review Request",
@@ -204,16 +211,17 @@ def parse_session(log_path: Path) -> dict:
             if user_type != "external":
                 continue
 
+            # Redact before any truncation so a cut can't leave a partial secret unmatched.
             content = msg.get("content", "")
             if isinstance(content, str):
                 if content.strip():
-                    user_messages.append(content.strip())
+                    user_messages.append(redact(content.strip()))
             elif isinstance(content, list):
                 for block in content:
                     if isinstance(block, dict) and block.get("type") == "text":
                         text_val = block.get("text", "").strip()
                         if text_val:
-                            user_messages.append(text_val)
+                            user_messages.append(redact(text_val))
 
         # Assistant messages → extract tool_use blocks
         elif entry_type == "assistant" or msg.get("role") == "assistant":
@@ -237,7 +245,7 @@ def parse_session(log_path: Path) -> dict:
                 tool_uses.append(
                     {
                         "name": "__tool_result_error__",
-                        "output": raw[:MAX_ERROR_OUTPUT_LEN],
+                        "output": redact(raw)[:MAX_ERROR_OUTPUT_LEN],
                     }
                 )
             elif isinstance(content, str):
@@ -246,7 +254,7 @@ def parse_session(log_path: Path) -> dict:
                     tool_uses.append(
                         {
                             "name": "__tool_result_error__",
-                            "output": content[:MAX_ERROR_OUTPUT_LEN],
+                            "output": redact(content)[:MAX_ERROR_OUTPUT_LEN],
                         }
                     )
 
@@ -502,10 +510,12 @@ def abstract_with_llm(
         )
 
         if result.returncode != 0:
-            logger.warning("claude -p failed: %s", result.stderr.strip()[:200])
+            logger.warning("claude -p failed: %s", redact(result.stderr.strip())[:200])
             return None
 
-        logger.debug("claude -p stdout (%d chars): %.500s", len(result.stdout), result.stdout)
+        logger.debug(
+            "claude -p stdout (%d chars): %.500s", len(result.stdout), redact(result.stdout)
+        )
 
         response = _extract_json_from_claude(result.stdout, ["candidates"])
         if response and "candidates" in response:
@@ -514,7 +524,7 @@ def abstract_with_llm(
         logger.warning(
             "Could not parse LLM candidates JSON. stdout (%d chars): %.300s",
             len(result.stdout),
-            result.stdout,
+            redact(result.stdout),
         )
         return None
 
@@ -595,7 +605,7 @@ def _build_llm_prompt(
         '"signals_used": ["..."]}]}'
     )
 
-    return "\n".join(parts)
+    return redact("\n".join(parts))
 
 
 def _extract_json_from_claude(output: str, required_keys: list[str]) -> dict | None:
@@ -685,8 +695,10 @@ def _write_empty_output(output_dir: Path, lookback_days: int) -> None:
 
 def run(args: argparse.Namespace) -> int:
     """Main entry point for session log mining."""
-    output_dir = Path(args.output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    list_only = getattr(args, "list_logs", False)
+    if not args.project and not list_only and os.environ.get(OPT_IN_ENV) != "1":
+        logger.error("Session-log mining is opt-in: pass --project NAME or set %s=1.", OPT_IN_ENV)
+        return 1
 
     # Determine base directory for project scanning
     claude_dir = Path.home() / ".claude" / "projects"
@@ -699,6 +711,16 @@ def run(args: argparse.Namespace) -> int:
 
     # Find project directories
     project_dirs = find_project_dirs(claude_dir, allowlist)
+
+    if list_only:
+        # Only stat() is used here; no log content is read.
+        for _, log_path in list_session_logs(project_dirs, lookback_days=args.lookback_days):
+            print(log_path)
+        return 0
+
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
     if not project_dirs:
         logger.warning("No matching project directories found in %s", claude_dir)
         _write_empty_output(output_dir, args.lookback_days)
@@ -774,6 +796,7 @@ def run(args: argparse.Namespace) -> int:
         "session_details": all_signals,
     }
     output["candidates"] = candidates if candidates else []
+    output = redact_obj(output)  # also covers LLM candidates that echo log text
 
     output_path = output_dir / "raw_candidates.yaml"
     output_path.write_text(
@@ -829,7 +852,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--project",
         default=None,
-        help="Override allowlist with a single project name",
+        help=f"Mine a single project (explicit opt-in); otherwise {OPT_IN_ENV}=1 is required",
+    )
+    parser.add_argument(
+        "--list-logs",
+        action="store_true",
+        help="Print the session log files that would be read, without reading them",
     )
     parser.add_argument(
         "--lookback-days",

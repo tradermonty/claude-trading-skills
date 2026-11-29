@@ -10,11 +10,15 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from redact import redact, redact_obj  # noqa: E402
 
 logger = logging.getLogger("skill_idea_scorer")
 
@@ -190,6 +194,7 @@ def score_with_llm(candidates: list[dict], dry_run: bool = False) -> list[dict]:
         "Required format:\n"
         '{"candidates": [{"id": "...", "novelty": 0, "feasibility": 0, "trading_value": 0}]}'
     )
+    prompt = redact(prompt)
 
     # Remove CLAUDECODE env var to allow claude -p from within Claude Code terminals
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
@@ -214,7 +219,7 @@ def score_with_llm(candidates: list[dict], dry_run: bool = False) -> list[dict]:
         )
 
         if result.returncode != 0:
-            logger.warning("claude scoring failed: %s", result.stderr.strip()[:200])
+            logger.warning("claude scoring failed: %s", redact(result.stderr.strip())[:200])
             for c in scorable:
                 c["scores"] = {
                     "novelty": 0,
@@ -399,7 +404,8 @@ def run(args) -> int:
         logger.error("Failed to load candidates: %s", exc)
         return 1
 
-    candidates = raw.get("candidates", []) if isinstance(raw, dict) else []
+    # Redact inputs once: covers the scoring prompt and everything saved to the backlog.
+    candidates = redact_obj(raw.get("candidates", [])) if isinstance(raw, dict) else []
     if not candidates:
         logger.info("No candidates to process.")
         return 0

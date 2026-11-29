@@ -657,8 +657,9 @@ def test_unresolved_requests_tool_result_counts_as_response(mine_module):
 # ── N4: C1 regression test (name→title conversion + id generation) ──
 
 
-def test_run_converts_name_to_title_and_adds_id(mine_module, tmp_path: Path):
+def test_run_converts_name_to_title_and_adds_id(mine_module, tmp_path: Path, monkeypatch):
     """run() converts LLM-returned 'name' to 'title' and generates 'id' for each candidate."""
+    monkeypatch.setenv(mine_module.OPT_IN_ENV, "1")
     import types
     from unittest.mock import patch
 
@@ -854,8 +855,9 @@ def test_filter_rejects_keyword_already_in_title(mine_module):
     assert len(result) == 0
 
 
-def test_run_normalizes_null_title_from_name_then_filters(mine_module, tmp_path: Path):
+def test_run_normalizes_null_title_from_name_then_filters(mine_module, tmp_path: Path, monkeypatch):
     """run() normalizes title=None + name=X before filter, so keyword rejection works."""
+    monkeypatch.setenv(mine_module.OPT_IN_ENV, "1")
     import types
     from unittest.mock import patch
 
