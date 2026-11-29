@@ -18,6 +18,7 @@ import argparse
 import os
 import sys
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
@@ -131,7 +132,11 @@ def main():
     print("-" * 70)
 
     try:
-        market_state = get_market_state(sp500_history, qqq_history, nasdaq_label=nasdaq_label)
+        # A bar dated after today (New York) is a provider error, not a session (#921)
+        as_of = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+        market_state = get_market_state(
+            sp500_history, qqq_history, nasdaq_label=nasdaq_label, as_of=as_of
+        )
     except CalendarDependencyMissingError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(2)
