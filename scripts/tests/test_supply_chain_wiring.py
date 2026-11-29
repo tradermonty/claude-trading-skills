@@ -25,7 +25,7 @@ def test_stale_project_metadata_is_rejected_without_rewriting_lock(tmp_path):
     original_lock = (tmp_path / "uv.lock").read_bytes()
     project = tmp_path / "pyproject.toml"
     project.write_text(
-        project.read_text().replace('"requests>=2.31.0"', '"requests==0.0.1"'),
+        project.read_text().replace('"requests>=2.34.2,<2.35"', '"requests==0.0.1"'),
         encoding="utf-8",
     )
     stale = subprocess.run(command, cwd=tmp_path, env=env, capture_output=True, text=True)

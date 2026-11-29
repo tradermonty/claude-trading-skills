@@ -297,12 +297,12 @@ requires-dist = [
     { name = "pyarrow", marker = "extra == 'ci'", specifier = "==26.0.1" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.4.0" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=4.1.0" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "requests", specifier = ">=2.31.0" },
+    { name = "pyyaml", specifier = ">=6.0.3,<6.1" },
+    { name = "requests", specifier = ">=2.34.2,<2.35" },
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.17.6" },
-    { name = "scipy", specifier = ">=1.13.1" },
+    { name = "scipy", specifier = ">=1.17.1,<1.18" },
     { name = "statsmodels", marker = "extra == 'ci'", specifier = ">=0.14,<0.15" },
-    { name = "yfinance", specifier = ">=0.2.0" },
+    { name = "yfinance", specifier = ">=1.8.0,<1.9" },
 ]
 provides-extras = ["market-calendar", "dev", "ci"]
 
