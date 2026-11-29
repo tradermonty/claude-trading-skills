@@ -1,0 +1,19 @@
+# Sandbox for running skills / unattended automation with least privilege.
+#   docker build -f Dockerfile.sandbox -t trading-skills-sandbox .
+#   mkdir -p work && docker run --rm -it --read-only --tmpfs /tmp --cap-drop ALL \
+#     --security-opt no-new-privileges --network none --user "$(id -u):$(id -g)" \
+#     -v "$PWD/work:/work" -e FMP_API_KEY trading-skills-sandbox <cmd>
+# --user maps to your host uid so the container can write to ./work (the image user is uid 10001).
+# Use --network with an egress allowlist (proxy) instead of "none" for skills that need FMP etc.
+# Base images are pinned by digest; bump them deliberately (Dependabot "docker" ecosystem can track them).
+FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+COPY --from=uv /uv /usr/local/bin/uv
+RUN useradd -m -u 10001 runner
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
+COPY . .
+USER runner
+WORKDIR /work
+ENV PATH="/app/.venv/bin:${PATH}"

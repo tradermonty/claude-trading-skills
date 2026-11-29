@@ -1,0 +1,13 @@
+# Keep secrets, history and local state out of the sandbox image.
+.git
+.env
+.env.*
+*.pem
+*.key
+.venv
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+work/
+logs/
