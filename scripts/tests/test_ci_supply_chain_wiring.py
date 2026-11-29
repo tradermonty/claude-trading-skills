@@ -127,11 +127,12 @@ def test_compat_jobs_do_isolated_packaged_import():
             )
 
 
-def test_dependabot_tracks_all_three_manifest_families_weekly():
+def test_dependabot_tracks_all_manifest_families_weekly():
     config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())
     assert {(item["package-ecosystem"], item["directory"]) for item in config["updates"]} == {
         ("uv", "/"),
         ("github-actions", "/"),
+        ("docker", "/"),  # Dockerfile.sandbox base-image digests
         ("bundler", "/docs"),
     }
     assert all(item["schedule"]["interval"] == "weekly" for item in config["updates"])

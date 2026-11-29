@@ -14,6 +14,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # Keeps the digest-pinned base images in Dockerfile.sandbox current.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
   - package-ecosystem: bundler
     directory: /docs
     schedule:
