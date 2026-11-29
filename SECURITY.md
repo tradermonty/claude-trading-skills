@@ -51,3 +51,31 @@ external model/tool disclosures are described in the privacy policy.
 
 Use fictional fixtures in public tests and reviews. Never attach real account
 exports, session transcripts, provider payloads or recovery copies to a PR.
+
+## Hardening controls and their limits
+
+- **Redaction.** `skills/skill-idea-miner/scripts/redact.py` masks key shapes
+  (`sk-`, `ghp_`, AWS, Alpaca, Slack, JWT), `key=value` / query-string secrets,
+  private key blocks, emails, IBANs, UK sort codes + account numbers and card-like
+  numbers. The miner applies it to extracted log text, `claude -p` prompts, logged
+  CLI output and every file it writes; the scorer applies it to its inputs. It is
+  pattern-based and over-redacts digit runs, but misses names, addresses, free-text
+  identifiers and unusual key formats. Mining is opt-in (`--project` or
+  `SKILL_IDEA_MINER_OPT_IN=1`); `--list-logs` previews which files would be read.
+  Review output before sharing it.
+- **Permission declarations.** Each skill's `SKILL.md` declares a `permissions:`
+  block: `network` (hosts its scripts may contact), `links` (URLs only shown to the
+  user) and `env` (variables read). `scripts/check_skill_permissions.py --strict`
+  enforces it in CI and the `skill-frontmatter` hook. It is a lint, not a boundary:
+  it sees only literal URLs and `os.getenv` / `os.environ` names in Python scripts.
+- **Sandbox.** `Dockerfile.sandbox` (digest-pinned base images, tracked by
+  Dependabot) runs skills and unattended automation as a non-root user; run it with
+  `--read-only --cap-drop ALL --security-opt no-new-privileges --network none` (the
+  full command is in the file header). Network-using skills need an egress allowlist
+  limited to their declared `network` hosts. The container is the boundary only if
+  personal data, broker keys and the host home directory are not mounted into it.
+- **Static analysis.** `.github/workflows/codeql.yml` runs CodeQL with actions
+  pinned to commit SHAs.
+
+Report a problem in these controls the same way as any other vulnerability (see
+above); never include real keys or session content in the report.

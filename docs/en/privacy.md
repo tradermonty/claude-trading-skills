@@ -75,13 +75,18 @@ directories, normally modified within the last seven days. The default allowlist
 is `claude-trading-skills`, `claude-market-agents`, `trade-edge-finder`,
 `trade-strategy-pipeline` and `weekly-trade-strategy`. A `--project` override can
 change/broaden the selected projects. It does not scan all Codex history folders.
+Mining is opt-in: it runs only with `--project` or `SKILL_IDEA_MINER_OPT_IN=1`.
+`--list-logs` prints which files would be read without reading them.
 
 Parsing extracts external user messages, assistant tool names/inputs and tool
 results/errors to find signals; sidechains and malformed records are skipped.
 The model prompt can include project names, patterns, up to five selected user
 excerpts (200 characters each), and up to three samples per signal (100 characters
 each). It invokes `claude -p` through stdin, with up to three turns, a USD 1 budget
-and a 600-second timeout. These limits do not anonymize the text. Review consent
+and a 600-second timeout. These limits do not anonymize the text. The miner and scorer
+pass extracted text, prompts and written files through a best-effort pattern
+redactor (`redact.py`: key shapes, `key=value` secrets, emails, IBAN/sort codes,
+card-like numbers); it misses names, free text and unusual formats. Review consent
 and content before running mining over sessions containing personal information.
 
 `--dry-run` skips model abstraction but still reads/parses local logs and writes
