@@ -1,6 +1,10 @@
 ---
 name: institutional-flow-tracker
 description: Use this skill to track institutional investor ownership changes and portfolio flows using 13F filings data. Analyzes hedge funds, mutual funds, and other institutional holders to identify stocks with significant smart money accumulation or distribution. Helps discover stocks before major moves by following where sophisticated investors are deploying capital.
+permissions:
+  network: [financialmodelingprep.com]
+  links: [whalewisdom.com, www.dataroma.com, www.sec.gov]
+  env: [FMP_API_KEY]
 ---
 
 # Institutional Flow Tracker

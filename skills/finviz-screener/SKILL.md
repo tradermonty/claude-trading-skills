@@ -1,6 +1,9 @@
 ---
 name: finviz-screener
 description: Build and open FinViz screener URLs from natural language requests. Use when user wants to screen stocks, find stocks matching criteria, filter by fundamentals or technicals, or asks to open FinViz with specific conditions. Supports both Japanese and English input (e.g., "高配当で成長している小型株を探したい", "Find oversold large caps with high ROE").
+permissions:
+  network: []
+  env: [FINVIZ_API_KEY]
 ---
 
 # FinViz Screener

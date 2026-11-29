@@ -1,6 +1,9 @@
 ---
 name: fxmacrodata-calendar
 description: Fetch official FXMacroData macro release-calendar events for trade planning, macro regime checks, and event-risk filters. Use before CPI, NFP, GDP, PCE, retail sales, PMI, and central-bank decision windows.
+permissions:
+  network: [api.fxmacrodata.com]
+  env: [FXMACRODATA_API_KEY]
 ---
 
 # FXMacroData Calendar

@@ -1,6 +1,9 @@
 ---
 name: technical-analyst
 description: This skill should be used when analyzing weekly price charts for stocks, stock indices, cryptocurrencies, or forex pairs. Use this skill when the user provides chart images and requests technical analysis, trend identification, support/resistance levels, scenario planning, or probability assessments based purely on chart data without consideration of news or fundamental factors.
+permissions:
+  network: [financialmodelingprep.com]
+  env: [FMP_API_KEY]
 ---
 
 # Technical Analyst

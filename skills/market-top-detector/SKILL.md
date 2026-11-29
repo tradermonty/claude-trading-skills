@@ -1,6 +1,9 @@
 ---
 name: market-top-detector
 description: Assesses heuristic market top risk using O'Neil Distribution Days, Minervini Leading Stock Deterioration, and Monty Defensive Sector Rotation. Generates a 0-100 composite score with risk zone classification. Use when user asks about market top risk, distribution days, defensive rotation, leadership breakdown, or whether to reduce equity exposure. Focuses on 2-8 week tactical timing signals for 10-20% corrections.
+permissions:
+  network: [financialmodelingprep.com, tradermonty.github.io]
+  env: [FMP_API_KEY]
 ---
 
 # Market Top Detector Skill

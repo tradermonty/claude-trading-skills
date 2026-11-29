@@ -1,6 +1,10 @@
 ---
 name: futures-position-sizer
 description: Calculate contract-based futures position sizes from a direction, entry, and stop-loss, using verified per-symbol contract specs (multiplier, tick size, tick value). Use when the user asks how many futures contracts to trade, wants to size a futures position (ES, NQ, ZB, GC, CL, 6E/E6, VX, BT, ...), or is handing off a contrarian-setup-gate READY_FOR_PLAN direction/invalidation_level for sizing. Pure, offline calculation -- no API keys, no network.
+permissions:
+  network: []
+  links: [www.cboe.com, www.cmegroup.com, www.ice.com]
+  env: []
 ---
 
 # Futures Position Sizer

@@ -1,6 +1,9 @@
 ---
 name: skill-idea-miner
 description: Mine Claude Code session logs for skill idea candidates. Use when running the weekly skill generation pipeline to extract, score, and backlog new skill ideas from recent coding sessions.
+permissions:
+  network: []
+  env: [SKILL_IDEA_MINER_OPT_IN, SKILL_LOOP_CLAUDE_BIN]
 ---
 
 # Skill Idea Miner

@@ -1,6 +1,9 @@
 ---
 name: stockbee-episodic-pivot-analyzer
 description: Analyze Stockbee-style Day 1 Episodic Pivot candidates from earnings, guidance raises, M&A, FDA/regulatory approvals, analyst actions, major contracts, product launches, short-squeeze catalysts, or theme/story events. Scores catalyst quality together with gap/range expansion, volume shock, neglect/revaluation context, liquidity, and risk to the EP-day low. Use when the user asks for EP candidates, episodic pivots, Day 1 catalyst trades, game-changing news reactions, delayed EP watchlists, or handoffs into PEAD monitoring.
+permissions:
+  network: [financialmodelingprep.com]
+  env: [FMP_API_KEY]
 ---
 
 # Stockbee Episodic Pivot Analyzer

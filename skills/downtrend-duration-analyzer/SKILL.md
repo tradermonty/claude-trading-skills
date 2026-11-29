@@ -1,6 +1,10 @@
 ---
 name: downtrend-duration-analyzer
 description: Analyze historical downtrend durations and generate interactive HTML histograms showing typical correction lengths by sector and market cap.
+permissions:
+  network: [financialmodelingprep.com]
+  links: [cdn.plot.ly]
+  env: [FMP_API_KEY]
 ---
 
 # Downtrend Duration Analyzer

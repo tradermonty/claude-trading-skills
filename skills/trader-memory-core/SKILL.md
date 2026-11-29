@@ -1,6 +1,10 @@
 ---
 name: trader-memory-core
 description: Track investment theses across their lifecycle — from screening idea to closed position with postmortem. Register theses from screener outputs, manage state transitions, attach position sizing, review due dates, and generate postmortem reports with P&L and MAE/MFE analysis. Trigger when user says "register thesis", "track this idea", "thesis status", "review due", "close position", "postmortem", or "trading journal".
+permissions:
+  network: [financialmodelingprep.com]
+  links: [docs.astral.sh]
+  env: [FMP_API_KEY]
 ---
 
 # Trader Memory Core

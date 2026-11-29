@@ -1,6 +1,9 @@
 ---
 name: breadth-chart-analyst
 description: This skill should be used when analyzing market breadth charts, specifically the S&P 500 Breadth Index (200-Day MA based) and the US Stock Market Uptrend Stock Ratio charts. Use this skill when the user provides breadth chart images for analysis, requests market breadth assessment, positioning strategy recommendations, or wants to understand medium-term strategic and short-term tactical market outlook based on breadth indicators. Also works WITHOUT chart images by fetching CSV data directly from public sources. All analysis and output are conducted in English.
+permissions:
+  network: [raw.githubusercontent.com, tradermonty.github.io]
+  env: []
 ---
 
 # Breadth Chart Analyst

@@ -1,6 +1,10 @@
 ---
 name: theme-detector
 description: Detect and analyze trending market themes across sectors. Use when user asks about current market themes, trending sectors, sector rotation, thematic investing, what themes are hot or cold, or wants to identify bullish and bearish market narratives with lifecycle analysis.
+permissions:
+  network: [elite.finviz.com, financialmodelingprep.com, raw.githubusercontent.com]
+  links: [github.com]
+  env: [FINVIZ_API_KEY, FMP_API_KEY]
 ---
 
 # Theme Detector

@@ -1,6 +1,9 @@
 ---
 name: mt5-robot-tester
 description: Select the best MetaTrader 5 trading robots (Expert Advisors) that have not been backtested yet, by running the MT5 Strategy Tester from the command line through a 3-round pipeline. Use when the user wants to batch-test MT5 bots/EAs, screen robots across all symbols, optimize EA parameters, or move candidate bots to finalists based on profit, drawdown, positive months/years and equity-curve criteria. Runs terminal64.exe headless; Windows + MetaTrader 5 required at run time.
+permissions:
+  network: []
+  env: [MT5_TERMINAL_PATH]
 ---
 
 # MT5 Robot Tester
