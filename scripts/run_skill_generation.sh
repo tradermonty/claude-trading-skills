@@ -10,6 +10,12 @@
 #   launchctl start com.trade-analysis.skill-generation-weekly
 #   # or: bash scripts/run_skill_generation.sh --mode weekly --dry-run
 
+# Kill switch: SKILL_LOOP_DISABLED=1 stops the job before it does anything.
+if [ "${SKILL_LOOP_DISABLED:-}" = "1" ]; then
+    echo "SKILL_LOOP_DISABLED=1; skipping run." >&2
+    exit 0
+fi
+
 # Allow claude -p subprocess calls even when launched from a Claude Code terminal
 unset CLAUDECODE
 

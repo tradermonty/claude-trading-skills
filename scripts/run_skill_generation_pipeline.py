@@ -27,7 +27,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 import yaml
 
-from scripts import claude_cli  # noqa: E402
+from scripts import automation_guard, claude_cli  # noqa: E402
 
 logger = logging.getLogger("skill_generation")
 
@@ -1324,6 +1324,11 @@ def create_skill_pr(
     if report:
         score = report.get("auto_review", {}).get("score", 0)
 
+    problems = automation_guard.staged_diff_problems(project_root)
+    if problems:
+        logger.error("Automation guard refused the staged diff:\n  - %s", "\n  - ".join(problems))
+        return None
+
     commit_msg = f"Add {skill_name} skill (auto-generated, score {score})"
     commit = subprocess.run(
         ["git", "commit", "-m", commit_msg],
@@ -1806,6 +1811,18 @@ def parse_args():
 def main() -> int:
     args = parse_args()
     project_root = Path(args.project_root).resolve()
+    if automation_guard.disabled():
+        print(f"{automation_guard.KILL_SWITCH_ENV}=1; skipping run.", file=sys.stderr)
+        return 0
+    worst_case = (
+        CLAUDE_BUDGET_MINE + CLAUDE_BUDGET_SCORE
+        if args.mode == "weekly"
+        else CLAUDE_BUDGET_DESIGN + CLAUDE_BUDGET_REVISE * (MAX_DESIGN_ITERATIONS - 1)
+    )
+    cap_problem = automation_guard.spend_cap_problem(worst_case)
+    if cap_problem:
+        print(f"Error: {cap_problem}", file=sys.stderr)
+        return 1
     if not configure_claude_cli():
         return 1
 

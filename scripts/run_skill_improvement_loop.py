@@ -27,7 +27,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from scripts import claude_cli  # noqa: E402
+from scripts import automation_guard, claude_cli  # noqa: E402
 
 logger = logging.getLogger("skill_improvement")
 
@@ -1016,6 +1016,15 @@ def apply_improvement(
                             _rollback(project_root, skill_name, branch_name)
                             return None
 
+        problems = automation_guard.staged_diff_problems(project_root)
+        if problems:
+            logger.error(
+                "Automation guard refused the staged diff; rolling back:\n  - %s",
+                "\n  - ".join(problems),
+            )
+            _rollback(project_root, skill_name, branch_name)
+            return None
+
         commit_msg = f"Improve {skill_name} skill (score {pre_score} -> {re_score})"
         commit = subprocess.run(
             ["git", "commit", "-m", commit_msg],
@@ -1411,6 +1420,15 @@ def run(project_root: Path, dry_run: bool = False, force: bool = False) -> int:
 def main() -> int:
     args = parse_args()
     project_root = Path(args.project_root).resolve()
+    if automation_guard.disabled():
+        print(f"{automation_guard.KILL_SWITCH_ENV}=1; skipping run.", file=sys.stderr)
+        return 0
+    # Two review strategies, each tried CLAUDE_RETRIES + 1 times, then one improvement.
+    worst_case = review_budget_usd() * 2 * (CLAUDE_RETRIES + 1) + CLAUDE_BUDGET_IMPROVE
+    cap_problem = automation_guard.spend_cap_problem(worst_case)
+    if cap_problem:
+        print(f"Error: {cap_problem}", file=sys.stderr)
+        return 1
     if not configure_claude_cli():
         return 1
     return run(project_root, dry_run=args.dry_run, force=args.force)

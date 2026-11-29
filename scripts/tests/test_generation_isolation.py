@@ -229,8 +229,9 @@ def test_real_daily_dry_run_uses_fictional_shared_backlog(repos):
     seed = remote.parent / "seed"
     git(seed.parent, "clone", str(remote), str(seed))
     shutil.copy(ROOT / "scripts/run_skill_generation_pipeline.py", seed / "scripts")
-    shutil.copy(ROOT / "scripts/claude_cli.py", seed / "scripts")  # imported by the pipeline
-    git(seed, "add", "scripts/claude_cli.py")
+    for imported in ("claude_cli.py", "automation_guard.py"):  # imported by the pipeline
+        shutil.copy(ROOT / "scripts" / imported, seed / "scripts")
+        git(seed, "add", f"scripts/{imported}")
     git(
         seed,
         "-c",

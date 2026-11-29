@@ -146,6 +146,9 @@ def share_outputs(primary: Path, checkout: Path) -> None:
 
 
 def launch(primary: Path, mode: str, dry_run: bool = False) -> int:
+    if os.environ.get("SKILL_LOOP_DISABLED", "").strip() == "1":
+        print("SKILL_LOOP_DISABLED=1; skipping run.", file=sys.stderr)
+        return 0
     if fcntl is None:
         raise LaunchError("Generation isolation requires a POSIX system with flock")
     if mode not in {"daily", "weekly"}:

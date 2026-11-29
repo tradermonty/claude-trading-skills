@@ -19,6 +19,12 @@
 
 set -o pipefail
 
+# Kill switch: SKILL_LOOP_DISABLED=1 stops the job before it does anything.
+if [ "${SKILL_LOOP_DISABLED:-}" = "1" ]; then
+    echo "SKILL_LOOP_DISABLED=1; skipping run." >&2
+    exit 0
+fi
+
 export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:${HOME}/.local/bin:/usr/local/bin:$PATH"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
