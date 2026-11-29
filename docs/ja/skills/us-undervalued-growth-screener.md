@@ -72,14 +72,13 @@ generated: false
 
 ## 4. クイックスタート
 
+実行ディレクトリの初期化と候補の調査を完了し、候補JSONを用意した後、既存の実行に検証済み候補を保存します。初期化と調査の手順は以下の「仕組み」を参照してください。
+
 ```bash
-Never copy values, URLs, dates, source IDs, or tickers from synthetic example assets into a live run.
-
-### Step 2 — Build, normalize, and audit the candidate pool
-
-Keep the original user-requested scope in the run contract. If bulk economics are unavailable, build a bounded discovery pool from the fully audited listing universe without narrowing the requested market-cap range. Every listing row used for pool generation must carry validated provider-average or 20+ trading-day liquidity evidence.
-
-When provider screening is available, save one JSONL per lane and combine them deterministically:
+python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py save-candidate \
+  --run-dir reports/us-undervalued-growth-screener/<run-id>/run \
+  --candidate reports/us-undervalued-growth-screener/<run-id>/candidates/<SYMBOL>.json \
+  --stage verified
 ```
 
 ---
