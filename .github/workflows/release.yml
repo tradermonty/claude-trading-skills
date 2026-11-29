@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write # OIDC token for the provenance attestation
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ github.ref_name }}
@@ -50,6 +52,15 @@ jobs:
             echo "Release already exists for $RELEASE_TAG" >&2
             exit 1
           fi
+
+      # Signed SLSA build provenance for every published asset; verify with
+      # `gh attestation verify <file> --repo <owner>/<repo>` (docs/dev/release-compatibility.md).
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/SHA256SUMS
+            dist/*.skill
 
       - name: Create private draft with verified assets
         shell: bash

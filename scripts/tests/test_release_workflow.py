@@ -15,7 +15,11 @@ def test_release_workflow_is_tag_only_and_fail_closed() -> None:
     assert workflow["concurrency"] == {"group": "release", "cancel-in-progress": "false"}
     assert workflow["permissions"] == {"contents": "read"}
     job = workflow["jobs"]["release"]
-    assert job["permissions"] == {"contents": "write"}
+    assert job["permissions"] == {
+        "contents": "write",
+        "id-token": "write",
+        "attestations": "write",
+    }
     assert job["runs-on"] == "ubuntu-latest"
     steps = job["steps"]
     assert all(
