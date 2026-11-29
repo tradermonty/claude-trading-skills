@@ -5,6 +5,7 @@
 #     -v "$PWD/work:/work" -e FMP_API_KEY trading-skills-sandbox <cmd>
 # --user maps to your host uid so the container can write to ./work (the image user is uid 10001).
 # Use --network with an egress allowlist (proxy) instead of "none" for skills that need FMP etc.
+# (docs/dev/sandbox.md).
 # Base images are pinned by digest; bump them deliberately (Dependabot "docker" ecosystem can track them).
 FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016

@@ -2,6 +2,8 @@
 .git
 .env
 .env.*
+.envrc
+.mcp.json
 *.pem
 *.key
 .venv
