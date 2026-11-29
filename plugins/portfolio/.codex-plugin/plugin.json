@@ -1,0 +1,62 @@
+{
+  "name": "trading-skills-portfolio",
+  "version": "0.1.0",
+  "description": "Portfolio, position sizing, journaling, and dividend ops skills. Part of Claude Trading Skills (22 skills referenced from skills/).",
+  "author": {
+    "name": "tradermonty",
+    "url": "https://github.com/tradermonty"
+  },
+  "homepage": "https://tradermonty.github.io/claude-trading-skills/",
+  "repository": "https://github.com/tradermonty/claude-trading-skills",
+  "license": "MIT",
+  "keywords": [
+    "trading",
+    "portfolio",
+    "position-sizing",
+    "dividend",
+    "journaling",
+    "risk",
+    "alpaca",
+    "agent-skills"
+  ],
+  "skills": [
+    "./skills/contrarian-setup-gate",
+    "./skills/data-quality-checker",
+    "./skills/drawdown-circuit-breaker",
+    "./skills/dual-axis-skill-reviewer",
+    "./skills/futures-position-sizer",
+    "./skills/kanchi-dividend-review-monitor",
+    "./skills/kanchi-dividend-sop",
+    "./skills/kanchi-dividend-us-tax-accounting",
+    "./skills/options-strategy-advisor",
+    "./skills/portfolio-manager",
+    "./skills/position-sizer",
+    "./skills/pre-trade-discipline-gate",
+    "./skills/signal-postmortem",
+    "./skills/skill-designer",
+    "./skills/skill-idea-miner",
+    "./skills/skill-integration-tester",
+    "./skills/stockbee-setup-fluency-trainer",
+    "./skills/trade-hypothesis-ideator",
+    "./skills/trade-performance-coach",
+    "./skills/trader-memory-core",
+    "./skills/trading-skills-navigator",
+    "./skills/weekly-performance-digest"
+  ],
+  "interface": {
+    "displayName": "Trading Portfolio",
+    "shortDescription": "Portfolio, position sizing, journaling, and dividend ops skills",
+    "longDescription": "Claude Trading Skills \u2014 portfolio and process pack. Portfolio Manager (optional third-party Alpaca MCP \u2014 configure separately; see skills/portfolio-manager/references/alpaca-mcp-setup.md; not bundled here), position sizing, Kanchi dividend workflows, trader-memory journaling, discipline gates, and navigator/meta tooling. Skills are linked from skills/ without duplication. Docs: https://tradermonty.github.io/claude-trading-skills/. Privacy: https://tradermonty.github.io/claude-trading-skills/en/privacy/.",
+    "category": "Productivity",
+    "developerName": "tradermonty",
+    "websiteURL": "https://tradermonty.github.io/claude-trading-skills/",
+    "websiteUrl": "https://tradermonty.github.io/claude-trading-skills/",
+    "privacyPolicyUrl": "https://tradermonty.github.io/claude-trading-skills/en/privacy/",
+    "termsOfServiceUrl": "https://github.com/tradermonty/claude-trading-skills/blob/main/LICENSE",
+    "logo": "./assets/logo.png",
+    "defaultPrompt": [
+      "Browse the Trading Portfolio skills and recommend where to start.",
+      "Run a workflow that uses the portfolio skills from this plugin."
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "trading-skills-screeners",
+  "version": "0.1.0",
+  "description": "Equity screener and candidate discovery skills. Part of Claude Trading Skills (17 skills referenced from skills/).",
+  "author": {
+    "name": "tradermonty"
+  },
+  "homepage": "https://tradermonty.github.io/claude-trading-skills/",
+  "repository": "https://github.com/tradermonty/claude-trading-skills",
+  "license": "MIT",
+  "keywords": [
+    "trading",
+    "screeners",
+    "vcp",
+    "canslim",
+    "dividend",
+    "finviz",
+    "stockbee",
+    "agent-skills"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "trading-skills-portfolio",
+  "version": "0.1.0",
+  "description": "Portfolio, position sizing, journaling, and dividend ops skills. Part of Claude Trading Skills (22 skills referenced from skills/).",
+  "author": {
+    "name": "tradermonty"
+  },
+  "homepage": "https://tradermonty.github.io/claude-trading-skills/",
+  "repository": "https://github.com/tradermonty/claude-trading-skills",
+  "license": "MIT",
+  "keywords": [
+    "trading",
+    "portfolio",
+    "position-sizing",
+    "dividend",
+    "journaling",
+    "risk",
+    "alpaca",
+    "agent-skills"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "trading-skills-analysis",
+  "version": "0.1.0",
+  "description": "Market regime, breadth, news, and chart analysis skills. Part of Claude Trading Skills (23 skills referenced from skills/).",
+  "author": {
+    "name": "tradermonty"
+  },
+  "homepage": "https://tradermonty.github.io/claude-trading-skills/",
+  "repository": "https://github.com/tradermonty/claude-trading-skills",
+  "license": "MIT",
+  "keywords": [
+    "trading",
+    "analysis",
+    "market-regime",
+    "breadth",
+    "technical-analysis",
+    "news",
+    "macro",
+    "agent-skills"
+  ]
+}

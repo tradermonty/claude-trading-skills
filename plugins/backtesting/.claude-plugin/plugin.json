@@ -1,0 +1,20 @@
+{
+  "name": "trading-skills-backtesting",
+  "version": "0.1.0",
+  "description": "Backtest, edge research, and strategy design skills. Part of Claude Trading Skills (12 skills referenced from skills/).",
+  "author": {
+    "name": "tradermonty"
+  },
+  "homepage": "https://tradermonty.github.io/claude-trading-skills/",
+  "repository": "https://github.com/tradermonty/claude-trading-skills",
+  "license": "MIT",
+  "keywords": [
+    "trading",
+    "backtesting",
+    "edge",
+    "strategy",
+    "manifoldbt",
+    "research",
+    "agent-skills"
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "name": "claude-trading-skills",
+  "interface": {
+    "displayName": "Claude Trading Skills"
+  },
+  "plugins": [
+    {
+      "name": "trading-skills-analysis",
+      "source": {
+        "source": "local",
+        "path": "./plugins/analysis"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "trading-skills-screeners",
+      "source": {
+        "source": "local",
+        "path": "./plugins/screeners"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "trading-skills-backtesting",
+      "source": {
+        "source": "local",
+        "path": "./plugins/backtesting"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "trading-skills-portfolio",
+      "source": {
+        "source": "local",
+        "path": "./plugins/portfolio"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

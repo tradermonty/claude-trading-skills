@@ -129,6 +129,30 @@ See the [Changelog](CHANGELOG.md) for changes and the [release compatibility and
 
 > Tip: `.skill` packages are built from the source folders with tests and local build artifacts omitted. Edit a source folder if you want to customize a skill, then run `python3 scripts/package_skills.py --skill <skill-name>` before uploading to the web app.
 
+### Install the agents skills marketplace
+
+Primary entry: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json). It lists four theme plugins (`analysis`, `screeners`, `backtesting`, `portfolio`) that **link** into existing [`skills/`](skills/) folders (no copies). Add the marketplace from a full git checkout of this repo so those links resolve.
+
+```sh
+# Any agent that reads .agents/plugins/marketplace.json:
+# add this repository as a marketplace, then install e.g.
+# trading-skills-analysis@claude-trading-skills
+```
+
+Claude Code and Codex manifests are included for those agents, but are secondary:
+
+```sh
+# Codex
+codex plugin marketplace add tradermonty/claude-trading-skills
+codex plugin add trading-skills-analysis@claude-trading-skills
+
+# Claude Code
+claude plugin marketplace add tradermonty/claude-trading-skills
+claude plugin install trading-skills-analysis@claude-trading-skills
+```
+
+Replace `trading-skills-analysis` with `trading-skills-screeners`, `trading-skills-backtesting`, or `trading-skills-portfolio` as needed. Portfolio Manager can use a **third-party** Alpaca MCP server; configure it yourself ([setup guide](skills/portfolio-manager/references/alpaca-mcp-setup.md)) — this repo does not ship `.mcp.json` or bundle that server.
+
 ## Supported platforms
 
 The shared project environment supports Python **3.11 to 3.13** on Linux, Windows, and macOS. Packaged standalone skills retain a Python **3.9** source floor. A root-project combination counts as

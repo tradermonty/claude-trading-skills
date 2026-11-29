@@ -128,6 +128,28 @@ FMP / FINVIZ / Alpaca の有料サブスクをまだ持っていない場合は�
 
 > ヒント: `.skill`パッケージはソースフォルダから生成しますが、テストとローカルビルド成果物は除外します。スキルをカスタマイズする場合はソースフォルダを編集し、ウェブアプリ向けに配布するときは`python3 scripts/package_skills.py --skill <skill-name>`を実行してください。
 
+### エージェント向けスキルマーケットプレイスの導入
+
+エントリポイントは [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json) です。`analysis` / `screeners` / `backtesting` / `portfolio` の4プラグインが既存の [`skills/`](skills/) を**リンク参照**します（複製しません）。リンク解決のため、このリポジトリのフル git checkout から marketplace を追加してください。
+
+```sh
+# .agents/plugins/marketplace.json を読むエージェント:
+# このリポジトリを marketplace として追加し、例:
+# trading-skills-analysis@claude-trading-skills をインストール
+```
+
+Claude Code / Codex 用マニフェストもあります（二次的な経路）:
+
+```sh
+codex plugin marketplace add tradermonty/claude-trading-skills
+codex plugin add trading-skills-analysis@claude-trading-skills
+
+claude plugin marketplace add tradermonty/claude-trading-skills
+claude plugin install trading-skills-analysis@claude-trading-skills
+```
+
+必要に応じて `trading-skills-screeners` / `trading-skills-backtesting` / `trading-skills-portfolio` に置き換えます。Portfolio Manager 向けの Alpaca MCP はサードパーティです（[セットアップ](skills/portfolio-manager/references/alpaca-mcp-setup.md)）。本リポジトリは `.mcp.json` を同梱しません。
+
 ## サポート対象プラットフォーム
 
 共有プロジェクト環境は Linux / Windows / macOS 上の **Python 3.11〜3.13** をサポートします。パッケージ化された単体スキルは **Python 3.9** のソース互換性を維持します。

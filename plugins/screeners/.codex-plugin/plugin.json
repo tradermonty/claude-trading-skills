@@ -1,0 +1,57 @@
+{
+  "name": "trading-skills-screeners",
+  "version": "0.1.0",
+  "description": "Equity screener and candidate discovery skills. Part of Claude Trading Skills (17 skills referenced from skills/).",
+  "author": {
+    "name": "tradermonty",
+    "url": "https://github.com/tradermonty"
+  },
+  "homepage": "https://tradermonty.github.io/claude-trading-skills/",
+  "repository": "https://github.com/tradermonty/claude-trading-skills",
+  "license": "MIT",
+  "keywords": [
+    "trading",
+    "screeners",
+    "vcp",
+    "canslim",
+    "dividend",
+    "finviz",
+    "stockbee",
+    "agent-skills"
+  ],
+  "skills": [
+    "./skills/breakout-trade-planner",
+    "./skills/canslim-screener",
+    "./skills/dividend-growth-pullback-screener",
+    "./skills/earnings-trade-analyzer",
+    "./skills/finviz-screener",
+    "./skills/institutional-flow-tracker",
+    "./skills/pair-trade-screener",
+    "./skills/parabolic-short-trade-planner",
+    "./skills/pead-screener",
+    "./skills/stockbee-20pct-study",
+    "./skills/stockbee-episodic-pivot-analyzer",
+    "./skills/stockbee-exhaustion-hammer-screener",
+    "./skills/stockbee-momentum-burst-screener",
+    "./skills/theme-detector",
+    "./skills/us-undervalued-growth-screener",
+    "./skills/value-dividend-screener",
+    "./skills/vcp-screener"
+  ],
+  "interface": {
+    "displayName": "Trading Screeners",
+    "shortDescription": "Equity screener and candidate discovery skills",
+    "longDescription": "Claude Trading Skills \u2014 screeners pack. VCP, CANSLIM, FINVIZ, dividend growth/value, PEAD, pairs, parabolic short, Stockbee setups, themes, and related candidate discovery skills. Skills are referenced from the repo skills/ tree via links (not copied). Docs: https://tradermonty.github.io/claude-trading-skills/. Some screeners need FMP and/or FINVIZ Elite API keys; see skills-index.yaml.",
+    "category": "Productivity",
+    "developerName": "tradermonty",
+    "websiteURL": "https://tradermonty.github.io/claude-trading-skills/",
+    "websiteUrl": "https://tradermonty.github.io/claude-trading-skills/",
+    "privacyPolicyUrl": "https://tradermonty.github.io/claude-trading-skills/en/privacy/",
+    "termsOfServiceUrl": "https://github.com/tradermonty/claude-trading-skills/blob/main/LICENSE",
+    "logo": "./assets/logo.png",
+    "defaultPrompt": [
+      "Browse the Trading Screeners skills and recommend where to start.",
+      "Run a workflow that uses the screeners skills from this plugin."
+    ]
+  }
+}

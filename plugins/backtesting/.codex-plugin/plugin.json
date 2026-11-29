@@ -1,0 +1,51 @@
+{
+  "name": "trading-skills-backtesting",
+  "version": "0.1.0",
+  "description": "Backtest, edge research, and strategy design skills. Part of Claude Trading Skills (12 skills referenced from skills/).",
+  "author": {
+    "name": "tradermonty",
+    "url": "https://github.com/tradermonty"
+  },
+  "homepage": "https://tradermonty.github.io/claude-trading-skills/",
+  "repository": "https://github.com/tradermonty/claude-trading-skills",
+  "license": "MIT",
+  "keywords": [
+    "trading",
+    "backtesting",
+    "edge",
+    "strategy",
+    "manifoldbt",
+    "research",
+    "agent-skills"
+  ],
+  "skills": [
+    "./skills/backtest-expert",
+    "./skills/edge-candidate-agent",
+    "./skills/edge-concept-synthesizer",
+    "./skills/edge-hint-extractor",
+    "./skills/edge-pipeline-orchestrator",
+    "./skills/edge-signal-aggregator",
+    "./skills/edge-strategy-designer",
+    "./skills/edge-strategy-reviewer",
+    "./skills/manifoldbt-backtester",
+    "./skills/mt5-robot-tester",
+    "./skills/residual-edge-analyzer",
+    "./skills/strategy-pivot-designer"
+  ],
+  "interface": {
+    "displayName": "Trading Backtesting",
+    "shortDescription": "Backtest, edge research, and strategy design skills",
+    "longDescription": "Claude Trading Skills \u2014 backtesting and edge-research pack. Includes backtest-expert, manifoldbt, MT5 robot testing, and the edge pipeline (candidate \u2192 hint \u2192 concept \u2192 strategy \u2192 review). Skills are linked from skills/ without duplication. Docs: https://tradermonty.github.io/claude-trading-skills/.",
+    "category": "Productivity",
+    "developerName": "tradermonty",
+    "websiteURL": "https://tradermonty.github.io/claude-trading-skills/",
+    "websiteUrl": "https://tradermonty.github.io/claude-trading-skills/",
+    "privacyPolicyUrl": "https://tradermonty.github.io/claude-trading-skills/en/privacy/",
+    "termsOfServiceUrl": "https://github.com/tradermonty/claude-trading-skills/blob/main/LICENSE",
+    "logo": "./assets/logo.png",
+    "defaultPrompt": [
+      "Browse the Trading Backtesting skills and recommend where to start.",
+      "Run a workflow that uses the backtesting skills from this plugin."
+    ]
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "name": "trading-skills-analysis",
+  "version": "0.1.0",
+  "description": "Market regime, breadth, news, and chart analysis skills. Part of Claude Trading Skills (23 skills referenced from skills/).",
+  "author": {
+    "name": "tradermonty",
+    "url": "https://github.com/tradermonty"
+  },
+  "homepage": "https://tradermonty.github.io/claude-trading-skills/",
+  "repository": "https://github.com/tradermonty/claude-trading-skills",
+  "license": "MIT",
+  "keywords": [
+    "trading",
+    "analysis",
+    "market-regime",
+    "breadth",
+    "technical-analysis",
+    "news",
+    "macro",
+    "agent-skills"
+  ],
+  "skills": [
+    "./skills/breadth-chart-analyst",
+    "./skills/cot-contrarian-detector",
+    "./skills/crypto-regime-analyzer",
+    "./skills/downtrend-duration-analyzer",
+    "./skills/earnings-calendar",
+    "./skills/economic-calendar-fetcher",
+    "./skills/exposure-coach",
+    "./skills/ftd-detector",
+    "./skills/fxmacrodata-calendar",
+    "./skills/ibd-distribution-day-monitor",
+    "./skills/macro-regime-detector",
+    "./skills/market-breadth-analyzer",
+    "./skills/market-environment-analysis",
+    "./skills/market-news-analyst",
+    "./skills/market-top-detector",
+    "./skills/news-reaction-failure-analyzer",
+    "./skills/scenario-analyzer",
+    "./skills/sector-analyst",
+    "./skills/stanley-druckenmiller-investment",
+    "./skills/technical-analyst",
+    "./skills/uptrend-analyzer",
+    "./skills/us-market-bubble-detector",
+    "./skills/us-stock-analysis"
+  ],
+  "interface": {
+    "displayName": "Trading Analysis",
+    "shortDescription": "Market regime, breadth, news, and chart analysis skills",
+    "longDescription": "Claude Trading Skills \u2014 analysis pack. Covers market regime detection, breadth and uptrend dashboards, macro/news reaction analysis, technical and sector chart review, calendars, and multi-signal conviction synthesis. Skills live in the repository skills/ tree and are linked into this plugin without duplication. Documentation: https://tradermonty.github.io/claude-trading-skills/. Alpaca MCP is a third-party optional integration for portfolio workflows (see skills/portfolio-manager/references/alpaca-mcp-setup.md); this plugin does not bundle an MCP server.",
+    "category": "Productivity",
+    "developerName": "tradermonty",
+    "websiteURL": "https://tradermonty.github.io/claude-trading-skills/",
+    "websiteUrl": "https://tradermonty.github.io/claude-trading-skills/",
+    "privacyPolicyUrl": "https://tradermonty.github.io/claude-trading-skills/en/privacy/",
+    "termsOfServiceUrl": "https://github.com/tradermonty/claude-trading-skills/blob/main/LICENSE",
+    "logo": "./assets/logo.png",
+    "defaultPrompt": [
+      "Browse the Trading Analysis skills and recommend where to start.",
+      "Run a workflow that uses the analysis skills from this plugin."
+    ]
+  }
+}

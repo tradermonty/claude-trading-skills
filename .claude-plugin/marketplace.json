@@ -1,0 +1,77 @@
+{
+  "name": "claude-trading-skills",
+  "description": "Agent skills marketplace for Claude Trading Skills (analysis, screeners, backtesting, portfolio)",
+  "owner": {
+    "name": "tradermonty",
+    "url": "https://github.com/tradermonty"
+  },
+  "plugins": [
+    {
+      "name": "trading-skills-analysis",
+      "displayName": "Trading Analysis",
+      "source": "./plugins/analysis",
+      "description": "Market regime, breadth, news, and chart analysis skills. Part of Claude Trading Skills (23 skills referenced from skills/).",
+      "category": "productivity",
+      "keywords": [
+        "trading",
+        "analysis",
+        "market-regime",
+        "breadth",
+        "technical-analysis",
+        "news",
+        "macro",
+        "agent-skills"
+      ]
+    },
+    {
+      "name": "trading-skills-screeners",
+      "displayName": "Trading Screeners",
+      "source": "./plugins/screeners",
+      "description": "Equity screener and candidate discovery skills. Part of Claude Trading Skills (17 skills referenced from skills/).",
+      "category": "productivity",
+      "keywords": [
+        "trading",
+        "screeners",
+        "vcp",
+        "canslim",
+        "dividend",
+        "finviz",
+        "stockbee",
+        "agent-skills"
+      ]
+    },
+    {
+      "name": "trading-skills-backtesting",
+      "displayName": "Trading Backtesting",
+      "source": "./plugins/backtesting",
+      "description": "Backtest, edge research, and strategy design skills. Part of Claude Trading Skills (12 skills referenced from skills/).",
+      "category": "productivity",
+      "keywords": [
+        "trading",
+        "backtesting",
+        "edge",
+        "strategy",
+        "manifoldbt",
+        "research",
+        "agent-skills"
+      ]
+    },
+    {
+      "name": "trading-skills-portfolio",
+      "displayName": "Trading Portfolio",
+      "source": "./plugins/portfolio",
+      "description": "Portfolio, position sizing, journaling, and dividend ops skills. Part of Claude Trading Skills (22 skills referenced from skills/).",
+      "category": "productivity",
+      "keywords": [
+        "trading",
+        "portfolio",
+        "position-sizing",
+        "dividend",
+        "journaling",
+        "risk",
+        "alpaca",
+        "agent-skills"
+      ]
+    }
+  ]
+}
