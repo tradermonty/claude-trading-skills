@@ -42,7 +42,7 @@ def test_masks_account_numbers_and_alpaca_keys():
         "12345678",
         "87654321",
         "PKABCDEFGHIJ",
-        "abcDEF123456",
+        "abcDEF123456",  # pragma: allowlist secret
         "AKZYXWVU",
         "sk-ant",
         "qrst",

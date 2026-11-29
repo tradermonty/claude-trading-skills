@@ -328,7 +328,7 @@ def test_list_logs_prints_paths_without_reading(monkeypatch, tmp_path, isolated_
     assert not output.exists()
 
 
-FAKE_KEY = "sk-FAKEfake1234567890abcdEFGH"
+FAKE_KEY = "sk-FAKEfake1234567890abcdEFGH"  # pragma: allowlist secret
 FAKE_EMAIL = "jane.doe@example.com"
 FAKE_SORT_CODE = "12-34-56"
 
