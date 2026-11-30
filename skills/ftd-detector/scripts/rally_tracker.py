@@ -53,6 +53,7 @@ import copy
 import os
 import sys
 from enum import Enum
+from typing import Optional
 
 from _market_calendar import previous_full_session_index
 from _price_bars import find_bar_gaps, read_price
@@ -859,7 +860,7 @@ class _Replay:
         }
 
 
-def analyze_single_index(history: list[dict], index_name: str, as_of: str | None = None) -> dict:
+def analyze_single_index(history: list[dict], index_name: str, as_of: Optional[str] = None) -> dict:
     """
     Run full FTD analysis for a single index by replaying its whole history.
 
@@ -983,7 +984,7 @@ def get_market_state(
     sp500_history: list[dict],
     nasdaq_history: list[dict],
     nasdaq_label="NASDAQ",
-    as_of: str | None = None,
+    as_of: Optional[str] = None,
 ) -> dict:
     """
     Analyze both indices and produce a merged market state assessment.
