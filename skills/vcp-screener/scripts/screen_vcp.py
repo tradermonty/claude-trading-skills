@@ -881,21 +881,27 @@ def main():
 
     candidate_histories = {}
     setup_histories = {}
+    setup_history_problems = {}
     for i, sym in enumerate(candidate_symbols):
         if (i + 1) % 20 == 0 or i == len(candidate_symbols) - 1:
             print(f"    Progress: {i + 1}/{len(candidate_symbols)}", flush=True)
         data = client.get_historical_prices(sym, days=CANDIDATE_HISTORY_DAYS)
         hist = data.get("historical", []) if isinstance(data, dict) else []
-        problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
+        # Strict components keep the 260-bar window they always consumed, and only that
+        # window decides whether the stock is evaluated. Problems in the older bars that
+        # only the setup-candidate tier reads mark that tier unavailable instead.
+        strict_hist = hist[:STRICT_HISTORY_DAYS] if isinstance(hist, list) else hist
+        problem = history_problem(strict_hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
         if problem:
             outcomes[sym] = failure_reason(client, "historical", sym, problem)
         elif benchmark_problem:
             outcomes[sym] = "benchmark_unavailable"
         else:
-            # strict components keep the 260-bar window they always consumed; only the
-            # setup-candidate tier sees the longer fetch
-            candidate_histories[sym] = hist[:STRICT_HISTORY_DAYS]
-            setup_histories[sym] = hist
+            candidate_histories[sym] = strict_hist
+            setup_problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
+            setup_histories[sym] = None if setup_problem else hist
+            if setup_problem:
+                setup_history_problems[sym] = setup_problem
 
     # Apply Trend Template filter
     print("  Applying 7-point Trend Template...", end=" ", flush=True)
@@ -1012,6 +1018,20 @@ def main():
             setup_historical=setup_histories.get(sym, hist),
         )
 
+        if analysis and sym in setup_history_problems:
+            # older bars only the setup tier reads are unusable: report the tier unavailable
+            analysis["setup_candidate"] = {
+                "candidate": False,
+                "setup_type": None,
+                "entry_zone": None,
+                "pivot_price": None,
+                "distance_to_pivot_pct": None,
+                "vcp_traits": None,
+                "cup": None,
+                "young_stock": analysis["setup_candidate"].get("young_stock"),
+                "data_available": False,
+                "error": f"setup history unavailable ({setup_history_problems[sym]})",
+            }
         if analysis:
             score = analysis["composite_score"]
             print(f"Score: {score:.1f} ({analysis['rating']})")

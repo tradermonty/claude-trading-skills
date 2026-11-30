@@ -445,3 +445,25 @@ def test_longer_fetch_does_not_change_strict_outputs(monkeypatch, tmp_path):
         return [{k: v for k, v in r.items() if k != "setup_candidate"} for r in rep["results"]]
 
     assert strict(new) == strict(old)
+
+
+@pytest.mark.parametrize("damage", ["missing", "duplicate"])
+def test_bad_dates_beyond_the_strict_window_only_disable_the_setup_tier(
+    monkeypatch, tmp_path, damage
+):
+    monkeypatch.setattr(screen_vcp, "passes_trend_filter", lambda *a, **k: True)
+    rows = _long_history()
+    bad = [dict(b) for b in rows]
+    bad[300]["date"] = None if damage == "missing" else bad[299]["date"]
+    new = _run_with_provider(monkeypatch, tmp_path / "new", bad, [])
+    old = _run_with_provider(monkeypatch, tmp_path / "old", rows[:260], [])
+
+    def strict(rep):
+        return [{k: v for k, v in r.items() if k != "setup_candidate"} for r in rep["results"]]
+
+    assert new["results"], "stock must still be evaluated on its valid strict window"
+    assert strict(new) == strict(old)
+    assert new["evaluation_coverage"] == old["evaluation_coverage"]
+    for r in new["results"]:
+        assert r["setup_candidate"]["data_available"] is False
+        assert r["setup_candidate"]["candidate"] is False
