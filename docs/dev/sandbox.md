@@ -45,7 +45,7 @@ response data.
 
    ```
    http_port 3128
-   acl allowed dstdomain financialmodelingprep.com elite.finviz.com finviz.com
+   acl allowed dstdomain -n financialmodelingprep.com elite.finviz.com finviz.com
    acl SSL_ports port 443
    acl CONNECT method CONNECT
    http_access deny !CONNECT
@@ -55,7 +55,9 @@ response data.
    cache deny all
    ```
 
-   `dstdomain` entries without a leading dot match the exact host only.
+   `dstdomain` entries without a leading dot match the exact host only. `-n` stops Squid
+   doing a reverse DNS lookup when a client asks for a raw IP address, so the request is
+   refused without a lookup an outside DNS server could see.
 
 2. Start the proxy on the internal network, then give it (and only it) an outside route:
 
@@ -97,7 +99,7 @@ docker run --rm --network skills-egress -e HTTPS_PROXY=http://egress-proxy:3128 
   trading-skills-sandbox python -c "
 import re, requests
 for url in ('https://financialmodelingprep.com/', 'https://example.com/',
-            'https://financialmodelingprep.com:8443/'):
+            'https://financialmodelingprep.com:8443/', 'https://1.1.1.1/'):
     try: requests.get(url, timeout=8)
     except Exception as e: print(re.search(r'Tunnel connection failed: (\d+)', repr(e)).group(1), url)
 "
@@ -110,8 +112,12 @@ Allowed hosts print `503` (the proxy tried to connect and had no route); denied 
 
 - The allowlist works on host names. It does not stop a skill sending data to FMP or
   FINVIZ themselves, for example in a query string.
-- DNS lookups from the skill container go to Docker's embedded resolver. Whether it
-  forwards outside names on an internal network has not been checked here; treat DNS as a
-  possible side channel.
+- DNS: on the `--internal` network Docker's embedded resolver answers container names
+  (`egress-proxy`) but does not resolve outside names, and the skill container cannot
+  reach an outside DNS server directly (`Network is unreachable`). Checked on Docker
+  Engine 29.5 (Docker Desktop); older Docker releases may forward outside lookups on
+  internal networks, so re-check there. Do not give the skill container `--dns` pointing
+  at a resolver it can reach, and keep DNS servers off the internal network. Only Squid
+  resolves outside names, and only for allowed hosts.
 - The sandbox limits what a run can reach, not what it can compute. Review skill code as
   usual.
