@@ -361,3 +361,27 @@ def test_invalid_high_in_young_gate_is_a_price_gap(monkeypatch, tmp_path):
     )
     assert report["results"] == []
     assert report["evaluation_coverage"]["evaluated"] == 0
+
+
+def test_candidate_histories_cover_the_setup_window(monkeypatch, tmp_path):
+    """The cup detector looks back up to 400 bars; the screener must request that much."""
+    requested = {}
+    hist = history()
+
+    def fetch(symbol, days):
+        requested[symbol] = days
+        return {"historical": hist}
+
+    client = SimpleNamespace(
+        get_batch_quotes=lambda symbols: {s: quote(100) for s in symbols},
+        get_historical_prices=fetch,
+        get_api_stats=lambda: {"api_calls_made": 0, "cache_entries": 0},
+        coverage_failures={},
+    )
+    monkeypatch.setattr(screen_vcp, "FMPClient", lambda **kwargs: client)
+    monkeypatch.setattr(
+        sys, "argv", ["screen_vcp.py", "--universe", "AAA", "--output-dir", str(tmp_path)]
+    )
+    screen_vcp.main()
+    assert requested["AAA"] >= 400
+    assert requested["SPY"] == 260

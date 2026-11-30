@@ -167,7 +167,7 @@ change `valid_vcp`, the composite score or the execution state.
 ## 3-Phase Pipeline
 
 1. **Pre-Filter** - Quote-based screening (price, volume, 52w position) ~101 API calls
-2. **Trend Template** - 7-point Stage 2 filter with 260-day histories ~100 API calls
+2. **Trend Template** - 7-point Stage 2 filter on 400-day stock histories (the strict calculators use the newest 260 bars; the setup-candidate cup detector uses up to 400) ~100 API calls
 3. **VCP Detection** - Pattern analysis, scoring, report generation (no additional API calls)
 
 ### Consumed price-bar data quality

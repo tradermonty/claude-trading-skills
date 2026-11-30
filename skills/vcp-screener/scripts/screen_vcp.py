@@ -268,6 +268,9 @@ def passes_trend_filter(tt_result: dict, trend_min_score: float = 85.0) -> bool:
 YOUNG_STOCK_MAX_BARS = 200  # fewer bars than this cannot compute the 200-day MA
 YOUNG_STOCK_MIN_BARS = 30  # the setup-candidate calculator needs 30 bars
 YOUNG_STOCK_MAX_BELOW_HIGH = 25.0  # % below the all-time (since-listing) high
+# The setup-candidate cup detector looks back up to 400 bars (250-bar cup + 120-bar prior
+# advance + 30-bar pause); strict calculators only consume the newest 260 or fewer.
+CANDIDATE_HISTORY_DAYS = 400
 
 
 def young_stock_trend_ok(historical: list[dict]) -> bool:
@@ -864,13 +867,15 @@ def main():
 
     # Fetch historical data for candidates
     candidate_symbols = [c[0] for c in candidates]
-    print(f"  Fetching 260-day histories for {len(candidate_symbols)} candidates...")
+    print(
+        f"  Fetching {CANDIDATE_HISTORY_DAYS}-day histories for {len(candidate_symbols)} candidates..."
+    )
 
     candidate_histories = {}
     for i, sym in enumerate(candidate_symbols):
         if (i + 1) % 20 == 0 or i == len(candidate_symbols) - 1:
             print(f"    Progress: {i + 1}/{len(candidate_symbols)}", flush=True)
-        data = client.get_historical_prices(sym, days=260)
+        data = client.get_historical_prices(sym, days=CANDIDATE_HISTORY_DAYS)
         hist = data.get("historical", []) if isinstance(data, dict) else []
         problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
         if problem:

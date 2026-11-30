@@ -163,3 +163,25 @@ def test_pause_needs_two_bars_after_the_high():
     if two_after["cup"] is not None:
         # pause_bars counts the pause high itself, so the minimum is 3
         assert two_after["cup"]["pause_bars"] >= 3
+
+
+def test_stale_older_pattern_does_not_hide_a_live_one():
+    path = (
+        _uptrend(60, 50, 100)
+        # an older three-contraction pattern under 100 ...
+        + _line(100, 80, 15)
+        + _line(80, 99, 15)
+        + _line(99, 90, 10)
+        + _line(90, 98.5, 10)
+        + _line(98.5, 95, 6)
+        # ... that broke out (closes well above its pivot), so it is spent
+        + _line(95, 110, 12)
+        # a live two-contraction pattern from the new high
+        + _line(110, 76, 20)  # ~31%
+        + _line(76, 108, 25)
+        + _line(108, 97, 10)  # ~10%
+        + _line(97, 103.5, 6)
+    )
+    r = calculate_setup_candidate(_bars(path))
+    assert r["candidate"] is True
+    assert r["pivot_price"] == pytest.approx(108 * 1.01, rel=0.03)

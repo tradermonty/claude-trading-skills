@@ -248,21 +248,27 @@ def _detect_vcp_variant(bars) -> Optional[dict]:
     sh, sl = _zigzag(h, lo, c)
     if not sh or not sl:
         return None
-    best, best_key = [], (-1, -1)
+    n = len(w)
+
+    def live(ch):
+        """Valid and not stale: no undercut of the last low, no earlier close above the pivot."""
+        if not _valid(ch):
+            return False
+        last = ch[-1]
+        if any(lo[i] < last["lv"] for i in range(last["li"] + 1, n)):
+            return False
+        # the latest bar may be the breakout itself; earlier closes above the pivot mean it already broke out
+        return not any(c[i] > last["hv"] for i in range(last["hi"] + 1, n - 1))
+
+    # Judge staleness per chain before choosing, so a spent older pattern cannot hide a live one.
+    best, best_len = None, -1
     for start in sorted(sh, key=lambda x: x[1], reverse=True)[:STARTS]:
         ch = _pending(_chain(start, sh, sl), h, lo)
-        key = (int(_valid(ch)), len(ch))
-        if key > best_key:
-            best, best_key = ch, key
-    if not _valid(best):
+        if live(ch) and len(ch) > best_len:
+            best, best_len = ch, len(ch)
+    if best is None:
         return None
     last = best[-1]
-    n = len(w)
-    if any(lo[i] < last["lv"] for i in range(last["li"] + 1, n)):
-        return None
-    # the latest bar may be the breakout itself; earlier closes above the pivot mean it already broke out
-    if any(c[i] > last["hv"] for i in range(last["hi"] + 1, n - 1)):
-        return None
     weeks = max(1, round((n - 1 - best[0]["hi"]) / 5))
     depths = [round(x["depth"], 1) for x in best]
     return {
