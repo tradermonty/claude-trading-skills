@@ -85,10 +85,18 @@ response data.
 
 `requests` and `urllib` read `HTTPS_PROXY`. A library that ignores it fails to connect
 rather than bypassing the proxy, because the skill container has no other route. That
-includes yfinance (curl_cffi) and any skill that also needs another host, such as
-vcp-screener's `raw.githubusercontent.com` S&P 500 list. Add a host to the `acl allowed`
-line only after checking it against the skill's `permissions.network` block in
-`SKILL.md`.
+includes yfinance (curl_cffi) and any skill that also needs another host. Add a host to
+the `acl allowed` line only after checking it against the skill's `permissions.network`
+block in `SKILL.md`.
+
+`raw.githubusercontent.com` is deliberately not allowed. The proxy sees only the host
+name, so allowing it would let a skill download anything from any GitHub repository.
+Six skills use it:
+
+| Skill | What it fetches | In the sandbox |
+| --- | --- | --- |
+| vcp-screener, parabolic-short-trade-planner | S&P 500 list (`datasets/s-and-p-500-companies`), only when the FMP key cannot get constituents (free plan, or keys created after 2025-08-31) | Give the symbols yourself: vcp-screener `--universe SYM ...`; parabolic `--universe finviz-csv --universe-csv /work/symbols.csv` (symbol in the first column). Or use an FMP plan that serves `sp500-constituent` |
+| uptrend-analyzer, sector-analyst, breadth-chart-analyst, theme-detector | `tradermonty/uptrend-dashboard` CSVs | Run outside the sandbox. theme-detector still runs without them, minus the uptrend data |
 
 ### Checking the allowlist without sending traffic
 
