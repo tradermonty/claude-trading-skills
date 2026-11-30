@@ -268,10 +268,6 @@ def passes_trend_filter(tt_result: dict, trend_min_score: float = 85.0) -> bool:
 YOUNG_STOCK_MAX_BARS = 200  # fewer bars than this cannot compute the 200-day MA
 YOUNG_STOCK_MIN_BARS = 30  # the setup-candidate calculator needs 30 bars
 YOUNG_STOCK_MAX_BELOW_HIGH = 25.0  # % below the all-time (since-listing) high
-# The setup-candidate cup detector looks back up to 400 bars (250-bar cup + 120-bar prior
-# advance + 30-bar pause); strict calculators only consume the newest 260 or fewer.
-CANDIDATE_HISTORY_DAYS = 400
-STRICT_HISTORY_DAYS = 260  # what the strict pipeline fetched (and consumed) before
 
 
 def young_stock_trend_ok(historical: list[dict]) -> bool:
@@ -360,16 +356,12 @@ def analyze_stock(
     wide_and_loose_threshold: float = 15.0,
     as_of_offset: int = 0,
     price_bar_gap_exclusions: Optional[list] = None,
-    setup_historical: Optional[list[dict]] = None,
 ) -> Optional[dict]:
     """
     Full VCP analysis for a single stock (Phase 3).
     No additional API calls needed - uses pre-fetched data.
 
     Args:
-        setup_historical: Optional longer history (most-recent-first, same newest bar as
-            ``historical``) for the setup-candidate tier only. Strict calculators always
-            consume ``historical``. Defaults to ``historical``.
         as_of_offset: Index into ``historical`` (most-recent-first) that the
             analysis should treat as "today". Default 0 = analyze right edge,
             matching cross-sectional screening. Positive values shift the
@@ -382,11 +374,8 @@ def analyze_stock(
     """
     # Historical mode: shift the as-of cursor by slicing both arrays so
     # historical[as_of_offset] becomes index 0 for every downstream calculator.
-    if setup_historical is None:
-        setup_historical = historical
     if as_of_offset > 0:
         historical = historical[as_of_offset:]
-        setup_historical = setup_historical[as_of_offset:]
         if sp500_history:
             sp500_history = sp500_history[as_of_offset:]
 
@@ -506,7 +495,7 @@ def analyze_stock(
 
     # 9. Broader setup-candidate tier (VCP variant or cup/cheat at its pivot). Additive:
     # it does not change valid_vcp, the composite score or the execution state.
-    setup_candidate = calculate_setup_candidate(setup_historical)
+    setup_candidate = calculate_setup_candidate(historical)
     setup_candidate["young_stock"] = len(historical) < YOUNG_STOCK_MAX_BARS
 
     return {
@@ -875,33 +864,21 @@ def main():
 
     # Fetch historical data for candidates
     candidate_symbols = [c[0] for c in candidates]
-    print(
-        f"  Fetching {CANDIDATE_HISTORY_DAYS}-day histories for {len(candidate_symbols)} candidates..."
-    )
+    print(f"  Fetching 260-day histories for {len(candidate_symbols)} candidates...")
 
     candidate_histories = {}
-    setup_histories = {}
-    setup_history_problems = {}
     for i, sym in enumerate(candidate_symbols):
         if (i + 1) % 20 == 0 or i == len(candidate_symbols) - 1:
             print(f"    Progress: {i + 1}/{len(candidate_symbols)}", flush=True)
-        data = client.get_historical_prices(sym, days=CANDIDATE_HISTORY_DAYS)
+        data = client.get_historical_prices(sym, days=260)
         hist = data.get("historical", []) if isinstance(data, dict) else []
-        # Strict components keep the 260-bar window they always consumed, and only that
-        # window decides whether the stock is evaluated. Problems in the older bars that
-        # only the setup-candidate tier reads mark that tier unavailable instead.
-        strict_hist = hist[:STRICT_HISTORY_DAYS] if isinstance(hist, list) else hist
-        problem = history_problem(strict_hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
+        problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
         if problem:
             outcomes[sym] = failure_reason(client, "historical", sym, problem)
         elif benchmark_problem:
             outcomes[sym] = "benchmark_unavailable"
         else:
-            candidate_histories[sym] = strict_hist
-            setup_problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
-            setup_histories[sym] = None if setup_problem else hist
-            if setup_problem:
-                setup_history_problems[sym] = setup_problem
+            candidate_histories[sym] = hist
 
     # Apply Trend Template filter
     print("  Applying 7-point Trend Template...", end=" ", flush=True)
@@ -1015,23 +992,8 @@ def main():
             max_sma200_extension=args.max_sma200_extension,
             wide_and_loose_threshold=args.wide_and_loose_threshold,
             price_bar_gap_exclusions=price_bar_gap_exclusions,
-            setup_historical=setup_histories.get(sym, hist),
         )
 
-        if analysis and sym in setup_history_problems:
-            # older bars only the setup tier reads are unusable: report the tier unavailable
-            analysis["setup_candidate"] = {
-                "candidate": False,
-                "setup_type": None,
-                "entry_zone": None,
-                "pivot_price": None,
-                "distance_to_pivot_pct": None,
-                "vcp_traits": None,
-                "cup": None,
-                "young_stock": analysis["setup_candidate"].get("young_stock"),
-                "data_available": False,
-                "error": f"setup history unavailable ({setup_history_problems[sym]})",
-            }
         if analysis:
             score = analysis["composite_score"]
             print(f"Score: {score:.1f} ({analysis['rating']})")

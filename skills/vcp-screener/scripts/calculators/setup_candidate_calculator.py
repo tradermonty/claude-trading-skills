@@ -32,6 +32,9 @@ from typing import Optional
 
 BAND_BELOW = 8.0
 BAND_ABOVE = 3.0
+# The screener fetches 260 daily bars; the tier reads at most that window (longer cups
+# simply have less prior-advance history to check).
+MAX_WINDOW = 260
 
 # VCP variant
 VCP_LOOKBACK = 250
@@ -80,7 +83,7 @@ def calculate_setup_candidate(historical_prices: list[dict]) -> dict:
         result["error"] = "Insufficient data (need 30+ days)"
         return result
     # Validate the consumed window in place; never drop or compress bad rows.
-    window = bars[: max(VCP_LOOKBACK, CUP_MAX + PRIOR_BARS + PAUSE_MAX)]
+    window = bars[:MAX_WINDOW]
     bad = [
         b.get("date", f"row-{i}") if isinstance(b, dict) else f"row-{i}"
         for i, b in enumerate(window)
@@ -275,7 +278,6 @@ def _detect_vcp_variant(bars) -> Optional[dict]:
         "pivot": last["hv"],
         "traits": {
             "num_contractions": len(best),
-            "pivot_price": round(last["hv"], 2),
             "depths_pct": depths,
             "footprint": f"{weeks}W {round(max(depths))}/{round(depths[-1])} {len(best)}T",
         },
@@ -286,7 +288,7 @@ def _detect_vcp_variant(bars) -> Optional[dict]:
 
 
 def _detect_cup(bars) -> Optional[dict]:
-    w = list(reversed(bars[: CUP_MAX + PRIOR_BARS + PAUSE_MAX]))
+    w = list(reversed(bars[:MAX_WINDOW]))
     n = len(w)
     if n < CUP_MIN + PAUSE_MIN + 5:
         return None

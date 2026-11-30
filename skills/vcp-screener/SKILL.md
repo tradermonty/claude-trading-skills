@@ -167,7 +167,7 @@ change `valid_vcp`, the composite score or the execution state.
 ## 3-Phase Pipeline
 
 1. **Pre-Filter** - Quote-based screening (price, volume, 52w position) ~101 API calls
-2. **Trend Template** - 7-point Stage 2 filter on 400-day stock histories (the strict calculators use the newest 260 bars; the setup-candidate cup detector uses up to 400) ~100 API calls
+2. **Trend Template** - 7-point Stage 2 filter with 260-day histories ~100 API calls
 3. **VCP Detection** - Pattern analysis, scoring, report generation (no additional API calls)
 
 ### Consumed price-bar data quality
@@ -219,7 +219,7 @@ Reports show evaluated / total and `complete`, `partial` or `not_evaluable`.
 Incomplete coverage means a zero-candidate result is **undetermined**, not an
 absence of opportunities. Valid filter rejections count as evaluated; missing
 quotes, insufficient history, provider failures and candidate-cap exclusions do
-not. Candidate analysis requires 253 usable benchmark sessions and 30 usable stock sessions: each row needs a valid ISO date and finite positive prices, dates must be distinct and newest-first (duplicate, undated or out-of-order history is not evaluated). Stocks with 30-199 sessions (recent listings) cannot pass the 200-day Trend Template; they enter VCP analysis only when the latest close is within 25% of the high since listing, and are marked `setup_candidate.young_stock: true`. Only the newest 260 sessions decide whether a stock is evaluated; if older bars that only the setup-candidate tier reads are unusable, that tier reports `data_available: false` and the strict result is unaffected. Stocks with fewer than 253 sessions are left out of the cross-sectional RS percentile ranking (they keep their own RS estimate), so admitting them never changes the RS or composite score of an established stock.
+not. Candidate analysis requires 253 usable benchmark sessions and 30 usable stock sessions: each row needs a valid ISO date and finite positive prices, dates must be distinct and newest-first (duplicate, undated or out-of-order history is not evaluated). Stocks with 30-199 sessions (recent listings) cannot pass the 200-day Trend Template; they enter VCP analysis only when the latest close is within 25% of the high since listing, and are marked `setup_candidate.young_stock: true`. Stocks with fewer than 253 sessions are left out of the cross-sectional RS percentile ranking (they keep their own RS estimate), so admitting them never changes the RS or composite score of an established stock.
 Do not treat successful report generation as complete evaluation.
 
 - `vcp_screener_YYYY-MM-DD_HHMMSS.json` - Structured results

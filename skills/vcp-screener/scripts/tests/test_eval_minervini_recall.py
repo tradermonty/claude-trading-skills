@@ -189,16 +189,6 @@ def _setup_analyze(dist):
     return fake
 
 
-def test_setup_tier_respects_the_configured_band():
-    hist = _bars(300)
-    res = ev.evaluate_entry(
-        "XYZ", "2021-10-05", hist, hist, analyze=_setup_analyze(-3.5), below_pct=0, above_pct=0
-    )
-    assert res["setup_status"] == "no_signal"
-    res = ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=_setup_analyze(-3.5))
-    assert res["setup_status"] == "candidate"
-
-
 def test_setup_tier_applies_the_young_stock_gate():
     # 134 bars, latest close far below the since-listing high: the screener would not admit it
     hist = _bars(134)
@@ -225,28 +215,6 @@ def test_strict_eligibility_is_per_session():
     res = ev.evaluate_entry("XYZ", entry, hist, hist, analyze=fake, window=10)
     assert res["status"] == "candidate"
     assert all(len([b for b in hist if b["date"] <= d]) >= ev.MIN_BARS for d in res["hit_dates"])
-
-
-def test_widened_band_reaches_detected_setups():
-    hist = _bars(300)
-
-    def fake(symbol, historical, quote, sp500_history, **kw):
-        return {
-            "valid_vcp": False,
-            "vcp_pattern": {},
-            "trend_template": {},
-            "setup_candidate": {
-                "candidate": False,  # outside the calculator's own -8% band
-                "setup_type": "cup_with_handle",
-                "entry_zone": "handle",
-                "distance_to_pivot_pct": -9.99,
-            },
-        }
-
-    res = ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=fake, below_pct=12)
-    assert res["setup_status"] == "candidate"
-    res = ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=fake)
-    assert res["setup_status"] == "no_signal"
 
 
 def test_unavailable_setup_data_is_not_a_miss():
@@ -298,44 +266,3 @@ def test_real_analyzer_unavailable_sessions_are_not_misses():
         assert res["setup_status"] == "no_data", (field, res["setup_status"])
         s = ev.summarize([res])
         assert s["evaluable"] == 0 and s["setup"]["evaluable"] == 0
-
-
-def test_narrow_band_still_finds_the_other_detected_setup():
-    hist = _bars(300)
-
-    def fake(symbol, historical, quote, sp500_history, **kw):
-        close = historical[0]["close"]
-        return {
-            "valid_vcp": False,
-            "vcp_pattern": {},
-            "trend_template": {},
-            "setup_candidate": {
-                "candidate": True,
-                "setup_type": "vcp",  # the calculator picked the VCP (-6.5%, inside its own band)
-                "distance_to_pivot_pct": -6.49,
-                "vcp_traits": {"pivot_price": close / (1 - 0.0649)},
-                "cup": {"pivot": close / (1 - 0.0152), "entry_zone": "handle"},  # -1.5%
-            },
-        }
-
-    res = ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=fake, window=1, below_pct=2)
-    assert res["setup_status"] == "candidate"
-    assert res["setup_types"] == ["cup_with_handle"]
-
-
-def test_real_calculator_exposes_both_pivots():
-    from calculators.setup_candidate_calculator import calculate_setup_candidate
-    from test_setup_candidate_calculator import _bars as cbars
-    from test_setup_candidate_calculator import _line, _uptrend
-
-    path = (
-        _uptrend()
-        + _line(100, 80, 15)
-        + _line(80, 99, 15)
-        + _line(99, 90, 10)
-        + _line(90, 98.5, 10)
-        + _line(98.5, 95, 6)
-        + [96.5, 97.0]
-    )
-    r = calculate_setup_candidate(cbars(path))
-    assert r["vcp_traits"]["pivot_price"] == r["pivot_price"]

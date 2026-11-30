@@ -28,7 +28,7 @@ Treat them as working values, not exact book rules.
 
 ## How the setup-candidate tier applies them
 
-`calculators/setup_candidate_calculator.py`:
+`calculators/setup_candidate_calculator.py` (reads at most the newest 260 bars, the window the screener fetches):
 
 - **VCP variant:** ATR(14) x 1.5 ZigZag swings over 250 bars; pullbacks shorter than 5
   bars merge into the contraction; later highs only need to stay at or below the first

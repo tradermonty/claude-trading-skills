@@ -40,7 +40,7 @@ The VCP Screener automates detection of Mark Minervini's Volatility Contraction 
 
 **3-Phase Pipeline:**
 1. **Pre-Filter** -- Quote-based screening on price, volume, and 52-week position (~101 API calls)
-2. **Trend Template** -- Minervini's 7-point Stage 2 filter using 400-day price histories (~100 API calls)
+2. **Trend Template** -- Minervini's 7-point Stage 2 filter using 260-day price histories (~100 API calls)
 3. **VCP Detection** -- Pattern analysis, contraction scoring, pivot calculation (no additional API calls)
 
 ---
@@ -88,7 +88,7 @@ python3 skills/vcp-screener/scripts/screen_vcp.py --output-dir reports/
 - Cost: ~101 API calls (1 batch quote + individual quotes)
 
 **Phase 2 -- Trend Template (Minervini's 7-Point Check):**
-- Fetches 400-day price history for each pre-filtered stock (strict calculators use the newest 260 bars; the setup-candidate cup detector uses up to 400)
+- Fetches 260-day price history for each pre-filtered stock
 - Applies Minervini's Stage 2 trend template:
   - Price above 50-day and 150-day moving averages
   - 50-day MA above 150-day MA

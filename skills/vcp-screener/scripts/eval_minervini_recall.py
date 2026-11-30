@@ -122,36 +122,16 @@ def evaluate_entry(
         if len(h) >= MIN_BARS and is_vcp and near:
             hits.append(d)
         sc = res.get("setup_candidate") or {}
-        sdist = sc.get("distance_to_pivot_pct")
         if sc.get("data_available") is not False:
             setup_judged += 1
-        # Apply the screener's own admission gate for recent listings (the young-stock rule)
-        # and the configured band. The 200-day Trend Template gate is not applied, for
-        # either tier, so this measures detection recall rather than full-pipeline recall.
-        # Every detected pivot (the VCP variant's and the cup's) is judged against the
-        # requested band, not the calculator's own fixed band, so --below/--above can widen
-        # or narrow it without hiding a setup the calculator did not pick.
+        # The setup tier uses the calculator's own candidate flag (its fixed -8%..+3% band);
+        # --below/--above apply to the strict tier only. The screener's young-stock gate is
+        # applied; the 200-day Trend Template gate is not (for either tier), so this measures
+        # detection recall rather than full-pipeline recall.
         admitted = len(h) >= YOUNG_STOCK_MAX_BARS or young_stock_trend_ok(h)
-        pivots = [
-            ("vcp", (sc.get("vcp_traits") or {}).get("pivot_price")),
-            ("cup_with_handle", (sc.get("cup") or {}).get("pivot")),
-        ]
-        if sc.get("setup_type") and sdist is not None:  # analyzers that only report the pick
-            pivots.append((sc["setup_type"], None))
-        close = h[0]["close"]
-        picked = None
-        for name, piv in pivots:
-            dd = (
-                (close / piv - 1) * 100
-                if piv
-                else (sdist if name == sc.get("setup_type") else None)
-            )
-            if dd is not None and -below_pct <= dd <= above_pct:
-                picked = name
-                break
-        if picked and admitted:
+        if sc.get("candidate") and admitted:
             setup_hits.append(d)
-            setup_types.append(picked)
+            setup_types.append(sc.get("setup_type"))
         per_day.append(
             {
                 "date": d,
