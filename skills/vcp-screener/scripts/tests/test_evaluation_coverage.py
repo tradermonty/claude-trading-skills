@@ -261,3 +261,59 @@ def test_young_stock_far_below_high_is_filtered(monkeypatch, tmp_path):
         monkeypatch, tmp_path, {"YNG": q}, histories={"YNG": young, "SPY": history()}
     )
     assert "YNG" not in [r["symbol"] for r in report["results"]]
+
+
+def _young_far_below(n=40):
+    """n bars newest first: climbed to ~100, now ~28% below the high (fails the young-stock rule)."""
+    out = []
+    for i in range(n):
+        c = 72.0 if i < 6 else 100 - 0.4 * (i - 6)
+        out.append(
+            {
+                "date": (date(2026, 11, 13) - timedelta(days=i)).isoformat(),
+                "close": c,
+                "high": c * 1.01,
+                "low": c * 0.99,
+                "volume": 500000,
+            }
+        )
+    return out
+
+
+def test_rejected_young_stock_counts_as_evaluated(monkeypatch, tmp_path):
+    young = _young_far_below()
+    q = {"price": young[0]["close"], "yearHigh": 101.0, "yearLow": 40.0, "volume": 500000}
+    report, _ = run_screen(
+        monkeypatch, tmp_path, {"YNG": q}, histories={"YNG": young, "SPY": history()}
+    )
+    assert report["results"] == []
+    cov = report["evaluation_coverage"]
+    assert cov["evaluated"] == 1
+    assert cov["not_evaluated_reasons"] == {}
+
+
+def test_young_stocks_do_not_change_existing_scores(monkeypatch, tmp_path):
+    old = history()
+    q_old = {"price": old[0]["close"], "yearHigh": 105, "yearLow": 60, "volume": 500000}
+    alone, _ = run_screen(
+        monkeypatch, tmp_path / "a", {"OLD": q_old}, histories={"OLD": old, "SPY": history()}
+    )
+    young = _young_history(100)
+    q_y = {
+        "price": young[0]["close"],
+        "yearHigh": max(b["high"] for b in young),
+        "yearLow": 20,
+        "volume": 500000,
+    }
+    both, _ = run_screen(
+        monkeypatch,
+        tmp_path / "b",
+        {"OLD": q_old, "YNG": q_y},
+        histories={"OLD": old, "YNG": young, "SPY": history()},
+    )
+    pick = lambda rep: next((r for r in rep["results"] if r["symbol"] == "OLD"), None)  # noqa: E731
+    a, b = pick(alone), pick(both)
+    assert (a is None) == (b is None)
+    if a is not None:
+        assert a["composite_score"] == b["composite_score"]
+        assert a["relative_strength"] == b["relative_strength"]

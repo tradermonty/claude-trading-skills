@@ -137,3 +137,29 @@ def test_vcp_footprint_notation():
     fp = r["vcp_traits"]["footprint"]
     assert fp.endswith("T")
     assert "W" in fp and "/" in fp
+
+
+def test_nonfinite_older_high_does_not_crash():
+    bars = _bars(
+        _uptrend(140, 50, 100)
+        + _line(100, 75, 30)
+        + _line(75, 99, 35)
+        + _line(99, 94, 6)
+        + [95.0, 96.0, 96.5]
+    )
+    bars[121]["high"] = float("inf")
+    r = calculate_setup_candidate(bars)  # must not raise
+    assert r["candidate"] in (True, False)
+    bars[60]["low"] = float("nan")
+    calculate_setup_candidate(bars)
+
+
+def test_pause_needs_two_bars_after_the_high():
+    base = _uptrend(140, 50, 100) + _line(100, 75, 30) + _line(75, 99, 35)
+    one_after = calculate_setup_candidate(_bars(base + [99.5, 97.0]))
+    # the high plus one more bar is too short a pause for a handle or cheat
+    assert one_after["cup"] is None or one_after["cup"]["pause_bars"] >= 3
+    two_after = calculate_setup_candidate(_bars(base + [99.5, 97.0, 97.5]))
+    if two_after["cup"] is not None:
+        # pause_bars counts the pause high itself, so the minimum is 3
+        assert two_after["cup"]["pause_bars"] >= 3

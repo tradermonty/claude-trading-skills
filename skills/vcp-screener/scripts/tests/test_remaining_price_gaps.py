@@ -285,7 +285,16 @@ def test_screen_does_not_validate_old_unconsumed_fields(monkeypatch, tmp_path, v
     report, _ = run_screen(
         monkeypatch, tmp_path / "actual", {"GOOD": data}, {"GOOD": bars, "SPY": history()}
     )
-    assert report["results"] == expected["results"]
+
+    # The strict pipeline does not consume these bars. The additive setup-candidate tier does
+    # (its window reaches 400 bars), so it reports itself unavailable instead of guessing.
+    def strict(results):
+        return [{k: v for k, v in r.items() if k != "setup_candidate"} for r in results]
+
+    assert strict(report["results"]) == strict(expected["results"])
+    for r in report["results"]:
+        assert r["setup_candidate"]["data_available"] is False
+        assert r["setup_candidate"]["candidate"] is False
     assert report["evaluation_coverage"] == expected["evaluation_coverage"]
     assert "price_bar_gap_exclusions" not in report["metadata"]
 

@@ -36,8 +36,9 @@ Treat them as working values, not exact book rules.
   be the shallowest and <= 0.70 x T1, pattern >= 15 bars; rejected if price undercut the
   last low or already closed above the pivot.
 - **Cup with handle / cheat:** cup 15-250 bars, 12-50% deep, >= 25% advance into the left
-  lip over the prior 120 bars, right-side high within 5% of the lip; a 3-30 bar pause that
-  has not broken out and stays above the cup low. Upper third = handle (<= 15% deep, low
+  lip over the prior 120 bars, right-side high within 5% of the lip; a 3-30 bar pause
+  (counting the pause high itself, so at least two bars after it) that has not broken out
+  and stays above the cup low. Upper third = handle (<= 15% deep, low
   above the cup midpoint); lower or middle third = cheat / low cheat (<= 10% range).
 - **Candidate:** either setup is found and the close is within -8% to +3% of its pivot.
 - **Recent listings:** the screener evaluates stocks with 30-199 bars through a young-stock

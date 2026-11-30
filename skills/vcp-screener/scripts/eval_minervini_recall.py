@@ -92,6 +92,7 @@ def evaluate_entry(
 
         analyze = screen_vcp.analyze_stock
     from historical_scanner import build_quote_from_history
+    from screen_vcp import YOUNG_STOCK_MAX_BARS, young_stock_trend_ok
 
     per_day, hits, setup_hits, setup_types = [], [], [], []
     for d in days:
@@ -108,7 +109,13 @@ def evaluate_entry(
         if strict_ok and is_vcp and near:
             hits.append(d)
         sc = res.get("setup_candidate") or {}
-        if sc.get("candidate"):
+        sdist = sc.get("distance_to_pivot_pct")
+        # Apply the screener's own admission gate for recent listings (the young-stock rule)
+        # and the configured band. The 200-day Trend Template gate is not applied, for
+        # either tier, so this measures detection recall rather than full-pipeline recall.
+        admitted = len(h) >= YOUNG_STOCK_MAX_BARS or young_stock_trend_ok(h)
+        in_band = sdist is not None and -below_pct <= sdist <= above_pct
+        if sc.get("candidate") and admitted and in_band:
             setup_hits.append(d)
             setup_types.append(sc.get("setup_type"))
         per_day.append(

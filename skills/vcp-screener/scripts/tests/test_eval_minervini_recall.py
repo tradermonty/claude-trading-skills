@@ -138,6 +138,7 @@ def test_setup_candidate_tier_is_counted_separately():
                 "candidate": hit,
                 "setup_type": "cup_with_handle" if hit else None,
                 "entry_zone": "handle" if hit else None,
+                "distance_to_pivot_pct": -2.0 if hit else None,
             },
         }
 
@@ -169,3 +170,41 @@ def test_summary_reports_setup_tier():
         "no_data": 0,
         "evaluable": 2,
     }
+
+
+def _setup_analyze(dist):
+    def fake(symbol, historical, quote, sp500_history, **kw):
+        return {
+            "valid_vcp": False,
+            "vcp_pattern": {},
+            "trend_template": {},
+            "setup_candidate": {
+                "candidate": True,
+                "setup_type": "vcp",
+                "entry_zone": "pivot",
+                "distance_to_pivot_pct": dist,
+            },
+        }
+
+    return fake
+
+
+def test_setup_tier_respects_the_configured_band():
+    hist = _bars(300)
+    res = ev.evaluate_entry(
+        "XYZ", "2021-10-05", hist, hist, analyze=_setup_analyze(-3.5), below_pct=0, above_pct=0
+    )
+    assert res["setup_status"] == "no_signal"
+    res = ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=_setup_analyze(-3.5))
+    assert res["setup_status"] == "candidate"
+
+
+def test_setup_tier_applies_the_young_stock_gate():
+    # 134 bars, latest close far below the since-listing high: the screener would not admit it
+    hist = _bars(134)
+    for b in hist[:20]:
+        for k in ("open", "high", "low", "close"):
+            b[k] *= 0.6
+    entry = "2021-05-20"
+    res = ev.evaluate_entry("YNG", entry, hist, hist, analyze=_setup_analyze(-1.0))
+    assert res["setup_status"] == "no_signal"

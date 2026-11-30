@@ -14,9 +14,9 @@ cheat), not as one pattern, so the tier accepts either:
    contraction must be the shallowest and <= 0.70 x T1, and the pattern is rejected if
    price undercut the last low or already closed above the pivot.
 2. A cup with handle, or a cheat / low-cheat pause inside the cup: cup 15-250 bars,
-   12-50% deep, >= 25% advance into the left lip, and a 3-30 bar pause that has not
-   broken out. A pause in the upper third is a handle (<= 15% deep); in the lower or
-   middle third it is a cheat (<= 10% range).
+   12-50% deep, >= 25% advance into the left lip, and a 3-30 bar pause (counting the
+   pause high itself) that has not broken out. A pause in the upper third is a handle
+   (<= 15% deep); in the lower or middle third it is a cheat (<= 10% range).
 
 A setup is a candidate when it is detected and the latest close is within
 -8% .. +3% of its pivot. Returned fields are new; nothing in the existing VCP result
@@ -27,6 +27,7 @@ references/minervini_setup_taxonomy.md) and were checked against his 2021 US Inv
 Championship entries (scripts/eval_minervini_recall.py).
 """
 
+import math
 from typing import Optional
 
 BAND_BELOW = 8.0
@@ -74,9 +75,21 @@ def calculate_setup_candidate(historical_prices: list[dict]) -> dict:
         "cup": None,
         "error": None,
     }
-    bars = [b for b in (historical_prices or []) if _ok_bar(b)]
+    bars = list(historical_prices or [])
     if len(bars) < 30:
         result["error"] = "Insufficient data (need 30+ days)"
+        return result
+    # Validate the consumed window in place; never drop or compress bad rows.
+    window = bars[: max(VCP_LOOKBACK, CUP_MAX + PRIOR_BARS + PAUSE_MAX)]
+    bad = [
+        b.get("date", f"row-{i}") if isinstance(b, dict) else f"row-{i}"
+        for i, b in enumerate(window)
+        if not _ok_bar(b)
+    ]
+    if bad:
+        result.update(
+            data_available=False, error=f"Invalid price data in consumed window ({len(bad)} bars)"
+        )
         return result
     last_close = float(bars[0]["close"])
 
@@ -114,8 +127,14 @@ def calculate_setup_candidate(historical_prices: list[dict]) -> dict:
 
 def _ok_bar(b: dict) -> bool:
     try:
-        return all(float(b[k]) > 0 for k in ("high", "low", "close"))
-    except (KeyError, TypeError, ValueError):
+        vals = [b[k] for k in ("high", "low", "close")]
+    except (KeyError, TypeError):
+        return False
+    if any(isinstance(v, bool) for v in vals):
+        return False
+    try:
+        return all(math.isfinite(float(v)) and float(v) > 0 for v in vals)
+    except (TypeError, ValueError):
         return False
 
 
@@ -312,7 +331,7 @@ def _detect_cup(bars) -> Optional[dict]:
                     "cup_bars": r - lip,
                     "depth_pct": round(depth, 1),
                     "pause_depth_pct": round(pdepth, 1),
-                    "pause_bars": n - 1 - r,
+                    "pause_bars": n - r,  # bars from the pause high to now, inclusive (3-30)
                     "position_in_cup": round(pos, 2),
                 },
             )

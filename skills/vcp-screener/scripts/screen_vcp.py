@@ -906,8 +906,8 @@ def main():
         # Recent listings (30-199 bars) cannot pass the 200-day Trend Template; they enter
         # Phase 3 only through the young-stock rule (near the since-listing high).
         if young:
+            outcomes[sym] = None  # a completed filter decision either way
             if young_stock_trend_ok(hist):
-                outcomes[sym] = None
                 trend_passed.append((sym, quote))
             continue
 
@@ -1001,10 +1001,18 @@ def main():
     print()
 
     # Re-rank RS across the universe for percentile-based scoring
+    # Recent listings (young-stock rule) are left out of the percentile population so that
+    # admitting them cannot change the RS or composite score of any established stock.
     if results:
-        rs_map = {r["symbol"]: r["relative_strength"] for r in results}
-        ranked_rs = rank_relative_strength_universe(rs_map)
+        rs_map = {
+            r["symbol"]: r["relative_strength"]
+            for r in results
+            if not (r.get("setup_candidate") or {}).get("young_stock")
+        }
+        ranked_rs = rank_relative_strength_universe(rs_map) if rs_map else {}
         for r in results:
+            if r["symbol"] not in ranked_rs:
+                continue
             r["relative_strength"] = ranked_rs[r["symbol"]]
             # Recalculate composite score with updated RS (preserving state caps)
             composite = calculate_composite_score(
