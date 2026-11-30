@@ -1,0 +1,125 @@
+"""Tests for the Minervini 2021 recall benchmark harness (no network)."""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+import eval_minervini_recall as ev  # noqa: E402
+
+
+def _bars(n, start_close=100.0):
+    """n daily bars, newest first, dates 2021-01-01 + i (calendar days are fine here)."""
+    out = []
+    for i in range(n):
+        c = start_close + i * 0.1
+        out.append(
+            {
+                "date": f"2021-{1 + i // 28:02d}-{1 + i % 28:02d}",
+                "open": c,
+                "high": c + 1,
+                "low": c - 1,
+                "close": c,
+                "volume": 1e6,
+            }
+        )
+    return out[::-1]
+
+
+def test_load_entries_reads_bundled_csv():
+    entries = ev.load_entries(ev.DEFAULT_ENTRIES)
+    assert len(entries) == 21
+    assert entries[0] == ("ANF", "2021-01-04")
+    assert ("TSLA", "2021-09-24") in entries
+
+
+def test_judging_sessions_exclude_entry_day_and_later():
+    hist = _bars(100)
+    days = ev.judging_sessions(hist, "2021-03-05", window=10)
+    assert len(days) == 10
+    assert all(d < "2021-03-05" for d in days)
+    assert days == sorted(days, reverse=True)
+    assert days[0] == "2021-03-04"
+
+
+def test_evaluate_entry_counts_candidate_near_pivot():
+    hist = _bars(300)
+    spy = _bars(300)
+    calls = []
+
+    def fake_analyze(symbol, historical, quote, sp500_history, **kw):
+        calls.append(historical[0]["date"])
+        assert sp500_history[0]["date"] == historical[0]["date"]  # aligned, no lookahead
+        close = historical[0]["close"]
+        hit = historical[0]["date"] == "2021-10-03"
+        return {
+            "valid_vcp": hit,
+            "vcp_pattern": {"pivot_price": close * 1.02},
+            "trend_template": {"raw_score": 100},
+        }
+
+    res = ev.evaluate_entry("XYZ", "2021-10-05", hist, spy, analyze=fake_analyze, window=10)
+    assert res["status"] == "candidate"
+    assert res["hit_dates"] == ["2021-10-03"]
+    assert max(calls) < "2021-10-05"
+
+
+def test_evaluate_entry_rejects_far_from_pivot_and_reports_reason():
+    hist = _bars(300)
+
+    def fake_analyze(symbol, historical, quote, sp500_history, **kw):
+        return {
+            "valid_vcp": True,
+            "vcp_pattern": {"pivot_price": historical[0]["close"] * 1.5, "error": None},
+            "trend_template": {"raw_score": 100},
+        }
+
+    res = ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=fake_analyze, window=5)
+    assert res["status"] == "no_signal"
+    assert res["sessions_checked"] == 5
+
+
+def test_vcp_candidate_field_also_counts():
+    hist = _bars(300)
+
+    def fake_analyze(symbol, historical, quote, sp500_history, **kw):
+        return {
+            "valid_vcp": False,
+            "vcp_candidate": True,
+            "vcp_pattern": {"pivot_price": historical[0]["close"]},
+            "trend_template": {},
+        }
+
+    assert (
+        ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=fake_analyze)["status"]
+        == "candidate"
+    )
+
+
+def test_insufficient_history_is_not_a_miss():
+    res = ev.evaluate_entry("NEW", "2021-02-01", _bars(20), _bars(20), analyze=lambda *a, **k: {})
+    assert res["status"] == "insufficient_data"
+
+
+def test_missing_history_is_reported():
+    res = ev.evaluate_entry("GONE", "2021-02-01", [], _bars(20), analyze=lambda *a, **k: {})
+    assert res["status"] == "no_data"
+
+
+def test_summary_counts_by_status():
+    s = ev.summarize(
+        [
+            {"status": "candidate"},
+            {"status": "no_signal"},
+            {"status": "no_data"},
+            {"status": "candidate"},
+        ]
+    )
+    assert s == {
+        "candidate": 2,
+        "no_signal": 1,
+        "insufficient_data": 0,
+        "no_data": 1,
+        "evaluable": 3,
+        "total": 4,
+    }
