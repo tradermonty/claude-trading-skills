@@ -394,9 +394,10 @@ Common outcomes and where they come from (grep the `*.log`):
 - **`Not on main branch` / `Working tree has non-safe dirty files`** → the
   git-safety precondition aborted the run (by design). Clean the tree / switch
   to `main`.
-- **`design_failed` / `review_failed` / `pr_failed`** (in
+- **`design_failed` / `review_failed` / `guard_refused` / `pr_failed`** (in
   `.skill_generation_state.json` / backlog) → generation pipeline outcomes;
-  `review_failed` is terminal (content quality), the others retry once.
+  `review_failed` (content quality) and `guard_refused` (the automation guard
+  refused the staged diff; the log lists why) are terminal, the others retry once.
 - **Quality-gate rollback** (improvement loop) → re-scored skill did not
   improve; the change was reverted by design.
 - **PR not opened** → almost always the `gh` account (see §6); check the log

@@ -139,8 +139,8 @@ Self-Improvement Loop to continuously expand the skill catalog.
 ### How It Works
 
 1. **Weekly mining** — scans Claude Code session logs for recurring patterns that could become skills, then scores each idea for novelty, feasibility, and trading value.
-2. **Backlog scoring** — stores ranked ideas in `logs/.skill_generation_backlog.yaml` with status tracking (`pending`, `in_progress`, `completed`, `design_failed`, `review_failed`, `pr_failed`).
-3. **Daily selection** — picks the highest-scoring `pending` idea; retries `design_failed` / `pr_failed` once (`review_failed` is terminal).
+2. **Backlog scoring** — stores ranked ideas in `logs/.skill_generation_backlog.yaml` with status tracking (`pending`, `in_progress`, `completed`, `design_failed`, `review_failed`, `guard_refused`, `pr_failed`).
+3. **Daily selection** — picks the highest-scoring `pending` idea; retries `design_failed` / `pr_failed` once (`review_failed` and `guard_refused` are terminal).
 4. **Design & review** — the Skill Designer builds a complete skill (SKILL.md, references, scripts), then the Dual-Axis Reviewer scores it. If the score is too low, the idea is marked `review_failed`.
 5. **PR creation** — commits the new skill to a feature branch and opens a GitHub PR for human review.
 

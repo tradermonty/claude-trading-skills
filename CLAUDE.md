@@ -718,7 +718,7 @@ An automated pipeline that mines session logs for skill ideas (weekly) and desig
 - Weekly mode mines session logs and scores ideas into `logs/.skill_generation_backlog.yaml`
 - Daily mode picks the highest-scoring eligible idea and generates a complete skill
 - `select_next_idea()` prioritizes pending ideas by composite score; retries `design_failed`/`pr_failed` once
-- `review_failed` is terminal (no retry) since it indicates content quality issues
+- `review_failed` is terminal (no retry) since it indicates content quality issues; so is `guard_refused` (the automation guard refused the staged diff)
 - Runtime dedup checks `skills/<name>/SKILL.md` existence before processing
 - `_check_unexpected_changes()` detects modifications outside `skills/<name>/` and `reports/`; preserves branch for manual inspection
 - Atomic backlog updates via `tempfile` + `os.replace()`

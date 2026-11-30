@@ -150,9 +150,39 @@ def test_generation_pipeline_refuses_guarded_diff(gen, tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(gen.subprocess, "run", _fake_run(calls))
     monkeypatch.setattr(gen.shutil, "which", lambda n: None if n == "pre-commit" else n)
-    url = gen.create_skill_pr(tmp_path, "x", {"id": "x"}, {"auto_review": {"score": 90}}, "b")
-    assert url is None
+    with pytest.raises(gen.GuardRefusedError, match="scripts/evil.py"):
+        gen.create_skill_pr(tmp_path, "x", {"id": "x"}, {"auto_review": {"score": 90}}, "b")
     assert not [c for c in calls if c[:2] in (["git", "commit"], ["git", "push"])]
+
+
+def test_generation_guard_refusal_is_final_not_retried(gen, tmp_path, monkeypatch):
+    statuses, rolled_back = [], []
+    idea = {"id": "idea1", "title": "x", "scores": {"trading_value": 20, "composite": 80}}
+    monkeypatch.setattr(gen, "acquire_lock", lambda *a: True)
+    monkeypatch.setattr(gen, "release_lock", lambda *a: None)
+    monkeypatch.setattr(gen, "load_backlog", lambda *a: {"ideas": [idea]})
+    monkeypatch.setattr(gen, "git_safe_check", lambda *a: True)
+    monkeypatch.setattr(gen, "check_existing_pr", lambda *a: None)
+    monkeypatch.setattr(gen, "design_skill", lambda *a: True)
+    monkeypatch.setattr(gen, "_check_unexpected_changes", lambda *a: True)
+    monkeypatch.setattr(gen, "review_and_improve", lambda *a: (True, {}))
+    monkeypatch.setattr(gen, "_rollback_skill", lambda *a: rolled_back.append(True))
+    monkeypatch.setattr(gen, "update_backlog_status", lambda root, i, s, *a: statuses.append(s))
+    monkeypatch.setattr(gen, "_record_daily_state", lambda *a: None)
+    monkeypatch.setattr(gen.subprocess, "run", lambda cmd, **kw: CompletedProcess(cmd, 0, "", ""))
+
+    def refuse(*a):
+        raise gen.GuardRefusedError(["skills/x/a.py: adds subprocess"])
+
+    monkeypatch.setattr(gen, "create_skill_pr", refuse)
+    assert gen.run_daily(tmp_path) == 1
+    assert statuses[-1] == "guard_refused" and rolled_back
+
+    # A refused idea is never picked again, unlike pr_failed.
+    idea.update(status="guard_refused", retry_count=0)
+    assert gen.select_next_idea({"ideas": [idea]}, tmp_path) is None
+    idea["status"] = "pr_failed"
+    assert gen.select_next_idea({"ideas": [idea]}, tmp_path) is idea
 
 
 def test_improvement_loop_refuses_guarded_diff(loop, tmp_path, monkeypatch):

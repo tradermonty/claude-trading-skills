@@ -1187,6 +1187,10 @@ def _rollback_skill(project_root: Path, skill_name: str, branch_name: str) -> No
 # -- Daily flow: PR creation --
 
 
+class GuardRefusedError(RuntimeError):
+    """automation_guard refused the staged diff; retrying would be refused again."""
+
+
 def create_skill_pr(
     project_root: Path,
     skill_name: str,
@@ -1194,7 +1198,10 @@ def create_skill_pr(
     report: dict | None,
     branch_name: str,
 ) -> str | None:
-    """Lint, commit, push, and create a PR. Returns PR URL or None."""
+    """Lint, commit, push, and create a PR. Returns PR URL or None.
+
+    Raises GuardRefusedError when automation_guard refuses the staged diff.
+    """
     if not shutil.which("gh"):
         logger.error("gh CLI not found; cannot create PR.")
         return None
@@ -1327,7 +1334,7 @@ def create_skill_pr(
     problems = automation_guard.staged_diff_problems(project_root)
     if problems:
         logger.error("Automation guard refused the staged diff:\n  - %s", "\n  - ".join(problems))
-        return None
+        raise GuardRefusedError("; ".join(problems))
 
     commit_msg = f"Add {skill_name} skill (auto-generated, score {score})"
     commit = subprocess.run(
@@ -1640,7 +1647,15 @@ def run_daily(project_root: Path, dry_run: bool = False) -> int:
             return 1
 
         # Step 14: Create PR
-        pr_url = create_skill_pr(project_root, skill_name, idea, report, branch_name)
+        try:
+            pr_url = create_skill_pr(project_root, skill_name, idea, report, branch_name)
+        except GuardRefusedError:
+            # Terminal like review_failed: the same idea would be refused again.
+            _rollback_skill(project_root, skill_name, branch_name)
+            created_branch = False
+            update_backlog_status(project_root, idea_id, "guard_refused")
+            _record_daily_state(project_root, idea, skill_name, idea_id, 0, None, "guard_refused")
+            return 1
         if not pr_url:
             _rollback_skill(project_root, skill_name, branch_name)
             created_branch = False
