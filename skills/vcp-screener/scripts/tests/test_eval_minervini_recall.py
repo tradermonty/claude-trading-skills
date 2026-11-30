@@ -208,3 +208,42 @@ def test_setup_tier_applies_the_young_stock_gate():
     entry = "2021-05-20"
     res = ev.evaluate_entry("YNG", entry, hist, hist, analyze=_setup_analyze(-1.0))
     assert res["setup_status"] == "no_signal"
+
+
+def test_strict_eligibility_is_per_session():
+    # 65 bars before entry: the newest sessions have >= 60 bars, the oldest of ten do not
+    hist = _bars(66)
+    entry = hist[0]["date"]
+
+    def fake(symbol, historical, quote, sp500_history, **kw):
+        return {
+            "valid_vcp": True,
+            "vcp_pattern": {"pivot_price": historical[0]["close"]},
+            "trend_template": {},
+        }
+
+    res = ev.evaluate_entry("XYZ", entry, hist, hist, analyze=fake, window=10)
+    assert res["status"] == "candidate"
+    assert all(len([b for b in hist if b["date"] <= d]) >= ev.MIN_BARS for d in res["hit_dates"])
+
+
+def test_widened_band_reaches_detected_setups():
+    hist = _bars(300)
+
+    def fake(symbol, historical, quote, sp500_history, **kw):
+        return {
+            "valid_vcp": False,
+            "vcp_pattern": {},
+            "trend_template": {},
+            "setup_candidate": {
+                "candidate": False,  # outside the calculator's own -8% band
+                "setup_type": "cup_with_handle",
+                "entry_zone": "handle",
+                "distance_to_pivot_pct": -9.99,
+            },
+        }
+
+    res = ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=fake, below_pct=12)
+    assert res["setup_status"] == "candidate"
+    res = ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=fake)
+    assert res["setup_status"] == "no_signal"

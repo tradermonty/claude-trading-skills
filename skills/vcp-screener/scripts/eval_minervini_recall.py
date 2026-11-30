@@ -76,7 +76,6 @@ def evaluate_entry(
             "setup_status": "no_data",
         }
     days = judging_sessions(history, entry_date, window)
-    oldest = len(_as_of(history, days[-1])) if days else 0
     newest = len(_as_of(history, days[0])) if days else 0
     if newest < SETUP_MIN_BARS:
         return {
@@ -86,7 +85,8 @@ def evaluate_entry(
             "setup_status": "insufficient_data",
             "bars_before_entry": len(_as_of(history, days[0])) if days else 0,
         }
-    strict_ok = oldest >= MIN_BARS
+    # eligibility is per session: a recent listing may be judgeable on its newest sessions only
+    strict_ok = newest >= MIN_BARS
     if analyze is None:
         import screen_vcp
 
@@ -106,16 +106,18 @@ def evaluate_entry(
         dist = (h[0]["close"] / pivot - 1) * 100 if pivot else None
         is_vcp = bool(res.get("valid_vcp") or res.get("vcp_candidate"))
         near = dist is not None and -below_pct <= dist <= above_pct
-        if strict_ok and is_vcp and near:
+        if len(h) >= MIN_BARS and is_vcp and near:
             hits.append(d)
         sc = res.get("setup_candidate") or {}
         sdist = sc.get("distance_to_pivot_pct")
         # Apply the screener's own admission gate for recent listings (the young-stock rule)
         # and the configured band. The 200-day Trend Template gate is not applied, for
         # either tier, so this measures detection recall rather than full-pipeline recall.
+        # A detected setup is judged against the requested band, not the calculator's own
+        # fixed band, so --below/--above can widen as well as narrow it.
         admitted = len(h) >= YOUNG_STOCK_MAX_BARS or young_stock_trend_ok(h)
         in_band = sdist is not None and -below_pct <= sdist <= above_pct
-        if sc.get("candidate") and admitted and in_band:
+        if sc.get("setup_type") and admitted and in_band:
             setup_hits.append(d)
             setup_types.append(sc.get("setup_type"))
         per_day.append(

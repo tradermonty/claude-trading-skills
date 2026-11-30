@@ -317,3 +317,47 @@ def test_young_stocks_do_not_change_existing_scores(monkeypatch, tmp_path):
     if a is not None:
         assert a["composite_score"] == b["composite_score"]
         assert a["relative_strength"] == b["relative_strength"]
+
+
+def test_stocks_short_of_a_full_year_do_not_change_existing_scores(monkeypatch, tmp_path):
+    """200-252 bar histories were not evaluated before; they must not join the RS re-rank."""
+    monkeypatch.setattr(screen_vcp, "passes_trend_filter", lambda *a, **k: True)
+    old = history()
+    q_old = {"price": old[0]["close"], "yearHigh": 105, "yearLow": 60, "volume": 500000}
+    alone, _ = run_screen(
+        monkeypatch, tmp_path / "a", {"OLD": q_old}, histories={"OLD": old, "SPY": history()}
+    )
+    # a stronger stock: steeper uptrend than OLD, so it would outrank OLD on RS
+    mid = [
+        {**b, "close": 150 - i * 0.5, "high": 152 - i * 0.5, "low": 148 - i * 0.5}
+        for i, b in enumerate(history()[:210])
+    ]
+    q_m = {
+        "price": mid[0]["close"],
+        "yearHigh": max(b["high"] for b in mid),
+        "yearLow": 20,
+        "volume": 500000,
+    }
+    both, _ = run_screen(
+        monkeypatch,
+        tmp_path / "b",
+        {"OLD": q_old, "MID": q_m},
+        histories={"OLD": old, "MID": mid, "SPY": history()},
+    )
+    pick = lambda rep: next((r for r in rep["results"] if r["symbol"] == "OLD"), None)  # noqa: E731
+    a, b = pick(alone), pick(both)
+    assert (a is None) == (b is None)
+    if a is not None:
+        assert a["composite_score"] == b["composite_score"]
+        assert a["relative_strength"] == b["relative_strength"]
+
+
+def test_invalid_high_in_young_gate_is_a_price_gap(monkeypatch, tmp_path):
+    young = _young_history(180)
+    young[150]["high"] = None
+    q = {"price": young[0]["close"], "yearHigh": 61, "yearLow": 20, "volume": 500000}
+    report, _ = run_screen(
+        monkeypatch, tmp_path, {"YNG": q}, histories={"YNG": young, "SPY": history()}
+    )
+    assert report["results"] == []
+    assert report["evaluation_coverage"]["evaluated"] == 0

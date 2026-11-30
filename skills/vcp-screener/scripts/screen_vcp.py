@@ -45,8 +45,8 @@ from calculators.vcp_pattern_calculator import (
     find_vcp_price_gaps,
 )
 from calculators.volume_pattern_calculator import calculate_volume_pattern
+from coverage_client import MIN_SCREEN_HISTORY, failure_reason, history_problem, quote_problem
 from coverage_client import CoverageFMPClient as FMPClient
-from coverage_client import failure_reason, history_problem, quote_problem
 from evaluation_coverage import build_evaluation_coverage
 from report_generator import generate_json_report, generate_markdown_report
 from scorer import calculate_composite_score
@@ -906,6 +906,14 @@ def main():
         # Recent listings (30-199 bars) cannot pass the 200-day Trend Template; they enter
         # Phase 3 only through the young-stock rule (near the since-listing high).
         if young:
+            # the young-stock gate consumes every high and the latest close
+            gate_gaps = find_bar_gaps(hist, ["high"], order="newest_first")
+            if not gate_gaps["bad_bars"]:
+                gate_gaps = find_bar_gaps(hist[:1], ["close"], order="newest_first")
+            if gate_gaps["bad_bars"]:
+                _record_price_gap(sym, {"data_gaps": gate_gaps}, price_bar_gap_exclusions)
+                outcomes[sym] = "price_bar_gap"
+                continue
             outcomes[sym] = None  # a completed filter decision either way
             if young_stock_trend_ok(hist):
                 trend_passed.append((sym, quote))
@@ -1001,13 +1009,14 @@ def main():
     print()
 
     # Re-rank RS across the universe for percentile-based scoring
-    # Recent listings (young-stock rule) are left out of the percentile population so that
-    # admitting them cannot change the RS or composite score of any established stock.
+    # Only stocks with a full screening history (253 sessions, the population evaluated
+    # before short histories were admitted) form the percentile population, so admitting
+    # recent listings cannot change the RS or composite score of any established stock.
     if results:
         rs_map = {
             r["symbol"]: r["relative_strength"]
             for r in results
-            if not (r.get("setup_candidate") or {}).get("young_stock")
+            if len(candidate_histories.get(r["symbol"], [])) >= MIN_SCREEN_HISTORY
         }
         ranked_rs = rank_relative_strength_universe(rs_map) if rs_map else {}
         for r in results:
