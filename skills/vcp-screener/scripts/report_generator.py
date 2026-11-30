@@ -127,6 +127,8 @@ def generate_markdown_report(
     lines.append("---")
     lines.append("")
 
+    lines.extend(_setup_candidates_section(all_results if all_results is not None else results))
+
     # Quick-scan summary table (all displayed candidates at a glance)
     if results:
         lines.append("## Quick Scan")
@@ -260,6 +262,34 @@ def generate_markdown_report(
         f.write("\n".join(lines))
 
     print(f"  Markdown report saved to: {output_file}")
+
+
+def _setup_candidates_section(results: list[dict]) -> list[str]:
+    """Broader candidate tier: VCP-variant or cup/cheat bases at their pivot (not buy signals)."""
+    cands = [r for r in results if (r.get("setup_candidate") or {}).get("candidate")]
+    if not cands:
+        return []
+    lines = [
+        "## Setup Candidates (broader tier)",
+        "",
+        "Bases at or just below their pivot (-8% to +3%) from a relaxed VCP or a cup with "
+        "handle / cheat pause. This is a watchlist tier, wider than the strict VCP criteria; "
+        "it is not a buy signal on its own.",
+        "",
+        "| Symbol | Setup | Entry zone | Pivot | Dist | Strict VCP | Young stock |",
+        "|--------|-------|------------|-------|------|------------|-------------|",
+    ]
+    for r in cands:
+        sc = r["setup_candidate"]
+        pivot = sc.get("pivot_price")
+        dist = sc.get("distance_to_pivot_pct")
+        lines.append(
+            f"| {r.get('symbol', '?')} | {sc.get('setup_type') or '-'} | {sc.get('entry_zone') or '-'} | "
+            f"{f'${pivot:.2f}' if pivot else 'N/A'} | {f'{dist:+.1f}%' if dist is not None else 'N/A'} | "
+            f"{'yes' if r.get('valid_vcp') else 'no'} | {'yes' if sc.get('young_stock') else 'no'} |"
+        )
+    lines.extend(["", "---", ""])
+    return lines
 
 
 def _format_stock_entry(rank: int, stock: dict) -> list[str]:

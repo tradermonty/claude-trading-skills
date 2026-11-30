@@ -126,7 +126,9 @@ def test_candidate_cap_is_not_reported_as_complete_coverage(monkeypatch, tmp_pat
     assert report["evaluation_coverage"]["verdict"] == "partial"
 
 
-@pytest.mark.parametrize("bars", [[], history()[:100]])
+# Recent listings with 30+ bars are evaluated by the young-stock rule; only shorter
+# histories stay insufficient.
+@pytest.mark.parametrize("bars", [[], history()[:20]])
 def test_missing_or_short_history_is_not_a_failed_trend_decision(monkeypatch, tmp_path, bars):
     report, _ = run_screen(
         monkeypatch,
@@ -207,3 +209,55 @@ def test_invalid_history_cannot_be_counted_as_evaluated(monkeypatch, tmp_path, f
         {"AAA": bars, "SPY": history()},
     )
     assert report["evaluation_coverage"]["verdict"] == "not_evaluable"
+
+
+def _young_history(n=40, top=60.0):
+    """n bars, newest first: a recent listing climbing to `top` and resting just below it."""
+    out = []
+    for i in range(n):
+        c = top * (0.97 if i < 5 else 1 - 0.005 * i)
+        out.append(
+            {
+                "date": (date(2026, 11, 13) - timedelta(days=i)).isoformat(),
+                "close": c,
+                "high": c * 1.01,
+                "low": c * 0.99,
+                "volume": 500000,
+            }
+        )
+    return out
+
+
+def test_young_stock_near_high_reaches_phase3(monkeypatch, tmp_path):
+    """A 40-bar listing cannot run the 200-day Trend Template; the young-stock rule lets it in."""
+    young = _young_history()
+    q = {
+        "price": young[0]["close"],
+        "yearHigh": max(b["high"] for b in young),
+        "yearLow": 20,
+        "volume": 500000,
+    }
+    report, _ = run_screen(
+        monkeypatch, tmp_path, {"YNG": q}, histories={"YNG": young, "SPY": history()}
+    )
+    symbols = [r["symbol"] for r in report["results"]]
+    assert "YNG" in symbols
+    entry = next(r for r in report["results"] if r["symbol"] == "YNG")
+    assert entry["setup_candidate"]["young_stock"] is True
+
+
+def test_young_stock_far_below_high_is_filtered(monkeypatch, tmp_path):
+    young = _young_history()
+    for b in young[:8]:  # drop the latest bars 40% below the high
+        for k in ("close", "high", "low"):
+            b[k] *= 0.6
+    q = {
+        "price": young[0]["close"],
+        "yearHigh": max(b["high"] for b in young),
+        "yearLow": 20,
+        "volume": 500000,
+    }
+    report, _ = run_screen(
+        monkeypatch, tmp_path, {"YNG": q}, histories={"YNG": young, "SPY": history()}
+    )
+    assert "YNG" not in [r["symbol"] for r in report["results"]]

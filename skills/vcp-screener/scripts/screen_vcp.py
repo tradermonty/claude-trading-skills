@@ -37,6 +37,7 @@ from calculators.relative_strength_calculator import (
     calculate_relative_strength,
     rank_relative_strength_universe,
 )
+from calculators.setup_candidate_calculator import calculate_setup_candidate
 from calculators.trend_template_calculator import calculate_trend_template
 from calculators.vcp_pattern_calculator import (
     VCPPriceDataError,
@@ -264,6 +265,29 @@ def passes_trend_filter(tt_result: dict, trend_min_score: float = 85.0) -> bool:
     return tt_result.get("raw_score", 0) >= trend_min_score
 
 
+YOUNG_STOCK_MAX_BARS = 200  # fewer bars than this cannot compute the 200-day MA
+YOUNG_STOCK_MIN_BARS = 30  # the setup-candidate calculator needs 30 bars
+YOUNG_STOCK_MAX_BELOW_HIGH = 25.0  # % below the all-time (since-listing) high
+
+
+def young_stock_trend_ok(historical: list[dict]) -> bool:
+    """Trend stand-in for recent listings that cannot pass the 200-day Trend Template.
+
+    Minervini buys the first base after an IPO as it nears all-time highs (primary base,
+    3+ weeks, correction of no more than 25-35%). A young stock qualifies when it has
+    30-199 bars and the latest close is within 25% of its high since listing.
+    """
+    n = len(historical or [])
+    if n < YOUNG_STOCK_MIN_BARS or n >= YOUNG_STOCK_MAX_BARS:
+        return False
+    try:
+        top = max(float(b["high"]) for b in historical)
+        close = float(historical[0]["close"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return top > 0 and (1 - close / top) * 100 <= YOUNG_STOCK_MAX_BELOW_HIGH
+
+
 def pre_filter_stock(quote: dict) -> tuple:
     """
     Cheap pre-filter using quote data only.
@@ -469,6 +493,11 @@ def analyze_stock(
         sma200_extension_pct=sma200_distance_pct,
     )
 
+    # 9. Broader setup-candidate tier (VCP variant or cup/cheat at its pivot). Additive:
+    # it does not change valid_vcp, the composite score or the execution state.
+    setup_candidate = calculate_setup_candidate(historical)
+    setup_candidate["young_stock"] = len(historical) < YOUNG_STOCK_MAX_BARS
+
     return {
         "symbol": symbol,
         "company_name": company_name,
@@ -500,6 +529,7 @@ def analyze_stock(
         "volume_pattern": vol_result,
         "pivot_proximity": piv_result,
         "relative_strength": rs_result,
+        "setup_candidate": setup_candidate,
     }
 
 
@@ -842,7 +872,7 @@ def main():
             print(f"    Progress: {i + 1}/{len(candidate_symbols)}", flush=True)
         data = client.get_historical_prices(sym, days=260)
         hist = data.get("historical", []) if isinstance(data, dict) else []
-        problem = history_problem(hist, check_values=False)
+        problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
         if problem:
             outcomes[sym] = failure_reason(client, "historical", sym, problem)
         elif benchmark_problem:
@@ -856,7 +886,8 @@ def main():
 
     for sym, _likelihood, quote in candidates:
         hist = candidate_histories.get(sym, [])
-        if not hist or len(hist) < 50:
+        young = bool(hist) and YOUNG_STOCK_MIN_BARS <= len(hist) < YOUNG_STOCK_MAX_BARS
+        if not hist or len(hist) < YOUNG_STOCK_MIN_BARS:
             continue
 
         pattern_gaps = find_vcp_price_gaps(hist, args.lookback_days)
@@ -870,6 +901,14 @@ def main():
         if gaps["bad_bars"]:
             _record_price_gap(sym, {"data_gaps": gaps}, price_bar_gap_exclusions)
             outcomes[sym] = "price_bar_gap"
+            continue
+
+        # Recent listings (30-199 bars) cannot pass the 200-day Trend Template; they enter
+        # Phase 3 only through the young-stock rule (near the since-listing high).
+        if young:
+            if young_stock_trend_ok(hist):
+                outcomes[sym] = None
+                trend_passed.append((sym, quote))
             continue
 
         # Quick RS calculation for criterion 7
