@@ -275,6 +275,7 @@ def _detect_vcp_variant(bars) -> Optional[dict]:
         "pivot": last["hv"],
         "traits": {
             "num_contractions": len(best),
+            "pivot_price": round(last["hv"], 2),
             "depths_pct": depths,
             "footprint": f"{weeks}W {round(max(depths))}/{round(depths[-1])} {len(best)}T",
         },
