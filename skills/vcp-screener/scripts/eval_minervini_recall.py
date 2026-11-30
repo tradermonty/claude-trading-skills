@@ -95,13 +95,25 @@ def evaluate_entry(
     from screen_vcp import YOUNG_STOCK_MAX_BARS, young_stock_trend_ok
 
     per_day, hits, setup_hits, setup_types = [], [], [], []
-    setup_judged = 0  # sessions where the setup tier had usable data
+    strict_judged = setup_judged = 0  # sessions with usable data, per tier
     for d in days:
         h = _as_of(history, d)
         if len(h) < SETUP_MIN_BARS:  # recent listing: older sessions are too short to judge
             continue
         s = _as_of(spy_history, d)[: len(h)]
-        res = analyze(symbol, h, build_quote_from_history(h, 0), s) or {}
+        # Invalid consumed price bars make a session unjudgeable, never a miss: the analyzer
+        # returns None (gap recorded) or raises VCPPriceDataError / ValueError.
+        try:
+            res = analyze(symbol, h, build_quote_from_history(h, 0), s)
+        except ValueError as exc:  # VCPPriceDataError is a ValueError
+            res, why = None, str(exc)
+        else:
+            why = "price data unavailable"
+        if res is None:
+            per_day.append({"date": d, "unavailable": True, "reason": why[:120]})
+            continue
+        if len(h) >= MIN_BARS:
+            strict_judged += 1
         vp = res.get("vcp_pattern") or {}
         pivot = vp.get("pivot_price")
         dist = (h[0]["close"] / pivot - 1) * 100 if pivot else None
@@ -142,7 +154,11 @@ def evaluate_entry(
     return {
         "symbol": symbol,
         "entry_date": entry_date,
-        "status": ("candidate" if hits else "no_signal") if strict_ok else "insufficient_data",
+        "status": (
+            ("candidate" if hits else ("no_signal" if strict_judged else "no_data"))
+            if strict_ok
+            else "insufficient_data"
+        ),
         "hit_dates": hits,
         # no session with usable setup data: unjudgeable, not a miss
         "setup_status": "candidate" if setup_hits else ("no_signal" if setup_judged else "no_data"),

@@ -269,3 +269,32 @@ def test_unavailable_setup_data_is_not_a_miss():
     assert res["setup_status"] == "no_data"
     s = ev.summarize([res])
     assert s["setup"]["evaluable"] == 0
+
+
+def _real_cup_history():
+    """400 newest-first bars: uptrend, cup, handle near the pivot (the real analyzer finds a setup)."""
+    from test_setup_candidate_calculator import _bars, _line, _uptrend
+
+    path = (
+        _uptrend(260, 40, 100)
+        + _line(100, 75, 30)
+        + _line(75, 99, 35)
+        + _line(99, 94, 6)
+        + [95.0, 96.0, 96.5]
+        + [96.6] * 69
+    )
+    return _bars(path, start="2020-01-01")
+
+
+def test_real_analyzer_unavailable_sessions_are_not_misses():
+    hist = _real_cup_history()
+    entry = hist[0]["date"]
+    spy = [{**b, "close": 300.0, "high": 301.0, "low": 299.0} for b in hist]
+    for field in ("close", "high"):
+        bad = [dict(b) for b in hist]
+        bad[100][field] = None  # inside every consumed window
+        res = ev.evaluate_entry("BAD", entry, bad, spy)  # must not raise
+        assert res["status"] in ("no_data", "insufficient_data"), (field, res["status"])
+        assert res["setup_status"] == "no_data", (field, res["setup_status"])
+        s = ev.summarize([res])
+        assert s["evaluable"] == 0 and s["setup"]["evaluable"] == 0
