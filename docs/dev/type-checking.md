@@ -16,13 +16,7 @@ uv run mypy
 - `skills/trader-memory-core/scripts/`
 - `skills/position-sizer/scripts/`
 
-Tests (`tests/`, `test_*.py`, `conftest.py`) are excluded. One further exclusion
-has its reason recorded next to it in `pyproject.toml`:
-
-- `thesis_store_parts/*.py` are source fragments exec'd into the `thesis_store`
-  namespace, so they cannot be checked as standalone modules. `thesis_store`,
-  `thesis_review` and `thesis_ingest` disable only `attr-defined`, because the
-  fragment-defined names are invisible to mypy.
+Tests (`tests/`, `test_*.py`, `conftest.py`) are excluded.
 
 The generated FMP client template (`scripts/fmp_client/core_template.py.tmpl`) is
 not readable by mypy. `skills/trader-memory-core/scripts/fmp_client.py`, a rendered
