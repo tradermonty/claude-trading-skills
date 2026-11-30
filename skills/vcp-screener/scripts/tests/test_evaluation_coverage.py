@@ -385,3 +385,63 @@ def test_candidate_histories_cover_the_setup_window(monkeypatch, tmp_path):
     screen_vcp.main()
     assert requested["AAA"] >= 400
     assert requested["SPY"] == 260
+
+
+def _long_history(n=400):
+    """n bars newest first with some swings, so a long lookback sees different structure."""
+    import math
+
+    out = []
+    for i in range(n):
+        c = 100 - i * 0.08 + 6 * math.sin(i / 17.0)
+        out.append(
+            {
+                "date": (date(2026, 11, 13) - timedelta(days=i)).isoformat(),
+                "close": c,
+                "high": c * 1.01,
+                "low": c * 0.99,
+                "volume": 500000,
+            }
+        )
+    return out
+
+
+def _run_with_provider(monkeypatch, tmp_path, rows, extra_argv):
+    client = SimpleNamespace(
+        get_batch_quotes=lambda symbols: {
+            s: {
+                "price": rows[0]["close"],
+                "yearHigh": max(b["high"] for b in rows[:252]),
+                "yearLow": 40,
+                "volume": 500000,
+            }
+            for s in symbols
+        },
+        # honour the requested length, like FMP
+        get_historical_prices=lambda symbol, days: {
+            "historical": (rows if symbol != "SPY" else history())[:days]
+        },
+        get_api_stats=lambda: {"api_calls_made": 0, "cache_entries": 0},
+        coverage_failures={},
+    )
+    monkeypatch.setattr(screen_vcp, "FMPClient", lambda **kwargs: client)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["screen_vcp.py", "--universe", "AAA", "--output-dir", str(tmp_path), *extra_argv],
+    )
+    screen_vcp.main()
+    return json.loads(next(tmp_path.glob("vcp_screener_*.json")).read_text())
+
+
+def test_longer_fetch_does_not_change_strict_outputs(monkeypatch, tmp_path):
+    """Strict components must see the same 260-bar window as before the 400-bar fetch."""
+    monkeypatch.setattr(screen_vcp, "passes_trend_filter", lambda *a, **k: True)
+    rows = _long_history()
+    new = _run_with_provider(monkeypatch, tmp_path / "new", rows, ["--lookback-days", "365"])
+    old = _run_with_provider(monkeypatch, tmp_path / "old", rows[:260], ["--lookback-days", "365"])
+
+    def strict(rep):
+        return [{k: v for k, v in r.items() if k != "setup_candidate"} for r in rep["results"]]
+
+    assert strict(new) == strict(old)

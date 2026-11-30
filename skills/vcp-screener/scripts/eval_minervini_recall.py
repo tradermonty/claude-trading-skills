@@ -95,6 +95,7 @@ def evaluate_entry(
     from screen_vcp import YOUNG_STOCK_MAX_BARS, young_stock_trend_ok
 
     per_day, hits, setup_hits, setup_types = [], [], [], []
+    setup_judged = 0  # sessions where the setup tier had usable data
     for d in days:
         h = _as_of(history, d)
         if len(h) < SETUP_MIN_BARS:  # recent listing: older sessions are too short to judge
@@ -110,6 +111,8 @@ def evaluate_entry(
             hits.append(d)
         sc = res.get("setup_candidate") or {}
         sdist = sc.get("distance_to_pivot_pct")
+        if sc.get("data_available") is not False:
+            setup_judged += 1
         # Apply the screener's own admission gate for recent listings (the young-stock rule)
         # and the configured band. The 200-day Trend Template gate is not applied, for
         # either tier, so this measures detection recall rather than full-pipeline recall.
@@ -141,7 +144,8 @@ def evaluate_entry(
         "entry_date": entry_date,
         "status": ("candidate" if hits else "no_signal") if strict_ok else "insufficient_data",
         "hit_dates": hits,
-        "setup_status": "candidate" if setup_hits else "no_signal",
+        # no session with usable setup data: unjudgeable, not a miss
+        "setup_status": "candidate" if setup_hits else ("no_signal" if setup_judged else "no_data"),
         "setup_hit_dates": setup_hits,
         "setup_types": setup_types,
         "sessions_checked": len(days),

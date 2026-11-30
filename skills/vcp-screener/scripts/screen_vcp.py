@@ -271,6 +271,7 @@ YOUNG_STOCK_MAX_BELOW_HIGH = 25.0  # % below the all-time (since-listing) high
 # The setup-candidate cup detector looks back up to 400 bars (250-bar cup + 120-bar prior
 # advance + 30-bar pause); strict calculators only consume the newest 260 or fewer.
 CANDIDATE_HISTORY_DAYS = 400
+STRICT_HISTORY_DAYS = 260  # what the strict pipeline fetched (and consumed) before
 
 
 def young_stock_trend_ok(historical: list[dict]) -> bool:
@@ -359,12 +360,16 @@ def analyze_stock(
     wide_and_loose_threshold: float = 15.0,
     as_of_offset: int = 0,
     price_bar_gap_exclusions: Optional[list] = None,
+    setup_historical: Optional[list[dict]] = None,
 ) -> Optional[dict]:
     """
     Full VCP analysis for a single stock (Phase 3).
     No additional API calls needed - uses pre-fetched data.
 
     Args:
+        setup_historical: Optional longer history (most-recent-first, same newest bar as
+            ``historical``) for the setup-candidate tier only. Strict calculators always
+            consume ``historical``. Defaults to ``historical``.
         as_of_offset: Index into ``historical`` (most-recent-first) that the
             analysis should treat as "today". Default 0 = analyze right edge,
             matching cross-sectional screening. Positive values shift the
@@ -377,8 +382,11 @@ def analyze_stock(
     """
     # Historical mode: shift the as-of cursor by slicing both arrays so
     # historical[as_of_offset] becomes index 0 for every downstream calculator.
+    if setup_historical is None:
+        setup_historical = historical
     if as_of_offset > 0:
         historical = historical[as_of_offset:]
+        setup_historical = setup_historical[as_of_offset:]
         if sp500_history:
             sp500_history = sp500_history[as_of_offset:]
 
@@ -498,7 +506,7 @@ def analyze_stock(
 
     # 9. Broader setup-candidate tier (VCP variant or cup/cheat at its pivot). Additive:
     # it does not change valid_vcp, the composite score or the execution state.
-    setup_candidate = calculate_setup_candidate(historical)
+    setup_candidate = calculate_setup_candidate(setup_historical)
     setup_candidate["young_stock"] = len(historical) < YOUNG_STOCK_MAX_BARS
 
     return {
@@ -872,6 +880,7 @@ def main():
     )
 
     candidate_histories = {}
+    setup_histories = {}
     for i, sym in enumerate(candidate_symbols):
         if (i + 1) % 20 == 0 or i == len(candidate_symbols) - 1:
             print(f"    Progress: {i + 1}/{len(candidate_symbols)}", flush=True)
@@ -883,7 +892,10 @@ def main():
         elif benchmark_problem:
             outcomes[sym] = "benchmark_unavailable"
         else:
-            candidate_histories[sym] = hist
+            # strict components keep the 260-bar window they always consumed; only the
+            # setup-candidate tier sees the longer fetch
+            candidate_histories[sym] = hist[:STRICT_HISTORY_DAYS]
+            setup_histories[sym] = hist
 
     # Apply Trend Template filter
     print("  Applying 7-point Trend Template...", end=" ", flush=True)
@@ -997,6 +1009,7 @@ def main():
             max_sma200_extension=args.max_sma200_extension,
             wide_and_loose_threshold=args.wide_and_loose_threshold,
             price_bar_gap_exclusions=price_bar_gap_exclusions,
+            setup_historical=setup_histories.get(sym, hist),
         )
 
         if analysis:

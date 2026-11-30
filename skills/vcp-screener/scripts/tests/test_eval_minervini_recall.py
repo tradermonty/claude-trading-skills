@@ -247,3 +247,25 @@ def test_widened_band_reaches_detected_setups():
     assert res["setup_status"] == "candidate"
     res = ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=fake)
     assert res["setup_status"] == "no_signal"
+
+
+def test_unavailable_setup_data_is_not_a_miss():
+    hist = _bars(300)
+
+    def fake(symbol, historical, quote, sp500_history, **kw):
+        return {
+            "valid_vcp": False,
+            "vcp_pattern": {},
+            "trend_template": {},
+            "setup_candidate": {
+                "candidate": False,
+                "setup_type": None,
+                "data_available": False,
+                "error": "bad",
+            },
+        }
+
+    res = ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=fake)
+    assert res["setup_status"] == "no_data"
+    s = ev.summarize([res])
+    assert s["setup"]["evaluable"] == 0
