@@ -123,3 +123,49 @@ def test_summary_counts_by_status():
         "evaluable": 3,
         "total": 4,
     }
+
+
+def test_setup_candidate_tier_is_counted_separately():
+    hist = _bars(300)
+
+    def fake_analyze(symbol, historical, quote, sp500_history, **kw):
+        hit = historical[0]["date"] == "2021-10-02"
+        return {
+            "valid_vcp": False,
+            "vcp_pattern": {"pivot_price": None},
+            "trend_template": {},
+            "setup_candidate": {
+                "candidate": hit,
+                "setup_type": "cup_with_handle" if hit else None,
+                "entry_zone": "handle" if hit else None,
+            },
+        }
+
+    res = ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=fake_analyze)
+    assert res["status"] == "no_signal"  # strict tier unchanged
+    assert res["setup_status"] == "candidate"
+    assert res["setup_hit_dates"] == ["2021-10-02"]
+    assert res["setup_types"] == ["cup_with_handle"]
+
+
+def test_setup_tier_evaluates_shorter_histories():
+    # 40 bars: too short for the strict tier (60) but enough for the setup tier (30)
+    res = ev.evaluate_entry("NEW", "2021-02-12", _bars(40), _bars(40), analyze=lambda *a, **k: {})
+    assert res["status"] == "insufficient_data"
+    assert res["setup_status"] == "no_signal"
+
+
+def test_summary_reports_setup_tier():
+    s = ev.summarize(
+        [
+            {"status": "no_signal", "setup_status": "candidate"},
+            {"status": "insufficient_data", "setup_status": "no_signal"},
+        ]
+    )
+    assert s["setup"] == {
+        "candidate": 1,
+        "no_signal": 1,
+        "insufficient_data": 0,
+        "no_data": 0,
+        "evaluable": 2,
+    }

@@ -218,7 +218,7 @@ Read `evaluation_coverage` first: reports show evaluated / total and a verdict o
 `complete`, `partial` or `not_evaluable`. With incomplete coverage, zero candidates
 means **undetermined**, not no opportunities. Valid filter rejections count as
 evaluated; missing data, provider/plan failures and candidate-cap exclusions do
-not. Full candidate evaluation needs 253 dated stock and benchmark sessions: each row needs a valid ISO date, dates must be distinct and newest-first (duplicate, undated or out-of-order history is not evaluated). Price/volume validity is checked only where consumed, not across every fetched value.
+not. Full candidate evaluation needs 253 dated benchmark sessions and 30 dated stock sessions: each row needs a valid ISO date, dates must be distinct and newest-first (duplicate, undated or out-of-order history is not evaluated). Price/volume validity is checked only where consumed, not across every fetched value.
 Displayed top-N and mode filters do not change these counts. This applies to
 cross-sectional screening, not the historical single-ticker mode.
 
@@ -292,6 +292,20 @@ Each stock receives both a **quality rating** (pattern strength) and an **execut
 | Weak / No VCP | <60 | Monitor only or skip |
 
 ---
+
+### Setup candidates (broader tier)
+
+Each analysis also carries a `setup_candidate` block, and the Markdown report lists these names
+in a "Setup Candidates (broader tier)" table. The tier is wider than `valid_vcp`: a relaxed VCP or a
+cup with handle / cheat pause whose close is within -8% to +3% of its pivot. Minervini treats
+volatility contraction as a trait inside many named bases, so this tier surfaces bases he actually
+bought that the strict VCP misses. On his 2021 US Investing Championship entries it recalls 15 of 20
+judgeable entries (the strict VCP recalls 0 of 17). It is a watchlist, not a buy signal, and it does
+not change `valid_vcp`, the composite score or the execution state.
+
+Recent listings with 30-199 sessions cannot pass the 200-day Trend Template; they are analyzed only
+when the close is within 25% of the high since listing, and are marked `young_stock: true`.
+See `references/minervini_setup_taxonomy.md` for the definitions.
 
 ## 7. Tips & Best Practices
 

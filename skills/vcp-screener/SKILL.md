@@ -139,6 +139,16 @@ For each top candidate, present:
 - Volume dry-up ratio and breakout_volume_score
 - Relative strength rank
 
+**Setup candidates (broader tier).** Each analysis also carries `setup_candidate`:
+`candidate`, `setup_type` (`vcp` or `cup_with_handle`), `entry_zone` (`pivot`, `handle`,
+`cheat`, `low_cheat`), `pivot_price`, `distance_to_pivot_pct`, `vcp_traits` (contraction
+count, depths, footprint such as `8W 21/4 3T`), `cup` and `young_stock`. The tier is wider
+than `valid_vcp`: a relaxed VCP or a cup with handle / cheat pause whose close is within
+-8% to +3% of its pivot. Present it as a watchlist ("bases at their pivot"), separately
+from strict VCPs, and never as a buy signal on its own. Load
+`references/minervini_setup_taxonomy.md` to explain the setup names. The tier does not
+change `valid_vcp`, the composite score or the execution state.
+
 ### Step 4: Provide Actionable Guidance
 
 **By Execution State (primary filter):**
@@ -209,7 +219,7 @@ Reports show evaluated / total and `complete`, `partial` or `not_evaluable`.
 Incomplete coverage means a zero-candidate result is **undetermined**, not an
 absence of opportunities. Valid filter rejections count as evaluated; missing
 quotes, insufficient history, provider failures and candidate-cap exclusions do
-not. Candidate analysis requires 253 usable stock and benchmark sessions: each row needs a valid ISO date and finite positive prices, dates must be distinct and newest-first (duplicate, undated or out-of-order history is not evaluated).
+not. Candidate analysis requires 253 usable benchmark sessions and 30 usable stock sessions: each row needs a valid ISO date and finite positive prices, dates must be distinct and newest-first (duplicate, undated or out-of-order history is not evaluated). Stocks with 30-199 sessions (recent listings) cannot pass the 200-day Trend Template; they enter VCP analysis only when the latest close is within 25% of the high since listing, and are marked `setup_candidate.young_stock: true`.
 Do not treat successful report generation as complete evaluation.
 
 - `vcp_screener_YYYY-MM-DD_HHMMSS.json` - Structured results
@@ -220,3 +230,5 @@ Do not treat successful report generation as complete evaluation.
 - `references/vcp_methodology.md` - VCP theory and Trend Template explanation
 - `references/scoring_system.md` - Scoring thresholds and component weights
 - `references/fmp_api_endpoints.md` - API endpoints and rate limits
+- `references/minervini_setup_taxonomy.md` - Minervini's setup names (VCP as a trait, cup with handle, cheat, double bottom, IPO base) and the thresholds used by the setup-candidate tier
+- `references/minervini_2021_usic_entries.csv` - Minervini's published 2021 entries, used by `scripts/eval_minervini_recall.py` (reports strict-VCP and setup-tier recall)

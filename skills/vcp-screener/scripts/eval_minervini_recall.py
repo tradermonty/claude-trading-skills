@@ -33,6 +33,7 @@ DEFAULT_ENTRIES = os.path.join(
     "minervini_2021_usic_entries.csv",
 )
 MIN_BARS = 60
+SETUP_MIN_BARS = 30  # the setup-candidate tier (and young-stock rule) needs 30 bars
 STATUSES = ("candidate", "no_signal", "insufficient_data", "no_data")
 
 
@@ -61,26 +62,42 @@ def evaluate_entry(
     below_pct: float = 8.0,
     above_pct: float = 3.0,
 ) -> dict:
-    """Judge one entry. ``history`` and ``spy_history`` are newest-first daily bars."""
+    """Judge one entry. ``history`` and ``spy_history`` are newest-first daily bars.
+
+    Two tiers are reported: ``status`` for the strict VCP (``valid_vcp`` or
+    ``vcp_candidate`` near the strict pivot, 60+ bars) and ``setup_status`` for the broader
+    ``setup_candidate`` tier (VCP variant or cup/cheat at its pivot, 30+ bars).
+    """
     if not history:
-        return {"symbol": symbol, "entry_date": entry_date, "status": "no_data"}
+        return {
+            "symbol": symbol,
+            "entry_date": entry_date,
+            "status": "no_data",
+            "setup_status": "no_data",
+        }
     days = judging_sessions(history, entry_date, window)
-    if not days or len(_as_of(history, days[-1])) < MIN_BARS:
+    oldest = len(_as_of(history, days[-1])) if days else 0
+    newest = len(_as_of(history, days[0])) if days else 0
+    if newest < SETUP_MIN_BARS:
         return {
             "symbol": symbol,
             "entry_date": entry_date,
             "status": "insufficient_data",
+            "setup_status": "insufficient_data",
             "bars_before_entry": len(_as_of(history, days[0])) if days else 0,
         }
+    strict_ok = oldest >= MIN_BARS
     if analyze is None:
         import screen_vcp
 
         analyze = screen_vcp.analyze_stock
     from historical_scanner import build_quote_from_history
 
-    per_day, hits = [], []
+    per_day, hits, setup_hits, setup_types = [], [], [], []
     for d in days:
         h = _as_of(history, d)
+        if len(h) < SETUP_MIN_BARS:  # recent listing: older sessions are too short to judge
+            continue
         s = _as_of(spy_history, d)[: len(h)]
         res = analyze(symbol, h, build_quote_from_history(h, 0), s) or {}
         vp = res.get("vcp_pattern") or {}
@@ -88,13 +105,20 @@ def evaluate_entry(
         dist = (h[0]["close"] / pivot - 1) * 100 if pivot else None
         is_vcp = bool(res.get("valid_vcp") or res.get("vcp_candidate"))
         near = dist is not None and -below_pct <= dist <= above_pct
-        if is_vcp and near:
+        if strict_ok and is_vcp and near:
             hits.append(d)
+        sc = res.get("setup_candidate") or {}
+        if sc.get("candidate"):
+            setup_hits.append(d)
+            setup_types.append(sc.get("setup_type"))
         per_day.append(
             {
                 "date": d,
                 "valid_vcp": bool(res.get("valid_vcp")),
                 "vcp_candidate": bool(res.get("vcp_candidate")),
+                "setup_candidate": bool(sc.get("candidate")),
+                "setup_type": sc.get("setup_type"),
+                "entry_zone": sc.get("entry_zone"),
                 "pivot": pivot,
                 "pct_from_pivot": round(dist, 2) if dist is not None else None,
                 "num_contractions": vp.get("num_contractions"),
@@ -106,8 +130,11 @@ def evaluate_entry(
     return {
         "symbol": symbol,
         "entry_date": entry_date,
-        "status": "candidate" if hits else "no_signal",
+        "status": ("candidate" if hits else "no_signal") if strict_ok else "insufficient_data",
         "hit_dates": hits,
+        "setup_status": "candidate" if setup_hits else "no_signal",
+        "setup_hit_dates": setup_hits,
+        "setup_types": setup_types,
         "sessions_checked": len(days),
         "days": per_day,
     }
@@ -118,6 +145,11 @@ def summarize(results: list[dict]) -> dict:
     out = {k: c.get(k, 0) for k in STATUSES}
     out["evaluable"] = out["candidate"] + out["no_signal"]
     out["total"] = len(results)
+    if any("setup_status" in r for r in results):
+        sc = Counter(r.get("setup_status") for r in results)
+        setup = {k: sc.get(k, 0) for k in STATUSES}
+        setup["evaluable"] = setup["candidate"] + setup["no_signal"]
+        out["setup"] = setup
     return out
 
 
@@ -129,15 +161,27 @@ def _render_md(results: list[dict], summary: dict, args) -> str:
         f"- Window: {args.window} sessions before entry; candidate band: -{args.below}% to +{args.above}% of pivot",
         f"- Recalled: {summary['candidate']} of {summary['evaluable']} evaluable entries "
         f"({summary['total']} total; {summary['insufficient_data']} insufficient history, {summary['no_data']} no data)",
+    ]
+    setup = summary.get("setup")
+    if setup:
+        lines.append(
+            f"- Setup-candidate tier: {setup['candidate']} of {setup['evaluable']} evaluable entries "
+            f"({setup['insufficient_data']} insufficient history, {setup['no_data']} no data)"
+        )
+    lines += [
         "",
-        "| Symbol | Entry | Status | Hit dates | Last-session reason |",
-        "|---|---|---|---|---|",
+        "| Symbol | Entry | Strict VCP | Setup tier | Setup type | Hit dates | Last-session reason |",
+        "|---|---|---|---|---|---|---|",
     ]
     for r in results:
         last = (r.get("days") or [{}])[0]
+        types = ", ".join(sorted({t for t in r.get("setup_types") or [] if t}))
+        hits = sorted(
+            set((r.get("hit_dates") or []) + (r.get("setup_hit_dates") or [])), reverse=True
+        )
         lines.append(
-            f"| {r['symbol']} | {r['entry_date']} | {r['status']} | {', '.join(r.get('hit_dates') or [])} "
-            f"| {(last.get('reason') or '')[:80]} |"
+            f"| {r['symbol']} | {r['entry_date']} | {r['status']} | {r.get('setup_status', '-')} | {types} "
+            f"| {', '.join(hits)} | {(last.get('reason') or '')[:80]} |"
         )
     return "\n".join(lines) + "\n"
 
