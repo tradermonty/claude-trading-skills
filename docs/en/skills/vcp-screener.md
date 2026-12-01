@@ -307,6 +307,14 @@ Recent listings with 30-199 sessions cannot pass the 200-day Trend Template; the
 when the close is within 25% of the high since listing, and are marked `young_stock: true`.
 See `references/minervini_setup_taxonomy.md` for the definitions.
 
+The table is ordered by `setup_candidate.rank`: the mean of two percentile ranks among the day's
+candidates, 50-day average dollar volume and the 6-month return minus SPY's. On periods not used
+to choose the order, 5 of 17 Minervini entries were in the day's top 10 versus about 2.5 by
+chance, which is not distinguishable from chance. Read it as a reading order, not a forecast.
+
+The report also carries Finviz chart links (`finviz_urls` in JSON, "Finviz Charts" in Markdown,
+and the console) for the strict VCP names and for the setup tier in rank order, 50 symbols per URL.
+
 ## 7. Tips & Best Practices
 
 - **Volume confirmation is critical.** A breakout above the pivot on volume below average is suspicious. Look for breakout volume at least 1.5x the 50-day average (the default threshold).

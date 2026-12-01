@@ -12,6 +12,8 @@ Outputs:
 import json
 from typing import Optional
 
+from calculators.setup_rank_calculator import ordered_setup_candidates, report_finviz_urls
+
 
 def generate_json_report(
     results: list[dict],
@@ -40,6 +42,7 @@ def generate_json_report(
         "results": results,
         "summary": _generate_summary(summary_source),
         "sector_distribution": sector_counts,
+        "finviz_urls": report_finviz_urls(summary_source),
     }
     if evaluation_coverage is not None:
         report["evaluation_coverage"] = evaluation_coverage
@@ -127,7 +130,9 @@ def generate_markdown_report(
     lines.append("---")
     lines.append("")
 
-    lines.extend(_setup_candidates_section(all_results if all_results is not None else results))
+    full = all_results if all_results is not None else results
+    lines.extend(_finviz_section(full))
+    lines.extend(_setup_candidates_section(full))
 
     # Quick-scan summary table (all displayed candidates at a glance)
     if results:
@@ -264,9 +269,26 @@ def generate_markdown_report(
     print(f"  Markdown report saved to: {output_file}")
 
 
+def _finviz_section(results: list[dict]) -> list[str]:
+    """Finviz chart links for the strict VCP names and the setup tier."""
+    urls = report_finviz_urls(results)
+    if not urls["strict_vcp"] and not urls["setup_candidates"]:
+        return []
+    lines = ["## Finviz Charts", ""]
+    for label, key in (
+        ("Strict VCP", "strict_vcp"),
+        ("Setup candidates (rank order)", "setup_candidates"),
+    ):
+        for i, url in enumerate(urls[key], 1):
+            part = f" ({i}/{len(urls[key])})" if len(urls[key]) > 1 else ""
+            lines.append(f"- {label}{part}: {url}")
+    lines.extend(["", "---", ""])
+    return lines
+
+
 def _setup_candidates_section(results: list[dict]) -> list[str]:
     """Broader candidate tier: VCP-variant or cup/cheat bases at their pivot (not buy signals)."""
-    cands = [r for r in results if (r.get("setup_candidate") or {}).get("candidate")]
+    cands = ordered_setup_candidates(results)
     if not cands:
         return []
     lines = [
@@ -276,15 +298,21 @@ def _setup_candidates_section(results: list[dict]) -> list[str]:
         "handle / cheat pause. This is a watchlist tier, wider than the strict VCP criteria; "
         "it is not a buy signal on its own.",
         "",
-        "| Symbol | Setup | Entry zone | Pivot | Dist | Strict VCP | Young stock |",
-        "|--------|-------|------------|-------|------|------------|-------------|",
+        "Ordered by the mean of two ranks: 50-day average dollar volume and the 6-month return "
+        "versus SPY. In out-of-sample checks this order was not distinguishable from chance; "
+        "treat it as a reading order, not a forecast.",
+        "",
+        "| Rank | Symbol | Setup | Entry zone | Pivot | Dist | Strict VCP | Young stock |",
+        "|------|--------|-------|------------|-------|------|------------|-------------|",
     ]
     for r in cands:
         sc = r["setup_candidate"]
         pivot = sc.get("pivot_price")
         dist = sc.get("distance_to_pivot_pct")
+        rank = sc.get("rank")
         lines.append(
-            f"| {r.get('symbol', '?')} | {sc.get('setup_type') or '-'} | {sc.get('entry_zone') or '-'} | "
+            f"| {rank if rank is not None else '-'} | "
+            f"{r.get('symbol', '?')} | {sc.get('setup_type') or '-'} | {sc.get('entry_zone') or '-'} | "
             f"{f'${pivot:.2f}' if pivot else 'N/A'} | {f'{dist:+.1f}%' if dist is not None else 'N/A'} | "
             f"{'yes' if r.get('valid_vcp') else 'no'} | {'yes' if sc.get('young_stock') else 'no'} |"
         )
