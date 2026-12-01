@@ -1,0 +1,139 @@
+---
+name: exit-manager
+description: Manage exit signals for open positions. Evaluates stop loss, take profit, trailing stop, timeout, and regime-based exit rules. Outputs sell/hold decisions per position with rationale. Use when monitoring open positions, checking if a position should be closed, or managing risk on existing trades.
+---
+
+# Exit Manager
+
+## Overview
+
+Evaluates open positions against multiple exit criteria and produces a sell/hold decision for each. Supports:
+
+- **Stop Loss**: Fixed percentage below entry price
+- **Take Profit**: Fixed percentage above entry price (risk/reward ratio)
+- **Trailing Stop**: Dynamic stop that follows price upward
+- **Timeout**: Close positions held longer than N days without sufficient profit
+- **Regime Exit**: Close all positions if market breadth drops below critical level
+- **Drawdown Exit**: Close position if unrealized loss exceeds threshold
+
+## When to Use
+
+- User asks "should I sell this position?" or "check my exits"
+- Monitoring open positions for stop loss / take profit triggers
+- After a market regime change (breadth drops, top risk rises)
+- As part of an automated trading loop (monitor mode)
+- When reviewing positions held longer than expected
+
+## Prerequisites
+
+- No API keys required (uses position data passed as input or fetched from Alpaca)
+- Python 3.9+ with standard library only
+- Position data: symbol, qty, avg_entry_price, current_price, unrealized_plpc, days_held
+
+## Workflow
+
+### Step 1: Gather Position Data
+
+For each open position, collect:
+- **symbol**: Ticker
+- **qty**: Shares held
+- **avg_entry_price**: Cost basis per share
+- **current_price**: Current market price
+- **unrealized_plpc**: Unrealized P&L percentage
+- **days_held**: Days since position opened (optional, for timeout)
+
+If position data is not provided, fetch from Alpaca REST API:
+```bash
+curl -s -H "APCA-API-KEY-ID: $ALPACA_API_KEY" -H "APCA-API-SECRET-KEY: $ALPACA_SECRET_KEY" \
+  https://paper-api.alpaca.markets/v2/positions
+```
+
+### Step 2: Configure Exit Rules
+
+Default rules (adjust per profile):
+
+| Rule | Conservative | Moderate | Aggressive |
+|---|---|---|---|
+| Stop Loss % | 2% | 3% | 5% |
+| Take Profit % | 4% | 6% | 10% |
+| Trailing Stop % | 1.5% | 2% | 3% |
+| Timeout (days) | 10 | 15 | 20 |
+| Timeout min profit % | 2% | 2% | 3% |
+| Regime exit (breadth) | < 20 | < 20 | < 15 |
+| Position drawdown exit | -5% | -7% | -10% |
+
+### Step 3: Evaluate Each Position
+
+For each position, check in order (first trigger wins):
+
+1. **Regime Exit** (highest priority): If breadth < critical threshold → SELL ALL
+2. **Stop Loss**: If current_price ≤ entry × (1 - stop_pct) → SELL
+3. **Position Drawdown**: If unrealized_plpc ≤ drawdown_threshold → SELL
+4. **Trailing Stop**: If current_price ≤ highest_price × (1 - trail_pct) → SELL
+5. **Take Profit**: If current_price ≥ entry × (1 + target_pct) → SELL
+6. **Timeout**: If days_held ≥ timeout_days AND profit < min_profit_pct → SELL
+7. **HOLD**: If none of the above → HOLD
+
+### Step 4: Execute Exits
+
+For each SELL decision:
+- Call Alpaca `close_position` (market order)
+- Log the exit reason and P&L
+- Update position state in trader-memory-core
+
+For HOLD decisions:
+- Update trailing stop level if price has moved up
+- Log the hold reason
+
+### Step 5: Report
+
+Generate a summary:
+
+```
+Exit Manager Report
+===================
+Positions evaluated: 4
+Sells: 1 (DPZ - stop loss hit)
+Holds: 3 (COST, NXPI, PANW)
+
+Details:
+- COST: HOLD (up 0.30%, trailing stop at $1,063.44)
+- DPZ: SELL (stop loss hit at $347.77, entry $348.71)
+- NXPI: HOLD (up 1.44%, trailing stop at $253.90)
+- PANW: HOLD (up 0.36%, trailing stop at $399.89)
+```
+
+## Output Format
+
+JSON output for each position:
+```json
+{
+  "symbol": "DPZ",
+  "decision": "SELL",
+  "reason": "stop_loss",
+  "entry_price": 348.71,
+  "current_price": 347.77,
+  "stop_price": 348.71,
+  "target_price": 369.63,
+  "trailing_stop": 341.81,
+  "unrealized_pl": -0.88,
+  "unrealized_plpc": -0.0027,
+  "days_held": 5
+}
+```
+
+## Key Principles
+
+1. **Stop loss first**: Always check stop loss before take profit.
+2. **Regime override**: If the market is in critical condition, exit all positions.
+3. **Trailing stop protects profits**: Once a position is profitable, the trailing stop locks in gains.
+4. **Timeout prevents capital stagnation**: Don't hold losing positions indefinitely.
+5. **Log everything**: Every exit decision and reason must be recorded for post-trade review.
+
+## Resources
+
+- `scripts/exit_manager.py`: Main evaluation script (CLI interface)
+- `references/exit_rules.md`: Detailed exit rule methodology and examples
+
+Base directory for this skill: /Users/stefenello/.config/opencode/skill/exit-manager
+Relative paths in this skill (e.g., scripts/, reference/) are relative to this base directory.
