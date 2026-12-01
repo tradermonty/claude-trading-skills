@@ -1569,7 +1569,7 @@
         "type": "workflow_step"
       },
       "status": "production",
-      "summary": "Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP).",
+      "summary": "Screen S&P 500 or all US-listed stocks for Mark Minervini's VCP and related bases, with a Focus List and breakouts-today flags.",
       "timeframe": "daily"
     },
     {
