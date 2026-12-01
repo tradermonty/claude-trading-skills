@@ -31,7 +31,7 @@ def _number(value, positive: bool) -> float | None:
         return None
     try:
         x = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if not math.isfinite(x) or x < 0 or (positive and x == 0):
         return None
@@ -154,8 +154,23 @@ def ordered_setup_candidates(results: list[dict]) -> list[dict]:
     return sorted(cands, key=lambda r: r["setup_candidate"].get("rank") or big)
 
 
+def breakouts_today(results: list[dict]) -> list[dict]:
+    """Results whose early-entry or setup-pivot trigger fired today, strongest volume first."""
+
+    def fired(r, key):
+        return bool((r.get(key) or {}).get("triggered_today"))
+
+    def volume(r):
+        e = (r.get("early_entry") or {}).get("trigger_volume_ratio") or 0
+        p = (r.get("breakout_today") or {}).get("volume_ratio") or 0
+        return max(e, p)
+
+    hits = [r for r in results if fired(r, "early_entry") or fired(r, "breakout_today")]
+    return sorted(hits, key=lambda r: (-volume(r), r.get("symbol", "")))
+
+
 def report_finviz_urls(results: list[dict]) -> dict[str, list[str]]:
-    """Finviz URLs for the strict VCP names (score order) and the setup tier (rank order)."""
+    """Finviz URLs: strict VCP (score order), setup tier (rank order), breakouts today."""
     strict = sorted(
         (r for r in results if r.get("valid_vcp")),
         key=lambda r: -(r.get("composite_score") or 0),
@@ -165,4 +180,5 @@ def report_finviz_urls(results: list[dict]) -> dict[str, list[str]]:
         "setup_candidates": finviz_chart_urls(
             [r["symbol"] for r in ordered_setup_candidates(results)]
         ),
+        "breakouts_today": finviz_chart_urls([r["symbol"] for r in breakouts_today(results)]),
     }

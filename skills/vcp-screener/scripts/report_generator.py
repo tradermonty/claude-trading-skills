@@ -12,7 +12,11 @@ Outputs:
 import json
 from typing import Optional
 
-from calculators.setup_rank_calculator import ordered_setup_candidates, report_finviz_urls
+from calculators.setup_rank_calculator import (
+    breakouts_today,
+    ordered_setup_candidates,
+    report_finviz_urls,
+)
 
 
 def generate_json_report(
@@ -132,6 +136,7 @@ def generate_markdown_report(
 
     full = all_results if all_results is not None else results
     lines.extend(_finviz_section(full))
+    lines.extend(_breakouts_today_section(full))
     lines.extend(_setup_candidates_section(full))
 
     # Quick-scan summary table (all displayed candidates at a glance)
@@ -269,13 +274,48 @@ def generate_markdown_report(
     print(f"  Markdown report saved to: {output_file}")
 
 
+def _breakouts_today_section(results: list[dict]) -> list[str]:
+    """Names that broke out on the screening day: early entry, setup pivot, or both."""
+    hits = breakouts_today(results)
+    if not hits:
+        return []
+    lines = [
+        "## Breakouts Today",
+        "",
+        "Closed above a level known the day before, on volume of at least 1.4x the 50-day "
+        "average. Early: the high of the shortest tight pause (3-10 sessions, range <= 8%, "
+        "quiet volume). Pivot: yesterday's setup-candidate pivot. These names often leave the "
+        "setup table on the breakout day because they close above its band. Minervini's entries "
+        "cluster on such days; how the breakouts performed afterwards was not measured.",
+        "",
+        "| Symbol | Trigger | Level | Close | Above level | Volume |",
+        "|--------|---------|-------|-------|-------------|--------|",
+    ]
+    for r in hits:
+        e, p = r.get("early_entry") or {}, r.get("breakout_today") or {}
+        early, pivot = bool(e.get("triggered_today")), bool(p.get("triggered_today"))
+        trigger = "both" if early and pivot else "early" if early else "pivot"
+        level = p.get("pivot_price") if pivot else e.get("pause_high")
+        close = e.get("close") or r.get("price")  # the evaluated bar's close, not the quote
+        above = (close / level - 1) * 100 if close and level else None
+        vol = max(e.get("trigger_volume_ratio") or 0, p.get("volume_ratio") or 0)
+        lines.append(
+            f"| {r.get('symbol', '?')} | {trigger} | {f'${level:.2f}' if level else 'N/A'} | "
+            f"{f'${close:.2f}' if close else 'N/A'} | {f'{above:+.1f}%' if above is not None else 'N/A'} | "
+            f"{vol:.2f}x |"
+        )
+    lines.extend(["", "---", ""])
+    return lines
+
+
 def _finviz_section(results: list[dict]) -> list[str]:
     """Finviz chart links for the strict VCP names and the setup tier."""
     urls = report_finviz_urls(results)
-    if not urls["strict_vcp"] and not urls["setup_candidates"]:
+    if not any(urls.values()):
         return []
     lines = ["## Finviz Charts", ""]
     for label, key in (
+        ("Breakouts today", "breakouts_today"),
         ("Strict VCP", "strict_vcp"),
         ("Setup candidates (rank order)", "setup_candidates"),
     ):

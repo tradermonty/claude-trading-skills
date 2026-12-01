@@ -167,6 +167,22 @@ reached the tier were in the day's top 10, versus about 2.5 expected by chance. 
 distinguishable from chance, and the signal is mostly liquidity. Present the order as a
 reading order, never as a forecast.
 
+**Breakouts today.** Each analysis also carries `early_entry` and `breakout_today`, both
+judged on the newest bar against levels known the day before:
+- `early_entry`: the close clears the high of the shortest tight pause in the prior 3-10
+  sessions (range <= 8%, pause volume <= the 50-day average) on volume >= 1.4x the 50-day
+  average, close above the 50-day MA. Fields: `triggered_today`, `pause_high`, `pause_days`,
+  `pause_volume_ratio`, `trigger_volume_ratio`, `data_available`.
+- `breakout_today`: the close clears yesterday's setup-candidate pivot on volume >= 1.4x.
+  Fields: `triggered_today`, `pivot_price`, `setup_type`, `volume_ratio`.
+The Markdown report lists these names under "Breakouts Today" (with a Finviz link, also
+`finviz_urls.breakouts_today` in JSON). They often drop out of the setup table on the
+breakout day because they close above its band. Validation: across 132 judgeable Minervini
+entries (2010-2026) the early trigger fired within one session of 52 entries versus about
+9.6 expected by chance on the same stocks' uptrend days. That shows his buys cluster on such
+days; post-breakout performance was not measured. Malformed bars in the window make the
+trigger unavailable (not triggered) instead of guessing.
+
 **Finviz links.** The JSON report has `finviz_urls` with `strict_vcp` (score order) and
 `setup_candidates` (rank order) lists of chart-view screener URLs, split into 50 symbols
 per URL. The Markdown report lists them under "Finviz Charts" and the console prints
