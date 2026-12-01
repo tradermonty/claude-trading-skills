@@ -15,6 +15,8 @@ composite_score, execution state).
 
 from __future__ import annotations
 
+import math
+
 DOLLAR_VOLUME_BARS = 50
 RS_LOOKBACK_BARS = 126
 FINVIZ_CHART_URL = "https://finviz.com/screener.ashx?v=211&t="
@@ -23,14 +25,33 @@ FINVIZ_CHUNK_SIZE = 50
 RANK_FIELDS = ("rank", "rank_score", "dollar_volume_50d", "rs_126_vs_spy")
 
 
+def _number(value, positive: bool) -> float | None:
+    """Finite float (strictly positive when ``positive``, else non-negative), or None."""
+    if isinstance(value, bool):
+        return None
+    try:
+        x = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(x) or x < 0 or (positive and x == 0):
+        return None
+    return x
+
+
 def dollar_volume_50d(history: list[dict]) -> float | None:
-    """Mean close x volume over the newest 50 bars (fewer if the history is shorter)."""
+    """Mean close x volume over the newest 50 bars (fewer if the history is shorter).
+
+    Any malformed bar in the window makes the value uncomputable (None) so the
+    candidate ranks last on liquidity instead of aborting the run.
+    """
     bars = (history or [])[:DOLLAR_VOLUME_BARS]
-    values = [
-        float(b["close"]) * float(b["volume"])
-        for b in bars
-        if b.get("close") is not None and b.get("volume") is not None
-    ]
+    values = []
+    for b in bars:
+        close = _number(b.get("close"), positive=True)
+        volume = _number(b.get("volume"), positive=False)
+        if close is None or volume is None:
+            return None
+        values.append(close * volume)
     if not values:
         return None
     return sum(values) / len(values)
@@ -39,10 +60,11 @@ def dollar_volume_50d(history: list[dict]) -> float | None:
 def _period_return(history: list[dict], bars: int) -> float | None:
     if not history or len(history) <= bars:
         return None
-    now, then = history[0].get("close"), history[bars].get("close")
-    if not now or not then or then <= 0:
+    now = _number(history[0].get("close"), positive=True)
+    then = _number(history[bars].get("close"), positive=True)
+    if now is None or then is None:
         return None
-    return (float(now) / float(then) - 1.0) * 100.0
+    return (now / then - 1.0) * 100.0
 
 
 def return_vs_benchmark(

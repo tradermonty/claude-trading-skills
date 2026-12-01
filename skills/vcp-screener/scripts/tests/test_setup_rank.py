@@ -14,6 +14,28 @@ from calculators.setup_rank_calculator import (
 from report_generator import generate_json_report, generate_markdown_report
 
 
+def test_malformed_bars_make_component_uncomputable_not_crash():
+    bars = [{"close": 10.0, "volume": 100}] * 50
+    bars[40] = {"close": 10.0, "volume": "unavailable"}
+    assert dollar_volume_50d(bars) is None
+    bad_close = _hist([100.0] * 127)
+    bad_close[126] = {"close": "n/a", "volume": 1}
+    assert return_vs_benchmark(bad_close, _hist([100.0] * 127)) is None
+    nan_close = _hist([100.0] * 127)
+    nan_close[0] = {"close": float("nan"), "volume": 1}
+    assert return_vs_benchmark(nan_close, _hist([100.0] * 127)) is None
+
+
+def test_rank_with_malformed_history_ranks_it_last():
+    spy = _hist([100.0] * 127)
+    hist = _histories({"GOOD": (10.0, 100, 0.1), "BAD": (10.0, 10_000, 0.0)})
+    hist["BAD"][40] = {"close": 10.0, "volume": "unavailable"}
+    results = [_result("GOOD"), _result("BAD")]
+    rank_setup_candidates(results, hist, spy)
+    assert results[1]["setup_candidate"]["dollar_volume_50d"] is None
+    assert results[0]["setup_candidate"]["rank"] == 1
+
+
 def _hist(closes, volume=1000):
     """Newest-first bars from an oldest-first close list."""
     return [{"close": c, "volume": volume} for c in reversed(closes)]
