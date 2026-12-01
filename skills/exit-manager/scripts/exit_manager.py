@@ -6,7 +6,7 @@ Usage:
     python3 exit_manager.py --positions positions.json --profile moderate
     python3 exit_manager.py --positions positions.json --profile aggressive --breadth 32.8
 
-Input: JSON file with list of positions (Alpaca format) or stdin.
+Input: JSON file with list of positions (generic format) or stdin.
 Output: JSON with sell/hold decisions per position.
 """
 
@@ -23,13 +23,15 @@ PROFILES = {
     "aggressive":   {"stop_pct": 0.05, "target_pct": 0.10, "trail_pct": 0.03, "timeout_days": 20, "timeout_min_profit": 0.03, "regime_exit": 15, "drawdown_exit": -0.10},
 }
 
-def evaluate_position(pos, rules, breadth_score=None):
+def evaluate_position(pos, rules, breadth_score=None, cooldown_days=0):
     symbol = pos["symbol"]
     entry = float(pos["avg_entry_price"])
     current = float(pos["current_price"])
     plpc = float(pos.get("unrealized_plpc", 0))
     days_held = pos.get("days_held", 0)
     highest = pos.get("highest_price", entry)
+    days_since_stop = pos.get("days_since_stop", 999)
+    days_since_stop = pos.get("days_since_stop", 999)
 
     stop_price = round(entry * (1 - rules["stop_pct"]), 2)
     target_price = round(entry * (1 + rules["target_pct"]), 2)
@@ -38,8 +40,13 @@ def evaluate_position(pos, rules, breadth_score=None):
     decision = "HOLD"
     reason = "none"
 
-    # 1. Regime exit (highest priority)
-    if breadth_score is not None and breadth_score < rules["regime_exit"]:
+    # 0. Cooldown violation (highest priority after regime)
+    if cooldown_days > 0 and days_since_stop < cooldown_days:
+        decision = "SELL"
+        reason = "cooldown_violation"
+
+    # 1. Regime exit
+    elif breadth_score is not None and breadth_score < rules["regime_exit"]:
         decision = "SELL"
         reason = "regime_exit"
 
@@ -92,10 +99,12 @@ def evaluate_position(pos, rules, breadth_score=None):
 
 def main():
     parser = argparse.ArgumentParser(description="Exit Manager")
-    parser.add_argument("--positions", help="JSON file with positions (Alpaca format)")
+    parser.add_argument("--positions", help="JSON file with positions (generic format: symbol, qty, avg_entry_price, current_price, unrealized_plpc, days_held)")
     parser.add_argument("--profile", default="moderate", choices=list(PROFILES.keys()))
     parser.add_argument("--breadth", type=float, default=None, help="Current breadth score")
     parser.add_argument("--output-dir", default=None)
+    parser.add_argument("--cooldown-days", type=int, default=0, help="Days to wait after a stop loss before re-entering (0 = disabled)")
+    parser.add_argument("--cooldown-days", type=int, default=0, help="Days to wait after a stop loss before re-entering (0 = disabled)")
     args = parser.parse_args()
 
     rules = PROFILES[args.profile]
@@ -107,7 +116,7 @@ def main():
     else:
         data = json.load(sys.stdin)
 
-    # Handle Alpaca format (list of positions or {"result": [...]})
+    # Handle generic format (list of positions or {"result": [...]} or {"positions": [...]})
     if isinstance(data, dict):
         positions = data.get("result", data.get("positions", []))
     else:
@@ -116,7 +125,7 @@ def main():
     # Evaluate
     results = []
     for pos in positions:
-        results.append(evaluate_position(pos, rules, args.breadth))
+        results.append(evaluate_position(pos, rules, args.breadth, args.cooldown_days))
 
     # Summary
     sells = [r for r in results if r["decision"] == "SELL"]
@@ -126,6 +135,8 @@ def main():
         "profile": args.profile,
         "rules": rules,
         "breadth_score": args.breadth,
+        "cooldown_days": args.cooldown_days,
+        "cooldown_days": args.cooldown_days,
         "total_positions": len(results),
         "sells": len(sells),
         "holds": len(holds),

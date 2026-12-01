@@ -1,6 +1,6 @@
 ---
 name: exit-manager
-description: Manage exit signals for open positions. Evaluates stop loss, take profit, trailing stop, timeout, and regime-based exit rules. Outputs sell/hold decisions per position with rationale. Use when monitoring open positions, checking if a position should be closed, or managing risk on existing trades.
+description: Manage exit signals for open positions. Evaluates stop loss, take profit, trailing stop, timeout, regime-based exit, drawdown exit, and cooldown after stop loss. Outputs sell/hold decisions per position with rationale. Use when monitoring open positions, checking if a position should be closed, or managing risk on existing trades.
 ---
 
 # Exit Manager
@@ -15,6 +15,7 @@ Evaluates open positions against multiple exit criteria and produces a sell/hold
 - **Timeout**: Close positions held longer than N days without sufficient profit
 - **Regime Exit**: Close all positions if market breadth drops below critical level
 - **Drawdown Exit**: Close position if unrealized loss exceeds threshold
+- **Cooldown**: Don't re-enter a symbol closed by stop loss within N days
 
 ## When to Use
 
@@ -26,7 +27,7 @@ Evaluates open positions against multiple exit criteria and produces a sell/hold
 
 ## Prerequisites
 
-- No API keys required (uses position data passed as input or fetched from Alpaca)
+- No API keys required (uses position data passed as input or fetched from your broker)
 - Python 3.9+ with standard library only
 - Position data: symbol, qty, avg_entry_price, current_price, unrealized_plpc, days_held
 
@@ -42,11 +43,7 @@ For each open position, collect:
 - **unrealized_plpc**: Unrealized P&L percentage
 - **days_held**: Days since position opened (optional, for timeout)
 
-If position data is not provided, fetch from Alpaca REST API:
-```bash
-curl -s -H "APCA-API-KEY-ID: $ALPACA_API_KEY" -H "APCA-API-SECRET-KEY: $ALPACA_SECRET_KEY" \
-  https://paper-api.alpaca.markets/v2/positions
-```
+If position data is not provided, fetch from your broker's API. The script accepts any broker format that provides: symbol, qty, avg_entry_price, current_price, unrealized_plpc, days_held. Common brokers: Alpaca, Interactive Brokers, Tradier, etc.
 
 ### Step 2: Configure Exit Rules
 
@@ -61,12 +58,14 @@ Default rules (adjust per profile):
 | Timeout min profit % | 2% | 2% | 3% |
 | Regime exit (breadth) | < 20 | < 20 | < 15 |
 | Position drawdown exit | -5% | -7% | -10% |
+| Cooldown after stop (days) | 5 | 5 | 3 |
 
 ### Step 3: Evaluate Each Position
 
 For each position, check in order (first trigger wins):
 
-1. **Regime Exit** (highest priority): If breadth < critical threshold → SELL ALL
+0. **Cooldown Violation** (highest priority): If days since stop < cooldown_days → SELL
+1. **Regime Exit**: If breadth < critical threshold → SELL ALL
 2. **Stop Loss**: If current_price ≤ entry × (1 - stop_pct) → SELL
 3. **Position Drawdown**: If unrealized_plpc ≤ drawdown_threshold → SELL
 4. **Trailing Stop**: If current_price ≤ highest_price × (1 - trail_pct) → SELL
@@ -77,7 +76,7 @@ For each position, check in order (first trigger wins):
 ### Step 4: Execute Exits
 
 For each SELL decision:
-- Call Alpaca `close_position` (market order)
+- Call your broker API to close the position (market order)
 - Log the exit reason and P&L
 - Update position state in trader-memory-core
 
@@ -128,7 +127,8 @@ JSON output for each position:
 2. **Regime override**: If the market is in critical condition, exit all positions.
 3. **Trailing stop protects profits**: Once a position is profitable, the trailing stop locks in gains.
 4. **Timeout prevents capital stagnation**: Don't hold losing positions indefinitely.
-5. **Log everything**: Every exit decision and reason must be recorded for post-trade review.
+5. **Cooldown prevents re-entry loops**: After a stop loss, wait N days before re-entering.
+6. **Log everything**: Every exit decision and reason must be recorded for post-trade review.
 
 ## Resources
 
