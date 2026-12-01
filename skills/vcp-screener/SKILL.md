@@ -21,6 +21,11 @@ Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP),
 - FMP API key (set `FMP_API_KEY` environment variable or pass `--api-key`)
 - The 250 calls/day free-plan budget covers default screening (top 100 candidates), but the free plan can refuse quote requests (HTTP 402/403); the run then reports a plan restriction instead of VCP candidates, and a paid plan may be needed (see `docs/en/getting-started.md#fmp-plans`)
 - Paid tier recommended for full S&P 500 screening (`--full-sp500`)
+- `--universe-us` screens US-listed common stocks and ADRs (NYSE, NASDAQ, AMEX; price > $10,
+  daily volume > 200,000) from the FMP `stable/company-screener` endpoint, about 2,300 names.
+  It analyzes every pre-filter pass: about 2,300 API calls and 10-15 minutes per run. Use it
+  when mid and small caps (outside the S&P 500) should be included. If the plan does not
+  serve the endpoint, the run exits with an error that suggests `--full-sp500` or `--universe`.
 
 ## Workflow
 
@@ -37,6 +42,9 @@ python3 skills/vcp-screener/scripts/screen_vcp.py --universe AAPL NVDA MSFT AMZN
 
 # Full S&P 500 (paid API tier)
 python3 skills/vcp-screener/scripts/screen_vcp.py --full-sp500 --output-dir skills/vcp-screener/scripts
+
+# US-listed common stocks and ADRs (about 2,300 API calls)
+python3 skills/vcp-screener/scripts/screen_vcp.py --universe-us --output-dir reports/
 ```
 
 ### Strict Mode (Minervini pure setup)

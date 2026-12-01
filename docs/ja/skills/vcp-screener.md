@@ -434,7 +434,7 @@ ERROR: 429 Too Many Requests
 **対処:**
 1. スクリプトは自動リトライ
 2. `--max-candidates` を小さくしてAPIコールを削減
-3. 全S&P 500（`--full-sp500`）は有料ティアが必要
+3. 全S&P 500（`--full-sp500`）は有料ティアが必要。米国の上場株全体（`--universe-us`）は API 約 2,300 回かかる
 
 ### スコアが全体的に低い
 
@@ -472,6 +472,7 @@ python3 skills/vcp-screener/scripts/screen_vcp.py [OPTIONS]
 | `--output-dir` | 出力ディレクトリ | カレントディレクトリ |
 | `--universe` | カスタム銘柄リスト | S&P 500 |
 | `--full-sp500` | 全S&P 500をスクリーニング | false |
+| `--universe-us` | 米国の上場株と ADR をスクリーニングする。NYSE、NASDAQ、AMEX で、株価 10 ドル超、出来高 20 万株超。FMP の銘柄スクリーナーから作り、API 約 2,300 回、10〜15 分かかる。`--universe` とは併用できない | false |
 | `--mode` | 出力モード: `all` / `prebreakout` | all |
 | `--max-above-pivot` | entry_readyの最大ピボット超過% | 3.0 |
 | `--max-risk` | entry_readyの最大リスク% | 15.0 |
