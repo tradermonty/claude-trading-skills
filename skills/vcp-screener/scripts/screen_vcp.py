@@ -883,6 +883,16 @@ def main():
             print(f"    Progress: {i + 1}/{len(candidate_symbols)}", flush=True)
         data = client.get_historical_prices(sym, days=260)
         hist = data.get("historical", []) if isinstance(data, dict) else []
+        if (
+            sym in young_only
+            and isinstance(hist, list)
+            and hist
+            and not (YOUNG_STOCK_MIN_BARS <= len(hist) < YOUNG_STOCK_MAX_BARS)
+        ):
+            # held back for the recent-listing check, but its history length rules it out:
+            # the same completed pre-filter rejection as before, whatever the benchmark state
+            outcomes[sym] = None
+            continue
         problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
         if problem:
             outcomes[sym] = failure_reason(client, "historical", sym, problem)
@@ -899,10 +909,6 @@ def main():
         hist = candidate_histories.get(sym, [])
         young = bool(hist) and YOUNG_STOCK_MIN_BARS <= len(hist) < YOUNG_STOCK_MAX_BARS
         if not hist or len(hist) < YOUNG_STOCK_MIN_BARS:
-            continue
-        if sym in young_only and not young:
-            # an established stock that failed the 20%-above-52-week-low rule
-            outcomes[sym] = None
             continue
 
         pattern_gaps = find_vcp_price_gaps(hist, args.lookback_days)

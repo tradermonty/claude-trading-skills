@@ -412,12 +412,18 @@ def test_held_back_stocks_do_not_take_candidate_slots(monkeypatch, tmp_path):
     young = _ipo_history()
     q_young = {"price": young[0]["close"], "yearHigh": 60.6, "yearLow": 50.0, "volume": 500000}
     old = history()
+    # a regular candidate whose likelihood (~48) is LOWER than the held-back one (~56), so only
+    # the priority rule, not plain likelihood sorting, keeps the slot for it
     q_old = {
         "price": old[0]["close"],
-        "yearHigh": old[0]["close"] * 1.05,
-        "yearLow": old[0]["close"] / 1.6,
+        "yearHigh": old[0]["close"] / 0.75,
+        "yearLow": old[0]["close"] / 1.21,
         "volume": 500000,
     }
+    assert (
+        screen_vcp.pre_filter_stock(q_old)[1]
+        < screen_vcp.pre_filter_stock(q_young, skip_low_check=True)[1]
+    )
     report, _ = run_screen(
         monkeypatch,
         tmp_path,
@@ -429,3 +435,16 @@ def test_held_back_stocks_do_not_take_candidate_slots(monkeypatch, tmp_path):
     # the regular candidate takes the single slot; the held-back one is the candidate_limit skip
     assert cov["not_evaluated_reasons"] == {"candidate_limit": 1}
     assert "YNG" not in [r["symbol"] for r in report["results"]]
+
+
+@pytest.mark.parametrize("n_bars", [20, 260])
+def test_held_back_stock_outside_the_listing_window_is_rejected_even_without_spy(
+    monkeypatch, tmp_path, n_bars
+):
+    """Base rejected these at the pre-filter (evaluated); the deferral must not turn that into
+    benchmark_unavailable or insufficient_history."""
+    rows = _ipo_history(n_bars)
+    q = {"price": rows[0]["close"], "yearHigh": 60.6, "yearLow": 50.0, "volume": 500000}
+    report, _ = run_screen(monkeypatch, tmp_path, {"HLD": q}, histories={"HLD": rows, "SPY": []})
+    cov = report["evaluation_coverage"]
+    assert cov["evaluated"] == 1 and cov["not_evaluated_reasons"] == {}
