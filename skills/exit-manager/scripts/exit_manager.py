@@ -104,7 +104,6 @@ def main():
     parser.add_argument("--breadth", type=float, default=None, help="Current breadth score")
     parser.add_argument("--output-dir", default=None)
     parser.add_argument("--cooldown-days", type=int, default=0, help="Days to wait after a stop loss before re-entering (0 = disabled)")
-    parser.add_argument("--cooldown-days", type=int, default=0, help="Days to wait after a stop loss before re-entering (0 = disabled)")
     args = parser.parse_args()
 
     rules = PROFILES[args.profile]
@@ -135,7 +134,6 @@ def main():
         "profile": args.profile,
         "rules": rules,
         "breadth_score": args.breadth,
-        "cooldown_days": args.cooldown_days,
         "cooldown_days": args.cooldown_days,
         "total_positions": len(results),
         "sells": len(sells),
