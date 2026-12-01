@@ -242,6 +242,6 @@ Quick filter using quote data only (no historical needed):
 | Criterion | Threshold | Purpose |
 |-----------|-----------|---------|
 | Price | > $10 | Exclude penny stocks |
-| % above 52w low | > 20% | Roughly in uptrend |
+| % above 52w low | > 20% | Roughly in uptrend. Recent listings (30-199 sessions) are exempt: their 52-week low is the post-IPO low, so the check is deferred until history confirms the listing age; held-back stocks rank behind regular candidates |
 | % below 52w high | < 30% | Not in deep correction |
 | Average volume | > 200,000 | Sufficient liquidity |
