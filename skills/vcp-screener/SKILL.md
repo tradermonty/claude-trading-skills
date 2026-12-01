@@ -148,11 +148,14 @@ For each top candidate, present:
 - Relative strength rank
 
 **Setup candidates (broader tier).** Each analysis also carries `setup_candidate`:
-`candidate`, `setup_type` (`vcp` or `cup_with_handle`), `entry_zone` (`pivot`, `handle`,
+`candidate`, `setup_type` (`vcp`, `cup_with_handle` or `short_base`), `entry_zone` (`pivot`, `handle`,
 `cheat`, `low_cheat`), `pivot_price`, `distance_to_pivot_pct`, `vcp_traits` (contraction
-count, depths, footprint such as `8W 21/4 3T`), `cup` and `young_stock`. The tier is wider
-than `valid_vcp`: a relaxed VCP or a cup with handle / cheat pause whose close is within
--8% to +3% of its pivot. Present it as a watchlist ("bases at their pivot"), separately
+count, depths, footprint such as `8W 21/4 3T`), `cup`, `short_base` and `young_stock`. The
+tier is wider than `valid_vcp`: a relaxed VCP, a cup with handle / cheat pause, or a short
+base after a power move (8-21 bars from the base high, >= 20% advance into it over the prior
+40 bars, <= 25% deep, volume drying up in the newer half, close above the 50-day MA) whose
+close is within -8% to +3% of its pivot. The short base is tried only when neither longer
+base is at its pivot. Present it as a watchlist ("bases at their pivot"), separately
 from strict VCPs, and never as a buy signal on its own. Load
 `references/minervini_setup_taxonomy.md` to explain the setup names. The tier does not
 change `valid_vcp`, the composite score or the execution state.

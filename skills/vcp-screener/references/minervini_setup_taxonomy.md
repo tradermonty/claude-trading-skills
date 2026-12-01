@@ -40,16 +40,25 @@ Treat them as working values, not exact book rules.
   (counting the pause high itself, so at least two bars after it) that has not broken out
   and stays above the cup low. Upper third = handle (<= 15% deep, low
   above the cup midpoint); lower or middle third = cheat / low cheat (<= 10% range).
-- **Candidate:** either setup is found and the close is within -8% to +3% of its pivot.
+- **Short base after a power move:** the base high is the highest high of the newest 21
+  bars and was set 8-21 bars ago (about 2-4 weeks, today included); the advance into it
+  over the prior 40 bars is >= 20%; the base is <= 25% deep; mean volume in the newer half
+  of the base is no higher than in the older half; the close is above the 50-day MA. The
+  pivot is the base high. Tried only when the VCP variant and the cup are not at a pivot.
+  On 132 Minervini entries (2010-2026) it surfaced 21 that the other two types missed
+  (TGTX 2026-11-24 among them) and appeared on the day before an entry about 2x as often as
+  on a random uptrend day of the same stocks, about as strong as the other types. It
+  adds roughly 30% more candidates.
+- **Candidate:** any setup is found and the close is within -8% to +3% of its pivot.
 - **Recent listings:** the screener evaluates stocks with 30-199 bars through a young-stock
   rule (close within 25% of the high since listing) instead of the 200-day Trend Template.
 - A separate double-bottom pivot (the middle peak) was tested and not added: on the 2021
-  entries it found nothing the cheat logic missed. Volume is not used by the tier.
+  entries it found nothing the cheat logic missed. Only the short base uses volume.
 
 ## Known gaps
 
 On the 2021 entries the tier misses small or irregular bases that fall outside these
-definitions: a cup shorter than 3 weeks, a right side far above the left lip, a 2-bar
+definitions: a cup shorter than 3 weeks (partly covered by the short base since VCP19d), a right side far above the left lip, a 2-bar
 handle, a base right after a spike-and-crash, and a listing with no base yet. The tier
 produces many more names than the strict VCP (roughly 45 a day on a broad US universe in
 2016-2021), so it needs ranking before use.

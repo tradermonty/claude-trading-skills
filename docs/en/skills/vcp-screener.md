@@ -303,6 +303,10 @@ bought that the strict VCP misses. On his 2021 US Investing Championship entries
 judgeable entries (the strict VCP recalls 0 of 17). It is a watchlist, not a buy signal, and it does
 not change `valid_vcp`, the composite score or the execution state.
 
+A third type, `short_base`, catches a 2-4 week base right after a power move (>= 20% advance,
+<= 25% deep, volume drying up). It is tried only when the VCP variant and the cup are not at a
+pivot; on 132 Minervini entries it surfaced 21 the other types missed, including TGTX on 2026-11-24.
+
 Recent listings with 30-199 sessions cannot pass the 200-day Trend Template; they are analyzed only
 when the close is within 25% of the high since listing, and are marked `young_stock: true`.
 See `references/minervini_setup_taxonomy.md` for the definitions.
