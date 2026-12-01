@@ -130,3 +130,28 @@ def test_universe_us_and_custom_universe_are_exclusive(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as exc:
         screen_vcp.main()
     assert exc.value.code == 2
+
+
+def test_main_universe_us_analyzes_every_prefilter_pass(monkeypatch, tmp_path):
+    rows = [_row("AAA"), _row("BBB"), _row("CCC")]
+    quote = {"price": 126, "yearHigh": 140, "yearLow": 70, "avgVolume": 1000000}
+    fetched = []
+    client = _client(rows, {s: dict(quote) for s in ("AAA", "BBB", "CCC")}, [])
+
+    def history(symbol, days):
+        fetched.append(symbol)
+        return {"historical": []}
+
+    client.get_historical_prices = history
+    monkeypatch.setattr(screen_vcp, "FMPClient", lambda **kw: client)
+    argv = [
+        "screen_vcp.py",
+        "--universe-us",
+        "--max-candidates",
+        "1",
+        "--output-dir",
+        str(tmp_path),
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
+    screen_vcp.main()
+    assert sorted(s for s in fetched if s != "SPY") == ["AAA", "BBB", "CCC"]
