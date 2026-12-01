@@ -122,6 +122,20 @@
         "rank_score": null,
         "dollar_volume_50d": null,
         "rs_126_vs_spy": null
+      },
+      "early_entry": {
+        "data_available": true,
+        "triggered_today": false,
+        "pause_high": 101.0,
+        "pause_days": 3,
+        "pause_volume_ratio": 1.0,
+        "trigger_volume_ratio": 1.0
+      },
+      "breakout_today": {
+        "triggered_today": false,
+        "pivot_price": null,
+        "setup_type": null,
+        "volume_ratio": null
       }
     },
     {
@@ -207,6 +221,20 @@
         "rank_score": null,
         "dollar_volume_50d": null,
         "rs_126_vs_spy": null
+      },
+      "early_entry": {
+        "data_available": false,
+        "triggered_today": false,
+        "pause_high": null,
+        "pause_days": null,
+        "pause_volume_ratio": null,
+        "trigger_volume_ratio": null
+      },
+      "breakout_today": {
+        "triggered_today": false,
+        "pivot_price": null,
+        "setup_type": null,
+        "volume_ratio": null
       }
     },
     {
@@ -285,6 +313,20 @@
         "rank_score": null,
         "dollar_volume_50d": null,
         "rs_126_vs_spy": null
+      },
+      "early_entry": {
+        "data_available": false,
+        "triggered_today": false,
+        "pause_high": null,
+        "pause_days": null,
+        "pause_volume_ratio": null,
+        "trigger_volume_ratio": null
+      },
+      "breakout_today": {
+        "triggered_today": false,
+        "pivot_price": null,
+        "setup_type": null,
+        "volume_ratio": null
       }
     },
     {
@@ -409,6 +451,20 @@
         "rank_score": null,
         "dollar_volume_50d": null,
         "rs_126_vs_spy": null
+      },
+      "early_entry": {
+        "data_available": true,
+        "triggered_today": false,
+        "pause_high": 101.0,
+        "pause_days": 3,
+        "pause_volume_ratio": 1.0,
+        "trigger_volume_ratio": 1.0
+      },
+      "breakout_today": {
+        "triggered_today": false,
+        "pivot_price": null,
+        "setup_type": null,
+        "volume_ratio": null
       }
     },
     {
@@ -533,6 +589,20 @@
         "rank_score": null,
         "dollar_volume_50d": null,
         "rs_126_vs_spy": null
+      },
+      "early_entry": {
+        "data_available": true,
+        "triggered_today": false,
+        "pause_high": 101.0,
+        "pause_days": 3,
+        "pause_volume_ratio": 1.0,
+        "trigger_volume_ratio": 1.0
+      },
+      "breakout_today": {
+        "triggered_today": false,
+        "pivot_price": null,
+        "setup_type": null,
+        "volume_ratio": null
       }
     }
   ],

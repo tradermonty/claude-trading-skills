@@ -312,6 +312,13 @@ candidates, 50-day average dollar volume and the 6-month return minus SPY's. On 
 to choose the order, 5 of 17 Minervini entries were in the day's top 10 versus about 2.5 by
 chance, which is not distinguishable from chance. Read it as a reading order, not a forecast.
 
+**Breakouts today.** `early_entry` flags a close above the high of the shortest tight pause in the prior
+3-10 sessions (range <= 8%, quiet volume) on volume of at least 1.4x the 50-day average; `breakout_today`
+flags a close above yesterday's setup-candidate pivot on the same volume rule. Such names are listed
+under "Breakouts Today", because they often leave the setup table on the breakout day. Across 132
+Minervini entries the early trigger fired around 49 of them, versus about 7.5 by chance; performance
+after the breakout was not measured.
+
 The report also carries Finviz chart links (`finviz_urls` in JSON, "Finviz Charts" in Markdown,
 and the console) for the strict VCP names and for the setup tier in rank order, 50 symbols per URL.
 
