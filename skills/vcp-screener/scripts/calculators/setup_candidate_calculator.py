@@ -58,7 +58,8 @@ HANDLE_MAX, CHEAT_MAX = 15.0, 10.0
 # Short base after a power move (VCP19b; fixed before checking Minervini's entries)
 SB_BASE_MIN, SB_BASE_MAX = 8, 21  # bars from the base high to today, inclusive
 SB_RUNUP_BARS, SB_RUNUP_MIN = 40, 20.0  # advance into the base high
-SB_DEPTH_MAX = 25.0
+# drawdown from the base high; 20% equals the research rule "high <= 25% above the low"
+SB_DEPTH_MAX = 20.0
 SB_SMA = 50
 
 
@@ -376,24 +377,24 @@ def _detect_short_base(bars) -> Optional[dict]:
     """A 2-4 week base right after a power move (bars newest-first).
 
     Base high (pivot) = highest high of the newest SB_BASE_MAX bars, set 8-21 bars ago
-    (inclusive of today); the advance into it over the prior SB_RUNUP_BARS bars is at
-    least SB_RUNUP_MIN %; the base is at most SB_DEPTH_MAX % deep; mean volume in the
+    (inclusive of today); the advance into it from the lowest low of the SB_RUNUP_BARS
+    bars before the high bar is at least SB_RUNUP_MIN %; the base drawdown from its high
+    is at most SB_DEPTH_MAX %; mean volume in the
     newer half of the base is no higher than in the older half; close above the 50-day MA.
     """
-    need = max(SB_BASE_MAX + SB_RUNUP_BARS + 1, SB_SMA)
-    if len(bars) < need:
+    if len(bars) < SB_SMA:
         return None
     window = bars[:SB_BASE_MAX]
     h = max(range(len(window)), key=lambda i: float(window[i]["high"]))
-    if h + 1 < SB_BASE_MIN:
+    if h + 1 < SB_BASE_MIN or len(bars) < h + 1 + SB_RUNUP_BARS:
         return None
     base = bars[: h + 1]
     pivot = float(bars[h]["high"])
     base_low = min(float(b["low"]) for b in base)
-    depth = (pivot / base_low - 1) * 100
+    depth = (1 - base_low / pivot) * 100
     if depth > SB_DEPTH_MAX:
         return None
-    start_low = min(float(b["low"]) for b in bars[h : h + 1 + SB_RUNUP_BARS])
+    start_low = min(float(b["low"]) for b in bars[h + 1 : h + 1 + SB_RUNUP_BARS])
     runup = (pivot / start_low - 1) * 100
     if runup < SB_RUNUP_MIN:
         return None

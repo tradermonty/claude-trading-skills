@@ -42,7 +42,8 @@ Treat them as working values, not exact book rules.
   above the cup midpoint); lower or middle third = cheat / low cheat (<= 10% range).
 - **Short base after a power move:** the base high is the highest high of the newest 21
   bars and was set 8-21 bars ago (about 2-4 weeks, today included); the advance into it
-  over the prior 40 bars is >= 20%; the base is <= 25% deep; mean volume in the newer half
+  from the lowest low of the 40 bars before the high bar is >= 20%; the drawdown from the
+  base high is <= 20%; mean volume in the newer half
   of the base is no higher than in the older half; the close is above the 50-day MA. The
   pivot is the base high. Tried only when the VCP variant and the cup are not at a pivot.
   On 132 Minervini entries (2010-2026) it surfaced 21 that the other two types missed

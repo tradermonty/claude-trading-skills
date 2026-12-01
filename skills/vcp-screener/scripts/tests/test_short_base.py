@@ -70,3 +70,37 @@ def test_short_base_malformed_volume_is_not_a_short_base():
     r = calculate_setup_candidate(bars)
     assert r["setup_type"] != "short_base"
     assert r.get("data_available") is not False  # price-only tiers are unaffected
+
+
+# --- Codex review fixes -------------------------------------------------------
+
+
+def test_short_base_depth_is_the_drawdown_from_the_base_high():
+    # pivot 80.8, base low 65.34: drawdown 19.1% (allowed up to 20%, the old "25% above the low")
+    ok = calculate_setup_candidate(_tgtx_like(base_low=66.0, base_end=76.0))
+    assert ok["setup_type"] == "short_base"
+    sb = ok["short_base"]
+    assert sb["depth_pct"] == round((1 - 66.0 * 0.99 / (80.0 * 1.01)) * 100, 1)
+    assert sb["depth_pct"] <= 20.0
+
+
+def test_short_base_runup_excludes_the_pivot_bar():
+    from calculators.setup_candidate_calculator import _detect_short_base
+
+    bars = _tgtx_like()
+    h = next(i for i, b in enumerate(bars) if b["high"] == max(x["high"] for x in bars[:21]))
+    # flatten the 40 bars before the pivot to 89-91 and give the pivot bar a long lower wick
+    for b in bars[h + 1 : h + 41]:
+        b.update(high=91.0, low=89.0, close=90.0)
+    bars[h].update(high=100.0, low=80.0, close=95.0)
+    assert _detect_short_base(bars) is None  # 100 / 89 - 1 = 12% < 20%
+
+
+def test_short_base_needs_only_the_bars_it_reads():
+    from calculators.setup_candidate_calculator import _detect_short_base
+
+    full = _tgtx_like()
+    sb_full = _detect_short_base(full)
+    assert sb_full is not None
+    need = max(sb_full["base_bars"] + 40, 50)
+    assert _detect_short_base(full[:need]) == sb_full
