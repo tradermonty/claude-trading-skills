@@ -126,3 +126,46 @@ def test_report_shows_focus_list_first_with_finviz():
     focus = text.split("## Focus List", 1)[1].split("\n---", 1)[0]
     assert "| STRONG |" in focus and "WEAK" not in focus
     assert report["finviz_urls"]["focus"] == ["https://finviz.com/screener.ashx?v=211&t=STRONG"]
+
+
+# --- Codex review fix: SPY matched by date -----------------------------------
+
+
+def _dated(closes_newest_first, start_day=1000):
+    from datetime import date, timedelta
+
+    d0 = date(2020, 1, 1)
+    return [
+        {"date": (d0 + timedelta(days=start_day - i)).isoformat(), "close": c, "volume": 1000}
+        for i, c in enumerate(closes_newest_first)
+    ]
+
+
+def test_rs_matches_spy_by_date_when_the_stock_skips_a_session():
+    from calculators.setup_rank_calculator import return_vs_benchmark
+
+    spy = _dated([120.0] + [100.0] * 300)  # +20% from day 252 to today
+    spy[253]["close"] = 90.0  # a different SPY close one session further back
+    stock = _dated([150.0] + [100.0] * 300)
+    del stock[5]  # the stock is missing one session: position 252 is now SPY's date 253
+    rs = return_vs_benchmark(stock, spy, 252)
+    # the stock's 252nd bar is SPY's day 253 (close 90): SPY return is 120/90 - 1
+    assert rs == pytest.approx((150 / 100 - 1) * 100 - (120 / 90 - 1) * 100)
+
+
+def test_rs_is_none_when_spy_lacks_the_date():
+    from calculators.setup_rank_calculator import return_vs_benchmark
+
+    spy = _dated([120.0] + [100.0] * 300)
+    stock = _dated([150.0] + [100.0] * 300)
+    del spy[252]
+    assert return_vs_benchmark(stock, spy, 252) is None
+
+
+def test_top_half_ties_follow_average_rank():
+    from calculators.setup_rank_calculator import _top_half
+
+    # ascending ranks: D 1, A 2 (pct 0.5, not above), B and C tied at 3.5 (0.875)
+    assert _top_half({"A": 1.0, "B": 2.0, "C": 2.0, "D": 0.5}) == {"B", "C"}
+    assert _top_half({"A": 1.0, "B": 1.0, "C": 0.5, "D": 0.2}) == {"A", "B"}
+    assert _top_half({"A": None, "B": 1.0}) == {"B"}

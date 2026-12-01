@@ -87,13 +87,38 @@ def _period_return(history: list[dict], bars: int) -> float | None:
     return (now / then - 1.0) * 100.0
 
 
+def _benchmark_return_on_dates(
+    history: list[dict], benchmark: list[dict], bars: int
+) -> float | None:
+    """Benchmark return between the stock's own endpoint dates (None if a date is missing)."""
+    d_now, d_then = history[0].get("date"), history[bars].get("date")
+    by_date = {b.get("date"): b for b in benchmark or [] if isinstance(b, dict) and b.get("date")}
+    now_bar, then_bar = by_date.get(d_now), by_date.get(d_then)
+    if now_bar is None or then_bar is None:
+        return None
+    now = _number(now_bar.get("close"), positive=True)
+    then = _number(then_bar.get("close"), positive=True)
+    if now is None or then is None:
+        return None
+    return (now / then - 1.0) * 100.0
+
+
 def return_vs_benchmark(
     history: list[dict], benchmark: list[dict], bars: int = RS_LOOKBACK_BARS
 ) -> float | None:
-    """Stock return minus benchmark return over ``bars`` sessions, in percentage points."""
+    """Stock return minus benchmark return over ``bars`` sessions, in percentage points.
+
+    When the bars carry dates, the benchmark is read on the stock's own endpoint dates,
+    so a session missing from either series cannot shift the comparison window.
+    """
     stock = _period_return(history, bars)
-    bench = _period_return(benchmark, bars)
-    if stock is None or bench is None:
+    if stock is None:
+        return None
+    if history[0].get("date") and history[bars].get("date"):
+        bench = _benchmark_return_on_dates(history, benchmark, bars)
+    else:
+        bench = _period_return(benchmark, bars)
+    if bench is None:
         return None
     return stock - bench
 
