@@ -122,7 +122,11 @@
         "rank": null,
         "rank_score": null,
         "dollar_volume_50d": null,
-        "rs_126_vs_spy": null
+        "rs_126_vs_spy": null,
+        "rs_252_vs_spy": null,
+        "volume_dryup": null,
+        "base_depth_pct": null,
+        "focus": null
       },
       "early_entry": {
         "data_available": true,
@@ -223,7 +227,11 @@
         "rank": null,
         "rank_score": null,
         "dollar_volume_50d": null,
-        "rs_126_vs_spy": null
+        "rs_126_vs_spy": null,
+        "rs_252_vs_spy": null,
+        "volume_dryup": null,
+        "base_depth_pct": null,
+        "focus": null
       },
       "early_entry": {
         "data_available": false,
@@ -317,7 +325,11 @@
         "rank": null,
         "rank_score": null,
         "dollar_volume_50d": null,
-        "rs_126_vs_spy": null
+        "rs_126_vs_spy": null,
+        "rs_252_vs_spy": null,
+        "volume_dryup": null,
+        "base_depth_pct": null,
+        "focus": null
       },
       "early_entry": {
         "data_available": false,
@@ -457,7 +469,11 @@
         "rank": null,
         "rank_score": null,
         "dollar_volume_50d": null,
-        "rs_126_vs_spy": null
+        "rs_126_vs_spy": null,
+        "rs_252_vs_spy": null,
+        "volume_dryup": null,
+        "base_depth_pct": null,
+        "focus": null
       },
       "early_entry": {
         "data_available": true,
@@ -597,7 +613,11 @@
         "rank": null,
         "rank_score": null,
         "dollar_volume_50d": null,
-        "rs_126_vs_spy": null
+        "rs_126_vs_spy": null,
+        "rs_252_vs_spy": null,
+        "volume_dryup": null,
+        "base_depth_pct": null,
+        "focus": null
       },
       "early_entry": {
         "data_available": true,

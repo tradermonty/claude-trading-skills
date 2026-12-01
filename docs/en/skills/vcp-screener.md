@@ -311,10 +311,12 @@ Recent listings with 30-199 sessions cannot pass the 200-day Trend Template; the
 when the close is within 25% of the high since listing, and are marked `young_stock: true`.
 See `references/minervini_setup_taxonomy.md` for the definitions.
 
-The table is ordered by `setup_candidate.rank`: the mean of two percentile ranks among the day's
-candidates, 50-day average dollar volume and the 6-month return minus SPY's. On periods not used
-to choose the order, 5 of 17 Minervini entries were in the day's top 10 versus about 2.5 by
-chance, which is not distinguishable from chance. Read it as a reading order, not a forecast.
+The table is ordered by `setup_candidate.rank`: the mean of three percentile ranks among the day's
+candidates, the 12-month return minus SPY's, 50-day average dollar volume, and volume dry-up
+(10-day / 50-day). Names whose 12-month RS is in the top half, whose close is within -5% to +3% of
+the pivot, and whose base is at most 8% deep are marked `focus` and listed first under "Focus List".
+In research on periods not used to choose the rule, the focus list kept about a third of the
+candidates and 13 of 17 Minervini entries (about 6 by chance). It is a reading list, not a buy signal.
 
 **Breakouts today.** `early_entry` flags a close above the high of the shortest tight pause in the prior
 3-10 sessions (range <= 8%, quiet volume) on volume of at least 1.4x the 50-day average; `breakout_today`

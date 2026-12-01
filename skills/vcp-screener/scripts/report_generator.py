@@ -14,6 +14,7 @@ from typing import Optional
 
 from calculators.setup_rank_calculator import (
     breakouts_today,
+    focus_candidates,
     ordered_setup_candidates,
     report_finviz_urls,
 )
@@ -137,6 +138,7 @@ def generate_markdown_report(
     full = all_results if all_results is not None else results
     lines.extend(_finviz_section(full))
     lines.extend(_breakouts_today_section(full))
+    lines.extend(_focus_section(full))
     lines.extend(_setup_candidates_section(full))
 
     # Quick-scan summary table (all displayed candidates at a glance)
@@ -316,12 +318,43 @@ def _finviz_section(results: list[dict]) -> list[str]:
     lines = ["## Finviz Charts", ""]
     for label, key in (
         ("Breakouts today", "breakouts_today"),
+        ("Focus list", "focus"),
         ("Strict VCP", "strict_vcp"),
         ("Setup candidates (rank order)", "setup_candidates"),
     ):
         for i, url in enumerate(urls[key], 1):
             part = f" ({i}/{len(urls[key])})" if len(urls[key]) > 1 else ""
             lines.append(f"- {label}{part}: {url}")
+    lines.extend(["", "---", ""])
+    return lines
+
+
+def _focus_section(results: list[dict]) -> list[str]:
+    """Setup candidates marked focus: RS top half, near the pivot, shallow base."""
+    cands = focus_candidates(results)
+    if not cands:
+        return []
+    lines = [
+        "## Focus List",
+        "",
+        "Setup candidates whose 12-month return versus SPY is in the top half of the day's "
+        "candidates, whose close is within -5% to +3% of the pivot, and whose base is at most "
+        "8% deep (a nearby stop). In research on periods not used to choose the rule it kept "
+        "about a third of the candidates and 13 of 17 Minervini entries (about 6 by chance). "
+        "A short list to read first, not a buy signal.",
+        "",
+        "| Rank | Symbol | Setup | Pivot | Dist | Base depth | 12M RS vs SPY |",
+        "|------|--------|-------|-------|------|------------|---------------|",
+    ]
+    for r in cands:
+        sc = r["setup_candidate"]
+        pivot, dist = sc.get("pivot_price"), sc.get("distance_to_pivot_pct")
+        depth, rs = sc.get("base_depth_pct"), sc.get("rs_252_vs_spy")
+        lines.append(
+            f"| {sc.get('rank') or '-'} | {r.get('symbol', '?')} | {sc.get('setup_type') or '-'} | "
+            f"{f'${pivot:.2f}' if pivot else 'N/A'} | {f'{dist:+.1f}%' if dist is not None else 'N/A'} | "
+            f"{f'{depth:.1f}%' if depth is not None else 'N/A'} | {f'{rs:+.1f}' if rs is not None else 'N/A'} |"
+        )
     lines.extend(["", "---", ""])
     return lines
 
@@ -334,13 +367,12 @@ def _setup_candidates_section(results: list[dict]) -> list[str]:
     lines = [
         "## Setup Candidates (broader tier)",
         "",
-        "Bases at or just below their pivot (-8% to +3%) from a relaxed VCP or a cup with "
-        "handle / cheat pause. This is a watchlist tier, wider than the strict VCP criteria; "
-        "it is not a buy signal on its own.",
+        "Bases at or just below their pivot (-8% to +3%) from a relaxed VCP, a cup with "
+        "handle / cheat pause, or a short base after a power move. This is a watchlist tier, "
+        "wider than the strict VCP criteria; it is not a buy signal on its own.",
         "",
-        "Ordered by the mean of two ranks: 50-day average dollar volume and the 6-month return "
-        "versus SPY. In out-of-sample checks this order was not distinguishable from chance; "
-        "treat it as a reading order, not a forecast.",
+        "Ordered by the mean of three ranks: 12-month return versus SPY, 50-day average dollar "
+        "volume, and volume dry-up (10-day / 50-day). Focus names are listed separately above.",
         "",
         "| Rank | Symbol | Setup | Entry zone | Pivot | Dist | Strict VCP | Young stock |",
         "|------|--------|-------|------------|-------|------|------------|-------------|",
