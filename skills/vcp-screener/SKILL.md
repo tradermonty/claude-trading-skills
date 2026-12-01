@@ -149,6 +149,21 @@ from strict VCPs, and never as a buy signal on its own. Load
 `references/minervini_setup_taxonomy.md` to explain the setup names. The tier does not
 change `valid_vcp`, the composite score or the execution state.
 
+**Setup-candidate order.** In a screening run the tier is ordered by the mean of two
+percentile ranks among the day's candidates: 50-day average dollar volume and the
+126-session (6-month) return minus SPY's. `setup_candidate` gains `rank` (1 = first),
+`rank_score` (0 best .. 1 worst), `dollar_volume_50d` and `rs_126_vs_spy`; non-candidates
+and single-stock analyses carry them as null. A value that cannot be computed ranks last.
+Validation limit: on periods not used to choose the order, 5 of 17 Minervini entries that
+reached the tier were in the day's top 10, versus about 2.5 expected by chance. That is not
+distinguishable from chance, and the signal is mostly liquidity. Present the order as a
+reading order, never as a forecast.
+
+**Finviz links.** The JSON report has `finviz_urls` with `strict_vcp` (score order) and
+`setup_candidates` (rank order) lists of chart-view screener URLs, split into 50 symbols
+per URL. The Markdown report lists them under "Finviz Charts" and the console prints
+them. Offer these links so the user can check the charts.
+
 ### Step 4: Provide Actionable Guidance
 
 **By Execution State (primary filter):**

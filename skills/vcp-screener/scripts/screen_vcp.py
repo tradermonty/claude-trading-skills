@@ -38,6 +38,11 @@ from calculators.relative_strength_calculator import (
     rank_relative_strength_universe,
 )
 from calculators.setup_candidate_calculator import calculate_setup_candidate
+from calculators.setup_rank_calculator import (
+    RANK_FIELDS,
+    rank_setup_candidates,
+    report_finviz_urls,
+)
 from calculators.trend_template_calculator import calculate_trend_template
 from calculators.vcp_pattern_calculator import (
     VCPPriceDataError,
@@ -498,6 +503,9 @@ def analyze_stock(
     # it does not change valid_vcp, the composite score or the execution state.
     setup_candidate = calculate_setup_candidate(historical)
     setup_candidate["young_stock"] = len(historical) < YOUNG_STOCK_MAX_BARS
+    # Rank fields are filled across the day's universe by rank_setup_candidates (main);
+    # a single-stock analysis has no universe to rank against.
+    setup_candidate.update({field: None for field in RANK_FIELDS})
 
     return {
         "symbol": symbol,
@@ -1069,6 +1077,9 @@ def main():
             r["state_cap_applied"] = composite.get("state_cap_applied", False)
             r["cap_reason"] = composite.get("cap_reason")
 
+    # Order the setup-candidate tier (additive; no existing field changes)
+    rank_setup_candidates(results, candidate_histories, sp500_history)
+
     # Compute entry_ready using CLI thresholds
     require_vcp = not args.no_require_valid_vcp
     for r in results:
@@ -1190,6 +1201,15 @@ def main():
                     "this is a plan restriction, not a market result. "
                     "See docs/en/getting-started.md#fmp-plans."
                 )
+
+    finviz = report_finviz_urls(results)
+    if finviz["strict_vcp"] or finviz["setup_candidates"]:
+        print()
+        print("Finviz charts:")
+        for url in finviz["strict_vcp"]:
+            print(f"  Strict VCP:        {url}")
+        for url in finviz["setup_candidates"]:
+            print(f"  Setup candidates:  {url}")
 
     print()
     print(f"  JSON Report:    {json_file}")

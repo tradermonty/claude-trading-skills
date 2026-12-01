@@ -117,7 +117,11 @@
         "vcp_traits": null,
         "cup": null,
         "error": null,
-        "young_stock": true
+        "young_stock": true,
+        "rank": null,
+        "rank_score": null,
+        "dollar_volume_50d": null,
+        "rs_126_vs_spy": null
       }
     },
     {
@@ -198,7 +202,11 @@
         "vcp_traits": null,
         "cup": null,
         "error": null,
-        "young_stock": true
+        "young_stock": true,
+        "rank": null,
+        "rank_score": null,
+        "dollar_volume_50d": null,
+        "rs_126_vs_spy": null
       }
     },
     {
@@ -272,7 +280,11 @@
         "vcp_traits": null,
         "cup": null,
         "error": "Insufficient data (need 30+ days)",
-        "young_stock": true
+        "young_stock": true,
+        "rank": null,
+        "rank_score": null,
+        "dollar_volume_50d": null,
+        "rs_126_vs_spy": null
       }
     },
     {
@@ -392,7 +404,11 @@
         "vcp_traits": null,
         "cup": null,
         "error": null,
-        "young_stock": false
+        "young_stock": false,
+        "rank": null,
+        "rank_score": null,
+        "dollar_volume_50d": null,
+        "rs_126_vs_spy": null
       }
     },
     {
@@ -512,7 +528,11 @@
         "vcp_traits": null,
         "cup": null,
         "error": null,
-        "young_stock": false
+        "young_stock": false,
+        "rank": null,
+        "rank_score": null,
+        "dollar_volume_50d": null,
+        "rs_126_vs_spy": null
       }
     }
   ],
