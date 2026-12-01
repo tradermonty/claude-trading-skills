@@ -288,13 +288,14 @@ def young_stock_trend_ok(historical: list[dict]) -> bool:
     return top > 0 and (1 - close / top) * 100 <= YOUNG_STOCK_MAX_BELOW_HIGH
 
 
-def pre_filter_stock(quote: dict) -> tuple:
+def pre_filter_stock(quote: dict, skip_low_check: bool = False) -> tuple:
     """
     Cheap pre-filter using quote data only.
 
     Criteria:
     - Price > $10
-    - At least 20% above 52-week low
+    - At least 20% above 52-week low (skipped when ``skip_low_check``; the screener uses
+      that only for stocks it then confirms are recent listings)
     - Within 30% of 52-week high
     - Average volume > 200,000
 
@@ -318,7 +319,7 @@ def pre_filter_stock(quote: dict) -> tuple:
     if year_low <= 0:
         return False, 0
     pct_above_low = (price - year_low) / year_low
-    if pct_above_low < 0.20:
+    if pct_above_low < 0.20 and not skip_low_check:
         return False, 0
 
     # Check distance from 52w high
@@ -816,6 +817,7 @@ def main():
     # Apply pre-filter
     print("  Applying pre-filter...", end=" ", flush=True)
     pre_filtered = []
+    young_only = set()  # passed the pre-filter only by skipping the 52-week-low rule
     for sym in symbols:
         quote = all_quotes.get(sym)
         if not isinstance(quote, dict) or not quote:
@@ -832,6 +834,13 @@ def main():
             outcomes[sym] = problem
             continue
         passed, likelihood = pre_filter_stock(quote)
+        if not passed:
+            # A recent listing's 52-week low is its post-IPO low, so the 20%-above-low rule
+            # rejects first bases (GBOX, TSP in 2021). Hold such stocks back; after their
+            # history is fetched they continue only if they are recent listings.
+            passed, likelihood = pre_filter_stock(quote, skip_low_check=True)
+            if passed:
+                young_only.add(sym)
         if passed:
             pre_filtered.append((sym, likelihood, quote))
             outcomes[sym] = "candidate_limit"
@@ -839,7 +848,9 @@ def main():
             outcomes[sym] = None
 
     # Sort by Stage 2 likelihood, take top candidates
-    pre_filtered.sort(key=lambda x: x[1], reverse=True)
+    # stocks held back only for the recent-listing check rank behind every regular candidate,
+    # so they never take a --max-candidates slot from an established stock
+    pre_filtered.sort(key=lambda x: (x[0] in young_only, -x[1]))
     max_candidates = len(pre_filtered) if args.full_sp500 else args.max_candidates
     candidates = pre_filtered[:max_candidates]
 
@@ -872,6 +883,16 @@ def main():
             print(f"    Progress: {i + 1}/{len(candidate_symbols)}", flush=True)
         data = client.get_historical_prices(sym, days=260)
         hist = data.get("historical", []) if isinstance(data, dict) else []
+        if (
+            sym in young_only
+            and isinstance(hist, list)
+            and hist
+            and not (YOUNG_STOCK_MIN_BARS <= len(hist) < YOUNG_STOCK_MAX_BARS)
+        ):
+            # held back for the recent-listing check, but its history length rules it out:
+            # the same completed pre-filter rejection as before, whatever the benchmark state
+            outcomes[sym] = None
+            continue
         problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
         if problem:
             outcomes[sym] = failure_reason(client, "historical", sym, problem)
