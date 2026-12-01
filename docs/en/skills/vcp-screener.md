@@ -48,7 +48,8 @@ The VCP Screener automates detection of Mark Minervini's Volatility Contraction 
 | Breakouts Today | Closed above a tight pause or the setup pivot on >= 1.4x volume | 24 |
 | Focus List | Setup candidates that are strong (12-month RS top half), near the pivot (-5% to +3%) and shallow (base <= 8%) | 54 |
 | Setup Candidates | Relaxed VCP, cup with handle / cheat, or short base within -8% to +3% of the pivot | 246 |
-| Strict VCP | The original `valid_vcp` patterns with composite scores and trade setups | 7 |
+| Strict VCP | Names that pass the original `valid_vcp` check, listed as a Finviz link under "Finviz Charts" | 7 |
+| Quick Scan / Section A / Section B | The full ranked list by composite score (all analyzed names, split by `entry_ready`), with trade setups | top `--top` |
 
 **3-Phase Pipeline:**
 1. **Pre-Filter** -- Quote-based screening on price, volume, and 52-week position (~101 API calls)
@@ -136,7 +137,8 @@ The console prints Finviz chart links for each section; open them to check the c
 - **Focus:** candidates that are in the top half on 12-month strength, within -5% to +3% of the pivot, and on a base
   no deeper than 8% (so the stop can sit close) are marked `focus` and listed first.
 - **Breakouts today:** a close above the high of the shortest tight pause (3-10 sessions, range <= 8%, quiet volume),
-  or above yesterday's setup pivot, on volume of at least 1.4x the 50-day average.
+  or above yesterday's setup pivot, on volume of at least 1.4x the 50-day average. The early (pause) trigger also
+  needs the close above the 50-day moving average.
 - None of these change the strict VCP result, its composite score or its execution state.
 
 **Universe options:** the default screens the top 100 S&P 500 names after the pre-filter; `--full-sp500` analyzes
@@ -257,7 +259,9 @@ Read the report top-down:
    the close is above the level before acting; more than 5% above is extended.
 2. **Focus List** -- strong, near-pivot, shallow-base candidates. These are the names to watch for a breakout.
 3. **Setup Candidates** -- the full watchlist in rank order, for names the focus rule left out.
-4. **Strict VCP** -- textbook patterns with composite scores and trade setups.
+4. **Quick Scan, Section A and Section B** -- every analyzed name by composite score with trade setups, split by
+   `entry_ready`. Strict VCPs are not a separate section: open the "Strict VCP" link under Finviz Charts, or run with
+   `--strict` to keep only `valid_vcp` names in these sections.
 
 On 2026-11-30, ADPT and FENC left the setup table because they broke out (+4.6% and +4.8% above the pivot) and
 appeared under Breakouts Today instead; CME appeared as an early break of a 3-day pause ($314.58) on 1.74x volume.
