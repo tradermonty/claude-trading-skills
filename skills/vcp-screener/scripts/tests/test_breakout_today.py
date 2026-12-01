@@ -10,6 +10,37 @@ from calculators.breakout_today_calculator import (
 )
 from report_generator import generate_json_report, generate_markdown_report
 
+# --- Codex review fixes (defined before the helpers they use are called) ----
+
+
+def test_early_entry_skips_a_loud_short_pause_for_a_quiet_longer_one():
+    rows = _uptrend(80)
+    rows += [(61.0, 59.5, 60.5, 400)] * 2  # older pause bars, quiet
+    rows += [(61.0, 59.5, 60.5, 1200)] * 3  # newest 3 bars loud (3- and 4-day pauses fail volume)
+    rows.append((61.8, 60.5, 61.6, 1700))
+    r = calculate_early_entry(_bars(rows))
+    assert r["pause_days"] == 5 and r["triggered_today"] is True
+
+
+def test_overflowing_volume_is_unavailable_not_a_crash():
+    from calculators.setup_rank_calculator import dollar_volume_50d
+
+    bars = _with_pause(61.6, 1600)
+    bars[30]["volume"] = 10**1000
+    assert calculate_early_entry(bars)["data_available"] is False
+    assert calculate_breakout_today(bars)["triggered_today"] is False
+    assert dollar_volume_50d(bars) is None
+
+
+def test_early_entry_works_with_51_bars():
+    bars = _with_pause(61.6, 1600)[:51]
+    r = calculate_early_entry(bars)
+    assert r["data_available"] is True and r["triggered_today"] is True
+
+
+def test_early_entry_reports_the_screening_bar_close():
+    assert calculate_early_entry(_with_pause(61.6, 1600))["close"] == 61.6
+
 
 def _bars(rows):
     """rows oldest-first as (high, low, close, volume); returns newest-first bars with dates."""
@@ -141,3 +172,15 @@ def test_report_lists_breakouts_today_with_finviz():
     assert "NONE" not in section
     urls = report["finviz_urls"]["breakouts_today"]
     assert len(urls) == 1 and set(urls[0].split("t=")[1].split(",")) == {"EARLY", "PIVOT", "BOTH"}
+
+
+def test_breakout_table_uses_the_evaluated_close_not_the_quote():
+    r = _result("BAR", early=True)
+    r["price"] = 99.0
+    r["early_entry"]["close"] = 102.0
+    r["early_entry"]["pause_high"] = 101.0
+    with tempfile.TemporaryDirectory() as d:
+        md = os.path.join(d, "r.md")
+        generate_markdown_report([r], {"generated_at": "2026-11-30", "funnel": {}}, md)
+        row = [ln for ln in open(md) if ln.startswith("| BAR |")][0]
+    assert "$102.00" in row and "+1.0%" in row

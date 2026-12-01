@@ -178,8 +178,8 @@ judged on the newest bar against levels known the day before:
 The Markdown report lists these names under "Breakouts Today" (with a Finviz link, also
 `finviz_urls.breakouts_today` in JSON). They often drop out of the setup table on the
 breakout day because they close above its band. Validation: across 132 judgeable Minervini
-entries (2010-2026) the early trigger fired within one session of 49 entries versus about
-7.5 expected by chance on the same stocks' uptrend days. That shows his buys cluster on such
+entries (2010-2026) the early trigger fired within one session of 52 entries versus about
+9.6 expected by chance on the same stocks' uptrend days. That shows his buys cluster on such
 days; post-breakout performance was not measured. Malformed bars in the window make the
 trigger unavailable (not triggered) instead of guessing.
 

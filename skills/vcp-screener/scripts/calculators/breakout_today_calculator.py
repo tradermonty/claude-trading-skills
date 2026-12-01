@@ -9,7 +9,7 @@ Two triggers, both judged on the newest bar against levels known the day before:
   on volume of at least 1.4x the 50-day average.
 
 Validation (2010-2026 Minervini entries, 132 judgeable): the early trigger fired
-within one session of 49 entries versus about 7.5 expected on random uptrend days
+within one session of 52 entries versus about 9.6 expected on random uptrend days
 of the same stocks. It shows that his buys cluster on such days; it does not
 measure what happened after the breakout.
 """
@@ -25,7 +25,7 @@ PAUSE_MAX = 10
 PAUSE_RANGE_PCT = 8.0
 PAUSE_VOLUME_MAX = 1.0
 TRIGGER_VOLUME_MIN = 1.4
-MIN_BARS = 60
+MIN_BARS = 51  # today plus the 50 prior sessions the volume average needs
 AVG_BARS = 50
 
 
@@ -34,7 +34,7 @@ def _num(value, positive: bool) -> float | None:
         return None
     try:
         x = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if not math.isfinite(x) or x < 0 or (positive and x == 0):
         return None
@@ -61,6 +61,7 @@ def _empty_early() -> dict:
         "pause_days": None,
         "pause_volume_ratio": None,
         "trigger_volume_ratio": None,
+        "close": None,
     }
 
 
@@ -74,23 +75,27 @@ def calculate_early_entry(history: list[dict]) -> dict:
     out["data_available"] = True
     if avg <= 0:
         return out
-    h0, _, c0, v0 = bars[0]
+    _, _, c0, v0 = bars[0]
+    out["close"] = c0
     out["trigger_volume_ratio"] = round(v0 / avg, 2)
     sma50 = sum(c for _, _, c, _ in bars[:50]) / 50
+    # Shortest pause that is both narrow and quiet; if none is quiet, report the shortest
+    # narrow one (not triggered) so the level is still visible.
+    fallback = None
     for n in range(PAUSE_MIN, PAUSE_MAX + 1):
         seg = bars[1 : 1 + n]
         hi, lo = max(h for h, *_ in seg), min(lo for _, lo, *_ in seg)
         if (hi / lo - 1) * 100 > PAUSE_RANGE_PCT:
             continue
         pause_vol = sum(v for *_, v in seg) / n / avg
-        out.update(pause_high=hi, pause_days=n, pause_volume_ratio=round(pause_vol, 2))
-        out["triggered_today"] = (
-            pause_vol <= PAUSE_VOLUME_MAX
-            and c0 > hi
-            and v0 >= TRIGGER_VOLUME_MIN * avg
-            and c0 > sma50
-        )
-        break
+        found = {"pause_high": hi, "pause_days": n, "pause_volume_ratio": round(pause_vol, 2)}
+        if pause_vol <= PAUSE_VOLUME_MAX:
+            out.update(found)
+            out["triggered_today"] = c0 > hi and v0 >= TRIGGER_VOLUME_MIN * avg and c0 > sma50
+            return out
+        fallback = fallback or found
+    if fallback:
+        out.update(fallback)
     return out
 
 

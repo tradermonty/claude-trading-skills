@@ -31,7 +31,7 @@ def _number(value, positive: bool) -> float | None:
         return None
     try:
         x = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if not math.isfinite(x) or x < 0 or (positive and x == 0):
         return None

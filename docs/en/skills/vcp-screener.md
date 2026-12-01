@@ -316,7 +316,7 @@ chance, which is not distinguishable from chance. Read it as a reading order, no
 3-10 sessions (range <= 8%, quiet volume) on volume of at least 1.4x the 50-day average; `breakout_today`
 flags a close above yesterday's setup-candidate pivot on the same volume rule. Such names are listed
 under "Breakouts Today", because they often leave the setup table on the breakout day. Across 132
-Minervini entries the early trigger fired around 49 of them, versus about 7.5 by chance; performance
+Minervini entries the early trigger fired around 52 of them, versus about 9.6 by chance; performance
 after the breakout was not measured.
 
 The report also carries Finviz chart links (`finviz_urls` in JSON, "Finviz Charts" in Markdown,

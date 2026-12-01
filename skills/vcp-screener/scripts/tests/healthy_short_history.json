@@ -129,7 +129,8 @@
         "pause_high": 101.0,
         "pause_days": 3,
         "pause_volume_ratio": 1.0,
-        "trigger_volume_ratio": 1.0
+        "trigger_volume_ratio": 1.0,
+        "close": 100.0
       },
       "breakout_today": {
         "triggered_today": false,
@@ -228,7 +229,8 @@
         "pause_high": null,
         "pause_days": null,
         "pause_volume_ratio": null,
-        "trigger_volume_ratio": null
+        "trigger_volume_ratio": null,
+        "close": null
       },
       "breakout_today": {
         "triggered_today": false,
@@ -320,7 +322,8 @@
         "pause_high": null,
         "pause_days": null,
         "pause_volume_ratio": null,
-        "trigger_volume_ratio": null
+        "trigger_volume_ratio": null,
+        "close": null
       },
       "breakout_today": {
         "triggered_today": false,
@@ -458,7 +461,8 @@
         "pause_high": 101.0,
         "pause_days": 3,
         "pause_volume_ratio": 1.0,
-        "trigger_volume_ratio": 1.0
+        "trigger_volume_ratio": 1.0,
+        "close": 100.0
       },
       "breakout_today": {
         "triggered_today": false,
@@ -596,7 +600,8 @@
         "pause_high": 101.0,
         "pause_days": 3,
         "pause_volume_ratio": 1.0,
-        "trigger_volume_ratio": 1.0
+        "trigger_volume_ratio": 1.0,
+        "close": 100.0
       },
       "breakout_today": {
         "triggered_today": false,

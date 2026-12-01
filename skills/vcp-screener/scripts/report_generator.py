@@ -296,7 +296,7 @@ def _breakouts_today_section(results: list[dict]) -> list[str]:
         early, pivot = bool(e.get("triggered_today")), bool(p.get("triggered_today"))
         trigger = "both" if early and pivot else "early" if early else "pivot"
         level = p.get("pivot_price") if pivot else e.get("pause_high")
-        close = r.get("price")
+        close = e.get("close") or r.get("price")  # the evaluated bar's close, not the quote
         above = (close / level - 1) * 100 if close and level else None
         vol = max(e.get("trigger_volume_ratio") or 0, p.get("volume_ratio") or 0)
         lines.append(
