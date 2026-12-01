@@ -183,6 +183,97 @@ class TestFindDowntrends:
 
         assert len(downtrends) == 0
 
+    def test_rejects_rally_with_positive_depth(self):
+        """Regression (#936): a higher trough after a breakout is a rally, not a downtrend."""
+        closes = (
+            [80 + i for i in range(20)]
+            + [100.0]
+            + [99.0 - 0.1 * i for i in range(10)]
+            + [98.2 + 0.1 * i for i in range(10)]
+            + [105.0, 112.0, 118.0, 122.0]
+            + [123.0 + i for i in range(11)]
+            + [133.0 - 1.8 * i for i in range(1, 11)]
+            + [115.0 + 2.5 * i for i in range(1, 31)]
+        )
+        prices = pd.DataFrame(
+            {"date": pd.date_range("2024-01-01", periods=len(closes), freq="B"), "close": closes}
+        )
+
+        peaks, troughs = detect_peaks_troughs(prices, peak_window=20, trough_window=20)
+        downtrends = find_downtrends(prices, peaks, troughs, min_depth_pct=5.0)
+
+        assert peaks == [20]
+        assert troughs == [65]
+        assert downtrends == []
+
+    def test_rejects_trough_after_intermediate_higher_high(self):
+        """Regression (#936): do not pair a peak with a trough after a higher close."""
+        closes = (
+            [80 + i for i in range(20)]
+            + [100.0]
+            + [99.0 - 0.1 * i for i in range(10)]
+            + [98.2 + 0.1 * i for i in range(10)]
+            + [101.0 + 1.3 * i for i in range(15)]
+            + [114.0, 108.0, 102.0, 96.0, 90.0]
+            + [95.0 + 2.5 * i for i in range(25)]
+        )
+        prices = pd.DataFrame(
+            {"date": pd.date_range("2024-01-01", periods=len(closes), freq="B"), "close": closes}
+        )
+
+        peaks, troughs = detect_peaks_troughs(prices, peak_window=20, trough_window=20)
+        downtrends = find_downtrends(prices, peaks, troughs, min_depth_pct=5.0)
+
+        assert peaks == [20]
+        assert troughs == [60]
+        assert downtrends == []
+
+    def test_preserves_pre_breakout_trough_when_deeper_trough_follows_breakout(self):
+        """A trough before a higher close stays valid even if a deeper trough appears after it."""
+        # Peak at 2 (100), legitimate trough at 6 (90), breakout above 100 at 8 (110),
+        # deeper post-breakout trough at 12 (80) with no intermediate peak supplied.
+        closes = [95, 98, 100, 97, 94, 92, 90, 96, 110, 105, 95, 88, 80, 85, 90]
+        prices = pd.DataFrame(
+            {"date": pd.date_range("2024-01-01", periods=len(closes), freq="B"), "close": closes}
+        )
+
+        downtrends = find_downtrends(
+            prices, peaks=[2], troughs=[6, 12], min_depth_pct=5.0, min_duration_days=3
+        )
+
+        assert len(downtrends) == 1
+        assert downtrends[0]["peak_idx"] == 2
+        assert downtrends[0]["trough_idx"] == 6
+        assert downtrends[0]["trough_price"] == 90.0
+        assert downtrends[0]["depth_pct"] == -10.0
+
+    def test_rejects_non_declining_direct_pairs(self):
+        """Direct calls with trough_price >= peak_price never emit a downtrend."""
+        closes_up = [95, 98, 100, 100, 100, 100, 115, 116]
+        prices_up = pd.DataFrame(
+            {"date": pd.date_range("2024-01-01", periods=len(closes_up)), "close": closes_up}
+        )
+        assert find_downtrends(prices_up, [2], [6], min_depth_pct=5.0, min_duration_days=3) == []
+
+        closes_flat = [95, 98, 100, 99, 98, 99, 100, 99]
+        prices_flat = pd.DataFrame(
+            {"date": pd.date_range("2024-01-01", periods=len(closes_flat)), "close": closes_flat}
+        )
+        assert find_downtrends(prices_flat, [2], [6], min_depth_pct=0.0, min_duration_days=3) == []
+
+    def test_exact_min_depth_boundary_accepted(self):
+        """A decline equal to min_depth_pct (-5.0%) still qualifies."""
+        closes = [95, 98, 100, 99, 98, 96, 95, 97, 99]
+        prices = pd.DataFrame(
+            {"date": pd.date_range("2024-01-01", periods=len(closes)), "close": closes}
+        )
+
+        downtrends = find_downtrends(prices, [2], [6], min_depth_pct=5.0, min_duration_days=3)
+
+        assert len(downtrends) == 1
+        assert downtrends[0]["depth_pct"] == -5.0
+        assert isinstance(downtrends[0]["depth_pct"], float)
+
 
 class TestComputeStatistics:
     """Tests for statistics computation."""

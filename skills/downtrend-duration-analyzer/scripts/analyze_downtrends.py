@@ -264,6 +264,8 @@ def find_downtrends(
 
     for peak_idx in peaks:
         peak_price = closes[peak_idx]
+        if peak_price <= 0:
+            continue
         peak_date = dates[peak_idx]
 
         # Find the next trough after this peak
@@ -271,9 +273,13 @@ def find_downtrends(
         if not subsequent_troughs:
             continue
 
-        # Find the lowest trough before the next peak
+        # Stop searching at the next detected peak or the first higher close after peak_idx
         next_peaks = [p for p in peaks if p > peak_idx]
-        end_idx = next_peaks[0] if next_peaks else len(closes)
+        end_idx = min(next_peaks) if next_peaks else len(closes)
+        for idx in range(peak_idx + 1, end_idx):
+            if closes[idx] > peak_price:
+                end_idx = idx
+                break
 
         valid_troughs = [t for t in subsequent_troughs if t < end_idx]
         if not valid_troughs:
@@ -284,12 +290,16 @@ def find_downtrends(
         trough_price = closes[trough_idx]
         trough_date = dates[trough_idx]
 
+        # Require an actual decline from peak to trough
+        if trough_price >= peak_price:
+            continue
+
         # Calculate depth and duration
         depth_pct = ((trough_price - peak_price) / peak_price) * 100
         duration_days = int(trough_idx - peak_idx)
 
-        # Apply filters
-        if abs(depth_pct) < min_depth_pct:
+        # Apply filters (depth_pct is negative for a decline)
+        if depth_pct > -min_depth_pct:
             continue
         if duration_days < min_duration_days:
             continue
@@ -303,7 +313,7 @@ def find_downtrends(
                 "peak_price": float(peak_price),
                 "trough_price": float(trough_price),
                 "duration_days": duration_days,
-                "depth_pct": round(depth_pct, 2),
+                "depth_pct": round(float(depth_pct), 2),
             }
         )
 
