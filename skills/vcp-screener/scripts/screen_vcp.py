@@ -55,6 +55,7 @@ from coverage_client import CoverageFMPClient as FMPClient
 from evaluation_coverage import build_evaluation_coverage
 from report_generator import generate_json_report, generate_markdown_report
 from scorer import calculate_composite_score
+from us_universe import fetch_us_universe, select_us_universe
 
 # Historical scan window default (~5 years in trading days). Used by
 # argparse `const=` so bare `--history` keeps the prior default behavior.
@@ -86,6 +87,15 @@ def parse_arguments():
         "--full-sp500",
         action="store_true",
         help="Screen all S&P 500 stocks (requires paid API tier, ~350 calls)",
+    )
+    parser.add_argument(
+        "--universe-us",
+        action="store_true",
+        help=(
+            "Screen US-listed common stocks and ADRs (NYSE, NASDAQ, AMEX; price > $10, "
+            "volume > 200k) from the FMP company screener; analyzes every pre-filter pass "
+            "(about 2,300 API calls, 10-15 minutes)"
+        ),
     )
     parser.add_argument(
         "--mode",
@@ -225,6 +235,8 @@ def parse_arguments():
 
     args = parser.parse_args()
 
+    if args.universe and args.universe_us:
+        parser.error("--universe and --universe-us cannot be combined")
     if args.max_candidates < 1:
         parser.error("--max-candidates must be positive")
 
@@ -792,6 +804,20 @@ def main():
         symbols = args.universe
         universe_desc = f"Custom ({len(symbols)} stocks)"
         print(f"  Using custom universe: {len(symbols)} stocks")
+    elif args.universe_us:
+        print("  Fetching US-listed universe...", end=" ", flush=True)
+        rows = fetch_us_universe(client)
+        constituents = select_us_universe(rows) if rows is not None else None
+        if not constituents:
+            print("FAILED")
+            print(
+                "ERROR: Unable to fetch the US-listed universe from the FMP company-screener "
+                "endpoint. Your FMP plan may not include it; use --full-sp500 or --universe.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        symbols = [c["symbol"] for c in constituents]
+        print(f"OK ({len(symbols)} stocks)")
     else:
         print("  Fetching S&P 500 constituents...", end=" ", flush=True)
         constituents = client.get_sp500_constituents()
@@ -805,7 +831,8 @@ def main():
 
     # Coverage counts unique requested symbols, not repeated input rows.
     symbols = list(dict.fromkeys(sym.strip().upper() for sym in symbols))
-    universe_desc = f"{'Custom' if args.universe else 'S&P 500'} ({len(symbols)} stocks)"
+    universe_label = "Custom" if args.universe else "US listed" if args.universe_us else "S&P 500"
+    universe_desc = f"{universe_label} ({len(symbols)} stocks)"
     outcomes = {sym: "missing_data" for sym in symbols}
     price_bar_gap_exclusions = []
 
@@ -859,7 +886,9 @@ def main():
     # stocks held back only for the recent-listing check rank behind every regular candidate,
     # so they never take a --max-candidates slot from an established stock
     pre_filtered.sort(key=lambda x: (x[0] in young_only, -x[1]))
-    max_candidates = len(pre_filtered) if args.full_sp500 else args.max_candidates
+    max_candidates = (
+        len(pre_filtered) if args.full_sp500 or args.universe_us else args.max_candidates
+    )
     candidates = pre_filtered[:max_candidates]
 
     print(f"{len(pre_filtered)} passed, taking top {len(candidates)}")

@@ -350,7 +350,7 @@ and the console) for the strict VCP names and for the setup tier in rank order, 
 - Check market conditions with Breadth Chart Analyst -- VCPs form primarily in Stage 2 uptrends
 - Try `--trend-min-score 80` (looser trend filter)
 - Try `--min-contractions 2` (default) instead of 3
-- Expand the universe with `--full-sp500` (requires paid API tier)
+- Expand the universe with `--full-sp500` (requires paid API tier), or to US-listed stocks and ADRs with `--universe-us` (about 2,300 API calls)
 
 ### API rate limit (429 error)
 
@@ -378,6 +378,7 @@ Stocks with minimal price movement (average true range < 1% of price) are filter
 | `--output-dir` | No | `.` | Output directory |
 | `--universe` | No | S&P 500 | Custom symbols to screen |
 | `--full-sp500` | No | `false` | Screen all S&P 500 (requires paid API) |
+| `--universe-us` | No | `false` | Screen US-listed common stocks and ADRs (NYSE, NASDAQ, AMEX; price > $10, volume > 200k) from the FMP company screener; about 2,300 API calls, 10-15 minutes. Cannot be combined with `--universe` |
 | `--mode` | No | `all` | Output mode: `all` or `prebreakout` (entry-ready only) |
 | `--max-above-pivot` | No | `3.0` | Max % above pivot for entry-ready classification |
 | `--max-risk` | No | `15.0` | Max risk % for entry-ready |
