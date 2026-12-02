@@ -42,11 +42,13 @@ def test_spec_matches_manifest_and_classifies_executor_evidence() -> None:
     assert summary["executor_components"] == {6: ["manual_contract", "native_api"]}
 
 
+@pytest.mark.parametrize("variant", ["required-only", "full-path"])
 def test_replay_runs_real_clis_on_the_fictional_fixture_and_binds_every_handoff(
     tmp_path: Path,
+    variant: str,
 ) -> None:
     output = tmp_path / "replay"
-    report = execute_replay(ROOT, SPEC, "required-only", output)
+    report = execute_replay(ROOT, SPEC, variant, output)
 
     assert report["status"] == "completed"
     assert [step["step"] for step in report["steps"]] == [1, 2, 3, 4, 5, 6, 7]
@@ -61,6 +63,22 @@ def test_replay_runs_real_clis_on_the_fictional_fixture_and_binds_every_handoff(
     # The analyzer drops the sub-floor market cap name; PEAD Mode B drops the D grade.
     analysis_symbols = {row["symbol"] for row in analysis["results"]}
     assert analysis_symbols == {"EXMA", "EXMB", "EXMC", "EXMD"}
+    # EXMC announces BMO on Nov 3: use Nov 2's 80.00 close, not the
+    # post-earnings 88.00 close. Twenty sessions earlier (Oct 5) is 76.74.
+    bmo = next(row for row in analysis["results"] if row["symbol"] == "EXMC")
+    assert bmo["earnings_timing"] == "bmo"
+    assert bmo["components"]["pre_earnings_trend"] == {
+        "return_20d_pct": 4.25,
+        "score": 50.0,
+        "trend_direction": "up",
+    }
+    # 85*.25 + 50*.30 + 60*.20 + 100*.15 + 100*.10 = 73.25;
+    # the composite calculator uses Python's round(..., 1), yielding 73.2.
+    assert bmo["composite_score"] == 73.2
+    assert bmo["grade"] == "B"
+    assert [row["symbol"] for row in analysis["results"]] == ["EXMA", "EXMB", "EXMC", "EXMD"]
+    golden_dir = "replay-run" if variant == "required-only" else "replay-run-full-path"
+    assert analysis == _load_json(SPEC.parent / golden_dir / "02_earnings_trade_analysis.json")
     assert pead["metadata"]["mode"] == "B"
     stages = {row["symbol"]: row["stage"] for row in pead["results"]}
     assert stages == {"EXMA": "BREAKOUT", "EXMB": "SIGNAL_READY", "EXMC": "MONITORING"}
