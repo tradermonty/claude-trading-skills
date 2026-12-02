@@ -1,0 +1,26 @@
+# Mark Minervini's publicly shared 2021 US Investing Championship entries (21 of his trades, Jan-Oct 2021).
+# Source: https://monty-trader.com/2022/01/22/usic-2021%E5%B9%B4%E5%84%AA%E5%8B%9D%E8%80%85%E3%83%9E%E3%83%BC%E3%82%AF%E3%83%BB%E3%83%9F%E3%83%8D%E3%83%AB%E3%83%B4%E3%82%A3%E3%83%8B%E6%B0%8F%E3%81%AE%E3%82%A8%E3%83%B3%E3%83%88%E3%83%AA%E3%83%BC/
+# Used by scripts/eval_minervini_recall.py as a recall benchmark: the screener should surface
+# these names as VCP candidates in the sessions before each entry. Prices are fetched at run time.
+symbol,entry_date
+ANF,2021-01-04
+GM,2021-01-11
+STAA,2021-01-12
+NNOX,2021-01-20
+UAVS,2021-02-09
+MP,2021-02-09
+GBOX,2021-04-05
+YETI,2021-04-06
+ZIM,2021-04-08
+BNTX,2021-06-02
+HSKA,2021-06-04
+TSP,2021-06-08
+AAPL,2021-06-17
+MRNA,2021-06-25
+SKY,2021-07-30
+NUE,2021-08-09
+PAG,2021-09-01
+TSLA,2021-09-24
+OLN,2021-10-11
+UPST,2021-10-12
+ASYS,2021-10-26

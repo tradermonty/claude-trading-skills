@@ -126,7 +126,9 @@ def test_candidate_cap_is_not_reported_as_complete_coverage(monkeypatch, tmp_pat
     assert report["evaluation_coverage"]["verdict"] == "partial"
 
 
-@pytest.mark.parametrize("bars", [[], history()[:100]])
+# Recent listings with 30+ bars are evaluated by the young-stock rule; only shorter
+# histories stay insufficient.
+@pytest.mark.parametrize("bars", [[], history()[:20]])
 def test_missing_or_short_history_is_not_a_failed_trend_decision(monkeypatch, tmp_path, bars):
     report, _ = run_screen(
         monkeypatch,
@@ -207,3 +209,242 @@ def test_invalid_history_cannot_be_counted_as_evaluated(monkeypatch, tmp_path, f
         {"AAA": bars, "SPY": history()},
     )
     assert report["evaluation_coverage"]["verdict"] == "not_evaluable"
+
+
+def _young_history(n=40, top=60.0):
+    """n bars, newest first: a recent listing climbing to `top` and resting just below it."""
+    out = []
+    for i in range(n):
+        c = top * (0.97 if i < 5 else 1 - 0.005 * i)
+        out.append(
+            {
+                "date": (date(2026, 11, 13) - timedelta(days=i)).isoformat(),
+                "close": c,
+                "high": c * 1.01,
+                "low": c * 0.99,
+                "volume": 500000,
+            }
+        )
+    return out
+
+
+def test_young_stock_near_high_reaches_phase3(monkeypatch, tmp_path):
+    """A 40-bar listing cannot run the 200-day Trend Template; the young-stock rule lets it in."""
+    young = _young_history()
+    q = {
+        "price": young[0]["close"],
+        "yearHigh": max(b["high"] for b in young),
+        "yearLow": 20,
+        "volume": 500000,
+    }
+    report, _ = run_screen(
+        monkeypatch, tmp_path, {"YNG": q}, histories={"YNG": young, "SPY": history()}
+    )
+    symbols = [r["symbol"] for r in report["results"]]
+    assert "YNG" in symbols
+    entry = next(r for r in report["results"] if r["symbol"] == "YNG")
+    assert entry["setup_candidate"]["young_stock"] is True
+
+
+def test_young_stock_far_below_high_is_filtered(monkeypatch, tmp_path):
+    young = _young_history()
+    for b in young[:8]:  # drop the latest bars 40% below the high
+        for k in ("close", "high", "low"):
+            b[k] *= 0.6
+    q = {
+        "price": young[0]["close"],
+        "yearHigh": max(b["high"] for b in young),
+        "yearLow": 20,
+        "volume": 500000,
+    }
+    report, _ = run_screen(
+        monkeypatch, tmp_path, {"YNG": q}, histories={"YNG": young, "SPY": history()}
+    )
+    assert "YNG" not in [r["symbol"] for r in report["results"]]
+
+
+def _young_far_below(n=40):
+    """n bars newest first: climbed to ~100, now ~28% below the high (fails the young-stock rule)."""
+    out = []
+    for i in range(n):
+        c = 72.0 if i < 6 else 100 - 0.4 * (i - 6)
+        out.append(
+            {
+                "date": (date(2026, 11, 13) - timedelta(days=i)).isoformat(),
+                "close": c,
+                "high": c * 1.01,
+                "low": c * 0.99,
+                "volume": 500000,
+            }
+        )
+    return out
+
+
+def test_rejected_young_stock_counts_as_evaluated(monkeypatch, tmp_path):
+    young = _young_far_below()
+    q = {"price": young[0]["close"], "yearHigh": 101.0, "yearLow": 40.0, "volume": 500000}
+    report, _ = run_screen(
+        monkeypatch, tmp_path, {"YNG": q}, histories={"YNG": young, "SPY": history()}
+    )
+    assert report["results"] == []
+    cov = report["evaluation_coverage"]
+    assert cov["evaluated"] == 1
+    assert cov["not_evaluated_reasons"] == {}
+
+
+def test_young_stocks_do_not_change_existing_scores(monkeypatch, tmp_path):
+    old = history()
+    q_old = {"price": old[0]["close"], "yearHigh": 105, "yearLow": 60, "volume": 500000}
+    alone, _ = run_screen(
+        monkeypatch, tmp_path / "a", {"OLD": q_old}, histories={"OLD": old, "SPY": history()}
+    )
+    young = _young_history(100)
+    q_y = {
+        "price": young[0]["close"],
+        "yearHigh": max(b["high"] for b in young),
+        "yearLow": 20,
+        "volume": 500000,
+    }
+    both, _ = run_screen(
+        monkeypatch,
+        tmp_path / "b",
+        {"OLD": q_old, "YNG": q_y},
+        histories={"OLD": old, "YNG": young, "SPY": history()},
+    )
+    pick = lambda rep: next((r for r in rep["results"] if r["symbol"] == "OLD"), None)  # noqa: E731
+    a, b = pick(alone), pick(both)
+    assert (a is None) == (b is None)
+    if a is not None:
+        assert a["composite_score"] == b["composite_score"]
+        assert a["relative_strength"] == b["relative_strength"]
+
+
+def test_stocks_short_of_a_full_year_do_not_change_existing_scores(monkeypatch, tmp_path):
+    """200-252 bar histories were not evaluated before; they must not join the RS re-rank."""
+    monkeypatch.setattr(screen_vcp, "passes_trend_filter", lambda *a, **k: True)
+    old = history()
+    q_old = {"price": old[0]["close"], "yearHigh": 105, "yearLow": 60, "volume": 500000}
+    alone, _ = run_screen(
+        monkeypatch, tmp_path / "a", {"OLD": q_old}, histories={"OLD": old, "SPY": history()}
+    )
+    # a stronger stock: steeper uptrend than OLD, so it would outrank OLD on RS
+    mid = [
+        {**b, "close": 150 - i * 0.5, "high": 152 - i * 0.5, "low": 148 - i * 0.5}
+        for i, b in enumerate(history()[:210])
+    ]
+    q_m = {
+        "price": mid[0]["close"],
+        "yearHigh": max(b["high"] for b in mid),
+        "yearLow": 20,
+        "volume": 500000,
+    }
+    both, _ = run_screen(
+        monkeypatch,
+        tmp_path / "b",
+        {"OLD": q_old, "MID": q_m},
+        histories={"OLD": old, "MID": mid, "SPY": history()},
+    )
+    pick = lambda rep: next((r for r in rep["results"] if r["symbol"] == "OLD"), None)  # noqa: E731
+    a, b = pick(alone), pick(both)
+    assert (a is None) == (b is None)
+    if a is not None:
+        assert a["composite_score"] == b["composite_score"]
+        assert a["relative_strength"] == b["relative_strength"]
+
+
+def test_invalid_high_in_young_gate_is_a_price_gap(monkeypatch, tmp_path):
+    young = _young_history(180)
+    young[150]["high"] = None
+    q = {"price": young[0]["close"], "yearHigh": 61, "yearLow": 20, "volume": 500000}
+    report, _ = run_screen(
+        monkeypatch, tmp_path, {"YNG": q}, histories={"YNG": young, "SPY": history()}
+    )
+    assert report["results"] == []
+    assert report["evaluation_coverage"]["evaluated"] == 0
+
+
+def _ipo_history(n=40, ipo_low=50.0, top=60.0):
+    """n bars newest first: a recent listing that has stayed within ~20% of its IPO low but sits
+    near its since-listing high (like GBOX / TSP in 2021)."""
+    out = []
+    for i in range(n):
+        c = top * 0.97 if i < 5 else max(ipo_low, top - 0.3 * i)
+        out.append(
+            {
+                "date": (date(2026, 11, 13) - timedelta(days=i)).isoformat(),
+                "close": c,
+                "high": c * 1.01,
+                "low": c * 0.99,
+                "volume": 500000,
+            }
+        )
+    return out
+
+
+def test_young_stock_is_not_dropped_by_the_52_week_low_rule(monkeypatch, tmp_path):
+    young = _ipo_history()
+    # only ~16% above the since-listing low: the quote-only pre-filter alone would reject it
+    q = {"price": young[0]["close"], "yearHigh": 60.6, "yearLow": 50.0, "volume": 500000}
+    assert screen_vcp.pre_filter_stock(q)[0] is False
+    report, _ = run_screen(
+        monkeypatch, tmp_path, {"YNG": q}, histories={"YNG": young, "SPY": history()}
+    )
+    assert "YNG" in [r["symbol"] for r in report["results"]]
+
+
+def test_established_stock_still_needs_20_percent_above_the_low(monkeypatch, tmp_path):
+    old = history()  # 260 bars: not a recent listing
+    q = {
+        "price": old[0]["close"],
+        "yearHigh": old[0]["close"] * 1.05,
+        "yearLow": old[0]["close"] / 1.15,
+        "volume": 500000,
+    }
+    report, _ = run_screen(
+        monkeypatch, tmp_path, {"OLD": q}, histories={"OLD": old, "SPY": history()}
+    )
+    assert report["results"] == []
+    cov = report["evaluation_coverage"]
+    assert cov["evaluated"] == 1 and cov["not_evaluated_reasons"] == {}
+
+
+def test_held_back_stocks_do_not_take_candidate_slots(monkeypatch, tmp_path):
+    young = _ipo_history()
+    q_young = {"price": young[0]["close"], "yearHigh": 60.6, "yearLow": 50.0, "volume": 500000}
+    old = history()
+    # a regular candidate whose likelihood (~48) is LOWER than the held-back one (~56), so only
+    # the priority rule, not plain likelihood sorting, keeps the slot for it
+    q_old = {
+        "price": old[0]["close"],
+        "yearHigh": old[0]["close"] / 0.75,
+        "yearLow": old[0]["close"] / 1.21,
+        "volume": 500000,
+    }
+    assert (
+        screen_vcp.pre_filter_stock(q_old)[1]
+        < screen_vcp.pre_filter_stock(q_young, skip_low_check=True)[1]
+    )
+    report, _ = run_screen(
+        monkeypatch,
+        tmp_path,
+        {"YNG": q_young, "OLD": q_old},
+        histories={"YNG": young, "OLD": old, "SPY": history()},
+        limit=1,
+    )
+    cov = report["evaluation_coverage"]
+    # the regular candidate takes the single slot; the held-back one is the candidate_limit skip
+    assert cov["not_evaluated_reasons"] == {"candidate_limit": 1}
+    assert "YNG" not in [r["symbol"] for r in report["results"]]
+
+
+@pytest.mark.parametrize("n_bars", [20, 260])
+def test_held_back_stock_outside_the_listing_window_is_rejected_even_without_spy(
+    monkeypatch, tmp_path, n_bars
+):
+    """Base rejected these at the pre-filter (evaluated); the deferral must not turn that into
+    benchmark_unavailable or insufficient_history."""
+    rows = _ipo_history(n_bars)
+    q = {"price": rows[0]["close"], "yearHigh": 60.6, "yearLow": 50.0, "volume": 500000}
+    report, _ = run_screen(monkeypatch, tmp_path, {"HLD": q}, histories={"HLD": rows, "SPY": []})
+    cov = report["evaluation_coverage"]
+    assert cov["evaluated"] == 1 and cov["not_evaluated_reasons"] == {}
