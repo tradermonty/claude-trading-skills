@@ -15,14 +15,15 @@ Scoring:
 - 0 points: EPS <10% or negative
 """
 
+import math
 from typing import Optional
 
 
 def _extract_eps(statement: dict) -> Optional[float]:
-    """Extract quarterly EPS without dropping valid 0.0 values."""
+    """Extract quarterly EPS as a finite number without dropping valid 0.0 values."""
     for field in ("eps", "epsdiluted", "netIncomePerShare"):
         value = statement.get(field)
-        if value is not None:
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
             return value
     return None
 
@@ -140,9 +141,11 @@ def calculate_quarterly_growth(income_statements: list[dict]) -> dict:
         # Generate interpretation
         interpretation = interpret_earnings_score(score, eps_growth, revenue_growth)
 
-        # Quality check: flag if revenue growth significantly lags EPS growth
+        # Quality check: flag if revenue growth significantly lags EPS growth.
+        # Skip when year_ago_eps == 0 because eps_growth is a sentinel cap (999.9),
+        # not a measured percentage growth rate.
         quality_warning = None
-        if revenue_growth < (eps_growth * 0.5) and eps_growth > 20:
+        if year_ago_eps != 0 and revenue_growth < (eps_growth * 0.5) and eps_growth > 20:
             quality_warning = (
                 "Revenue growth significantly lags EPS growth - "
                 "investigate earnings quality (potential buyback-driven)"
