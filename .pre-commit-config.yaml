@@ -91,6 +91,13 @@ repos:
         files: '^(skills/[^/]+/scripts/.*\.py|config/price-bar-default-allowlist\.json|scripts/check_price_bar_defaults\.py|scripts/tests/test_check_price_bar_defaults\.py)$'
         pass_filenames: false
 
+      - id: complexity-ratchet
+        name: Check McCabe complexity ratchet (issue #925)
+        entry: python3 scripts/check_complexity_ratchet.py
+        language: system
+        files: '^((skills|scripts)/.*\.py|config/complexity-baseline\.json)$'
+        pass_filenames: false
+
       - id: docs-completeness
         name: Check all skills have doc pages
         entry: python3 scripts/hooks/check_docs_completeness.py
