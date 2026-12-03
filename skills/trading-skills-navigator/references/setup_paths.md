@@ -50,8 +50,10 @@ package.
 3. Upload `trading-skills-navigator.skill` too if the user wants the router
    itself in the Web App — it ships with `assets/metadata_snapshot.json`, so
    recommendations work without the repo present.
-4. For skills that need API keys, set them as instructed in that skill's
-   `SKILL.md` (environment variable or in-conversation argument).
+4. For skills that need API keys, keep credentials in the execution
+   environment's environment variables or an approved secret manager, following
+   that skill's `SKILL.md` and the repository FAQ. Never paste API keys into
+   conversations or include them in uploaded files or generated reports.
 5. Invoke by describing the goal in natural language; the skill triggers from
    its `description`.
 
@@ -61,10 +63,13 @@ package.
 ## Path B — Claude Code (folder copy / clone)
 
 1. Clone or pull this repository.
-2. The skills live under `skills/<skill-name>/`. In Claude Code they are
-   discovered from the repo automatically; to use one globally, symlink it:
+2. The source folders live under `skills/<skill-name>/`. Install each required
+   skill into `.claude/skills/` inside the project or `~/.claude/skills/` for
+   personal use; cloning the repository alone does not install these folders.
+   For example, from the repository root, symlink a skill for personal use:
 
    ```bash
+   mkdir -p ~/.claude/skills
    ln -sfn "$(pwd)/skills/<skill-name>" ~/.claude/skills/<skill-name>
    ```
 
@@ -85,8 +90,11 @@ package.
 ## No-API starting path (recommended for new users)
 
 If the user has no paid keys, the safe starting path is **`market-regime-daily`**
-(`api_profile: no-api-basic`): `market-breadth-analyzer` → `uptrend-analyzer`
-→ `exposure-coach`. Add the journaling loop (`trade-memory-loop`,
+(`api_profile: mixed`): its required public-data path is
+`market-breadth-analyzer` → `uptrend-analyzer` → `exposure-coach`, without paid
+API keys. The profile is mixed because the optional `market-top-detector`
+step requires an FMP key; skip that step when no key is configured.
+Add the journaling loop (`trade-memory-loop`,
 `monthly-performance-review`, both no-API) to close the
 Plan → Trade → Record → Review → Improve loop. Upgrade to FMP/Alpaca-backed
 workflows (`swing-opportunity-daily`, `core-portfolio-weekly`) only when the
