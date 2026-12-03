@@ -379,5 +379,7 @@ A comprehensive catalog of all 74 Claude Trading Skills organized by category. B
 | Value Dividend Screener | Required | Recommended | -- |
 | VCP Screener | Required | -- | -- |
 | Weekly Performance Digest | -- | -- | -- |
+| Exit Manager | -- | -- | -- |
+| Stockbee 20pct Study | Required | -- | -- |
 
 "--" means not required. "Required" means the skill cannot run without that provider; "Recommended" means the provider is the preferred path but a fallback exists; "Optional" means it only enhances functionality.

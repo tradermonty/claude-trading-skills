@@ -10,6 +10,25 @@ categories:
 - advanced-satellite
 - meta
 skills:
+- id: exit-manager
+  display_name: Exit Manager
+  category: trade-planning
+  status: production
+  verification:
+    instruction_contract: not_verified
+    unit_tests: passed
+    workflow_contract: not_verified
+    end_to_end_replay: not_verified
+    data_provenance: not_verified
+    financial_logic_review: not_verified
+    empirical_validation: not_verified
+    security_review: not_verified
+  operational_role:
+    type: workflow_step
+  summary: Manage exit signals for open positions. Evaluates stop loss, take profit, trailing stop, timeout, regime-based exit, drawdown exit, and cooldown after stop loss. Outputs sell/hold decisions per position with rationale.
+  timeframe: daily
+  difficulty: intermediate
+  workflows: []
 - id: backtest-expert
   display_name: Backtest Expert
   category: strategy-research

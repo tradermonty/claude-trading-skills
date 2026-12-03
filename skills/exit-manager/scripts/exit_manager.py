@@ -29,7 +29,7 @@ def evaluate_position(pos, rules, breadth_score=None, cooldown_days=0):
     current = float(pos["current_price"])
     plpc = float(pos.get("unrealized_plpc", 0))
     days_held = pos.get("days_held", 0)
-    highest = pos.get("highest_price", entry)
+    highest = float(pos.get("highest_price", entry))
     days_since_stop = pos.get("days_since_stop", 999)
     days_since_stop = pos.get("days_since_stop", 999)
 

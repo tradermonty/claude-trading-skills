@@ -376,5 +376,6 @@ permalink: /ja/skill-catalog/
 | Value Dividend Screener | 必須 | 推奨 | - |
 | VCP Screener | 必須 | - | - |
 | Weekly Performance Digest | - | - | - |
+| Stockbee 20pct Study | 必須 | - | - |
 
 「-」は不要を意味します。「必須」はそのプロバイダーなしでは実行できないこと、「推奨」は代替手段があるものの優先される経路であること、「任意」は機能強化にのみ使用することを意味します。

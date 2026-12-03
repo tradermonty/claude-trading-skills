@@ -15,7 +15,7 @@ Evaluates open positions against multiple exit criteria and produces a sell/hold
 - **Timeout**: Close positions held longer than N days without sufficient profit
 - **Regime Exit**: Close all positions if market breadth drops below critical level
 - **Drawdown Exit**: Close position if unrealized loss exceeds threshold
-- **Cooldown**: Don't re-enter a symbol closed by stop loss within N days
+- **Cooldown**: Don't re-enter a symbol closed by stop loss within N days. **Disabled by default** (`--cooldown-days 0`); enable with `--cooldown-days N`.
 
 ## When to Use
 
@@ -40,6 +40,7 @@ For each open position, collect:
 - **qty**: Shares held
 - **avg_entry_price**: Cost basis per share
 - **current_price**: Current market price
+- **highest_price**: Highest price seen since entry (REQUIRED for trailing stop; falls back to `avg_entry_price` if absent, which disables trailing. Re-feed prior `highest_price` output or persisted `positions_state.json`.)
 - **unrealized_plpc**: Unrealized P&L percentage
 - **days_held**: Days since position opened (optional, for timeout)
 
@@ -58,13 +59,13 @@ Default rules (adjust per profile):
 | Timeout min profit % | 2% | 2% | 3% |
 | Regime exit (breadth) | < 20 | < 20 | < 15 |
 | Position drawdown exit | -5% | -7% | -10% |
-| Cooldown after stop (days) | 5 | 5 | 3 |
+| Cooldown after stop (days, `--cooldown-days`; 0=disabled default) | 5 | 5 | 3 |
 
 ### Step 3: Evaluate Each Position
 
 For each position, check in order (first trigger wins):
 
-0. **Cooldown Violation** (highest priority): If days since stop < cooldown_days → SELL
+0. **Cooldown Violation** (highest priority): If `cooldown_days > 0` AND `days_since_stop < cooldown_days` → SELL
 1. **Regime Exit**: If breadth < critical threshold → SELL ALL
 2. **Stop Loss**: If current_price ≤ entry × (1 - stop_pct) → SELL
 3. **Position Drawdown**: If unrealized_plpc ≤ drawdown_threshold → SELL
@@ -134,6 +135,3 @@ JSON output for each position:
 
 - `scripts/exit_manager.py`: Main evaluation script (CLI interface)
 - `references/exit_rules.md`: Detailed exit rule methodology and examples
-
-Base directory for this skill: /Users/stefenello/.config/opencode/skill/exit-manager
-Relative paths in this skill (e.g., scripts/, reference/) are relative to this base directory.
