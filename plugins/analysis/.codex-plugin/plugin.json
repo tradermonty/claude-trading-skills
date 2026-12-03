@@ -1,7 +1,7 @@
 {
   "name": "trading-skills-analysis",
   "version": "0.1.0",
-  "description": "Market regime, breadth, news, and chart analysis skills. Part of Claude Trading Skills (23 skills referenced from skills/).",
+  "description": "Market regime, breadth, news, and chart analysis skills. Part of Claude Trading Skills (23 skills bundled from skills/).",
   "author": {
     "name": "tradermonty",
     "url": "https://github.com/tradermonty"
@@ -47,7 +47,7 @@
   "interface": {
     "displayName": "Trading Analysis",
     "shortDescription": "Market regime, breadth, news, and chart analysis skills",
-    "longDescription": "Claude Trading Skills \u2014 analysis pack. Covers market regime detection, breadth and uptrend dashboards, macro/news reaction analysis, technical and sector chart review, calendars, and multi-signal conviction synthesis. Skills live in the repository skills/ tree and are linked into this plugin without duplication. Documentation: https://tradermonty.github.io/claude-trading-skills/. Alpaca MCP is a third-party optional integration for portfolio workflows (see skills/portfolio-manager/references/alpaca-mcp-setup.md); this plugin does not bundle an MCP server.",
+    "longDescription": "Claude Trading Skills \u2014 analysis pack. Covers market regime detection, breadth and uptrend dashboards, macro/news reaction analysis, technical and sector chart review, calendars, and multi-signal conviction synthesis. Skills are copied into this plugin from the repository skills/ tree (synced by scripts/sync_plugin_skills.py). Documentation: https://tradermonty.github.io/claude-trading-skills/. Alpaca MCP is a third-party optional integration for portfolio workflows (see skills/portfolio-manager/references/alpaca-mcp-setup.md); this plugin does not bundle an MCP server.",
     "category": "Productivity",
     "developerName": "tradermonty",
     "websiteURL": "https://tradermonty.github.io/claude-trading-skills/",

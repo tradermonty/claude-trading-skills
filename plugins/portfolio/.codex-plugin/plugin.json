@@ -1,7 +1,7 @@
 {
   "name": "trading-skills-portfolio",
   "version": "0.1.0",
-  "description": "Portfolio, position sizing, journaling, and dividend ops skills. Part of Claude Trading Skills (22 skills referenced from skills/).",
+  "description": "Portfolio, position sizing, journaling, and dividend ops skills. Part of Claude Trading Skills (22 skills bundled from skills/).",
   "author": {
     "name": "tradermonty",
     "url": "https://github.com/tradermonty"
@@ -46,7 +46,7 @@
   "interface": {
     "displayName": "Trading Portfolio",
     "shortDescription": "Portfolio, position sizing, journaling, and dividend ops skills",
-    "longDescription": "Claude Trading Skills \u2014 portfolio and process pack. Portfolio Manager (optional third-party Alpaca MCP \u2014 configure separately; see skills/portfolio-manager/references/alpaca-mcp-setup.md; not bundled here), position sizing, Kanchi dividend workflows, trader-memory journaling, discipline gates, and navigator/meta tooling. Skills are linked from skills/ without duplication. Docs: https://tradermonty.github.io/claude-trading-skills/. Privacy: https://tradermonty.github.io/claude-trading-skills/en/privacy/.",
+    "longDescription": "Claude Trading Skills \u2014 portfolio and process pack. Portfolio Manager (optional third-party Alpaca MCP \u2014 configure separately; see skills/portfolio-manager/references/alpaca-mcp-setup.md; not bundled here), position sizing, Kanchi dividend workflows, trader-memory journaling, discipline gates, and navigator/meta tooling. Skills are copied into this plugin from skills/ (synced by scripts/sync_plugin_skills.py). Docs: https://tradermonty.github.io/claude-trading-skills/. Privacy: https://tradermonty.github.io/claude-trading-skills/en/privacy/.",
     "category": "Productivity",
     "developerName": "tradermonty",
     "websiteURL": "https://tradermonty.github.io/claude-trading-skills/",

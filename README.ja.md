@@ -130,7 +130,14 @@ FMP / FINVIZ / Alpaca の有料サブスクをまだ持っていない場合は�
 
 ### エージェント向けスキルマーケットプレイスの導入
 
-エントリポイントは [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json) です。`analysis` / `screeners` / `backtesting` / `portfolio` の4プラグインが既存の [`skills/`](skills/) を**リンク参照**します（複製しません）。リンク解決のため、このリポジトリのフル git checkout から marketplace を追加してください。
+エントリポイントは [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json) です。`analysis` / `screeners` / `backtesting` / `portfolio` の4プラグインは、[`plugins/`](plugins/) 配下にスキルの実体コピーを持ちます（シンボリックリンクなし）。[`skills/`](skills/) からの同期により、Codex などプラグインルート内でパス解決するインストーラでも読み込めます。
+
+プラグインが配布するスキルを編集したら、コピーを再生成してください:
+
+```sh
+python3 scripts/sync_plugin_skills.py
+python3 scripts/sync_plugin_skills.py --check
+```
 
 ```sh
 # .agents/plugins/marketplace.json を読むエージェント:

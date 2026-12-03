@@ -297,6 +297,9 @@ jobs:
       - name: Skill package drift check (all skills)
         run: python3 scripts/package_skills.py --check
 
+      - name: Plugin skill copy drift check
+        run: python3 scripts/sync_plugin_skills.py --check
+
       # 5b. Dependency declaration check (offline, issue #330): every
       # executable skill must ship requirements.txt covering its imports.
       - name: Skill dependency declaration check

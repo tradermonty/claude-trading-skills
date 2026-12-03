@@ -1,7 +1,7 @@
 {
   "name": "trading-skills-screeners",
   "version": "0.1.0",
-  "description": "Equity screener and candidate discovery skills. Part of Claude Trading Skills (17 skills referenced from skills/).",
+  "description": "Equity screener and candidate discovery skills. Part of Claude Trading Skills (17 skills bundled from skills/).",
   "author": {
     "name": "tradermonty",
     "url": "https://github.com/tradermonty"
@@ -41,7 +41,7 @@
   "interface": {
     "displayName": "Trading Screeners",
     "shortDescription": "Equity screener and candidate discovery skills",
-    "longDescription": "Claude Trading Skills \u2014 screeners pack. VCP, CANSLIM, FINVIZ, dividend growth/value, PEAD, pairs, parabolic short, Stockbee setups, themes, and related candidate discovery skills. Skills are referenced from the repo skills/ tree via links (not copied). Docs: https://tradermonty.github.io/claude-trading-skills/. Some screeners need FMP and/or FINVIZ Elite API keys; see skills-index.yaml.",
+    "longDescription": "Claude Trading Skills \u2014 screeners pack. VCP, CANSLIM, FINVIZ, dividend growth/value, PEAD, pairs, parabolic short, Stockbee setups, themes, and related candidate discovery skills. Skills are copied into this plugin from the repo skills/ tree (synced by scripts/sync_plugin_skills.py). Docs: https://tradermonty.github.io/claude-trading-skills/. Some screeners need FMP and/or FINVIZ Elite API keys; see skills-index.yaml.",
     "category": "Productivity",
     "developerName": "tradermonty",
     "websiteURL": "https://tradermonty.github.io/claude-trading-skills/",

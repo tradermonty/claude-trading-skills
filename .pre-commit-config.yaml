@@ -16,6 +16,10 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
         args: [--maxkb=500]
+        # Plugin skill copies mirror skills/*/assets (including a few >500KB
+        # JPEGs already tracked under skills/). Treat those generated mirrors
+        # like skill-packages archives for this size gate.
+        exclude: '^plugins/.+/skills/.+/assets/.*\.(jpeg|jpg|png)$'
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
@@ -33,7 +37,7 @@ repos:
     rev: v2.4.1
     hooks:
       - id: codespell
-        args: [--skip, ".venv,*.json,*.csv,*.baseline,skill-packages,*.pyc,__pycache__,docs/Gemfile.lock",
+        args: [--skip, ".venv,*.json,*.csv,*.baseline,skill-packages,plugins/*/skills,*.pyc,__pycache__,docs/Gemfile.lock",
                --ignore-words-list, "trough,ore,cna,acn,blok,hims,pont,claus,theses",
                --ignore-regex, "(Depósito|Deposito) inicial"]
 
@@ -274,6 +278,13 @@ repos:
         # no-argument mode so missing or stale packages cannot be skipped when
         # the hook is invoked without filenames.
         files: '^(skills/[^/]+/.*|skill-packages/[^/]+\.skill|scripts/(check_package_drift_for_changed_skills|package_skills)\.py)$'
+        pass_filenames: false
+
+      - id: plugin-skills-drift
+        name: Plugin skill copy drift check
+        entry: python3 scripts/sync_plugin_skills.py --check
+        language: system
+        files: '^(skills/[^/]+/.*|plugins/.+|scripts/sync_plugin_skills\.py)$'
         pass_filenames: false
 
       - id: fmp-package-drift

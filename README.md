@@ -131,7 +131,14 @@ See the [Changelog](CHANGELOG.md) for changes and the [release compatibility and
 
 ### Install the agents skills marketplace
 
-Primary entry: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json). It lists four theme plugins (`analysis`, `screeners`, `backtesting`, `portfolio`) that **link** into existing [`skills/`](skills/) folders (no copies). Add the marketplace from a full git checkout of this repo so those links resolve.
+Primary entry: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json). It lists four theme plugins (`analysis`, `screeners`, `backtesting`, `portfolio`). Each plugin root under [`plugins/`](plugins/) contains real copies of its skills (no symlinks), kept in sync from [`skills/`](skills/) so Codex and other installers that resolve paths inside the plugin directory can load them.
+
+After editing a skill that a plugin ships, regenerate the copies:
+
+```sh
+python3 scripts/sync_plugin_skills.py
+python3 scripts/sync_plugin_skills.py --check
+```
 
 ```sh
 # Any agent that reads .agents/plugins/marketplace.json:

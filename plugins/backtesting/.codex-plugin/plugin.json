@@ -1,7 +1,7 @@
 {
   "name": "trading-skills-backtesting",
   "version": "0.1.0",
-  "description": "Backtest, edge research, and strategy design skills. Part of Claude Trading Skills (12 skills referenced from skills/).",
+  "description": "Backtest, edge research, and strategy design skills. Part of Claude Trading Skills (12 skills bundled from skills/).",
   "author": {
     "name": "tradermonty",
     "url": "https://github.com/tradermonty"
@@ -35,7 +35,7 @@
   "interface": {
     "displayName": "Trading Backtesting",
     "shortDescription": "Backtest, edge research, and strategy design skills",
-    "longDescription": "Claude Trading Skills \u2014 backtesting and edge-research pack. Includes backtest-expert, manifoldbt, MT5 robot testing, and the edge pipeline (candidate \u2192 hint \u2192 concept \u2192 strategy \u2192 review). Skills are linked from skills/ without duplication. Docs: https://tradermonty.github.io/claude-trading-skills/.",
+    "longDescription": "Claude Trading Skills \u2014 backtesting and edge-research pack. Includes backtest-expert, manifoldbt, MT5 robot testing, and the edge pipeline (candidate \u2192 hint \u2192 concept \u2192 strategy \u2192 review). Skills are copied into this plugin from skills/ (synced by scripts/sync_plugin_skills.py). Docs: https://tradermonty.github.io/claude-trading-skills/.",
     "category": "Productivity",
     "developerName": "tradermonty",
     "websiteURL": "https://tradermonty.github.io/claude-trading-skills/",
