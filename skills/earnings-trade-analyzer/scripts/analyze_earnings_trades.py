@@ -293,7 +293,7 @@ def analyze_stock(daily_prices, earnings_date, timing):
         dict with component results and composite score
     """
     gap_result = calculate_gap(daily_prices, earnings_date, timing)
-    trend_result = calculate_pre_earnings_trend(daily_prices, earnings_date)
+    trend_result = calculate_pre_earnings_trend(daily_prices, earnings_date, timing)
     volume_result = calculate_volume_trend(daily_prices, earnings_date)
     ma200_result = calculate_ma200_position(daily_prices)
     ma50_result = calculate_ma50_position(daily_prices)
