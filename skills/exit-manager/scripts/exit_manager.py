@@ -10,28 +10,91 @@ Input: JSON file with list of positions (generic format) or stdin.
 Output: JSON with sell/hold decisions per position.
 """
 
-import json
-import sys
-import os
 import argparse
-from datetime import datetime, date
+import json
+import math
+import os
+import sys
+from datetime import datetime
 
 PROFILES = {
-    "conservative": {"stop_pct": 0.02, "target_pct": 0.04, "trail_pct": 0.015, "timeout_days": 10, "timeout_min_profit": 0.02, "regime_exit": 20, "drawdown_exit": -0.05},
-    "moderate":     {"stop_pct": 0.03, "target_pct": 0.06, "trail_pct": 0.02, "timeout_days": 15, "timeout_min_profit": 0.02, "regime_exit": 20, "drawdown_exit": -0.07},
-    "growth":       {"stop_pct": 0.04, "target_pct": 0.08, "trail_pct": 0.025, "timeout_days": 18, "timeout_min_profit": 0.025, "regime_exit": 18, "drawdown_exit": -0.08},
-    "aggressive":   {"stop_pct": 0.05, "target_pct": 0.10, "trail_pct": 0.03, "timeout_days": 20, "timeout_min_profit": 0.03, "regime_exit": 15, "drawdown_exit": -0.10},
+    "conservative": {
+        "stop_pct": 0.02,
+        "target_pct": 0.04,
+        "trail_pct": 0.015,
+        "timeout_days": 10,
+        "timeout_min_profit": 0.02,
+        "regime_exit": 20,
+        "drawdown_exit": -0.05,
+    },
+    "moderate": {
+        "stop_pct": 0.03,
+        "target_pct": 0.06,
+        "trail_pct": 0.02,
+        "timeout_days": 15,
+        "timeout_min_profit": 0.02,
+        "regime_exit": 20,
+        "drawdown_exit": -0.07,
+    },
+    "growth": {
+        "stop_pct": 0.04,
+        "target_pct": 0.08,
+        "trail_pct": 0.025,
+        "timeout_days": 18,
+        "timeout_min_profit": 0.025,
+        "regime_exit": 18,
+        "drawdown_exit": -0.08,
+    },
+    "aggressive": {
+        "stop_pct": 0.05,
+        "target_pct": 0.10,
+        "trail_pct": 0.03,
+        "timeout_days": 20,
+        "timeout_min_profit": 0.03,
+        "regime_exit": 15,
+        "drawdown_exit": -0.10,
+    },
 }
 
+
+def _number(value, field, *, positive=False):
+    try:
+        if isinstance(value, bool):
+            raise ValueError
+        number = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{field} must be a finite number") from exc
+    if not math.isfinite(number) or (positive and number <= 0):
+        raise ValueError(f"{field} must be finite" + (" and > 0" if positive else ""))
+    return number
+
+
+def _days(value, field):
+    number = _number(value, field)
+    if number < 0 or not number.is_integer():
+        raise ValueError(f"{field} must be a non-negative integer")
+    return int(number)
+
+
 def evaluate_position(pos, rules, breadth_score=None, cooldown_days=0):
-    symbol = pos["symbol"]
-    entry = float(pos["avg_entry_price"])
-    current = float(pos["current_price"])
-    plpc = float(pos.get("unrealized_plpc", 0))
-    days_held = pos.get("days_held", 0)
-    highest = float(pos.get("highest_price", entry))
-    days_since_stop = pos.get("days_since_stop", 999)
-    days_since_stop = pos.get("days_since_stop", 999)
+    if not isinstance(pos, dict):
+        raise ValueError("position must be an object")
+    symbol = pos.get("symbol")
+    if not isinstance(symbol, str) or not symbol.strip():
+        raise ValueError("symbol must be a non-empty string")
+    qty = _number(pos.get("qty"), "qty (long positions only)", positive=True)
+    entry = _number(pos.get("avg_entry_price"), "avg_entry_price", positive=True)
+    current = _number(pos.get("current_price"), "current_price", positive=True)
+    plpc = _number(pos.get("unrealized_plpc", (current - entry) / entry), "unrealized_plpc")
+    pl = _number(pos.get("unrealized_pl", qty * (current - entry)), "unrealized_pl")
+    days_held = _days(pos.get("days_held", 0), "days_held")
+    highest = _number(pos.get("highest_price", entry), "highest_price", positive=True)
+    days_since_stop = _days(pos.get("days_since_stop", 999), "days_since_stop")
+    cooldown_days = _days(cooldown_days, "cooldown_days")
+    if breadth_score is not None:
+        breadth_score = _number(breadth_score, "breadth")
+        if not 0 <= breadth_score <= 100:
+            raise ValueError("breadth must be between 0 and 100")
 
     stop_price = round(entry * (1 - rules["stop_pct"]), 2)
     target_price = round(entry * (1 + rules["target_pct"]), 2)
@@ -82,7 +145,7 @@ def evaluate_position(pos, rules, breadth_score=None, cooldown_days=0):
 
     return {
         "symbol": symbol,
-        "qty": pos.get("qty", "0"),
+        "qty": qty,
         "decision": decision,
         "reason": reason,
         "entry_price": entry,
@@ -91,7 +154,7 @@ def evaluate_position(pos, rules, breadth_score=None, cooldown_days=0):
         "target_price": target_price,
         "trailing_stop": new_trailing,
         "highest_price": max(highest, current),
-        "unrealized_pl": float(pos.get("unrealized_pl", 0)),
+        "unrealized_pl": pl,
         "unrealized_plpc": plpc,
         "days_held": days_held,
     }
@@ -99,32 +162,49 @@ def evaluate_position(pos, rules, breadth_score=None, cooldown_days=0):
 
 def main():
     parser = argparse.ArgumentParser(description="Exit Manager")
-    parser.add_argument("--positions", help="JSON file with positions (generic format: symbol, qty, avg_entry_price, current_price, unrealized_plpc, days_held)")
+    parser.add_argument(
+        "--positions",
+        help="JSON file with positions (generic format: symbol, qty, avg_entry_price, current_price, unrealized_plpc, days_held)",
+    )
     parser.add_argument("--profile", default="moderate", choices=list(PROFILES.keys()))
     parser.add_argument("--breadth", type=float, default=None, help="Current breadth score")
-    parser.add_argument("--output-dir", default=None)
-    parser.add_argument("--cooldown-days", type=int, default=0, help="Days to wait after a stop loss before re-entering (0 = disabled)")
+    parser.add_argument("--output-dir", default="reports")
+    parser.add_argument(
+        "--cooldown-days",
+        type=int,
+        default=0,
+        help="Days to wait after a stop loss before re-entering (0 = disabled)",
+    )
     args = parser.parse_args()
 
     rules = PROFILES[args.profile]
 
-    # Load positions
-    if args.positions:
-        with open(args.positions) as f:
-            data = json.load(f)
-    else:
-        data = json.load(sys.stdin)
-
-    # Handle generic format (list of positions or {"result": [...]} or {"positions": [...]})
-    if isinstance(data, dict):
-        positions = data.get("result", data.get("positions", []))
-    else:
-        positions = data
-
-    # Evaluate
-    results = []
-    for pos in positions:
-        results.append(evaluate_position(pos, rules, args.breadth, args.cooldown_days))
+    try:
+        if args.positions:
+            with open(args.positions, encoding="utf-8") as f:
+                data = json.load(f)
+        else:
+            data = json.load(sys.stdin)
+        positions = data.get("result", data.get("positions")) if isinstance(data, dict) else data
+        if not isinstance(positions, list):
+            raise ValueError(
+                "input must be a position array or an object containing positions/result"
+            )
+        _days(args.cooldown_days, "cooldown_days")
+        if args.breadth is not None:
+            breadth = _number(args.breadth, "breadth")
+            if not 0 <= breadth <= 100:
+                raise ValueError("breadth must be between 0 and 100")
+        results = []
+        for index, pos in enumerate(positions):
+            try:
+                results.append(evaluate_position(pos, rules, args.breadth, args.cooldown_days))
+            except ValueError as exc:
+                symbol = pos.get("symbol", "?") if isinstance(pos, dict) else "?"
+                raise ValueError(f"position {index} ({symbol}): {exc}") from exc
+    except (OSError, ValueError) as exc:
+        print(f"Exit Manager: {exc}", file=sys.stderr)
+        return 2
 
     # Summary
     sells = [r for r in results if r["decision"] == "SELL"]
@@ -146,20 +226,23 @@ def main():
     print(f"Positions evaluated: {len(results)}")
     print(f"Sells: {len(sells)} | Holds: {len(holds)}")
     for r in results:
-        print(f"  {r['symbol']}: {r['decision']} ({r['reason']}) — entry ${r['entry_price']:.2f}, current ${r['current_price']:.2f}, P&L {r['unrealized_plpc']*100:+.2f}%")
+        print(
+            f"  {r['symbol']}: {r['decision']} ({r['reason']}) — entry ${r['entry_price']:.2f}, current ${r['current_price']:.2f}, P&L {r['unrealized_plpc'] * 100:+.2f}%"
+        )
 
     # Save JSON
     if args.output_dir:
         os.makedirs(args.output_dir, exist_ok=True)
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         path = os.path.join(args.output_dir, f"exit_manager_{ts}.json")
-        with open(path, "w") as f:
-            json.dump(output, f, indent=2)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(output, f, indent=2, allow_nan=False)
         print(f"JSON saved to: {path}")
 
     # Print JSON to stdout
-    print(json.dumps(output))
+    print(json.dumps(output, allow_nan=False))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

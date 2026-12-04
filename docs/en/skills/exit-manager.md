@@ -12,11 +12,12 @@ generated: true
 # Exit Manager
 {: .no_toc }
 
-Manage exit signals for open positions. Evaluates stop loss, take profit, trailing stop, timeout, regime-based exit, drawdown exit, and cooldown after stop loss. Outputs sell/hold decisions per position with rationale. Use when monitoring open positions, checking if a position should be closed, or managing risk on existing trades.
+Evaluate exit rules for saved long positions without placing broker orders. Evaluates stop loss, take profit, trailing stop, timeout, regime-based exit, drawdown exit, and cooldown after stop loss. Outputs sell/hold decisions per position with rationale. Use when monitoring open positions, checking if a position should be closed, or managing risk on existing trades.
 {: .fs-6 .fw-300 }
 
 <span class="badge badge-free">No API</span>
 
+[Download Skill Package (.skill)](https://github.com/tradermonty/claude-trading-skills/raw/main/skill-packages/exit-manager.skill){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
 [View Source on GitHub](https://github.com/tradermonty/claude-trading-skills/tree/main/skills/exit-manager){: .btn .fs-5 .mb-4 .mb-md-0 }
 
 <details open markdown="block">
@@ -54,26 +55,19 @@ Evaluates open positions against multiple exit criteria and produces a sell/hold
 
 ## 3. Prerequisites
 
-- No API keys required (uses position data passed as input or fetched from your broker)
+- No API keys required; reads saved position data only and never contacts a broker
 - Python 3.9+ with standard library only
-- Position data: symbol, qty, avg_entry_price, current_price, unrealized_plpc, days_held
+- Long positions only: `qty`, entry price, and current price must be finite and positive. Shorts and zero quantities are rejected.
+- `symbol` is required. Optional P&L values must be finite; when omitted, they are derived from prices and quantity. Day counts must be non-negative integers.
+- Invalid input fails the whole batch with exit code 2 and a position/field error on stderr; no normal SELL/HOLD report is emitted.
 
 ---
 
 ## 4. Quick Start
 
 ```bash
-Exit Manager Report
-===================
-Positions evaluated: 4
-Sells: 1 (DPZ - stop loss hit)
-Holds: 3 (COST, NXPI, PANW)
-
-Details:
-- COST: HOLD (up 0.30%, trailing stop at $1,063.44)
-- DPZ: SELL (stop loss hit at $347.77, entry $348.71)
-- NXPI: HOLD (up 1.44%, trailing stop at $253.90)
-- PANW: HOLD (up 0.36%, trailing stop at $399.89)
+python3 skills/exit-manager/scripts/exit_manager.py \
+  --positions positions.json --profile moderate --output-dir reports/
 ```
 
 ---
@@ -91,7 +85,12 @@ For each open position, collect:
 - **unrealized_plpc**: Unrealized P&L percentage
 - **days_held**: Days since position opened (optional, for timeout)
 
-If position data is not provided, fetch from your broker's API. The script accepts any broker format that provides: symbol, qty, avg_entry_price, current_price, unrealized_plpc, days_held. Common brokers: Alpaca, Interactive Brokers, Tradier, etc.
+Ask for a saved JSON array, or an object containing a `positions` or `result` array. Do not connect to a broker or place an order. P&L percentage values are fractions (`0.02` means 2%). `--breadth` accepts a finite value from 0 to 100, and `--cooldown-days` must be non-negative.
+
+```bash
+python3 skills/exit-manager/scripts/exit_manager.py \
+  --positions positions.json --profile moderate --output-dir reports/
+```
 
 ### Step 2: Configure Exit Rules
 
@@ -121,16 +120,16 @@ For each position, check in order (first trigger wins):
 6. **Timeout**: If days_held ≥ timeout_days AND profit < min_profit_pct → SELL
 7. **HOLD**: If none of the above → HOLD
 
-### Step 4: Execute Exits
+### Step 4: Review Exit Decisions
 
 For each SELL decision:
-- Call your broker API to close the position (market order)
-- Log the exit reason and P&L
-- Update position state in trader-memory-core
+- Present the proposed exit and its reason for the user's review
+- Log the hypothetical exit reason and supplied P&L without changing broker or thesis position state
+- Treat SELL as an analytical label; this skill does not authorize or execute an order
 
 For HOLD decisions:
 - Update trailing stop level if price has moved up
-- Log the hold reason
+- Log the hold reason. The caller must persist `highest_price` and provide it on the next run.
 
 ### Step 5: Report
 
@@ -145,7 +144,7 @@ Holds: 3 (COST, NXPI, PANW)
 
 Details:
 - COST: HOLD (up 0.30%, trailing stop at $1,063.44)
-- DPZ: SELL (stop loss hit at $347.77, entry $348.71)
+- DPZ: SELL (stop loss hit at $338.00, entry $348.71)
 - NXPI: HOLD (up 1.44%, trailing stop at $253.90)
 - PANW: HOLD (up 0.36%, trailing stop at $399.89)
 ```

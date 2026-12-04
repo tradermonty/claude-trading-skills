@@ -87,7 +87,9 @@ def _histories(spec):
     return out
 
 
-def test_rank_orders_by_mean_of_liquidity_and_rs_ranks():
+def test_rank_orders_by_liquidity_when_12m_rs_is_missing():
+    # 127-bar histories: no 12-month RS (middle rank for everyone), equal volume dry-up,
+    # so dollar volume decides. The 6-month RS is still reported.
     spy = _hist([100.0] * 127)
     hist = _histories(
         {
@@ -104,7 +106,7 @@ def test_rank_orders_by_mean_of_liquidity_and_rs_ranks():
     assert [r["symbol"] for r in order][-1] == "SMALLWEAK"
     top = order[0]["setup_candidate"]
     assert top["rank"] == 1
-    assert top["rank_score"] == pytest.approx(0.0)
+    assert top["rs_252_vs_spy"] is None
     assert top["rs_126_vs_spy"] == pytest.approx(50.0)
     assert top["dollar_volume_50d"] > 0
 
@@ -130,15 +132,14 @@ def test_rank_ties_get_average_rank_and_stable_symbol_order():
     assert (a["rank"], z["rank"]) == (1, 2)
 
 
-def test_rank_missing_rs_counts_as_weakest():
+def test_rank_short_history_reports_null_returns():
     spy = _hist([100.0] * 127)
-    hist = _histories({"OLD": (10.0, 100, -0.2)})
-    hist["YOUNG"] = _hist([10.0] * 60, 100)  # too short for a 126-day return
-    results = [_result("OLD"), _result("YOUNG")]
+    hist = {"YOUNG": _hist([10.0] * 60, 100)}  # too short for 126- and 252-day returns
+    results = [_result("YOUNG")]
     rank_setup_candidates(results, hist, spy)
-    young = results[1]["setup_candidate"]
-    assert young["rs_126_vs_spy"] is None
-    assert young["rank"] == 2
+    young = results[0]["setup_candidate"]
+    assert young["rs_126_vs_spy"] is None and young["rs_252_vs_spy"] is None
+    assert young["rank"] == 1 and young["focus"] is False
 
 
 def test_rank_does_not_touch_existing_fields():
@@ -151,12 +152,12 @@ def test_rank_does_not_touch_existing_fields():
     assert {k: r[k] for k in before} == before
 
 
-def test_single_candidate_rank_score_is_zero():
+def test_single_candidate_ranks_first():
     spy = _hist([100.0] * 127)
     hist = _histories({"ONLY": (10.0, 100, 0.1)})
     results = [_result("ONLY")]
     rank_setup_candidates(results, hist, spy)
-    assert results[0]["setup_candidate"]["rank_score"] == pytest.approx(0.0)
+    assert results[0]["setup_candidate"]["rank"] == 1
 
 
 # --- Finviz -----------------------------------------------------------------

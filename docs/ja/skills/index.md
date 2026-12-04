@@ -45,7 +45,7 @@ permalink: /ja/skills/
 | [Edge Signal Aggregator]({{ '/ja/skills/edge-signal-aggregator/' | relative_url }}) | Aggregate and rank signals from multiple edge-finding skills (edge-candidate-agent, theme-detector, sector-analyst,... | <span class="badge badge-free">API不要</span> |
 | [Edge Strategy Designer]({{ '/ja/skills/edge-strategy-designer/' | relative_url }}) | Convert abstract edge concepts into strategy draft variants and optional exportable ticket YAMLs for... | <span class="badge badge-free">API不要</span> |
 | [Edge Strategy Reviewer]({{ '/ja/skills/edge-strategy-reviewer/' | relative_url }}) | Critically review strategy drafts from edge-strategy-designer for edge plausibility, overfitting risk, sample size... | <span class="badge badge-free">API不要</span> |
-| [Exit Manager]({{ '/ja/skills/exit-manager/' | relative_url }}) | Manage exit signals for open positions | <span class="badge badge-free">API不要</span> |
+| [Exit Manager]({{ '/ja/skills/exit-manager/' | relative_url }}) | Evaluate exit rules for saved long positions without placing broker orders | <span class="badge badge-free">API不要</span> |
 | [Exposure Coach]({{ '/ja/skills/exposure-coach/' | relative_url }}) | Generate a one-page Market Posture summary with net exposure ceiling, growth-vs-value bias, participation breadth,... | <span class="badge badge-free">API不要</span> |
 | [Finviz Screener]({{ '/ja/skills/finviz-screener/' | relative_url }}) ★ | Build and open FinViz screener URLs from natural language requests | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">FINVIZ任意</span> |
 | [FTD Detector]({{ '/ja/skills/ftd-detector/' | relative_url }}) | Detects Follow-Through Day (FTD) signals for market bottom confirmation using William O'Neil's methodology | <span class="badge badge-api">FMP必須</span> |
@@ -96,7 +96,7 @@ permalink: /ja/skills/
 | [US Stock Analysis]({{ '/ja/skills/us-stock-analysis/' | relative_url }}) ★ | Comprehensive US stock analysis including fundamental analysis (financial metrics, business quality, valuation),... | <span class="badge badge-free">API不要</span> |
 | [US Undervalued Growth Screener]({{ '/ja/skills/us-undervalued-growth-screener/' | relative_url }}) | Autonomously screen NYSE, Nasdaq, and NYSE American operating-company stocks for undervalued-growth/GARP... | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">FMP任意</span> |
 | [Value Dividend Screener]({{ '/ja/skills/value-dividend-screener/' | relative_url }}) | Screen US stocks for high-quality dividend opportunities combining value characteristics (P/E ratio under 20, P/B... | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">FINVIZ任意</span> |
-| [VCP Screener]({{ '/ja/skills/vcp-screener/' | relative_url }}) ★ | Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP) and detect historical VCPs in a... | <span class="badge badge-api">FMP必須</span> |
+| [VCP Screener]({{ '/ja/skills/vcp-screener/' | relative_url }}) ★ | Screen S&P 500 or all US-listed stocks for Mark Minervini's Volatility Contraction Pattern (VCP), with a broader... | <span class="badge badge-api">FMP必須</span> |
 | [Weekly Performance Digest]({{ '/ja/skills/weekly-performance-digest/' | relative_url }}) | Generate a weekly performance summary from closed trader-memory-core theses — win rate, expectancy, profit factor,... | <span class="badge badge-free">API不要</span> |
 
 ★ = 使用例・トラブルシューティング・CLIリファレンスを含む詳細ガイド

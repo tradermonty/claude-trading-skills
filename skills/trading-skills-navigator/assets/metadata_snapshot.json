@@ -441,6 +441,26 @@
       "timeframe": "research"
     },
     {
+      "category": "trade-planning",
+      "difficulty": "intermediate",
+      "display_name": "Exit Manager",
+      "id": "exit-manager",
+      "integrations": [
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Evaluates user-supplied long positions without broker execution or workflow handoffs.",
+        "type": "standalone"
+      },
+      "status": "production",
+      "summary": "Evaluate exit rules for saved long positions without placing broker orders. Reject invalid snapshots and return decisions with reasons.",
+      "timeframe": "daily"
+    },
+    {
       "category": "market-regime",
       "difficulty": "beginner",
       "display_name": "Exposure Coach",
@@ -1569,7 +1589,7 @@
         "type": "workflow_step"
       },
       "status": "production",
-      "summary": "Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP).",
+      "summary": "Screen S&P 500 or all US-listed stocks for Mark Minervini's VCP and related bases, with a Focus List and breakouts-today flags.",
       "timeframe": "daily"
     },
     {

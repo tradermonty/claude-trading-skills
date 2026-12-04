@@ -116,12 +116,32 @@
         "distance_to_pivot_pct": null,
         "vcp_traits": null,
         "cup": null,
+        "short_base": null,
         "error": null,
         "young_stock": true,
         "rank": null,
         "rank_score": null,
         "dollar_volume_50d": null,
-        "rs_126_vs_spy": null
+        "rs_126_vs_spy": null,
+        "rs_252_vs_spy": null,
+        "volume_dryup": null,
+        "base_depth_pct": null,
+        "focus": null
+      },
+      "early_entry": {
+        "data_available": true,
+        "triggered_today": false,
+        "pause_high": 101.0,
+        "pause_days": 3,
+        "pause_volume_ratio": 1.0,
+        "trigger_volume_ratio": 1.0,
+        "close": 100.0
+      },
+      "breakout_today": {
+        "triggered_today": false,
+        "pivot_price": null,
+        "setup_type": null,
+        "volume_ratio": null
       }
     },
     {
@@ -201,12 +221,32 @@
         "distance_to_pivot_pct": null,
         "vcp_traits": null,
         "cup": null,
+        "short_base": null,
         "error": null,
         "young_stock": true,
         "rank": null,
         "rank_score": null,
         "dollar_volume_50d": null,
-        "rs_126_vs_spy": null
+        "rs_126_vs_spy": null,
+        "rs_252_vs_spy": null,
+        "volume_dryup": null,
+        "base_depth_pct": null,
+        "focus": null
+      },
+      "early_entry": {
+        "data_available": false,
+        "triggered_today": false,
+        "pause_high": null,
+        "pause_days": null,
+        "pause_volume_ratio": null,
+        "trigger_volume_ratio": null,
+        "close": null
+      },
+      "breakout_today": {
+        "triggered_today": false,
+        "pivot_price": null,
+        "setup_type": null,
+        "volume_ratio": null
       }
     },
     {
@@ -279,12 +319,32 @@
         "distance_to_pivot_pct": null,
         "vcp_traits": null,
         "cup": null,
+        "short_base": null,
         "error": "Insufficient data (need 30+ days)",
         "young_stock": true,
         "rank": null,
         "rank_score": null,
         "dollar_volume_50d": null,
-        "rs_126_vs_spy": null
+        "rs_126_vs_spy": null,
+        "rs_252_vs_spy": null,
+        "volume_dryup": null,
+        "base_depth_pct": null,
+        "focus": null
+      },
+      "early_entry": {
+        "data_available": false,
+        "triggered_today": false,
+        "pause_high": null,
+        "pause_days": null,
+        "pause_volume_ratio": null,
+        "trigger_volume_ratio": null,
+        "close": null
+      },
+      "breakout_today": {
+        "triggered_today": false,
+        "pivot_price": null,
+        "setup_type": null,
+        "volume_ratio": null
       }
     },
     {
@@ -403,12 +463,32 @@
         "distance_to_pivot_pct": null,
         "vcp_traits": null,
         "cup": null,
+        "short_base": null,
         "error": null,
         "young_stock": false,
         "rank": null,
         "rank_score": null,
         "dollar_volume_50d": null,
-        "rs_126_vs_spy": null
+        "rs_126_vs_spy": null,
+        "rs_252_vs_spy": null,
+        "volume_dryup": null,
+        "base_depth_pct": null,
+        "focus": null
+      },
+      "early_entry": {
+        "data_available": true,
+        "triggered_today": false,
+        "pause_high": 101.0,
+        "pause_days": 3,
+        "pause_volume_ratio": 1.0,
+        "trigger_volume_ratio": 1.0,
+        "close": 100.0
+      },
+      "breakout_today": {
+        "triggered_today": false,
+        "pivot_price": null,
+        "setup_type": null,
+        "volume_ratio": null
       }
     },
     {
@@ -527,12 +607,32 @@
         "distance_to_pivot_pct": null,
         "vcp_traits": null,
         "cup": null,
+        "short_base": null,
         "error": null,
         "young_stock": false,
         "rank": null,
         "rank_score": null,
         "dollar_volume_50d": null,
-        "rs_126_vs_spy": null
+        "rs_126_vs_spy": null,
+        "rs_252_vs_spy": null,
+        "volume_dryup": null,
+        "base_depth_pct": null,
+        "focus": null
+      },
+      "early_entry": {
+        "data_available": true,
+        "triggered_today": false,
+        "pause_high": 101.0,
+        "pause_days": 3,
+        "pause_volume_ratio": 1.0,
+        "trigger_volume_ratio": 1.0,
+        "close": 100.0
+      },
+      "breakout_today": {
+        "triggered_today": false,
+        "pivot_price": null,
+        "setup_type": null,
+        "volume_ratio": null
       }
     }
   ],

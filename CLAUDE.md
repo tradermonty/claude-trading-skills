@@ -253,6 +253,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Edge Signal Aggregator** | ❌ Not used | ❌ Not used | ❌ Not used | Aggregates signals from edge-finding skills |
 | **Edge Strategy Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Converts edge concepts into strategy drafts |
 | **Edge Strategy Reviewer** | ❌ Not used | ❌ Not used | ❌ Not used | Deterministic scoring on local YAML drafts |
+| **Exit Manager** | ❌ Not used | ❌ Not used | ❌ Not used | Saved long-position data; no broker execution |
 | **Exposure Coach** | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes signals from other skills; pure calculation |
 | **FTD Detector** | ✅ Required | ❌ Not used | ❌ Not used | Daily QQQ/SPY OHLCV via FMP |
 | **FXMacroData Calendar** | ❌ Not used | ❌ Not used | ❌ Not used | FXMacroData REST API; public USD calendar rows work without a key |
@@ -301,7 +302,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **US Stock Analysis** | ❌ Not used | ❌ Not used | ❌ Not used | User provides the ticker or question, optionally own data; Current market data via web search |
 | **US Undervalued Growth Screener** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | Claude Code-native direct REST path using FMP_API_KEY. Bulk responses are cached and written to local artifacts; only compact screening results are returned to the model. Plan-gated bulk endpoints use bounded per-symbol fallbacks. Discovery needs a plan that includes the company screener (HTTP 402/403 on a Basic key); there is no legacy v3 fallback. |
 | **Uptrend Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Monty Uptrend Ratio Dashboard CSV; no API key required |
-| **VCP Screener** | ✅ Required | ❌ Not used | ❌ Not used | S&P 500 OHLCV via FMP; quote requests can be refused on a Basic key (HTTP 402/403), so a paid FMP plan may be needed |
+| **VCP Screener** | ✅ Required | ❌ Not used | ❌ Not used | S&P 500 or US-listed (--universe-us) OHLCV via FMP; quote requests can be refused on a Basic key (HTTP 402/403), so a paid FMP plan may be needed |
 | **Value Dividend Screener** | ✅ Required | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API; FMP-only mode needs a plan that includes the stock screener, otherwise use FINVIZ |
 | **Weekly Performance Digest** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; works offline |
 | **manifoldbt Backtester** | ❌ Not used | ❌ Not used | ❌ Not used | pip install manifoldbt; free tier covers this skill, no API key; CSV or Parquet with timestamp, open, high, low, close, volume |

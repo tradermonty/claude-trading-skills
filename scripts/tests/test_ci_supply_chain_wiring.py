@@ -13,14 +13,17 @@ def workflow(name):
 
 
 def test_every_project_job_uses_locked_environment():
-    for name in (
-        "ci.yml",
-        "fmp-contract-canary.yml",
-        "public-csv-contract-canary.yml",
-        "compat-nightly.yml",
+    # skill-doc-drift.yml also reads issues: its parity step checks that every
+    # allowlist entry references an open issue (--check-issue-refs).
+    for name, permissions in (
+        ("ci.yml", {"contents": "read"}),
+        ("fmp-contract-canary.yml", {"contents": "read"}),
+        ("public-csv-contract-canary.yml", {"contents": "read"}),
+        ("compat-nightly.yml", {"contents": "read"}),
+        ("skill-doc-drift.yml", {"contents": "read", "issues": "read"}),
     ):
         config = workflow(name)
-        assert config["permissions"] == {"contents": "read"}
+        assert config["permissions"] == permissions, name
         for job_id, job in config["jobs"].items():
             # Exemptions are keyed by (workflow, job) so a same-named job elsewhere
             # is still checked. `preflight` (fmp-contract-canary.yml) is a bash-only

@@ -14,6 +14,8 @@ Scoring (30% weight):
   return < -5%:   15
 """
 
+from typing import Optional
+
 
 def _find_index_by_date(daily_prices: list[dict], target_date: str) -> int:
     """Find the index of target_date in daily_prices (most-recent-first).
@@ -50,13 +52,23 @@ def _score_trend(return_pct: float) -> float:
         return 15.0
 
 
-def calculate_pre_earnings_trend(daily_prices: list[dict], earnings_date: str) -> dict:
+def calculate_pre_earnings_trend(
+    daily_prices: list[dict],
+    earnings_date: str,
+    timing: Optional[str] = "amc",
+) -> dict:
     """
-    Calculate 20-day return before earnings date.
+    Calculate 20-day return before earnings announcement.
 
     Args:
         daily_prices: list of dicts with 'date', 'close' (most-recent-first)
         earnings_date: YYYY-MM-DD string
+        timing: 'bmo', 'amc', or 'unknown' (default 'amc').
+            For BMO announcements, earnings_date is already the post-earnings
+            reaction session, so the 20-day pre-earnings window ends at the
+            previous trading day's close (earnings_idx + 1).
+            For AMC or unknown timing, it ends at earnings_date's close
+            (earnings_idx).
 
     Returns:
         dict with:
@@ -75,9 +87,12 @@ def calculate_pre_earnings_trend(daily_prices: list[dict], earnings_date: str) -
             "warning": f"Earnings date {earnings_date} not found in price data",
         }
 
-    # 20 trading days before earnings date
-    # In most-recent-first, 20 days before is at earnings_idx + 20
-    lookback_idx = earnings_idx + 20
+    timing_lower = timing.lower() if timing else "unknown"
+    # In most-recent-first order:
+    # - BMO: earnings_date is post-earnings, so last pre-earnings close is earnings_idx + 1
+    # - AMC/unknown: earnings_date close is the last pre-earnings close (earnings_idx)
+    end_idx = earnings_idx + 1 if timing_lower == "bmo" else earnings_idx
+    lookback_idx = end_idx + 20
 
     if lookback_idx >= len(daily_prices):
         return {
@@ -87,7 +102,7 @@ def calculate_pre_earnings_trend(daily_prices: list[dict], earnings_date: str) -
             "warning": "Insufficient data for 20-day pre-earnings trend calculation",
         }
 
-    close_at_earnings = daily_prices[earnings_idx]["close"]
+    close_before_earnings = daily_prices[end_idx]["close"]
     close_20d_before = daily_prices[lookback_idx]["close"]
 
     if close_20d_before == 0:
@@ -98,7 +113,7 @@ def calculate_pre_earnings_trend(daily_prices: list[dict], earnings_date: str) -
             "warning": "Price 20 days before earnings is zero",
         }
 
-    return_20d_pct = ((close_at_earnings / close_20d_before) - 1.0) * 100.0
+    return_20d_pct = ((close_before_earnings / close_20d_before) - 1.0) * 100.0
     trend_direction = "up" if return_20d_pct >= 0 else "down"
     score = _score_trend(return_20d_pct)
 

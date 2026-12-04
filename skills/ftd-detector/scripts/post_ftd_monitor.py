@@ -17,6 +17,7 @@ with ``data_gap: True`` and a ``reason``. The quality score then stays an int:
 from _market_calendar import previous_full_session_index
 from _price_bars import find_bar_gaps, read_price
 from ftd_lifecycle import assess_lifecycle, select_ftd_source
+from session_sequence import normalize_sessions
 
 UNAVAILABLE_SIGNAL = "Unavailable: data gap"
 
@@ -520,7 +521,14 @@ def assess_post_ftd_health(
     market_state.pop("post_ftd_distribution", None)
     market_state.pop("ftd_invalidation", None)
     data_gap = bool(market_state.get("data_gap"))
-    index_gap = any((market_state.get(key) or {}).get("data_gap") for key in ("sp500", "nasdaq"))
+    # Count sessions on the same one-bar-per-day history the rally tracker
+    # replayed (issue #921): drop exact duplicates; an unresolvable sequence is a gap.
+    sp500_history, sp500_sequence = normalize_sessions(sp500_history or [])
+    nasdaq_history, nasdaq_sequence = normalize_sessions(nasdaq_history or [])
+    sequence_gap = bool(sp500_sequence["error"] or nasdaq_sequence["error"])
+    index_gap = sequence_gap or any(
+        (market_state.get(key) or {}).get("data_gap") for key in ("sp500", "nasdaq")
+    )
 
     # Find which index has the confirmed FTD. With a gapped index there is no
     # FTD source at all (get_market_state already reports NO_SIGNAL): promoting

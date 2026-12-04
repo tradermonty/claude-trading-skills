@@ -9,9 +9,19 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[1] / "exit_manager.py"
 
 
-def base(sym="AAPL", entry=100.0, current=100.0, highest=None, plpc=0.0, days_held=0, days_since_stop=999):
-    d = {"symbol": sym, "qty": "1", "avg_entry_price": str(entry), "current_price": str(current),
-         "unrealized_pl": "0", "unrealized_plpc": str(plpc), "days_held": days_held, "days_since_stop": days_since_stop}
+def base(
+    sym="AAPL", entry=100.0, current=100.0, highest=None, plpc=0.0, days_held=0, days_since_stop=999
+):
+    d = {
+        "symbol": sym,
+        "qty": "1",
+        "avg_entry_price": str(entry),
+        "current_price": str(current),
+        "unrealized_pl": "0",
+        "unrealized_plpc": str(plpc),
+        "days_held": days_held,
+        "days_since_stop": days_since_stop,
+    }
     if highest is not None:
         d["highest_price"] = str(highest)
     return d
@@ -19,7 +29,8 @@ def base(sym="AAPL", entry=100.0, current=100.0, highest=None, plpc=0.0, days_he
 
 class TestExitManager(unittest.TestCase):
     def run_pos(self, positions, extra=None):
-        fd, tmp = tempfile.mkstemp(suffix=".json"); os.close(fd)
+        fd, tmp = tempfile.mkstemp(suffix=".json")
+        os.close(fd)
         with open(tmp, "w") as fh:
             json.dump(positions, fh)
         try:

@@ -55,6 +55,13 @@ LIP_TOL = 5.0
 PAUSE_MIN, PAUSE_MAX = 3, 30
 HANDLE_MAX, CHEAT_MAX = 15.0, 10.0
 
+# Short base after a power move (VCP19b; fixed before checking Minervini's entries)
+SB_BASE_MIN, SB_BASE_MAX = 8, 21  # bars from the base high to today, inclusive
+SB_RUNUP_BARS, SB_RUNUP_MIN = 40, 20.0  # advance into the base high
+# drawdown from the base high; 20% equals the research rule "high <= 25% above the low"
+SB_DEPTH_MAX = 20.0
+SB_SMA = 50
+
 
 def calculate_setup_candidate(historical_prices: list[dict]) -> dict:
     """Detect a VCP-variant or cup/cheat base and say whether price is at its pivot.
@@ -76,6 +83,7 @@ def calculate_setup_candidate(historical_prices: list[dict]) -> dict:
         "distance_to_pivot_pct": None,
         "vcp_traits": None,
         "cup": None,
+        "short_base": None,
         "error": None,
     }
     bars = list(historical_prices or [])
@@ -98,11 +106,15 @@ def calculate_setup_candidate(historical_prices: list[dict]) -> dict:
 
     vcp = _detect_vcp_variant(bars)
     cup = _detect_cup(bars)
+    short = _detect_short_base(bars)
     result["cup"] = cup
+    result["short_base"] = short
     if vcp:
         result["vcp_traits"] = vcp["traits"]
 
-    for setup, info in (("vcp", vcp), ("cup_with_handle", cup)):
+    # short_base is tried only when neither longer base is at its pivot
+    setups = (("vcp", vcp), ("cup_with_handle", cup), ("short_base", short))
+    for setup, info in setups:
         if not info:
             continue
         dist = (last_close / info["pivot"] - 1) * 100
@@ -110,17 +122,17 @@ def calculate_setup_candidate(historical_prices: list[dict]) -> dict:
             result.update(
                 candidate=True,
                 setup_type=setup,
-                entry_zone="pivot" if setup == "vcp" else info["entry_zone"],
+                entry_zone=info.get("entry_zone", "pivot"),
                 pivot_price=round(info["pivot"], 2),
                 distance_to_pivot_pct=round(dist, 2),
             )
             return result
     # not at a pivot: still report the nearest detected setup for context
-    for setup, info in (("vcp", vcp), ("cup_with_handle", cup)):
+    for setup, info in setups:
         if info:
             result.update(
                 setup_type=setup,
-                entry_zone="pivot" if setup == "vcp" else info["entry_zone"],
+                entry_zone=info.get("entry_zone", "pivot"),
                 pivot_price=round(info["pivot"], 2),
                 distance_to_pivot_pct=round((last_close / info["pivot"] - 1) * 100, 2),
             )
@@ -345,3 +357,60 @@ def _detect_cup(bars) -> Optional[dict]:
                 },
             )
     return best[1] if best else None
+
+
+# ---------------------------------------------------------------- short base
+
+
+def _volume(b: dict) -> Optional[float]:
+    v = b.get("volume") if isinstance(b, dict) else None
+    if isinstance(v, bool):
+        return None
+    try:
+        x = float(v)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return x if math.isfinite(x) and x >= 0 else None
+
+
+def _detect_short_base(bars) -> Optional[dict]:
+    """A 2-4 week base right after a power move (bars newest-first).
+
+    Base high (pivot) = highest high of the newest SB_BASE_MAX bars, set 8-21 bars ago
+    (inclusive of today); the advance into it from the lowest low of the SB_RUNUP_BARS
+    bars before the high bar is at least SB_RUNUP_MIN %; the base drawdown from its high
+    is at most SB_DEPTH_MAX %; mean volume in the
+    newer half of the base is no higher than in the older half; close above the 50-day MA.
+    """
+    if len(bars) < SB_SMA:
+        return None
+    window = bars[:SB_BASE_MAX]
+    h = max(range(len(window)), key=lambda i: float(window[i]["high"]))
+    if h + 1 < SB_BASE_MIN or len(bars) < h + 1 + SB_RUNUP_BARS:
+        return None
+    base = bars[: h + 1]
+    pivot = float(bars[h]["high"])
+    base_low = min(float(b["low"]) for b in base)
+    depth = (1 - base_low / pivot) * 100
+    if depth > SB_DEPTH_MAX:
+        return None
+    start_low = min(float(b["low"]) for b in bars[h + 1 : h + 1 + SB_RUNUP_BARS])
+    runup = (pivot / start_low - 1) * 100
+    if runup < SB_RUNUP_MIN:
+        return None
+    if float(bars[0]["close"]) <= sum(float(b["close"]) for b in bars[:SB_SMA]) / SB_SMA:
+        return None
+    vols = [_volume(b) for b in base]
+    if any(v is None for v in vols):
+        return None
+    half = (h + 1) // 2
+    newer, older = vols[:half], vols[half:]
+    if not newer or not older or sum(newer) / len(newer) > sum(older) / len(older):
+        return None
+    return {
+        "pivot": pivot,
+        "entry_zone": "pivot",
+        "base_bars": h + 1,
+        "depth_pct": round(depth, 1),
+        "runup_pct": round(runup, 1),
+    }

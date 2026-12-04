@@ -30,6 +30,7 @@ from typing import Optional
 sys.path.insert(0, os.path.dirname(__file__))
 
 from _price_bars import find_bar_gaps, read_price
+from calculators.breakout_today_calculator import calculate_breakout_today, calculate_early_entry
 from calculators.execution_state import compute_execution_state
 from calculators.pattern_classifier import classify_pattern
 from calculators.pivot_proximity_calculator import calculate_pivot_proximity
@@ -519,6 +520,11 @@ def analyze_stock(
     # a single-stock analysis has no universe to rank against.
     setup_candidate.update({field: None for field in RANK_FIELDS})
 
+    # 10. Breakouts today (additive): early-entry pause break and setup-pivot breakout,
+    # both judged against levels known the day before.
+    early_entry = calculate_early_entry(historical)
+    breakout_today = calculate_breakout_today(historical)
+
     return {
         "symbol": symbol,
         "company_name": company_name,
@@ -551,6 +557,8 @@ def analyze_stock(
         "pivot_proximity": piv_result,
         "relative_strength": rs_result,
         "setup_candidate": setup_candidate,
+        "early_entry": early_entry,
+        "breakout_today": breakout_today,
     }
 
 
@@ -1232,9 +1240,11 @@ def main():
                 )
 
     finviz = report_finviz_urls(results)
-    if finviz["strict_vcp"] or finviz["setup_candidates"]:
+    if any(finviz.values()):
         print()
         print("Finviz charts:")
+        for url in finviz["breakouts_today"]:
+            print(f"  Breakouts today:   {url}")
         for url in finviz["strict_vcp"]:
             print(f"  Strict VCP:        {url}")
         for url in finviz["setup_candidates"]:
