@@ -79,6 +79,18 @@ def _mapping(value: Any) -> dict[str, Any]:
     return dict(value) if isinstance(value, Mapping) else {}
 
 
+def _deep_dive_budget(container: Mapping[str, Any], label: str) -> int:
+    """Return an explicit non-negative int deep-dive budget or raise."""
+    if "max_deep_dive_candidates" not in container:
+        raise RunStateError(f"{label}.max_deep_dive_candidates is missing")
+    value = container["max_deep_dive_candidates"]
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise RunStateError(
+            f"{label}.max_deep_dive_candidates is malformed: must be an int >= 0, got {value!r}"
+        )
+    return value
+
+
 def _read_json(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -444,14 +456,13 @@ def _validate_selection(normalized: dict[str, Any], audit: Mapping[str, Any]) ->
     for key in ("user_confirmation_required", "user_continue_instruction_allowed"):
         if deep_plan.get(key) is not False:
             raise RunStateError(f"deep_dive_plan.{key} must be false")
-    max_deep_dives = int(deep_plan.get("max_deep_dive_candidates") or -1)
-    if max_deep_dives != int(
-        _mapping(normalized.get("filters")).get("max_deep_dive_candidates") or -2
-    ):
+    plan_budget = _deep_dive_budget(deep_plan, "deep_dive_plan")
+    filters_budget = _deep_dive_budget(_mapping(normalized.get("filters")), "filters")
+    if plan_budget != filters_budget:
         raise RunStateError("deep_dive_plan.max_deep_dive_candidates must match filters")
     expected_payload = {
         "analysis_as_of": _text(normalized.get("analysis_as_of")),
-        "max_deep_dive_candidates": max_deep_dives,
+        "max_deep_dive_candidates": plan_budget,
         "selected_symbols": normalized["selected_symbols"],
     }
     if _mapping(deep_plan.get("commitment_payload")) != expected_payload:
