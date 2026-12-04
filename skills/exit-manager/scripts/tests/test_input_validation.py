@@ -94,3 +94,26 @@ def test_fractional_cent_stop_is_compared_before_rounding(current, decision):
     )
     assert result["decision"] == decision
     assert result["stop_price"] == pytest.approx(1.067)
+
+
+def test_valid_cli_report_is_persisted_with_the_decision_contract(tmp_path):
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT)],
+        input=json.dumps([position(qty=1, current_price=95)]),
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+    )
+    assert proc.returncode == 0, proc.stderr
+    report = json.loads(proc.stdout.splitlines()[-1])
+    assert {"profile", "rules", "total_positions", "sells", "holds", "decisions"} <= report.keys()
+    assert (report["total_positions"], report["sells"], report["holds"]) == (1, 1, 0)
+    decision = report["decisions"][0]
+    assert decision["symbol"] == "TEST"
+    assert (decision["decision"], decision["reason"]) == ("SELL", "stop_loss")
+    assert decision["stop_price"] == pytest.approx(97)
+    assert decision["target_price"] == pytest.approx(106)
+    assert decision["unrealized_plpc"] == pytest.approx(-0.05)
+    files = list((tmp_path / "reports").glob("exit_manager_*.json"))
+    assert len(files) == 1
+    assert json.loads(files[0].read_text()) == report
