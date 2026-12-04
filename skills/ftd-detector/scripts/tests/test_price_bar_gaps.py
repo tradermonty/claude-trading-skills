@@ -1,3 +1,5 @@
+from helpers import assign_session_dates
+
 """Issue #655: a missing or non-finite OHLCV value must never become 0.
 
 Every gap case is run twice: once with the field deleted and once with NaN.
@@ -10,7 +12,6 @@ import math
 
 import pytest
 from helpers import (
-    assign_session_dates,
     make_bar,
     make_correction_history,
     make_long_ftd_history,
@@ -162,7 +163,7 @@ def test_zero_volume_on_nasdaq_cannot_promote_an_older_ftd(breaker):
 
 
 def issue_bars():
-    return [{"close": 100 + 0.2 * i, "volume": 1} for i in range(60)]
+    return assign_session_dates([{"close": 100 + 0.2 * i, "volume": 1} for i in range(60)])
 
 
 def test_issue_repro_clean_baseline():
