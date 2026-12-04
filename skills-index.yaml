@@ -10,6 +10,37 @@ categories:
 - advanced-satellite
 - meta
 skills:
+- id: exit-manager
+  display_name: Exit Manager
+  category: trade-planning
+  status: production
+  verification:
+    instruction_contract: not_verified
+    unit_tests: passed
+    workflow_contract: not_applicable
+    end_to_end_replay: not_applicable
+    data_provenance: not_verified
+    financial_logic_review: not_verified
+    empirical_validation: not_verified
+    security_review: not_verified
+  operational_role:
+    type: standalone
+    rationale: Evaluates user-supplied long positions without broker execution or workflow handoffs.
+  summary: Evaluate exit rules for saved long positions without placing broker orders. Reject invalid snapshots and return decisions with reasons.
+  timeframe: daily
+  difficulty: intermediate
+  inputs:
+  - long_positions_json
+  - exit_rule_profile
+  outputs:
+  - exit_decisions_json
+  - exit_summary
+  integrations:
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Saved long-position data; no broker execution
+  workflows: []
 - id: backtest-expert
   display_name: Backtest Expert
   category: strategy-research

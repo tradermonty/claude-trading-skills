@@ -234,6 +234,17 @@ profiles:
         - path: .github/workflows/ci.yml
           job: security
 skills:
+- id: exit-manager
+  profile: executable_standalone_trading
+  overrides:
+    unit_tests:
+      value: passed
+      rationale: "Single executable script exit_manager.py has happy-path stop/target/trailing/cooldown tests, invalid finite-value/quantity/day-count batch rejection before report publication, fractional-cent and overflow boundaries, and persisted JSON output read-back."
+      evidence:
+      - command: python3 -m pytest skills/exit-manager/scripts/tests -q
+      - tests: skills/exit-manager/scripts/tests/test_exit_manager.py + test_input_validation.py + test_decision_contract.py
+      - assessed_commit: aa3d1a7cc898f274e9292a87e3903fc4bab1c0b9  # pragma: allowlist secret
+      - assessed_date: '2026-12-04'
 - id: backtest-expert
   profile: executable_workflow_trading
   overrides:
