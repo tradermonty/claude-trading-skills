@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 
 
-def make_bar(close, volume=1_000_000, date="2026-01-15", open_=None, high=None, low=None):
+def make_bar(close, volume=1_000_000, date=None, open_=None, high=None, low=None):
     """Create a single OHLCV bar dict."""
     if open_ is None:
         open_ = close

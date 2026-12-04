@@ -53,10 +53,12 @@ import copy
 import os
 import sys
 from enum import Enum
+from typing import Optional
 
 from _market_calendar import previous_full_session_index
 from _price_bars import find_bar_gaps, read_price
 from ftd_lifecycle import assess_lifecycle
+from session_sequence import normalize_sessions
 
 
 class MarketState(Enum):
@@ -858,7 +860,7 @@ class _Replay:
         }
 
 
-def analyze_single_index(history: list[dict], index_name: str) -> dict:
+def analyze_single_index(history: list[dict], index_name: str, as_of: Optional[str] = None) -> dict:
     """
     Run full FTD analysis for a single index by replaying its whole history.
 
@@ -874,6 +876,12 @@ def analyze_single_index(history: list[dict], index_name: str) -> dict:
         fewer than MIN_REPLAY_SESSIONS bars the result is the early-exit shape
         (``NO_SIGNAL``, prices ``None``) with ``data_gap: True`` and an
         ``error`` naming the gap; no rally or FTD logic runs.
+
+        The history must hold one bar per trading day, oldest first (issue #921).
+        Exact duplicate rows are dropped and listed in
+        ``data_quality.duplicate_dates_dropped``. A same-date row with different
+        values, an out-of-order row, or a row after ``as_of`` makes the index
+        unavailable (``data_gap: True``, ``error`` naming the date).
     """
     result = {
         "index": index_name,
@@ -887,11 +895,18 @@ def analyze_single_index(history: list[dict], index_name: str) -> dict:
         "market_status": None,
     }
 
-    history = history or []
+    history, sequence = normalize_sessions(history or [], as_of)
     lookback = min(ANALYSIS_LOOKBACK, len(history))
     analysis_window = history[-lookback:] if lookback else []
     window_gaps = bar_gaps(analysis_window)
     result["data_quality"] = window_quality(window_gaps)
+    if sequence["dropped_duplicates"]:
+        result["data_quality"]["duplicate_dates_dropped"] = sequence["dropped_duplicates"]
+    if sequence["error"]:
+        result["data_quality"]["sequence_error"] = sequence["error"]
+        result["error"] = sequence["error"]
+        result["data_gap"] = True
+        return result
 
     gaps = find_bar_gaps(history, REPLAY_FIELDS, order="chronological")
     if len(history) < 10:
@@ -966,7 +981,10 @@ def _combined_market_status(combined_state, data_gap, *analyses):
 
 
 def get_market_state(
-    sp500_history: list[dict], nasdaq_history: list[dict], nasdaq_label="NASDAQ"
+    sp500_history: list[dict],
+    nasdaq_history: list[dict],
+    nasdaq_label="NASDAQ",
+    as_of: Optional[str] = None,
 ) -> dict:
     """
     Analyze both indices and produce a merged market state assessment.
@@ -980,6 +998,7 @@ def get_market_state(
     Args:
         sp500_history: S&P 500 daily OHLCV, most recent first (API format)
         nasdaq_history: NASDAQ Composite or explicit ETF proxy daily OHLCV, most recent first (API format)
+        as_of: Optional ISO date; a bar dated after it makes that index unavailable
 
     Returns:
         Combined market state with both index analyses
@@ -988,8 +1007,8 @@ def get_market_state(
     sp500_chrono = list(reversed(sp500_history)) if sp500_history else []
     nasdaq_chrono = list(reversed(nasdaq_history)) if nasdaq_history else []
 
-    sp500_analysis = analyze_single_index(sp500_chrono, "S&P 500")
-    nasdaq_analysis = analyze_single_index(nasdaq_chrono, nasdaq_label)
+    sp500_analysis = analyze_single_index(sp500_chrono, "S&P 500", as_of)
+    nasdaq_analysis = analyze_single_index(nasdaq_chrono, nasdaq_label, as_of)
 
     sp500_state = MarketState(sp500_analysis["state"])
     nasdaq_state = MarketState(nasdaq_analysis["state"])

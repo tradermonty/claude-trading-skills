@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import math
 
+from session_sequence import sequence_note
+
 # Headline for a run whose combined state is unavailable (issue #655)
 DATA_GAP_STATE_LABEL = "State unavailable (data gap)"
 
@@ -454,6 +456,9 @@ def _data_quality_line(analysis: dict) -> str:
                 f"{dq['bad_bars']} bad bar(s) in the {dq.get('window_sessions')}-session window "
                 f"(latest bad: {dq.get('latest_bad')})"
             )
+        dropped = sequence_note({"dropped_duplicates": dq.get("duplicate_dates_dropped")})
+        if dropped:
+            notes.append(dropped)
         if dq.get("power_trend_bad_bars"):
             notes.append(
                 f"{dq['power_trend_bad_bars']} bad close(s) in the power-trend input "

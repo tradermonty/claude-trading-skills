@@ -160,6 +160,8 @@ claude plugin install trading-skills-analysis@claude-trading-skills
 
 Replace `trading-skills-analysis` with `trading-skills-screeners`, `trading-skills-backtesting`, or `trading-skills-portfolio` as needed. Portfolio Manager can use a **third-party** Alpaca MCP server; configure it yourself ([setup guide](skills/portfolio-manager/references/alpaca-mcp-setup.md)) — this repo does not ship `.mcp.json` or bundle that server.
 
+The portfolio pack also bundles `edge-candidate-agent`, which its hypothesis exporter needs at runtime. Install each skill's declared Python dependencies separately. Repository tools still need the repository they operate on: set `CLAUDE_TRADING_SKILLS_REPO` to a full checkout for the trader-memory launcher, and pass `--claude-md` and `--skills-dir` to the workflow validator when running it from a plugin cache.
+
 ## Supported platforms
 
 The shared project environment supports Python **3.11 to 3.13** on Linux, Windows, and macOS. Packaged standalone skills retain a Python **3.9** source floor. A root-project combination counts as
@@ -250,7 +252,7 @@ The detailed catalog below is **auto-generated** from `skills-index.yaml` by `sc
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | Screen US stocks for Stockbee-style selling-exhaustion hammer candidates using quality/liquidity gates, prior momentum, pullback depth, undercut/reclaim, hammer geometry, volume confirmation, market gate, and risk-distance filters. | `fmp` **required**, `prices_json` optional, `profiles_json` optional, `local_calculation` — | workflow_step | beta |
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | Screen US stocks for Stockbee-style 3-5 day momentum burst candidates using 4% breakout, dollar breakout, range expansion, volume expansion, setup quality, and risk-distance filters. | `fmp` **required**, `prices_json` optional, `local_calculation` — | workflow_step | beta |
 | **Theme Detector** (`theme-detector`) | Detect and analyze trending market themes across sectors. | `fmp` optional, `finviz` _recommended_ | workflow_step | production |
-| **VCP Screener** (`vcp-screener`) | Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP). | `fmp` **required** | workflow_step | production |
+| **VCP Screener** (`vcp-screener`) | Screen S&P 500 or all US-listed stocks for Mark Minervini's VCP and related bases, with a Focus List and breakouts-today flags. | `fmp` **required** | workflow_step | production |
 
 ### Trade Planning
 

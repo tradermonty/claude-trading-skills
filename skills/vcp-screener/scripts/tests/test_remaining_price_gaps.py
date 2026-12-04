@@ -285,7 +285,21 @@ def test_screen_does_not_validate_old_unconsumed_fields(monkeypatch, tmp_path, v
     report, _ = run_screen(
         monkeypatch, tmp_path / "actual", {"GOOD": data}, {"GOOD": bars, "SPY": history()}
     )
-    assert report["results"] == expected["results"]
+
+    # The strict pipeline does not consume these bars. The additive setup-candidate tier does
+    # (its window reaches 400 bars), so it reports itself unavailable instead of guessing; the
+    # setup-pivot breakout built on it then has no pivot and does not trigger.
+    additive = ("setup_candidate", "breakout_today")
+
+    def strict(results):
+        return [{k: v for k, v in r.items() if k not in additive} for r in results]
+
+    assert strict(report["results"]) == strict(expected["results"])
+    for r in report["results"]:
+        assert r["setup_candidate"]["data_available"] is False
+        assert r["setup_candidate"]["candidate"] is False
+        assert r["breakout_today"]["pivot_price"] is None
+        assert r["breakout_today"]["triggered_today"] is False
     assert report["evaluation_coverage"] == expected["evaluation_coverage"]
     assert "price_bar_gap_exclusions" not in report["metadata"]
 
@@ -308,7 +322,18 @@ def test_screen_does_not_validate_old_unconsumed_fields(monkeypatch, tmp_path, v
     report, _ = run_screen(
         monkeypatch, tmp_path / "short-actual", {"GOOD": data}, {"GOOD": bars, "SPY": history()}
     )
-    assert report["results"] == expected["results"]
+    # Breakouts today read the 50-day volume average, which includes bar 30: they report
+    # themselves unavailable / not triggered rather than guessing. Everything else is unchanged.
+    breakout_keys = ("early_entry", "breakout_today")
+
+    def without_breakouts(results):
+        return [{k: v for k, v in r.items() if k not in breakout_keys} for r in results]
+
+    assert without_breakouts(report["results"]) == without_breakouts(expected["results"])
+    for r in report["results"]:
+        assert r["early_entry"]["data_available"] is False
+        assert r["early_entry"]["triggered_today"] is False
+        assert r["breakout_today"]["triggered_today"] is False
     assert report["evaluation_coverage"] == expected["evaluation_coverage"]
     assert "price_bar_gap_exclusions" not in report["metadata"]
 

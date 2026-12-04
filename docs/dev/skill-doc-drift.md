@@ -1,6 +1,8 @@
 # Hand-maintained skill guide drift report
 
-Run the offline report from the repository root with Python 3.12:
+Run the offline report from the repository root. It needs only the standard
+library; CI runs it in the locked Python 3.11 environment like the other project
+jobs:
 
 ```bash
 python3 scripts/report_skill_doc_drift.py \

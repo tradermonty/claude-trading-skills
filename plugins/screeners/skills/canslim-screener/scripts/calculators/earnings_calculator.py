@@ -15,6 +15,18 @@ Scoring:
 - 0 points: EPS <10% or negative
 """
 
+import math
+from typing import Optional
+
+
+def _extract_eps(statement: dict) -> Optional[float]:
+    """Extract quarterly EPS as a finite number without dropping valid 0.0 values."""
+    for field in ("eps", "epsdiluted", "netIncomePerShare"):
+        value = statement.get(field)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+            return value
+    return None
+
 
 def calculate_quarterly_growth(income_statements: list[dict]) -> dict:
     """
@@ -59,11 +71,9 @@ def calculate_quarterly_growth(income_statements: list[dict]) -> dict:
     latest = income_statements[0]
     year_ago = income_statements[4]
 
-    # Extract EPS (try multiple field names for compatibility)
-    latest_eps = latest.get("eps") or latest.get("epsdiluted") or latest.get("netIncomePerShare")
-    year_ago_eps = (
-        year_ago.get("eps") or year_ago.get("epsdiluted") or year_ago.get("netIncomePerShare")
-    )
+    # Extract EPS (try multiple field names for compatibility, preserving 0.0)
+    latest_eps = _extract_eps(latest)
+    year_ago_eps = _extract_eps(year_ago)
 
     # Extract revenue
     latest_revenue = latest.get("revenue")
@@ -96,37 +106,54 @@ def calculate_quarterly_growth(income_statements: list[dict]) -> dict:
             "interpretation": "Revenue data unavailable",
         }
 
-    # Calculate year-over-year growth
-    # Use abs() for denominator to handle negative EPS (turnaround situations)
+    revenue_growth = ((latest_revenue - year_ago_revenue) / year_ago_revenue) * 100
+
+    # Calculate year-over-year growth.
+    # Use abs() denominator only for genuine turnarounds (non-positive -> positive).
+    # Narrowing a loss while still unprofitable (year_ago_eps < 0 and latest_eps <= 0)
+    # or dropping from breakeven into a loss must not score as positive EPS growth.
+    eps_growth: Optional[float]
     if year_ago_eps == 0:
-        # Handle zero/negative EPS edge case
-        if latest_eps > 0 and year_ago_eps <= 0:
-            # Turnaround situation (negative to positive)
+        if latest_eps > 0:
+            # Turnaround situation (breakeven to positive)
             eps_growth = 999.9  # Cap at very high growth
+        elif latest_eps == 0:
+            eps_growth = 0.0
         else:
-            eps_growth = 0
+            eps_growth = None
+    elif year_ago_eps < 0 and latest_eps <= 0:
+        eps_growth = None
     else:
         eps_growth = ((latest_eps - year_ago_eps) / abs(year_ago_eps)) * 100
 
-    revenue_growth = ((latest_revenue - year_ago_revenue) / year_ago_revenue) * 100
-
-    # Calculate score
-    score = score_current_earnings(eps_growth, revenue_growth)
-
-    # Generate interpretation
-    interpretation = interpret_earnings_score(score, eps_growth, revenue_growth)
-
-    # Quality check: flag if revenue growth significantly lags EPS growth
-    quality_warning = None
-    if revenue_growth < (eps_growth * 0.5) and eps_growth > 20:
-        quality_warning = (
-            "Revenue growth significantly lags EPS growth - "
-            "investigate earnings quality (potential buyback-driven)"
+    if eps_growth is None:
+        score = 0
+        interpretation = (
+            f"Weak - Non-positive quarterly EPS "
+            f"(EPS {latest_eps:+.2f} vs {year_ago_eps:+.2f} year-ago, "
+            f"Revenue {revenue_growth:+.1f}%)"
         )
+        quality_warning = None
+    else:
+        # Calculate score
+        score = score_current_earnings(eps_growth, revenue_growth)
+
+        # Generate interpretation
+        interpretation = interpret_earnings_score(score, eps_growth, revenue_growth)
+
+        # Quality check: flag if revenue growth significantly lags EPS growth.
+        # Skip when year_ago_eps == 0 because eps_growth is a sentinel cap (999.9),
+        # not a measured percentage growth rate.
+        quality_warning = None
+        if year_ago_eps != 0 and revenue_growth < (eps_growth * 0.5) and eps_growth > 20:
+            quality_warning = (
+                "Revenue growth significantly lags EPS growth - "
+                "investigate earnings quality (potential buyback-driven)"
+            )
 
     return {
         "score": score,
-        "latest_qtr_eps_growth": round(eps_growth, 1),
+        "latest_qtr_eps_growth": round(eps_growth, 1) if eps_growth is not None else None,
         "latest_qtr_revenue_growth": round(revenue_growth, 1),
         "latest_eps": latest_eps,
         "year_ago_eps": year_ago_eps,

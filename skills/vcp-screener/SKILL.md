@@ -1,6 +1,6 @@
 ---
 name: vcp-screener
-description: Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP) and detect historical VCPs in a single ticker's price path. Identifies Stage 2 uptrend stocks forming tight bases with contracting volatility near breakout pivot points; in historical single-ticker mode walks a multi-year history and emits every VCP that formed with forward-outcome stats (breakout / stop-hit / timeout). Use when user requests VCP screening, Minervini-style setups, tight base patterns, volatility contraction breakout candidates, Stage 2 momentum stock scanning, or historical VCP pattern study on a specific ticker (e.g. FIX, TSLA).
+description: Screen S&P 500 or all US-listed stocks for Mark Minervini's Volatility Contraction Pattern (VCP), with a broader setup-candidate tier (relaxed VCP, cup with handle, short base), a Focus List and breakouts-today flags, and detect historical VCPs in a single ticker's price path. Identifies Stage 2 uptrend stocks forming tight bases with contracting volatility near breakout pivot points; in historical single-ticker mode walks a multi-year history and emits every VCP that formed with forward-outcome stats (breakout / stop-hit / timeout). Use when user requests VCP screening, Minervini-style setups, tight base patterns, volatility contraction breakout candidates, Stage 2 momentum stock scanning, or historical VCP pattern study on a specific ticker (e.g. FIX, TSLA).
 ---
 
 # VCP Screener - Minervini Volatility Contraction Pattern
@@ -21,6 +21,11 @@ Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP),
 - FMP API key (set `FMP_API_KEY` environment variable or pass `--api-key`)
 - The 250 calls/day free-plan budget covers default screening (top 100 candidates), but the free plan can refuse quote requests (HTTP 402/403); the run then reports a plan restriction instead of VCP candidates, and a paid plan may be needed (see `docs/en/getting-started.md#fmp-plans`)
 - Paid tier recommended for full S&P 500 screening (`--full-sp500`)
+- `--universe-us` screens US-listed common stocks and ADRs (NYSE, NASDAQ, AMEX; price > $10,
+  daily volume > 200,000) from the FMP `stable/company-screener` endpoint, about 2,300 names.
+  It analyzes every pre-filter pass: about 2,300 API calls and 10-15 minutes per run. Use it
+  when mid and small caps (outside the S&P 500) should be included. If the plan does not
+  serve the endpoint, the run exits with an error that suggests `--full-sp500` or `--universe`.
 
 ## Workflow
 
@@ -37,6 +42,9 @@ python3 skills/vcp-screener/scripts/screen_vcp.py --universe AAPL NVDA MSFT AMZN
 
 # Full S&P 500 (paid API tier)
 python3 skills/vcp-screener/scripts/screen_vcp.py --full-sp500 --output-dir skills/vcp-screener/scripts
+
+# US-listed common stocks and ADRs (about 2,300 API calls)
+python3 skills/vcp-screener/scripts/screen_vcp.py --universe-us --output-dir reports/
 ```
 
 ### Strict Mode (Minervini pure setup)
@@ -139,6 +147,56 @@ For each top candidate, present:
 - Volume dry-up ratio and breakout_volume_score
 - Relative strength rank
 
+**Setup candidates (broader tier).** Each analysis also carries `setup_candidate`:
+`candidate`, `setup_type` (`vcp`, `cup_with_handle` or `short_base`), `entry_zone` (`pivot`, `handle`,
+`cheat`, `low_cheat`), `pivot_price`, `distance_to_pivot_pct`, `vcp_traits` (contraction
+count, depths, footprint such as `8W 21/4 3T`), `cup`, `short_base` and `young_stock`. The
+tier is wider than `valid_vcp`: a relaxed VCP, a cup with handle / cheat pause, or a short
+base after a power move (8-21 bars from the base high, >= 20% advance into it from the low of
+the 40 bars before it, drawdown <= 20%, volume drying up in the newer half, close above the
+50-day MA) whose
+close is within -8% to +3% of its pivot. The short base is tried only when neither longer
+base is at its pivot. Present it as a watchlist ("bases at their pivot"), separately
+from strict VCPs, and never as a buy signal on its own. Load
+`references/minervini_setup_taxonomy.md` to explain the setup names. The tier does not
+change `valid_vcp`, the composite score or the execution state.
+
+**Setup-candidate order and focus.** In a screening run the tier is ordered by the mean of
+three percentile ranks among the day's candidates: the 12-month (252-session) return minus
+SPY's, 50-day average dollar volume, and volume dry-up (10-day / 50-day mean volume, smaller
+first); a value that cannot be computed takes the middle rank. A candidate is marked `focus`
+when its 12-month RS is in the top half of the day's candidates (a missing value never is),
+its close is within -5% to +3% of the pivot, and its base is at most 8% deep (cup pause,
+final VCP contraction, or short-base drawdown), so the stop can sit close. `setup_candidate`
+carries `rank`, `rank_score`, `dollar_volume_50d`, `rs_126_vs_spy`, `rs_252_vs_spy`,
+`volume_dryup`, `base_depth_pct` and `focus`; non-candidates and single-stock analyses carry
+them as null. The report shows a "Focus List" before the full setup table. Validation
+(research, 2014-2021 candidate universes): on periods not used to choose the rule, the focus
+condition kept about a third of the candidates and 13 of 17 Minervini entries (about 6.4
+expected by chance); on the period used to choose the ordering it kept 21 of 37. Present the
+focus list as the names to read first, never as a buy signal.
+
+**Breakouts today.** Each analysis also carries `early_entry` and `breakout_today`, both
+judged on the newest bar against levels known the day before:
+- `early_entry`: the close clears the high of the shortest tight pause in the prior 3-10
+  sessions (range <= 8%, pause volume <= the 50-day average) on volume >= 1.4x the 50-day
+  average, close above the 50-day MA. Fields: `triggered_today`, `pause_high`, `pause_days`,
+  `pause_volume_ratio`, `trigger_volume_ratio`, `data_available`.
+- `breakout_today`: the close clears yesterday's setup-candidate pivot on volume >= 1.4x.
+  Fields: `triggered_today`, `pivot_price`, `setup_type`, `volume_ratio`.
+The Markdown report lists these names under "Breakouts Today" (with a Finviz link, also
+`finviz_urls.breakouts_today` in JSON). They often drop out of the setup table on the
+breakout day because they close above its band. Validation: across 132 judgeable Minervini
+entries (2010-2026) the early trigger fired within one session of 52 entries versus about
+9.6 expected by chance on the same stocks' uptrend days. That shows his buys cluster on such
+days; post-breakout performance was not measured. Malformed bars in the window make the
+trigger unavailable (not triggered) instead of guessing.
+
+**Finviz links.** The JSON report has `finviz_urls` with `strict_vcp` (score order) and
+`setup_candidates` (rank order) lists of chart-view screener URLs, split into 50 symbols
+per URL. The Markdown report lists them under "Finviz Charts" and the console prints
+them. Offer these links so the user can check the charts.
+
 ### Step 4: Provide Actionable Guidance
 
 **By Execution State (primary filter):**
@@ -209,7 +267,7 @@ Reports show evaluated / total and `complete`, `partial` or `not_evaluable`.
 Incomplete coverage means a zero-candidate result is **undetermined**, not an
 absence of opportunities. Valid filter rejections count as evaluated; missing
 quotes, insufficient history, provider failures and candidate-cap exclusions do
-not. Candidate analysis requires 253 usable stock and benchmark sessions: each row needs a valid ISO date and finite positive prices, dates must be distinct and newest-first (duplicate, undated or out-of-order history is not evaluated).
+not. Candidate analysis requires 253 usable benchmark sessions and 30 usable stock sessions: each row needs a valid ISO date and finite positive prices, dates must be distinct and newest-first (duplicate, undated or out-of-order history is not evaluated). Stocks with 30-199 sessions (recent listings) cannot pass the 200-day Trend Template; they enter VCP analysis only when the latest close is within 25% of the high since listing, and are marked `setup_candidate.young_stock: true`. Stocks with fewer than 253 sessions are left out of the cross-sectional RS percentile ranking (they keep their own RS estimate), so admitting them never changes the RS or composite score of an established stock.
 Do not treat successful report generation as complete evaluation.
 
 - `vcp_screener_YYYY-MM-DD_HHMMSS.json` - Structured results
@@ -220,3 +278,5 @@ Do not treat successful report generation as complete evaluation.
 - `references/vcp_methodology.md` - VCP theory and Trend Template explanation
 - `references/scoring_system.md` - Scoring thresholds and component weights
 - `references/fmp_api_endpoints.md` - API endpoints and rate limits
+- `references/minervini_setup_taxonomy.md` - Minervini's setup names (VCP as a trait, cup with handle, cheat, double bottom, IPO base) and the thresholds used by the setup-candidate tier
+- `references/minervini_2021_usic_entries.csv` - Minervini's published 2021 entries, used by `scripts/eval_minervini_recall.py` (reports strict-VCP and setup-tier recall)

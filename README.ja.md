@@ -157,6 +157,8 @@ claude plugin install trading-skills-analysis@claude-trading-skills
 
 必要に応じて `trading-skills-screeners` / `trading-skills-backtesting` / `trading-skills-portfolio` に置き換えます。Portfolio Manager 向けの Alpaca MCP はサードパーティです（[セットアップ](skills/portfolio-manager/references/alpaca-mcp-setup.md)）。本リポジトリは `.mcp.json` を同梱しません。
 
+portfolio パックには、仮説エクスポート時に必要な `edge-candidate-agent` も同梱します。各スキルが宣言する Python 依存は別途インストールしてください。リポジトリ向けのツールには操作対象のリポジトリが必要です。プラグインキャッシュから使う場合、trader-memory ランチャーでは `CLAUDE_TRADING_SKILLS_REPO` に完全なチェックアウトを指定し、ワークフロー検証では `--claude-md` と `--skills-dir` を指定してください。
+
 ## サポート対象プラットフォーム
 
 共有プロジェクト環境は Linux / Windows / macOS 上の **Python 3.11〜3.13** をサポートします。パッケージ化された単体スキルは **Python 3.9** のソース互換性を維持します。
@@ -250,7 +252,7 @@ claude plugin install trading-skills-analysis@claude-trading-skills
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | Screen US stocks for Stockbee-style selling-exhaustion hammer candidates using quality/liquidity gates, prior momentum, pullback depth, undercut/reclaim, hammer geometry, volume confirmation, market gate, and risk-distance filters. | `fmp` **required**, `prices_json` optional, `profiles_json` optional, `local_calculation` — | workflow_step | beta |
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | Screen US stocks for Stockbee-style 3-5 day momentum burst candidates using 4% breakout, dollar breakout, range expansion, volume expansion, setup quality, and risk-distance filters. | `fmp` **required**, `prices_json` optional, `local_calculation` — | workflow_step | beta |
 | **Theme Detector** (`theme-detector`) | Detect and analyze trending market themes across sectors. | `fmp` optional, `finviz` _recommended_ | workflow_step | production |
-| **VCP Screener** (`vcp-screener`) | Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP). | `fmp` **required** | workflow_step | production |
+| **VCP Screener** (`vcp-screener`) | Screen S&P 500 or all US-listed stocks for Mark Minervini's VCP and related bases, with a Focus List and breakouts-today flags. | `fmp` **required** | workflow_step | production |
 
 ### トレード計画（Trade Planning）
 
