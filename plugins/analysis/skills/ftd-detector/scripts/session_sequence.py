@@ -10,14 +10,15 @@ than the calendar allows. ``normalize_sessions`` runs before any replay:
 - A row dated before the previous row (out of order) sets ``error``.
 - When ``as_of`` (ISO ``YYYY-MM-DD``) is given, an ISO-dated row after it sets ``error``.
 
-Rows without a ``date`` are kept and not compared; the bar-gap checks handle
-malformed rows. Dates are compared as strings, which orders ISO dates correctly.
+Every row must have a real, canonical YYYY-MM-DD date. Missing or invalid dates
+are rejected. When as_of is omitted, the New York calendar date is the cutoff.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 
 def _date_of(bar: object):
@@ -29,8 +30,9 @@ def _date_of(bar: object):
 
 def _iso_day(label: str):
     try:
-        return date.fromisoformat(label[:10])
-    except ValueError:
+        day = date.fromisoformat(label)
+        return day if day.isoformat() == label else None
+    except (TypeError, ValueError):
         return None
 
 
@@ -41,13 +43,20 @@ def normalize_sessions(history: list, as_of: str | None = None) -> tuple[list, d
     ``error`` is set the history is unusable and the caller must report the index
     as unavailable instead of replaying it.
     """
-    as_of_day = _iso_day(as_of) if as_of else None
+    as_of_day = (
+        datetime.now(ZoneInfo("America/New_York")).date() if as_of is None else _iso_day(as_of)
+    )
+    if as_of_day is None:
+        return [], _report([], f"Data error: invalid as-of date {as_of!r}")
     sessions: list = []
     dropped: list[str] = []
     previous = None
     previous_date = None
     for bar in history or []:
         label = _date_of(bar)
+        day = _iso_day(label)
+        if day is None:
+            return sessions, _report(dropped, f"Data error: invalid session date {label!r}")
         if label is not None:
             if as_of_day is not None:
                 day = _iso_day(label)
