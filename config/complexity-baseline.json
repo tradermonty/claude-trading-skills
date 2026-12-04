@@ -68,16 +68,6 @@
       "complexity": 109
     },
     {
-      "path": "scripts/tests/test_skill_generation_pipeline.py",
-      "function": "fake_run",
-      "complexity": 21
-    },
-    {
-      "path": "scripts/tests/test_skill_generation_pipeline.py",
-      "function": "test_daily_flow_success",
-      "complexity": 22
-    },
-    {
       "path": "scripts/validate_skills_index.py",
       "function": "_validate_index_structure",
       "complexity": 43

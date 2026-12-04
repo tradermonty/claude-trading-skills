@@ -94,7 +94,13 @@ def scan_complexity(
         detail = (proc.stderr or proc.stdout).strip()
         raise RuntimeError(f"ruff check failed with exit code {proc.returncode}: {detail}")
     raw_items = json.loads(proc.stdout or "[]")
-    findings = [_parse_finding(item, resolved_root) for item in raw_items]
+    # Also filter out tests/ in Python because Ruff's --exclude glob can behave
+    # inconsistently with explicit directory targets on Windows vs POSIX.
+    findings = [
+        finding
+        for finding in (_parse_finding(item, resolved_root) for item in raw_items)
+        if "tests" not in Path(finding.path).parts
+    ]
     return sorted(findings, key=lambda f: (f.path, f.function, f.line))
 
 
