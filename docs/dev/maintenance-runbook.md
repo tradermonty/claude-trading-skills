@@ -202,7 +202,7 @@ python3 scripts/install_launchd.py --load
 
 `--load` bootstraps into the current user's GUI domain on macOS; it does not
 stop/restart existing services or run scoring immediately. It requires a logged-in
-GUI session. Already loaded services are skipped, so rerunning `--load` adds
+GUI session. Already loaded services are listed as skipped, so rerunning `--load` adds
 missing services without interrupting existing jobs. Some earlier services may
 have loaded before a later bootstrap failure; inspect `launchctl print` for each
 exact label.
