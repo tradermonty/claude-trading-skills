@@ -26,6 +26,12 @@ The primary algorithm uses a rolling window approach to identify local peaks and
 |-----------|---------|-------------|
 | `peak_window` | 20 | Trading days on each side for peak detection |
 | `trough_window` | 20 | Trading days on each side for trough detection |
+
+Both windows must be positive integers and are applied independently. A symbol
+requires at least `2 * max(peak_window, trough_window) + 1` bars for evaluation.
+For analyses made before the fix for #956 with different windows, rerun the
+analysis: those results used the peak window for troughs despite recording the
+requested trough window. Regenerating HTML alone does not correct the data.
 | `min_depth_pct` | 5.0 | Minimum decline percentage to qualify as a downtrend |
 
 ### Noise Filtering
