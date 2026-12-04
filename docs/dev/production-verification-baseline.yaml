@@ -239,7 +239,7 @@ skills:
   overrides:
     unit_tests:
       value: passed
-      rationale: "The single executable CLI has happy-path stop/target/trailing/cooldown tests, invalid finite-value/quantity/day-count batch rejection before report publication, fractional-cent and overflow boundaries, and persisted JSON output read-back."
+      rationale: "Single executable script exit_manager.py has happy-path stop/target/trailing/cooldown tests, invalid finite-value/quantity/day-count batch rejection before report publication, fractional-cent and overflow boundaries, and persisted JSON output read-back."
       evidence:
       - command: python3 -m pytest skills/exit-manager/scripts/tests -q
       - tests: skills/exit-manager/scripts/tests/test_exit_manager.py + test_input_validation.py
