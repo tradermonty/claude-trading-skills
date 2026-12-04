@@ -17,8 +17,8 @@ skills:
   verification:
     instruction_contract: not_verified
     unit_tests: passed
-    workflow_contract: not_verified
-    end_to_end_replay: not_verified
+    workflow_contract: not_applicable
+    end_to_end_replay: not_applicable
     data_provenance: not_verified
     financial_logic_review: not_verified
     empirical_validation: not_verified
