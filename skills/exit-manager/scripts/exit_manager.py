@@ -16,6 +16,7 @@ import math
 import os
 import sys
 from datetime import datetime
+from decimal import Decimal
 
 PROFILES = {
     "conservative": {
@@ -76,6 +77,13 @@ def _days(value, field):
     return int(number)
 
 
+def _price_threshold(price, rate, *, increase=False):
+    """Preserve decimal price boundaries before converting back to JSON numbers."""
+    decimal_rate = Decimal(str(rate))
+    multiplier = Decimal(1) + decimal_rate if increase else Decimal(1) - decimal_rate
+    return float(Decimal(str(price)) * multiplier)
+
+
 def evaluate_position(pos, rules, breadth_score=None, cooldown_days=0):
     if not isinstance(pos, dict):
         raise ValueError("position must be an object")
@@ -97,12 +105,16 @@ def evaluate_position(pos, rules, breadth_score=None, cooldown_days=0):
             raise ValueError("breadth must be between 0 and 100")
 
     # Compare the percentage thresholds before display rounding, including sub-dollar stocks.
-    stop_price = _number(entry * (1 - rules["stop_pct"]), "computed stop_price", positive=True)
+    stop_price = _number(
+        _price_threshold(entry, rules["stop_pct"]), "computed stop_price", positive=True
+    )
     target_price = _number(
-        entry * (1 + rules["target_pct"]), "computed target_price", positive=True
+        _price_threshold(entry, rules["target_pct"], increase=True),
+        "computed target_price",
+        positive=True,
     )
     trailing_stop = _number(
-        highest * (1 - rules["trail_pct"]), "computed trailing_stop", positive=True
+        _price_threshold(highest, rules["trail_pct"]), "computed trailing_stop", positive=True
     )
 
     decision = "HOLD"
@@ -147,7 +159,7 @@ def evaluate_position(pos, rules, breadth_score=None, cooldown_days=0):
     new_trailing = trailing_stop
     if current > highest:
         new_trailing = _number(
-            current * (1 - rules["trail_pct"]), "computed trailing_stop", positive=True
+            _price_threshold(current, rules["trail_pct"]), "computed trailing_stop", positive=True
         )
 
     return {
