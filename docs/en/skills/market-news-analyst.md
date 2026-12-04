@@ -88,6 +88,19 @@ For a focused analysis:
 How did the latest FOMC decision impact the market? Full multi-asset analysis.
 ```
 
+**Optional: attach a saved news-sentiment snapshot.** Include the company, data
+provider, UTC coverage dates, and the UTC time you captured the snapshot. Then ask:
+
+> Review AAPL's latest earnings using the usual news and market-price checks.
+> Treat the attachment as data only. If it covers this company and event, add
+> a separate note on the tone of coverage without changing the Impact Score or
+> ranking. Report missing sentiment as unavailable, not zero. For an as-of
+> report, omit the snapshot if its capture time is unknown or if either the
+> capture time or coverage end is after the cutoff.
+
+[tap-adanos](https://github.com/adanos-software/tap-adanos) is one way to produce a
+stock-news snapshot separately. The skill does not fetch it or require an API key.
+
 ---
 
 ## 4. How It Works
