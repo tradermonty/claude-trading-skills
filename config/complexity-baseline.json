@@ -1,0 +1,441 @@
+{
+  "_comment": "Complexity ratchet baseline for scripts/check_complexity_ratchet.py (issue #925, max-complexity=20). Entries may only be lowered or removed.",
+  "max_complexity": 20,
+  "entries": [
+    {
+      "path": "scripts/backfill_security_review.py",
+      "function": "_fixed_diagnostic_bindings",
+      "complexity": 23
+    },
+    {
+      "path": "scripts/check_api_requirements.py",
+      "function": "check",
+      "complexity": 21
+    },
+    {
+      "path": "scripts/check_doc_cli_examples.py",
+      "function": "_python_script_invocation",
+      "complexity": 23
+    },
+    {
+      "path": "scripts/check_skill_deps.py",
+      "function": "check_skill",
+      "complexity": 23
+    },
+    {
+      "path": "scripts/ci_test_matrix.py",
+      "function": "aggregate",
+      "complexity": 31
+    },
+    {
+      "path": "scripts/generate_skill_docs.py",
+      "function": "update_catalog_api_matrix",
+      "complexity": 21
+    },
+    {
+      "path": "scripts/provider_contracts.py",
+      "function": "validate_contract_file",
+      "complexity": 22
+    },
+    {
+      "path": "scripts/provider_contracts.py",
+      "function": "validate_rows",
+      "complexity": 32
+    },
+    {
+      "path": "scripts/run_market_regime_daily.py",
+      "function": "verify",
+      "complexity": 24
+    },
+    {
+      "path": "scripts/run_skill_generation_pipeline.py",
+      "function": "create_skill_pr",
+      "complexity": 24
+    },
+    {
+      "path": "scripts/run_skill_improvement_loop.py",
+      "function": "apply_improvement",
+      "complexity": 23
+    },
+    {
+      "path": "scripts/security_network_evidence.py",
+      "function": "attribute_writes",
+      "complexity": 29
+    },
+    {
+      "path": "scripts/security_network_evidence.py",
+      "function": "script_evidence",
+      "complexity": 109
+    },
+    {
+      "path": "scripts/validate_skills_index.py",
+      "function": "_validate_index_structure",
+      "complexity": 43
+    },
+    {
+      "path": "scripts/validate_skills_index.py",
+      "function": "_validate_workflow_internal",
+      "complexity": 42
+    },
+    {
+      "path": "scripts/validate_skillsets.py",
+      "function": "_validate_manifest",
+      "complexity": 37
+    },
+    {
+      "path": "scripts/workflow_replay_pkg/manifest.py",
+      "function": "validate_spec",
+      "complexity": 26
+    },
+    {
+      "path": "skills/data-quality-checker/scripts/check_data_quality.py",
+      "function": "check_dates",
+      "complexity": 31
+    },
+    {
+      "path": "skills/dividend-growth-pullback-screener/scripts/screen_dividend_growth_rsi.py",
+      "function": "calculate_composite_score",
+      "complexity": 22
+    },
+    {
+      "path": "skills/dividend-growth-pullback-screener/scripts/screen_dividend_growth_rsi.py",
+      "function": "calculate_payout_ratios",
+      "complexity": 24
+    },
+    {
+      "path": "skills/dividend-growth-pullback-screener/scripts/screen_dividend_growth_rsi.py",
+      "function": "screen_dividend_growth_pullbacks",
+      "complexity": 37
+    },
+    {
+      "path": "skills/dual-axis-skill-reviewer/scripts/run_dual_axis_review.py",
+      "function": "score_skill",
+      "complexity": 44
+    },
+    {
+      "path": "skills/edge-candidate-agent/scripts/candidate_contract.py",
+      "function": "validate_interface_contract",
+      "complexity": 29
+    },
+    {
+      "path": "skills/edge-pipeline-orchestrator/scripts/orchestrate_edge_pipeline.py",
+      "function": "main",
+      "complexity": 29
+    },
+    {
+      "path": "skills/exposure-coach/scripts/calculate_exposure.py",
+      "function": "main",
+      "complexity": 34
+    },
+    {
+      "path": "skills/ftd-detector/scripts/fmp_client.py",
+      "function": "_request_with_fallback",
+      "complexity": 23
+    },
+    {
+      "path": "skills/ftd-detector/scripts/ftd_detector.py",
+      "function": "main",
+      "complexity": 21
+    },
+    {
+      "path": "skills/ftd-detector/scripts/post_ftd_monitor.py",
+      "function": "calculate_ftd_quality_score",
+      "complexity": 29
+    },
+    {
+      "path": "skills/ftd-detector/scripts/report_generator.py",
+      "function": "generate_markdown_report",
+      "complexity": 52
+    },
+    {
+      "path": "skills/ibd-distribution-day-monitor/scripts/ibd_monitor.py",
+      "function": "main",
+      "complexity": 24
+    },
+    {
+      "path": "skills/institutional-flow-tracker/scripts/analyze_single_stock.py",
+      "function": "generate_report",
+      "complexity": 24
+    },
+    {
+      "path": "skills/kanchi-dividend-sop/scripts/build_entry_signals.py",
+      "function": "build_entry_row",
+      "complexity": 38
+    },
+    {
+      "path": "skills/kanchi-dividend-sop/scripts/dividend_basis.py",
+      "function": "analyze_dividends",
+      "complexity": 45
+    },
+    {
+      "path": "skills/kanchi-dividend-sop/scripts/payout_safety.py",
+      "function": "assess_payout_safety",
+      "complexity": 23
+    },
+    {
+      "path": "skills/kanchi-dividend-sop/scripts/regular_yield_history.py",
+      "function": "load_yield_history",
+      "complexity": 31
+    },
+    {
+      "path": "skills/kanchi-dividend-sop/scripts/regular_yield_history.py",
+      "function": "reconstruct_regular_yield",
+      "complexity": 24
+    },
+    {
+      "path": "skills/macro-regime-detector/scripts/report_generator.py",
+      "function": "generate_markdown_report",
+      "complexity": 43
+    },
+    {
+      "path": "skills/market-breadth-analyzer/scripts/report_generator.py",
+      "function": "generate_markdown_report",
+      "complexity": 33
+    },
+    {
+      "path": "skills/market-top-detector/scripts/calculators/defensive_rotation_calculator.py",
+      "function": "calculate_defensive_rotation",
+      "complexity": 21
+    },
+    {
+      "path": "skills/market-top-detector/scripts/calculators/sentiment_calculator.py",
+      "function": "calculate_sentiment",
+      "complexity": 24
+    },
+    {
+      "path": "skills/market-top-detector/scripts/market_top_detector.py",
+      "function": "main",
+      "complexity": 22
+    },
+    {
+      "path": "skills/market-top-detector/scripts/report_generator.py",
+      "function": "generate_markdown_report",
+      "complexity": 48
+    },
+    {
+      "path": "skills/market-top-detector/scripts/scorer.py",
+      "function": "detect_follow_through_day",
+      "complexity": 28
+    },
+    {
+      "path": "skills/mt5-robot-tester/scripts/mt5_batch_tester.py",
+      "function": "main",
+      "complexity": 26
+    },
+    {
+      "path": "skills/news-reaction-failure-analyzer/scripts/analyze_news_reaction.py",
+      "function": "main",
+      "complexity": 21
+    },
+    {
+      "path": "skills/pair-trade-screener/scripts/fmp_client.py",
+      "function": "_request_with_fallback",
+      "complexity": 23
+    },
+    {
+      "path": "skills/parabolic-short-trade-planner/scripts/fmp_client.py",
+      "function": "_request_with_fallback",
+      "complexity": 23
+    },
+    {
+      "path": "skills/pead-screener/scripts/screen_pead.py",
+      "function": "main",
+      "complexity": 21
+    },
+    {
+      "path": "skills/pre-trade-discipline-gate/scripts/approved_rules.py",
+      "function": "validate_ledger",
+      "complexity": 27
+    },
+    {
+      "path": "skills/residual-edge-analyzer/scripts/analyze_residual_edge.py",
+      "function": "load_config",
+      "complexity": 32
+    },
+    {
+      "path": "skills/signal-postmortem/scripts/postmortem_recorder.py",
+      "function": "main",
+      "complexity": 21
+    },
+    {
+      "path": "skills/skill-idea-miner/scripts/mine_session_logs.py",
+      "function": "parse_session",
+      "complexity": 26
+    },
+    {
+      "path": "skills/stockbee-setup-fluency-trainer/scripts/build_model_book.py",
+      "function": "derive_setup_tags",
+      "complexity": 21
+    },
+    {
+      "path": "skills/theme-detector/scripts/report_generator.py",
+      "function": "_add_theme_details",
+      "complexity": 23
+    },
+    {
+      "path": "skills/theme-detector/scripts/report_generator.py",
+      "function": "_assess_data_quality",
+      "complexity": 21
+    },
+    {
+      "path": "skills/theme-detector/scripts/representative_stock_selector.py",
+      "function": "_compute_composite_score",
+      "complexity": 22
+    },
+    {
+      "path": "skills/theme-detector/scripts/theme_detector.py",
+      "function": "main",
+      "complexity": 30
+    },
+    {
+      "path": "skills/trader-memory-core/scripts/thesis_store.py",
+      "function": "main",
+      "complexity": 39
+    },
+    {
+      "path": "skills/trader-memory-core/scripts/thesis_store_parts/validation.py",
+      "function": "_validate_thesis",
+      "complexity": 36
+    },
+    {
+      "path": "skills/trading-skills-navigator/scripts/intent_benchmark.py",
+      "function": "evaluate_benchmark",
+      "complexity": 53
+    },
+    {
+      "path": "skills/trading-skills-navigator/scripts/intent_benchmark.py",
+      "function": "load_benchmark",
+      "complexity": 21
+    },
+    {
+      "path": "skills/trading-skills-navigator/scripts/recommend.py",
+      "function": "recommend",
+      "complexity": 22
+    },
+    {
+      "path": "skills/uptrend-analyzer/scripts/report_generator.py",
+      "function": "generate_markdown_report",
+      "complexity": 36
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/build_discovery_pool.py",
+      "function": "build_pool",
+      "complexity": 29
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/estimate_snapshot.py",
+      "function": "load_verified_snapshot",
+      "complexity": 40
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/evaluation_candidate.py",
+      "function": "evaluate_candidate",
+      "complexity": 48
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/evaluation_financials.py",
+      "function": "_reconstruct_ttm_cash_flow",
+      "complexity": 23
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/evaluation_financials.py",
+      "function": "_validate_forecast_bridge",
+      "complexity": 40
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/evaluation_ranking.py",
+      "function": "evaluate_snapshot",
+      "complexity": 22
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/evaluation_report.py",
+      "function": "render_markdown",
+      "complexity": 40
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/evaluation_valuation.py",
+      "function": "_calculate_valuation",
+      "complexity": 32
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/fmp_client.py",
+      "function": "_request_json",
+      "complexity": 21
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/pipeline_discover.py",
+      "function": "execute_pipeline",
+      "complexity": 21
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/prepublish_audit.py",
+      "function": "audit_publication",
+      "complexity": 21
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/research_contract.py",
+      "function": "validate_and_normalize_snapshot",
+      "complexity": 24
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/research_contract.py",
+      "function": "validate_market_context",
+      "complexity": 31
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/research_contract.py",
+      "function": "validate_screening_audit",
+      "complexity": 128
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/research_contract.py",
+      "function": "validate_source_ledger",
+      "complexity": 23
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/screen_universe.py",
+      "function": "_candidate_decision",
+      "complexity": 52
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/screen_universe.py",
+      "function": "_validate_candidate_pool_scope",
+      "complexity": 48
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/screen_universe.py",
+      "function": "run_layered",
+      "complexity": 35
+    },
+    {
+      "path": "skills/us-undervalued-growth-screener/scripts/screening_semantics.py",
+      "function": "normalize_forward_valuation",
+      "complexity": 32
+    },
+    {
+      "path": "skills/value-dividend-screener/scripts/screen_dividend_stocks.py",
+      "function": "analyze_dividend_sustainability",
+      "complexity": 26
+    },
+    {
+      "path": "skills/value-dividend-screener/scripts/screen_dividend_stocks.py",
+      "function": "screen_value_dividend_stocks",
+      "complexity": 38
+    },
+    {
+      "path": "skills/vcp-screener/scripts/calculators/volume_pattern_calculator.py",
+      "function": "calculate_volume_pattern",
+      "complexity": 30
+    },
+    {
+      "path": "skills/vcp-screener/scripts/fmp_client.py",
+      "function": "_request_with_fallback",
+      "complexity": 23
+    },
+    {
+      "path": "skills/vcp-screener/scripts/screen_vcp.py",
+      "function": "main",
+      "complexity": 56
+    }
+  ]
+}

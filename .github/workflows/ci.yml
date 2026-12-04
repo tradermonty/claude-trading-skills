@@ -40,6 +40,9 @@ jobs:
       - name: Ruff format check
         run: ruff format --check .
 
+      - name: Complexity ratchet check (issue #925)
+        run: python3 scripts/check_complexity_ratchet.py
+
       # Scoped, non-strict type check (issue #503). Paths and how to expand
       # them live in [tool.mypy] in pyproject.toml; see docs/dev/type-checking.md.
       - name: Mypy (scoped)
