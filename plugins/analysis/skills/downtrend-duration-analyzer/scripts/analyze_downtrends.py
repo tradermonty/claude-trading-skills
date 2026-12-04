@@ -16,6 +16,7 @@ import re
 import sys
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
+from numbers import Integral
 from pathlib import Path
 from typing import Any
 
@@ -217,6 +218,12 @@ def _coverage_reason(reason: str) -> str:
     return "invalid_data"
 
 
+def validate_windows(peak_window: int, trough_window: int) -> None:
+    for name, value in (("peak_window", peak_window), ("trough_window", trough_window)):
+        if isinstance(value, bool) or not isinstance(value, Integral) or value < 1:
+            raise ValueError(f"{name} must be a positive integer")
+
+
 def detect_peaks_troughs(
     prices: pd.DataFrame, peak_window: int = 20, trough_window: int = 20
 ) -> tuple[list[int], list[int]]:
@@ -225,6 +232,7 @@ def detect_peaks_troughs(
 
     Returns indices of peaks and troughs in the price dataframe.
     """
+    validate_windows(peak_window, trough_window)
     closes = prices["close"].values
     n = len(closes)
     peaks = []
@@ -239,7 +247,8 @@ def detect_peaks_troughs(
         if closes[i] == np.max(window):
             peaks.append(i)
 
-        # Trough: lowest in window
+    for i in range(trough_window, n - trough_window):
+        window = closes[i - trough_window : i + trough_window + 1]
         if closes[i] == np.min(window):
             troughs.append(i)
 
@@ -340,6 +349,7 @@ def analyze_symbol(
     failure, or ``insufficient_history`` when there are too few bars for the
     peak/trough windows (an empty history included).
     """
+    validate_windows(peak_window, trough_window)
     fetch_failures: list[str] = []
     prices = fetch_historical_prices(
         api_key,
@@ -353,7 +363,7 @@ def analyze_symbol(
         on_error(fetch_failures[0])
         return []
 
-    if prices.empty or len(prices) < peak_window * 2 + 1:
+    if prices.empty or len(prices) < max(peak_window, trough_window) * 2 + 1:
         if on_error is not None:
             on_error(INSUFFICIENT_HISTORY)
         return []
@@ -569,6 +579,11 @@ def main() -> None:
     )
 
     args = parser.parse_args()
+
+    try:
+        validate_windows(args.peak_window, args.trough_window)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     api_key = get_api_key(args.api_key)
 

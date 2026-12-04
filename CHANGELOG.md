@@ -6,6 +6,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 - launchd: `install_launchd.py --load` names each already-loaded maintenance agent it skips (follow-up to #748).
 
+- downtrend-duration-analyzer: apply peak and trough windows independently, require enough history for both and display both values in the HTML report. Earlier analyses with differing windows must be rerun; regenerating HTML cannot correct their data (#956).
 - exit-manager: add offline long-position exit-rule evaluation with finite-value and quantity validation, batch input errors, stop/target/trailing/timeout/regime/cooldown rules, and no broker execution. Register metadata, bilingual guides, navigator snapshot, package, and input regression tests (#948).
 
 - ci: the `skill-doc-drift` workflow now runs in the locked Python 3.11 environment (setup-uv 0.12.10, `uv sync --locked`) like every other project job, instead of a bare Python 3.12. Both of its scripts are stdlib-only, and their reports are identical on 3.11 and 3.12. The locked-environment wiring test now covers the workflow (Refs #667).
