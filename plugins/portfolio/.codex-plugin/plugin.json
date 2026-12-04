@@ -1,7 +1,7 @@
 {
   "name": "trading-skills-portfolio",
   "version": "0.1.0",
-  "description": "Portfolio, position sizing, journaling, and dividend ops skills. Part of Claude Trading Skills (22 skills bundled from skills/).",
+  "description": "Portfolio, position sizing, journaling, and dividend ops skills. Part of Claude Trading Skills (23 skills bundled from skills/).",
   "author": {
     "name": "tradermonty",
     "url": "https://github.com/tradermonty"
@@ -24,6 +24,7 @@
     "./skills/data-quality-checker",
     "./skills/drawdown-circuit-breaker",
     "./skills/dual-axis-skill-reviewer",
+    "./skills/edge-candidate-agent",
     "./skills/futures-position-sizer",
     "./skills/kanchi-dividend-review-monitor",
     "./skills/kanchi-dividend-sop",

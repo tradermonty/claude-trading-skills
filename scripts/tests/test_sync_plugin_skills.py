@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -13,6 +15,41 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 import sync_plugin_skills as sync  # noqa: E402
+
+
+def test_portfolio_exports_from_an_isolated_plugin_copy(tmp_path: Path) -> None:
+    """Exercise the runtime dependency, without the source checkout or other plugins."""
+    plugin = tmp_path / "portfolio"
+    shutil.copytree(sync.PROJECT_ROOT / "plugins" / "portfolio", plugin)
+    script = """
+import importlib.util
+import json
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+module_path = root / 'skills/trade-hypothesis-ideator/scripts/pipeline/strategy_exporter.py'
+spec = importlib.util.spec_from_file_location('isolated_exporter', module_path)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+contract = module.CANDIDATE_CONTRACT_PATH.resolve()
+assert root.resolve() in contract.parents
+card = json.loads((root / 'skills/trade-hypothesis-ideator/examples/example_output.json').read_text())['hypotheses'][0]
+card['recommendation'] = 'pursue'
+card['title'] = 'VCP pivot breakout'
+out = module.export_candidate(card, root / 'output')
+assert out is not None
+assert (out / 'strategy.yaml').is_file()
+assert (out / 'metadata.json').is_file()
+"""
+    proc = subprocess.run(
+        [sys.executable, "-I", "-c", script, str(plugin)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
 
 
 @pytest.fixture(autouse=True)
