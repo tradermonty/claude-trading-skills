@@ -129,6 +129,39 @@ See the [Changelog](CHANGELOG.md) for changes and the [release compatibility and
 
 > Tip: `.skill` packages are built from the source folders with tests and local build artifacts omitted. Edit a source folder if you want to customize a skill, then run `python3 scripts/package_skills.py --skill <skill-name>` before uploading to the web app.
 
+### Install the agents skills marketplace
+
+Primary entry: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json). It lists four theme plugins (`analysis`, `screeners`, `backtesting`, `portfolio`). Each plugin root under [`plugins/`](plugins/) contains real copies of its skills (no symlinks), kept in sync from [`skills/`](skills/) so Codex and other installers that resolve paths inside the plugin directory can load them.
+
+After editing a skill that a plugin ships, regenerate the copies:
+
+```sh
+python3 scripts/sync_plugin_skills.py
+python3 scripts/sync_plugin_skills.py --check
+```
+
+```sh
+# Any agent that reads .agents/plugins/marketplace.json:
+# add this repository as a marketplace, then install e.g.
+# trading-skills-analysis@claude-trading-skills
+```
+
+Claude Code and Codex manifests are included for those agents, but are secondary:
+
+```sh
+# Codex
+codex plugin marketplace add tradermonty/claude-trading-skills
+codex plugin add trading-skills-analysis@claude-trading-skills
+
+# Claude Code
+claude plugin marketplace add tradermonty/claude-trading-skills
+claude plugin install trading-skills-analysis@claude-trading-skills
+```
+
+Replace `trading-skills-analysis` with `trading-skills-screeners`, `trading-skills-backtesting`, or `trading-skills-portfolio` as needed. Portfolio Manager can use a **third-party** Alpaca MCP server; configure it yourself ([setup guide](skills/portfolio-manager/references/alpaca-mcp-setup.md)) — this repo does not ship `.mcp.json` or bundle that server.
+
+The portfolio pack also bundles `edge-candidate-agent`, which its hypothesis exporter needs at runtime. Install each skill's declared Python dependencies separately. Repository tools still need the repository they operate on: set `CLAUDE_TRADING_SKILLS_REPO` to a full checkout for the trader-memory launcher, and pass `--claude-md` and `--skills-dir` to the workflow validator when running it from a plugin cache.
+
 ## Supported platforms
 
 The shared project environment supports Python **3.11 to 3.13** on Linux, Windows, and macOS. Packaged standalone skills retain a Python **3.9** source floor. A root-project combination counts as
@@ -227,6 +260,7 @@ The detailed catalog below is **auto-generated** from `skills-index.yaml` by `sc
 |---|---|---|---|---|
 | **Contrarian Setup Gate** (`contrarian-setup-gate`) | Offline synthesis gate that combines COT crowding, news-reaction failure, and weekly price-action confirmation into one actionable setup_status via a fail-closed precedence state machine, implementing the decision center of Jason Shapiro's contrarian methodology. | `local_calculation` — | workflow_step | production |
 | **Drawdown Circuit Breaker** (`drawdown-circuit-breaker`) | Account-level circuit breaker that reads trader-memory-core state and decides whether new trade risk is allowed today using daily loss limits, losing-streak cooldowns, and weekly/monthly drawdown halts. | `local_calculation` — | workflow_step | production |
+| **Exit Manager** (`exit-manager`) | Evaluate exit rules for saved long positions without placing broker orders. Reject invalid snapshots and return decisions with reasons. | `user_input` **required** | standalone | production |
 | **Futures Position Sizer** (`futures-position-sizer`) | Calculate contract-based futures position sizes from a direction, entry, and stop-loss, using a verified 23-market contract-spec table (multiplier, tick size, tick value), implementing step 4 of Jason Shapiro's contrarian pipeline. | `local_calculation` — | workflow_step | production |
 | **Position Sizer** (`position-sizer`) | Calculate risk-based position sizes for long stock trades. | `local_calculation` — | workflow_step | production |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | Offline manual-execution checklist gate that blocks planless, oversized, revenge-risk, market-regime-blocked, or circuit-breaker-blocked entries and journals the result. | `local_calculation` — | workflow_step | production |

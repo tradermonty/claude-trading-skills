@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 74 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 75 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -68,6 +68,7 @@ A comprehensive catalog of all 74 Claude Trading Skills organized by category. B
 | `edge-signal-aggregator` | `standalone` | Directly consolidates selected local research outputs into a ranked dashboard. |
 | `edge-strategy-designer` | `internal_component` | — |
 | `edge-strategy-reviewer` | `internal_component` | — |
+| `exit-manager` | `standalone` | Evaluates user-supplied long positions without broker execution or workflow handoffs. |
 | `exposure-coach` | `workflow_step` | — |
 | `finviz-screener` | `standalone` | Builds a screener URL directly from a user's standalone screening request. |
 | `ftd-detector` | `standalone` | Runs an independent follow-through-day assessment when requested. |
@@ -187,6 +188,7 @@ A comprehensive catalog of all 74 Claude Trading Skills organized by category. B
 
 | Skill | Description | API Requirements |
 |-------|-------------|-----------------|
+| **[Exit Manager]({{ '/en/skills/exit-manager/' | relative_url }})** | Evaluate exit rules for saved long positions without placing broker orders. | <span class="badge badge-free">No API</span> |
 | **Portfolio Manager** | Portfolio analysis with Alpaca MCP Server integration. Asset allocation, sector diversification, risk metrics, HOLD/ADD/TRIM/SELL recommendations, rebalancing plans | <span class="badge badge-optional">Alpaca Optional</span> |
 | **[Trader Memory Core]({{ '/en/skills/trader-memory-core/' | relative_url }})** | Persistent thesis lifecycle tracker: register screener outputs as IDEA, manage state transitions through ENTRY_READY → ACTIVE → CLOSED, attach position sizing, schedule reviews, and generate postmortem reports with MAE/MFE | <span class="badge badge-optional">FMP Optional</span> |
 | **[Trade Performance Coach]({{ '/en/skills/trade-performance-coach/' | relative_url }})** | Post-trade coach: reviews closed trades, partial exits, and monthly aggregates across 5 axes (process, risk, execution, behavior patterns, review quality), emits OK/WARN/REVIEW_REQUIRED/RULE_VIOLATION/COOL_DOWN verdict and next-session operating rules with human decision gate. Beta. | <span class="badge badge-free">No API</span> |
@@ -379,5 +381,6 @@ A comprehensive catalog of all 74 Claude Trading Skills organized by category. B
 | Value Dividend Screener | Required | Recommended | -- |
 | VCP Screener | Required | -- | -- |
 | Weekly Performance Digest | -- | -- | -- |
+| Exit Manager | -- | -- | -- |
 
 "--" means not required. "Required" means the skill cannot run without that provider; "Recommended" means the provider is the preferred path but a fallback exists; "Optional" means it only enhances functionality.

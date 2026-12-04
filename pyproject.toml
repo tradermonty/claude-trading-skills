@@ -50,7 +50,7 @@ line-length = 100
 target-version = "py39"
 # Standalone packaged skills retain Python 3.9 source compatibility even though
 # the repository's shared locked development environment starts at Python 3.11.
-extend-exclude = ["*.md"]
+extend-exclude = ["*.md", "plugins/*/skills"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W", "UP", "B", "C901"]
@@ -102,6 +102,7 @@ testpaths = [
     "skills/edge-signal-aggregator/scripts/tests",
     "skills/edge-strategy-designer/scripts/tests",
     "skills/edge-strategy-reviewer/scripts/tests",
+    "skills/exit-manager/scripts/tests",
     "skills/exposure-coach/scripts/tests",
     "skills/finviz-screener/scripts/tests",
     "skills/ftd-detector/scripts/tests",
