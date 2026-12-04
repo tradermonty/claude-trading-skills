@@ -96,9 +96,14 @@ def evaluate_position(pos, rules, breadth_score=None, cooldown_days=0):
         if not 0 <= breadth_score <= 100:
             raise ValueError("breadth must be between 0 and 100")
 
-    stop_price = round(entry * (1 - rules["stop_pct"]), 2)
-    target_price = round(entry * (1 + rules["target_pct"]), 2)
-    trailing_stop = round(highest * (1 - rules["trail_pct"]), 2)
+    # Compare the percentage thresholds before display rounding, including sub-dollar stocks.
+    stop_price = _number(entry * (1 - rules["stop_pct"]), "computed stop_price", positive=True)
+    target_price = _number(
+        entry * (1 + rules["target_pct"]), "computed target_price", positive=True
+    )
+    trailing_stop = _number(
+        highest * (1 - rules["trail_pct"]), "computed trailing_stop", positive=True
+    )
 
     decision = "HOLD"
     reason = "none"
@@ -141,7 +146,9 @@ def evaluate_position(pos, rules, breadth_score=None, cooldown_days=0):
     # Update trailing stop if price moved up
     new_trailing = trailing_stop
     if current > highest:
-        new_trailing = round(current * (1 - rules["trail_pct"]), 2)
+        new_trailing = _number(
+            current * (1 - rules["trail_pct"]), "computed trailing_stop", positive=True
+        )
 
     return {
         "symbol": symbol,

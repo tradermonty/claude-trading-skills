@@ -120,9 +120,9 @@ JSON output for each position:
   "reason": "stop_loss",
   "entry_price": 348.71,
   "current_price": 338.00,
-  "stop_price": 338.25,
-  "target_price": 369.63,
-  "trailing_stop": 341.74,
+  "stop_price": 338.2487,
+  "target_price": 369.6326,
+  "trailing_stop": 341.7358,
   "unrealized_pl": -10.71,
   "unrealized_plpc": -0.03071,
   "days_held": 5

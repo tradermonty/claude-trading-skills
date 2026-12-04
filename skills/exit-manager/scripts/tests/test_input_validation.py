@@ -35,6 +35,7 @@ def position(**changes):
         {"days_held": 1.5},
         {"days_since_stop": None},
         {"symbol": ""},
+        {"avg_entry_price": 1.79e308, "unrealized_plpc": 0, "unrealized_pl": 0},
     ],
 )
 def test_bad_position_fails_batch_without_normal_report(tmp_path, changes):
@@ -84,3 +85,12 @@ def test_missing_pnl_is_derived_from_prices():
     assert result["decision"] == "SELL"
     assert result["unrealized_plpc"] == pytest.approx(-0.05)
     assert result["unrealized_pl"] == pytest.approx(-50)
+
+
+@pytest.mark.parametrize("current,decision", [(1.069, "HOLD"), (1.0669, "SELL")])
+def test_fractional_cent_stop_is_compared_before_rounding(current, decision):
+    result = EXIT.evaluate_position(
+        position(avg_entry_price=1.1, current_price=current), EXIT.PROFILES["moderate"]
+    )
+    assert result["decision"] == decision
+    assert result["stop_price"] == pytest.approx(1.067)
