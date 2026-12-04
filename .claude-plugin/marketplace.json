@@ -10,7 +10,7 @@
       "name": "trading-skills-analysis",
       "displayName": "Trading Analysis",
       "source": "./plugins/analysis",
-      "description": "Market regime, breadth, news, and chart analysis skills. Part of Claude Trading Skills (23 skills referenced from skills/).",
+      "description": "Market regime, breadth, news, and chart analysis skills. Part of Claude Trading Skills (24 skills referenced from skills/).",
       "category": "productivity",
       "keywords": [
         "trading",
@@ -60,7 +60,7 @@
       "name": "trading-skills-portfolio",
       "displayName": "Trading Portfolio",
       "source": "./plugins/portfolio",
-      "description": "Portfolio, position sizing, journaling, and dividend ops skills. Part of Claude Trading Skills (23 skills referenced from skills/).",
+      "description": "Portfolio, position sizing, journaling, and dividend ops skills. Part of Claude Trading Skills (24 skills referenced from skills/).",
       "category": "productivity",
       "keywords": [
         "trading",

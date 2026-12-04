@@ -52,6 +52,26 @@ assert (out / 'metadata.json').is_file()
     assert proc.returncode == 0, proc.stderr
 
 
+def test_portfolio_includes_a_runnable_exit_manager(tmp_path: Path) -> None:
+    """A newly catalogued skill must also run from the cached portfolio pack."""
+    plugin = tmp_path / "portfolio"
+    shutil.copytree(sync.PROJECT_ROOT / "plugins" / "portfolio", plugin)
+    proc = subprocess.run(
+        [sys.executable, "-I", str(plugin / "skills/exit-manager/scripts/exit_manager.py")],
+        input=json.dumps(
+            [{"symbol": "TEST", "qty": 1, "avg_entry_price": 100, "current_price": 95}]
+        ),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    decision = json.loads(proc.stdout.splitlines()[-1])["decisions"][0]
+    assert decision["decision"] == "SELL"
+    assert decision["reason"] == "stop_loss"
+
+
 @pytest.fixture(autouse=True)
 def _isolate_from_hook_git_env(monkeypatch: pytest.MonkeyPatch) -> None:
     for key in [k for k in os.environ if k.startswith("GIT_")]:
