@@ -74,51 +74,6 @@
       "symbol": "EXMA"
     },
     {
-      "company_name": "Example Gamma Health Inc.",
-      "components": {
-        "gap_size": {
-          "base_price": 80.0,
-          "gap_pct": 9.0,
-          "gap_price": 87.2,
-          "gap_type": "up",
-          "score": 85.0,
-          "timing_used": "bmo"
-        },
-        "ma200_position": {
-          "above_ma200": true,
-          "distance_pct": 26.66,
-          "ma200": 70.66,
-          "score": 100.0
-        },
-        "ma50_position": {
-          "above_ma50": true,
-          "distance_pct": 16.04,
-          "ma50": 77.13,
-          "score": 100.0
-        },
-        "pre_earnings_trend": {
-          "return_20d_pct": 14.75,
-          "score": 85.0,
-          "trend_direction": "up"
-        },
-        "volume_trend": {
-          "longer_avg_volume": 1642060,
-          "recent_avg_volume": 1987950,
-          "score": 60.0,
-          "vol_ratio_20_60": 1.21
-        }
-      },
-      "composite_score": 83.8,
-      "current_price": 89.5,
-      "earnings_date": "2026-11-03",
-      "earnings_timing": "bmo",
-      "gap_pct": 9.0,
-      "grade": "B",
-      "market_cap": 6100000000,
-      "sector": "Healthcare",
-      "symbol": "EXMC"
-    },
-    {
       "company_name": "Example Beta Devices Inc.",
       "components": {
         "gap_size": {
@@ -162,6 +117,51 @@
       "market_cap": 2300000000,
       "sector": "Technology",
       "symbol": "EXMB"
+    },
+    {
+      "company_name": "Example Gamma Health Inc.",
+      "components": {
+        "gap_size": {
+          "base_price": 80.0,
+          "gap_pct": 9.0,
+          "gap_price": 87.2,
+          "gap_type": "up",
+          "score": 85.0,
+          "timing_used": "bmo"
+        },
+        "ma200_position": {
+          "above_ma200": true,
+          "distance_pct": 26.66,
+          "ma200": 70.66,
+          "score": 100.0
+        },
+        "ma50_position": {
+          "above_ma50": true,
+          "distance_pct": 16.04,
+          "ma50": 77.13,
+          "score": 100.0
+        },
+        "pre_earnings_trend": {
+          "return_20d_pct": 4.25,
+          "score": 50.0,
+          "trend_direction": "up"
+        },
+        "volume_trend": {
+          "longer_avg_volume": 1642060,
+          "recent_avg_volume": 1987950,
+          "score": 60.0,
+          "vol_ratio_20_60": 1.21
+        }
+      },
+      "composite_score": 73.2,
+      "current_price": 89.5,
+      "earnings_date": "2026-11-03",
+      "earnings_timing": "bmo",
+      "gap_pct": 9.0,
+      "grade": "B",
+      "market_cap": 6100000000,
+      "sector": "Healthcare",
+      "symbol": "EXMC"
     },
     {
       "company_name": "Example Delta Retail Inc.",
