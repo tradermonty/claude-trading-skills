@@ -7,10 +7,21 @@ import pytest
 from fmp_client import _normalize_eod_flat_list
 from ftd_detector import _serialize_index
 from helpers import make_rally_history
-from history_dates import validate_history
 from post_ftd_monitor import assess_post_ftd_health
 from rally_tracker import get_market_state
 from report_generator import generate_json_report, generate_markdown_report
+from session_sequence import normalize_sessions
+
+
+@pytest.mark.parametrize("label", [None, "2020-02-30", "20200101", "2020-01-01T09:30:00", 123])
+def test_noncanonical_or_missing_session_dates_are_rejected(label):
+    _, audit = normalize_sessions([{"date": label}])
+    assert "invalid session date" in audit["error"]
+
+
+def test_invalid_as_of_is_rejected():
+    _, audit = normalize_sessions([{"date": "2020-01-01"}], as_of="not-a-date")
+    assert "invalid as-of date" in audit["error"]
 
 
 def test_duplicate_does_not_create_ftd_and_is_reported(tmp_path):
@@ -23,7 +34,7 @@ def test_duplicate_does_not_create_ftd_and_is_reported(tmp_path):
     assert state["sp500"]["rally_attempt"]["current_day_count"] == 3
     for history in (bars, original):
         assessed = assess_post_ftd_health(deepcopy(state), history, history)
-        assert assessed["sp500"]["data_quality"]["duplicate_rows_dropped"] == 1
+        assert len(assessed["sp500"]["data_quality"]["duplicate_dates_dropped"]) == 1
         report = {
             "sp500": _serialize_index(assessed["sp500"]),
             "nasdaq": _serialize_index(assessed["nasdaq"]),
@@ -32,7 +43,7 @@ def test_duplicate_does_not_create_ftd_and_is_reported(tmp_path):
         }
         generate_markdown_report(report, str(tmp_path / "report.md"))
         generate_json_report(report, str(tmp_path / "report.json"))
-        assert "duplicate session" in (tmp_path / "report.md").read_text()
+        assert "exact duplicate bar" in (tmp_path / "report.md").read_text()
         assert bars[-2]["date"] in (tmp_path / "report.md").read_text()
 
 
@@ -56,10 +67,11 @@ def test_invalid_dates_make_index_unavailable(kind):
 def test_date_boundary_and_no_mutation():
     bars = [{"date": "2020-01-01"}, {"date": "2020-01-01"}]
     before = deepcopy(bars)
-    unique, audit, error = validate_history(bars, as_of=date(2020, 1, 1))
-    assert error is None and len(unique) == 1 and audit["duplicate_rows_dropped"] == 1
+    unique, audit = normalize_sessions(bars, as_of=date(2020, 1, 1).isoformat())
+    error = audit["error"]
+    assert error is None and len(unique) == 1 and len(audit["dropped_duplicates"]) == 1
     assert bars == before
-    assert validate_history(bars, as_of=date(2019, 12, 31))[2] == "Future session date: 2020-01-01"
+    assert "after the as-of date" in normalize_sessions(bars, as_of="2019-12-31")[1]["error"]
 
 
 @pytest.mark.parametrize("kind", ["conflict", "order", "future"])

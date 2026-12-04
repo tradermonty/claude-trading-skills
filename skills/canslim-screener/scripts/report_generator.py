@@ -253,9 +253,14 @@ def format_stock_entry(rank: int, stock: dict) -> list[str]:
     c_score = c_details.get("score", 0)
     c_eps = c_details.get("latest_qtr_eps_growth", "N/A")
     c_rev = c_details.get("latest_qtr_revenue_growth", "N/A")
-    c_eps_str = f"{c_eps:+.1f}%" if isinstance(c_eps, (int, float)) else str(c_eps)
-    c_rev_str = f"{c_rev:+.1f}%" if isinstance(c_rev, (int, float)) else str(c_rev)
-    lines.append(f"| 🅲 Current Earnings | {c_score}/100 | EPS: {c_eps_str}, Revenue: {c_rev_str} |")
+    c_interp = c_details.get("interpretation")
+    if c_eps is None and not c_details.get("error") and c_interp:
+        c_detail_str = c_interp
+    else:
+        c_eps_str = f"{c_eps:+.1f}%" if isinstance(c_eps, (int, float)) else str(c_eps)
+        c_rev_str = f"{c_rev:+.1f}%" if isinstance(c_rev, (int, float)) else str(c_rev)
+        c_detail_str = f"EPS: {c_eps_str}, Revenue: {c_rev_str}"
+    lines.append(f"| 🅲 Current Earnings | {c_score}/100 | {c_detail_str} |")
 
     # A component
     a_details = stock.get("a_component", {})

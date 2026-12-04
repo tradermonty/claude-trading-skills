@@ -64,6 +64,11 @@ Do not use it for:
 - Python 3.9 or later.
 - `requests` for the generated direct-FMP client; deterministic evaluation and audit scripts otherwise use the standard library.
 - `FMP_API_KEY` in the environment for Claude Code direct mode. Never commit or print the key.
+  ```bash
+  export FMP_API_KEY=your_key_here
+  # Plan probe before a long run: prints only the HTTP status (200 = OK; 402/403 = plan lacks company-screener)
+  curl -s -o /dev/null -w '%{http_code}\n' "https://financialmodelingprep.com/stable/company-screener?limit=1&apikey=$FMP_API_KEY"
+  ```
 - Current SEC, company-IR, and macro sources accessible for selected-company underwriting.
 - Writable `reports/` and `.cache/` directories.
 - Discovery needs a plan that includes the stable `company-screener` endpoint (HTTP 402/403 on the free plan, reported as a plan restriction, with no legacy v3 fallback; see `docs/en/getting-started.md#fmp-plans`). Other bulk endpoint failures fall back to bounded per-symbol enrichment and are disclosed in diagnostics.
@@ -73,13 +78,10 @@ Do not use it for:
 ## 4. Quick Start
 
 ```bash
-Never copy values, URLs, dates, source IDs, or tickers from synthetic example assets into a live run.
-
-### Step 2 — Build, normalize, and audit the candidate pool
-
-Keep the original user-requested scope in the run contract. If bulk economics are unavailable, build a bounded discovery pool from the fully audited listing universe without narrowing the requested market-cap range. Every listing row used for pool generation must carry validated provider-average or 20+ trading-day liquidity evidence.
-
-When provider screening is available, save one JSONL per lane and combine them deterministically:
+python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py save-candidate \
+  --run-dir reports/us-undervalued-growth-screener/<run-id>/run \
+  --candidate reports/us-undervalued-growth-screener/<run-id>/candidates/<SYMBOL>.json \
+  --stage verified
 ```
 
 ---
@@ -90,113 +92,9 @@ When provider screening is available, save one JSONL per lane and combine them d
 
 For Claude Code, start with the direct runner above. It creates the run directory, listing and candidate-pool audits, compact candidate packets, `run-summary.json`, and `NEXT_ACTION.json`. Follow `NEXT_ACTION.json` without asking the user for confirmation. The manual commands below remain the fallback for hosts that cannot execute direct HTTP code.
 
-### Step 1B — Manual host fallback: create the run directory and live context
+### Steps 1B–3 — Manual host fallback
 
-```text
-reports/us-undervalued-growth-screener/<run-id>/
-├── market-context.json
-├── global-sources.json
-├── universe.jsonl
-├── discovery/
-├── broad-screen/
-├── run/
-└── final/
-```
-
-Never copy values, URLs, dates, source IDs, or tickers from synthetic example assets into a live run.
-
-### Step 2 — Build, normalize, and audit the candidate pool
-
-Keep the original user-requested scope in the run contract. If bulk economics are unavailable, build a bounded discovery pool from the fully audited listing universe without narrowing the requested market-cap range. Every listing row used for pool generation must carry validated provider-average or 20+ trading-day liquidity evidence.
-
-When provider screening is available, save one JSONL per lane and combine them deterministically:
-
-```bash
-python3 skills/us-undervalued-growth-screener/scripts/build_provider_prefilter_pool.py \
-  --universe reports/us-undervalued-growth-screener/<run-id>/universe.jsonl \
-  --lane core_garp=reports/us-undervalued-growth-screener/<run-id>/provider/core.jsonl \
-  --lane high_growth_exception=reports/us-undervalued-growth-screener/<run-id>/provider/high-growth.jsonl \
-  --lane quality_near_miss=reports/us-undervalued-growth-screener/<run-id>/provider/near-miss.jsonl \
-  --lane cyclical_normalization=reports/us-undervalued-growth-screener/<run-id>/provider/cyclical.jsonl \
-  --output-dir reports/us-undervalued-growth-screener/<run-id>/provider \
-  --analysis-as-of <ISO-8601> \
-  --source-id <provider-source-id> \
-  --per-lane 15 --max-pool 60 --minimum-pool 30
-```
-
-Use the emitted `provider-prefilter-audit.json` as `--discovery-audit` and `provider-prefilter-pool.jsonl` as the candidate pool.
-
-```bash
-python3 skills/us-undervalued-growth-screener/scripts/build_discovery_pool.py \
-  --input reports/us-undervalued-growth-screener/<run-id>/universe.jsonl \
-  --output-dir reports/us-undervalued-growth-screener/<run-id>/discovery \
-  --source-id <listing-source-id> \
-  --min-market-cap 500000000 \
-  --max-market-cap 20000000000 \
-  --user-requested-min-market-cap 500000000 \
-  --user-requested-max-market-cap 20000000000 \
-  --max-pool 120 \
-  --per-cell 3
-```
-
-Normalize dated annual consensus rows before Broad Screen. `--estimate-as-of` is mandatory. A company without a resolving NTM/FY1 row keeps its raw outer-year data only for diagnostics and becomes `unavailable` or remains in enrichment; it cannot receive a current Forward P/E.
-
-```bash
-python3 skills/us-undervalued-growth-screener/scripts/normalize_estimates.py \
-  --estimates reports/us-undervalued-growth-screener/<run-id>/discovery/raw-annual-estimates.jsonl \
-  --listing-input reports/us-undervalued-growth-screener/<run-id>/discovery/discovery-pool.jsonl \
-  --analysis-as-of <ISO-8601> \
-  --estimate-as-of <ISO-8601> \
-  --source-id <estimate-source-id> \
-  --output reports/us-undervalued-growth-screener/<run-id>/discovery/enriched-candidate-pool.jsonl
-```
-
-Merge the normalized estimate rows into the bounded pool, then run `screen_universe.py`. Supply explicit retrieval bounds and listing enumeration proof. Pass the generation audit with `--discovery-audit`.
-
-```bash
-python3 skills/us-undervalued-growth-screener/scripts/screen_universe.py \
-  --input reports/us-undervalued-growth-screener/<run-id>/universe.jsonl \
-  --candidate-pool reports/us-undervalued-growth-screener/<run-id>/discovery/enriched-candidate-pool.jsonl \
-  --discovery-audit reports/us-undervalued-growth-screener/<run-id>/discovery/discovery-audit.json \
-  --output-dir reports/us-undervalued-growth-screener/<run-id>/broad-screen \
-  --analysis-as-of <ISO-8601> \
-  --source-id <listing-source-id> \
-  --candidate-source-id <estimate-source-id> \
-  --candidate-generation-mode liquidity_stratified_estimates \
-  --retrieval-min-market-cap 500000000 \
-  --retrieval-max-market-cap 20000000000 \
-  --user-requested-min-market-cap 500000000 \
-  --user-requested-max-market-cap 20000000000 \
-  --provider-reported-total <count> \
-  --pages-fetched <count> \
-  --pagination-exhausted \
-  --config skills/us-undervalued-growth-screener/assets/screening-config.example.json \
-  --max-deep-dives 5
-```
-
-If the command exits `2`, inspect `enrichment-queue.json` and `broad-screen-audit.json`, continue enrichment in the same task, and rerun. Pass `--candidate-pool-exhausted` only after every row is resolved and the generation audit proves the bounded scope.
-
-### Step 3 — Checkpoint the run
-
-Initialize and attach the screening audit:
-
-```bash
-python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py init \
-  --run-dir reports/us-undervalued-growth-screener/<run-id>/run \
-  --analysis-as-of <ISO-8601> \
-  --price-as-of <ISO-8601> \
-  --session regular_close \
-  --price-source-id <source-id> \
-  --market-context reports/us-undervalued-growth-screener/<run-id>/market-context.json \
-  --global-sources reports/us-undervalued-growth-screener/<run-id>/global-sources.json \
-  --base-commit <git-sha>
-
-python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py set-screening-audit \
-  --run-dir reports/us-undervalued-growth-screener/<run-id>/run \
-  --audit reports/us-undervalued-growth-screener/<run-id>/broad-screen/broad-screen-audit.json \
-  --universe-artifact reports/us-undervalued-growth-screener/<run-id>/broad-screen/universe-audit-results.jsonl \
-  --candidate-artifact reports/us-undervalued-growth-screener/<run-id>/broad-screen/broad-screen-results.jsonl
-```
+Hosts that cannot run direct HTTP code follow `references/manual-host-fallback.md` (run directory, pool build/normalize/audit, checkpoint).
 
 ### Step 4 — Complete selected deep dives
 
@@ -286,16 +184,10 @@ Both commands must exit `0`. Present the self-contained ZIP together with the re
 - `skills/us-undervalued-growth-screener/references/data-acquisition-layers.md`
 - `skills/us-undervalued-growth-screener/references/data-contract.md`
 - `skills/us-undervalued-growth-screener/references/full-universe-snapshot.md`
+- `skills/us-undervalued-growth-screener/references/manual-host-fallback.md`
 - `skills/us-undervalued-growth-screener/references/methodology-ja.md`
 - `skills/us-undervalued-growth-screener/references/methodology.md`
-- `skills/us-undervalued-growth-screener/references/migration-v1-to-v2.md`
-- `skills/us-undervalued-growth-screener/references/migration-v2-to-v3.md`
-- `skills/us-undervalued-growth-screener/references/migration-v3-to-v3.1.md`
-- `skills/us-undervalued-growth-screener/references/migration-v3.1-to-v3.2.md`
-- `skills/us-undervalued-growth-screener/references/migration-v3.2-to-v3.3.md`
-- `skills/us-undervalued-growth-screener/references/migration-v3.3-to-v3.4.md`
-- `skills/us-undervalued-growth-screener/references/migration-v3.4-to-v3.5.md`
-- `skills/us-undervalued-growth-screener/references/migration-v3.5-to-v3.6.md`
+- `skills/us-undervalued-growth-screener/references/migration-history.md`
 - `skills/us-undervalued-growth-screener/references/migration-v3.6-to-v3.6.1.md`
 - `skills/us-undervalued-growth-screener/references/original-prompt-mapping.md`
 - `skills/us-undervalued-growth-screener/references/output-template.md`

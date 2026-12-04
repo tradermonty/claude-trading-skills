@@ -174,6 +174,7 @@ A missing or non-finite close/volume (or a non-positive close) is never read as 
 - **Unavailable score:** if any index is gapped, or the post-FTD distribution or invalidation check has a gap, `quality_score` is `total_score: 0` (always an int, never `null`), `signal: "Unavailable: data gap"`, `exposure_range: "Not assessed"`, `data_gap: true`. Treat this as "no usable confirmation": do not increase exposure on it. A gapped distribution check keeps `distribution_count: 0` (int) with `data_gap: true`; a gapped invalidation check reports `invalidated: null`. A post-FTD gap also reports the combined state as `NO_SIGNAL` with `data_gap: true` (state unavailable), since the FTD can be neither confirmed nor invalidated.
 - **Power trend:** a bad close anywhere in its input gives `power_trend: null` with a `reason`; this alone does not set `data_gap` or change the score.
 - **Volume 0 is a data gap.** For ^GSPC and the selected Nasdaq instrument a zero session volume is provider missing data, so a missing, invalid or zero volume within the replayed history (or the post-FTD checks) marks a data gap. This is a behavior change from earlier versions, which read volume 0 as real.
+- **One bar per trading day (#921).** Rally days are counted by bars, so the history is checked before any replay, in `scripts/session_sequence.py`. An exact duplicate of the previous bar (same date, same values) is dropped and listed in the index's `data_quality.duplicate_dates_dropped`; the Markdown data-quality line names the dropped dates. A second bar with the same date but different values, a bar dated before the previous one, or a bar dated after today in New York makes that index unavailable: `data_gap: true`, `error` and `data_quality.sequence_error` starting with "Data error:" and naming the date, and the combined state `NO_SIGNAL` as for any gapped index. The post-FTD checks use the same cleaned history.
 - **Early-close volume reference.** An early-close (half-day) session and the session after it compare volume with the most recent full-length session from the vendored XNYS calendar. The FTD and post-FTD distribution JSON records this as `volume_reference` (basis `previous_full_session` plus the reference date); all other sessions keep the previous-session comparison.
 
 ## Reference Documents
@@ -204,7 +205,7 @@ future date (relative to the New York calendar date), an invalid date, a
 conflicting same-date row, or an out-of-order new date. The index then returns
 `NO_SIGNAL`, `data_gap: true`, and an `error` naming the date; the combined
 signal is unavailable. Drop only exact duplicate dictionaries, preserving the
-first occurrence. Record `duplicate_rows_dropped` and `duplicate_dates` in
+first occurrence. Record `duplicate_dates_dropped` in
 per-index `data_quality`, and show the warning in the Markdown report.
 Post-FTD health uses the same deduplicated session sequence for event lookup,
 distribution, invalidation, and power trend. Revalidation preserves an earlier

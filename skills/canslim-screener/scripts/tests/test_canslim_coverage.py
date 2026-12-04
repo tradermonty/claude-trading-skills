@@ -1145,6 +1145,31 @@ class TestReportGenerator:
         assert "EPS: None, Revenue: None" in text
         assert "0 holders, None ownership" in text
 
+    def test_stock_entry_renders_interpretation_for_nonpositive_eps(self):
+        """Non-positive EPS (error=None, growth=None) shows calculator interpretation instead of EPS: None (#950)."""
+        stock = make_result()
+        stock["c_component"] = {
+            "score": 0,
+            "latest_qtr_eps_growth": None,
+            "latest_qtr_revenue_growth": 25.0,
+            "interpretation": (
+                "Weak - Non-positive quarterly EPS (EPS -0.40 vs -1.00 year-ago, Revenue +25.0%)"
+            ),
+            "error": None,
+        }
+        text = "\n".join(rg.format_stock_entry(1, stock))
+        assert (
+            "| 🅲 Current Earnings | 0/100 | "
+            "Weak - Non-positive quarterly EPS (EPS -0.40 vs -1.00 year-ago, Revenue +25.0%) |"
+            in text
+        )
+
+        # Errored C component still renders the missing-data form, not the interpretation
+        stock["c_component"]["error"] = "EPS data missing or invalid"
+        stock["c_component"]["latest_qtr_revenue_growth"] = None
+        err_text = "\n".join(rg.format_stock_entry(1, stock))
+        assert "| 🅲 Current Earnings | 0/100 | EPS: None, Revenue: None |" in err_text
+
     def test_stock_entry_warnings_from_every_component(self):
         stock = make_result()
         stock["c_component"]["quality_warning"] = "c warn"

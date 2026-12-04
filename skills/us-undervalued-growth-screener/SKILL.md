@@ -3,7 +3,7 @@ name: us-undervalued-growth-screener
 description: Autonomously screen NYSE, Nasdaq, and NYSE American operating-company stocks for undervalued-growth/GARP opportunities using forward same-basis valuation, driver-derived EPS/FCF forecasts, primary-source financial verification, SBC and dilution controls, sector and cycle normalization, auditable candidate-pool coverage, and fail-closed final reporting. Use when asked to find, screen, rank, or refresh US undervalued-growth stocks, including minimal requests with no ticker list or parameters.
 ---
 
-# US Undervalued Growth Screener — v3.6 (Claude Code Direct-FMP)
+# US Undervalued Growth Screener — v3.6.1 (Claude Code Direct-FMP)
 
 ## Overview
 
@@ -53,7 +53,7 @@ For a minimal request, perform all of the following without handing control back
 5. Build a reproducible economic candidate pool. Do not require complete financial statements across the whole market.
 6. Distinguish **enrichment attempted** from **enrichment resolved**.
 7. Apply the deterministic broad-screen script. Do not replace its statuses with ad hoc LLM cutoffs.
-8. Select up to three economically plausible deep-dive candidates in Claude Code through deterministic multi-lane sampling: core GARP, high-growth exceptions, quality near misses, and cyclicals requiring normalization. Apply a two-name sector cap when alternatives exist. Growth thresholds remain guidelines, not isolated hard gates.
+8. Select up to `max_deep_dive_candidates` (3 on the bounded direct-FMP path; 5 on the manual/full-snapshot path) economically plausible deep-dive candidates in Claude Code through deterministic multi-lane sampling: core GARP, high-growth exceptions, quality near misses, and cyclicals requiring normalization. Apply a two-name sector cap when alternatives exist. Growth thresholds remain guidelines, not isolated hard gates.
 9. Resolve every row in the chosen candidate pool or record sourced exhaustion evidence.
 10. Perform corporate-action preflight and primary-source underwriting for every selected symbol.
 11. Save every selected symbol as a verified candidate record, including `review_required`, `screened_out`, and `excluded` outcomes.
@@ -129,6 +129,11 @@ Do not use it for:
 - Python 3.9 or later.
 - `requests` for the generated direct-FMP client; deterministic evaluation and audit scripts otherwise use the standard library.
 - `FMP_API_KEY` in the environment for Claude Code direct mode. Never commit or print the key.
+  ```bash
+  export FMP_API_KEY=your_key_here
+  # Plan probe before a long run: prints only the HTTP status (200 = OK; 402/403 = plan lacks company-screener)
+  curl -s -o /dev/null -w '%{http_code}\n' "https://financialmodelingprep.com/stable/company-screener?limit=1&apikey=$FMP_API_KEY"
+  ```
 - Current SEC, company-IR, and macro sources accessible for selected-company underwriting.
 - Writable `reports/` and `.cache/` directories.
 - Discovery needs a plan that includes the stable `company-screener` endpoint (HTTP 402/403 on the free plan, reported as a plan restriction, with no legacy v3 fallback; see `docs/en/getting-started.md#fmp-plans`). Other bulk endpoint failures fall back to bounded per-symbol enrichment and are disclosed in diagnostics.
@@ -165,7 +170,7 @@ A current P/E must be explicitly NTM or FY1 and must reconcile to a positive cur
 
 ### Deterministic multi-lane candidate discovery
 
-Do not let one global score fill the research budget with a single style or sector. Allocate the default five deep dives across these lanes when qualifying names exist:
+Do not let one global score fill the research budget with a single style or sector. **Lane targets (five slots).** The manual/full-snapshot path uses all five slots below. The bounded direct-FMP path (default `max_deep_dive_candidates: 3`) fills only three of them, prioritized across lanes. Allocate slots across these lanes when qualifying names exist:
 
 - two core GARP names,
 - one high-growth exception with Forward P/E up to 30x,
@@ -249,113 +254,9 @@ Read the whole of `references/source-evidence-and-financial-controls.md` before 
 
 For Claude Code, start with the direct runner above. It creates the run directory, listing and candidate-pool audits, compact candidate packets, `run-summary.json`, and `NEXT_ACTION.json`. Follow `NEXT_ACTION.json` without asking the user for confirmation. The manual commands below remain the fallback for hosts that cannot execute direct HTTP code.
 
-### Step 1B — Manual host fallback: create the run directory and live context
+### Steps 1B–3 — Manual host fallback
 
-```text
-reports/us-undervalued-growth-screener/<run-id>/
-├── market-context.json
-├── global-sources.json
-├── universe.jsonl
-├── discovery/
-├── broad-screen/
-├── run/
-└── final/
-```
-
-Never copy values, URLs, dates, source IDs, or tickers from synthetic example assets into a live run.
-
-### Step 2 — Build, normalize, and audit the candidate pool
-
-Keep the original user-requested scope in the run contract. If bulk economics are unavailable, build a bounded discovery pool from the fully audited listing universe without narrowing the requested market-cap range. Every listing row used for pool generation must carry validated provider-average or 20+ trading-day liquidity evidence.
-
-When provider screening is available, save one JSONL per lane and combine them deterministically:
-
-```bash
-python3 skills/us-undervalued-growth-screener/scripts/build_provider_prefilter_pool.py \
-  --universe reports/us-undervalued-growth-screener/<run-id>/universe.jsonl \
-  --lane core_garp=reports/us-undervalued-growth-screener/<run-id>/provider/core.jsonl \
-  --lane high_growth_exception=reports/us-undervalued-growth-screener/<run-id>/provider/high-growth.jsonl \
-  --lane quality_near_miss=reports/us-undervalued-growth-screener/<run-id>/provider/near-miss.jsonl \
-  --lane cyclical_normalization=reports/us-undervalued-growth-screener/<run-id>/provider/cyclical.jsonl \
-  --output-dir reports/us-undervalued-growth-screener/<run-id>/provider \
-  --analysis-as-of <ISO-8601> \
-  --source-id <provider-source-id> \
-  --per-lane 15 --max-pool 60 --minimum-pool 30
-```
-
-Use the emitted `provider-prefilter-audit.json` as `--discovery-audit` and `provider-prefilter-pool.jsonl` as the candidate pool.
-
-```bash
-python3 skills/us-undervalued-growth-screener/scripts/build_discovery_pool.py \
-  --input reports/us-undervalued-growth-screener/<run-id>/universe.jsonl \
-  --output-dir reports/us-undervalued-growth-screener/<run-id>/discovery \
-  --source-id <listing-source-id> \
-  --min-market-cap 500000000 \
-  --max-market-cap 20000000000 \
-  --user-requested-min-market-cap 500000000 \
-  --user-requested-max-market-cap 20000000000 \
-  --max-pool 120 \
-  --per-cell 3
-```
-
-Normalize dated annual consensus rows before Broad Screen. `--estimate-as-of` is mandatory. A company without a resolving NTM/FY1 row keeps its raw outer-year data only for diagnostics and becomes `unavailable` or remains in enrichment; it cannot receive a current Forward P/E.
-
-```bash
-python3 skills/us-undervalued-growth-screener/scripts/normalize_estimates.py \
-  --estimates reports/us-undervalued-growth-screener/<run-id>/discovery/raw-annual-estimates.jsonl \
-  --listing-input reports/us-undervalued-growth-screener/<run-id>/discovery/discovery-pool.jsonl \
-  --analysis-as-of <ISO-8601> \
-  --estimate-as-of <ISO-8601> \
-  --source-id <estimate-source-id> \
-  --output reports/us-undervalued-growth-screener/<run-id>/discovery/enriched-candidate-pool.jsonl
-```
-
-Merge the normalized estimate rows into the bounded pool, then run `screen_universe.py`. Supply explicit retrieval bounds and listing enumeration proof. Pass the generation audit with `--discovery-audit`.
-
-```bash
-python3 skills/us-undervalued-growth-screener/scripts/screen_universe.py \
-  --input reports/us-undervalued-growth-screener/<run-id>/universe.jsonl \
-  --candidate-pool reports/us-undervalued-growth-screener/<run-id>/discovery/enriched-candidate-pool.jsonl \
-  --discovery-audit reports/us-undervalued-growth-screener/<run-id>/discovery/discovery-audit.json \
-  --output-dir reports/us-undervalued-growth-screener/<run-id>/broad-screen \
-  --analysis-as-of <ISO-8601> \
-  --source-id <listing-source-id> \
-  --candidate-source-id <estimate-source-id> \
-  --candidate-generation-mode liquidity_stratified_estimates \
-  --retrieval-min-market-cap 500000000 \
-  --retrieval-max-market-cap 20000000000 \
-  --user-requested-min-market-cap 500000000 \
-  --user-requested-max-market-cap 20000000000 \
-  --provider-reported-total <count> \
-  --pages-fetched <count> \
-  --pagination-exhausted \
-  --config skills/us-undervalued-growth-screener/assets/screening-config.example.json \
-  --max-deep-dives 5
-```
-
-If the command exits `2`, inspect `enrichment-queue.json` and `broad-screen-audit.json`, continue enrichment in the same task, and rerun. Pass `--candidate-pool-exhausted` only after every row is resolved and the generation audit proves the bounded scope.
-
-### Step 3 — Checkpoint the run
-
-Initialize and attach the screening audit:
-
-```bash
-python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py init \
-  --run-dir reports/us-undervalued-growth-screener/<run-id>/run \
-  --analysis-as-of <ISO-8601> \
-  --price-as-of <ISO-8601> \
-  --session regular_close \
-  --price-source-id <source-id> \
-  --market-context reports/us-undervalued-growth-screener/<run-id>/market-context.json \
-  --global-sources reports/us-undervalued-growth-screener/<run-id>/global-sources.json \
-  --base-commit <git-sha>
-
-python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py set-screening-audit \
-  --run-dir reports/us-undervalued-growth-screener/<run-id>/run \
-  --audit reports/us-undervalued-growth-screener/<run-id>/broad-screen/broad-screen-audit.json \
-  --universe-artifact reports/us-undervalued-growth-screener/<run-id>/broad-screen/universe-audit-results.jsonl \
-  --candidate-artifact reports/us-undervalued-growth-screener/<run-id>/broad-screen/broad-screen-results.jsonl
-```
+Hosts that cannot run direct HTTP code follow `references/manual-host-fallback.md` (run directory, pool build/normalize/audit, checkpoint).
 
 ### Step 4 — Complete selected deep dives
 
@@ -462,8 +363,9 @@ Never combine a 2Y base case with a 3Y stress case in one unlabeled column.
 - `references/output-template.md` — required JSON/Markdown presentation.
 - `references/checkpointing.md` — atomic save/resume procedure.
 - `references/review-regression-matrix.md` — observed failures and preventing tests.
-- `references/migration-v3.5-to-v3.6.md` — Claude Code direct-FMP migration and operating changes.
-- `references/migration-v3.4-to-v3.5.md` — prior breaking changes and upgrade steps.
+- `references/manual-host-fallback.md` — Steps 1B–3 commands for hosts without direct HTTP.
+- `references/migration-v3.6-to-v3.6.1.md` — latest migration (current runtime 3.6.1).
+- `references/migration-history.md` — consolidated v1→v3.6 migration notes (historical).
 - `scripts/skill_version.py` — canonical runtime/version constants.
 - `scripts/fmp_client.py` — generated stable-first FMP client with SQLite cache and raw-artifact storage.
 - `scripts/run_pipeline.py` — Claude Code-native direct-FMP discovery runner with compact stdout.

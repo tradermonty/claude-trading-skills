@@ -90,18 +90,20 @@ def _session_date(value):
         return None
 
 
-def history_problem(rows, *, benchmark=False, check_values=True):
-    """Require 253 distinct, newest-first dated sessions with finite observations.
+def history_problem(rows, *, benchmark=False, check_values=True, min_rows=MIN_SCREEN_HISTORY):
+    """Require ``min_rows`` (default 253) distinct, newest-first dated sessions with finite observations.
 
     Failures return fixed codes only: missing_data, invalid_data, insufficient_history,
     duplicate_sessions, unordered_history. Row contents are never echoed.
     Screening defers values to each calculator's consumed window with check_values=False.
+    Candidate histories pass a lower ``min_rows`` so recent listings can be evaluated by
+    the young-stock rule; the benchmark keeps the full requirement.
     """
     if not rows:
         return "missing_data"
     if not isinstance(rows, list):
         return "invalid_data"
-    if len(rows) < MIN_SCREEN_HISTORY:
+    if len(rows) < min_rows:
         return "insufficient_history"
     previous = None
     for row in rows:

@@ -19,6 +19,7 @@ from analyze_earnings_trades import (
     CalendarDependencyMissingError,
     CalendarUnavailableError,
     _resolve_as_of,
+    analyze_stock,
     apply_entry_filter,
     classify_empty_calendar,
     explain_empty_selection,
@@ -1403,6 +1404,155 @@ class TestPreEarningsTrend:
         result = calculate_pre_earnings_trend(prices, "2025-01-10")
         assert result["score"] == 0.0
         assert "warning" in result
+
+    def test_bmo_excludes_earnings_day_post_announcement_close(self):
+        """BMO must anchor on prior trading day close, not post-earnings close (#944)."""
+        # Most-recent-first: index 0 is BMO earnings reaction day (2025-02-10)
+        prices = [
+            {
+                "date": "2025-02-10",
+                "open": 112.0,
+                "high": 117.0,
+                "low": 111.0,
+                "close": 116.0,
+                "volume": 3_000_000,
+            }
+        ]
+        for i in range(1, 30):
+            prices.append(
+                {
+                    "date": f"2025-01-{31 - i:02d}" if i <= 30 else f"2024-12-{i:02d}",
+                    "open": 100.0,
+                    "high": 101.0,
+                    "low": 99.0,
+                    "close": 100.0,
+                    "volume": 1_000_000,
+                }
+            )
+        prices[1]["date"] = "2025-02-07"
+
+        for timing in ("bmo", "BMO"):
+            result = calculate_pre_earnings_trend(prices, "2025-02-10", timing=timing)
+            assert result["return_20d_pct"] == 0.0
+            assert result["trend_direction"] == "up"
+            assert result["score"] == 50.0
+
+    def test_bmo_preserves_pre_earnings_rally_despite_post_earnings_selloff(self):
+        """BMO selloff on earnings day must not invert a 20-day pre-earnings rally (#944)."""
+        # Index 0: BMO earnings day sells off to 94.0
+        # Index 1..21: linear rally from 100.0 (index 21) to 116.0 (index 1)
+        prices = [
+            {
+                "date": "2025-02-10",
+                "open": 95.0,
+                "high": 96.0,
+                "low": 93.0,
+                "close": 94.0,
+                "volume": 3_000_000,
+            }
+        ]
+        for i in range(1, 35):
+            if i <= 21:
+                close = round(116.0 - (16.0 * (i - 1) / 20.0), 4)
+            else:
+                close = 100.0
+            prices.append(
+                {
+                    "date": f"2025-{(i // 22) + 1:02d}-{(i % 22) + 1:02d}",
+                    "open": close,
+                    "high": close,
+                    "low": close,
+                    "close": close,
+                    "volume": 1_000_000,
+                }
+            )
+        prices[1]["date"] = "2025-02-07"
+
+        bmo = calculate_pre_earnings_trend(prices, "2025-02-10", timing="bmo")
+        amc = calculate_pre_earnings_trend(prices, "2025-02-07", timing="amc")
+        assert bmo == amc
+        assert bmo["return_20d_pct"] == 16.0
+        assert bmo["trend_direction"] == "up"
+        assert bmo["score"] == 100.0
+
+    def test_unknown_and_default_timing_use_amc_window(self):
+        """Default 2-arg call, AMC, unknown, and None all anchor on earnings_date close."""
+        prices = []
+        for i in range(30):
+            close = 110.0 if i == 0 else 100.0
+            prices.append(
+                {
+                    "date": f"2025-{(i // 22) + 1:02d}-{(i % 22) + 1:02d}",
+                    "close": close,
+                    "volume": 1_000_000,
+                }
+            )
+        prices[0]["date"] = "2025-02-10"
+
+        default_res = calculate_pre_earnings_trend(prices, "2025-02-10")
+        amc_res = calculate_pre_earnings_trend(prices, "2025-02-10", timing="amc")
+        unknown_res = calculate_pre_earnings_trend(prices, "2025-02-10", timing="unknown")
+        none_res = calculate_pre_earnings_trend(prices, "2025-02-10", timing=None)
+
+        assert default_res == amc_res == unknown_res == none_res
+        assert default_res["return_20d_pct"] == 10.0
+        assert default_res["score"] == 85.0
+
+    def test_bmo_insufficient_data_boundary(self):
+        """BMO requires 21 bars after earnings_idx (prev day + 20-day lookback)."""
+        # 21 bars total (indices 0..20): sufficient for AMC (0..20), insufficient for BMO (1..21)
+        prices = [
+            {"date": f"2025-01-{21 - i:02d}", "close": 100.0, "volume": 1_000_000}
+            for i in range(21)
+        ]
+
+        amc = calculate_pre_earnings_trend(prices, "2025-01-21", timing="amc")
+        assert "warning" not in amc
+        assert amc["score"] == 50.0
+
+        bmo = calculate_pre_earnings_trend(prices, "2025-01-21", timing="bmo")
+        assert bmo["score"] == 0.0
+        assert "warning" in bmo
+
+    def test_analyze_stock_passes_bmo_timing_to_pre_earnings_trend(self):
+        """analyze_stock must pass timing so Monday BMO matches Friday AMC on pre-earnings trend (#944)."""
+        # Build 210 bars (most-recent-first): index 0 is reaction session (2025-02-10),
+        # index 1 is last pre-earnings close (2025-02-07).
+        prices = [
+            {
+                "date": "2025-02-10",
+                "open": 112.0,
+                "high": 117.0,
+                "low": 111.0,
+                "close": 116.0,
+                "volume": 3_000_000,
+            }
+        ]
+        for i in range(1, 210):
+            prices.append(
+                {
+                    "date": f"2024-{(i // 28) + 1:02d}-{(i % 28) + 1:02d}",
+                    "open": 100.0,
+                    "high": 101.0,
+                    "low": 99.0,
+                    "close": 100.0,
+                    "volume": 1_000_000,
+                }
+            )
+        prices[1]["date"] = "2025-02-07"
+
+        bmo_analysis = analyze_stock(prices, "2025-02-10", "bmo")
+        amc_analysis = analyze_stock(prices, "2025-02-07", "amc")
+
+        assert bmo_analysis["gap"]["gap_pct"] == 12.0
+        assert bmo_analysis["pre_earnings_trend"]["return_20d_pct"] == 0.0
+        assert bmo_analysis["pre_earnings_trend"]["score"] == 50.0
+        assert bmo_analysis["pre_earnings_trend"] == amc_analysis["pre_earnings_trend"]
+        assert bmo_analysis["composite"]["grade"] == "B"
+        assert (
+            bmo_analysis["composite"]["composite_score"]
+            == amc_analysis["composite"]["composite_score"]
+        )
 
 
 # ===========================================================================

@@ -17,7 +17,7 @@ with ``data_gap: True`` and a ``reason``. The quality score then stays an int:
 from _market_calendar import previous_full_session_index
 from _price_bars import find_bar_gaps, read_price
 from ftd_lifecycle import assess_lifecycle, select_ftd_source
-from history_dates import validate_history
+from session_sequence import normalize_sessions
 
 UNAVAILABLE_SIGNAL = "Unavailable: data gap"
 
@@ -517,25 +517,25 @@ def assess_post_ftd_health(
         ``data_quality`` per index. A power-trend-only gap leaves ``data_gap``
         False and shows up as ``power_trend: None`` with a reason.
     """
-    histories = []
-    for key, history in (("sp500", sp500_history), ("nasdaq", nasdaq_history)):
-        clean, audit, error = validate_history(history or [])
-        index = market_state.setdefault(key, {})
-        quality = index.setdefault("data_quality", {})
-        if audit["duplicate_rows_dropped"]:
-            quality.update(audit)
-        if error:
-            index.update(data_gap=True, error=error, state="NO_SIGNAL", market_status=None)
-            market_state.update(
-                data_gap=True, combined_state="NO_SIGNAL", dual_confirmation=False, ftd_index=None
-            )
-        histories.append(clean)
-    sp500_history, nasdaq_history = histories
     # Recompute primary-event health; never reuse a past evaluation's fields.
     market_state.pop("post_ftd_distribution", None)
     market_state.pop("ftd_invalidation", None)
     data_gap = bool(market_state.get("data_gap"))
-    index_gap = any((market_state.get(key) or {}).get("data_gap") for key in ("sp500", "nasdaq"))
+    # Count sessions on the same one-bar-per-day history the rally tracker
+    # replayed (issue #921): drop exact duplicates; an unresolvable sequence is a gap.
+    sp500_history, sp500_sequence = normalize_sessions(sp500_history or [])
+    nasdaq_history, nasdaq_sequence = normalize_sessions(nasdaq_history or [])
+    for key, sequence in (("sp500", sp500_sequence), ("nasdaq", nasdaq_sequence)):
+        if sequence["error"]:
+            index = market_state.setdefault(key, {})
+            index.update(
+                data_gap=True, error=sequence["error"], state="NO_SIGNAL", market_status=None
+            )
+            index.setdefault("data_quality", {})["sequence_error"] = sequence["error"]
+    sequence_gap = bool(sp500_sequence["error"] or nasdaq_sequence["error"])
+    index_gap = sequence_gap or any(
+        (market_state.get(key) or {}).get("data_gap") for key in ("sp500", "nasdaq")
+    )
 
     # Find which index has the confirmed FTD. With a gapped index there is no
     # FTD source at all (get_market_state already reports NO_SIGNAL): promoting

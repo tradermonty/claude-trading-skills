@@ -234,11 +234,11 @@ def fixed_analysis_date(monkeypatch):
     # This fixture includes the Monday after the 2026 Thanksgiving half day.
     from datetime import datetime as real_datetime
 
-    import history_dates
+    import session_sequence
 
     class Clock(real_datetime):
         @classmethod
         def now(cls, tz=None):
             return real_datetime(2026, 12, 1, tzinfo=tz)
 
-    monkeypatch.setattr(history_dates, "datetime", Clock)
+    monkeypatch.setattr(session_sequence, "datetime", Clock)

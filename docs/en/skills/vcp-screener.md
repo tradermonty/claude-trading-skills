@@ -11,7 +11,7 @@ permalink: /en/skills/vcp-screener/
 # VCP Screener
 {: .no_toc }
 
-Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP). Identifies Stage 2 uptrend stocks forming tight bases with contracting volatility near breakout pivot points.
+Screen the S&P 500 or all US-listed stocks for Mark Minervini's Volatility Contraction Pattern (VCP) and the related bases he buys. Each run reports strict VCPs, a broader list of setup candidates, a short Focus List to read first, and the names that broke out today.
 {: .fs-6 .fw-300 }
 
 <span class="badge badge-api">FMP Required</span>
@@ -37,6 +37,19 @@ The VCP Screener automates detection of Mark Minervini's Volatility Contraction 
 - The screener applies objective, quantitative criteria to identify patterns across the entire S&P 500
 - Provides precise trade setups with pivot points, stop-loss levels, and risk percentages
 - Separates entry-ready stocks from those still forming (developing patterns)
+- Surfaces the bases Minervini actually buys, not only textbook VCPs: on his 2021 championship entries the
+  strict VCP found none, the broader setup-candidate tier found 15 of 20
+- Tells you what to read first (Focus List) and what broke out today (Breakouts Today)
+
+**What a run gives you (2026-11-30 close, all US-listed stocks):**
+
+| Section | What it is | Count |
+|---|---|---|
+| Breakouts Today | Closed above a tight pause or the setup pivot on >= 1.4x volume | 24 |
+| Focus List | Setup candidates that are strong (12-month RS top half), near the pivot (-5% to +3%) and shallow (base <= 8%) | 54 |
+| Setup Candidates | Relaxed VCP, cup with handle / cheat, or short base within -8% to +3% of the pivot | 246 |
+| Strict VCP | Names that pass the original `valid_vcp` check, listed as a Finviz link under "Finviz Charts" | 7 |
+| Quick Scan / Section A / Section B | The full ranked list by composite score (all analyzed names, split by `entry_ready`), with trade setups | top `--top` |
 
 **3-Phase Pipeline:**
 1. **Pre-Filter** -- Quote-based screening on price, volume, and 52-week position (~101 API calls)
@@ -73,9 +86,16 @@ export FMP_API_KEY=your_key_here
 # Default: screen top 100 S&P 500 candidates
 python3 skills/vcp-screener/scripts/screen_vcp.py --output-dir reports/
 
+# All S&P 500 names, or every US-listed stock and ADR (about 2,300 API calls, 10-15 minutes)
+python3 skills/vcp-screener/scripts/screen_vcp.py --full-sp500 --output-dir reports/
+python3 skills/vcp-screener/scripts/screen_vcp.py --universe-us --output-dir reports/
+
 # Or tell Claude:
 # "Screen S&P 500 stocks for VCP patterns"
+# "Scan all US stocks for VCP setups and show today's breakouts and the focus list"
 ```
+
+The console prints Finviz chart links for each section; open them to check the charts.
 
 ---
 
@@ -106,6 +126,24 @@ python3 skills/vcp-screener/scripts/screen_vcp.py --output-dir reports/
 - Calculates: contraction depths, contraction ratios, volume dry-up, pivot price
 - **Two-axis scoring** separates pattern quality (composite score) from execution readiness (execution state), preventing strong but extended stocks from receiving buy signals
 - Composite scoring combines trend template score, VCP pattern quality, volume pattern, relative strength, and pivot proximity
+
+---
+
+**After Phase 3 -- Candidates, Focus and Breakouts (No Additional API Calls):**
+- **Setup candidates:** a wider tier than the strict VCP. A base qualifies when the close is within -8% to +3% of
+  its pivot and it is one of: a relaxed VCP, a cup with handle or cheat pause, or a short 2-4 week base right after
+  a power move. Recent listings (30-199 sessions) are evaluated with a young-stock rule instead of being dropped.
+- **Order:** candidates are ranked by 12-month return versus SPY, 50-day dollar volume and volume dry-up.
+- **Focus:** candidates that are in the top half on 12-month strength, within -5% to +3% of the pivot, and on a base
+  no deeper than 8% (so the stop can sit close) are marked `focus` and listed first.
+- **Breakouts today:** a close above the high of the shortest tight pause (3-10 sessions, range <= 8%, quiet volume),
+  or above yesterday's setup pivot, on volume of at least 1.4x the 50-day average. The early (pause) trigger also
+  needs the close above the 50-day moving average.
+- None of these change the strict VCP result, its composite score or its execution state.
+
+**Universe options:** the default screens the top 100 S&P 500 names after the pre-filter; `--full-sp500` analyzes
+every S&P 500 pass; `--universe-us` builds the list from the FMP company screener (NYSE, NASDAQ, AMEX common stocks
+and ADRs, price > $10, volume > 200,000; about 2,300 names).
 
 ---
 
@@ -210,6 +248,27 @@ NVDA (Score: 92.1 - Textbook VCP)
 3. Your initial risk is 6.6% of position value
 4. Use Position Sizer to calculate the exact number of shares based on your account size and risk tolerance
 
+### Example 7: Morning Routine on All US Stocks
+
+```bash
+python3 skills/vcp-screener/scripts/screen_vcp.py --universe-us --output-dir reports/
+```
+
+Read the report top-down:
+1. **Breakouts Today** -- names that cleared a tight pause or their pivot on volume today. Check the chart and how far
+   the close is above the level before acting; more than 5% above is extended.
+2. **Focus List** -- strong, near-pivot, shallow-base candidates. These are the names to watch for a breakout.
+3. **Setup Candidates** -- the full watchlist in rank order, for names the focus rule left out.
+4. **Quick Scan, Section A and Section B** -- every analyzed name by composite score with trade setups, split by
+   `entry_ready`. Strict VCPs are not a separate section: open the "Strict VCP" link under Finviz Charts, or run with
+   `--strict` to keep only `valid_vcp` names in these sections.
+
+On 2026-11-30, ADPT and FENC left the setup table because they broke out (+4.6% and +4.8% above the pivot) and
+appeared under Breakouts Today instead; CME appeared as an early break of a 3-day pause ($314.58) on 1.74x volume.
+
+**Why it matters:** the list goes from about 2,300 names to a few dozen you can read before the open, without
+dropping the base shapes Minervini actually buys.
+
 ---
 
 ## 6. Understanding the Output
@@ -218,7 +277,7 @@ Read `evaluation_coverage` first: reports show evaluated / total and a verdict o
 `complete`, `partial` or `not_evaluable`. With incomplete coverage, zero candidates
 means **undetermined**, not no opportunities. Valid filter rejections count as
 evaluated; missing data, provider/plan failures and candidate-cap exclusions do
-not. Full candidate evaluation needs 253 dated stock and benchmark sessions: each row needs a valid ISO date, dates must be distinct and newest-first (duplicate, undated or out-of-order history is not evaluated). Price/volume validity is checked only where consumed, not across every fetched value.
+not. Full candidate evaluation needs 253 dated benchmark sessions and 30 dated stock sessions: each row needs a valid ISO date, dates must be distinct and newest-first (duplicate, undated or out-of-order history is not evaluated). Price/volume validity is checked only where consumed, not across every fetched value.
 Displayed top-N and mode filters do not change these counts. This applies to
 cross-sectional screening, not the historical single-ticker mode.
 
@@ -293,12 +352,52 @@ Each stock receives both a **quality rating** (pattern strength) and an **execut
 
 ---
 
+### Setup candidates (broader tier)
+
+Each analysis also carries a `setup_candidate` block, and the Markdown report lists these names
+in a "Setup Candidates (broader tier)" table. The tier is wider than `valid_vcp`: a relaxed VCP or a
+cup with handle / cheat pause whose close is within -8% to +3% of its pivot. Minervini treats
+volatility contraction as a trait inside many named bases, so this tier surfaces bases he actually
+bought that the strict VCP misses. On his 2021 US Investing Championship entries it recalls 15 of 20
+judgeable entries (the strict VCP recalls 0 of 17). It is a watchlist, not a buy signal, and it does
+not change `valid_vcp`, the composite score or the execution state.
+
+A third type, `short_base`, catches a 2-4 week base right after a power move (>= 20% advance,
+<= 20% drawdown, volume drying up). It is tried only when the VCP variant and the cup are not at a
+pivot; on 132 Minervini entries it surfaced 21 the other types missed, including TGTX on 2026-11-24.
+
+Recent listings with 30-199 sessions cannot pass the 200-day Trend Template; they are analyzed only
+when the close is within 25% of the high since listing, and are marked `young_stock: true`.
+See `references/minervini_setup_taxonomy.md` for the definitions.
+
+The table is ordered by `setup_candidate.rank`: the mean of three percentile ranks among the day's
+candidates, the 12-month return minus SPY's, 50-day average dollar volume, and volume dry-up
+(10-day / 50-day). Names whose 12-month RS is in the top half, whose close is within -5% to +3% of
+the pivot, and whose base is at most 8% deep are marked `focus` and listed first under "Focus List".
+In research on periods not used to choose the rule, the focus list kept about a third of the
+candidates and 13 of 17 Minervini entries (about 6 by chance). It is a reading list, not a buy signal.
+
+**Breakouts today.** `early_entry` flags a close above the high of the shortest tight pause in the prior
+3-10 sessions (range <= 8%, quiet volume) on volume of at least 1.4x the 50-day average; `breakout_today`
+flags a close above yesterday's setup-candidate pivot on the same volume rule. Such names are listed
+under "Breakouts Today", because they often leave the setup table on the breakout day. Across 132
+Minervini entries the early trigger fired around 52 of them, versus about 9.6 by chance; performance
+after the breakout was not measured.
+
+The report also carries Finviz chart links (`finviz_urls` in JSON, "Finviz Charts" in Markdown,
+and the console) for the strict VCP names and for the setup tier in rank order, 50 symbols per URL.
+
 ## 7. Tips & Best Practices
 
 - **Volume confirmation is critical.** A breakout above the pivot on volume below average is suspicious. Look for breakout volume at least 1.5x the 50-day average (the default threshold).
 - **Tighter is better.** The best VCPs show T3 (or final contraction) depth under 10%. When the stock barely moves despite market volatility, supply is truly exhausted.
 - **Check the broader market.** VCP breakouts have the highest success rate in confirmed market uptrends. Combine with Market Environment Analysis or Breadth Chart Analyst to verify conditions.
 - **Do not chase extended stocks.** If a stock is more than 5% above its pivot, the risk/reward ratio deteriorates significantly. Wait for a pullback to the pivot or for a new pattern to form.
+- **Start with Focus List and Breakouts Today.** They are the short lists. The full setup table is a watchlist, not a
+  buy list.
+- **Respect the validation limits.** The candidate, focus and breakout rules were checked against Minervini's past
+  entries (they appear on his buy days far more often than chance), but performance after the breakout was not
+  measured. Treat them as a reading order, not a forecast.
 - **Use prebreakout mode for focused output.** The `--mode prebreakout` flag shows only entry-ready candidates, filtering out noise from extended or developing patterns.
 - **Adjust parameters for research.** The default parameters work well for most market conditions. Tighten `--min-contractions` and `--breakout-volume-ratio` in choppy markets; loosen them in strong uptrends.
 
@@ -328,7 +427,7 @@ Each stock receives both a **quality rating** (pattern strength) and an **execut
 - Check market conditions with Breadth Chart Analyst -- VCPs form primarily in Stage 2 uptrends
 - Try `--trend-min-score 80` (looser trend filter)
 - Try `--min-contractions 2` (default) instead of 3
-- Expand the universe with `--full-sp500` (requires paid API tier)
+- Expand the universe with `--full-sp500` (requires paid API tier), or to US-listed stocks and ADRs with `--universe-us` (about 2,300 API calls)
 
 ### API rate limit (429 error)
 
@@ -356,6 +455,7 @@ Stocks with minimal price movement (average true range < 1% of price) are filter
 | `--output-dir` | No | `.` | Output directory |
 | `--universe` | No | S&P 500 | Custom symbols to screen |
 | `--full-sp500` | No | `false` | Screen all S&P 500 (requires paid API) |
+| `--universe-us` | No | `false` | Screen US-listed common stocks and ADRs (NYSE, NASDAQ, AMEX; price > $10, volume > 200k) from the FMP company screener; about 2,300 API calls, 10-15 minutes. Cannot be combined with `--universe` |
 | `--mode` | No | `all` | Output mode: `all` or `prebreakout` (entry-ready only) |
 | `--max-above-pivot` | No | `3.0` | Max % above pivot for entry-ready classification |
 | `--max-risk` | No | `15.0` | Max risk % for entry-ready |
