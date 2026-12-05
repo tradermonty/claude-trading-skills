@@ -73,6 +73,12 @@ exits 1 without a report. Otherwise the report is written with verdict
 before the statistics: exit 0 means the report was written, not that every
 symbol was evaluated.
 
+`--peak-window` and `--trough-window` independently set the number of trading
+days on each side of a candidate and must be positive integers. Evaluation needs
+at least `2 * max(peak_window, trough_window) + 1` bars. Analyses made before
+the fix for #956 with different windows used the peak window for both: rerun
+those analyses rather than only regenerating the HTML.
+
 ```bash
 python3 skills/downtrend-duration-analyzer/scripts/analyze_downtrends.py \
   --sector "Technology" \
