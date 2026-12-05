@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- ibd-distribution-day-monitor, market-top-detector: check that each index history is one bar per trading day before counting distribution days. An exact duplicate adjacent bar is dropped and reported (`duplicate_session_dropped` / `duplicate_dates_dropped`); a same-date row with different values or an out-of-order row makes the symbol (IBD, `session_sequence_error`, no exposure adds) or the distribution component (market-top, score 50) unavailable with a "Data error:" message naming the date, and IBD also rejects invalid or future-dated rows. Completes the sibling audit of ftd-detector (#921).
 - downtrend-duration-analyzer: apply peak and trough windows independently, require enough history for both and display both values in the HTML report. Earlier analyses with differing windows must be rerun; regenerating HTML cannot correct their data (#956).
 - exit-manager: add offline long-position exit-rule evaluation with finite-value and quantity validation, batch input errors, stop/target/trailing/timeout/regime/cooldown rules, and no broker execution. Register metadata, bilingual guides, navigator snapshot, package, and input regression tests (#948).
 

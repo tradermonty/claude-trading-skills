@@ -21,6 +21,7 @@ Scoring:
 from _price_bars import read_price
 from price_bar_utils import gaps, unavailable
 from price_bar_utils import price as bar_price
+from session_sequence import normalize_sessions
 
 
 def calculate_distribution_days(sp500_history: list[dict], nasdaq_history: list[dict]) -> dict:
@@ -53,6 +54,7 @@ def calculate_distribution_days(sp500_history: list[dict], nasdaq_history: list[
                 if valid
                 else None,
                 "details": values["details"],
+                "duplicate_dates_dropped": values.get("duplicate_dates_dropped", []),
                 "data_available": valid,
             }
         result.update(effective_count=None, raw_score=None, primary_index=None)
@@ -106,20 +108,40 @@ def calculate_distribution_days(sp500_history: list[dict], nasdaq_history: list[
             "stalling_days": sp500_result["stalling_days"],
             "effective_count": sp500_effective,
             "details": sp500_result["details"],
+            "duplicate_dates_dropped": sp500_result.get("duplicate_dates_dropped", []),
         },
         "nasdaq": {
             "distribution_days": nasdaq_result["distribution_days"],
             "stalling_days": nasdaq_result["stalling_days"],
             "effective_count": nasdaq_effective,
             "details": nasdaq_result["details"],
+            "duplicate_dates_dropped": nasdaq_result.get("duplicate_dates_dropped", []),
         },
     }
 
 
 def _count_distribution_days(history: list[dict], index_name: str) -> dict:
     """Count distribution and stalling days in the last 25 trading days"""
+    # One bar per trading day (#921): drop exact duplicates, reject ambiguous sequences.
+    history, sequence = normalize_sessions(history, max_sessions=26)
+    dropped = sequence["dropped_duplicates"]
+    if sequence["error"]:
+        return {
+            "distribution_days": 0,
+            "stalling_days": 0,
+            "details": [],
+            "data_available": False,
+            "data_gaps": sequence["error"],
+            "duplicate_dates_dropped": dropped,
+        }
+
     if not history or len(history) < 2:
-        return {"distribution_days": 0, "stalling_days": 0, "details": []}
+        return {
+            "distribution_days": 0,
+            "stalling_days": 0,
+            "details": [],
+            "duplicate_dates_dropped": dropped,
+        }
 
     bad = gaps(history[:26], ("close", "volume"), {"close": "adjClose"})
     if bad:
@@ -129,6 +151,7 @@ def _count_distribution_days(history: list[dict], index_name: str) -> dict:
             "details": [],
             "data_available": False,
             "data_gaps": bad,
+            "duplicate_dates_dropped": dropped,
         }
 
     # We need at least 26 days to check 25 days of change
@@ -186,6 +209,7 @@ def _count_distribution_days(history: list[dict], index_name: str) -> dict:
         "distribution_days": distribution_days,
         "stalling_days": stalling_days,
         "details": details,
+        "duplicate_dates_dropped": dropped,
     }
 
 
