@@ -62,6 +62,7 @@ def test_standalone_copies_match_shared_contract():
         "stockbee-exhaustion-hammer-screener",
         "market-breadth-analyzer",
         "uptrend-analyzer",
+        "canslim-screener",
     ):
         assert (ROOT / "skills" / skill / "scripts/evaluation_coverage.py").read_bytes() == source
 
