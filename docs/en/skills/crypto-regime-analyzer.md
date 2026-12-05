@@ -99,6 +99,17 @@ zero-filled or resampled. Invalid BTC history prevents a normal report; optional
 dominance failure remains explicitly unavailable. Funding is outside these
 CoinGecko response contracts. Scoring formulas remain unchanged.
 
+Binance funding is validated as a batch before use or caching. A malformed
+selected rate or duplicate selected pair makes the entire funding component
+unavailable, rather than retaining an apparently valid prefix. Rates must be
+finite non-boolean numbers in [-1, 1]; API decimal strings are normalized, while
+cached rates must already be numeric and belong to the requested cohort.
+Invalid caches are refreshed; failed acquisition/validation is not cached.
+Missing USDT perpetuals and unrelated delivery contracts are allowed, so this
+does not establish complete funding coverage for the tracked coin universe.
+These consumer checks do not establish live Binance compatibility or scheduled
+canary coverage; regional HTTP restrictions remain unavailable data.
+
 ### Phase 2: Interpret the Output
 
 The script writes `crypto_regime.json` (machine-readable, for chaining into other skills) and `crypto_regime.md` (one-page report), and prints a one-line summary:
@@ -126,6 +137,7 @@ block, size, or execute a trade.
 
 **Scripts:**
 
+- `skills/crypto-regime-analyzer/scripts/binance_payloads.py`
 - `skills/crypto-regime-analyzer/scripts/coingecko_payloads.py`
 - `skills/crypto-regime-analyzer/scripts/crypto_regime_analyzer.py`
 - `skills/crypto-regime-analyzer/scripts/data_client.py`
