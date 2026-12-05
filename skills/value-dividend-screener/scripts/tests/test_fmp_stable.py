@@ -73,6 +73,16 @@ class TestGetRouting:
         metrics = client.get_key_metrics("AAPL", limit=1)
         assert metrics[0]["roe"] == 1.52
 
+    def test_key_metrics_null_roe_alias_is_unknown(self):
+        client, _ = _client(lambda *a, **k: _resp(200, [{"returnOnEquity": None}]))
+        metrics = client.get_key_metrics("AAPL", limit=1)
+        assert metrics[0]["roe"] is None
+        quality = StockAnalyzer.calculate_quality_score(
+            metrics, [{"revenue": 100, "netIncome": 15}]
+        )
+        assert quality["roe"] is None
+        assert quality["quality_score"] == 50.0
+
     def test_cashflow_dividends_paid_alias(self):
         client, _ = _client(lambda *a, **k: _resp(200, [{"netDividendsPaid": -15_000_000}]))
         cf = client.get_cash_flow("AAPL", limit=1)
