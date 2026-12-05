@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- crypto-regime-analyzer: validate Binance funding batches and cohort-scoped caches before publishing or storing rates; malformed selected rows no longer retain a usable prefix, and boolean rates are rejected. Funding remains best-effort and unavailable on failure; live contract/canary coverage remains open (Refs #332).
 - downtrend-duration-analyzer: apply peak and trough windows independently, require enough history for both and display both values in the HTML report. Earlier analyses with differing windows must be rerun; regenerating HTML cannot correct their data (#956).
 - exit-manager: add offline long-position exit-rule evaluation with finite-value and quantity validation, batch input errors, stop/target/trailing/timeout/regime/cooldown rules, and no broker execution. Register metadata, bilingual guides, navigator snapshot, package, and input regression tests (#948).
 
