@@ -174,6 +174,35 @@ def test_differently_formatted_label_with_same_values_is_a_duplicate():
     assert [s["date"] for s in sessions] == ["2026-11-20", "2026-11-19"]
 
 
+def test_as_of_slice_keeps_a_conflicting_same_day_row_in_another_format():
+    # Codex review round 3: slicing must use the session day, like validation.
+    clean = distribution_history(90)
+    as_of = clean[0]["date"]
+    conflicting = copy.deepcopy(clean)
+    first = copy.deepcopy(conflicting[0])
+    first["date"] = as_of + " 00:00:00"
+    first["close"] += 1.0
+    conflicting.insert(0, first)
+    with pytest.raises(SessionSequenceError, match=as_of):
+        _analyze(conflicting, as_of=as_of)
+
+
+def test_missing_newest_date_is_unavailable_not_a_crash(monkeypatch, tmp_path):
+    # Codex review round 3: no KeyError before session validation runs.
+    clean = distribution_history(90)
+    broken = copy.deepcopy(clean)
+    del broken[0]["date"]
+    rc, _, out = run_main(
+        monkeypatch, tmp_path, {"QQQ": broken, "SPY": clean}, ["--symbols", "QQQ,SPY"]
+    )
+    assert rc == 0
+    payload = json.loads(next(out.glob("*.json")).read_text(encoding="utf-8"))
+    [entry] = payload["audit"]["symbols_unavailable"]
+    assert entry["symbol"] == "QQQ"
+    assert entry["reason"] == "session_sequence_error"
+    assert payload["audit"]["symbols_loaded"] == ["SPY"]
+
+
 def test_lookback_minimum_is_rechecked_after_dropping_duplicates():
     # Codex review: 79 distinct sessions plus one duplicate are still below 80.
     short = distribution_history(79)

@@ -58,9 +58,8 @@ def normalize_sessions(history: list, max_sessions: int | None = None) -> tuple[
         raw = bar.get("date") if isinstance(bar, Mapping) else None
         label = None if raw is None else str(raw)
         key = None if label is None else _session_key(label)
-        full = max_sessions is not None and len(sessions) >= max_sessions
-        if full and (key is None or key != previous_key):
-            break
+        # The first row past a full window is still checked (duplicate, conflict,
+        # order) because the window's oldest row is a comparison baseline.
         if key is not None and previous_key is not None:
             if key == previous_key:
                 if isinstance(previous, Mapping) and _values(bar) == _values(previous):
@@ -75,6 +74,8 @@ def normalize_sessions(history: list, max_sessions: int | None = None) -> tuple[
                     dropped,
                     f"Data error: bar dated {label} follows {previous_label} (out of order)",
                 )
+        if max_sessions is not None and len(sessions) >= max_sessions:
+            break
         if key is not None:
             previous_label, previous_key = label, key
         previous = bar

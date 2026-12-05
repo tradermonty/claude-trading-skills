@@ -105,6 +105,15 @@ def test_conflict_on_the_window_baseline_is_detected():
     assert history[25]["date"] in result["data_gaps"]
 
 
+def test_swap_across_the_window_boundary_is_detected():
+    # Codex review round 3: rows 25 and 26 swapped would change the baseline.
+    history = _dated_history()
+    history[25], history[26] = history[26], history[25]
+    result = _count_distribution_days(history, "S&P 500")
+    assert result["data_available"] is False
+    assert "out of order" in result["data_gaps"]
+
+
 def test_duplicates_collapsing_to_one_bad_session_stay_unavailable():
     # Codex review round 2: two identical bars with a missing close must not read as clear.
     bad = {"date": "2026-04-30", "close": None, "volume": 1000}
