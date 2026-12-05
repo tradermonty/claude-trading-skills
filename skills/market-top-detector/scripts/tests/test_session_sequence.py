@@ -182,6 +182,20 @@ def test_report_names_dropped_duplicate_dates(tmp_path):
     assert clean[3]["date"] in text
 
 
+def test_report_keeps_duplicate_note_when_component_is_unavailable(tmp_path):
+    # Codex review round 4: S&P duplicate dropped while NASDAQ has an order error.
+    clean = _dated_history()
+    bad = copy.deepcopy(clean)
+    bad[5], bad[6] = bad[6], bad[5]
+    dd = calculate_distribution_days(_with_duplicate(clean, 3), bad)
+    assert dd["data_available"] is False
+    path = tmp_path / "report.md"
+    generate_markdown_report(_analysis(dd), str(path))
+    text = path.read_text()
+    assert "Data error:" in text
+    assert f"dated {clean[3]['date']}" in text
+
+
 def test_report_names_anomaly_for_unavailable_component(tmp_path):
     clean = _dated_history()
     bad = copy.deepcopy(clean)

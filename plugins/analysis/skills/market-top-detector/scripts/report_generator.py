@@ -190,6 +190,7 @@ def generate_markdown_report(analysis: dict, output_file: str):
         lines.append("N/A — UNAVAILABLE: Invalid or missing input data.")
         for source, detail in dist.get("data_gaps", {}).items():
             lines.append(f"- {source}: {detail}")
+        lines.extend(_duplicate_bar_notes(dist.get("sp500") or {}, dist.get("nasdaq") or {}))
     elif dist:
         sp = dist.get("sp500", {})
         nq = dist.get("nasdaq", {})
