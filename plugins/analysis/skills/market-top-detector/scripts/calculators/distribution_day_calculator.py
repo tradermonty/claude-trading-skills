@@ -135,24 +135,23 @@ def _count_distribution_days(history: list[dict], index_name: str) -> dict:
             "duplicate_dates_dropped": dropped,
         }
 
-    if not history or len(history) < 2:
-        return {
-            "distribution_days": 0,
-            "stalling_days": 0,
-            "details": [],
-            "duplicate_dates_dropped": dropped,
-        }
+    empty = {"distribution_days": 0, "stalling_days": 0, "details": []}
+    # A history that was two or more rows before deduplication is still price-checked,
+    # so duplicates collapsing to one bad session stay unavailable instead of clear.
+    if len(history) < 2 and not dropped:
+        return {**empty, "duplicate_dates_dropped": dropped}
 
     bad = gaps(history[:26], ("close", "volume"), {"close": "adjClose"})
     if bad:
         return {
-            "distribution_days": 0,
-            "stalling_days": 0,
-            "details": [],
+            **empty,
             "data_available": False,
             "data_gaps": bad,
             "duplicate_dates_dropped": dropped,
         }
+
+    if len(history) < 2:
+        return {**empty, "duplicate_dates_dropped": dropped}
 
     # We need at least 26 days to check 25 days of change
     # history[0] = most recent, history[1] = day before, etc.

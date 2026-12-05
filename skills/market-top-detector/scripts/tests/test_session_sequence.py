@@ -105,6 +105,18 @@ def test_conflict_on_the_window_baseline_is_detected():
     assert history[25]["date"] in result["data_gaps"]
 
 
+def test_duplicates_collapsing_to_one_bad_session_stay_unavailable():
+    # Codex review round 2: two identical bars with a missing close must not read as clear.
+    bad = {"date": "2026-04-30", "close": None, "volume": 1000}
+    result = _count_distribution_days([dict(bad), dict(bad)], "S&P 500")
+    assert result["data_available"] is False
+    assert result["data_gaps"]
+    assert result["duplicate_dates_dropped"] == ["2026-04-30"]
+    combined = calculate_distribution_days([dict(bad), dict(bad)], _dated_history())
+    assert combined["data_available"] is False
+    assert combined["score"] == 50
+
+
 def test_non_iso_labels_are_not_judged():
     sessions, report = normalize_sessions([{"date": "day-0", "close": 1}, {"date": "day-1"}])
     assert len(sessions) == 2 and report["error"] is None
