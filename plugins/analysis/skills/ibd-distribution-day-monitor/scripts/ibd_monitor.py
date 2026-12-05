@@ -279,6 +279,18 @@ def _build_cluster_state(d5: int, d15: int, d25: int) -> dict:
     }
 
 
+def _dedupe_flags(
+    dropped: list[dict], sessions: int, required_min: int, audit_flags: list[str]
+) -> list[str]:
+    """Flags for dropped duplicates; the lookback minimum is rechecked after the drop."""
+    if not dropped:
+        return []
+    flags = ["duplicate_sessions_dropped"]
+    if sessions < required_min and "insufficient_lookback" not in audit_flags:
+        flags.append("insufficient_lookback")
+    return flags
+
+
 def _mark_unavailable(
     symbol: str,
     reason: str,
@@ -314,8 +326,9 @@ def analyze_index(
     sequence_skipped = [
         {"date": d, "reason": "duplicate_session_dropped"} for d in sequence["dropped_duplicates"]
     ]
-    if sequence_skipped:
-        audit_flags.append("duplicate_sessions_dropped")
+    audit_flags.extend(
+        _dedupe_flags(sequence_skipped, len(effective_history), required_min, audit_flags)
+    )
     quality_flags, quality_skipped = validate_history_quality(effective_history)
     audit_flags.extend(quality_flags)
     effective_history = normalize_history(effective_history)

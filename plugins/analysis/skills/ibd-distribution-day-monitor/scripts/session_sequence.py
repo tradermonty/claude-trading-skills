@@ -32,6 +32,10 @@ def _iso_day(label):
         return None
 
 
+def _values(bar):
+    return {key: value for key, value in bar.items() if key != "date"}
+
+
 def normalize_sessions(history: list, today: date | None = None) -> tuple[list, dict]:
     """Return ``(sessions, report)`` for a newest-first history.
 
@@ -57,7 +61,8 @@ def normalize_sessions(history: list, today: date | None = None) -> tuple[list, 
             )
         if previous_date is not None:
             if day == previous_date:
-                if bar == previous:
+                # Same values with a differently formatted label is still a duplicate.
+                if _values(bar) == _values(previous):
                     dropped.append(label)
                     continue
                 return sessions, _report(

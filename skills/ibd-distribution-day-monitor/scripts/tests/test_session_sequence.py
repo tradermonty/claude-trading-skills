@@ -161,3 +161,24 @@ def test_time_suffixed_dates_are_accepted_and_compared_by_day():
     sessions, report = normalize_sessions(rows, today=date(2026, 11, 20))
     assert report == {"dropped_duplicates": ["2026-11-19 00:00:00"], "error": None}
     assert len(sessions) == 2
+
+
+def test_differently_formatted_label_with_same_values_is_a_duplicate():
+    rows = [
+        {"date": "2026-11-20", "close": 2.0},
+        {"date": "2026-11-20 00:00:00", "close": 2.0},
+        {"date": "2026-11-19", "close": 1.0},
+    ]
+    sessions, report = normalize_sessions(rows, today=date(2026, 11, 20))
+    assert report == {"dropped_duplicates": ["2026-11-20 00:00:00"], "error": None}
+    assert [s["date"] for s in sessions] == ["2026-11-20", "2026-11-19"]
+
+
+def test_lookback_minimum_is_rechecked_after_dropping_duplicates():
+    # Codex review: 79 distinct sessions plus one duplicate are still below 80.
+    short = distribution_history(79)
+    _, clean_flags = _analyze(short)
+    assert "insufficient_lookback" in clean_flags
+    _, flags = _analyze(_with_duplicate(short, 10))
+    assert "duplicate_sessions_dropped" in flags
+    assert "insufficient_lookback" in flags

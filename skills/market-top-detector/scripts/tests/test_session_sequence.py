@@ -75,6 +75,36 @@ def test_defect_beyond_analyzed_window_is_not_judged():
     assert "data_gaps" not in _count_distribution_days(history, "S&P 500")
 
 
+def test_timestamp_suffixed_label_is_the_same_session():
+    # Codex review: "YYYY-MM-DD" and "YYYY-MM-DD 00:00:00" are one session.
+    clean = _dated_history()
+    dup = _with_duplicate(clean, 3)
+    dup[4]["date"] = dup[4]["date"] + " 00:00:00"
+    result = _count_distribution_days(dup, "S&P 500")
+    assert result["distribution_days"] == 1
+    assert result["duplicate_dates_dropped"] == [dup[4]["date"]]
+
+
+def test_timestamp_suffixed_history_still_checks_order():
+    history = _dated_history()
+    for bar in history:
+        bar["date"] += " 00:00:00"
+    history[5], history[6] = history[6], history[5]
+    _, report = normalize_sessions(history)
+    assert report["error"] and "out of order" in report["error"]
+
+
+def test_conflict_on_the_window_baseline_is_detected():
+    # Codex review: row 25 is the comparison baseline for the last counted day.
+    history = _dated_history()
+    conflict = copy.deepcopy(history[25])
+    conflict["close"] += 5.0
+    history.insert(26, conflict)
+    result = _count_distribution_days(history, "S&P 500")
+    assert result["data_available"] is False
+    assert history[25]["date"] in result["data_gaps"]
+
+
 def test_non_iso_labels_are_not_judged():
     sessions, report = normalize_sessions([{"date": "day-0", "close": 1}, {"date": "day-1"}])
     assert len(sessions) == 2 and report["error"] is None

@@ -22,45 +22,61 @@ from datetime import date
 
 
 def _iso_day(label):
+    # Like the CLI boundary, read the session day from the first ten characters,
+    # so "2026-11-20" and "2026-11-20 00:00:00" are the same session.
     try:
-        return date.fromisoformat(label)
+        return date.fromisoformat(label[:10])
     except (TypeError, ValueError):
         return None
+
+
+def _session_key(label):
+    """Calendar day when the label is ISO, else the raw label (test dummies)."""
+    day = _iso_day(label)
+    return day if day is not None else label
+
+
+def _values(bar):
+    return {key: value for key, value in bar.items() if key != "date"}
 
 
 def normalize_sessions(history: list, max_sessions: int | None = None) -> tuple[list, dict]:
     """Return ``(sessions, report)`` for a newest-first history.
 
     Scanning stops once ``max_sessions`` distinct rows are kept, so a defect
-    far outside the analyzed window does not block the result.
+    far outside the analyzed window does not block the result. Rows that repeat
+    the last kept session are still checked, because that session is the
+    comparison baseline for the last counted day.
     ``report`` is ``{"dropped_duplicates": [dates], "error": str | None}``.
     """
     sessions: list = []
     dropped: list[str] = []
     previous = None
     previous_label = None
+    previous_key = None
     for bar in history or []:
-        if max_sessions is not None and len(sessions) >= max_sessions:
-            break
         raw = bar.get("date") if isinstance(bar, Mapping) else None
         label = None if raw is None else str(raw)
-        if label is not None and previous_label is not None:
-            if label == previous_label:
-                if bar == previous:
+        key = None if label is None else _session_key(label)
+        full = max_sessions is not None and len(sessions) >= max_sessions
+        if full and (key is None or key != previous_key):
+            break
+        if key is not None and previous_key is not None:
+            if key == previous_key:
+                if isinstance(previous, Mapping) and _values(bar) == _values(previous):
                     dropped.append(label)
                     continue
                 return sessions, _report(
                     dropped,
                     f"Data error: two different bars dated {label}; the session cannot be resolved",
                 )
-            day, previous_day = _iso_day(label), _iso_day(previous_label)
-            if day is not None and previous_day is not None and day > previous_day:
+            if isinstance(key, date) and isinstance(previous_key, date) and key > previous_key:
                 return sessions, _report(
                     dropped,
                     f"Data error: bar dated {label} follows {previous_label} (out of order)",
                 )
-        if label is not None:
-            previous_label = label
+        if key is not None:
+            previous_label, previous_key = label, key
         previous = bar
         sessions.append(bar)
     return sessions, _report(dropped, None)
