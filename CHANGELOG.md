@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- value-dividend-screener: a candidate whose key metrics carry a null, missing or non-numeric ROE no longer aborts the whole screening run with `TypeError`. Its `roe` is reported as unknown (`null`) instead of a fabricated `0`, a genuine `0` stays `0.0`, and the other candidates are kept (#961).
 - downtrend-duration-analyzer: apply peak and trough windows independently, require enough history for both and display both values in the HTML report. Earlier analyses with differing windows must be rerun; regenerating HTML cannot correct their data (#956).
 - exit-manager: add offline long-position exit-rule evaluation with finite-value and quantity validation, batch input errors, stop/target/trailing/timeout/regime/cooldown rules, and no broker execution. Register metadata, bilingual guides, navigator snapshot, package, and input regression tests (#948).
 
