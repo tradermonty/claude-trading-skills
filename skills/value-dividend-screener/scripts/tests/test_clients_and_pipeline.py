@@ -1119,6 +1119,11 @@ class TestScreeningPipeline:
         [
             ([{"roe": None}], None),
             ([{"roe": float("nan")}], None),
+            ([{"roe": float("inf")}], None),
+            ([{"roe": float("-inf")}], None),
+            ([{"roe": True}], None),
+            ([{"roe": False}], None),
+            ([{"roe": 10**400}], None),
             ([{"roe": "n/a"}], None),
             ([{}], None),
             ([], None),
@@ -1375,19 +1380,32 @@ class TestMain:
         expected = tmp_path / (output or "reports/dividend_screener_results.json")
         assert json.loads(expected.read_text(encoding="utf-8"))["stocks"] == [{"symbol": "AAA"}]
 
-    def test_null_roe_still_writes_the_report(self, fake_fmp, monkeypatch, tmp_path):
+    @pytest.mark.parametrize(
+        ("metrics", "expected"),
+        [
+            ([{"roe": None}], None),
+            ([{}], None),
+            ([], None),
+            ([{"roe": 0}], 0.0),
+            ([{"roe": 0.15}], 15.0),
+        ],
+    )
+    def test_nullable_roe_still_writes_the_report(
+        self, fake_fmp, monkeypatch, tmp_path, metrics, expected
+    ):
         out = tmp_path / "res.json"
         fake_fmp.cfg = {
             "candidates": [_good_candidate(sector="Utilities")],
             "income": {"GOOD": _income()},
             "dividends": {"GOOD": _dividend_history()},
             "prices": {"GOOD": _falling_prices()},
-            "metrics": {"GOOD": [{"roe": None}]},
+            "metrics": {"GOOD": metrics},
         }
         monkeypatch.setenv("FMP_API_KEY", "fake")
         self._run(monkeypatch, ["--output", str(out)])
         stocks = json.loads(out.read_text(encoding="utf-8"))["stocks"]
-        assert [(s["symbol"], s["roe"]) for s in stocks] == [("GOOD", None)]
+        assert [(s["symbol"], s["roe"]) for s in stocks] == [("GOOD", expected)]
+        json.dumps(stocks, allow_nan=False)
 
     def test_missing_fmp_key_exits_1(self, monkeypatch, capsys):
         monkeypatch.delenv("FMP_API_KEY", raising=False)

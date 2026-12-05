@@ -984,7 +984,7 @@ class StockAnalyzer:
 
         # ROE (Return on Equity)
         latest_metrics = key_metrics[0]
-        result["roe"] = latest_metrics.get("roe")
+        result["roe"] = StockAnalyzer._finite_amount(latest_metrics.get("roe"))
 
         # Profit Margin
         latest_income = income_statements[0]
@@ -1277,6 +1277,8 @@ def screen_value_dividend_stocks(
         composite_score += 10 if financial_health["healthy"] else 0
         composite_score += quality["quality_score"] * 0.25  # Max 25 points from quality
 
+        # A null or non-numeric ROE is unknown, not zero (issue #961)
+        roe = StockAnalyzer._finite_amount(key_metrics[0].get("roe")) if key_metrics else None
         result = {
             "symbol": symbol,
             "company_name": company_name,
@@ -1326,7 +1328,7 @@ def screen_value_dividend_stocks(
             if financial_health["current_ratio"]
             else None,
             "financially_healthy": financial_health["healthy"],
-            "roe": round(key_metrics[0].get("roe", 0) * 100, 1) if key_metrics else None,
+            "roe": round(roe * 100, 1) if roe is not None else None,
             "profit_margin": round(quality["profit_margin"], 1)
             if quality["profit_margin"]
             else None,
