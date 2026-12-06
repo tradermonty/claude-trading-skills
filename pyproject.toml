@@ -154,6 +154,7 @@ testpaths = [
     "skills/us-undervalued-growth-screener/scripts/tests",
     "skills/value-dividend-screener/scripts/tests",
     "skills/vcp-screener/scripts/tests",
+    "skills/volatility-target-sizer/scripts/tests",
     "skills/weekly-performance-digest/scripts/tests",
 ]
 

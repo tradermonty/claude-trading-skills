@@ -1593,6 +1593,26 @@
       "timeframe": "daily"
     },
     {
+      "category": "trade-planning",
+      "difficulty": "intermediate",
+      "display_name": "Volatility Target Sizer",
+      "id": "volatility-target-sizer",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Sizing calculator on a user-supplied price CSV with no upstream or downstream workflow handoffs; it does not consume or produce other skills' reports.",
+        "type": "standalone"
+      },
+      "status": "experimental",
+      "summary": "Computes a volatility-targeted holding weight and the trade quantity to reach it from a price CSV, with user-chosen target volatility, cap, no-trade band and optional trend multiplier. Sizing arithmetic only; not a trading signal.",
+      "timeframe": "daily"
+    },
+    {
       "category": "trade-memory",
       "difficulty": "beginner",
       "display_name": "Weekly Performance Digest",

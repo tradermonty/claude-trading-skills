@@ -304,6 +304,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Uptrend Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Monty Uptrend Ratio Dashboard CSV; no API key required |
 | **VCP Screener** | ✅ Required | ❌ Not used | ❌ Not used | S&P 500 or US-listed (--universe-us) OHLCV via FMP; quote requests can be refused on a Basic key (HTTP 402/403), so a paid FMP plan may be needed |
 | **Value Dividend Screener** | ✅ Required | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API; FMP-only mode needs a plan that includes the stock screener, otherwise use FINVIZ |
+| **Volatility Target Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation on a user-supplied price CSV; works offline |
 | **Weekly Performance Digest** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; works offline |
 | **manifoldbt Backtester** | ❌ Not used | ❌ Not used | ❌ Not used | pip install manifoldbt; free tier covers this skill, no API key; CSV or Parquet with timestamp, open, high, low, close, volume |
 <!-- skills-index:end name="api-matrix" -->

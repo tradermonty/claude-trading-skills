@@ -97,6 +97,7 @@ permalink: /ja/skills/
 | [US Undervalued Growth Screener]({{ '/ja/skills/us-undervalued-growth-screener/' | relative_url }}) | Autonomously screen NYSE, Nasdaq, and NYSE American operating-company stocks for undervalued-growth/GARP... | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">FMP任意</span> |
 | [Value Dividend Screener]({{ '/ja/skills/value-dividend-screener/' | relative_url }}) | Screen US stocks for high-quality dividend opportunities combining value characteristics (P/E ratio under 20, P/B... | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">FINVIZ任意</span> |
 | [VCP Screener]({{ '/ja/skills/vcp-screener/' | relative_url }}) ★ | Screen S&P 500 or all US-listed stocks for Mark Minervini's Volatility Contraction Pattern (VCP), with a broader... | <span class="badge badge-api">FMP必須</span> |
+| [Volatility Target Sizer]({{ '/ja/skills/volatility-target-sizer/' | relative_url }}) | Compute a volatility-targeted holding weight and the trade quantity needed to reach it, from a user-supplied price CSV | <span class="badge badge-free">API不要</span> |
 | [Weekly Performance Digest]({{ '/ja/skills/weekly-performance-digest/' | relative_url }}) | Generate a weekly performance summary from closed trader-memory-core theses — win rate, expectancy, profit factor,... | <span class="badge badge-free">API不要</span> |
 
 ★ = 使用例・トラブルシューティング・CLIリファレンスを含む詳細ガイド

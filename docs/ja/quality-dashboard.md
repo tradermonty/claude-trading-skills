@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 75 | 63 | 12 | 3 | 72 | 72 | 0 |
+| 76 | 63 | 12 | 3 | 73 | 73 | 0 |
 
 ## テストカバレッジ
 
@@ -39,7 +39,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 33 |
+| オフライン（外部データなし） | 34 |
 
 ## ベータパイプライン
 
@@ -136,6 +136,7 @@ generated: true
 | **US Undervalued Growth Screener** (`us-undervalued-growth-screener`) | ベータ | はい | はい | 81.0% |
 | **Value Dividend Screener** (`value-dividend-screener`) | 本番 | はい | はい | 88.1% |
 | **VCP Screener** (`vcp-screener`) | 本番 | はい | はい | 84.0% |
+| **Volatility Target Sizer** (`volatility-target-sizer`) | その他 (experimental) | はい | はい | not yet measured |
 | **Weekly Performance Digest** (`weekly-performance-digest`) | 本番 | はい | はい | 94.6% |
 
 ## 入力証跡
