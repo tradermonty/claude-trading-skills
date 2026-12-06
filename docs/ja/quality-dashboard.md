@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 76 | 63 | 13 | 3 | 73 | 73 | 0 |
+| 77 | 63 | 13 | 3 | 74 | 74 | 0 |
 
 ## テストカバレッジ
 
@@ -39,7 +39,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 34 |
+| オフライン（外部データなし） | 35 |
 
 ## ベータパイプライン
 
@@ -138,6 +138,7 @@ generated: true
 | **Value Dividend Screener** (`value-dividend-screener`) | 本番 | はい | はい | 88.1% |
 | **VCP Intraday Entry** (`vcp-intraday-entry`) | ベータ | はい | はい | not yet measured |
 | **VCP Screener** (`vcp-screener`) | 本番 | はい | はい | 84.0% |
+| **Volatility Target Sizer** (`volatility-target-sizer`) | その他 (experimental) | はい | はい | not yet measured |
 | **Weekly Performance Digest** (`weekly-performance-digest`) | 本番 | はい | はい | 94.6% |
 
 ## 入力証跡

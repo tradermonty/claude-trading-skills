@@ -96,6 +96,7 @@ Hand-written guides (marked with ★) follow a detailed 10-section structure. Au
 | [Value Dividend Screener]({{ '/en/skills/value-dividend-screener/' | relative_url }}) | Screen US stocks for high-quality dividend opportunities combining value characteristics (P/E ratio under 20, P/B... | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">FINVIZ Optional</span> |
 | [VCP Intraday Entry]({{ '/en/skills/vcp-intraday-entry/' | relative_url }}) | Check a frozen daily VCP trade plan against completed US regular-session 5-minute bars and same-slot relative volume | <span class="badge badge-free">No API</span> |
 | [VCP Screener]({{ '/en/skills/vcp-screener/' | relative_url }}) ★ | Screen S&P 500 or all US-listed stocks for Mark Minervini's Volatility Contraction Pattern (VCP), with a broader... | <span class="badge badge-api">FMP Required</span> |
+| [Volatility Target Sizer]({{ '/en/skills/volatility-target-sizer/' | relative_url }}) | Compute a volatility-targeted holding weight and the trade quantity needed to reach it, from a user-supplied price CSV | <span class="badge badge-free">No API</span> |
 | [Weekly Performance Digest]({{ '/en/skills/weekly-performance-digest/' | relative_url }}) | Generate a weekly performance summary from closed trader-memory-core theses — win rate, expectancy, profit factor,... | <span class="badge badge-free">No API</span> |
 
 ★ = Hand-written detailed guide with examples, troubleshooting, and CLI reference.

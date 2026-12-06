@@ -41,6 +41,31 @@ skills:
     requirement: required
     note: Saved long-position data; no broker execution
   workflows: []
+- id: volatility-target-sizer
+  display_name: Volatility Target Sizer
+  category: trade-planning
+  status: experimental
+  operational_role:
+    type: standalone
+    rationale: Sizing calculator on a user-supplied price CSV with no upstream or downstream workflow handoffs; it does not consume or produce other skills' reports.
+  summary: Computes a volatility-targeted holding weight and the trade quantity to reach it from a price CSV, with user-chosen target volatility, cap, no-trade band and optional trend multiplier. Sizing arithmetic only; not a trading signal.
+  timeframe: daily
+  difficulty: intermediate
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Pure calculation on a user-supplied price CSV; works offline
+  inputs:
+  - price_history_csv
+  - target_volatility
+  - cap
+  - band
+  outputs:
+  - target_weight
+  - rebalance_decision
+  - trade_quantity
+  workflows: []
 - id: backtest-expert
   display_name: Backtest Expert
   category: strategy-research
