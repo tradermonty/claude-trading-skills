@@ -722,6 +722,14 @@ the nine `company-screener` consumers.
 
 ## Out of scope (this slice)
 
+Binance funding now has consumer-side selected-batch and cache validation in
+`crypto-regime-analyzer`: malformed selected rates cannot publish/cache a valid
+prefix, and cached keys/rates must match the requested cohort and numeric bounds.
+Its fixtures are explicitly synthetic, not recorded live responses. A single
+keyless acquisition attempt for this change returned HTTP 451; no restriction
+was bypassed. Binance still lacks a registered recorded-response contract and
+scheduled canary, and remains part of the open #332 scope below.
+
 - Providers still without contracts: yfinance, Binance, Alpaca and FXMacroData. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
 - Parser hardening for the four trader-monty contract owners that are not hardened yet.
   Their behavior is unchanged and each is a follow-up:
