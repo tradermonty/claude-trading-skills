@@ -65,6 +65,14 @@ def generate_markdown_report(analysis: dict, output_file: str):
         lines.append(f"**S&P 500:** ${prices['sp500']:.2f}")
     if prices.get("nasdaq"):
         lines.append(f"**{nasdaq_label}:** ${prices['nasdaq']:.2f}")
+    source = metadata.get("data_source")
+    if source and source.get("mode") == "offline_snapshot":
+        latest = ", ".join(
+            f"{sym} {d}" for sym, d in sorted(source.get("latest_bar_date", {}).items())
+        )
+        lines.append(
+            f"**Data source:** Offline snapshot (no API calls); latest bars: {latest or 'N/A'}"
+        )
     lines.append("")
 
     # ── Market Timing Status ─────────────────────────────────────────────

@@ -72,6 +72,36 @@ The script will:
 
 **API Budget:** 4 calls (well within free tier of 250/day)
 
+#### No FMP API key: offline snapshot via the FMP connector
+
+When `FMP_API_KEY` is not set and the FMP connector (MCP server `FMP`) is
+available in the conversation, fetch the data with the connector, save it to
+files, and pass the directory with `--input-dir`. The script then makes no API
+calls and runs the same analysis. File format and validation rules:
+`references/offline_snapshot.md`.
+
+1. Fetch daily bars with the connector, about one year (two years matches the
+   API run's 500 sessions):
+   - `indexes` endpoint `index-historical-price-eod-full`, `symbol=^GSPC`, `from_date`, `to_date`
+   - the same for `^IXIC` (or `chart` endpoint `historical-price-eod-full` for `QQQ`
+     when running with `--nasdaq-symbol QQQ`)
+   - optional: `indexes` endpoint `index-quote` for each symbol
+2. Save each history as CSV with exactly the returned values:
+   `<dir>/history/^GSPC.csv` and `<dir>/history/^IXIC.csv`, header
+   `date,open,high,low,close,volume`. Save quotes verbatim as
+   `<dir>/quote/<SYMBOL>.json`.
+3. Run:
+
+```bash
+python3 skills/ftd-detector/scripts/ftd_detector.py --input-dir <dir> --output-dir reports/
+```
+
+4. Check the console's latest-bar dates and session-count note before
+   presenting; mention in the summary that the run used an offline snapshot.
+
+`--input-dir` and `--api-key` cannot be combined. With neither, the script
+uses `FMP_API_KEY` as before.
+
 ### Phase 2: Present Results
 
 Present the generated Markdown report to the user, highlighting:
@@ -155,7 +185,7 @@ interpreting it.
 
 ## Prerequisites
 
-- **FMP API Key:** Required. Set `FMP_API_KEY` environment variable or pass via `--api-key` flag.
+- **FMP API Key:** Required for live fetching. Set `FMP_API_KEY` environment variable or pass via `--api-key` flag. Without a key, use `--input-dir` with data saved from the FMP connector (see `references/offline_snapshot.md`).
 - **Python 3.9+:** With `requests` library installed.
 - **API Budget:** Four logical data requests per execution; retries may add calls. Endpoint entitlement depends on the provider plan.
 
@@ -189,10 +219,14 @@ A missing or non-finite close/volume (or a non-positive close) is never read as 
 - Power Trend definition and conditions
 - Qualitative favorable/adverse context (not calibrated outcome predictors)
 
+### `skills/ftd-detector/references/offline_snapshot.md`
+- `--input-dir` file layout (CSV/JSON), validation rules, connector calls
+
 ### When to Load References
 - **First use:** Load `skills/ftd-detector/references/ftd_methodology.md` for full understanding
 - **Post-FTD questions:** Load `skills/ftd-detector/references/post_ftd_guide.md`
 - **Regular execution:** References not needed - script handles analysis
+- **No FMP API key:** Load `skills/ftd-detector/references/offline_snapshot.md` before saving connector data
 
 FTD-day-low pressure caps published quality at 59 (uncalibrated conservative heuristic); it does not erase the event or imply rally failure.
 
