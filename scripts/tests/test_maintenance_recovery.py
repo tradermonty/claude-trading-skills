@@ -332,7 +332,7 @@ def test_installer_bootstraps_only_explicit_load(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("all_loaded", [False, True])
-def test_installer_load_skips_loaded_agents(tmp_path, monkeypatch, all_loaded):
+def test_installer_load_skips_loaded_agents(tmp_path, monkeypatch, all_loaded, capsys):
     installer = load_script("install_launchd")
     root, output, home = installer_fixture(tmp_path)
     monkeypatch.setattr(installer.sys, "platform", "darwin")
@@ -350,6 +350,10 @@ def test_installer_load_skips_loaded_agents(tmp_path, monkeypatch, all_loaded):
             ["launchctl", "bootstrap", domain, str(output / f"{installer.LABELS[-1]}.plist")]
         )
     assert [entry.args[0] for entry in run.call_args_list] == expected
+    skipped = installer.LABELS if all_loaded else installer.LABELS[:-1]
+    assert capsys.readouterr().out.splitlines() == [
+        f"Skipping {label} (already loaded)." for label in skipped
+    ]
 
 
 def test_installer_load_failure_is_actionable(tmp_path, monkeypatch):
