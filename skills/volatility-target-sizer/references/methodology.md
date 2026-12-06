@@ -39,7 +39,7 @@ The skill stores nothing between runs.
 
 ## 4. Trend multiplier and post-band multiplier
 
-- `weak_t = (C_t <= SMA_N(C)_t)`, where the SMA is the simple average of the last `N` closes including the close of the evaluated row. No later row is used. If fewer than `N` rows exist, the run fails; the trend test is never silently disabled.
+- `weak_t = (C_t <= SMA_N(C)_t)`, where the SMA is the simple average of the last `N` closes including the close of the evaluated row. No later row is used. With the trend multiplier enabled, at least `N + D + 1` rows on or before `--as-of` are required (`N` SMA window, `D` delay sessions), so that both the current and the previous evaluation have a full SMA window; otherwise the run fails with `INSUFFICIENT_DATA`; the trend test is never silently disabled.
 - `--trend-delay-sessions D` evaluates the test `D` rows earlier. Rows before the first available judgement reuse the first judgement.
 - `final = posted x (M if weak else 1) x M2`, with `0 < M <= 1` and `0 < M2 <= 1`. Values above 1 are rejected because they could breach the cap. Both multipliers are applied after the band; they never enter the band state.
 
@@ -60,7 +60,9 @@ All input problems stop the run before any file is written (exit code 1, `Error:
 
 Duplicate column names in the header (after trimming) are rejected.
 
-Trend warm-up: before the first row at which the SMA exists there is no trend judgement, and that state counts as "not weak" (multiplier 1). A first judgement of "weak" is therefore a transition, and in `posted-target` mode a change of the final target relative to the previous row triggers a rebalance (`trend_state_changed`).
+Trend transitions: in `posted-target` mode a change of the final target between the previous and the current evaluation triggers a rebalance (`trend_state_changed`). Because both evaluations always have a full SMA window, a supplied `--posted-target` can never meet an undefined previous judgement. Only the internal replay of the posted state over the CSV history treats rows before the first SMA row as "not weak" (multiplier 1).
+
+Date gaps are checked over every row the computation consumes: the volatility window and, with the trend multiplier, the current and previous SMA windows including the delay (the last `max(lookback + 1, N + D + 1)` rows when `--posted-target` is supplied, the whole history otherwise). Crypto gaps are errors there; equity gaps are warnings.
 
 ## 7. Timing
 

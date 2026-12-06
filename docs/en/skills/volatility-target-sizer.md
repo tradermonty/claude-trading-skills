@@ -193,7 +193,7 @@ python3 skills/volatility-target-sizer/scripts/volatility_target_sizer.py single
   --output-dir reports/
 ```
 
-Both multipliers are applied after the band, so they do not enter the posted-target state. With fewer than 200 rows the run fails; the trend test is never silently skipped.
+Both multipliers are applied after the band, so they do not enter the posted-target state. With fewer than 201 rows (SMA window + delay sessions + 1) the run fails; the trend test is never silently skipped.
 
 ### Example 5: A 2x ETF
 
@@ -350,7 +350,7 @@ Portfolio reports replace `volatility` and `target` with `portfolio_vol` and `sc
 
 ### "Error: INSUFFICIENT_DATA: ..."
 
-The window needs `lookback + 1` rows, and a trend SMA needs `N` rows. Provide more history or shorten the window. The run never shortens the window for you.
+The window needs `lookback + 1` rows, and the trend test needs `N + delay + 1` rows (the previous evaluation needs a full SMA window too). Provide more history or shorten the window. The run never shortens the window for you.
 
 ### "Error: Realized volatility is exactly zero ..."
 

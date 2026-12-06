@@ -453,9 +453,9 @@ def _trend_state(closes: Sequence[float], params: SingleParams) -> dict[str, obj
         "sma_value": sma_last,
         "close": closes[last],
         "weak": weak_at(eval_idx),
-        # Before the first SMA row there is no trend judgement; that warm-up state counts
-        # as "not weak" (multiplier 1), so the first judgement can be a real transition.
-        "weak_prev": False if last - 1 < first_valid else weak_at(prev_idx),
+        # compute_single guarantees trend_sma + delay + 1 rows, so the previous
+        # evaluation always has a full SMA window.
+        "weak_prev": weak_at(prev_idx),
         "evaluated_row": eval_idx,
         "multiplier": params.trend_multiplier,
         "delay_sessions": params.trend_delay_sessions,
@@ -583,12 +583,17 @@ def compute_single(
     """Full single-asset computation on already-validated, as-of-truncated data."""
     validate_single(params)
     require_rows(len(closes), params.lookback + 1, "the volatility window")
+    trend_rows = 0
     if params.trend_sma is not None:
-        require_rows(len(closes), params.trend_sma, "the trend SMA")
+        # current AND previous evaluation each need a full SMA window (plus the delay)
+        trend_rows = params.trend_sma + params.trend_delay_sessions + 1
+        require_rows(
+            len(closes),
+            trend_rows,
+            "the trend test (SMA window + delay sessions + 1, for the previous evaluation)",
+        )
     check_span = (
-        len(closes)
-        if params.posted_target is None
-        else max(params.lookback + 1, params.trend_sma or 0)
+        len(closes) if params.posted_target is None else max(params.lookback + 1, trend_rows)
     )
     gap_warnings = check_date_gaps(
         list(dates)[-check_span:], params.asset_class, params.max_gap_days

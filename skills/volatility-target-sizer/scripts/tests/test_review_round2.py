@@ -16,9 +16,10 @@ SAMPLE_REL = "skills/volatility-target-sizer/assets/sample_prices_synthetic.csv"
 
 # 1. a trend transition at the first valid SMA row is not missed
 def test_trend_transition_from_warmup_is_detected():
-    # 21 closes, SMA window 21: the first judgement exists only on the last row.
-    closes = [100.0 + (i % 2) * 0.5 for i in range(20)] + [90.0]
-    dates = iso_dates(21)
+    # 22 closes, SMA window 21: previous row strong (110), last row weak (90); round 3 requires
+    # a full SMA window at the previous evaluation, so 21 closes would now be INSUFFICIENT_DATA.
+    closes = [100.0 + (i % 2) * 0.5 for i in range(20)] + [110.0, 90.0]
+    dates = iso_dates(22)
     params = core.SingleParams(
         target_vol=0.2, cap=1.0, band=0.1, lookback=2, periods_per_year=252,
         band_mode="posted-target", trend_sma=21, trend_multiplier=0.5,
@@ -38,13 +39,13 @@ def test_trend_transition_from_warmup_is_detected():
 
 
 def test_no_transition_when_not_weak_at_first_judgement():
-    closes = [100.0 + (i % 2) * 0.5 for i in range(20)] + [120.0]
+    closes = [100.0 + (i % 2) * 0.5 for i in range(20)] + [110.0, 120.0]
     params = core.SingleParams(
         target_vol=0.2, cap=1.0, band=0.1, lookback=2, periods_per_year=252,
         band_mode="posted-target", trend_sma=21, trend_multiplier=0.5,
         posted_target=0.8, current_weight=0.8, account_equity=10000.0,
     )  # fmt: skip
-    res = core.compute_single(iso_dates(21), closes, params)
+    res = core.compute_single(iso_dates(22), closes, params)
     assert res["target"]["trend"]["weak"] is False
     assert res["rebalance"]["rule"] in ("none", "band_triggered")
 

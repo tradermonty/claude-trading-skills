@@ -193,7 +193,7 @@ python3 skills/volatility-target-sizer/scripts/volatility_target_sizer.py single
   --output-dir reports/
 ```
 
-どちらの倍率もバンドの後に掛けるため、掲示済み目標の状態には入りません。行数が 200 本に満たないときは失敗します。トレンド判定を黙って省くことはありません。
+どちらの倍率もバンドの後に掛けるため、掲示済み目標の状態には入りません。行数が 201 本 (SMA の窓 + 遅延 + 1) に満たないときは失敗します。トレンド判定を黙って省くことはありません。
 
 ### 例 5: 2 倍 ETF
 
@@ -350,7 +350,7 @@ python3 skills/volatility-target-sizer/scripts/volatility_target_sizer.py single
 
 ### 「Error: INSUFFICIENT_DATA: ...」
 
-窓には `lookback + 1` 行、トレンド SMA には `N` 行が必要です。履歴を増やすか、窓を短くしてください。ツールが窓を勝手に短くすることはありません。
+窓には `lookback + 1` 行、トレンド判定には `N + 遅延 + 1` 行が必要です。直前の評価にも、完全な SMA の窓が要るためです。履歴を増やすか、窓を短くしてください。ツールが窓を勝手に短くすることはありません。
 
 ### 「Error: Realized volatility is exactly zero ...」
 
