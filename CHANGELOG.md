@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- vcp-intraday-entry: add a beta, offline skill that checks a frozen daily VCP plan against completed US regular-session 5-minute bars and same-slot relative volume (close above pivot, close in the upper 40% of the range, RVOL of at least 1.5x the median of 20 full sessions, stop-touch precedence, next-bar expiry) in signal, replay and alert-only live modes. It never submits orders, has no network or broker code and does not claim profitability: the historical figures come from an earlier engine. Session hours, holidays, early closes and DST use the shared vendored XNYS calendar (`pandas-market-calendars==5.2.2`), registered as a calendar consumer, and the skill is listed in the screeners plugin. The synthetic example lives in `examples/vcp-intraday-entry/`, outside the package.
 - downtrend-duration-analyzer: apply peak and trough windows independently, require enough history for both and display both values in the HTML report. Earlier analyses with differing windows must be rerun; regenerating HTML cannot correct their data (#956).
 - exit-manager: add offline long-position exit-rule evaluation with finite-value and quantity validation, batch input errors, stop/target/trailing/timeout/regime/cooldown rules, and no broker execution. Register metadata, bilingual guides, navigator snapshot, package, and input regression tests (#948).
 

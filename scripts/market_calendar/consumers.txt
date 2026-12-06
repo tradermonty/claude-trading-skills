@@ -8,3 +8,4 @@ market-top-detector
 parabolic-short-trade-planner
 stockbee-momentum-burst-screener
 theme-detector
+vcp-intraday-entry

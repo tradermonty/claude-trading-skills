@@ -2375,6 +2375,32 @@ skills:
   - pivot_points
   workflows:
   - swing-opportunity-daily
+- id: vcp-intraday-entry
+  display_name: VCP Intraday Entry
+  category: swing-opportunity
+  status: beta
+  operational_role:
+    type: standalone
+    rationale: Optional alert/paper-review check on a frozen VCP plan; never submits orders and is deliberately not a workflow step.
+  summary: Check a frozen daily VCP plan against completed US regular-session 5-minute bars and same-slot relative volume, as offline signal, replay or alert-only live checks. Never submits orders.
+  timeframe: event-driven
+  difficulty: advanced
+  integrations:
+  - id: snapshot_json
+    type: local_file
+    requirement: required
+    note: User-supplied one-symbol 5-minute OHLCV snapshot JSON; no API key, no network, no broker calls
+  - id: planner_screener_json
+    type: local_file
+    requirement: optional
+    note: Planner and original screener JSON, required only for the alert-only live mode
+  inputs:
+  - intraday_snapshot_json
+  - frozen_vcp_plan_levels
+  outputs:
+  - entry_status_json
+  - rvol_signal
+  workflows: []
 - id: weekly-performance-digest
   display_name: Weekly Performance Digest
   category: trade-memory
