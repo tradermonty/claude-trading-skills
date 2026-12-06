@@ -55,6 +55,7 @@ from math_utils import calc_ema, calc_sma  # noqa: E402
 from models import DDRecord, DistributionDayRule, IndexResult, RiskThresholds  # noqa: E402
 from report_generator import write_json, write_markdown  # noqa: E402
 from risk_classifier import classify_risk, combine_index_risks  # noqa: E402
+from session_sequence import SessionSequenceError, normalize_sessions  # noqa: E402
 
 SKILL_ID = "ibd-distribution-day-monitor"
 REPORT_PREFIX = "ibd_distribution_day_monitor"
@@ -278,6 +279,33 @@ def _build_cluster_state(d5: int, d15: int, d25: int) -> dict:
     }
 
 
+def _dedupe_flags(
+    dropped: list[dict], sessions: int, required_min: int, audit_flags: list[str]
+) -> list[str]:
+    """Flags for dropped duplicates; the lookback minimum is rechecked after the drop."""
+    if not dropped:
+        return []
+    flags = ["duplicate_sessions_dropped"]
+    if sessions < required_min and "insufficient_lookback" not in audit_flags:
+        flags.append("insufficient_lookback")
+    return flags
+
+
+def _mark_unavailable(
+    symbol: str,
+    reason: str,
+    flag: str,
+    exc: Exception,
+    symbols_unavailable: list[dict],
+    audit_flags: list[str],
+) -> None:
+    """Record a symbol that cannot be evaluated, its audit flag and a warning."""
+    symbols_unavailable.append({"symbol": symbol, "reason": reason, "detail": str(exc)})
+    if flag not in audit_flags:
+        audit_flags.append(flag)
+    print(f"WARNING: {symbol} cannot be evaluated: {exc}", file=sys.stderr)
+
+
 def analyze_index(
     symbol: str,
     benchmark_name: str,
@@ -291,6 +319,16 @@ def analyze_index(
     required_min = _required_min_sessions(config, rule)
     effective_history, hist_audit = prepare_effective_history(history, as_of, required_min)
     audit_flags = list(hist_audit.get("audit_flags", []))
+    # One bar per trading day (#921): drop exact duplicates, reject ambiguous sequences.
+    effective_history, sequence = normalize_sessions(effective_history)
+    if sequence["error"]:
+        raise SessionSequenceError(sequence["error"])
+    sequence_skipped = [
+        {"date": d, "reason": "duplicate_session_dropped"} for d in sequence["dropped_duplicates"]
+    ]
+    audit_flags.extend(
+        _dedupe_flags(sequence_skipped, len(effective_history), required_min, audit_flags)
+    )
     quality_flags, quality_skipped = validate_history_quality(effective_history)
     audit_flags.extend(quality_flags)
     effective_history = normalize_history(effective_history)
@@ -299,7 +337,7 @@ def analyze_index(
 
     raw_records, skipped = detect_distribution_days(effective_history, rule)
     records = enrich_records(raw_records, effective_history, rule)
-    skipped = quality_skipped + skipped
+    skipped = sequence_skipped + quality_skipped + skipped
     for i, row in enumerate(effective_history[:-1]):
         close, previous = row["close"], effective_history[i + 1]["close"]
         if close is not None and previous is not None and not math.isfinite(close / previous - 1):
@@ -491,18 +529,19 @@ def main(argv: list[str] | None = None) -> int:
         try:
             history, fetch_audit = fetch_ohlcv(client, symbol, days=lookback + 5)
         except FMPPlanRestrictedError as exc:
-            symbols_unavailable.append(
-                {"symbol": symbol, "reason": "plan_gated", "detail": str(exc)}
+            _mark_unavailable(
+                symbol,
+                "plan_gated",
+                "plan_gated_symbols",
+                exc,
+                symbols_unavailable,
+                aggregate_audit_flags,
             )
-            if "plan_gated_symbols" not in aggregate_audit_flags:
-                aggregate_audit_flags.append("plan_gated_symbols")
-            print(f"WARNING: {symbol} cannot be evaluated: {exc}", file=sys.stderr)
             continue
         # Effective-history quality is audited by analyze_index after as-of slicing.
         if not history:
             aggregate_audit_flags.extend(fetch_audit.get("audit_flags", []))
             continue
-        symbols_loaded.append(symbol)
 
         try:
             result, idx_flags = analyze_index(
@@ -514,12 +553,25 @@ def main(argv: list[str] | None = None) -> int:
                 thresholds=thresholds,
                 as_of=args.as_of,
             )
+        except SessionSequenceError as exc:
+            # One bar per trading day (#921): an unresolvable history is unavailable.
+            _mark_unavailable(
+                symbol,
+                "session_sequence_error",
+                "session_sequence_error",
+                exc,
+                symbols_unavailable,
+                aggregate_audit_flags,
+            )
+            incomplete_price_evidence = True
+            continue
         except CalendarDependencyMissingError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 2
         except CalendarUnavailableError as exc:
             print(f"ERROR: {exc}", file=sys.stderr)
             return 1
+        symbols_loaded.append(symbol)
 
         # Normalization replaces invalid prices with None. Restore the original
         # safe reason only for dates already present in the effective analysis.
