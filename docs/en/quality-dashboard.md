@@ -19,7 +19,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 75 | 63 | 12 | 3 | 72 | 72 | 0 |
+| 76 | 63 | 13 | 3 | 73 | 73 | 0 |
 
 ## Test coverage
 
@@ -39,7 +39,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 33 |
+| offline (no external data source) | 34 |
 
 ## Beta pipeline
 
@@ -57,6 +57,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | `stockbee-setup-fluency-trainer` | not yet measured |
 | `trade-performance-coach` | not yet measured |
 | `us-undervalued-growth-screener` | not yet measured |
+| `vcp-intraday-entry` | not yet measured |
 
 ## Per-skill status
 
@@ -135,6 +136,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **US Stock Analysis** (`us-stock-analysis`) | production | no | no | not yet measured |
 | **US Undervalued Growth Screener** (`us-undervalued-growth-screener`) | beta | yes | yes | 81.0% |
 | **Value Dividend Screener** (`value-dividend-screener`) | production | yes | yes | 88.1% |
+| **VCP Intraday Entry** (`vcp-intraday-entry`) | beta | yes | yes | not yet measured |
 | **VCP Screener** (`vcp-screener`) | production | yes | yes | 84.0% |
 | **Weekly Performance Digest** (`weekly-performance-digest`) | production | yes | yes | 94.6% |
 

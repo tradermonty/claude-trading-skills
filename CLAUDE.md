@@ -302,6 +302,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **US Stock Analysis** | ❌ Not used | ❌ Not used | ❌ Not used | User provides the ticker or question, optionally own data; Current market data via web search |
 | **US Undervalued Growth Screener** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | Claude Code-native direct REST path using FMP_API_KEY. Bulk responses are cached and written to local artifacts; only compact screening results are returned to the model. Plan-gated bulk endpoints use bounded per-symbol fallbacks. Discovery needs a plan that includes the company screener (HTTP 402/403 on a Basic key); there is no legacy v3 fallback. |
 | **Uptrend Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Monty Uptrend Ratio Dashboard CSV; no API key required |
+| **VCP Intraday Entry** | ❌ Not used | ❌ Not used | ❌ Not used | User-supplied one-symbol 5-minute OHLCV snapshot JSON; no API key, no network, no broker calls; Planner and original screener JSON, required only for the alert-only live mode |
 | **VCP Screener** | ✅ Required | ❌ Not used | ❌ Not used | S&P 500 or US-listed (--universe-us) OHLCV via FMP; quote requests can be refused on a Basic key (HTTP 402/403), so a paid FMP plan may be needed |
 | **Value Dividend Screener** | ✅ Required | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API; FMP-only mode needs a plan that includes the stock screener, otherwise use FINVIZ |
 | **Weekly Performance Digest** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; works offline |
