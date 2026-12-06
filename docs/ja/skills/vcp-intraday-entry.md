@@ -210,7 +210,7 @@ live モードでは、ほかのステータス（`WAIT`、`DATA_INSUFFICIENT`�
 
 ### 結果のフィールド
 
-すべての結果に `order_submitted: false`、配信元、`as_of`、`pivot`、`stop`、`max_entry`、`risk_per_share_at_cap` が入ります。シグナルの結果には `signal_start`、`signal_close_at`、`rvol`、`reference_sessions` が加わります。replay には `next_bar_start`、`next_open` が加わり、対象になる場合は `modeled_fill` も付きます。`fill_price` は出力されません。
+すべての結果に `order_submitted: false` が入ります。判定まで進んだ結果には、配信元、`as_of`、`pivot`、`stop`、`max_entry`、`risk_per_share_at_cap` も入ります。live でスナップショットの鮮度確認により判定前に `STALE` になった結果は、`status`、`reason`、`order_submitted` だけです。シグナルの結果には `signal_start`、`signal_close_at`、`rvol`、`reference_sessions` が加わります。replay には `next_bar_start`、`next_open` が加わり、対象になる場合は `modeled_fill` も付きます。`fill_price` は出力されません。
 
 ### 終了コード
 

@@ -210,7 +210,7 @@ In live mode the other statuses (`WAIT`, `DATA_INSUFFICIENT`, `INVALIDATED`, `SK
 
 ### Result fields
 
-Every result includes `order_submitted: false`, the source, `as_of`, `pivot`, `stop`, `max_entry` and `risk_per_share_at_cap`. Signal results add `signal_start`, `signal_close_at`, `rvol` and `reference_sessions`. Replay adds `next_bar_start`, `next_open` and, when eligible, `modeled_fill`. There is never a `fill_price`.
+Every result includes `order_submitted: false`. Results that reach the evaluation also include the source, `as_of`, `pivot`, `stop`, `max_entry` and `risk_per_share_at_cap`; a live `STALE` result rejected by the snapshot freshness check before evaluation carries only `status`, `reason` and `order_submitted`. Signal results add `signal_start`, `signal_close_at`, `rvol` and `reference_sessions`. Replay adds `next_bar_start`, `next_open` and, when eligible, `modeled_fill`. There is never a `fill_price`.
 
 ### Exit codes
 
