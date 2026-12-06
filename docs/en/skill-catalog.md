@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 75 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 76 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -119,6 +119,7 @@ A comprehensive catalog of all 75 Claude Trading Skills organized by category. B
 | `us-stock-analysis` | `standalone` | Produces a self-contained research report for a requested US equity. |
 | `us-undervalued-growth-screener` | `standalone` | Executes an end-to-end US GARP screen from a minimal request. In Claude Code it runs a local direct-FMP pipeline that keeps bulk payloads out of model context, then completes selected SEC/IR underwriting and publishes only a scope-correct audited result. |
 | `value-dividend-screener` | `workflow_step` | — |
+| `vcp-intraday-entry` | `standalone` | Optional alert/paper-review check on a frozen VCP plan; never submits orders and is deliberately not a workflow step. |
 | `vcp-screener` | `workflow_step` | — |
 | `weekly-performance-digest` | `standalone` | Generates a standalone weekly digest from supplied closed-trade records. |
 <!-- skills-index:end name="operational-roles-en" -->
@@ -197,6 +198,7 @@ A comprehensive catalog of all 75 Claude Trading Skills organized by category. B
 | **[Position Sizer]({{ '/en/skills/position-sizer/' | relative_url }})** | Risk-based position sizing using Fixed Fractional, ATR-based, and Kelly Criterion methods. Portfolio constraints (max position %, max sector %). Works offline | <span class="badge badge-free">No API</span> |
 | **[Futures Position Sizer]({{ '/en/skills/futures-position-sizer/' | relative_url }})** | Contract-based futures position sizing from direction/entry/stop using a verified 23-market contract-spec table (multiplier, tick size, tick value). Explicit flags or contrarian-setup-gate READY_FOR_PLAN handoff. Beta. Works offline | <span class="badge badge-free">No API</span> |
 | **[Breakout Trade Planner]({{ '/en/skills/breakout-trade-planner/' | relative_url }})** | Generates Minervini-style breakout trade plans from VCP screener output. Worst-case entry Gate, stop-limit bracket templates (pre_place / post_confirm), portfolio heat management | <span class="badge badge-free">No API</span> |
+| **[VCP Intraday Entry]({{ '/en/skills/vcp-intraday-entry/' | relative_url }})** | Checks a frozen daily VCP plan against completed US 5-minute bars and same-slot relative volume (close above pivot, upper 40% of range, RVOL >= 1.5x). Offline signal, replay and alert-only live modes; never submits orders. Beta | <span class="badge badge-free">No API</span> |
 | **[Parabolic Short Trade Planner]({{ '/en/skills/parabolic-short-trade-planner/' | relative_url }})** | Daily Parabolic Short screener (5-factor weighted score) plus pre-market plan generator that emits three conditional triggers per candidate (5-min ORL break, first red 5-min, VWAP fail). Alpaca ETB-only short check via `requests` (no SDK), SEC Rule 201 SSR tracker, blocking vs advisory manual confirmation reasons | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">Alpaca Optional</span> |
 | **[Exposure Coach]({{ '/en/skills/exposure-coach/' | relative_url }})** | Synthesizes outputs from breadth, regime, top-risk, and flow skills into a one-page Market Posture summary with net exposure ceiling (0-100%), growth-vs-value bias, and NEW_ENTRY_ALLOWED / REDUCE_ONLY / CASH_PRIORITY recommendation | <span class="badge badge-free">No API</span> |
 | **[US Stock Analysis]({{ '/en/skills/us-stock-analysis/' | relative_url }})** | Comprehensive US equity research: fundamentals, technicals, peer comparisons, and structured investment memos with bull/bear cases | <span class="badge badge-free">No API</span> |
@@ -379,6 +381,7 @@ A comprehensive catalog of all 75 Claude Trading Skills organized by category. B
 | US Stock Analysis | -- | -- | -- |
 | US Undervalued Growth Screener | Recommended | -- | -- |
 | Value Dividend Screener | Required | Recommended | -- |
+| VCP Intraday Entry | -- | -- | -- |
 | VCP Screener | Required | -- | -- |
 | Weekly Performance Digest | -- | -- | -- |
 | Exit Manager | -- | -- | -- |

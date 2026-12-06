@@ -17,6 +17,7 @@ consumers:
   - parabolic-short-trade-planner
   - stockbee-momentum-burst-screener
   - theme-detector
+  - vcp-intraday-entry
 
 # Existing imports needed for a true standalone ``--help`` smoke. The shared
 # calendar pin remains the only requirement common to every consumer.

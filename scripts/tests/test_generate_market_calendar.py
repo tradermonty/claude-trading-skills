@@ -41,6 +41,7 @@ def test_authority_has_exact_supported_consumer_set(generator):
         "parabolic-short-trade-planner",
         "stockbee-momentum-burst-screener",
         "theme-detector",
+        "vcp-intraday-entry",
     }
     assert len(config["example_mirrors"]) == 2
     assert config["additional_requirements"]["drawdown-circuit-breaker"] == ["pyyaml>=6.0"]
@@ -58,7 +59,7 @@ def test_authority_has_exact_supported_consumer_set(generator):
 def test_targets_cover_runtime_tests_requirements_and_examples(generator):
     rendered = generator.targets(generator.load_config())
     paths = {path.relative_to(REPO_ROOT).as_posix() for path, _ in rendered}
-    assert len(paths) == 37
+    assert len(paths) == 40
     assert "scripts/market_calendar/consumers.txt" in paths
     for skill in generator.load_config()["consumers"]:
         assert f"skills/{skill}/scripts/_market_calendar.py" in paths
