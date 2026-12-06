@@ -491,6 +491,16 @@ For each skill's FMP, FINVIZ Elite and Alpaca requirements, see the [API Require
 
 Questions or suggestions? Open an issue or include guidance alongside the relevant skill folder so future users know how to get the most from these trading assistants.
 
+## Star History
+
+<a href="https://www.star-history.com/?repos=tradermonty%2Fclaude-trading-skills&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=tradermonty/claude-trading-skills&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=tradermonty/claude-trading-skills&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=tradermonty/claude-trading-skills&type=date&legend=top-left" />
+ </picture>
+</a>
+
 ## License
 
 All skills and reference materials in this repository are provided for educational and research purposes.
