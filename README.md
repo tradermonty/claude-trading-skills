@@ -476,7 +476,7 @@ For each skill's FMP, FINVIZ Elite and Alpaca requirements, see the [API Require
 
 **Web search (optional backend):**
 - Skills that list `websearch` (such as `market-news-analyst` and `market-environment-analysis`) use the built-in WebSearch / WebFetch tools by default; nothing changes if you keep them
-- You can add any web search MCP server or CLI to your Claude setup instead. [Firecrawl](https://www.firecrawl.dev/) is one example ([install docs](https://docs.firecrawl.dev/mcp-server)), and its finance sources are listed on [Firecrawl Alexandria](https://alexandria.firecrawl.dev/categories/finance). [SpecStream](https://specstream.ai/) is another ([install docs](https://specstream.ai/docs/mcp/claude))
+- You can add any web search MCP server or CLI to your Claude setup instead. [Firecrawl](https://www.firecrawl.dev/) is one example ([install docs](https://docs.firecrawl.dev/mcp-server)), and its finance sources are listed on [Firecrawl Alexandria](https://alexandria.firecrawl.dev/categories/finance). [SpecStream](https://specstream.ai/) is another ([install docs](https://specstream.ai/docs/mcp/claude)). So is [SearchApi](https://www.searchapi.io/) ([install docs](https://www.searchapi.io/integrations/mcp))
 - The skills don't switch backends on their own, so ask Claude to use the one you added
 
 ## Support & Further Reading
