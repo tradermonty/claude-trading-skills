@@ -193,6 +193,7 @@ Portfolio mode replaces `volatility` with `portfolio_vol`, `target` with `scale_
 ## Limitations
 
 - Transaction costs, slippage, taxes and borrowing interest are not included.
+- Fractional quantities are truncated in decimal but serialized as JSON numbers. For extremely large share counts (beyond about 15 significant digits), the printed value can differ from the truncated value in the last digit; check such results by hand.
 - Closing prices only. Intraday moves are not observed. The signal is fixed at the close of the signal date and execution is assumed at the next session open; no later row is read (`--as-of` drops rows after the chosen date).
 - With the trend multiplier, at least `trend_sma + trend_delay_sessions + 1` rows on or before `--as-of` are required (INSUFFICIENT_DATA otherwise), so the previous evaluation has a full SMA window. Date gaps are checked over every row the computation consumes, including the delayed SMA windows.
 - `--price-column` must be a closing-price column; `open`, `high` and `low` (any case) are rejected. Every date string must parse as an ISO date, but duplicate and ordering checks and price validation apply only to rows dated on or before `--as-of`, so a malformed price or a duplicate date after that cutoff cannot change the result. Duplicate column names in the header (after trimming) are an error. In portfolio mode every non-blank selected price is validated before the common-date join; only rows with a blank selected price are dropped. `--posted-target` and `--posted-scale` must not exceed `--cap`.

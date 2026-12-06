@@ -195,6 +195,15 @@ def compute_series(
 
 
 # --------------------------------------------------------------------------- trades
+def weight_gap(target: float, current: float) -> float:
+    """target - current in decimal, so 0.30 - 0.10 is 0.20, not 0.19999999999999998.
+
+    Binary float error here would survive into the toward-zero truncation of the
+    trade quantity and drop a whole share.
+    """
+    return float(Decimal(repr(target)) - Decimal(repr(current)))
+
+
 def trade_quantity(
     delta_weight: float,
     account_equity: float,
@@ -203,9 +212,10 @@ def trade_quantity(
     share_precision: int,
 ) -> dict[str, object]:
     """Notional and quantity toward zero (never rounds a trade up)."""
-    notional = delta_weight * account_equity
     try:
-        exact = Decimal(repr(abs(notional))) / Decimal(repr(reference_price))
+        exact_notional = Decimal(repr(delta_weight)) * Decimal(repr(account_equity))
+        notional = float(exact_notional)
+        exact = abs(exact_notional) / Decimal(repr(reference_price))
         if fractional:
             quantum = Decimal(1).scaleb(-share_precision)
             qty: object = float(exact.quantize(quantum, rounding=ROUND_DOWN))
@@ -535,7 +545,7 @@ def _rebalance_single(
     price: float,
 ) -> dict[str, object]:
     cur = params.current_weight
-    delta = None if cur is None else final - cur
+    delta = None if cur is None else weight_gap(final, cur)
     prev_final: float | None = None
     if params.band_mode == "holdings":
         needed = delta is not None and abs(delta) > params.band + BAND_EPSILON
@@ -879,7 +889,7 @@ def _rebalance_portfolio(
             "trade_quantity": None,
         }
         if holdings is not None:
-            delta = target_w[sym] - holdings[sym]
+            delta = weight_gap(target_w[sym], holdings[sym])
             entry["current_weight"] = holdings[sym]
             entry["delta_weight"] = delta
             max_gap = abs(delta) if max_gap is None else max(max_gap, abs(delta))
