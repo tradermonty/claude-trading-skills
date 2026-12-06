@@ -110,6 +110,17 @@ change returns, and bars are not dropped or compressed. Absent or insufficient
 benchmark history retains the existing absolute-performance fallback and 20%
 penalty. `--disable-rs` retains its explicit neutral L=50 behavior.
 
+### Evaluation coverage
+
+Both reports carry an `evaluation_coverage` block (`docs/dev/evaluation-coverage-contract.md`).
+Read the ranking together with its `verdict`: only `complete` means every
+requested symbol reached the ranking. A symbol whose profile or quote could not
+be fetched (rate limit, plan restriction, provider error, empty answer) or that
+was left out for RS price gaps is listed under `not_evaluated_reasons`, not
+counted as a weak stock. A run where no stock could be fetched still writes both
+reports, with verdict `not_evaluable` and exit 0; the two exit-1 cases above
+(market data, RS gaps with nothing ranked) are unchanged.
+
 
 ## Workflow
 

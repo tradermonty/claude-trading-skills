@@ -15,9 +15,11 @@ Output:
 """
 
 import argparse
+import importlib.util
 import os
 import sys
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
 
 # Add calculators directory to path
@@ -141,6 +143,36 @@ def parse_arguments():
     return parser.parse_args()
 
 
+def _load_coverage():
+    """Load the vendored evaluation_coverage contract by path, under its own name."""
+    name = "_canslim_screener_evaluation_coverage"
+    module = sys.modules.get(name)
+    if module is None:
+        path = Path(__file__).resolve().parent / "evaluation_coverage.py"
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            sys.modules.pop(name, None)
+            raise
+    return module
+
+
+def _not_evaluated(collector, symbol, client, reason=None):
+    """Record why a symbol reached no screening decision (#923).
+
+    A missing profile or quote takes the client's reason for the failed fetch
+    (rate_limited, plan_gated, provider_error, missing_data or invalid_data).
+    """
+    if collector is None:
+        return
+    if reason is None:
+        reason = getattr(client, "_last_error", None) or "missing_data"
+    collector[symbol] = reason
+
+
 def analyze_stock(
     symbol: str,
     client: FMPClient,
@@ -149,6 +181,7 @@ def analyze_stock(
     rs_benchmark: str = "^GSPC",
     disable_rs: bool = False,
     rs_price_diagnostics: Optional[list] = None,
+    not_evaluated: Optional[dict] = None,
 ) -> Optional[dict]:
     """
     Analyze a single stock using CANSLIM Phase 3 components (7 components: C, A, N, S, L, I, M)
@@ -176,6 +209,7 @@ def analyze_stock(
         profile = client.get_profile(symbol)
         if not profile:
             print("✗ Profile unavailable")
+            _not_evaluated(not_evaluated, symbol, client)
             return None
 
         company_name = profile[0].get("companyName", symbol)
@@ -186,6 +220,7 @@ def analyze_stock(
         quote = client.get_quote(symbol)
         if not quote:
             print("✗ Quote unavailable")
+            _not_evaluated(not_evaluated, symbol, client)
             return None
 
         price = quote[0].get("price", 0)
@@ -294,6 +329,7 @@ def analyze_stock(
                 rs_price_diagnostics.append(
                     {"symbol": symbol, "reason": reason, "data_gaps": l_result["data_gaps"]}
                 )
+            _not_evaluated(not_evaluated, symbol, None, "invalid_data")
             return None
 
         # I Component: Institutional Sponsorship (with Finviz fallback)
@@ -353,6 +389,7 @@ def analyze_stock(
 
     except Exception as e:
         print(f"✗ Error: {e}", file=sys.stderr)
+        _not_evaluated(not_evaluated, symbol, None, "invalid_data")
         return None
 
 
@@ -473,6 +510,7 @@ def main():
     print("-" * 60)
 
     results = []
+    not_evaluated: dict[str, str] = {}
     rs_price_diagnostics = []
     for symbol in universe:
         analysis = analyze_stock(
@@ -483,6 +521,7 @@ def main():
             rs_benchmark=args.rs_benchmark,
             disable_rs=args.disable_rs,
             rs_price_diagnostics=rs_price_diagnostics,
+            not_evaluated=not_evaluated,
         )
         if analysis:
             results.append(analysis)
@@ -543,8 +582,16 @@ def main():
     # Limit to top N for report
     top_results = results[: args.top]
 
-    generate_json_report(top_results, metadata, json_file)
-    generate_markdown_report(top_results, metadata, md_file)
+    # Every requested symbol counts once: evaluated when it reached a ranking.
+    analyzed = {stock.get("symbol") for stock in results}
+    coverage = _load_coverage().build_evaluation_coverage(
+        {
+            symbol: None if symbol in analyzed else not_evaluated.get(symbol, "invalid_data")
+            for symbol in universe
+        }
+    )
+    generate_json_report(top_results, metadata, json_file, evaluation_coverage=coverage)
+    generate_markdown_report(top_results, metadata, md_file, evaluation_coverage=coverage)
 
     print()
     print("=" * 60)

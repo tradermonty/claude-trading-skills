@@ -11,9 +11,33 @@ Outputs:
 
 import json
 from datetime import datetime
+from typing import Optional
 
 
-def generate_json_report(results: list[dict], metadata: dict, output_file: str):
+def coverage_lines(coverage: Optional[dict]) -> list[str]:
+    """Evaluated / total beside the headline count, with reasons when incomplete."""
+    if coverage is None:
+        return []
+    lines = [
+        f"**Evaluation coverage:** {coverage['evaluated']}/{coverage['universe_size']} "
+        f"evaluated ({coverage['verdict']})"
+    ]
+    if coverage["not_evaluated_reasons"]:
+        reasons = ", ".join(f"{k}: {v}" for k, v in coverage["not_evaluated_reasons"].items())
+        lines.append(f"**Not evaluated:** {reasons}. Missing stocks may change the ranking.")
+    if coverage["verdict"] != "complete":
+        lines.append(
+            "**Result undetermined** for the full universe; the ranking covers only evaluated stocks."
+        )
+    return lines
+
+
+def generate_json_report(
+    results: list[dict],
+    metadata: dict,
+    output_file: str,
+    evaluation_coverage: Optional[dict] = None,
+):
     """
     Generate JSON report with screening results
 
@@ -23,6 +47,8 @@ def generate_json_report(results: list[dict], metadata: dict, output_file: str):
         output_file: Output file path
     """
     report = {"metadata": metadata, "results": results, "summary": generate_summary_stats(results)}
+    if evaluation_coverage is not None:
+        report["evaluation_coverage"] = evaluation_coverage
 
     with open(output_file, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
@@ -30,7 +56,12 @@ def generate_json_report(results: list[dict], metadata: dict, output_file: str):
     print(f"✓ JSON report saved to: {output_file}")
 
 
-def generate_markdown_report(results: list[dict], metadata: dict, output_file: str):
+def generate_markdown_report(
+    results: list[dict],
+    metadata: dict,
+    output_file: str,
+    evaluation_coverage: Optional[dict] = None,
+):
     """
     Generate Markdown report with screening results
 
@@ -50,6 +81,7 @@ def generate_markdown_report(results: list[dict], metadata: dict, output_file: s
     components_str = ", ".join(components)
     lines.append(f"**Phase:** {metadata['phase']} (Components: {components_str})")
     lines.append(f"**Stocks Analyzed:** {metadata['candidates_analyzed']}")
+    lines.extend(coverage_lines(evaluation_coverage))
 
     schema_version = metadata.get("schema_version")
     if schema_version:
