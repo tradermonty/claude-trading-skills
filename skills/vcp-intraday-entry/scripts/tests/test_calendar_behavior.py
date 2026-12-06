@@ -134,18 +134,36 @@ def test_reference_window_straddling_fall_back_confirms():
 
 
 def test_same_slot_tolerates_off_slot_reference_gap_but_strict_does_not():
+    # same_slot is a replay-only research comparison.
     p, _, _ = fx.packet()
     p["bars"].pop(2)  # slot 2 of the oldest reference session; the signal slot is 0
-    assert mod.evaluate(p, reference_policy="strict")["status"] == "DATA_INSUFFICIENT"
-    out = mod.evaluate(p, reference_policy="same_slot")
-    assert (out["status"], out["rvol"]) == ("CONFIRMED", 1.5)
+    strict = mod.evaluate(p, mode="replay", reference_policy="strict")
+    assert strict["status"] == "DATA_INSUFFICIENT"
+    out = mod.evaluate(p, mode="replay", reference_policy="same_slot")
+    assert out["status"] != "DATA_INSUFFICIENT"
+    assert out["rvol"] == 1.5
+
+
+def test_same_slot_is_rejected_outside_replay():
+    p, _, _ = fx.packet()
+    p["bars"].pop(2)
+    with pytest.raises(ValueError, match="replay"):
+        mod.evaluate(p, reference_policy="same_slot")
+
+
+def test_same_slot_signal_mode_cli_exits_2(tmp_path, capsys):
+    p, _, _ = fx.packet()
+    path = tmp_path / "snapshot.json"
+    path.write_text(json.dumps(p), encoding="utf-8")
+    assert mod.main(["--input", str(path), "--reference-policy", "same_slot"]) == 2
+    assert "INVALID_INPUT" in capsys.readouterr().err
 
 
 def test_same_slot_still_fails_when_the_signal_slot_reference_is_missing():
     p, _, _ = fx.packet()
     p["bars"].pop(0)  # slot 0 of the oldest reference session is the signal slot
     for policy in ("strict", "same_slot"):
-        out = mod.evaluate(p, reference_policy=policy)
+        out = mod.evaluate(p, mode="replay", reference_policy=policy)
         assert (out["status"], out["reason"]) == (
             "DATA_INSUFFICIENT",
             "REFERENCE_SESSION_INCOMPLETE",

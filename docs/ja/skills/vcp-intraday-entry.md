@@ -127,12 +127,12 @@ python3 skills/vcp-intraday-entry/scripts/check_vcp_intraday_entry.py --input ex
 | 安全装置 | 動作 |
 |---|---|
 | 鮮度 | スナップショットの `as_of` と `received_at` は順序が正しく、未来であってはならない。90 秒より古いスナップショットは `STALE` |
-| シグナルの経過時間 | シグナルを確認した足の終了から判定までの実時間が、90 秒以内でなければならない。境界を含む。各予算は足し合わせない |
+| シグナルの経過時間 | シグナルを確認した足の終了から判定までの実時間が、90 秒以内でなければならない。境界を含む。判定処理の後に時計を読み直すので、処理にかかった時間も含まれる。各予算は足し合わせない |
 | 配信遅延 | データがその足の終了から 90 秒を超えて届いたシグナルは `STALE` |
 | 失効 | 次の足が実時間で終わった時点で `EXPIRED` |
 | プランの結び付け | 銘柄とセッションが一致する `ACTIONABLE_PREBREAKOUT` のプランが必要で、元の screener 出力と突き合わせる。水準は、バッファなしのピボットと最後の収縮の安値から再計算し、水準と凍結時刻だけを引き継ぐ |
 | 重複の抑止 | 永続的な `--state-dir` に、銘柄、セッション、シグナルの時間枠ごとに claim ファイルを 1 つ作る。2 回目のポーリングは `DUPLICATE` |
-| strict の参照 | live モードでは `--reference-policy same_slot` を拒否する |
+| strict の参照 | `--reference-policy same_slot` は live と signal では拒否する。使えるのは replay だけ |
 | 出力 | 標準出力のみ。live モードでは `--output` を拒否する |
 
 claim は出力の前に書きます。クラッシュや配信の失敗では、アラートが 2 回送られるのではなく、失われる場合があります。スケジューラ、データ取得、通知送信は含まれません。
@@ -310,7 +310,7 @@ stderr の JSON の `error` を読みます。よくある原因は、オフセ�
 |----------|----------|---------|-------------|
 | `--input` | はい | なし | スナップショット JSON のパス。`-` で標準入力 |
 | `--mode` | いいえ | `signal` | `signal`、`replay`、`live` |
-| `--reference-policy` | いいえ | `strict` | `strict` または `same_slot`。live で使えるのは `strict` のみ |
+| `--reference-policy` | いいえ | `strict` | `strict` または `same_slot`。`same_slot` は `--mode replay` のときだけ受け付け、それ以外は終了コード 2 |
 | `--slippage-bps` | いいえ | `5` | replay のスリッページ。単位は bps で 0 から 500 |
 | `--planner` | live で必須 | なし | 承認済みの `ACTIONABLE_PREBREAKOUT` プランを含む planner の JSON |
 | `--screener` | live で必須 | なし | プランの元になった screener の JSON |

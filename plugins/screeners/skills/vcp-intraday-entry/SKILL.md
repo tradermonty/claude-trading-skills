@@ -35,7 +35,7 @@ Use `vcp-screener` to select candidates, `breakout-trade-planner` for structural
 3. Use the first qualifying regular-session bar only: previous close at/below pivot (first bar: its open), close strictly above, close in the upper 40% of range, same-slot volume at least 1.5× median of the preceding 20 full regular sessions. A stop touch before or in the signal bar takes precedence. Skip end-of-session signals without a next bar. Do not renew an expired signal by selecting a later bar from the same session.
 4. For optional live monitoring use `--mode live --planner plan.json --screener scan.json --state-dir local-alert-state`. Require an actionable pre-breakout plan for the exact symbol and session, created before the open and matched to the original screener output. Carry forward only the frozen levels and timestamp, never an order template. Reuse one persistent claim directory across polls. Only `ALERT_READY` is a candidate for notification, not a delivery or trade approval; recheck the executable quote against the cap and obtain independent risk clearance. Never route offline `CONFIRMED` or `REPLAY_ELIGIBLE` as live alerts. Do not place, modify, or cancel orders.
 
-5. If researching missing reference data, compare `--reference-policy strict` to `--reference-policy same_slot` in replay only. Do not enable the relaxed comparison in live monitoring.
+5. If researching missing reference data, compare `--reference-policy strict` to `--reference-policy same_slot` in replay only; the CLI rejects `same_slot` in signal and live modes. Do not enable the relaxed comparison in live monitoring.
 
 ## Output Format
 

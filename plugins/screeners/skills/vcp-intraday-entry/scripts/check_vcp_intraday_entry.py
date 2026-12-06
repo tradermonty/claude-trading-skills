@@ -199,6 +199,9 @@ def evaluate(packet, mode="signal", slippage_bps=5, reference_policy="strict"):
         raise ValueError("unsupported mode")
     if reference_policy not in ("strict", "same_slot"):
         raise ValueError("unsupported reference policy")
+    if reference_policy == "same_slot" and mode != "replay":
+        # The relaxed policy is a research comparison only; never mix it into signals.
+        raise ValueError("same_slot reference policy is accepted only with --mode replay")
     slip = number(slippage_bps) / 10000
     if not ZERO <= slip <= Decimal("0.05"):
         raise ValueError("slippage_bps must be between 0 and 500")
@@ -335,7 +338,9 @@ def bind_plan(packet, planner, screener, screener_timezone=None):
     return dict(packet, frozen_at=generated, pivot=pivot, stop=stop, max_entry=cap)
 
 
-def evaluate_live(packet, now):
+def evaluate_live(packet, now, clock=None):
+    """Live alert decision. ``clock`` is re-read after evaluation so the 90-second
+    freshness limit holds at decision time, not only when processing started."""
     if now.tzinfo is None:
         raise ValueError("live clock must be timezone-aware")
     observed = timestamp(packet["as_of"], "as_of")
@@ -345,6 +350,10 @@ def evaluate_live(packet, now):
             status="STALE", reason="SNAPSHOT_TIME_INVALID_OR_TOO_OLD", order_submitted=False
         )
     out = evaluate(packet)
+    if clock is not None:
+        now = clock()
+        if now.tzinfo is None:
+            raise ValueError("live clock must be timezone-aware")
     if out["status"] == "CONFIRMED":
         close = timestamp(out["signal_close_at"], "signal_close_at")
         if now >= close + STEP:
@@ -408,6 +417,7 @@ def main(argv=None):
                 evaluate_live(
                     bind_plan(packet, planner, screener, args.screener_timezone),
                     datetime.now(timezone.utc),
+                    clock=lambda: datetime.now(timezone.utc),
                 ),
                 args.state_dir,
             )

@@ -43,7 +43,26 @@ class LiveTests(unittest.TestCase):
     def test_slot_only_cannot_be_a_live_policy(self):
         p, _, _ = packet()
         p["bars"].pop(2)
-        self.assertEqual(self.mod.evaluate(p, reference_policy="same_slot")["status"], "CONFIRMED")
+        # Replay-only research policy: signal (and therefore live) evaluation rejects it.
+        self.assertNotEqual(
+            self.mod.evaluate(p, mode="replay", reference_policy="same_slot")["status"],
+            "DATA_INSUFFICIENT",
+        )
+        with self.assertRaisesRegex(ValueError, "replay"):
+            self.mod.evaluate(p, reference_policy="same_slot")
+
+    def test_freshness_is_rechecked_after_evaluation(self):
+        # Review finding: processing that crosses the 90-second boundary must not alert.
+        p, op, _ = packet()
+        start = op + timedelta(seconds=389.99)  # signal bar closed at op + 300 s
+        p["as_of"] = p["received_at"] = start.isoformat()
+        late = self.mod.evaluate_live(p, start, clock=lambda: op + timedelta(seconds=394.08))
+        self.assertEqual(
+            (late["status"], late["reason"]), ("STALE", "SIGNAL_AGE_EXCEEDS_90_SECONDS")
+        )
+        self.assertNotIn("alert_id", late)
+        on_time = self.mod.evaluate_live(p, start, clock=lambda: op + timedelta(seconds=390))
+        self.assertEqual(on_time["status"], "ALERT_READY")
 
     def test_live_first_alert_and_duplicate(self):
         p, op, _ = packet()

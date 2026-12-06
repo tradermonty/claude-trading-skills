@@ -127,12 +127,12 @@ Reference sessions are full 6h30m sessions only. Half days are not counted and a
 | Safeguard | Behavior |
 |---|---|
 | Freshness | Snapshot `as_of` and `received_at` must be ordered and not in the future; a snapshot older than 90 seconds is `STALE` |
-| Signal age | The wall-clock time from the confirming bar close to the decision must be at most 90 seconds, inclusive. The budgets do not add up |
+| Signal age | The wall-clock time from the confirming bar close to the decision must be at most 90 seconds, inclusive. The clock is read again after evaluation, so processing time counts. The budgets do not add up |
 | Late delivery | A signal whose data arrived more than 90 seconds after the bar close is `STALE` |
 | Expiry | The signal is `EXPIRED` once the next bar closes on the wall clock |
 | Plan binding | Needs an `ACTIONABLE_PREBREAKOUT` plan for the exact symbol and session, matched to the original screener export; levels are recomputed from the unbuffered pivot and last contraction low, and only levels and freeze time are carried over |
 | Duplicate suppression | One claim file per symbol, session and signal slot in a persistent `--state-dir`; the second poll is `DUPLICATE` |
-| Strict references | `--reference-policy same_slot` is rejected in live mode |
+| Strict references | `--reference-policy same_slot` is rejected in live and signal modes (replay only) |
 | Output | stdout only; `--output` is rejected in live mode |
 
 The claim is written before output. A crash or delivery failure can lose an alert rather than send it twice. No scheduler, feed adapter or notification sender is included.
@@ -310,7 +310,7 @@ Naive `generated_at` values need `--screener-timezone` with a timezone you have 
 |----------|----------|---------|-------------|
 | `--input` | Yes | none | Snapshot JSON path, or `-` for stdin |
 | `--mode` | No | `signal` | `signal`, `replay` or `live` |
-| `--reference-policy` | No | `strict` | `strict` or `same_slot`; live accepts only `strict` |
+| `--reference-policy` | No | `strict` | `strict` or `same_slot`; `same_slot` is accepted only with `--mode replay` (otherwise exit 2) |
 | `--slippage-bps` | No | `5` | Replay slippage in basis points, 0 to 500 |
 | `--planner` | Live | none | Planner JSON with an approved `ACTIONABLE_PREBREAKOUT` plan |
 | `--screener` | Live | none | Original screener JSON the plan was built from |
