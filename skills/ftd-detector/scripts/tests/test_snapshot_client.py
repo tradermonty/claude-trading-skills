@@ -161,6 +161,31 @@ def test_quote_of_another_symbol_is_rejected(tmp_path):
     assert SnapshotClient(tmp_path).get_quote("^GSPC") is None
 
 
+BAD_PRICES = [
+    pytest.param({"price": None}, id="null"),
+    pytest.param({"price": "7297.07"}, id="string"),
+    pytest.param({"price": True}, id="bool"),
+    pytest.param({"price": float("nan")}, id="nan"),
+    pytest.param({"price": float("inf")}, id="infinity"),
+    pytest.param({"price": 0}, id="zero"),
+    pytest.param({"price": -1.5}, id="negative"),
+    pytest.param({}, id="missing"),
+]
+
+
+@pytest.mark.parametrize("fields", BAD_PRICES)
+def test_quote_without_a_usable_price_is_an_input_error(tmp_path, fields):
+    # json.dumps writes NaN/Infinity, which json.load accepts back.
+    write_json(tmp_path / "quote" / "^GSPC.json", [{"symbol": "^GSPC", **fields}])
+    with pytest.raises(SnapshotInputError, match=r"quote/\^GSPC\.json.*price"):
+        SnapshotClient(tmp_path).get_quote("^GSPC")
+
+
+def test_quote_with_integer_price_is_accepted(tmp_path):
+    write_json(tmp_path / "quote" / "^GSPC.json", {"symbol": "^GSPC", "price": 7297})
+    assert SnapshotClient(tmp_path).get_quote("^GSPC") == [{"symbol": "^GSPC", "price": 7297}]
+
+
 def test_stats_and_description_record_the_offline_source(tmp_path):
     write_csv(tmp_path / "history" / "^GSPC.csv", ROWS)
     client = SnapshotClient(tmp_path)
@@ -272,6 +297,29 @@ def test_bad_snapshot_file_exits_1_with_message(monkeypatch, tmp_path, capsys):
         ftd_detector.main()
     assert exc.value.code == 1
     assert "close" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("symbol", ["^GSPC", "^IXIC"])
+@pytest.mark.parametrize("fields", BAD_PRICES)
+def test_bad_quote_price_exits_1_naming_file_and_field(
+    monkeypatch, tmp_path, capsys, symbol, fields
+):
+    snap = tmp_path / "snap"
+    write_csv(snap / "history" / "^GSPC.csv", market_history(), chronological=True)
+    write_csv(snap / "history" / "^IXIC.csv", market_history(peak=400), chronological=True)
+    write_json(snap / "quote" / f"{symbol}.json", [{"symbol": symbol, **fields}])
+    out = tmp_path / "out"
+    monkeypatch.setattr(
+        "sys.argv",
+        ["ftd_detector.py", "--input-dir", str(snap), "--output-dir", str(out)],
+    )
+    with pytest.raises(SystemExit) as exc:
+        ftd_detector.main()
+    assert exc.value.code == 1
+    err = capsys.readouterr().err
+    assert f"quote/{symbol}.json" in err
+    assert "price" in err
+    assert not list(out.glob("ftd_detector_*"))
 
 
 def test_input_dir_and_api_key_are_exclusive(monkeypatch, tmp_path):

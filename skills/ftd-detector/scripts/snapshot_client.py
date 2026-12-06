@@ -73,6 +73,26 @@ def _check_date(value, where: str) -> str:
     return parsed.isoformat()
 
 
+def _check_price(value, where: str) -> None:
+    """A saved quote must carry a usable price; a bad one is not a missing file.
+
+    Without a quote file the detector falls back to the latest close, but a
+    present file with an unusable price is a transcription mistake: reject it
+    with the file and field rather than crash later or guess silently.
+    """
+    usable = (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value > 0
+    )
+    if not usable:
+        raise SnapshotInputError(
+            f"{where}: 'price' must be a positive finite number, got {value!r} "
+            "(fix the value, or delete the quote file to use the latest close)"
+        )
+
+
 def _parse_number(raw: str, field: str, where: str):
     text = raw.strip()
     if text == "":
@@ -242,6 +262,8 @@ class SnapshotClient:
             for q in rows
             if isinstance(q, dict) and _same_symbol(str(q.get("symbol") or symbol), symbol)
         ]
+        for i, quote in enumerate(matched):
+            _check_price(quote.get("price"), f"{self._rel(path)} quote {i}")
         self._record(path)
         return matched or None
 

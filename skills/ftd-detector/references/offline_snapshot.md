@@ -48,7 +48,10 @@ connector returns), the v3 object (`{"symbol": ..., "historical": [...]}`), or
 ### Quote JSON
 
 The FMP quote response saved verbatim: a list (`[{"symbol": "^GSPC", "price": ...}]`)
-or a single object. Only `price` is read.
+or a single object. Only `price` is read, and it must be a positive finite
+number: `null`, a string, `true`/`false`, `NaN`/`Infinity`, zero, a negative
+number or a missing `price` stops the run (see below). Delete the quote file
+to use the latest close instead.
 
 ## Validation
 
@@ -58,6 +61,7 @@ or a single object. Only `price` is read.
 | Blank cell | Field stays missing (never 0); the skill's data-gap handling reports it |
 | Value not a number, date not YYYY-MM-DD, invalid JSON | Exit 1 naming the file and line |
 | Two different bars for one date | Exit 1 naming the date |
+| Quote file present but `price` unusable | Exit 1 naming the file and `price` (no fallback, no report) |
 | Same bar twice | Collapsed to one |
 | CSV and JSON for one symbol | Exit 1 (ambiguous) |
 
