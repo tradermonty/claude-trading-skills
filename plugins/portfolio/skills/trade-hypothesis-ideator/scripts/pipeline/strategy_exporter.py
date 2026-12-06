@@ -9,8 +9,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from pipeline.normalize import is_blueprint
-
 INTERFACE_VERSION = "edge-finder-candidate/v1"
 
 EXPORTABLE_ENTRY_TYPES = {"pivot_breakout", "gap_up_continuation"}
@@ -102,6 +100,14 @@ BLUEPRINT_EXPORT_ERROR = (
     "Blueprint-linked cards cannot be converted to edge-finder-candidate/v1 YAML. "
     "No strategies exported. Existing exports, if any, are from an earlier run."
 )
+
+
+def is_blueprint(card: dict) -> bool:
+    """Keep standalone specifications out of the ordinary card pipeline."""
+    version = card.get("schema_version")
+    return "composer_provenance" in card or (
+        isinstance(version, str) and version.startswith("strategy-blueprint/")
+    )
 
 
 def has_blueprint(hypothesis: dict) -> bool:

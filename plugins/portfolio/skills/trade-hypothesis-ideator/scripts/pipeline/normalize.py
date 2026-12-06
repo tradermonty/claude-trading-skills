@@ -5,6 +5,8 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from pipeline.strategy_exporter import is_blueprint
+
 OPTIONAL_DEFAULTS = {
     "performance_summary": None,
     "trade_log_summary": None,
@@ -104,14 +106,6 @@ def normalize(data: dict) -> tuple[dict, list[str]]:
     errors = validate_input(data)
     normalized = fill_defaults(data if isinstance(data, dict) else {})
     return normalized, errors
-
-
-def is_blueprint(card: dict) -> bool:
-    """Keep standalone specifications out of the ordinary card pipeline."""
-    version = card.get("schema_version")
-    return "composer_provenance" in card or (
-        isinstance(version, str) and version.startswith("strategy-blueprint/")
-    )
 
 
 def validate_raw_hypotheses(payload: dict[str, Any]) -> list[str]:

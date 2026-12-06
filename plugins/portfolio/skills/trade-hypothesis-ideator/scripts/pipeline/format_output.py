@@ -6,7 +6,7 @@ import re
 from difflib import SequenceMatcher
 from typing import Any
 
-from pipeline.normalize import is_blueprint
+from pipeline.strategy_exporter import is_blueprint
 
 BANNED_PHRASES = [
     "本番投入可能",
