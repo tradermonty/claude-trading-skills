@@ -226,3 +226,7 @@ have zero composite contribution and render as N/A. When no components remain,
 Exposure Coach treats that report as missing critical input; the strategy
 synthesizer refuses to generate an allocation from it. Normal-data formulas,
 weights and partial-fetch policies are unchanged.
+
+## One bar per trading day (#921)
+
+The distribution-day count indexes the newest 26 rows positionally, so each index history is checked in `scripts/session_sequence.py` first. An exact duplicate of the adjacent row (same session day, read from the first ten characters of `date`, and the same values) is dropped, keeping the first; the dates appear as `duplicate_dates_dropped` in the `sp500` and `nasdaq` blocks and in the Markdown report. A same-date row with different values, or a row dated later than the row before it (out of order), makes the distribution component unavailable (score 50, `data_available` false) with a "Data error: ..." entry in `data_gaps` naming the date. Invalid and future-dated rows are already removed at the CLI boundary. Rows that repeat the 26th session are still checked, because that session is the comparison baseline for the oldest counted day.

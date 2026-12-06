@@ -18,7 +18,7 @@ concrete recommendation: which **workflow** to run, which **skillset**
 (skills-index category) it belongs to, the **API requirement**, and the
 **setup path** for Claude Web App or Claude Code.
 
-A new user faces 75 skills + 14 workflows with no router. This skill is that
+A new user faces 77 skills + 14 workflows with no router. This skill is that
 router. It is **deterministic** — a Python recommender (`scripts/recommend.py`)
 consumes the repo metadata; this SKILL.md narrates the result conversationally.
 
@@ -127,6 +127,11 @@ Parse the JSON and explain, in the user's language:
   is recommended for a request containing backtest terms. It can evaluate
   separately measured metrics but does not execute the backtest. Its
   `no_api_path` does not describe the separate backtest tool or data.
+- **Design or specification review** — when asked to design a strategy from a
+  goal (目的から戦略を設計) or check a research blueprint (戦略仕様の検査), mention
+  `trade-hypothesis-ideator` as a separate, optional skill to invoke directly.
+  Keep the workflow recommendation and setup bundle unchanged. This option
+  does not run a backtest, export strategy YAML, or place orders.
 - **Operational roles** — narrate the `operational_roles` entry for every
   skill in the setup bundle or honest-gap suggestion. Explain standalone
   rationale when present; keep enum values unchanged.

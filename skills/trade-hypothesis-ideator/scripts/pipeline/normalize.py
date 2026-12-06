@@ -5,6 +5,8 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from pipeline.strategy_exporter import is_blueprint
+
 OPTIONAL_DEFAULTS = {
     "performance_summary": None,
     "trade_log_summary": None,
@@ -136,12 +138,21 @@ def validate_raw_hypotheses(payload: dict[str, Any]) -> list[str]:
             errors.append(f"{prefix} must be an object")
             continue
 
+        if is_blueprint(card):
+            errors.append(f"{prefix}: keep the blueprint separate and attach a blueprint_ref")
+            continue
+
+        if "blueprint_ref" in card or "blueprint_check" in card:
+            from pipeline.blueprint_link import validate_ref_shape
+
+            errors.extend(f"{prefix}.{err}" for err in validate_ref_shape(card))
+
         for field in RAW_HYPOTHESIS_REQUIRED_FIELDS:
             if field not in card:
                 errors.append(f"{prefix}.{field} is required")
 
         recommendation = card.get("recommendation")
-        if recommendation not in _ALLOWED_RECOMMENDATIONS:
+        if not isinstance(recommendation, str) or recommendation not in _ALLOWED_RECOMMENDATIONS:
             errors.append(
                 f"{prefix}.recommendation must be one of: {', '.join(sorted(_ALLOWED_RECOMMENDATIONS))}"
             )
@@ -162,21 +173,25 @@ def validate_raw_hypotheses(payload: dict[str, Any]) -> list[str]:
                 if sub_key not in minimum_viable_experiment:
                     errors.append(f"{prefix}.minimum_viable_experiment.{sub_key} is required")
 
-        score_components = card.get("score_components")
-        if not isinstance(score_components, dict):
-            errors.append(f"{prefix}.score_components must be an object")
-            continue
-
-        for score_key in _SCORE_KEYS:
-            if score_key not in score_components:
-                errors.append(f"{prefix}.score_components.{score_key} is required")
-                continue
-
-            score_value = score_components[score_key]
-            if not _is_number(score_value) or not (1 <= float(score_value) <= 5):
-                errors.append(f"{prefix}.score_components.{score_key} must be in [1, 5]")
+        _validate_scores(card, prefix, errors)
 
     return errors
+
+
+def _validate_scores(card: dict[str, Any], prefix: str, errors: list[str]) -> None:
+    score_components = card.get("score_components")
+    if not isinstance(score_components, dict):
+        errors.append(f"{prefix}.score_components must be an object")
+        return
+
+    for score_key in _SCORE_KEYS:
+        if score_key not in score_components:
+            errors.append(f"{prefix}.score_components.{score_key} is required")
+            continue
+
+        score_value = score_components[score_key]
+        if not _is_number(score_value) or not (1 <= score_value <= 5):
+            errors.append(f"{prefix}.score_components.{score_key} must be in [1, 5]")
 
 
 def _require_non_empty_string(

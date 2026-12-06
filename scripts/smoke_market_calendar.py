@@ -22,6 +22,7 @@ CLI_PATHS = {
     "parabolic-short-trade-planner": "scripts/screen_parabolic.py",
     "stockbee-momentum-burst-screener": "scripts/screen_momentum_burst.py",
     "theme-detector": "scripts/theme_detector.py",
+    "vcp-intraday-entry": "scripts/check_vcp_intraday_entry.py",
 }
 RUNTIME_IMPORTS = {
     "parabolic-short-trade-planner": ("fmp_client",),

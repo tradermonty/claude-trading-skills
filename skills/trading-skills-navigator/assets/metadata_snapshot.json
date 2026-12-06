@@ -1379,7 +1379,7 @@
         "type": "workflow_step"
       },
       "status": "production",
-      "summary": "Generate falsifiable trade strategy hypotheses from market data, trade logs, and journal snippets with ranked hypothesis cards and optional strategy.yaml export.",
+      "summary": "Rank hypotheses from market data or trade logs, design a strategy from a goal, or validate a research blueprint offline. Only unlinked cards qualify for YAML export.",
       "timeframe": "research"
     },
     {
@@ -1575,6 +1575,31 @@
     },
     {
       "category": "swing-opportunity",
+      "difficulty": "advanced",
+      "display_name": "VCP Intraday Entry",
+      "id": "vcp-intraday-entry",
+      "integrations": [
+        {
+          "id": "snapshot_json",
+          "requirement": "required",
+          "type": "local_file"
+        },
+        {
+          "id": "planner_screener_json",
+          "requirement": "optional",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Optional alert/paper-review check on a frozen VCP plan; never submits orders and is deliberately not a workflow step.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Check a frozen daily VCP plan against completed US regular-session 5-minute bars and same-slot relative volume, as offline signal, replay or alert-only live checks. Never submits orders.",
+      "timeframe": "event-driven"
+    },
+    {
+      "category": "swing-opportunity",
       "difficulty": "intermediate",
       "display_name": "VCP Screener",
       "id": "vcp-screener",
@@ -1590,6 +1615,26 @@
       },
       "status": "production",
       "summary": "Screen S&P 500 or all US-listed stocks for Mark Minervini's VCP and related bases, with a Focus List and breakouts-today flags.",
+      "timeframe": "daily"
+    },
+    {
+      "category": "trade-planning",
+      "difficulty": "intermediate",
+      "display_name": "Volatility Target Sizer",
+      "id": "volatility-target-sizer",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Sizing calculator on a user-supplied price CSV with no upstream or downstream workflow handoffs; it does not consume or produce other skills' reports.",
+        "type": "standalone"
+      },
+      "status": "experimental",
+      "summary": "Computes a volatility-targeted holding weight and the trade quantity to reach it from a price CSV, with user-chosen target volatility, cap, no-trade band and optional trend multiplier. Sizing arithmetic only; not a trading signal.",
       "timeframe": "daily"
     },
     {

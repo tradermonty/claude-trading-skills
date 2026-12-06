@@ -1,0 +1,245 @@
+{
+  "schema_version": "strategy-blueprint/v1",
+  "strategy_id": "synthetic-monthly-trend-weekly-size",
+  "title": "Monthly trend and weekly position sizing on a synthetic fund",
+  "research_status": "hypothesis",
+  "user_intent": "Combine T02 with V01 and specify when each signal changes the next order.",
+  "constraints": {
+    "asset_classes": ["equity_etf"],
+    "direction": "long_only",
+    "borrow_allowed": false,
+    "derivatives_allowed": false,
+    "leveraged_products_allowed": false,
+    "max_gross_security_weight": 1,
+    "max_lookthrough_exposure": 1,
+    "account_currency": "USD",
+    "decision_frequency": "After the final session of each calendar month or ISO week.",
+    "holding_horizon": "Until the monthly gate closes or a scheduled input fails.",
+    "objective": "Test whether weekly sizing reduces tail losses beyond the monthly rule.",
+    "risk_limits": ["No borrowing, leverage or short sales. No bound on realized loss."],
+    "cashflow_policy": "Start each evaluation window with USD 100000 in cash. No further flows."
+  },
+  "assumptions": [
+    "This self-contained contract fixture defines synthetic sessions and prices. It contains no market observations, simulated performance or live orders.",
+    "A real-market version needs a separate specification with verified prices, distributions, a point-in-time session calendar and venue-specific execution rules."
+  ],
+  "hypothesis": {
+    "mechanism": "A monthly trend filter may avoid part of a long decline. Weekly sizing may reduce losses when elevated volatility persists.",
+    "economic_source": "Gradual repricing may create persistent trends. Sizing changes risk exposure.",
+    "counterparty_or_benefit": "A patient holder can delay re-entry. Other investors may need to trade to meet cash or hedging needs.",
+    "why_persist": "Investors may adjust at different speeds.",
+    "accepted_risks": ["Sudden gaps", "Missed rebounds", "Whipsaws and turnover"],
+    "expected_effect": "Smaller average tail loss than the monthly rule alone after costs.",
+    "alternative_explanations": ["A lower average equity weight may explain the entire difference."],
+    "falsifiers": ["No improvement against a static equity allocation matched in development."],
+    "evidence_status": "hypothesis",
+    "evidence": [
+      {"kind": "literature", "reference": "B003", "supports": "Monthly moving-average timing as a research direction.", "limits": "The clock, assets and weekly sizing here differ."},
+      {"kind": "literature", "reference": "B117 and B116", "supports": "Investigating volatility scaling and instability out of sample.", "limits": "Neither source validates this combined rule."}
+    ]
+  },
+  "selected_cards": [
+    {"id": "E-TREND", "version": "1.0.0", "role": "edge", "reason": "Test trend persistence."},
+    {"id": "I-SMA", "version": "1.0.0", "role": "context", "reason": "Define the monthly gate."},
+    {"id": "I-RV", "version": "1.0.0", "role": "sizing", "reason": "Estimate annual return volatility each week."},
+    {"id": "R-VOL-TARGET", "version": "1.0.0", "role": "sizing", "reason": "Scale and cap exposure."},
+    {"id": "X-NEXT-BAR", "version": "1.0.0", "role": "execution", "reason": "Fix the order before the next open."}
+  ],
+  "rejected_cards": [
+    {"id": "I-EMA", "reason": "A second trend indicator would obscure the sizing comparison."}
+  ],
+  "custom_cards": [],
+  "data_contracts": [
+    {
+      "id": "prices",
+      "source": "Contract fixture defined here. Number sessions n from 1. Set C(0)=100. For each n use open(n)=C(n-1) and close(n)=C(n)=100 + abs((n mod 600)-300) / 10 + ((n mod 5)-2) * (1 + (floor(n/60) mod 3)) / 4. No distributions or splits.",
+      "status": "available",
+      "fields": ["session", "open", "close"],
+      "start": "1990-01-01",
+      "end": "2024-12-31",
+      "price_basis": "Synthetic USD per share. With no distributions, close also represents total-return price.",
+      "available_at_rule": "Release open at the session open and close one minute after the session ends.",
+      "event_time_rule": "Use local session dates. Every weekday is a session from 09:30 to 16:00. No holidays in the fixture.",
+      "timezone": "America/New_York",
+      "calendar": "SYNTHETIC_WEEKDAYS",
+      "revision_policy": "Freeze inputs as released. Log omissions and preserve the original records.",
+      "missing_policy": "Never forward-fill a missing scheduled observation. Invalidate affected windows. Flag any unpriced held position and withhold performance statistics.",
+      "proxy_for": null,
+      "proxy_validation": null,
+      "separate_proxy_reporting": false
+    }
+  ],
+  "universe": {
+    "definition": "One fictional unleveraged equity fund, SYN-EQ.",
+    "membership_rule": "Present on every scheduled session of the fixture.",
+    "eligibility": "Finite positive prices at the required timestamps.",
+    "ranking_and_ties": "No ranking. Equality at the moving average closes the gate.",
+    "delisting_policy": "No delisting in the fixture. Unexpected termination invalidates the run.",
+    "data_ids": ["prices"],
+    "instruments": [{"symbol": "SYN-EQ", "asset_class": "equity_etf", "embedded_leverage": 1, "is_derivative": false}]
+  },
+  "features": [
+    {
+      "id": "sma10m",
+      "card_id": "I-SMA",
+      "role": "context",
+      "formula": "Arithmetic mean of the last 10 consecutive month-end closes including this month's close.",
+      "output_unit": "price",
+      "numeric_scale": "raw",
+      "lookback_bars": 10,
+      "lag_bars": 0,
+      "data_ids": ["prices"],
+      "available_at": "After release of the final close of each month. Valid until the next scheduled monthly update.",
+      "missing_policy": "If any required close is missing, nonfinite or nonpositive, close the gate until a valid monthly update.",
+      "parameters": {"bar": "month"}
+    },
+    {
+      "id": "rv20",
+      "card_id": "I-RV",
+      "role": "sizing",
+      "formula": "sqrt(252) * sample_std(C(t)/C(t-1) - 1, ddof=1) over the 20 daily returns ending at this week's final close.",
+      "output_unit": "return_std_annual",
+      "numeric_scale": "fraction",
+      "lookback_bars": 20,
+      "lag_bars": 0,
+      "data_ids": ["prices"],
+      "available_at": "After release of the final close of each ISO week, even when the gate is closed. Valid until the next scheduled weekly update.",
+      "missing_policy": "Require 21 consecutive finite positive session closes. Clear the previous estimate on a failed scheduled update.",
+      "parameters": {"bar": "session", "annualization_observations": 252, "ddof": 1}
+    }
+  ],
+  "decision_clock": {
+    "timezone": "America/New_York",
+    "calendar": "SYNTHETIC_WEEKDAYS",
+    "signal_available_at": "One minute after the scheduled session close.",
+    "decision_at": "Five minutes after a month-end or week-end close. Use the last scheduled session, including any early close in calendar tests.",
+    "order_submission_at": "Ten minutes after that close. Freeze quantity and any buy limit.",
+    "earliest_fill": "Opening auction of the next scheduled session in the same evaluation window.",
+    "signal_uses_completed_bar": true,
+    "fill_delay_bars": 1,
+    "same_bar_fill": false,
+    "same_bar_justification": null
+  },
+  "rules": {
+    "context": "Monthly gate G is 1 only when the latest completed month-end close exceeds sma10m.",
+    "selection": "Hold SYN-EQ and any residual USD cash.",
+    "entry": "Buy a positive share delta only with the gate open and a valid weekly estimate.",
+    "exit": "Sell a negative delta. A closed gate or invalid required input targets zero shares.",
+    "rebalance": "On month-end alone reuse the latest scheduled weekly estimate. On week-end alone reuse the latest monthly gate. Allow drift between decisions.",
+    "conflict_priority": "On coincident dates update the gate first, then volatility. A closed gate overrides sizing. Submit at most one net order.",
+    "pseudocode": [
+      "Initialize G=0 and rv20 missing. Warm both from earlier completed bars without orders.",
+      "At each scheduled decision, replace G if month-end, then replace rv20 if week-end. Failed updates invalidate the affected state.",
+      "If G=0 or rv20 or today's close is invalid, set target shares to zero. Otherwise apply the sizing formula.",
+      "Net against shares actually held. Skip a zero delta or an order with no next open in this window.",
+      "Apply next-open fill and cost rules. Record the resulting shares and cash before the next decision."
+    ]
+  },
+  "position_sizing": {
+    "method": "vol_target",
+    "formula": "For valid inputs, w=G*min(1,0.12/max(rv20,0.01)). With closing price C, cash B and held shares H, target=floor(w*(B+H*C)/C). Cap a buy delta at floor(B/(C*(1+k))), where k=(commission_bps_per_side+slippage_bps_per_side)/10000.",
+    "risk_measure_feature": "rv20",
+    "target_volatility": 0.12,
+    "target_volatility_unit": "return_std_annual",
+    "volatility_floor": 0.01,
+    "allowed_weight_range": [0, 1],
+    "max_security_weight": 1,
+    "max_gross_security_weight": 1,
+    "max_lookthrough_exposure": 1,
+    "weight_sum_policy": "Unspent cash remains in USD. Never sell more shares than held.",
+    "invalid_estimate_policy": "Missing, nonfinite, zero or negative rv20 targets zero shares before applying the floor. Retry at the next scheduled decision.",
+    "embedded_leverage_model": "none"
+  },
+  "cash_policy": {
+    "instrument": "Synthetic USD cash",
+    "yield_model": "Zero in every comparison.",
+    "funding_model": "No borrowing or interest. Immediate settlement in the fixture.",
+    "distribution_accounting": "There are no distributions to credit."
+  },
+  "execution": {
+    "order_type": "Opening-only buy limit or opening-only market sell.",
+    "fill_model": "For a buy of q shares, set the limit to B/(q*(1+k)) at submission. Fill at raw open if at or below the limit. Sell at raw open. Debit k times filled notional on either side.",
+    "commission_bps_per_side": 1,
+    "slippage_bps_per_side": 4,
+    "cost_assumptions": "Fixed synthetic fee and combined spread/impact charge. No price rounding or minimum charge.",
+    "gap_policy": "Cancel a buy above its limit. Never resize at the open.",
+    "partial_fill_policy": "Full or zero in the fixture. In partial-fill tests cancel the remainder and use actual holdings at the next decision.",
+    "capacity_rule": "Assume full auction capacity only in this synthetic contract.",
+    "market_halt_policy": "Cancel on a halt or missing, nonfinite or nonpositive open. Carry actual holdings to the next decision."
+  },
+  "validation": {
+    "benchmarks": ["Full equity from the first eligible decision.", "Weekly static equity weight equal to the combined rule's mean daily closing equity weight in development."],
+    "ablations": ["T02 alone with monthly binary weights.", "V01 alone with weekly sizing and gate always open.", "Combined T02 and V01."],
+    "exposure_risk_controls": "Freeze the static weight after development. Match the fees, starting cash, execution and closing marks. Report exposure and realized volatility by window.",
+    "split_method": "chronological",
+    "development_period": "1991 through 2004. Use 1990 for warm-up.",
+    "validation_period": "2005 through 2014.",
+    "untouched_period": "2015 through 2024 reserved for one frozen run. These synthetic dates provide no independent market evidence.",
+    "previously_seen_periods": [],
+    "overlap_leakage_policy": "Reset holdings and cash per window. Use past prices only for warm-up. Mark open holdings at the last close. Do not carry orders or outcome labels across boundaries.",
+    "stress_tests": ["Double both costs on all five arms.", "Unit-test a skipped open, a coincident update, missing data and zero volatility."],
+    "parameter_neighborhoods": "No tuning. Neighboring windows need a separate preregistered budget.",
+    "primary_metric": "Negative mean of the lowest ceil(0.05*N) monthly net returns over N complete months. Lower is better.",
+    "secondary_metrics": ["Maximum drawdown", "Worst rolling 12-month return", "Turnover", "Unfilled orders"],
+    "acceptance_criteria": ["For the fixture, require identical dates, quantities and exits in two independent implementations. Never infer efficacy from these prices."],
+    "rejection_criteria": ["Reject an implementation with any mismatch or negative cash. Defer all market conclusions pending real data and a new preregistered comparison."],
+    "preregistered_at": null
+  },
+  "trial_control": {
+    "max_candidates": 1,
+    "candidate_count": 1,
+    "max_tunable_parameters": 0,
+    "tunable_parameters": [],
+    "total_trial_budget": 10,
+    "planned_trials": 10,
+    "trials_run": 0,
+    "ledger": []
+  },
+  "integrations": [{"target": "Ideator YAML exporter", "status": "unsupported", "reason": "It cannot preserve the allocation clocks and auction rules."}],
+  "composer_provenance": {
+    "schema_version": "trade-idea-composer-provenance/v1",
+    "origin": "recipe_composition",
+    "recipe_catalog": {
+      "namespace": "trade-idea-composer",
+      "snapshot_date": "2026-12-06",
+      "sha256": "adc7bc0c080d8c1bf0cf84873ba73f4bf3c5e74ed257db437e3453da99905b76"
+    },
+    "component_catalog": {
+      "namespace": "strategy-design-toolkit",
+      "version": "1.0.0",
+      "sha256": "14002b19fd68320630b802a47ad780d2b3a88cc1181e872e974df4f57be6a9a1"
+    },
+    "recipe_refs": [
+      {
+        "recipe_id": "T02",
+        "source_ids": ["B003"],
+        "used_parts": ["Month-end strict comparison with the inclusive 10-month average."],
+        "changes": [
+          {"field": "universe", "original": "SPY and BIL", "proposed": "SYN-EQ and zero-yield USD", "reason": "Isolate the clocks in an offline contract test."},
+          {"field": "rules.rebalance", "original": "Binary allocation held through the month", "proposed": "Keep only the gate fixed through the month. Resize weekly while it is open.", "reason": "Isolate the sizing overlay."}
+        ],
+        "component_bindings": [
+          {"component_id": "E-TREND", "version": "1.0.0", "role": "edge"},
+          {"component_id": "I-SMA", "version": "1.0.0", "role": "context"},
+          {"component_id": "X-NEXT-BAR", "version": "1.0.0", "role": "execution"}
+        ]
+      },
+      {
+        "recipe_id": "V01",
+        "source_ids": ["B117", "B116"],
+        "used_parts": ["Weekly 20-return annualized estimate, 12% volatility target and 100% cap."],
+        "changes": [
+          {"field": "universe", "original": "SPY and short-term Treasuries", "proposed": "SYN-EQ and zero-yield USD", "reason": "Keep the synthetic reserve identical across arms."},
+          {"field": "rules.entry", "original": "Weekly sizing without a trend condition", "proposed": "Require the monthly gate and use the latest weekly estimate at month-end.", "reason": "Allow month-end transitions without estimating volatility midweek."},
+          {"field": "position_sizing", "original": "min(1, 0.12/sigma)", "proposed": "Reject invalid sigma, floor positive sigma at 1%, round down and cap buys by available cash.", "reason": "Define the zero case and executable quantity before the open."}
+        ],
+        "component_bindings": [
+          {"component_id": "I-RV", "version": "1.0.0", "role": "sizing"},
+          {"component_id": "R-VOL-TARGET", "version": "1.0.0", "role": "sizing"}
+        ]
+      }
+    ],
+    "custom_origin": null
+  },
+  "results": null
+}
