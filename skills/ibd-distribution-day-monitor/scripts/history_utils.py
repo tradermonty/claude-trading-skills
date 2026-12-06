@@ -39,9 +39,15 @@ def prepare_effective_history(
 
     if as_of is None:
         effective = history
-        audit["as_of_resolved"] = history[0]["date"]
+        # A missing date is reported by session validation, not as a KeyError (#921).
+        audit["as_of_resolved"] = history[0].get("date")
     else:
-        idx = next((i for i, row in enumerate(history) if row.get("date") == as_of), None)
+        # Match on the session day, the same identity session validation uses (#921),
+        # so a same-day row in another date format is not sliced away unchecked.
+        idx = next(
+            (i for i, row in enumerate(history) if str(row.get("date") or "")[:10] == as_of[:10]),
+            None,
+        )
         if idx is None:
             raise ValueError(f"as_of {as_of} not found in loaded history")
         effective = history[idx:]
