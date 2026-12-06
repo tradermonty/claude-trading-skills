@@ -2112,8 +2112,8 @@ skills:
     security_review: not_verified
   operational_role:
     type: workflow_step
-  summary: Generate falsifiable trade strategy hypotheses from market data, trade logs, and journal snippets
-    with ranked hypothesis cards and optional strategy.yaml export.
+  summary: Rank hypotheses from market data or trade logs, design a strategy from a goal,
+    or validate a research blueprint offline. Only unlinked cards qualify for YAML export.
   timeframe: research
   difficulty: advanced
   integrations:
@@ -2124,9 +2124,13 @@ skills:
   inputs:
   - market_data_bundle
   - journal_snippets
+  - strategy_goal_and_constraints
+  - strategy_blueprint_json
   outputs:
   - hypothesis_cards
   - strategy_yaml
+  - strategy_blueprint_json
+  - blueprint_review
   workflows:
   - multi-asset-opportunity-daily
 - id: trade-performance-coach

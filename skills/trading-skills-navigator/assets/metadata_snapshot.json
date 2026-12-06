@@ -1379,7 +1379,7 @@
         "type": "workflow_step"
       },
       "status": "production",
-      "summary": "Generate falsifiable trade strategy hypotheses from market data, trade logs, and journal snippets with ranked hypothesis cards and optional strategy.yaml export.",
+      "summary": "Rank hypotheses from market data or trade logs, design a strategy from a goal, or validate a research blueprint offline. Only unlinked cards qualify for YAML export.",
       "timeframe": "research"
     },
     {
