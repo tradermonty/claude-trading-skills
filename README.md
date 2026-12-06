@@ -1,5 +1,10 @@
 # Claude Trading Skills
 
+<p align="center">
+<a href="https://www.star-history.com/tradermonty/claude-trading-skills"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=tradermonty/claude-trading-skills&type=rank&theme=dark" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=tradermonty/claude-trading-skills&type=rank" /></picture></a>
+<a href="https://www.star-history.com/tradermonty/claude-trading-skills"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=tradermonty/claude-trading-skills&type=trending&theme=dark" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=tradermonty/claude-trading-skills&type=trending" /></picture></a>
+</p>
+
 **Data handling:** [Privacy policy](docs/en/privacy.md) · [Security policy](SECURITY.md)
 
 Claude Trading Skills started as a personal project to use AI to improve my own trading process.
@@ -252,6 +257,7 @@ The detailed catalog below is **auto-generated** from `skills-index.yaml` by `sc
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | Screen US stocks for Stockbee-style selling-exhaustion hammer candidates using quality/liquidity gates, prior momentum, pullback depth, undercut/reclaim, hammer geometry, volume confirmation, market gate, and risk-distance filters. | `fmp` **required**, `prices_json` optional, `profiles_json` optional, `local_calculation` — | workflow_step | beta |
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | Screen US stocks for Stockbee-style 3-5 day momentum burst candidates using 4% breakout, dollar breakout, range expansion, volume expansion, setup quality, and risk-distance filters. | `fmp` **required**, `prices_json` optional, `local_calculation` — | workflow_step | beta |
 | **Theme Detector** (`theme-detector`) | Detect and analyze trending market themes across sectors. | `fmp` optional, `finviz` _recommended_ | workflow_step | production |
+| **VCP Intraday Entry** (`vcp-intraday-entry`) | Check a frozen daily VCP plan against completed US regular-session 5-minute bars and same-slot relative volume, as offline signal, replay or alert-only live checks. Never submits orders. | `snapshot_json` **required**, `planner_screener_json` optional | standalone | beta |
 | **VCP Screener** (`vcp-screener`) | Screen S&P 500 or all US-listed stocks for Mark Minervini's VCP and related bases, with a Focus List and breakouts-today flags. | `fmp` **required** | workflow_step | production |
 
 ### Trade Planning
@@ -266,6 +272,7 @@ The detailed catalog below is **auto-generated** from `skills-index.yaml` by `sc
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | Offline manual-execution checklist gate that blocks planless, oversized, revenge-risk, market-regime-blocked, or circuit-breaker-blocked entries and journals the result. | `local_calculation` — | workflow_step | production |
 | **Technical Analyst** (`technical-analyst`) | This skill should be used when analyzing weekly price charts for stocks, stock indices, cryptocurrencies, or forex pairs. | `chart_image` **required**, `fmp` optional | workflow_step | production |
 | **US Stock Analysis** (`us-stock-analysis`) | Comprehensive US stock analysis including fundamental analysis (financial metrics, business quality, valuation), technical analysis (indicators, chart patterns, support/resistance), stock comparisons, and investment report generation. | `user_input` **required**, `websearch` **required** | standalone | production |
+| **Volatility Target Sizer** (`volatility-target-sizer`) | Computes a volatility-targeted holding weight and the trade quantity to reach it from a price CSV, with user-chosen target volatility, cap, no-trade band and optional trend multiplier. Sizing arithmetic only; not a trading signal. | `local_calculation` — | standalone | experimental |
 
 ### Trade Memory
 
@@ -485,6 +492,16 @@ For each skill's FMP, FINVIZ Elite and Alpaca requirements, see the [API Require
 - Financial Modeling Prep API: https://financialmodelingprep.com/developer/docs
 
 Questions or suggestions? Open an issue or include guidance alongside the relevant skill folder so future users know how to get the most from these trading assistants.
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=tradermonty%2Fclaude-trading-skills&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=tradermonty/claude-trading-skills&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=tradermonty/claude-trading-skills&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=tradermonty/claude-trading-skills&type=date&legend=top-left" />
+ </picture>
+</a>
 
 ## License
 

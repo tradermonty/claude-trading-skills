@@ -16,6 +16,7 @@ coverage:
       - futures-position-sizer
       - position-sizer
       - trader-memory-core
+      - volatility-target-sizer
   waivers: {}
 
 # Runtime exceptions are data, not code. Every entry must carry a future
@@ -63,6 +64,10 @@ matrix:
     - pandas-market-calendars==5.2.2
     reason: Exercise the completed-session freshness gate and shared calendar contract.
   theme-detector:
+    requirements:
+    - pandas-market-calendars==5.2.2
+    reason: Exercise the pinned shared cash-equity calendar contract.
+  vcp-intraday-entry:
     requirements:
     - pandas-market-calendars==5.2.2
     reason: Exercise the pinned shared cash-equity calendar contract.

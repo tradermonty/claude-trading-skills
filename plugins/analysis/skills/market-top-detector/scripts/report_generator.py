@@ -32,6 +32,19 @@ def _delta_arrow(delta_info: Optional[dict]) -> str:
         return "→"
 
 
+def _duplicate_bar_notes(sp: dict, nq: dict) -> list[str]:
+    """One note per index whose history had exact duplicate bars dropped (#921)."""
+    notes = []
+    for idx_name, idx_data in [("S&P 500", sp), ("NASDAQ", nq)]:
+        dropped = idx_data.get("duplicate_dates_dropped") or []
+        if dropped:
+            notes.append(
+                f"- **{idx_name} data note:** dropped {len(dropped)} exact duplicate "
+                f"bar(s) dated {', '.join(dropped)}; counts use one bar per trading day."
+            )
+    return notes
+
+
 def generate_markdown_report(analysis: dict, output_file: str):
     """Generate comprehensive Markdown report"""
     lines = []
@@ -177,6 +190,7 @@ def generate_markdown_report(analysis: dict, output_file: str):
         lines.append("N/A — UNAVAILABLE: Invalid or missing input data.")
         for source, detail in dist.get("data_gaps", {}).items():
             lines.append(f"- {source}: {detail}")
+        lines.extend(_duplicate_bar_notes(dist.get("sp500") or {}, dist.get("nasdaq") or {}))
     elif dist:
         sp = dist.get("sp500", {})
         nq = dist.get("nasdaq", {})
@@ -192,6 +206,7 @@ def generate_markdown_report(analysis: dict, output_file: str):
             f"- **NASDAQ:** {nq.get('distribution_days', 0)} distribution + "
             f"{nq.get('stalling_days', 0)} stalling"
         )
+        lines.extend(_duplicate_bar_notes(sp, nq))
         # Distribution day details
         for idx_name, idx_data in [("S&P 500", sp), ("NASDAQ", nq)]:
             details = idx_data.get("details", [])
