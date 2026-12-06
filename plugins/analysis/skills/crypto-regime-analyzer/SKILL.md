@@ -96,6 +96,17 @@ zero-filled or resampled. Invalid BTC history prevents a normal report; optional
 dominance failure remains explicitly unavailable. Funding is outside these
 CoinGecko response contracts. Scoring formulas remain unchanged.
 
+Binance funding is validated as a batch before use or caching. A malformed
+selected rate or duplicate selected pair makes the entire funding component
+unavailable, rather than retaining an apparently valid prefix. Rates must be
+finite non-boolean numbers in [-1, 1]; API decimal strings are normalized, while
+cached rates must already be numeric and belong to the requested cohort.
+Invalid caches are refreshed; failed acquisition/validation is not cached.
+Missing USDT perpetuals and unrelated delivery contracts are allowed, so this
+does not establish complete funding coverage for the tracked coin universe.
+These consumer checks do not establish live Binance compatibility or scheduled
+canary coverage; regional HTTP restrictions remain unavailable data.
+
 ### Phase 2: Interpret the Output
 
 The script writes `crypto_regime.json` (machine-readable, for chaining into other skills) and `crypto_regime.md` (one-page report), and prints a one-line summary:
@@ -126,6 +137,7 @@ The script writes two artifacts to `--output-dir` and prints a one-line summary 
 - `references/crypto_regime_methodology.md` — full scoring rationale, every threshold table, the offline snapshot JSON schema, and the live data-source endpoint list.
 - `scripts/crypto_regime_analyzer.py` — CLI orchestrator (entry point).
 - `scripts/data_client.py` — CoinGecko/Binance fetchers, per-day cache, dominance history accumulator, offline loader.
+- `scripts/binance_payloads.py` — selected funding batch and cache validation.
 - `scripts/calculators/` — one module per component; pure functions, fully unit-tested.
 - `scripts/scorer.py` — weighted composite with proportional weight redistribution.
 - `scripts/tests/` — tests covering every component, the scorer, sparse-data fail-closed behavior, and end-to-end bull/bear/degraded snapshots.
