@@ -38,6 +38,12 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
 
+from binance_payloads import (
+    FundingPayloadError,
+    funding_from_cache,
+    funding_from_response,
+    requested_perps,
+)
 from coingecko_payloads import (
     PayloadError,
     cached_closes,
@@ -285,23 +291,30 @@ class DataClient:
 
     def fetch_funding(self, symbols: list) -> dict:
         """Latest 8h funding rate per USDT perp symbol."""
+        requested_perps(symbols)
         cache_key = self._funding_cache_key(symbols)
-        cached = self._cached(cache_key)
-        if cached:
-            return cached
-        funding = {}
+        try:
+            cached = self._cached(cache_key)
+            if cached:
+                return funding_from_cache(cached, symbols)
+        except (OSError, ValueError):
+            self._log("  WARN: BINANCE_INVALID_CACHE; refreshing funding")
         try:
             raw = self._get(f"{BINANCE_FAPI_BASE}/fapi/v1/premiumIndex")
-            by_symbol = {r["symbol"]: r for r in raw}
-            for sym in symbols:
-                perp = f"{sym}USDT"
-                if perp in by_symbol:
-                    funding[perp] = float(by_symbol[perp]["lastFundingRate"])
+            funding = funding_from_response(raw, symbols)
         except MissingDependencyError:
             raise  # a missing dependency is fatal (exit 2), not a best-effort skip
-        except Exception as exc:  # funding is best-effort
-            self._log(f"  WARN: funding fetch failed ({exc}); component will be skipped")
-        self._store(cache_key, funding)
+        except FundingPayloadError as exc:
+            self._log(f"  WARN: {exc}; funding component unavailable")
+            return {}
+        except Exception:  # funding is best-effort; never log untrusted exception text
+            self._log("  WARN: BINANCE_ACQUISITION_FAILED; funding component unavailable")
+            return {}
+        if funding:
+            try:
+                self._store(cache_key, funding)
+            except OSError:
+                self._log("  WARN: BINANCE_CACHE_WRITE_FAILED; using validated funding")
         return funding
 
     # ------------------------------------------------------------------
