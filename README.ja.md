@@ -1,5 +1,10 @@
 # Claude Trading Skills
 
+<p align="center">
+<a href="https://www.star-history.com/tradermonty/claude-trading-skills"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=tradermonty/claude-trading-skills&type=rank&theme=dark" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=tradermonty/claude-trading-skills&type=rank" /></picture></a>
+<a href="https://www.star-history.com/tradermonty/claude-trading-skills"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=tradermonty/claude-trading-skills&type=trending&theme=dark" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=tradermonty/claude-trading-skills&type=trending" /></picture></a>
+</p>
+
 **データ管理:** [プライバシー方針](docs/ja/privacy.md) · [セキュリティ方針](SECURITY.md)
 
 Claude Trading Skills は、作者自身が AI を使って自分のトレードプロセスを改善したいと考えたことから始まりました。
