@@ -11,7 +11,7 @@ permalink: /en/skills/trade-hypothesis-ideator/
 # Trade Hypothesis Ideator
 {: .no_toc }
 
-Generate falsifiable trade strategy hypotheses from market data, trade logs, and journal snippets. Use when you have a structured input bundle and want ranked hypothesis cards with experiment designs, kill criteria, and optional strategy.yaml export compatible with edge-finder-candidate/v1.
+Rank testable hypotheses from trade logs or market observations. You can also start from a goal, design a strategy and check its research specification without a trading history.
 
 {: .fs-6 .fw-300 }
 
@@ -29,52 +29,39 @@ Generate falsifiable trade strategy hypotheses from market data, trade logs, and
 
 ---
 
-## 1. Overview
+## 1. Prerequisites
 
-# Trade Hypothesis Ideator
+Run the examples from the repository root. The card workflow requires Python 3.9+ and PyYAML (see `skills/trade-hypothesis-ideator/requirements.txt`). Recipe search and blueprint validation use only the standard library. No API keys are required.
 
----
+## 2. Rank hypotheses from evidence
 
-## 2. Prerequisites
+1. Run `skills/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py` with `--input` pointing to the evidence bundle and `--output-dir` to a report folder. Pass 1 writes `evidence_summary.json`.
+2. Use the prompts in `skills/trade-hypothesis-ideator/prompts/` to generate and critique 1–5 hypotheses, each with an experiment and criteria for rejecting it.
+3. Run the same command with `--hypotheses` pointing to the draft cards. Pass 2 writes `output_bundle.json` and `hypothesis_report.md`. The verdicts (`pursue`, `park`, `reject`) express research priority.
 
-- **API Key:** None required
-- **Python 3.9+** recommended
+## 3. Design a strategy from a goal
 
----
+For example, ask “Using only daily ETF data, design a test of whether weekly sizing reduces losses beyond a monthly trend rule.” Keep the original goal and constraints. Propose one design and up to two alternatives, with explicit trading rules and a comparison experiment. Use a custom design if no recipe fits.
 
-## 3. Quick Start
+To browse recipes for daily ETF data and look up sizing components, run
 
-1. Receive input JSON bundle.
-2. Run pass 1 normalization + evidence extraction.
-3. Generate hypotheses with prompts:
-   - `prompts/system_prompt.md`
-   - `prompts/developer_prompt_template.md` (inject `{{evidence_summary}}`)
-4. Critique hypotheses with `prompts/critique_prompt_template.md`.
-5. Run pass 2 ranking + output formatting + guardrails.
-6. Optionally export `pursue` hypotheses via Step H strategy exporter.
+```bash
+python3 skills/trade-hypothesis-ideator/scripts/ideas.py list --lang en --etf-daily
+python3 skills/trade-hypothesis-ideator/scripts/toolkit.py search volatility
+```
 
----
+Check the required fields, permitted instruments and leverage separately. The English index points to 116 Japanese recipes by ID. A separate English catalog describes 66 components, their roles and units.
 
-## 4. Workflow
+## 4. Check a specification before handoff
 
-1. Receive input JSON bundle.
-2. Run pass 1 normalization + evidence extraction.
-3. Generate hypotheses with prompts:
-   - `prompts/system_prompt.md`
-   - `prompts/developer_prompt_template.md` (inject `{{evidence_summary}}`)
-4. Critique hypotheses with `prompts/critique_prompt_template.md`.
-5. Run pass 2 ranking + output formatting + guardrails.
-6. Optionally export `pursue` hypotheses via Step H strategy exporter.
+Save the chosen rules, sources and changes in a standalone `strategy-blueprint/v1` JSON file. Leave unmeasured `results` as `null`. Try the bundled synthetic example, then substitute your own file.
 
----
+```bash
+python3 skills/trade-hypothesis-ideator/scripts/toolkit.py validate skills/trade-hypothesis-ideator/examples/blueprint.json --profile composer --require-ready
+```
 
-## 5. Resources
+With these flags, only `ready_for_research` exits successfully. Resolve missing information under `requires_resolution` and correct errors under `invalid`. A successful check does not verify market data, engine support or returns.
 
-**References:**
+If you also need a ranked card, link the specification using `blueprint_ref`. Pass 2 rechecks the relative path and SHA-256 within `--blueprint-dir` (by default, the folder containing the draft cards) and reports the result separately from the ranking.
 
-- `skills/trade-hypothesis-ideator/references/evidence_quality_guide.md`
-- `skills/trade-hypothesis-ideator/references/hypothesis_types.md`
-
-**Scripts:**
-
-- `skills/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py`
+**YAML export is limited to eligible `pursue` cards.** If any card links to a blueprint, `--export-strategies` blocks export for the whole batch, even if the check passes. Hand off the JSON specification and its review instead.
