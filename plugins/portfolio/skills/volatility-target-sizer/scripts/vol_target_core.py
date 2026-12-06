@@ -453,7 +453,9 @@ def _trend_state(closes: Sequence[float], params: SingleParams) -> dict[str, obj
         "sma_value": sma_last,
         "close": closes[last],
         "weak": weak_at(eval_idx),
-        "weak_prev": weak_at(prev_idx),
+        # Before the first SMA row there is no trend judgement; that warm-up state counts
+        # as "not weak" (multiplier 1), so the first judgement can be a real transition.
+        "weak_prev": False if last - 1 < first_valid else weak_at(prev_idx),
         "evaluated_row": eval_idx,
         "multiplier": params.trend_multiplier,
         "delay_sessions": params.trend_delay_sessions,

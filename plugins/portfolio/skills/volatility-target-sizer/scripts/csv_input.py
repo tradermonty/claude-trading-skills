@@ -15,6 +15,7 @@ import os
 import re
 from collections.abc import Sequence
 from datetime import date
+from pathlib import Path
 
 from vol_target_core import SizingError
 
@@ -29,25 +30,25 @@ def file_sha256(raw: bytes) -> str:
 SKILL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def resolve_input_path(path: str) -> str:
-    """Return `path` if it exists; otherwise try it inside the skill directory.
+def resolve_input_path(path: str) -> tuple[str, str]:
+    """Return (path, source). Source is `path` or `bundled_assets`.
 
-    This lets the bundled sample be addressed as `assets/sample_prices_synthetic.csv` or
-    `skills/volatility-target-sizer/assets/...` from any working directory. Only files
-    under the skill directory are reachable through this fallback (read-only).
+    A path that exists (or is absolute) is used as given. Otherwise only the bundled sample
+    lookup applies: the relative path must resolve, after symlinks are followed, to a file
+    inside this skill's `assets/` directory. Nothing else in the skill is reachable.
     """
     if os.path.isfile(path) or os.path.isabs(path):
-        return path
+        return path, "path"
+    assets = Path(SKILL_ROOT, "assets").resolve()
     for base in (SKILL_ROOT, os.path.dirname(os.path.dirname(SKILL_ROOT))):
-        candidate = os.path.normpath(os.path.join(base, path))
-        inside = os.path.commonpath([SKILL_ROOT, candidate]) == SKILL_ROOT
-        if inside and os.path.isfile(candidate):
-            return candidate
-    return path
+        resolved = Path(base, path).resolve()
+        if resolved.is_file() and assets in resolved.parents:
+            return str(resolved), "bundled_assets"
+    return path, "path"
 
 
-def _load(path: str) -> tuple[bytes, list[dict[str, str]], list[str]]:
-    path = resolve_input_path(path)
+def _load(path: str) -> tuple[bytes, list[dict[str, str]], list[str], str]:
+    path, source = resolve_input_path(path)
     if not os.path.isfile(path):
         raise SizingError(f"Price CSV not found: {os.path.basename(path) or path}")
     with open(path, "rb") as fh:
@@ -63,11 +64,16 @@ def _load(path: str) -> tuple[bytes, list[dict[str, str]], list[str]]:
         raise SizingError(f"Price CSV has more than {MAX_ROWS} rows")
     reader = csv.DictReader(io.StringIO("\n".join(lines)))
     header = [h.strip() for h in (reader.fieldnames or [])]
+    seen = set()
+    for h in header:
+        if h in seen:
+            raise SizingError(f"Duplicate column name {h!r} in price CSV header")
+        seen.add(h)
     reader.fieldnames = header
     rows = []
     for rec in reader:
         rows.append({k: (v if v is not None else "") for k, v in rec.items() if k is not None})
-    return raw, rows, header
+    return raw, rows, header, source
 
 
 def parse_iso_date(text: str, label: str = "date") -> str:
@@ -125,10 +131,10 @@ def read_single_csv(
             f"--price-column {price_column!r} is an intraday column; the tool is close-based "
             "(signal at the close, execution at the next open). Use a closing-price column."
         )
-    raw, rows, header = _load(path)
+    raw, rows, header, source = _load(path)
     _need_columns(header, [date_column, price_column])
     all_dates = [parse_iso_date(r[date_column], "date") for r in rows]
-    _check_dates(all_dates)
+    _check_dates([d for d in all_dates if as_of is None or d <= as_of])
     dates: list[str] = []
     closes: list[float] = []
     for rec, d in zip(rows, all_dates):
@@ -148,6 +154,7 @@ def read_single_csv(
         "first_date": all_dates[0],
         "last_date": all_dates[-1],
         "price_column": price_column,
+        "resolved_from": source,
         "dropped_rows_after_as_of": len(rows) - len(dates),
     }
     return dates, closes, prov
@@ -158,10 +165,10 @@ def read_wide_csv(
 ) -> tuple[list[str], list[list[float]], dict[str, object]]:
     """Wide CSV (date, SYM1, SYM2, ...). Rows where any used asset is blank are dropped
     (inner join on common dates); malformed values are errors."""
-    raw, rows, header = _load(path)
+    raw, rows, header, source = _load(path)
     _need_columns(header, [date_column] + list(symbols))
     dates_all = [parse_iso_date(r[date_column], "date") for r in rows]
-    _check_dates(dates_all)
+    _check_dates([d for d in dates_all if as_of is None or d <= as_of])
     kept_dates: list[str] = []
     columns: list[list[float]] = [[] for _ in symbols]
     dropped_missing = 0
@@ -185,6 +192,7 @@ def read_wide_csv(
         "first_date": dates_all[0],
         "last_date": dates_all[-1],
         "price_columns": list(symbols),
+        "resolved_from": source,
         "dropped_rows_after_as_of": dropped_after,
         "dropped_rows_missing_common_date": dropped_missing,
     }

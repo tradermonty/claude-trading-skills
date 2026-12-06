@@ -106,6 +106,9 @@ def test_bundled_sample_resolves_from_any_directory(tmp_path, monkeypatch):
 
 def test_fallback_does_not_escape_skill_directory(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    assert csv_input.resolve_input_path("../../../../etc/hosts") == "../../../../etc/hosts"
-    assert csv_input.resolve_input_path("scripts/../../../README.md").endswith("README.md")
-    assert not os.path.isfile(csv_input.resolve_input_path("skills/position-sizer/SKILL.md"))
+    assert csv_input.resolve_input_path("../../../../etc/hosts") == (
+        "../../../../etc/hosts",
+        "path",
+    )
+    assert csv_input.resolve_input_path("scripts/../../../README.md")[1] == "path"
+    assert not os.path.isfile(csv_input.resolve_input_path("skills/position-sizer/SKILL.md")[0])

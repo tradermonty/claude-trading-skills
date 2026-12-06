@@ -36,7 +36,7 @@ Two modes:
 - No API keys. No network access.
 - Python 3.9+ with the standard library only.
 - A price CSV with a header row. Use split- and dividend-adjusted closing prices. The tool cannot tell whether prices are adjusted, so the user declares it with `--price-adjustment`. If it is omitted the value is `unknown` and the report carries a warning.
-- A relative `--prices-csv` path that does not exist in the current directory is also looked up inside the skill directory, so the bundled sample can be addressed as `skills/volatility-target-sizer/assets/sample_prices_synthetic.csv` from any directory. Nothing outside the skill directory is reached this way.
+- A relative `--prices-csv` path that does not exist in the current directory is looked up only as the bundled sample: it must resolve, after symlinks are followed, to a file inside this skill's `assets/` directory (for example `skills/volatility-target-sizer/assets/sample_prices_synthetic.csv`). Nothing else in the skill, and nothing outside it, is reachable this way. When it is used, `input_provenance.resolved_from` is `bundled_assets`; otherwise it is `path`.
 
 ## Workflow
 
@@ -158,7 +158,7 @@ JSON, single mode (`schema_version: "1.0"`); values below are placeholders, not 
   "input_provenance": {
     "file": "prices.csv", "sha256": "...", "rows": 0,
     "first_date": "YYYY-MM-DD", "last_date": "YYYY-MM-DD",
-    "price_column": "close", "price_adjustment": "declared-adjusted|declared-unadjusted|unknown",
+    "price_column": "close", "resolved_from": "path|bundled_assets", "price_adjustment": "declared-adjusted|declared-unadjusted|unknown",
     "dropped_rows_after_as_of": 0
   },
   "parameters": {
@@ -194,7 +194,7 @@ Portfolio mode replaces `volatility` with `portfolio_vol`, `target` with `scale_
 
 - Transaction costs, slippage, taxes and borrowing interest are not included.
 - Closing prices only. Intraday moves are not observed. The signal is fixed at the close of the signal date and execution is assumed at the next session open; no later row is read (`--as-of` drops rows after the chosen date).
-- `--price-column` must be a closing-price column; `open`, `high` and `low` (any case) are rejected. Dates are validated for the whole file, but prices are validated only for rows dated on or before `--as-of`, so a malformed price after that date cannot change the result. In portfolio mode every non-blank selected price is validated before the common-date join; only rows with a blank selected price are dropped. `--posted-target` and `--posted-scale` must not exceed `--cap`.
+- `--price-column` must be a closing-price column; `open`, `high` and `low` (any case) are rejected. Every date string must parse as an ISO date, but duplicate and ordering checks and price validation apply only to rows dated on or before `--as-of`, so a malformed price or a duplicate date after that cutoff cannot change the result. Duplicate column names in the header (after trimming) are an error. In portfolio mode every non-blank selected price is validated before the common-date join; only rows with a blank selected price are dropped. `--posted-target` and `--posted-scale` must not exceed `--cap`.
 - Past volatility does not determine future volatility. After a gap or a sudden move the target updates only on the following close.
 - If the cap exceeds 1.0, holding the target requires borrowing. Borrowing cost, margin maintenance and forced-liquidation risk are not part of the calculation, and a warning is always printed.
 - Leveraged ETFs reset daily. The weight computed from the ETF's own price history is not equal to a fixed multiple of an underlying index. `--leverage-factor L` leaves the calculation unchanged and only reports `implied_underlying_exposure = final x L` for reference.
