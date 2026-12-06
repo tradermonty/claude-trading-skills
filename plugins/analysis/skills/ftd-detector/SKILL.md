@@ -212,12 +212,11 @@ distribution, invalidation, and power trend. Revalidation preserves an earlier
 duplicate warning without adding the same count twice.
 
 Sibling audit: `post_ftd_monitor.py:assess_post_ftd_health` is covered by this
-validation. The independent `ibd-distribution-day-monitor` consumer
+validation. The independent `ibd-distribution-day-monitor`
 (`distribution_day_tracker.py:detect_distribution_days`, `enrich_records`)
 and `market-top-detector`
-(`calculators/distribution_day_calculator.py:_count_distribution_days`) also
-count rows positionally and remain affected by duplicate provider sessions.
-Their remediation and regression tests remain open under #921; this change
-does not claim full completion of that Issue. Direct calls to the low-level
+(`calculators/distribution_day_calculator.py:_count_distribution_days`) consumers
+now apply the same session checks, each with its own `scripts/session_sequence.py`
+for most-recent-first histories. Direct calls to the low-level
 post-FTD calculation helpers require validated chronological unique history;
 use `assess_post_ftd_health` as the validated public entry point.
