@@ -1575,6 +1575,31 @@
     },
     {
       "category": "swing-opportunity",
+      "difficulty": "advanced",
+      "display_name": "VCP Intraday Entry",
+      "id": "vcp-intraday-entry",
+      "integrations": [
+        {
+          "id": "snapshot_json",
+          "requirement": "required",
+          "type": "local_file"
+        },
+        {
+          "id": "planner_screener_json",
+          "requirement": "optional",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Optional alert/paper-review check on a frozen VCP plan; never submits orders and is deliberately not a workflow step.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Check a frozen daily VCP plan against completed US regular-session 5-minute bars and same-slot relative volume, as offline signal, replay or alert-only live checks. Never submits orders.",
+      "timeframe": "event-driven"
+    },
+    {
+      "category": "swing-opportunity",
       "difficulty": "intermediate",
       "display_name": "VCP Screener",
       "id": "vcp-screener",

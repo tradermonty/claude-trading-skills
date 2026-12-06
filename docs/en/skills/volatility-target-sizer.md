@@ -3,7 +3,7 @@ layout: default
 title: "Volatility Target Sizer"
 grand_parent: English
 parent: Skill Guides
-nav_order: 75
+nav_order: 76
 lang_peer: /ja/skills/volatility-target-sizer/
 permalink: /en/skills/volatility-target-sizer/
 generated: false

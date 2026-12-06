@@ -438,6 +438,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--full-sp500"),
         )
     ],
+    "vcp-intraday-entry": [
+        SmokeContract(
+            "skills/vcp-intraday-entry/scripts/check_vcp_intraday_entry.py",
+            ("--help",),
+            expect_out=("usage:", "--reference-policy"),
+        )
+    ],
     "weekly-performance-digest": [
         SmokeContract(
             "skills/weekly-performance-digest/scripts/generate_weekly_digest.py",

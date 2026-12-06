@@ -67,6 +67,10 @@ matrix:
     requirements:
     - pandas-market-calendars==5.2.2
     reason: Exercise the pinned shared cash-equity calendar contract.
+  vcp-intraday-entry:
+    requirements:
+    - pandas-market-calendars==5.2.2
+    reason: Exercise the pinned shared cash-equity calendar contract.
   breadth-chart-analyst:
     requirements:
     - opencv-python-headless
