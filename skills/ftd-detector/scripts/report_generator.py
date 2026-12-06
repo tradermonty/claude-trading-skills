@@ -30,6 +30,15 @@ def generate_json_report(analysis: dict, output_file: str):
     print(f"  JSON report saved to: {output_file}")
 
 
+def _data_source_lines(metadata: dict) -> list[str]:
+    """Header line for an offline-snapshot run; nothing for an API run."""
+    source = metadata.get("data_source")
+    if not source or source.get("mode") != "offline_snapshot":
+        return []
+    latest = ", ".join(f"{sym} {d}" for sym, d in sorted(source.get("latest_bar_date", {}).items()))
+    return [f"**Data source:** Offline snapshot (no API calls); latest bars: {latest or 'N/A'}"]
+
+
 def generate_markdown_report(analysis: dict, output_file: str):
     """Generate comprehensive Markdown report."""
     lines = []
@@ -65,14 +74,7 @@ def generate_markdown_report(analysis: dict, output_file: str):
         lines.append(f"**S&P 500:** ${prices['sp500']:.2f}")
     if prices.get("nasdaq"):
         lines.append(f"**{nasdaq_label}:** ${prices['nasdaq']:.2f}")
-    source = metadata.get("data_source")
-    if source and source.get("mode") == "offline_snapshot":
-        latest = ", ".join(
-            f"{sym} {d}" for sym, d in sorted(source.get("latest_bar_date", {}).items())
-        )
-        lines.append(
-            f"**Data source:** Offline snapshot (no API calls); latest bars: {latest or 'N/A'}"
-        )
+    lines.extend(_data_source_lines(metadata))
     lines.append("")
 
     # ── Market Timing Status ─────────────────────────────────────────────

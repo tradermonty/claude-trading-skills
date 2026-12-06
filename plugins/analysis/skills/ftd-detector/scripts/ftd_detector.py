@@ -101,7 +101,8 @@ def main():
         sys.exit(1)
 
 
-def _run(args, client):
+def _fetch_market_data(args, client):
+    """Step 1: fetch both indexes' history and quotes (4 API calls or snapshot reads)."""
 
     # ========================================================================
     # Step 1: Fetch Market Data (4 API calls)
@@ -162,6 +163,15 @@ def _run(args, client):
 
     print()
 
+    return sp500_history, qqq_history, sp500_quote, qqq_quote, nasdaq_label
+
+
+def _run(args, client):
+    sp500_history, qqq_history, sp500_quote, qqq_quote, nasdaq_label = _fetch_market_data(
+        args, client
+    )
+
+    nasdaq_symbol = args.nasdaq_symbol
     # ========================================================================
     # Step 2: Run State Machine (Rally Tracker)
     # ========================================================================
