@@ -56,11 +56,11 @@ The multiplier arithmetic is covered by `test_g6_multipliers_after_band`.
 
 ## 6. Failure semantics
 
-All input problems stop the run before any file is written (exit code 1, `Error:` on stderr): non-ISO, duplicate or descending dates (the tool never sorts); missing, non-finite, zero or negative prices (never filled with zero); too few rows (`INSUFFICIENT_DATA`); a trend SMA longer than the history; `--target-vol` above 3 (a likely percentage entry); `cap <= 0`, `band < 0`, `lookback < 2`, `periods_per_year <= 0`; negative weights or holdings; realized volatility of exactly zero (`ZERO_VOLATILITY`, which usually means a frozen or stale price series).
+All input problems stop the run before any file is written (exit code 1, `Error:` on stderr): non-ISO, duplicate or descending dates (the tool never sorts); missing, non-finite, zero or negative prices (never filled with zero); too few rows (`INSUFFICIENT_DATA`); a trend SMA longer than the history; `--posted-target` or `--posted-scale` above the cap; an intraday `--price-column` (`open`, `high`, `low`); malformed non-blank portfolio prices (validated before the join); `--target-vol` above 3 (a likely percentage entry); `cap <= 0`, `band < 0`, `lookback < 2`, `periods_per_year <= 0`; negative weights or holdings; realized volatility of exactly zero (`ZERO_VOLATILITY`, which usually means a frozen or stale price series).
 
 ## 7. Timing
 
-The signal is fixed at the close of the signal date. Execution is assumed at the next session open (`signal_at_close_execute_next_open`). No input row after the signal date is read, and no intraday value is accepted. The reference price for quantities is the last close unless `--reference-price` is given.
+The signal is fixed at the close of the signal date. Execution is assumed at the next session open (`signal_at_close_execute_next_open`). No input row after the signal date is read (prices after `--as-of` are not even validated; dates still are), and no intraday value is accepted. The reference price for quantities is the last close unless `--reference-price` is given.
 
 ## 8. Quantities
 

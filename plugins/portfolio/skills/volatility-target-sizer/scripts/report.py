@@ -62,6 +62,13 @@ def fmt(value: object, digits: int = 4) -> str:
     return str(value)
 
 
+def fmt_quantity(value: object) -> str:
+    """Quantity as already rounded toward zero: no re-rounding, integers stay integers."""
+    if value is None:
+        return "n/a"
+    return str(value)
+
+
 def _adjustment_warning(adjustment: str) -> str | None:
     if adjustment == "unknown":
         return (
@@ -326,7 +333,7 @@ def render_single_markdown(report: dict[str, Any]) -> str:
         "- Side: {}".format(fmt(r["side"])),
         "- Trade notional: {}".format(fmt(r["trade_notional"])),
         "- Trade quantity (toward zero): {} at reference price {}".format(
-            fmt(r["trade_quantity"]),
+            fmt_quantity(r["trade_quantity"]),
             fmt(r["reference_price"]),
         ),
         "",
@@ -389,7 +396,7 @@ def render_portfolio_markdown(report: dict[str, Any]) -> str:
             a["current_weight"],
             a["delta_weight"],
             a["side"],
-            a["trade_quantity"],
+            fmt_quantity(a["trade_quantity"]),
         )
         for a in report["per_asset"]
     ]
@@ -441,8 +448,16 @@ def write_reports(
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(text)
             paths.append(os.path.join(out_dir, stem + ext))
-        for tmp, final in zip(temps, paths):
-            os.replace(tmp, final)
+        published: list[str] = []
+        try:
+            for tmp, final in zip(temps, paths):
+                os.replace(tmp, final)
+                published.append(final)
+        except OSError:
+            for final in published:
+                if os.path.exists(final):
+                    os.unlink(final)
+            raise
     except OSError:
         for tmp in temps:
             if os.path.exists(tmp):

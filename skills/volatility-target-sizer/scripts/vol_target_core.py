@@ -336,6 +336,11 @@ def validate_single(params: SingleParams) -> None:
         _need_finite("--posted-target", params.posted_target)
         if params.posted_target < 0:
             raise SizingError("--posted-target must be >= 0")
+        if params.posted_target > params.cap + BAND_EPSILON:
+            raise SizingError(
+                f"--posted-target {params.posted_target} is above --cap {params.cap}; "
+                "supplied state must respect the cap"
+            )
     if params.current_weight is not None:
         _need_finite("--current-weight", params.current_weight)
         if params.current_weight < 0:
@@ -698,6 +703,11 @@ def validate_portfolio(params: PortfolioParams) -> None:
         _need_finite("--posted-scale", params.posted_scale)
         if params.posted_scale < 0:
             raise SizingError("--posted-scale must be >= 0")
+        if params.posted_scale > params.cap + BAND_EPSILON:
+            raise SizingError(
+                f"--posted-scale {params.posted_scale} is above --cap {params.cap}; "
+                "supplied state must respect the cap"
+            )
         if params.band_mode == "holdings":
             raise SizingError("--posted-scale applies only to --band-mode posted-target")
     if params.band_mode == "holdings" and params.holdings is None:

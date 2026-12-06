@@ -112,21 +112,43 @@ def _need_columns(header: Sequence[str], wanted: Sequence[str]) -> None:
             )
 
 
+INTRADAY_COLUMNS = frozenset({"open", "high", "low"})
+
+
 def read_single_csv(
-    path: str, date_column: str, price_column: str
+    path: str, date_column: str, price_column: str, as_of: str | None = None
 ) -> tuple[list[str], list[float], dict[str, object]]:
+    """Read dates and closes. Dates are always validated for the whole file; prices are
+    validated only for rows dated on or before `as_of`, so later rows cannot affect success."""
+    if price_column.strip().lower() in INTRADAY_COLUMNS:
+        raise SizingError(
+            f"--price-column {price_column!r} is an intraday column; the tool is close-based "
+            "(signal at the close, execution at the next open). Use a closing-price column."
+        )
     raw, rows, header = _load(path)
     _need_columns(header, [date_column, price_column])
-    dates = [parse_iso_date(r[date_column], "date") for r in rows]
-    _check_dates(dates)
-    closes = [parse_price(r[price_column], d, price_column) for r, d in zip(rows, dates)]
+    all_dates = [parse_iso_date(r[date_column], "date") for r in rows]
+    _check_dates(all_dates)
+    dates: list[str] = []
+    closes: list[float] = []
+    for rec, d in zip(rows, all_dates):
+        if as_of is not None and d > as_of:
+            continue
+        dates.append(d)
+        closes.append(parse_price(rec[price_column], d, price_column))
+    if not dates:
+        raise SizingError(
+            f"--as-of {as_of} is earlier than the first row ({all_dates[0]})",
+            code="INSUFFICIENT_DATA",
+        )
     prov: dict[str, object] = {
         "file": os.path.basename(path),
         "sha256": file_sha256(raw),
         "rows": len(rows),
-        "first_date": dates[0],
-        "last_date": dates[-1],
+        "first_date": all_dates[0],
+        "last_date": all_dates[-1],
         "price_column": price_column,
+        "dropped_rows_after_as_of": len(rows) - len(dates),
     }
     return dates, closes, prov
 
@@ -149,11 +171,12 @@ def read_wide_csv(
             dropped_after += 1
             continue
         cells = [rec[s].strip() for s in symbols]
-        if any(c == "" for c in cells):
+        values = [None if c == "" else parse_price(c, d, sym) for c, sym in zip(cells, symbols)]
+        if any(v is None for v in values):
             dropped_missing += 1
             continue
-        for idx, sym in enumerate(symbols):
-            columns[idx].append(parse_price(cells[idx], d, sym))
+        for idx, value in enumerate(values):
+            columns[idx].append(value)  # type: ignore[arg-type]
         kept_dates.append(d)
     prov: dict[str, object] = {
         "file": os.path.basename(path),

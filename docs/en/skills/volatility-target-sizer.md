@@ -446,6 +446,9 @@ The parity test shows that the formulas were implemented as written. It says not
 
 - No transaction costs, slippage, taxes or borrowing interest.
 - Closing prices only; no intraday information.
+- `--price-column` must be a closing-price column; `open`, `high` and `low` are rejected. Dates are validated for the whole file, but prices only for rows on or before `--as-of`, so a malformed price after that date cannot change the result.
+- In portfolio mode every non-blank selected price is validated before the common-date join; only rows with a blank selected price are dropped.
+- `--posted-target` and `--posted-scale` must not exceed `--cap`; otherwise the run fails.
 - Past volatility does not bound later volatility, and a gap shows up in the target only at the next close.
 - Daily-reset leveraged products do not follow a fixed multiple of their underlying.
 - Long-only; no futures, shorts or options.

@@ -194,6 +194,7 @@ Portfolio mode replaces `volatility` with `portfolio_vol`, `target` with `scale_
 
 - Transaction costs, slippage, taxes and borrowing interest are not included.
 - Closing prices only. Intraday moves are not observed. The signal is fixed at the close of the signal date and execution is assumed at the next session open; no later row is read (`--as-of` drops rows after the chosen date).
+- `--price-column` must be a closing-price column; `open`, `high` and `low` (any case) are rejected. Dates are validated for the whole file, but prices are validated only for rows dated on or before `--as-of`, so a malformed price after that date cannot change the result. In portfolio mode every non-blank selected price is validated before the common-date join; only rows with a blank selected price are dropped. `--posted-target` and `--posted-scale` must not exceed `--cap`.
 - Past volatility does not determine future volatility. After a gap or a sudden move the target updates only on the following close.
 - If the cap exceeds 1.0, holding the target requires borrowing. Borrowing cost, margin maintenance and forced-liquidation risk are not part of the calculation, and a warning is always printed.
 - Leveraged ETFs reset daily. The weight computed from the ETF's own price history is not equal to a fixed multiple of an underlying index. `--leverage-factor L` leaves the calculation unchanged and only reports `implied_underlying_exposure = final x L` for reference.

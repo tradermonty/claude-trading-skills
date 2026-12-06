@@ -162,9 +162,10 @@ def run_single(args: argparse.Namespace) -> list[str]:
     core.validate_single(params)
     as_of = csv_input.parse_iso_date(args.as_of, "--as-of") if args.as_of else None
     dates, closes, prov = csv_input.read_single_csv(
-        args.prices_csv, args.date_column, args.price_column
+        args.prices_csv, args.date_column, args.price_column, as_of
     )
-    dates, closes, dropped = core.truncate_as_of(dates, closes, as_of)
+    dates, closes, _ = core.truncate_as_of(dates, closes, as_of)
+    dropped = int(prov["dropped_rows_after_as_of"])  # type: ignore[call-overload]
     result = core.compute_single(dates, closes, params)
     report = rpt.build_single_report(result, params, prov, args.price_adjustment, dropped)
     return _emit(args, "single", result["signal_date"], report, rpt.render_single_markdown(report))
