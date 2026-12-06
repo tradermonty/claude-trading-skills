@@ -18,7 +18,12 @@ from pipeline.format_output import (
 )
 from pipeline.normalize import normalize, validate_raw_hypotheses
 from pipeline.ranking import rank_hypotheses
-from pipeline.strategy_exporter import can_export, export_candidate
+from pipeline.strategy_exporter import (
+    BLUEPRINT_EXPORT_ERROR,
+    can_export,
+    export_candidate,
+    has_blueprint,
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -34,11 +39,16 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Path to raw hypotheses JSON (pass2). If omitted, pass1 runs.",
     )
+    parser.add_argument(
+        "--blueprint-dir",
+        type=Path,
+        help="Root for blueprint_ref paths (default: directory of --hypotheses)",
+    )
     parser.add_argument("--output-dir", required=True, help="Directory for generated artifacts")
     parser.add_argument(
         "--export-strategies",
         action="store_true",
-        help="Export pursue hypotheses into strategy.yaml + metadata.json",
+        help="Export pursue hypotheses. Any blueprint_ref blocks YAML export of the entire batch.",
     )
     return parser.parse_args()
 
@@ -68,7 +78,11 @@ def main() -> int:
         return _run_pass1(normalized, output_dir)
 
     return _run_pass2(
-        normalized, Path(args.hypotheses).resolve(), output_dir, args.export_strategies
+        normalized,
+        Path(args.hypotheses).resolve(),
+        output_dir,
+        args.export_strategies,
+        args.blueprint_dir,
     )
 
 
@@ -92,18 +106,30 @@ def _run_pass1(normalized: dict, output_dir: Path) -> int:
     return 0
 
 
+def _unique_keys(pairs: list) -> dict:
+    payload = {}
+    for key, value in pairs:
+        if key in payload:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        payload[key] = value
+    return payload
+
+
 def _run_pass2(
     normalized: dict,
     hypotheses_path: Path,
     output_dir: Path,
     export_strategies: bool,
+    blueprint_dir: Path | None = None,
 ) -> int:
     try:
-        raw_payload = json.loads(hypotheses_path.read_text())
+        raw_payload = json.loads(
+            hypotheses_path.read_text(encoding="utf-8"), object_pairs_hook=_unique_keys
+        )
     except FileNotFoundError:
         _print_err(f"hypotheses file not found: {hypotheses_path}")
         return 1
-    except json.JSONDecodeError as exc:
+    except ValueError as exc:
         _print_err(f"failed to parse hypotheses JSON: {exc}")
         return 1
 
@@ -118,12 +144,16 @@ def _run_pass2(
         _print_err(str(exc))
         return 1
 
+    for card in ranked_hypotheses:
+        # Discard supplied conclusions before any guardrails or report generation.
+        card.pop("blueprint_check", None)
+
     bundle = {
         "generated_at_utc": _utc_now(),
         "summary": _build_summary(ranked_hypotheses),
         "state_assessment": "Ranked hypotheses validated against guardrails.",
         "hypotheses": ranked_hypotheses,
-        "selected_next_actions": _build_next_actions(ranked_hypotheses),
+        "selected_next_actions": [],
         "warnings": [],
     }
 
@@ -132,16 +162,52 @@ def _run_pass2(
         _print_errors("output validation failed", output_errors)
         return 1
 
-    bundle["logging_payload"] = build_logging_payload(bundle, normalized)
-
     bundle_path = output_dir / "output_bundle.json"
     report_path = output_dir / "hypothesis_report.md"
+    checks = {}
+    for card in ranked_hypotheses:
+        if "blueprint_ref" not in card:
+            continue
+        from pipeline.blueprint_link import check_blueprint_ref, safe_report_paths
+
+        directory = blueprint_dir or hypotheses_path.parent
+        if not safe_report_paths(
+            directory, card["blueprint_ref"]["path"], bundle_path, report_path
+        ):
+            _print_err(
+                "Unsafe report destination or blueprint overwrite. Choose another --output-dir."
+            )
+            return 1
+        check = check_blueprint_ref(card, directory)
+        hid = card["hypothesis_id"]
+        checks[hid] = card["blueprint_check"] = check
+        print(f"[blueprint] {hid}: {check['readiness']} (Edge YAML unsupported)")
+        if check["readiness"] != "ready_for_research":
+            bundle["warnings"].append(f"{hid} blueprint: {check['readiness']}")
+
+    if checks:
+        bundle["state_assessment"] = (
+            "Card recommendations and scores express research priority only. "
+            "See each blueprint check for specification issues. Edge YAML conversion is unsupported."
+        )
+    if checks and export_strategies:
+        bundle["warnings"].append(BLUEPRINT_EXPORT_ERROR)
+
+    bundle["selected_next_actions"] = _build_next_actions(ranked_hypotheses)
+    bundle["logging_payload"] = build_logging_payload(bundle, normalized)
+
     bundle_path.write_text(json.dumps(bundle, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
-    report_path.write_text(build_markdown_report(bundle), encoding="utf-8")
+    report_path.write_text(build_markdown_report(bundle, blueprint_checks=checks), encoding="utf-8")
 
     print(f"[OK] pass2 bundle: {bundle_path}")
     print(f"[OK] pass2 report: {report_path}")
 
+    if checks and export_strategies:
+        _print_err(BLUEPRINT_EXPORT_ERROR)
+        return 1
+    if any(check["readiness"] == "invalid" for check in checks.values()):
+        _print_err("Invalid blueprint reference or specification. See the report for details.")
+        return 1
     if export_strategies:
         exported = _export_strategies(ranked_hypotheses, output_dir)
         print(f"[OK] exported strategies: {len(exported)}")
@@ -150,6 +216,8 @@ def _run_pass2(
 
 
 def _export_strategies(hypotheses: list[dict], output_dir: Path) -> list[str]:
+    if any(has_blueprint(card) for card in hypotheses):
+        raise ValueError(BLUEPRINT_EXPORT_ERROR)
     strategies_dir = output_dir / "strategies"
     exported_ids: list[str] = []
 
@@ -188,6 +256,14 @@ def _build_next_actions(hypotheses: list[dict]) -> list[str]:
     actions: list[str] = []
     for card in hypotheses:
         if card.get("recommendation") != "pursue":
+            continue
+        if "blueprint_ref" in card:
+            if card["blueprint_check"]["readiness"] == "ready_for_research":
+                actions.append(f"Review {card['hypothesis_id']} for research implementation.")
+            else:
+                actions.append(
+                    f"Resolve blueprint issues for {card['hypothesis_id']} before testing."
+                )
             continue
         mve = card.get("minimum_viable_experiment")
         if isinstance(mve, dict):

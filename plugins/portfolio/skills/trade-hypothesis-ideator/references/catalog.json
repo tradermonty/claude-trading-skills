@@ -1,0 +1,3276 @@
+{
+  "schema_version": "strategy-toolkit-catalog/v1",
+  "version": "1.0.0",
+  "reviewed_at": "2026-12-06",
+  "sources": [
+    {
+      "id": "S-SHARPE-ACTIVE",
+      "title": "Sharpe (1991), The Arithmetic of Active Management",
+      "url": "https://web.stanford.edu/~wfsharpe/art/active/active.htm",
+      "scope": "Capital-weighted active/passive return accounting within a common market.",
+      "limitations": "An accounting argument, not a forecast or evidence that every active strategy loses."
+    },
+    {
+      "id": "S-CONT",
+      "title": "Cont (2001), Empirical properties of asset returns: stylized facts and statistical issues",
+      "url": "https://rama.cont.perso.math.cnrs.fr/empirical.pdf",
+      "scope": "Conditional statistical properties of financial return series.",
+      "limitations": "Stylized facts vary by market, sampling interval and era; they do not specify a profitable trading rule."
+    },
+    {
+      "id": "S-TSMOM",
+      "title": "Moskowitz, Ooi and Pedersen (2012), Time Series Momentum",
+      "url": "https://www.aqr.com/Insights/Research/Journal-Article/Time-Series-Momentum",
+      "scope": "Time-series momentum research across futures and forwards.",
+      "limitations": "Published multi-asset long/short results do not validate an arbitrary long-only stock or ETF rule."
+    },
+    {
+      "id": "S-NAGEL",
+      "title": "Nagel, Evaporating Liquidity, NBER Working Paper 17653",
+      "url": "https://www.nber.org/papers/w17653",
+      "scope": "Short-term reversal as a setting for studying liquidity provision.",
+      "limitations": "Related family evidence, not proof that an oversold oscillator or every price decline identifies temporary pressure."
+    },
+    {
+      "id": "S-CHAN",
+      "title": "Chan, Jegadeesh and Lakonishok, Momentum Strategies, NBER Working Paper 5375",
+      "url": "https://www.nber.org/papers/w5375",
+      "scope": "Price and earnings information in momentum research.",
+      "limitations": "Historical family evidence; exact consensus data, release timing and implementation must be specified independently."
+    },
+    {
+      "id": "S-VALUE-MOMENTUM",
+      "title": "Asness, Moskowitz and Pedersen (2013), Value and Momentum Everywhere",
+      "url": "https://www.aqr.com/insights/research/journal-article/value-and-momentum-everywhere",
+      "scope": "Value and momentum families across markets and their joint exposures.",
+      "limitations": "Definitions, asset coverage, financing and long/short construction differ from an individual implementation."
+    },
+    {
+      "id": "S-QMJ",
+      "title": "Asness, Frazzini and Pedersen (2018/2019), Quality Minus Junk",
+      "url": "https://www.aqr.com/Insights/Research/Working-Paper/Quality-Minus-Junk",
+      "scope": "Quality characteristics and quality-sorted equity portfolios.",
+      "limitations": "A new quality score, concentrated portfolio or dividend screen is not a replication of the paper."
+    },
+    {
+      "id": "S-CARRY",
+      "title": "Koijen, Moskowitz, Pedersen and Vrugt, Carry, NBER Working Paper 19325",
+      "url": "https://www.nber.org/papers/w19325",
+      "scope": "Carry definitions and cross-asset research.",
+      "limitations": "Carry is not total return; contract mechanics and adverse price moves remain material."
+    },
+    {
+      "id": "S-BAB",
+      "title": "Frazzini and Pedersen (2014), Betting Against Beta",
+      "url": "https://www.aqr.com/Insights/Research/Journal-Article/Betting-Against-Beta",
+      "scope": "Leverage constraints and low-beta/high-beta portfolio comparisons.",
+      "limitations": "The published leveraged long/short factor is not equivalent to buying a low-volatility ETF."
+    },
+    {
+      "id": "S-HARVEY-VT",
+      "title": "Harvey et al. (2018), The Impact of Volatility Targeting",
+      "url": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=3175538",
+      "scope": "Volatility targeting across assets and portfolios.",
+      "limitations": "Effects vary across asset classes; estimates and implementation assumptions do not guarantee future risk or return."
+    },
+    {
+      "id": "S-CEDERBURG",
+      "title": "Cederburg et al. (2020), On the performance of volatility-managed portfolios",
+      "url": "https://experts.arizona.edu/en/publications/on-the-performance-of-volatility-managed-portfolios/",
+      "scope": "Out-of-sample and implementability limits of volatility-managed equity portfolios.",
+      "limitations": "Does not imply every volatility overlay fails; methods and objectives must be compared precisely."
+    },
+    {
+      "id": "S-DSR",
+      "title": "Bailey and Lopez de Prado (2014), The Deflated Sharpe Ratio",
+      "url": "https://davidhbailey.com/dhbpapers/deflated-sharpe.pdf",
+      "scope": "Selection bias, multiple trials and non-normal return distributions.",
+      "limitations": "Requires actual inputs and assumptions; a corrected statistic is not a profitability certificate."
+    },
+    {
+      "id": "S-HARVEY-MULTIPLE",
+      "title": "Harvey, Liu and Zhu, ... and the Cross-Section of Expected Returns",
+      "url": "https://www.nber.org/papers/w20592",
+      "scope": "Multiple testing in factor research.",
+      "limitations": "Paper-specific significance hurdles are not universal gates for every trading strategy."
+    },
+    {
+      "id": "S-ATR",
+      "title": "Fidelity, Average True Range",
+      "url": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/atr",
+      "scope": "ATR definition, true range and Wilder smoothing.",
+      "limitations": "Indicator documentation is not evidence for the profitability of thresholds or stop multiples."
+    },
+    {
+      "id": "S-RSI",
+      "title": "Fidelity, Relative Strength Index",
+      "url": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/RSI",
+      "scope": "RSI definition and its oscillator scale.",
+      "limitations": "Common thresholds are conventions, not validated parameter choices for this toolkit."
+    },
+    {
+      "id": "S-DMI",
+      "title": "Fidelity, Directional Movement Index",
+      "url": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/DMI",
+      "scope": "Directional movement components and ADX construction.",
+      "limitations": "A trend-strength measure does not by itself determine direction or establish an edge."
+    },
+    {
+      "id": "S-RELATIVE-STRENGTH",
+      "title": "Fidelity, Relative Strength Comparison",
+      "url": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/relative-strength-comparison",
+      "scope": "Price-relative comparison of an asset with a reference asset.",
+      "limitations": "Not the RSI oscillator or a cross-sectional percentile rank."
+    },
+    {
+      "id": "S-BANDWIDTH",
+      "title": "Fidelity, Bollinger Band Width",
+      "url": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/bollinger-band-width",
+      "scope": "Band-width definition as a normalized price dispersion measure.",
+      "limitations": "Compression is not a directional forecast; price-level dispersion is not return standard deviation."
+    },
+    {
+      "id": "S-CBOE-VIX",
+      "title": "Cboe, VIX FAQ",
+      "url": "https://www.cboe.com/tradable_products/vix/faqs",
+      "scope": "VIX underlying, horizon, quotation and product distinctions.",
+      "limitations": "VIX is not a directly investable spot asset or a realized-volatility estimate for another underlying."
+    },
+    {
+      "id": "S-SEC-LETF",
+      "title": "SEC Investor Bulletin, Leveraged and Inverse ETFs",
+      "url": "https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/sec",
+      "scope": "Daily objectives and path-dependent performance of leveraged/inverse ETFs.",
+      "limitations": "Check each current prospectus; the bulletin does not provide a backtest model or endorse a holding period."
+    },
+    {
+      "id": "S-CRSP",
+      "title": "CRSP US Stock and Index Databases, Data Descriptions Guide",
+      "url": "https://www.crsp.org/crsp_pdf/crsp-us-stock-indexes-databases-data-descriptions-guide-crspaccess/",
+      "scope": "Return, distribution and delisting data semantics.",
+      "limitations": "Storage formats differ; check whether delisting and distributions are already included before combining fields."
+    }
+  ],
+  "cards": [
+    {
+      "id": "E-EQUITY-PREMIUM",
+      "version": "1.0.0",
+      "kind": "edge",
+      "name": "Productive equity ownership and risk compensation",
+      "tags": [
+        "equity premium",
+        "buy and hold",
+        "株式リスクプレミアム",
+        "長期保有"
+      ],
+      "definition": "Hypothesize that ownership of productive businesses and bearing uncertain cashflows supports long-horizon expected returns above a chosen cash baseline.",
+      "allowed_roles": [
+        "edge"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Diversified equities or equity funds; long horizons.",
+      "assumptions": [
+        "Investors accept business, valuation and market risks; total return includes price changes and distributions."
+      ],
+      "failure_modes": [
+        "Permanent impairment, excessive entry valuations, concentration and a horizon too short to absorb losses."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "research_hypothesis",
+        "source_ids": [],
+        "limits": "Economic starting hypothesis, not an estimate of the future equity premium; an absolute losing counterparty is not required."
+      }
+    },
+    {
+      "id": "E-TREND",
+      "version": "1.0.0",
+      "kind": "edge",
+      "name": "Time-series trend persistence",
+      "tags": [
+        "trend",
+        "time series momentum",
+        "トレンドフォロー",
+        "順張り"
+      ],
+      "definition": "Hypothesize that gradual information incorporation or sustained reallocations create price persistence over a specified horizon.",
+      "allowed_roles": [
+        "edge"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Liquid assets; choose instrument and lookback/holding horizons explicitly.",
+      "assumptions": [
+        "Past direction contains incremental information after costs and exposure controls."
+      ],
+      "failure_modes": [
+        "Whipsaw, abrupt reversal, crowded exits and horizon mismatch."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-TSMOM"
+        ],
+        "limits": "Family evidence is not proof of a moving-average threshold or a long-only adaptation."
+      }
+    },
+    {
+      "id": "E-MOMENTUM",
+      "version": "1.0.0",
+      "kind": "edge",
+      "name": "Cross-sectional continuation",
+      "tags": [
+        "relative strength",
+        "cross sectional momentum",
+        "相対強度",
+        "モメンタム"
+      ],
+      "definition": "Hypothesize that recent relative winners continue to outperform comparable assets through delayed response, risk exposures or persistent demand.",
+      "allowed_roles": [
+        "edge"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "A historically reconstructable asset universe with a common comparison horizon.",
+      "assumptions": [
+        "Ranking uses information available then; relative outperformance is the objective."
+      ],
+      "failure_modes": [
+        "Momentum crashes, sector concentration, changing membership and selecting relative winners during an absolute decline."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-VALUE-MOMENTUM",
+          "S-CHAN"
+        ],
+        "limits": "Cross-sectional continuation differs from positive absolute returns; the mechanism remains contestable."
+      }
+    },
+    {
+      "id": "E-REVERSAL",
+      "version": "1.0.0",
+      "kind": "edge",
+      "name": "Temporary price pressure and reversal",
+      "tags": [
+        "mean reversion",
+        "liquidity provision",
+        "oversold",
+        "平均回帰",
+        "押し目",
+        "逆張り"
+      ],
+      "definition": "Hypothesize that a temporary demand for immediacy moves price away from an otherwise defensible reference, rewarding liquidity provision when pressure fades.",
+      "allowed_roles": [
+        "edge"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Liquid markets at a specified short horizon; model news and trading costs.",
+      "assumptions": [
+        "The deviation is at least partly temporary rather than new fundamental information."
+      ],
+      "failure_modes": [
+        "Permanent repricing, repeated averaging down, wide spreads and pressure that persists beyond the capital horizon."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-NAGEL"
+        ],
+        "limits": "Reversal-family research does not validate an RSI threshold or classify each selloff as temporary."
+      }
+    },
+    {
+      "id": "E-VALUE",
+      "version": "1.0.0",
+      "kind": "edge",
+      "name": "Price relative to economic fundamentals",
+      "tags": [
+        "value",
+        "valuation",
+        "割安",
+        "バリュー"
+      ],
+      "definition": "Hypothesize that low price relative to a defensible fundamental measure provides compensation or subsequent repricing compared with an appropriate peer baseline.",
+      "allowed_roles": [
+        "edge"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Equities or assets with economically comparable valuation measures; patient horizons.",
+      "assumptions": [
+        "Fundamentals are point-in-time and meaningful across the selected peers."
+      ],
+      "failure_modes": [
+        "Value traps, negative or noncomparable denominators, structural decline and long underperformance."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-VALUE-MOMENTUM"
+        ],
+        "limits": "A low multiple alone does not identify mispricing; definitions and factor exposures matter."
+      }
+    },
+    {
+      "id": "E-QUALITY",
+      "version": "1.0.0",
+      "kind": "edge",
+      "name": "Underappreciated financial resilience",
+      "tags": [
+        "quality",
+        "profitability",
+        "quality minus junk",
+        "クオリティ",
+        "収益性"
+      ],
+      "definition": "Hypothesize that profitability, financial resilience or sustainable growth is insufficiently reflected in price relative to comparable firms.",
+      "allowed_roles": [
+        "edge"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Point-in-time company fundamentals with sector-aware comparisons.",
+      "assumptions": [
+        "The chosen quality measures predict economically useful resilience without an excessive valuation premium."
+      ],
+      "failure_modes": [
+        "Overpaying for quality, accounting revisions, sector tilts and unstable composite scores."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-QMJ"
+        ],
+        "limits": "This is a quality-family hypothesis, not a replication of QMJ or evidence for any one score."
+      }
+    },
+    {
+      "id": "E-EARNINGS-DRIFT",
+      "version": "1.0.0",
+      "kind": "edge",
+      "name": "Delayed response to earnings information",
+      "tags": [
+        "earnings drift",
+        "PEAD",
+        "earnings momentum",
+        "決算モメンタム",
+        "決算後ドリフト"
+      ],
+      "definition": "Hypothesize that a price-relevant earnings surprise is incorporated gradually after its public release.",
+      "allowed_roles": [
+        "edge"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Listed equities with timestamped releases and authentic pre-release expectations.",
+      "assumptions": [
+        "Surprise is measured against information investors had before publication."
+      ],
+      "failure_modes": [
+        "Restated consensus, execution before release, guidance contradicting EPS, gap costs and rapid price discovery."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-CHAN"
+        ],
+        "limits": "Historical earnings-information research does not validate a specific surprise threshold or next-open entry."
+      }
+    },
+    {
+      "id": "E-FORCED-FLOW",
+      "version": "1.0.0",
+      "kind": "edge",
+      "name": "Constraint-driven demand imbalance",
+      "tags": [
+        "forced flows",
+        "index rebalance",
+        "fund flows",
+        "需給",
+        "強制売買",
+        "リバランス"
+      ],
+      "definition": "Hypothesize that observable mandates, redemptions or scheduled adjustments generate demand not wholly motivated by current valuation.",
+      "allowed_roles": [
+        "edge"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Events with documented rules, timing and historically available flow proxies.",
+      "assumptions": [
+        "The demand is identifiable in time and not already fully anticipated in price."
+      ],
+      "failure_modes": [
+        "Anticipation by competitors, endogenous flows, revised event lists and insufficient capacity."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "research_hypothesis",
+        "source_ids": [],
+        "limits": "A research hypothesis; a narrative about institutional flows is not evidence that a particular event creates an executable edge."
+      }
+    },
+    {
+      "id": "E-CARRY",
+      "version": "1.0.0",
+      "kind": "edge",
+      "name": "Compensation from carrying an asset or contract",
+      "tags": [
+        "carry",
+        "yield",
+        "income",
+        "キャリー",
+        "利回り"
+      ],
+      "definition": "Hypothesize that asset-specific carry provides useful expected return while accepting price, financing, credit or other relevant risks.",
+      "allowed_roles": [
+        "edge"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Use only instruments allowed by the user; specify each contract or fund mechanism.",
+      "assumptions": [
+        "Carry is measured before the holding period and evaluated together with price changes and funding."
+      ],
+      "failure_modes": [
+        "Price losses overwhelm carry, financing changes, rollover effects and treating distributions as extra return."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-CARRY"
+        ],
+        "limits": "A quoted yield or fund distribution rate is not a guaranteed total return; cross-asset carry definitions differ."
+      }
+    },
+    {
+      "id": "E-LOW-RISK",
+      "version": "1.0.0",
+      "kind": "edge",
+      "name": "Constraint-related low-risk preference",
+      "tags": [
+        "low beta",
+        "low volatility",
+        "BAB",
+        "低ベータ",
+        "低ボラティリティ"
+      ],
+      "definition": "Hypothesize that preferences or leverage constraints make lower-risk securities relatively attractive after controlling for exposures and valuation.",
+      "allowed_roles": [
+        "edge"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Historical stock or asset universes; long-only adaptations need their own controls.",
+      "assumptions": [
+        "Risk estimates are stable enough for selection and the comparison does not confuse lower risk with alpha."
+      ],
+      "failure_modes": [
+        "Interest-rate or sector concentration, beta instability and mistaking a leveraged long/short factor for an unlevered screen."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-BAB"
+        ],
+        "limits": "Published BAB construction includes leverage and short positions; do not silently introduce those into a long-only design."
+      }
+    },
+    {
+      "id": "E-CONVERGENCE",
+      "version": "1.0.0",
+      "kind": "edge",
+      "name": "Economically linked relative-value convergence",
+      "tags": [
+        "relative value",
+        "pairs",
+        "convergence",
+        "相対価値",
+        "ペアトレード"
+      ],
+      "definition": "Hypothesize that a defensible economic link constrains a relative price or spread and that deviations can narrow within a usable horizon.",
+      "allowed_roles": [
+        "edge"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Related assets with explicit hedge, financing and instrument permissions.",
+      "assumptions": [
+        "The relationship has an economic basis beyond a high historical correlation."
+      ],
+      "failure_modes": [
+        "Structural break, nonstationary spreads, borrow failure, basis expansion and hedge-ratio look-ahead."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "research_hypothesis",
+        "source_ids": [],
+        "limits": "A research hypothesis; correlation or an in-sample stationary-looking spread does not establish convergence."
+      }
+    },
+    {
+      "id": "P-VOL-CLUSTER",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "Volatility persistence",
+      "tags": [
+        "volatility clustering",
+        "ボラティリティクラスタリング",
+        "変動率の持続"
+      ],
+      "definition": "The magnitude of returns can exhibit persistence even when signed returns have weak linear predictability.",
+      "allowed_roles": [
+        "context",
+        "sizing",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Specify market and sampling interval.",
+      "assumptions": [
+        "Past magnitude can inform an uncertain risk forecast."
+      ],
+      "failure_modes": [
+        "Abrupt volatility jumps, stale estimates and treating risk predictability as directional predictability."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-CONT"
+        ],
+        "limits": "Conditional stylized fact; it does not prove that a volatility overlay improves returns."
+      }
+    },
+    {
+      "id": "P-FAT-TAILS",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "Extreme returns beyond a Gaussian approximation",
+      "tags": [
+        "fat tails",
+        "tail risk",
+        "厚い裾",
+        "テールリスク"
+      ],
+      "definition": "A Gaussian approximation can underrepresent extreme observations in financial returns.",
+      "allowed_roles": [
+        "context",
+        "sizing",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Return distributions at the chosen holding and observation horizons.",
+      "assumptions": [
+        "The chosen model must be checked against extremes and dependence."
+      ],
+      "failure_modes": [
+        "Underestimating gap losses, relying on variance alone and assuming historical extremes are upper bounds."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-CONT"
+        ],
+        "limits": "Tail behavior is market- and horizon-dependent; this card supplies no universal tail probability."
+      }
+    },
+    {
+      "id": "P-RETURN-ASYMMETRY",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "Return-volatility asymmetry",
+      "tags": [
+        "leverage effect",
+        "asymmetry",
+        "非対称性",
+        "急落"
+      ],
+      "definition": "Return direction and subsequent risk can be asymmetrically related in some assets.",
+      "allowed_roles": [
+        "context",
+        "sizing",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Check the actual asset; do not assume all assets behave like equity indexes.",
+      "assumptions": [
+        "The observed relationship survives the measurement horizon and implementation delay."
+      ],
+      "failure_modes": [
+        "Transferring an equity pattern to another asset, unstable correlations and delayed de-risking after a rebound."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-CONT",
+          "S-HARVEY-VT"
+        ],
+        "limits": "Conditional relationship rather than a rule that every decline raises future volatility."
+      }
+    },
+    {
+      "id": "P-HORIZON-DEPENDENCE",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "Different behavior at different horizons",
+      "tags": [
+        "horizon",
+        "trend and reversal",
+        "時間軸",
+        "順張りと逆張り"
+      ],
+      "definition": "A return pattern at one horizon need not imply the same sign or strength at another horizon.",
+      "allowed_roles": [
+        "context",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Every design must align observation, forecast and holding horizons.",
+      "assumptions": [
+        "A long-horizon context and a short-horizon trigger are tested separately and jointly."
+      ],
+      "failure_modes": [
+        "Combining opposite-horizon evidence as interchangeable signals and scaling returns without a model."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-TSMOM",
+          "S-NAGEL"
+        ],
+        "limits": "Distinct research settings motivate the distinction; they do not guarantee a particular cross-horizon combination."
+      }
+    },
+    {
+      "id": "P-CORRELATION-CHANGE",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "Time-varying dependence",
+      "tags": [
+        "correlation",
+        "diversification",
+        "相関変化",
+        "分散"
+      ],
+      "definition": "The joint behavior of assets or strategies can differ across periods and states.",
+      "allowed_roles": [
+        "context",
+        "sizing",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Multi-asset and multi-strategy portfolios with aligned observations.",
+      "assumptions": [
+        "Diversification is evaluated using covariance and stress scenarios rather than asset names."
+      ],
+      "failure_modes": [
+        "Shared hidden exposure, asynchronous prices and extrapolating calm-period correlations."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "published_family_evidence",
+        "source_ids": [
+          "S-CONT"
+        ],
+        "limits": "No fixed crisis correlation is asserted; test portfolio-specific dependence."
+      }
+    },
+    {
+      "id": "P-LIQUIDITY-CLOCK",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "Liquidity depends on market time and events",
+      "tags": [
+        "intraday",
+        "seasonality",
+        "liquidity",
+        "日中パターン",
+        "流動性"
+      ],
+      "definition": "Treat spreads, available size and volume profiles as potentially conditional on session time and events.",
+      "allowed_roles": [
+        "context",
+        "execution",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Intraday execution and time-matched volume comparisons.",
+      "assumptions": [
+        "Historical observations are aligned by elapsed session time and market calendar."
+      ],
+      "failure_modes": [
+        "Comparing partial-day with full-day volume, ignoring half-days and assuming printed volume is executable depth."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "research_hypothesis",
+        "source_ids": [],
+        "limits": "A measurement hypothesis to check in the chosen market; no universal intraday pattern is imposed."
+      }
+    },
+    {
+      "id": "P-REGIME-UNCERTAINTY",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "Market state is estimated, not directly known",
+      "tags": [
+        "regime",
+        "state",
+        "HMM",
+        "レジーム",
+        "相場環境"
+      ],
+      "definition": "A regime label or state probability is an uncertain estimate produced from currently available observations.",
+      "allowed_roles": [
+        "context",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Adaptive rules and state-conditioned comparisons.",
+      "assumptions": [
+        "Estimation uses filtering or other online procedures; state thresholds are frozen before evaluation."
+      ],
+      "failure_modes": [
+        "Full-sample smoothing, hindsight crisis labels, frequent switching and small samples per state."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [],
+        "limits": "Do not represent inferred states as objective future knowledge or calibrated probabilities without validation."
+      }
+    },
+    {
+      "id": "P-CORPORATE-ACTIONS",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "Price changes and distributions have distinct semantics",
+      "tags": [
+        "total return",
+        "dividend",
+        "split",
+        "配当",
+        "株式分割"
+      ],
+      "definition": "Raw prices, adjusted prices, distributions and reinvested returns are different data objects.",
+      "allowed_roles": [
+        "context",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Equities and funds with corporate actions.",
+      "assumptions": [
+        "Signal and accounting conventions are declared and compatible."
+      ],
+      "failure_modes": [
+        "Dividend double counting, mixing adjusted highs with raw closes and interpreting splits as shocks."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-CRSP"
+        ],
+        "limits": "Vendor fields and database versions differ; confirm their actual meaning."
+      }
+    },
+    {
+      "id": "P-LEVERAGED-PATH",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "Leveraged fund returns depend on the daily path",
+      "tags": [
+        "leveraged ETF",
+        "daily reset",
+        "QLD",
+        "レバレッジETF",
+        "経路依存"
+      ],
+      "definition": "A fund with a daily leveraged objective need not deliver that multiple of a multi-day underlying return.",
+      "allowed_roles": [
+        "context",
+        "sizing",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Leveraged or inverse funds only when explicitly allowed.",
+      "assumptions": [
+        "Model daily resetting, actual fund returns or a documented proxy including costs."
+      ],
+      "failure_modes": [
+        "Multiplying a multi-year index return, hiding underlying exposure and treating pre-inception synthetic history as observed fund performance."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-SEC-LETF"
+        ],
+        "limits": "Actual objectives and costs require the current fund prospectus; no holding-period recommendation is implied."
+      }
+    },
+    {
+      "id": "P-UNIVERSE-CHANGE",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "The eligible investment universe changes",
+      "tags": [
+        "survivorship",
+        "point in time",
+        "delisting",
+        "生存者バイアス",
+        "上場廃止"
+      ],
+      "definition": "Listing, membership, eligibility and data availability vary through time.",
+      "allowed_roles": [
+        "context",
+        "selection",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Stock selection, cross-sectional ranks and market breadth.",
+      "assumptions": [
+        "Membership and eligibility are reconstructed as known at each decision time."
+      ],
+      "failure_modes": [
+        "Using current survivors, dropping failed firms and omitting terminal or delisting losses."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-CRSP"
+        ],
+        "limits": "A historical price file alone does not reconstruct historical eligibility."
+      }
+    },
+    {
+      "id": "P-COMPRESSION",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "Low dispersion is not a directional forecast",
+      "tags": [
+        "compression",
+        "squeeze",
+        "VCP",
+        "収縮",
+        "スクイーズ"
+      ],
+      "definition": "A compressed range or low dispersion describes recent price behavior without identifying the direction of a later move.",
+      "allowed_roles": [
+        "context",
+        "entry",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "Breakout or reversal hypotheses with an independent direction rule.",
+      "assumptions": [
+        "The compression metric, reference window and trigger are explicit."
+      ],
+      "failure_modes": [
+        "Treating quiet conditions as automatically bullish and confusing price dispersion with return volatility."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-BANDWIDTH"
+        ],
+        "limits": "The descriptive state does not prove that expansion will occur within the holding horizon."
+      }
+    },
+    {
+      "id": "P-VOL-MANAGEMENT",
+      "version": "1.0.0",
+      "kind": "property",
+      "name": "Volatility management has conditional benefits",
+      "tags": [
+        "volatility management",
+        "risk forecast",
+        "ボラ管理",
+        "ボラティリティ目標"
+      ],
+      "definition": "Changing exposure with estimated risk can alter turnover, tails, average exposure and compounded returns.",
+      "allowed_roles": [
+        "context",
+        "sizing",
+        "evaluation"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "applicability": "A base portfolio and a precisely specified volatility estimator.",
+      "assumptions": [
+        "Compare feasible fixed-exposure controls and include financing, cash and trading costs."
+      ],
+      "failure_modes": [
+        "Claiming universal return improvement, unstable estimates and ex-post full-sample scaling."
+      ],
+      "formula": null,
+      "minimum_history": "No universal minimum; determine the observations and warm-up required by the selected measurement.",
+      "missing_data_policy": "Do not infer an unobserved mechanism or state from missing data; mark the relevant design dependency unresolved.",
+      "evidence": {
+        "level": "mixed_empirical_evidence",
+        "source_ids": [
+          "S-HARVEY-VT",
+          "S-CEDERBURG"
+        ],
+        "limits": "Published findings differ by objective, asset and implementation; risk control is not a guaranteed source of alpha."
+      }
+    },
+    {
+      "id": "I-RETURN",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Holding-period return",
+      "tags": [
+        "return",
+        "ROC",
+        "騰落率",
+        "リターン"
+      ],
+      "definition": "Measure a past price or total-return change over an explicit number of observations.",
+      "allowed_roles": [
+        "context",
+        "selection",
+        "entry",
+        "exit",
+        "evaluation"
+      ],
+      "inputs": [
+        {
+          "field": "consistently_defined_price_or_total_return_index",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "holding_period_return",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Mixing price return with total return, unadjusted splits and silently changing horizon."
+      ],
+      "formula": "R(t,n) = P_t / P_(t-n) - 1; identify whether P is a price series or a total-return index.",
+      "minimum_history": "n+1 valid observations; n refers to bars, not assumed calendar days.",
+      "missing_data_policy": "Return unavailable until full required history exists; do not backfill from future observations or silently turn missing into zero.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-SMA",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Simple moving average",
+      "tags": [
+        "SMA",
+        "moving average",
+        "単純移動平均",
+        "トレンド"
+      ],
+      "definition": "Average a consistently defined price over a declared trailing window.",
+      "allowed_roles": [
+        "context",
+        "entry",
+        "exit"
+      ],
+      "inputs": [
+        {
+          "field": "signal_close",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "sma",
+          "unit": "price",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Using a completed-close SMA before that close exists and treating several moving averages as independent evidence."
+      ],
+      "formula": "SMA_t(n) = mean(P_(t-n+1),...,P_t).",
+      "minimum_history": "n completed observations.",
+      "missing_data_policy": "Return unavailable until full required history exists; do not backfill from future observations or silently turn missing into zero.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-EMA",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Exponential moving average",
+      "tags": [
+        "EMA",
+        "exponential",
+        "指数移動平均"
+      ],
+      "definition": "Smooth a price series with a declared decay and seed.",
+      "allowed_roles": [
+        "context",
+        "entry",
+        "exit"
+      ],
+      "inputs": [
+        {
+          "field": "signal_close",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "ema",
+          "unit": "price",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Platform differences in alpha, adjust flags, seed and warm-up."
+      ],
+      "formula": "EMA_t = alpha*P_t + (1-alpha)*EMA_(t-1); for span n set alpha=2/(n+1); seed with the first n-price SMA.",
+      "minimum_history": "n prices for the stated seed plus a predeclared convergence burn-in.",
+      "missing_data_policy": "Return unavailable until full required history exists; do not backfill from future observations or silently turn missing into zero.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-MA-DISTANCE",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Relative distance from a moving average",
+      "tags": [
+        "distance",
+        "extension",
+        "乖離率",
+        "移動平均乖離"
+      ],
+      "definition": "Normalize price distance from a specified moving-average reference.",
+      "allowed_roles": [
+        "context",
+        "entry",
+        "exit"
+      ],
+      "inputs": [
+        {
+          "field": "signal_close",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        },
+        {
+          "field": "moving_average_same_price_basis",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "ma_distance",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Confusing percentage extension with a standard-deviation score and comparing incompatible price adjustments."
+      ],
+      "formula": "distance_t = P_t / MA_t - 1, with MA_t > 0.",
+      "minimum_history": "Full warm-up of the selected moving average.",
+      "missing_data_policy": "Unavailable when either input is missing or the reference is not positive.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-DONCHIAN",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Prior-window price channel",
+      "tags": [
+        "Donchian",
+        "breakout",
+        "channel",
+        "ブレイクアウト",
+        "高値更新"
+      ],
+      "definition": "Measure the high and low of completed prior bars for an unambiguous breakout reference.",
+      "allowed_roles": [
+        "context",
+        "entry",
+        "exit"
+      ],
+      "inputs": [
+        {
+          "field": "high_low",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "prior_high",
+          "unit": "price",
+          "numeric_scale": "raw"
+        },
+        {
+          "name": "prior_low",
+          "unit": "price",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Including the current bar in its own breakout boundary and assuming a stop order fills exactly at that boundary."
+      ],
+      "formula": "upper_t=max(H_(t-n),...,H_(t-1)); lower_t=min(L_(t-n),...,L_(t-1)); compare a separately observed current price.",
+      "minimum_history": "n prior completed OHLC bars.",
+      "missing_data_policy": "Return unavailable until full required history exists; do not backfill from future observations or silently turn missing into zero.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-TS-MOMENTUM",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Past return relative to cash",
+      "tags": [
+        "TSMOM",
+        "absolute momentum",
+        "時系列モメンタム",
+        "絶対モメンタム"
+      ],
+      "definition": "Compare compounded asset and cash returns over the same historical horizon.",
+      "allowed_roles": [
+        "context",
+        "selection",
+        "entry",
+        "exit"
+      ],
+      "inputs": [
+        {
+          "field": "asset_total_returns",
+          "unit": "fraction",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        },
+        {
+          "field": "cash_returns_same_bars",
+          "unit": "fraction",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "past_excess_compounded_return",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Mixing annual cash yield with per-bar returns and treating positive relative performance as a guaranteed forecast."
+      ],
+      "formula": "M_t = product_(j=t-n+1..t)(1+r_j) - product_(j=t-n+1..t)(1+cash_j).",
+      "minimum_history": "n valid aligned return observations and their underlying price history.",
+      "missing_data_policy": "Return unavailable until full required history exists; do not backfill from future observations or silently turn missing into zero.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-TSMOM"
+        ],
+        "limits": "This chosen measurement is not a full replication of the source strategy or its sizing."
+      }
+    },
+    {
+      "id": "I-RS-RANK",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Cross-sectional return percentile",
+      "tags": [
+        "RS",
+        "relative strength rank",
+        "momentum rank",
+        "相対強度",
+        "RS順位"
+      ],
+      "definition": "Rank a chosen historical return across an eligible point-in-time universe.",
+      "allowed_roles": [
+        "selection",
+        "context"
+      ],
+      "inputs": [
+        {
+          "field": "per_asset_return_same_horizon",
+          "unit": "fraction",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        },
+        {
+          "field": "historical_eligible_membership",
+          "unit": "boolean",
+          "available_at_rule": "Membership and eligibility must be known at decision time, using their actual announcement/effective rules."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "rs_percentile",
+          "unit": "score_0_100",
+          "numeric_scale": "0_to_100"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Using current members, mistaking RS for RSI and selecting relative winners while all assets decline."
+      ],
+      "formula": "For N>=2, score_i=100*(average_ascending_rank(R_i)-1)/(N-1); use the same lookback and optional predeclared skip for every asset.",
+      "minimum_history": "Required return history for each eligible asset and the historical universe at each ranking date.",
+      "missing_data_policy": "Require a declared minimum eligible count; exclude missing observations only under a frozen coverage rule; N<2 is unavailable.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-VALUE-MOMENTUM"
+        ],
+        "limits": "Rank definition only; the exact universe, skip and selection cutoff require testing."
+      }
+    },
+    {
+      "id": "I-RELATIVE-STRENGTH",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Price-relative comparison",
+      "tags": [
+        "price relative",
+        "RS line",
+        "relative comparison",
+        "RSライン",
+        "対指数相対強度"
+      ],
+      "definition": "Compare one asset with a reference asset through a consistently defined ratio.",
+      "allowed_roles": [
+        "context",
+        "selection",
+        "entry",
+        "exit"
+      ],
+      "inputs": [
+        {
+          "field": "asset_price_or_total_return_index",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        },
+        {
+          "field": "reference_same_basis_and_currency",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "price_relative",
+          "unit": "ratio",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Confusing a raw ratio with cross-sectional rank or RSI, and interpreting an arbitrary ratio level as cheapness."
+      ],
+      "formula": "relative_t=P_asset,t/P_reference,t; optional rebasing must use a common known base date and be recorded.",
+      "minimum_history": "One synchronized pair for the level; n+1 pairs for an n-bar change or trend.",
+      "missing_data_policy": "Unavailable for missing, asynchronous beyond tolerance or nonpositive denominator observations.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-RELATIVE-STRENGTH"
+        ],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-RSI",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Wilder relative strength index",
+      "tags": [
+        "RSI",
+        "oscillator",
+        "overbought",
+        "oversold",
+        "買われすぎ",
+        "売られすぎ"
+      ],
+      "definition": "Compare smoothed positive and negative price changes within one series.",
+      "allowed_roles": [
+        "context",
+        "entry",
+        "exit"
+      ],
+      "inputs": [
+        {
+          "field": "signal_close",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "rsi",
+          "unit": "score_0_100",
+          "numeric_scale": "0_to_100"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Confusing RSI with relative performance rank, persistent extremes in trends and inconsistent smoothing seeds."
+      ],
+      "formula": "u=max(delta P,0); d=max(-delta P,0); U,D use Wilder recursion with alpha=1/n and initial n-change means; RSI=100-100/(1+U/D). If D=0<U use 100; if U=0<D use 0; if both zero use 50 by this catalog convention.",
+      "minimum_history": "n+1 closes for initialization plus an explicitly chosen smoothing burn-in.",
+      "missing_data_policy": "Return unavailable until full required history exists; do not backfill from future observations or silently turn missing into zero.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-RSI"
+        ],
+        "limits": "The flat-series convention is explicit toolkit design; common thresholds are not optimized or endorsed."
+      }
+    },
+    {
+      "id": "I-ADX",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Directional movement and ADX",
+      "tags": [
+        "ADX",
+        "DMI",
+        "trend strength",
+        "トレンド強度"
+      ],
+      "definition": "Measure smoothed directional movement; ADX strength has no bullish or bearish sign.",
+      "allowed_roles": [
+        "context"
+      ],
+      "inputs": [
+        {
+          "field": "high_low_close_same_basis",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "plus_di",
+          "unit": "score_0_100",
+          "numeric_scale": "0_to_100"
+        },
+        {
+          "name": "minus_di",
+          "unit": "score_0_100",
+          "numeric_scale": "0_to_100"
+        },
+        {
+          "name": "adx",
+          "unit": "score_0_100",
+          "numeric_scale": "0_to_100"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Using high ADX as bullish direction and differing initialization between implementations."
+      ],
+      "formula": "up=H_t-H_(t-1); down=L_(t-1)-L_t; +DM=up if up>down and up>0 else 0; -DM=down if down>up and down>0 else 0. +DI=100*Wilder(+DM)/ATR; -DI likewise; DX=100*abs(+DI-(-DI))/(+DI+(-DI)); ADX=Wilder(DX).",
+      "minimum_history": "At least 2n OHLC observations under a declared seed, plus convergence burn-in.",
+      "missing_data_policy": "Unavailable for missing history; when TR or DI sums are zero use a declared flat-series convention, never divide by zero.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-DMI"
+        ],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-ZSCORE",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Trailing standardized deviation",
+      "tags": [
+        "z score",
+        "standardized deviation",
+        "zスコア",
+        "標準化偏差"
+      ],
+      "definition": "Measure a current observation relative to a prior-window mean and dispersion of the same quantity.",
+      "allowed_roles": [
+        "context",
+        "entry",
+        "exit"
+      ],
+      "inputs": [
+        {
+          "field": "chosen_series_x",
+          "unit": "declared_series_unit",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "zscore",
+          "unit": "standard_deviations",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Using full-sample moments, interpreting a price z-score as a return forecast and ignoring nonstationarity."
+      ],
+      "formula": "z_t=(x_t-mean(x_(t-n)..x_(t-1)))/std(x_(t-n)..x_(t-1),ddof=1).",
+      "minimum_history": "n>=2 prior valid values plus the current observed value.",
+      "missing_data_policy": "Unavailable when baseline standard deviation is zero or observations are missing; do not assign an extreme finite substitute.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-RV",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Realized return standard deviation",
+      "tags": [
+        "RV",
+        "realized volatility",
+        "historical volatility",
+        "実現ボラティリティ",
+        "標準偏差"
+      ],
+      "definition": "Estimate the standard deviation of explicitly defined simple returns and optionally annualize it.",
+      "allowed_roles": [
+        "context",
+        "sizing",
+        "evaluation"
+      ],
+      "inputs": [
+        {
+          "field": "simple_returns",
+          "unit": "fraction",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        },
+        {
+          "field": "observations_per_year",
+          "unit": "observations_per_year",
+          "available_at_rule": "Declare from the observation frequency/calendar before measurement; it is not the lookback length."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "return_std_per_bar",
+          "unit": "return_std_per_bar",
+          "numeric_scale": "fraction"
+        },
+        {
+          "name": "realized_vol_annual",
+          "unit": "return_std_annual",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Square-root-of-time conversion is an approximation; record its assumptions and test horizon consistency."
+      ],
+      "failure_modes": [
+        "Mixing ATR with return standard deviation, 20 versus 0.20, std versus variance, or 252 versus calendar-day annualization."
+      ],
+      "formula": "s_t=std(r_(t-n+1)..r_t,ddof=1); sigma_annual=s_t*sqrt(A), where A is declared observations per year.",
+      "minimum_history": "n>=2 valid returns, normally n+1 prices; use a longer predeclared estimation window for practical risk decisions.",
+      "missing_data_policy": "Unavailable with insufficient or nonfinite returns; zero estimated volatility must trigger a sizing floor/cap policy, not infinite exposure.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-HARVEY-VT"
+        ],
+        "limits": "Estimator definition; no window, target or universal Sharpe improvement is claimed."
+      }
+    },
+    {
+      "id": "I-ATR",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Average true range in price units",
+      "tags": [
+        "ATR",
+        "true range",
+        "値幅",
+        "アベレージトゥルーレンジ"
+      ],
+      "definition": "Smooth the largest intrabar or prior-close price distance for each bar.",
+      "allowed_roles": [
+        "context",
+        "entry",
+        "exit",
+        "sizing"
+      ],
+      "inputs": [
+        {
+          "field": "high_low_close_consistent_per_share_basis",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "atr",
+          "unit": "price",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Treating price-range units as return volatility, split-induced gaps and interpreting ATR as direction."
+      ],
+      "formula": "TR_t=max(H_t-L_t,abs(H_t-C_(t-1)),abs(L_t-C_(t-1))); seed ATR with mean of n TR values, then ATR_t=((n-1)*ATR_(t-1)+TR_t)/n.",
+      "minimum_history": "n+1 OHLC observations for a prior close and n true ranges, plus declared smoothing burn-in.",
+      "missing_data_policy": "Return unavailable until full required history exists; do not backfill from future observations or silently turn missing into zero.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-ATR"
+        ],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-NATR",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "ATR relative to current price",
+      "tags": [
+        "NATR",
+        "ATRP",
+        "normalized ATR",
+        "正規化ATR",
+        "相対値幅"
+      ],
+      "definition": "Express ATR as a fraction of price without changing its range-based meaning.",
+      "allowed_roles": [
+        "context",
+        "selection",
+        "sizing"
+      ],
+      "inputs": [
+        {
+          "field": "atr",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        },
+        {
+          "field": "same_basis_close",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "atr_fraction",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Calling ATR/price a return standard deviation or using it in a volatility-target formula without a separate validated mapping."
+      ],
+      "formula": "atr_fraction_t=ATR_t/C_t for C_t>0; multiply by 100 only for an explicitly labeled percentage display.",
+      "minimum_history": "Full ATR warm-up and a valid same-basis current close.",
+      "missing_data_policy": "Unavailable for missing ATR or nonpositive price; do not relabel this output return_std_annual.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-ATR"
+        ],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-BANDWIDTH",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Normalized Bollinger band width",
+      "tags": [
+        "Bollinger bandwidth",
+        "squeeze",
+        "バンド幅",
+        "収縮"
+      ],
+      "definition": "Describe price-level dispersion relative to its moving-average level.",
+      "allowed_roles": [
+        "context"
+      ],
+      "inputs": [
+        {
+          "field": "signal_close",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "bandwidth",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Confusing price dispersion with return standard deviation and assuming low bandwidth predicts upward direction."
+      ],
+      "formula": "M=mean(P_(t-n+1)..P_t); s=std(P_(t-n+1)..P_t,ddof=1); upper=M+k*s; lower=M-k*s; width=(upper-lower)/M.",
+      "minimum_history": "n>=2 completed prices and a positive middle band.",
+      "missing_data_policy": "Unavailable for missing history or a nonpositive middle band.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-BANDWIDTH"
+        ],
+        "limits": "The sample-std convention is declared here; provider defaults can differ and must be checked."
+      }
+    },
+    {
+      "id": "I-VOL-PERCENTILE",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Trailing volatility percentile",
+      "tags": [
+        "vol percentile",
+        "vol regime",
+        "ボラ順位",
+        "ボラティリティ百分位"
+      ],
+      "definition": "Rank a current risk estimate within its prior history using the same estimator and scale.",
+      "allowed_roles": [
+        "context",
+        "sizing"
+      ],
+      "inputs": [
+        {
+          "field": "current_and_historical_rv_annual",
+          "unit": "return_std_annual",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vol_percentile",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Ranking with future values, ignoring nested warm-up and replacing an absolute risk cap with only a relative percentile."
+      ],
+      "formula": "p_t=(count(prior_sigma<sigma_t)+0.5*count(prior_sigma=sigma_t))/m over m prior valid estimates.",
+      "minimum_history": "m prior volatility estimates plus the current estimate; include the upstream RV warm-up.",
+      "missing_data_policy": "Unavailable until both upstream risk estimates and the full percentile reference window are valid.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-IV",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Option-implied volatility observation",
+      "tags": [
+        "IV",
+        "implied volatility",
+        "インプライドボラティリティ",
+        "予想変動率"
+      ],
+      "definition": "Use a timestamped option-implied volatility with a named underlying, contract/model convention and horizon.",
+      "allowed_roles": [
+        "context",
+        "sizing",
+        "evaluation"
+      ],
+      "inputs": [
+        {
+          "field": "iv_quote_in_volatility_points",
+          "unit": "volatility_points",
+          "available_at_rule": "After this timestamped quote or trade was observable; reject stale or crossed inputs under a declared rule."
+        },
+        {
+          "field": "underlying_tenor_strike_model_metadata",
+          "unit": "contract_spec",
+          "available_at_rule": "After this timestamped quote or trade was observable; reject stale or crossed inputs under a declared rule."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "implied_vol_annual",
+          "unit": "return_std_annual",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Options data measurement does not itself authorize options trading; require a specified underlying and tenor.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Mixing tenors, underlying assets, quote scales, risk-neutral and physical probabilities, or using current IV to invent old history."
+      ],
+      "formula": "sigma_implied_annual=quoted_volatility_points/100; a decimal vendor field needs a different explicit adapter, not another division.",
+      "minimum_history": "One valid quote plus metadata for observation; a historical signal requires actual historical quotes with matching conventions.",
+      "missing_data_policy": "Unavailable for absent, stale or incomparable quotes; do not substitute realized volatility without a separately labeled proxy.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "Data contract definition; the option model and field semantics must be verified with the selected provider."
+      }
+    },
+    {
+      "id": "I-VIX",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Cboe VIX observation",
+      "tags": [
+        "VIX",
+        "implied SPX volatility",
+        "恐怖指数",
+        "VIX指数"
+      ],
+      "definition": "Observe the Cboe index for approximately 30-day SPX option-implied volatility in its published quotation units.",
+      "allowed_roles": [
+        "context",
+        "evaluation"
+      ],
+      "inputs": [
+        {
+          "field": "published_vix_index",
+          "unit": "volatility_points",
+          "available_at_rule": "Only after the specific index observation is published and received; use the actual timestamp and session."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vix_points",
+          "unit": "volatility_points",
+          "numeric_scale": "points"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Sizing another asset as though VIX were its realized sigma, trading the index as an ETF and confusing VIX futures with spot VIX."
+      ],
+      "formula": "Use the published index value. VIX/100 converts quotation scale to annualized SPX implied volatility; it does not create QQQ RV or a tradable spot price.",
+      "minimum_history": "One timestamped observation; context rules need their declared historical window.",
+      "missing_data_policy": "Unavailable when the index observation is missing or stale; do not assume futures or an ETP is interchangeable.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-CBOE-VIX"
+        ],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-VOLUME-RATIO",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Time-matched relative volume",
+      "tags": [
+        "RVOL",
+        "volume ratio",
+        "出来高比率",
+        "相対出来高"
+      ],
+      "definition": "Compare observed share volume with a trailing baseline for the same completed bar or elapsed session.",
+      "allowed_roles": [
+        "context",
+        "entry",
+        "execution"
+      ],
+      "inputs": [
+        {
+          "field": "share_volume_same_elapsed_interval",
+          "unit": "shares",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "volume_ratio",
+          "unit": "ratio",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Partial-day/full-day comparison, early-close mismatch, split changes and treating high volume as directional buying."
+      ],
+      "formula": "ratio_t=V_t/mean(V_(t-n)..V_(t-1)); for intraday use matching elapsed-session observations, not full-day volume.",
+      "minimum_history": "n matched prior observations plus the current observed interval.",
+      "missing_data_policy": "Unavailable for missing or zero baseline; a genuine zero-volume bar is distinct from a missing bar.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-DOLLAR-VOLUME",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Average traded notional proxy",
+      "tags": [
+        "ADV",
+        "dollar volume",
+        "liquidity",
+        "売買代金",
+        "流動性"
+      ],
+      "definition": "Approximate traded currency notional from price and share volume, then average over a declared window.",
+      "allowed_roles": [
+        "selection",
+        "execution",
+        "evaluation"
+      ],
+      "inputs": [
+        {
+          "field": "raw_or_compatibly_adjusted_price",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        },
+        {
+          "field": "compatible_share_volume",
+          "unit": "shares",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "average_traded_notional",
+          "unit": "currency_per_bar",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Treating dollar volume as available depth, mixing currencies and mismatched split-adjusted prices and volumes."
+      ],
+      "formula": "DV_t=P_t*V_t; ADV_t=mean(DV_(t-n+1)..DV_t). Prefer actual trade-notional sums when available; close*volume is a proxy.",
+      "minimum_history": "n complete comparable bars; use prior completed values when screening before a session.",
+      "missing_data_policy": "Unavailable for missing price/volume or incompatible currency; do not infer a fill guarantee from this proxy.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-VWAP",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Session volume-weighted traded price",
+      "tags": [
+        "VWAP",
+        "execution benchmark",
+        "出来高加重平均価格"
+      ],
+      "definition": "Compute an execution reference from observed trade prices and quantities over a named session or interval.",
+      "allowed_roles": [
+        "context",
+        "execution",
+        "evaluation"
+      ],
+      "inputs": [
+        {
+          "field": "observed_trade_prices",
+          "unit": "price",
+          "available_at_rule": "After this timestamped quote or trade was observable; reject stale or crossed inputs under a declared rule."
+        },
+        {
+          "field": "observed_trade_sizes",
+          "unit": "shares",
+          "available_at_rule": "After this timestamped quote or trade was observable; reject stale or crossed inputs under a declared rule."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vwap",
+          "unit": "price",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Using final-session VWAP intraday, assuming execution at VWAP and treating OHLC approximations as tick-exact values."
+      ],
+      "formula": "VWAP_(a:t)=sum_(j=a..t)(price_j*size_j)/sum_(j=a..t)(size_j).",
+      "minimum_history": "Positive observed volume since the declared interval start; reset boundaries must be explicit.",
+      "missing_data_policy": "Unavailable for zero cumulative volume or unavailable prints; label bar-based approximations as proxies.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-BREADTH",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Point-in-time participation fraction",
+      "tags": [
+        "breadth",
+        "uptrend ratio",
+        "market breadth",
+        "騰落",
+        "市場の広がり",
+        "上昇銘柄比率"
+      ],
+      "definition": "Measure the fraction of an explicitly eligible historical universe satisfying one declared condition.",
+      "allowed_roles": [
+        "context",
+        "evaluation"
+      ],
+      "inputs": [
+        {
+          "field": "per_member_condition",
+          "unit": "boolean",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        },
+        {
+          "field": "historical_eligible_membership",
+          "unit": "boolean",
+          "available_at_rule": "Use membership and eligibility known at the decision time, with explicit announcement and effective-date rules."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "breadth_fraction",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Using current constituents, changing the denominator silently and presenting a historical proxy as measured breadth."
+      ],
+      "formula": "breadth_t=count(eligible_i,t AND condition_i,t)/count(eligible_i,t); freeze weighting, coverage and denominator rules.",
+      "minimum_history": "The condition warm-up for each included member plus point-in-time membership coverage.",
+      "missing_data_policy": "Require minimum coverage; never count missing conditions as false by accident; show the covered and eligible counts.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-CRSP"
+        ],
+        "limits": "The fraction is a definition; CRSP supports data semantics, not the predictive value of this breadth rule."
+      }
+    },
+    {
+      "id": "I-DRAWDOWN",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Wealth drawdown from a running peak",
+      "tags": [
+        "drawdown",
+        "DD",
+        "水面下",
+        "ドローダウン"
+      ],
+      "definition": "Measure decline from the running peak of a cashflow-adjusted wealth index.",
+      "allowed_roles": [
+        "context",
+        "sizing",
+        "evaluation"
+      ],
+      "inputs": [
+        {
+          "field": "cashflow_adjusted_wealth_index",
+          "unit": "index_level",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "drawdown",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Mixing positive loss magnitude with signed drawdown, resetting the peak after a loss and treating observed maximum DD as a bound."
+      ],
+      "formula": "DD_t=W_t/max_(s<=t)(W_s)-1; this signed convention is <=0 and drawdown magnitude is -DD_t.",
+      "minimum_history": "A declared starting wealth/peak and all intervening returns; external contributions must not create performance peaks.",
+      "missing_data_policy": "Mark drawdown unavailable across unresolved valuation gaps; do not silently skip losses or reset the peak.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-CORRELATION",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Trailing return correlation",
+      "tags": [
+        "correlation",
+        "rho",
+        "相関係数"
+      ],
+      "definition": "Estimate linear dependence from synchronized, consistently sampled return pairs.",
+      "allowed_roles": [
+        "context",
+        "sizing",
+        "evaluation"
+      ],
+      "inputs": [
+        {
+          "field": "asset_a_returns",
+          "unit": "fraction",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        },
+        {
+          "field": "asset_b_returns",
+          "unit": "fraction",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "correlation",
+          "unit": "correlation",
+          "numeric_scale": "minus_1_to_1"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Asynchronous prices, pairwise missingness producing an invalid portfolio matrix and confusing correlation with causation or cointegration."
+      ],
+      "formula": "rho_t=cov(r_a,r_b)/[std(r_a)*std(r_b)] over the same n pairs with ddof=1.",
+      "minimum_history": "n>=2 aligned return pairs; choose an economically justified estimation window.",
+      "missing_data_policy": "Unavailable for constant or insufficient series; use an explicit aligned-sample and covariance-matrix policy.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [],
+        "limits": "A measurement definition, not evidence that any threshold or combination is profitable."
+      }
+    },
+    {
+      "id": "I-BETA",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Benchmark sensitivity estimate",
+      "tags": [
+        "beta",
+        "market exposure",
+        "ベータ",
+        "市場感応度"
+      ],
+      "definition": "Estimate the slope of asset excess returns on a named benchmark excess-return series.",
+      "allowed_roles": [
+        "context",
+        "selection",
+        "sizing",
+        "evaluation"
+      ],
+      "inputs": [
+        {
+          "field": "asset_excess_returns",
+          "unit": "fraction",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        },
+        {
+          "field": "benchmark_excess_returns_same_bars",
+          "unit": "fraction",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "beta",
+          "unit": "ratio",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Beta instability, inconsistent cash subtraction and interpreting beta as total risk."
+      ],
+      "formula": "beta_t=cov(r_asset-r_cash,r_benchmark-r_cash)/var(r_benchmark-r_cash), using matched n observations and ddof=1.",
+      "minimum_history": "n>=2 matched pairs with nonzero benchmark variance; use a justified estimation window.",
+      "missing_data_policy": "Unavailable for zero benchmark variance or missing aligned observations.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-BAB"
+        ],
+        "limits": "Slope definition; the associated selection strategy is a separate hypothesis."
+      }
+    },
+    {
+      "id": "I-VALUATION",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Point-in-time earnings yield",
+      "tags": [
+        "valuation",
+        "earnings yield",
+        "E/P",
+        "益回り",
+        "バリュエーション"
+      ],
+      "definition": "Express a declared trailing earnings-per-share measure relative to the current compatible share price.",
+      "allowed_roles": [
+        "selection",
+        "context"
+      ],
+      "inputs": [
+        {
+          "field": "trailing_eps_same_share_basis",
+          "unit": "currency_per_share",
+          "available_at_rule": "Only after the original public release plus ingestion lag; fiscal period end is not availability; preserve the vintage then known."
+        },
+        {
+          "field": "price",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "earnings_yield",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Using future filings or restatements, sector-incomparable earnings and treating a negative denominator multiple as cheap."
+      ],
+      "formula": "earnings_yield_t=latest_available_trailing_EPS_t/P_t; pin accounting standard, share basis and treatment of losses.",
+      "minimum_history": "Four publicly released quarterly EPS values or an equivalent historically available trailing field, plus a valid current price.",
+      "missing_data_policy": "Unavailable without the required point-in-time fundamentals; retain and flag losses under a fixed rule rather than dropping them after results.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-VALUE-MOMENTUM"
+        ],
+        "limits": "One possible valuation measurement; not the exact value-factor construction in the source."
+      }
+    },
+    {
+      "id": "I-QUALITY",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Declared point-in-time quality composite",
+      "tags": [
+        "quality score",
+        "profitability",
+        "resilience",
+        "クオリティスコア",
+        "財務健全性"
+      ],
+      "definition": "Combine a small predeclared set of profitability, leverage or growth measures after explicit orientation and peer normalization.",
+      "allowed_roles": [
+        "selection",
+        "context"
+      ],
+      "inputs": [
+        {
+          "field": "released_fundamentals_with_units",
+          "unit": "fundamental_record",
+          "available_at_rule": "Only after the original public release plus ingestion lag; fiscal period end is not availability; preserve the vintage then known."
+        },
+        {
+          "field": "historical_peer_membership",
+          "unit": "boolean",
+          "available_at_rule": "Peers and eligibility must be defined using information available then."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "quality_score",
+          "unit": "score_0_100",
+          "numeric_scale": "0_to_100"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Ad hoc component searches, stale financials, silent missing-value reweighting and comparing incompatible industries."
+      ],
+      "formula": "Q_i=sum_k(w_k*percentile_rank(direction_k*x_i,k)); ranks use 0..100, w_k>=0, sum(w_k)=1; list every x, direction, peer set and weight before testing.",
+      "minimum_history": "Required reported periods for every component and adequate eligible peers; no universal count.",
+      "missing_data_policy": "Follow a fixed coverage policy; otherwise return unavailable; do not silently renormalize weights when components disappear.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-QMJ"
+        ],
+        "limits": "Composite template, not the QMJ formula or evidence for a newly chosen set of weights."
+      }
+    },
+    {
+      "id": "I-EARNINGS-SURPRISE",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Timestamped earnings surprise",
+      "tags": [
+        "SUE",
+        "EPS surprise",
+        "決算サプライズ"
+      ],
+      "definition": "Compare a released EPS measure with a matching consensus snapshot that existed before the release.",
+      "allowed_roles": [
+        "selection",
+        "entry",
+        "context"
+      ],
+      "inputs": [
+        {
+          "field": "actual_eps",
+          "unit": "currency_per_share",
+          "available_at_rule": "Only after the original public release plus ingestion lag; fiscal period end is not availability; preserve the vintage then known."
+        },
+        {
+          "field": "pre_release_consensus_eps",
+          "unit": "currency_per_share",
+          "available_at_rule": "Consensus vintage must precede the release, match the reporting period and accounting basis, and be historically archived."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "eps_surprise",
+          "unit": "currency_per_share",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Dividing by near-zero consensus, using post-release revisions, wrong GAAP basis and ignoring guidance."
+      ],
+      "formula": "surprise=actual_EPS-consensus_EPS; normalization needs a separately named historical scale and zero/negative-denominator policy.",
+      "minimum_history": "A genuine pre-release consensus snapshot and the actual release; standardized variants need additional past-only history.",
+      "missing_data_policy": "Unavailable without a compatible pre-release snapshot; do not reconstruct consensus from later values.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-CHAN"
+        ],
+        "limits": "Surprise measurement alone does not establish earnings drift or its holding period."
+      }
+    },
+    {
+      "id": "I-DIVIDEND-YIELD",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Observed trailing ordinary-dividend yield",
+      "tags": [
+        "dividend yield",
+        "income",
+        "配当利回り"
+      ],
+      "definition": "Measure a trailing ordinary cash payout per share relative to compatible current price.",
+      "allowed_roles": [
+        "selection",
+        "context",
+        "evaluation"
+      ],
+      "inputs": [
+        {
+          "field": "known_ordinary_cash_distributions",
+          "unit": "currency_per_share",
+          "available_at_rule": "Include only distributions with the declared historical availability/ex-date policy; classify specials and return of capital separately."
+        },
+        {
+          "field": "price_same_share_basis",
+          "unit": "price",
+          "available_at_rule": "After the required bar has completed and the feed publication/ingestion lag has elapsed; never backdate availability to the bar open."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "trailing_dividend_yield",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Treating yield as guaranteed income, double-counting distributions and mixing ordinary dividends, specials and return of capital."
+      ],
+      "formula": "yield_t=sum(eligible ordinary cash dividends per share over declared trailing year)/P_t.",
+      "minimum_history": "A complete trailing-year distribution history and compatible current price; identify new listings separately.",
+      "missing_data_policy": "Unknown distribution coverage is missing, not zero; confirmed no ordinary dividend can be zero.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-CRSP"
+        ],
+        "limits": "An observed payout ratio, not expected total return or proof of payout sustainability."
+      }
+    },
+    {
+      "id": "I-DIVIDEND-GROWTH",
+      "version": "1.0.0",
+      "kind": "indicator",
+      "name": "Historical ordinary-dividend growth",
+      "tags": [
+        "dividend growth",
+        "DGR",
+        "増配率",
+        "配当成長"
+      ],
+      "definition": "Measure change in comparable historical ordinary payouts without assuming continuation.",
+      "allowed_roles": [
+        "selection",
+        "context"
+      ],
+      "inputs": [
+        {
+          "field": "comparable_annual_ordinary_dividends_per_share",
+          "unit": "currency_per_share",
+          "available_at_rule": "Each payout must have been known then; align split basis, annual windows and ordinary/special classification."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dividend_growth_rate",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Specify instrument, bar frequency, calendar and price/return convention.",
+      "assumptions": [
+        "Pin the lookback, initialization, observation clock and downstream decision lag before testing."
+      ],
+      "failure_modes": [
+        "Zero starting payouts, ignoring interim cuts, present-day survivor screens and mistaking past growth for a forecast."
+      ],
+      "formula": "For positive endpoints, CAGR=(D_end/D_start)^(1/k)-1 over k complete years; separately record interim cuts and omissions.",
+      "minimum_history": "k+1 comparable annual payout observations for k elapsed years, with the entire path for cut checks.",
+      "missing_data_policy": "Unavailable for missing coverage or nonpositive endpoints under CAGR; new/restarted payouts require a separate category.",
+      "evidence": {
+        "level": "definition",
+        "source_ids": [
+          "S-CRSP"
+        ],
+        "limits": "Historical calculation only; persistence and selection value require separate testing."
+      }
+    },
+    {
+      "id": "R-FIXED-WEIGHT",
+      "version": "1.0.0",
+      "kind": "risk",
+      "name": "Fixed target security weights",
+      "tags": [
+        "equal weight",
+        "fixed allocation",
+        "等金額",
+        "固定配分"
+      ],
+      "definition": "Use predeclared security weights as a transparent sizing baseline and model their drift between rebalances.",
+      "allowed_roles": [
+        "sizing"
+      ],
+      "inputs": [
+        {
+          "field": "target_weights",
+          "unit": "fraction",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "marked_portfolio_equity",
+          "unit": "currency",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "tradable_prices",
+          "unit": "price",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "target_security_weights",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Set rebalance schedule/bands, rounding and treatment of contributions."
+      ],
+      "failure_modes": [
+        "Assuming fixed weights remain fixed without trades, hidden leveraged-fund exposure and unfunded allocations."
+      ],
+      "formula": "target_notional_i=equity*w_i; long-only unlevered baseline requires w_i>=0 and sum(w_i)<=1, with explicit residual cash.",
+      "minimum_history": "No indicator history; valid current holdings, prices and cash are required.",
+      "missing_data_policy": "Block unsupported new risk; use a predeclared operational fallback and log unresolved inputs rather than inventing values.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [],
+        "limits": "An explicit design/control convention, not a demonstrated source of profit or a bound on future losses."
+      }
+    },
+    {
+      "id": "R-STOP-BUDGET",
+      "version": "1.0.0",
+      "kind": "risk",
+      "name": "Position size from a planned stop budget",
+      "tags": [
+        "stop sizing",
+        "risk per trade",
+        "ATR stop",
+        "損切り幅",
+        "一取引リスク"
+      ],
+      "definition": "Limit planned loss at a specified stop distance while separately constraining notional and gap risk.",
+      "allowed_roles": [
+        "sizing"
+      ],
+      "inputs": [
+        {
+          "field": "equity",
+          "unit": "currency",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "risk_budget_fraction",
+          "unit": "fraction",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "entry_price_and_stop_price",
+          "unit": "price",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "modeled_cost_and_slippage_per_share",
+          "unit": "currency_per_share",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "planned_quantity",
+          "unit": "shares",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Planned stop distance is positive, execution is modeled, and the risk budget is an assumption rather than calibrated certainty."
+      ],
+      "failure_modes": [
+        "Gap loss exceeds budget, adverse fill changes actual risk and multiple trades share correlated stop exposure."
+      ],
+      "formula": "budget=equity*risk_fraction; q=floor_to_lot(budget/(abs(entry-stop)+modeled_cost_per_share)); also apply cash, exposure and liquidity caps.",
+      "minimum_history": "The selected stop estimator must be warmed up; entry and stop must be distinct and valid.",
+      "missing_data_policy": "Block unsupported new risk; use a predeclared operational fallback and log unresolved inputs rather than inventing values.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [
+          "S-ATR"
+        ],
+        "limits": "ATR can define a price-distance stop; it is not an annual volatility estimator or a maximum-loss guarantee."
+      }
+    },
+    {
+      "id": "R-VOL-TARGET",
+      "version": "1.0.0",
+      "kind": "risk",
+      "name": "Capped single-sleeve volatility target",
+      "tags": [
+        "volatility target",
+        "inverse volatility",
+        "vol target",
+        "ボラティリティ目標",
+        "目標ボラ"
+      ],
+      "definition": "Scale one risky sleeve using a past-only annual return-standard-deviation estimate and explicit exposure limits.",
+      "allowed_roles": [
+        "sizing"
+      ],
+      "inputs": [
+        {
+          "field": "target_vol_annual",
+          "unit": "return_std_annual",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "estimated_vol_annual",
+          "unit": "return_std_annual",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "volatility_floor_annual",
+          "unit": "return_std_annual",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "maximum_security_weight",
+          "unit": "fraction",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "target_risky_weight",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "All sigma inputs are annual return std in decimal fractions for the same asset/basket and convention; cash risk is modeled or the zero-risk approximation is stated."
+      ],
+      "failure_modes": [
+        "ATR or VIX substituted for asset RV, 20 used instead of 0.20, tiny estimates causing excessive leverage and rapid re-entry after a shock."
+      ],
+      "formula": "w_t=clip(target_sigma/max(estimated_sigma_t,sigma_floor),0,w_max); for an unlevered long-only sleeve choose w_max<=1 and residual cash=1-w_t.",
+      "minimum_history": "Full estimator warm-up; use the last available risk estimate before the execution decision.",
+      "missing_data_policy": "No division by missing, nonfinite or unexplained zero estimates; apply a predeclared conservative fallback without silently replacing the estimator.",
+      "evidence": {
+        "level": "mixed_empirical_evidence",
+        "source_ids": [
+          "S-HARVEY-VT",
+          "S-CEDERBURG"
+        ],
+        "limits": "This inverse-standard-deviation convention differs from inverse-variance management; the target is a forecast, not guaranteed realized volatility."
+      }
+    },
+    {
+      "id": "R-INVERSE-VOL",
+      "version": "1.0.0",
+      "kind": "risk",
+      "name": "Normalized inverse-volatility allocation",
+      "tags": [
+        "inverse vol weights",
+        "risk balance",
+        "逆ボラ配分",
+        "リスク分散"
+      ],
+      "definition": "Allocate across eligible sleeves by inverse estimated volatility, then apply portfolio constraints.",
+      "allowed_roles": [
+        "sizing"
+      ],
+      "inputs": [
+        {
+          "field": "same_convention_asset_vols",
+          "unit": "return_std_annual",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "volatility_floors",
+          "unit": "return_std_annual",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "normalized_base_weights",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Risk estimates use comparable horizons and annualization; covariance is evaluated separately."
+      ],
+      "failure_modes": [
+        "Calling these equal risk contributions despite correlations, unstable weights and treating unit-sum weights as a portfolio vol target."
+      ],
+      "formula": "u_i=1/max(sigma_i,floor_i); w_i=u_i/sum_j(u_j); apply caps with an explicit redistribution/cash rule.",
+      "minimum_history": "Full synchronized risk-estimator histories for all eligible sleeves.",
+      "missing_data_policy": "Block unsupported new risk; use a predeclared operational fallback and log unresolved inputs rather than inventing values.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [],
+        "limits": "Inverse-vol weights alone neither target total portfolio volatility nor guarantee risk parity."
+      }
+    },
+    {
+      "id": "R-PORTFOLIO-VOL",
+      "version": "1.0.0",
+      "kind": "risk",
+      "name": "Covariance-aware portfolio risk target",
+      "tags": [
+        "portfolio volatility",
+        "covariance",
+        "risk budget",
+        "共分散",
+        "ポートフォリオリスク"
+      ],
+      "definition": "Estimate the risk of the complete proposed allocation and scale it within exposure/cash constraints.",
+      "allowed_roles": [
+        "sizing"
+      ],
+      "inputs": [
+        {
+          "field": "base_weights",
+          "unit": "fraction",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "annual_return_covariance_matrix",
+          "unit": "return_covariance_annual",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "target_portfolio_vol_annual",
+          "unit": "return_std_annual",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "approved_portfolio_weights",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        },
+        {
+          "name": "forecast_portfolio_vol",
+          "unit": "return_std_annual",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Include covariance, residual cash sleeve, financing, embedded leverage and current drift."
+      ],
+      "failure_modes": [
+        "Ignoring cash-substitute risk, inconsistent covariance units, non-PSD matrices and unstable estimates from too little history."
+      ],
+      "formula": "sigma_p=sqrt(w.T*Sigma*w). Choose a permitted scaling/allocation with recomputed sigma_p<=target; k=target/sigma_p is only the simple zero-risk-cash proportional case.",
+      "minimum_history": "Enough aligned historical vectors for the declared covariance estimator and a positive-semidefinite matrix; disclose estimation uncertainty.",
+      "missing_data_policy": "Block unsupported new risk; use a predeclared operational fallback and log unresolved inputs rather than inventing values.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [
+          "S-HARVEY-VT"
+        ],
+        "limits": "Forecast constraint under a model; correlations and realized risk can differ materially."
+      }
+    },
+    {
+      "id": "R-CONCENTRATION-CAPS",
+      "version": "1.0.0",
+      "kind": "risk",
+      "name": "Security and common-exposure caps",
+      "tags": [
+        "concentration",
+        "sector cap",
+        "gross exposure",
+        "集中制限",
+        "セクター上限"
+      ],
+      "definition": "Constrain security weights and shared economic exposures before generating orders.",
+      "allowed_roles": [
+        "sizing"
+      ],
+      "inputs": [
+        {
+          "field": "proposed_security_weights",
+          "unit": "fraction",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "sector_and_underlying_exposure_map",
+          "unit": "exposure_map",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "constraint_limits",
+          "unit": "fraction",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "approved_weights",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Security notional and underlying exposure are distinct, especially for leveraged funds."
+      ],
+      "failure_modes": [
+        "Several ETFs owning the same names, ignoring daily leverage targets and silently borrowing to satisfy incompatible targets."
+      ],
+      "formula": "Enforce named per-security, sector/group, gross/net, cash and underlying-equivalent limits; declare precedence and residual allocation when constraints conflict.",
+      "minimum_history": "A current validated instrument map plus historical classifications when backtesting.",
+      "missing_data_policy": "Block unsupported new risk; use a predeclared operational fallback and log unresolved inputs rather than inventing values.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [
+          "S-SEC-LETF"
+        ],
+        "limits": "Limits express user/design constraints; a cap does not eliminate correlated losses."
+      }
+    },
+    {
+      "id": "R-DRAWDOWN-GUARD",
+      "version": "1.0.0",
+      "kind": "risk",
+      "name": "Predeclared drawdown response and restart",
+      "tags": [
+        "drawdown control",
+        "pause",
+        "restart",
+        "ドローダウン制御",
+        "停止再開"
+      ],
+      "definition": "Specify how exposure changes after a measured drawdown and how normal exposure can resume.",
+      "allowed_roles": [
+        "sizing",
+        "exit"
+      ],
+      "inputs": [
+        {
+          "field": "signed_cashflow_adjusted_drawdown",
+          "unit": "fraction",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "current_guard_state",
+          "unit": "state",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "exposure_multiplier",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Evaluate the guard as a strategy component; separate operational faults from ordinary losses."
+      ],
+      "failure_modes": [
+        "Repeatedly stopping after losses and restarting after rebounds, parameter search and treating historical max drawdown as a loss limit."
+      ],
+      "formula": "Use an explicit state machine with thresholds, observation clock, response lag, minimum review interval and restart conditions; do not reset the historical peak ad hoc.",
+      "minimum_history": "A continuous wealth/peak history from the declared start and the full state-transition record.",
+      "missing_data_policy": "Block unsupported new risk; use a predeclared operational fallback and log unresolved inputs rather than inventing values.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [],
+        "limits": "No universal stop threshold is supplied; replay both stop and restart rules in validation."
+      }
+    },
+    {
+      "id": "X-NEXT-BAR",
+      "version": "1.0.0",
+      "kind": "execution",
+      "name": "Next-eligible-bar execution",
+      "tags": [
+        "next open",
+        "next bar",
+        "翌営業日寄付",
+        "翌バー"
+      ],
+      "definition": "Make a decision only after its inputs exist, then model the first eligible future execution event.",
+      "allowed_roles": [
+        "execution"
+      ],
+      "inputs": [
+        {
+          "field": "finalized_signal_time",
+          "unit": "timestamp",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "market_calendar_and_order_cutoff",
+          "unit": "calendar",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "next_eligible_trade_or_quote",
+          "unit": "price",
+          "available_at_rule": "Observed after order submission; use only for realized fills or backtest fill modeling, never for the prior decision."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "modeled_fill_price",
+          "unit": "price",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Define timezone, session, holidays, early closes, order type and latency."
+      ],
+      "failure_modes": [
+        "Same-close hindsight fills, treating a daily open as an assured personal fill and ignoring gaps or halts."
+      ],
+      "formula": "eligible_fill_time >= signal_available_time + processing/submission lag; fill at an eligible event plus side-dependent spread/slippage and fees.",
+      "minimum_history": "Signal warm-up plus a verified exchange calendar and an execution observation after submission.",
+      "missing_data_policy": "If the eligible market is halted or data are missing, apply a stated wait/cancel policy; never select the next convenient price after seeing it.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [],
+        "limits": "An explicit design/control convention, not a demonstrated source of profit or a bound on future losses."
+      }
+    },
+    {
+      "id": "X-STOP-ORDER",
+      "version": "1.0.0",
+      "kind": "execution",
+      "name": "Triggered stop with gap-aware fills",
+      "tags": [
+        "stop market",
+        "stop limit",
+        "損切り注文",
+        "逆指値"
+      ],
+      "definition": "Distinguish trigger conditions from the order and fill that follow a trigger.",
+      "allowed_roles": [
+        "execution"
+      ],
+      "inputs": [
+        {
+          "field": "preexisting_stop_level",
+          "unit": "price",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "observed_quotes_or_trades",
+          "unit": "price",
+          "available_at_rule": "Use observations only after order activation; model the broker/venue trigger convention."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "modeled_stop_fill",
+          "unit": "price",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Pin trigger source, order duration, gap treatment and priority versus entry/profit orders."
+      ],
+      "failure_modes": [
+        "Assuming stop price equals fill price, filling before entry and choosing the favorable path when daily bars touch both stop and target."
+      ],
+      "formula": "A stop-market trigger submits a market order; model an executable post-trigger price. A stop-limit creates a limit order and can remain unfilled.",
+      "minimum_history": "A valid activated order and event sequence; finer data or a conservative ambiguity policy for OHLC bars.",
+      "missing_data_policy": "Unresolved intrabar ordering requires finer data or an explicit conservative bound; do not manufacture the path.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [],
+        "limits": "An explicit design/control convention, not a demonstrated source of profit or a bound on future losses."
+      }
+    },
+    {
+      "id": "X-LIMIT-ORDER",
+      "version": "1.0.0",
+      "kind": "execution",
+      "name": "Limit order with unfilled and partial-fill states",
+      "tags": [
+        "limit order",
+        "passive order",
+        "指値",
+        "未約定"
+      ],
+      "definition": "Specify price limits while modeling the uncertainty of obtaining quantity.",
+      "allowed_roles": [
+        "execution"
+      ],
+      "inputs": [
+        {
+          "field": "limit_price",
+          "unit": "price",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "order_side_and_quantity",
+          "unit": "order_spec",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "post_submission_market_events",
+          "unit": "market_events",
+          "available_at_rule": "Use only market observations after activation; a trade print does not reveal the entire queue."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "filled_quantity",
+          "unit": "shares",
+          "numeric_scale": "raw"
+        },
+        {
+          "name": "fill_price",
+          "unit": "price",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Record cancellation/repricing rules and adverse-selection costs."
+      ],
+      "failure_modes": [
+        "Every touched limit fills, zero-cost passive execution and using future lows to choose the limit."
+      ],
+      "formula": "Eligible execution respects the limit and activation time; use an explicit queue/penetration/participation approximation, partial-fill rules and expiration.",
+      "minimum_history": "Market data adequate for the chosen fill model; bar lows/highs alone are insufficient for a guaranteed fill.",
+      "missing_data_policy": "Leave the order unfilled or report uncertainty under the declared model; missing queue data are not proof of execution.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [],
+        "limits": "An explicit design/control convention, not a demonstrated source of profit or a bound on future losses."
+      }
+    },
+    {
+      "id": "X-PARTICIPATION",
+      "version": "1.0.0",
+      "kind": "execution",
+      "name": "Liquidity and participation budget",
+      "tags": [
+        "capacity",
+        "participation",
+        "slippage",
+        "約定容量",
+        "参加率"
+      ],
+      "definition": "Limit intended order size against a conservative, time-aligned liquidity estimate and model cost/quantity uncertainty.",
+      "allowed_roles": [
+        "execution"
+      ],
+      "inputs": [
+        {
+          "field": "intended_order_notional",
+          "unit": "currency",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "prior_liquidity_estimate",
+          "unit": "currency_per_bar",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "participation_cap",
+          "unit": "fraction",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "permitted_order_notional",
+          "unit": "currency",
+          "numeric_scale": "raw"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Liquidity forecast is known before submission; currency, session and instrument units match."
+      ],
+      "failure_modes": [
+        "Using eventual full-day volume at the open, equating reported volume with depth and filling all orders at unchanged midpoint."
+      ],
+      "formula": "planned_notional <= participation_cap * prior_same_interval_liquidity_estimate; model actual partial fills, spread and impact separately.",
+      "minimum_history": "A declared history of comparable sessions/intervals and current spread/liquidity observations when available.",
+      "missing_data_policy": "Reduce/skip unsupported new orders under a declared rule when liquidity data are stale or absent; do not infer infinite capacity.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [],
+        "limits": "An explicit design/control convention, not a demonstrated source of profit or a bound on future losses."
+      }
+    },
+    {
+      "id": "X-REBALANCE-BANDS",
+      "version": "1.0.0",
+      "kind": "execution",
+      "name": "Scheduled rebalancing with a no-trade band",
+      "tags": [
+        "rebalance",
+        "hysteresis",
+        "no trade band",
+        "リバランス",
+        "売買抑制"
+      ],
+      "definition": "Trade only on a declared schedule and when current drift exceeds a predeclared threshold.",
+      "allowed_roles": [
+        "execution"
+      ],
+      "inputs": [
+        {
+          "field": "target_weights",
+          "unit": "fraction",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "current_marked_weights",
+          "unit": "fraction",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "absolute_weight_band",
+          "unit": "fraction",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "desired_weight_changes",
+          "unit": "fraction",
+          "numeric_scale": "fraction"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Band units are absolute weight fractions unless explicitly declared otherwise; handle contributions before discretionary turnover."
+      ],
+      "failure_modes": [
+        "Future marks, one-sided threshold chatter and applying order rounding that breaches cash or exposure caps."
+      ],
+      "formula": "At an eligible review time, compare abs(target_i-current_i) with the band; declare whether trades go to target or band edge, then apply costs and constraints.",
+      "minimum_history": "Current positions and marks plus the target signal warm-up and prior rebalance state.",
+      "missing_data_policy": "Block unsupported new risk; use a predeclared operational fallback and log unresolved inputs rather than inventing values.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [],
+        "limits": "A turnover-control hypothesis; its tracking and risk effects require comparison with a scheduled baseline."
+      }
+    },
+    {
+      "id": "X-EVENT-RELEASE",
+      "version": "1.0.0",
+      "kind": "execution",
+      "name": "Execution after public event availability",
+      "tags": [
+        "earnings release",
+        "announcement",
+        "event clock",
+        "決算発表時刻",
+        "イベント執行"
+      ],
+      "definition": "Allow event-driven decisions only after the specific information was publicly available and received.",
+      "allowed_roles": [
+        "execution"
+      ],
+      "inputs": [
+        {
+          "field": "event_release_timestamp",
+          "unit": "timestamp",
+          "available_at_rule": "Use the actual first public release, not the fiscal-period end or a revised calendar date."
+        },
+        {
+          "field": "ingestion_processing_latency",
+          "unit": "duration",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        },
+        {
+          "field": "eligible_session_and_order_cutoff",
+          "unit": "calendar",
+          "available_at_rule": "Known and timestamped before the decision; never use an eventual fill or later account valuation."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "earliest_decision_timestamp",
+          "unit": "timestamp",
+          "numeric_scale": "not_applicable"
+        }
+      ],
+      "applicability": "Use only the instruments, exposures, clocks and operations allowed by the strategy constraints.",
+      "assumptions": [
+        "Define after-hours permissions, timezones, halts and whether a calendar time is estimated or confirmed."
+      ],
+      "failure_modes": [
+        "Trading on unreleased actuals, historical consensus overwritten after release and claiming the opening gap before the signal existed."
+      ],
+      "formula": "earliest_decision = release_time + modeled_ingestion_and_processing_latency; earliest_fill follows order submission and the eligible market/session.",
+      "minimum_history": "Authentic event and pre-event expectation timestamps; execution data after the release.",
+      "missing_data_policy": "Block unsupported new risk; use a predeclared operational fallback and log unresolved inputs rather than inventing values.",
+      "evidence": {
+        "level": "design_principle",
+        "source_ids": [
+          "S-CHAN"
+        ],
+        "limits": "Timing discipline; the source supports an information-research family, not a zero-latency event execution assumption."
+      }
+    }
+  ]
+}
