@@ -19,7 +19,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 76 | 63 | 13 | 3 | 73 | 73 | 0 |
+| 77 | 63 | 13 | 3 | 74 | 74 | 0 |
 
 ## Test coverage
 
@@ -39,7 +39,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 34 |
+| offline (no external data source) | 35 |
 
 ## Beta pipeline
 
@@ -138,6 +138,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Value Dividend Screener** (`value-dividend-screener`) | production | yes | yes | 88.1% |
 | **VCP Intraday Entry** (`vcp-intraday-entry`) | beta | yes | yes | not yet measured |
 | **VCP Screener** (`vcp-screener`) | production | yes | yes | 84.0% |
+| **Volatility Target Sizer** (`volatility-target-sizer`) | other (experimental) | yes | yes | not yet measured |
 | **Weekly Performance Digest** (`weekly-performance-digest`) | production | yes | yes | 94.6% |
 
 ## Input evidence

@@ -1379,7 +1379,7 @@
         "type": "workflow_step"
       },
       "status": "production",
-      "summary": "Generate falsifiable trade strategy hypotheses from market data, trade logs, and journal snippets with ranked hypothesis cards and optional strategy.yaml export.",
+      "summary": "Rank hypotheses from market data or trade logs, design a strategy from a goal, or validate a research blueprint offline. Only unlinked cards qualify for YAML export.",
       "timeframe": "research"
     },
     {
@@ -1615,6 +1615,26 @@
       },
       "status": "production",
       "summary": "Screen S&P 500 or all US-listed stocks for Mark Minervini's VCP and related bases, with a Focus List and breakouts-today flags.",
+      "timeframe": "daily"
+    },
+    {
+      "category": "trade-planning",
+      "difficulty": "intermediate",
+      "display_name": "Volatility Target Sizer",
+      "id": "volatility-target-sizer",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Sizing calculator on a user-supplied price CSV with no upstream or downstream workflow handoffs; it does not consume or produce other skills' reports.",
+        "type": "standalone"
+      },
+      "status": "experimental",
+      "summary": "Computes a volatility-targeted holding weight and the trade quantity to reach it from a price CSV, with user-chosen target volatility, cap, no-trade band and optional trend multiplier. Sizing arithmetic only; not a trading signal.",
       "timeframe": "daily"
     },
     {

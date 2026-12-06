@@ -1,0 +1,198 @@
+{
+  "schema_version": "strategy-blueprint/v1",
+  "strategy_id": "TBD",
+  "title": "TBD",
+  "research_status": "hypothesis",
+  "user_intent": "TBD",
+  "constraints": {
+    "asset_classes": [
+      "equity_etf"
+    ],
+    "direction": "long_only",
+    "borrow_allowed": false,
+    "derivatives_allowed": false,
+    "leveraged_products_allowed": false,
+    "max_gross_security_weight": 1,
+    "max_lookthrough_exposure": 1,
+    "account_currency": "USD",
+    "decision_frequency": "1d",
+    "holding_horizon": "TBD",
+    "objective": "TBD",
+    "risk_limits": [
+      "TBD"
+    ],
+    "cashflow_policy": "TBD"
+  },
+  "assumptions": [],
+  "hypothesis": {
+    "mechanism": "TBD",
+    "economic_source": "TBD",
+    "counterparty_or_benefit": "TBD",
+    "why_persist": "TBD",
+    "accepted_risks": [
+      "TBD"
+    ],
+    "expected_effect": "TBD",
+    "alternative_explanations": [
+      "TBD"
+    ],
+    "falsifiers": [
+      "TBD"
+    ],
+    "evidence_status": "hypothesis",
+    "evidence": []
+  },
+  "selected_cards": [],
+  "rejected_cards": [],
+  "custom_cards": [],
+  "data_contracts": [
+    {
+      "id": "prices",
+      "source": "TBD",
+      "status": "requires_acquisition",
+      "fields": [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "start": "TBD",
+      "end": "TBD",
+      "price_basis": "TBD",
+      "available_at_rule": "TBD",
+      "event_time_rule": "TBD",
+      "timezone": "America/New_York",
+      "calendar": "XNYS",
+      "revision_policy": "TBD",
+      "missing_policy": "TBD",
+      "proxy_for": null,
+      "proxy_validation": null,
+      "separate_proxy_reporting": false
+    }
+  ],
+  "universe": {
+    "definition": "TBD",
+    "membership_rule": "TBD",
+    "eligibility": "TBD",
+    "ranking_and_ties": "TBD",
+    "delisting_policy": "TBD",
+    "data_ids": [
+      "prices"
+    ],
+    "instruments": []
+  },
+  "features": [],
+  "decision_clock": {
+    "timezone": "America/New_York",
+    "calendar": "XNYS",
+    "signal_available_at": "TBD",
+    "decision_at": "TBD",
+    "order_submission_at": "TBD",
+    "earliest_fill": "TBD",
+    "signal_uses_completed_bar": true,
+    "fill_delay_bars": 1,
+    "same_bar_fill": false,
+    "same_bar_justification": null
+  },
+  "rules": {
+    "context": "TBD",
+    "selection": "TBD",
+    "entry": "TBD",
+    "exit": "TBD",
+    "rebalance": "TBD",
+    "conflict_priority": "TBD",
+    "pseudocode": []
+  },
+  "position_sizing": {
+    "method": "TBD",
+    "formula": "TBD",
+    "risk_measure_feature": null,
+    "target_volatility": null,
+    "target_volatility_unit": null,
+    "volatility_floor": null,
+    "allowed_weight_range": [
+      0,
+      1
+    ],
+    "max_security_weight": 1,
+    "max_gross_security_weight": 1,
+    "max_lookthrough_exposure": 1,
+    "weight_sum_policy": "TBD",
+    "invalid_estimate_policy": "TBD",
+    "embedded_leverage_model": "none"
+  },
+  "cash_policy": {
+    "instrument": "TBD",
+    "yield_model": "TBD",
+    "funding_model": "TBD",
+    "distribution_accounting": "TBD"
+  },
+  "execution": {
+    "order_type": "TBD",
+    "fill_model": "TBD",
+    "commission_bps_per_side": 0,
+    "slippage_bps_per_side": 0,
+    "cost_assumptions": "TBD",
+    "gap_policy": "TBD",
+    "partial_fill_policy": "TBD",
+    "capacity_rule": "TBD",
+    "market_halt_policy": "TBD"
+  },
+  "validation": {
+    "benchmarks": [
+      "TBD"
+    ],
+    "ablations": [
+      "TBD"
+    ],
+    "exposure_risk_controls": "TBD",
+    "split_method": "chronological",
+    "development_period": "TBD",
+    "validation_period": "TBD",
+    "untouched_period": "TBD",
+    "previously_seen_periods": [],
+    "overlap_leakage_policy": "TBD",
+    "stress_tests": [
+      "TBD"
+    ],
+    "parameter_neighborhoods": "TBD",
+    "primary_metric": "TBD",
+    "secondary_metrics": [],
+    "acceptance_criteria": [
+      "TBD"
+    ],
+    "rejection_criteria": [
+      "TBD"
+    ],
+    "preregistered_at": null
+  },
+  "trial_control": {
+    "max_candidates": 3,
+    "candidate_count": 1,
+    "max_tunable_parameters": 3,
+    "tunable_parameters": [],
+    "total_trial_budget": 12,
+    "planned_trials": 1,
+    "trials_run": 0,
+    "ledger": []
+  },
+  "integrations": [],
+  "results": null,
+  "composer_provenance": {
+    "schema_version": "trade-idea-composer-provenance/v1",
+    "origin": "recipe_composition",
+    "recipe_catalog": {
+      "namespace": "trade-idea-composer",
+      "snapshot_date": "2026-12-06",
+      "sha256": "adc7bc0c080d8c1bf0cf84873ba73f4bf3c5e74ed257db437e3453da99905b76"
+    },
+    "component_catalog": {
+      "namespace": "strategy-design-toolkit",
+      "version": "1.0.0",
+      "sha256": "14002b19fd68320630b802a47ad780d2b3a88cc1181e872e974df4f57be6a9a1"
+    },
+    "recipe_refs": [],
+    "custom_origin": null
+  }
+}

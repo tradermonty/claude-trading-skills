@@ -6,6 +6,8 @@ import re
 from difflib import SequenceMatcher
 from typing import Any
 
+from pipeline.strategy_exporter import is_blueprint
+
 BANNED_PHRASES = [
     "本番投入可能",
     "確実に勝てる",
@@ -46,6 +48,14 @@ def validate_hypothesis_card(card: dict) -> list[str]:
 
     if not isinstance(card, dict):
         return ["card must be an object"]
+
+    if is_blueprint(card):
+        return ["Keep the blueprint separate and attach a blueprint_ref"]
+
+    if "blueprint_ref" in card or "blueprint_check" in card:
+        from pipeline.blueprint_link import validate_ref_shape
+
+        errors.extend(validate_ref_shape(card))
 
     for key in _REQUIRED_CARD_FIELDS:
         if key not in card:
@@ -248,7 +258,7 @@ def build_logging_payload(bundle: dict, normalized_input: dict) -> dict:
     }
 
 
-def build_markdown_report(bundle: dict) -> str:
+def build_markdown_report(bundle: dict, *, blueprint_checks: dict | None = None) -> str:
     """Build a readable markdown report for hypothesis outcomes."""
     lines: list[str] = ["# Trade Hypothesis Report", "", "## Summary"]
 
@@ -270,10 +280,21 @@ def build_markdown_report(bundle: dict) -> str:
             lines.append(f"### {hid}: {title}")
             lines.append(f"- Recommendation: {recommendation}")
             lines.append(f"- Priority Score: {priority}")
+            if "blueprint_ref" in card:
+                from pipeline.blueprint_link import blueprint_report_lines
+
+                # Never trust conclusions stored in a serialized bundle.
+                check = (blueprint_checks or {}).get(hid)
+                lines.extend(blueprint_report_lines(card["blueprint_ref"], check))
             lines.append(f"- Thesis: {card.get('thesis', '')}")
             lines.append(f"- Mechanism: {card.get('mechanism', '')}")
             lines.append(f"- Expected Impact: {card.get('expected_impact', '')}")
             lines.append("")
+
+    if blueprint_checks and bundle.get("warnings"):
+        lines.append("## Warnings")
+        lines.extend(f"- {item}" for item in bundle["warnings"])
+        lines.append("")
 
     lines.append("## Risks")
     risks: list[str] = []

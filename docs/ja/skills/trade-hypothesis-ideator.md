@@ -11,7 +11,7 @@ permalink: /ja/skills/trade-hypothesis-ideator/
 # Trade Hypothesis Ideator
 {: .no_toc }
 
-マーケットデータ、トレードログ、ジャーナルスニペットから反証可能なトレード戦略仮説を生成するスキルです。構造化された入力バンドルから、実験デザイン・キル基準付きのランク付き仮説カードを生成し、オプションでedge-finder-candidate/v1互換のstrategy.yamlとしてエクスポートできます。
+取引記録や市場観測をもとに、検証可能な仮説に優先順位を付けます。取引履歴がなくても、目的から戦略を設計し、実装担当に渡す研究仕様を検査できます。
 
 {: .fs-6 .fw-300 }
 
@@ -29,61 +29,39 @@ permalink: /ja/skills/trade-hypothesis-ideator/
 
 ---
 
-## 1. 概要
+## 1. 準備
 
-マーケットデータ、トレードログ、ジャーナルスニペットを入力として、反証可能で検証可能なトレード戦略仮説を自動生成します。2パスのアプローチ（生成 + 批評）で品質を確保し、各仮説には実験デザイン、キル基準、信頼度スコアが付与されます。
+以下のコマンドは リポジトリのルートで実行します。仮説カードの作成・出力にはPython 3.9以降とPyYAMLが必要です（`skills/trade-hypothesis-ideator/requirements.txt` 参照）。レシピ検索と仕様検査は標準ライブラリだけで動作します。APIキーは不要です。
 
----
+## 2. 記録から仮説に優先順位を付ける
 
-## 2. 使用タイミング
+1. `skills/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py` の `--input` に記録をまとめたJSON、`--output-dir` に出力先を指定します。Pass 1では根拠を `evidence_summary.json` にまとめます。
+2. `skills/trade-hypothesis-ideator/prompts/` のプロンプトを使って仮説を1～5件作り、実験方法と棄却基準を検討します。
+3. 同じコマンドに `--hypotheses` を加え、カードの草案を指定します。Pass 2は `output_bundle.json` と `hypothesis_report.md` を出力します。判定（`pursue`・`park`・`reject`）は研究の優先度を表します。
 
-- 構造化された入力バンドル（マーケットデータ・トレードログ・ジャーナル）がある場合
-- ランク付けされた仮説カードが必要な場合
-- 実験デザインとキル基準を含む仮説が必要な場合
-- edge-finder-candidate/v1互換のstrategy.yamlエクスポートが必要な場合
+## 3. 目的から戦略を設計する
 
----
+たとえば「ETFの日足だけを使い、月次のトレンド判定に週次の保有数量調整を加えると損失が減るか調べたい」と依頼します。元の目的と制約を保ち、本命1案と最大2つの代案について、売買ルールと比較実験を具体化します。適したレシピがなければ独自に設計します。
 
-## 3. 前提条件
+ETFの日足を使うレシピと、数量調整に使える部品を調べる例です。
 
-- **APIキー：** 不要
-- **Python 3.9+** 推奨
+```bash
+python3 skills/trade-hypothesis-ideator/scripts/ideas.py list --lang en --etf-daily
+python3 skills/trade-hypothesis-ideator/scripts/toolkit.py search volatility
+```
 
----
+必要なデータ項目、取引できる商品、レバレッジの条件は別途確認してください。英語の索引はIDで日本語の原本116案に対応します。部品66件の役割や単位は別の英語カタログで確認できます。
 
-## 4. クイックスタート
+## 4. 実装前に仕様を検査する
 
-1. 入力JSONバンドルを受信
-2. パス1: 正規化 + エビデンス抽出を実行
-3. プロンプトを使用して仮説を生成：
-   - `prompts/system_prompt.md`
-   - `prompts/developer_prompt_template.md`（`{{evidence_summary}}` を注入）
-4. `prompts/critique_prompt_template.md` で仮説を批評
-5. パス2: ランキング + 出力フォーマッティング + ガードレールを実行
-6. オプションで `pursue` 仮説をステップHのストラテジーエクスポーターでエクスポート
+採用したルール・出典・変更点を独立した `strategy-blueprint/v1` のJSONファイルに保存します。未実測の `results` は `null` のままにします。架空のデータを使う同梱例を試してから、自分のファイルに置き換えてください。
 
----
+```bash
+python3 skills/trade-hypothesis-ideator/scripts/toolkit.py validate skills/trade-hypothesis-ideator/examples/blueprint.json --profile composer --require-ready
+```
 
-## 5. ワークフロー
+この指定では `ready_for_research` の場合だけ正常終了します。`requires_resolution` なら不足情報を確認し、`invalid` なら誤りを修正してください。検査に通っても、市場データの正確さ、実行エンジンの対応や収益性は未検証です。
 
-1. 入力JSONバンドルを受信
-2. パス1: 正規化 + エビデンス抽出を実行
-3. プロンプトを使用して仮説を生成：
-   - `prompts/system_prompt.md`
-   - `prompts/developer_prompt_template.md`（`{{evidence_summary}}` を注入）
-4. `prompts/critique_prompt_template.md` で仮説を批評
-5. パス2: ランキング + 出力フォーマッティング + ガードレールを実行
-6. オプションで `pursue` 仮説をステップHのストラテジーエクスポーターでエクスポート
+仮説カードも必要なら `blueprint_ref` で仕様を参照します。Pass 2では `--blueprint-dir`（既定はカードの草案を置いたフォルダ）を基準に相対パスとSHA-256を再検査し、結果を研究の順位と分けて表示します。
 
----
-
-## 6. リソース
-
-**リファレンス：**
-
-- `skills/trade-hypothesis-ideator/references/evidence_quality_guide.md`
-- `skills/trade-hypothesis-ideator/references/hypothesis_types.md`
-
-**スクリプト：**
-
-- `skills/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py`
+**YAMLに変換できるのは条件を満たす `pursue` のカードだけです。** 仕様を参照するカードが1件でもあれば、検査結果にかかわらず `--export-strategies` はその回のYAML出力をすべて止めます。実装担当にはJSON仕様と検査結果を渡してください。
