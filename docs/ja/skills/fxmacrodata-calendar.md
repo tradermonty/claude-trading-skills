@@ -35,13 +35,15 @@ FXMacroDataのリリースカレンダーから、指定通貨に関連する経
 
 スクリプトはレスポンスを厳格に検証します。要求通貨との一致に加え、`data_quality` が公式・非プロキシ・非フォールバック・非stale・発表日時完備・point-in-time safeであることを要求します。各イベントには整数の `announcement_datetime` と空でない `release` が必要です。正当な `data: []` は「該当イベントなし」として扱いますが、空配列でも品質情報が欠落または不安全ならエラーとして非zero終了します。レスポンス構造の破損、深すぎるJSON、非有限数、契約外の `market_tier` も拒否し、取得失敗や不正データを「イベントなし」と誤認しないフェイルクローズド設計です。
 
+例外は1つだけです。APIキーなしで実行した場合に限り、`data_quality.point_in_time_safe: false` のレスポンスを警告付きで受け入れます。スクリプトは終了コード0でイベントを返し、標準エラー出力に `Warning:` 行を出力し、同じ文言をJSON出力の `warnings[]` に含めます。警告には対象フィールド名と、レスポンスに含まれる場合はプロバイダーの件数（`unknown_publication_time_count`、`unverified_vintage_count`）を記載します。この出力はイベント時刻の確認専用です。`FXMACRODATA_API_KEY` を設定した実行では `point_in_time_safe: false` を従来どおりエラーとし、その他の `data_quality` 項目はキーの有無にかかわらずエラーとします。
+
 ---
 
 ## 2. 前提条件
 
 - Python 3.9以上
 - FXMacroData REST API（正規URL: `https://api.fxmacrodata.com/v1`）
-- 公開されているUSDカレンダーはAPIキーなしで取得可能
+- 公開されているUSDカレンダーはAPIキーなしで取得可能（point-in-time safeでないレスポンスは警告付きで返ります）
 - 認証が必要なエンドポイントを使う場合は、環境変数 `FXMACRODATA_API_KEY` を設定
 
 APIキーはクエリパラメータとして送信されますが、エラー出力には表示されません。
@@ -74,7 +76,7 @@ python3 skills/fxmacrodata-calendar/scripts/fetch_calendar.py \
      --min-tier 1
    ```
 
-2. 出力された `events[]` を確認し、発表日時、指標名、`market_tier`、予想値・前回値を取引計画へ反映します。
+2. 出力された `events[]` を確認し、発表日時、指標名、`market_tier`、予想値・前回値を取引計画へ反映します。あわせて `warnings[]` を確認します。空であれば分析可能なレスポンスです。空でない場合、イベントは時刻確認専用として扱い、point-in-time safeなデータが必要な場合はAPIキーを設定して再実行するか、失敗として扱います。
 3. 重要イベントの前後では、必要に応じて次を実施します。
    - 新規エントリーを見送る
    - レバレッジまたはポジションサイズを下げる

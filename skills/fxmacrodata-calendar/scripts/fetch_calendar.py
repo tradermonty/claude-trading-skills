@@ -32,6 +32,11 @@ SAFE_QUALITY_VALUES = {
     "has_announcement_datetime": True,
     "point_in_time_safe": True,
 }
+# Provider counts that explain a point_in_time_safe=false response.
+POINT_IN_TIME_COUNT_FIELDS = (
+    "unknown_publication_time_count",
+    "unverified_vintage_count",
+)
 
 
 class _NonFiniteJSONValue(ValueError):
@@ -91,8 +96,30 @@ def _validate_finite_json(value: Any) -> None:
             pending.extend(current)
 
 
-def _validate_data_quality(data_quality: Any) -> dict[str, Any]:
-    """Require analysis-ready official, fresh, point-in-time-safe metadata."""
+def _point_in_time_warning(data_quality: dict[str, Any]) -> str:
+    """Describe a keyless response that is not point-in-time safe."""
+    counts = [
+        f"{field}={data_quality[field]}"
+        for field in POINT_IN_TIME_COUNT_FIELDS
+        if isinstance(data_quality.get(field), int)
+        and not isinstance(data_quality.get(field), bool)
+    ]
+    detail = f" ({', '.join(counts)})" if counts else ""
+    return (
+        f"data_quality.point_in_time_safe is false{detail}; accepted without "
+        "FXMACRODATA_API_KEY for event-timing review only, not for "
+        "point-in-time-safe analysis"
+    )
+
+
+def _validate_data_quality(
+    data_quality: Any, *, allow_point_in_time_unsafe: bool = False
+) -> dict[str, Any]:
+    """Require analysis-ready official, fresh, point-in-time-safe metadata.
+
+    A keyless caller sets allow_point_in_time_unsafe, which accepts
+    point_in_time_safe=false and nothing else; the caller must then warn.
+    """
     if not isinstance(data_quality, dict):
         raise RuntimeError(
             "FXMacroData API returned invalid response: data_quality must be an object"
@@ -108,6 +135,8 @@ def _validate_data_quality(data_quality: Any) -> dict[str, Any]:
                 f"FXMacroData API returned invalid response: data_quality.{field} must be a boolean"
             )
         if data_quality[field] is not SAFE_QUALITY_VALUES[field]:
+            if field == "point_in_time_safe" and allow_point_in_time_unsafe:
+                continue
             raise RuntimeError(
                 "FXMacroData API returned unsafe response: "
                 f"data_quality.{field} is not analysis-ready"
@@ -125,7 +154,9 @@ def _validate_data_quality(data_quality: Any) -> dict[str, Any]:
     return data_quality
 
 
-def _validate_calendar_payload(payload: Any, expected_currency: str) -> dict[str, Any]:
+def _validate_calendar_payload(
+    payload: Any, expected_currency: str, *, allow_point_in_time_unsafe: bool = False
+) -> dict[str, Any]:
     """Validate the OpenAPI calendar contract and analysis-readiness policy."""
     _validate_finite_json(payload)
     if not isinstance(payload, dict):
@@ -140,7 +171,9 @@ def _validate_calendar_payload(payload: Any, expected_currency: str) -> dict[str
             "currency must exactly match the requested currency"
         )
 
-    _validate_data_quality(payload.get("data_quality"))
+    _validate_data_quality(
+        payload.get("data_quality"), allow_point_in_time_unsafe=allow_point_in_time_unsafe
+    )
 
     if "data" not in payload:
         raise RuntimeError("FXMacroData API returned invalid response: missing required data field")
@@ -236,8 +269,13 @@ def fetch_calendar(currency: str, limit: int, min_tier: int | None) -> dict[str,
             f"FXMacroData API response body could not be read for currency={normalized_currency}"
         ) from exc
 
-    payload = _validate_calendar_payload(payload, normalized_currency.upper())
+    payload = _validate_calendar_payload(
+        payload, normalized_currency.upper(), allow_point_in_time_unsafe=not api_key
+    )
     data = payload["data"]
+    warnings: list[str] = []
+    if payload["data_quality"]["point_in_time_safe"] is False:
+        warnings.append(_point_in_time_warning(payload["data_quality"]))
 
     events: list[dict[str, Any]] = []
     for event in data:
@@ -251,6 +289,7 @@ def fetch_calendar(currency: str, limit: int, min_tier: int | None) -> dict[str,
         "timezone": payload.get("timezone"),
         "data_quality": payload["data_quality"],
         "events": events,
+        "warnings": warnings,
     }
 
 
@@ -273,6 +312,8 @@ def main() -> None:
         print("Error: result could not be serialized as strict JSON", file=sys.stderr)
         sys.exit(1)
 
+    for warning in result["warnings"]:
+        print(_redact(f"Warning: {warning}"), file=sys.stderr)
     print(serialized)
     sys.exit(0)
 
