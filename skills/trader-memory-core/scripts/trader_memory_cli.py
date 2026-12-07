@@ -11,15 +11,17 @@ Resolution order:
 1. Repo root = ``$CLAUDE_TRADING_SKILLS_REPO`` if set, else derived from
    ``__file__`` (this script lives at
    ``<repo>/skills/trader-memory-core/scripts/trader_memory_cli.py``).
-2. If ``uv`` is on ``PATH`` and the recursion-guard env var
+2. If the target belongs to a repository with ``pyproject.toml`` (and the
+   ``skills-index.yaml`` marker for automatic detection), ``uv`` is on
+   ``PATH`` and the recursion-guard env var
    ``TRADER_MEMORY_CLI_INNER`` is not ``"1"``, re-exec via
    ``uv run --project <repo-root> python <target> [args...]`` with the
    guard set, so dependencies declared in ``pyproject.toml`` (including
    ``jsonschema``) are available.
-3. Otherwise (no uv, or inside the guarded inner run): use the current
-   interpreter. If ``jsonschema`` cannot be imported, emit an actionable
-   error pointing at uv / ``CLAUDE_TRADING_SKILLS_REPO`` / pip — not
-   just "install jsonschema".
+3. Otherwise (installed skill, no uv, or inside the guarded inner run): use
+   the current interpreter and adjacent scripts. If ``jsonschema`` or
+   ``yaml`` cannot be imported, emit actionable dependency guidance.
+   An explicit repo override still selects that repository's target scripts.
 
 The launcher is stdlib-only on purpose: it must run before the project's
 dependencies are reachable.
@@ -61,18 +63,16 @@ def _usage() -> str:
     )
 
 
-def _missing_deps_error(repo_root: Path) -> str:
+def _missing_deps_error(missing: list[str]) -> str:
     return (
-        "trader-memory-core: 'jsonschema' is not importable in this Python "
-        f"interpreter ({sys.executable}), and 'uv' was not found on PATH.\n"
+        f"trader-memory-core: required dependencies not importable: {', '.join(missing)}\n"
+        f"Current Python interpreter: {sys.executable}\n"
         f"Resolution options:\n"
-        f"  1. (recommended) Install uv (https://docs.astral.sh/uv/) and re-run "
-        f"this launcher; it will use the repo at\n"
-        f"        {repo_root}\n"
-        f"     via `uv run --project <repo> python <target>`. Set "
-        f"{REPO_ENV}=<repo> if the launcher cannot derive the repo path.\n"
-        f"  2. Install the project's dependencies into the current interpreter, "
-        f"e.g. `uv pip install -e {repo_root}` or `python3 -m pip install jsonschema`.\n"
+        f"  1. Install dependencies into this interpreter, e.g. "
+        f"`python3 -m pip install jsonschema PyYAML`, or use this skill's requirements.txt.\n"
+        f"  2. To use a repository environment, install uv "
+        f"(https://docs.astral.sh/uv/) and set {REPO_ENV}=<repo> to a checkout "
+        f"containing pyproject.toml, then re-run the launcher.\n"
         f"Do NOT skip schema validation — thesis state integrity depends on it."
     )
 
@@ -93,7 +93,12 @@ def main(argv: list[str]) -> int:
         return 2
 
     repo_root = find_repo_root()
-    target = repo_root / "skills" / "trader-memory-core" / "scripts" / target_script_name
+    repo_target = repo_root / "skills" / "trader-memory-core" / "scripts" / target_script_name
+    target = (
+        repo_target
+        if os.environ.get(REPO_ENV)
+        else Path(__file__).resolve().with_name(target_script_name)
+    )
     if not target.is_file():
         print(
             f"trader_memory_cli.py: target script not found at {target}\n"
@@ -106,7 +111,15 @@ def main(argv: list[str]) -> int:
     inner = os.environ.get(RECURSION_GUARD_ENV) == "1"
     uv = shutil.which("uv") if not inner else None
 
-    if uv is not None:
+    # A different project can also install this skill under its own skills/.
+    # Only the explicit override may select a project without our catalog marker.
+    repository = bool(os.environ.get(REPO_ENV)) or (repo_root / "skills-index.yaml").is_file()
+    if (
+        uv is not None
+        and repository
+        and target == repo_target
+        and (repo_root / "pyproject.toml").is_file()
+    ):
         env = os.environ.copy()
         env[RECURSION_GUARD_ENV] = "1"
         # Keep the child CLI's Unicode status/report output usable on
@@ -116,11 +129,15 @@ def main(argv: list[str]) -> int:
         cmd = [uv, "run", "--project", str(repo_root), "python", str(target), *rest]
         return subprocess.call(cmd, env=env)
 
-    # No uv (or inside guarded inner run): need jsonschema in this interpreter.
-    try:
-        import jsonschema  # noqa: F401
-    except ImportError:
-        print(_missing_deps_error(repo_root), file=sys.stderr)
+    # Installed skill, no uv or guarded inner run: keep this interpreter.
+    missing = []
+    for name, label in (("jsonschema", "jsonschema"), ("yaml", "PyYAML (yaml)")):
+        try:
+            __import__(name)
+        except ImportError:
+            missing.append(label)
+    if missing:
+        print(_missing_deps_error(missing), file=sys.stderr)
         return 3
 
     env = os.environ.copy()

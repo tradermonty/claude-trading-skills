@@ -82,7 +82,9 @@ IDEA / ENTRY_READY / ACTIVE / PARTIALLY_CLOSED → INVALIDATED
 
 ## 4. Quick Start
 
-Run from the repository root after installing the skill dependencies. Python examples use an existing thesis: replace `REPLACE_WITH_EXISTING_THESIS_ID` with its ID and adjust report paths/dates before lifecycle updates. For the historical sequence below, the initial thesis history must start on or before March 15, 2026; history timestamps must remain chronological. The launcher forwards store/ingest/review arguments and uses `uv run --project` when uv is available.
+Run from the repository root after installing the skill dependencies. Python examples use an existing thesis: replace `REPLACE_WITH_EXISTING_THESIS_ID` with its ID and adjust report paths/dates before lifecycle updates. For the historical sequence below, the initial thesis history must start on or before March 15, 2026; history timestamps must remain chronological. The launcher forwards store/ingest/review arguments and uses `uv run --project` when uv is available and the target belongs to a repository containing `pyproject.toml`.
+
+Plugin and extracted `.skill` installations use their adjacent scripts with the current Python interpreter, even when uv is on PATH. Install the skill's `requirements.txt` into that interpreter first; missing `jsonschema` or `PyYAML` returns exit 3 with installation guidance. Set `CLAUDE_TRADING_SKILLS_REPO` only when intentionally selecting another checkout's scripts and environment; an unrelated ancestor project is not used automatically.
 
 ```bash
 # Step 1: Register screener output as thesis
