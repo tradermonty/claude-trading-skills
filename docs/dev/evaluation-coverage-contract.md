@@ -129,19 +129,30 @@ missing member may change the conclusion. Consumers that read the block treat
 ## Seventh producer: CANSLIM screening
 
 The universe is the unique requested symbols: the `--universe` list or the
-default S&P 500 list, cut to `--max-candidates`. A symbol is evaluated when it
-reaches the ranking. A component with no data still scores 0 with its own
-error, as before, so a ranked stock counts as evaluated. A missing profile or
-quote takes the client's reason for the failed fetch: `rate_limited` (HTTP 429
-after the retry, or every symbol after the client's daily-limit stop),
-`plan_gated` (HTTP 402), `provider_error` (other HTTP statuses and transport
-errors), `missing_data` (the provider answered without rows) or `invalid_data`
-(rows the client could not use). A stock left out for RS price gaps, and one
-whose analysis raised, is `invalid_data`. Two runs still exit 1 without a
-report, as before: a failed ^GSPC quote (the M component has no market data),
-and a run that ranked no stock while some stock had RS price gaps (#796).
-Markdown prints evaluated / total beside **Stocks Analyzed** and says the
-ranking is undetermined when the verdict is not `complete`.
+default S&P 500 list, cut to `--max-candidates`, before `--top`. A symbol is
+evaluated when its configured required components have usable evidence. Merely
+reaching the ranking is insufficient: historical scoring and ranking behavior
+is preserved, so displayed rows can retain fallback scores. Each row's
+`evaluation_unavailable` maps unavailable C/A/N/S/L/I/M components to reasons.
+
+A failed fetch immediately records `rate_limited` (HTTP 429 or daily-limit
+stop), `plan_gated` (HTTP 402), `provider_error` (other HTTP/transport failures),
+`missing_data` (no rows) or `invalid_data` (unusable payload). Calculator errors
+for missing/insufficient evidence use `missing_data`, without reusing a stale
+client error. Measured annual nonpositive EPS remains an evaluated rejection.
+Missing market history affects M for every symbol; L requires a usable relative
+benchmark path. Explicit `--disable-rs` excludes L from the required set.
+Successful supported Finviz ownership recovery counts as available I evidence;
+unavailable ownership does not. A symbol with several unavailable components
+contributes one reason, the first in C/A/N/S/L/I/M order. A missing profile or
+quote uses that failed fetch's reason instead. RS price-gap exclusions and
+analysis exceptions remain `invalid_data`.
+
+Two runs still exit 1 without a report: a failed ^GSPC quote (or unusable market
+price), and no ranked stock while some stock had RS price gaps (#796).
+Otherwise both reports are written. Markdown prints evaluated / total beside
+**Stocks Analyzed** and says incomplete results are undetermined, explicitly
+warning that ranked rows may retain fallback scores.
 
 ## Consumers and replay
 

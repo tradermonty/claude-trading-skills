@@ -9,8 +9,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 INTERFACE_VERSION = "edge-finder-candidate/v1"
 
 EXPORTABLE_ENTRY_TYPES = {"pivot_breakout", "gap_up_continuation"}
@@ -98,9 +96,30 @@ DEFAULT_GAP_DETECTION = {
 }
 
 
+BLUEPRINT_EXPORT_ERROR = (
+    "Blueprint-linked cards cannot be converted to edge-finder-candidate/v1 YAML. "
+    "No strategies exported. Existing exports, if any, are from an earlier run."
+)
+
+
+def is_blueprint(card: dict) -> bool:
+    """Keep standalone specifications out of the ordinary card pipeline."""
+    version = card.get("schema_version")
+    return "composer_provenance" in card or (
+        isinstance(version, str) and version.startswith("strategy-blueprint/")
+    )
+
+
+def has_blueprint(hypothesis: dict) -> bool:
+    """Block conversion even for an empty reference or an orphaned saved check."""
+    return (
+        "blueprint_ref" in hypothesis or "blueprint_check" in hypothesis or is_blueprint(hypothesis)
+    )
+
+
 def infer_entry_family(hypothesis: dict) -> str | None:
     """Infer exportable entry family from title/thesis/proposed_rule_changes keywords."""
-    if not isinstance(hypothesis, dict):
+    if not isinstance(hypothesis, dict) or has_blueprint(hypothesis):
         return None
 
     text_segments = [
@@ -164,6 +183,8 @@ def can_export(hypothesis: dict) -> bool:
 
 def build_strategy_yaml(hypothesis: dict, candidate_id: str) -> dict:
     """Build strategy.yaml payload for edge-finder-candidate/v1."""
+    if isinstance(hypothesis, dict) and has_blueprint(hypothesis):
+        raise ValueError(BLUEPRINT_EXPORT_ERROR)
     entry_family = infer_entry_family(hypothesis)
     if entry_family not in EXPORTABLE_ENTRY_TYPES:
         raise ValueError("hypothesis is not exportable under edge-finder-candidate/v1")
@@ -212,6 +233,8 @@ def validate_strategy_yaml(spec: dict, candidate_id: str) -> list[str]:
 
 def build_metadata_json(hypothesis: dict, candidate_id: str) -> dict:
     """Build metadata.json payload with provenance context."""
+    if isinstance(hypothesis, dict) and has_blueprint(hypothesis):
+        raise ValueError(BLUEPRINT_EXPORT_ERROR)
     entry_family = infer_entry_family(hypothesis)
     thesis = str(hypothesis.get("thesis", "")).strip()
     thesis_summary = thesis if len(thesis) <= 180 else thesis[:177] + "..."
@@ -250,6 +273,8 @@ def export_candidate(hypothesis: dict, output_dir: Path, dry_run: bool = False) 
 
     if dry_run:
         return None
+
+    import yaml
 
     candidate_dir = output_dir / candidate_id
     candidate_dir.mkdir(parents=True, exist_ok=True)

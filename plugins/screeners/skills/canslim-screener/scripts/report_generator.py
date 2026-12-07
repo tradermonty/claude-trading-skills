@@ -24,10 +24,10 @@ def coverage_lines(coverage: Optional[dict]) -> list[str]:
     ]
     if coverage["not_evaluated_reasons"]:
         reasons = ", ".join(f"{k}: {v}" for k, v in coverage["not_evaluated_reasons"].items())
-        lines.append(f"**Not evaluated:** {reasons}. Missing stocks may change the ranking.")
+        lines.append(f"**Not evaluated:** {reasons}. Missing evidence may change the ranking.")
     if coverage["verdict"] != "complete":
         lines.append(
-            "**Result undetermined** for the full universe; the ranking covers only evaluated stocks."
+            "**Result undetermined** for the full universe; ranked rows may retain fallback scores for unavailable components (see evaluation_unavailable in JSON)."
         )
     return lines
 

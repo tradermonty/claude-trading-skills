@@ -89,8 +89,16 @@ class _Session:
         pass
 
 
-def _run(monkeypatch, tmp_path, stock_answer):
+def _run(monkeypatch, tmp_path, stock_answer, extra_args=(), market_answer=None):
     session = _Session(stock_answer)
+    if market_answer is not None:
+        original_get = session.get
+
+        def get(url, params=None, timeout=None):
+            response = market_answer(url, params or {})
+            return response if response is not None else original_get(url, params, timeout)
+
+        session.get = get
     monkeypatch.setattr(fmp_client.requests, "Session", lambda: session)
     monkeypatch.setattr(fmp_client.time, "sleep", lambda _s: None)
     monkeypatch.setattr(
@@ -105,6 +113,7 @@ def _run(monkeypatch, tmp_path, stock_answer):
             str(len(SYMBOLS)),
             "--universe",
             *SYMBOLS,
+            *extra_args,
         ],
     )
     try:
@@ -193,3 +202,211 @@ def test_a_reason_is_never_carried_over_from_the_previous_symbol(monkeypatch, tm
         "missing_data": 1,
         "plan_gated": 19,
     }
+
+
+@pytest.fixture(autouse=True)
+def no_live_finviz(monkeypatch):
+    from calculators import institutional_calculator
+
+    monkeypatch.setattr(institutional_calculator, "FINVIZ_AVAILABLE", False)
+
+
+def _valid_answer(url, blob):
+    """Real client payloads; calculators and scoring stay unpatched."""
+    import re
+
+    match = re.search(r"S[0-9]{3}", blob)
+    symbol = match.group() if match else "SPY"
+    if "profile" in url:
+        return _Resp([{"symbol": symbol, "companyName": symbol, "mktCap": 1e9, "price": 100}])
+    if "quote" in url:
+        return _Resp(
+            [
+                {
+                    "symbol": symbol,
+                    "price": 100,
+                    "yearHigh": 110,
+                    "yearLow": 50,
+                    "volume": 1_000_000,
+                    "avgVolume": 900_000,
+                }
+            ]
+        )
+    if "income-statement" in url:
+        return _Resp(
+            [
+                {"date": f"{2026 - i}-01-01", "eps": 8 - i * 0.5, "revenue": 1e9 - i * 1e7}
+                for i in range(8)
+            ]
+        )
+    if "historical" in url:
+        bars = [
+            dict(row, symbol=symbol, open=100, close=98 if i % 2 else 102)
+            for i, row in enumerate(_bars())
+        ]
+        return _Resp(bars if "/stable/" in url else {"symbol": symbol, "historical": bars})
+    if "symbol-positions-summary" in url:
+        return _Resp([{"investorsHolding": 200, "ownershipPercent": 65}])
+    if "extract-analytics" in url:
+        return _Resp([{"investorName": "FUND", "sharesNumber": 1000}])
+    return _Resp([])
+
+
+def _assert_coverage(payload, md, evaluated, reasons):
+    coverage = payload["evaluation_coverage"]
+    assert _contract().validate_evaluation_coverage(coverage) == []
+    assert coverage["evaluated"] == evaluated
+    assert coverage["not_evaluated_reasons"] == reasons
+    assert ("**Result undetermined**" in md) == (evaluated < len(SYMBOLS))
+
+
+@pytest.mark.parametrize("extra_args", [(), ("--disable-rs",)])
+def test_real_inputs_complete_in_configured_screen(monkeypatch, tmp_path, extra_args):
+    payload, md, _ = _run(monkeypatch, tmp_path, _valid_answer, extra_args)
+    _assert_coverage(payload, md, 20, {})
+    assert all(row["evaluation_unavailable"] == {} for row in payload["results"])
+
+
+@pytest.mark.parametrize(
+    "status,reason", [(402, "plan_gated"), (500, "provider_error"), (200, "missing_data")]
+)
+def test_all_post_profile_inputs_unavailable_are_not_complete(
+    monkeypatch, tmp_path, status, reason
+):
+    def answer(url, blob):
+        if "profile" in url or "quote" in url:
+            return _valid_answer(url, blob)
+        return _Resp([], status=status)
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer)
+    _assert_coverage(payload, md, 0, {reason: 20})
+    assert payload["results"]  # historical score compatibility is preserved
+    assert all(
+        set(row["evaluation_unavailable"]) == {"C", "A", "S", "L", "I"}
+        for row in payload["results"]
+    )
+    assert "ranked rows may retain fallback scores" in md
+
+
+@pytest.mark.parametrize("component", ["C", "A", "S", "L", "I", "N"])
+def test_one_component_missing_on_one_stock_stays_partial(monkeypatch, tmp_path, component):
+    def answer(url, blob):
+        if "S000" in blob:
+            failed = (
+                (component == "C" and "income-statement" in url and '"quarter"' in blob)
+                or (component == "A" and "income-statement" in url and '"annual"' in blob)
+                or (
+                    component in ("S", "L")
+                    and "historical" in url
+                    and _history_days(url, blob) == (90 if component == "S" else 365)
+                )
+                or (component == "I" and ("institutional" in url or "extract-analytics" in url))
+            )
+            if failed:
+                return _Resp([], status=402)
+            if component == "N" and "quote" in url:
+                result = _valid_answer(url, blob)
+                result.payload[0].pop("yearHigh")
+                return result
+        return _valid_answer(url, blob)
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer)
+    reason = "missing_data" if component == "N" else "plan_gated"
+    _assert_coverage(payload, md, 19, {reason: 1})
+    incomplete = [r for r in payload["results"] if r["symbol"] == "S000"]
+    # S000 may fall outside default --top; all 20 still participate in coverage.
+    if incomplete:
+        assert component in incomplete[0]["evaluation_unavailable"]
+
+
+@pytest.mark.parametrize("eps", [-1, 0.0])
+def test_short_earnings_is_unavailable_but_measured_nonpositive_eps_is_evaluated(
+    monkeypatch, tmp_path, eps
+):
+    def answer(url, blob):
+        result = _valid_answer(url, blob)
+        if "income-statement" in url and '"annual"' in blob:
+            if "S000" in blob:
+                result.payload = result.payload[:2]
+            if "S001" in blob:
+                result.payload[0]["eps"] = eps
+        return result
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 19, {"missing_data": 1})
+    rows = {r["symbol"]: r for r in payload["results"]}
+    assert rows["S000"]["evaluation_unavailable"] == {"A": "missing_data"}
+    assert rows["S001"]["evaluation_unavailable"] == {}
+    assert rows["S001"]["a_component"]["score"] == 0
+
+
+def test_successful_finviz_recovery_counts_as_evaluated(monkeypatch, tmp_path):
+    from calculators import institutional_calculator
+
+    class Finviz:
+        def __init__(self, **kwargs):
+            pass
+
+        def get_institutional_ownership(self, symbol):
+            return {"inst_own_pct": 65}
+
+    monkeypatch.setattr(institutional_calculator, "FINVIZ_AVAILABLE", True)
+    monkeypatch.setattr(institutional_calculator, "FinvizStockClient", Finviz)
+
+    def answer(url, blob):
+        if "institutional" in url or "extract-analytics" in url:
+            return _Resp(status=402)
+        return _valid_answer(url, blob)
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer)
+    _assert_coverage(payload, md, 20, {})
+    assert all(r["i_component"]["data_source"] == "Finviz" for r in payload["results"])
+
+
+def test_missing_market_history_affects_every_stock(monkeypatch, tmp_path):
+    def market(url, params):
+        if (params.get("symbol") == "^GSPC" or "^GSPC" in url) and "historical" in url:
+            return _Resp(status=402)
+        return None
+
+    payload, md, _ = _run(monkeypatch, tmp_path, _valid_answer, ("--disable-rs",), market)
+    _assert_coverage(payload, md, 0, {"plan_gated": 20})
+    assert all(r["evaluation_unavailable"] == {"M": "plan_gated"} for r in payload["results"])
+
+
+def test_missing_custom_benchmark_does_not_hide_absolute_fallback(monkeypatch, tmp_path):
+    def answer(url, blob):
+        if "SPY" in blob and "historical" in url:
+            return _Resp(status=402)
+        return _valid_answer(url, blob)
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--rs-benchmark", "SPY"))
+    _assert_coverage(payload, md, 0, {"plan_gated": 20})
+    assert all(r["evaluation_unavailable"] == {"L": "plan_gated"} for r in payload["results"])
+
+
+def _history_days(url, blob):
+    """Recover requested days from stable windows or legacy timeseries."""
+    import re
+
+    match = re.search(r'"timeseries": (\d+)', blob)
+    if match:
+        return int(match.group(1))
+    start = re.search(r'"from": "([0-9-]+)"', blob)
+    end = re.search(r'"to": "([0-9-]+)"', blob)
+    return (date.fromisoformat(end.group(1)) - date.fromisoformat(start.group(1))).days // 2
+
+
+def test_history_circuit_breaker_preserves_plan_restriction_reason(monkeypatch, tmp_path):
+    def answer(url, blob):
+        return _Resp(status=402) if "historical" in url else _valid_answer(url, blob)
+
+    payload, md, session = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 0, {"plan_gated": 20})
+    assert all(
+        r["evaluation_unavailable"] == {"S": "plan_gated", "L": "plan_gated"}
+        for r in payload["results"]
+    )
+    assert (
+        session.stock_calls < 20 * 8
+    )  # breaker skips calls; later annual successes reset _last_error

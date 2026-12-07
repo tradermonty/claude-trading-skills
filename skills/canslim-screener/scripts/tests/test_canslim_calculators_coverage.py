@@ -1088,9 +1088,18 @@ class TestInstitutionalCalculator:
         assert "Superinvestors: A, B +2 more" in text
 
 
-def test_zero_eps_in_annual_growth_is_reported_as_missing():
-    """Pin: a literal 0 EPS is falsy, so it is reported as missing rather than non-positive."""
+def test_zero_eps_in_annual_growth_is_a_measured_rejection():
+    """A measured zero keeps the rejection score without becoming missing evidence."""
     stmts = _annual([8, 4, 0, 1])
     result = calculate_annual_growth(stmts)
     assert result["score"] == 0
-    assert result["error"] == "Missing EPS data for year 2022-12-31"
+    assert result["error"] == "Negative or zero EPS in year 2022-12-31 - cannot calculate CAGR"
+
+
+@pytest.mark.parametrize("primary", [None, "", False, []])
+def test_annual_empty_primary_eps_keeps_diluted_fallback(primary):
+    stmts = _annual([8, 4, 2, 1])
+    expected = calculate_annual_growth(stmts)
+    stmts[0]["eps"] = primary
+    stmts[0]["epsdiluted"] = 8
+    assert calculate_annual_growth(stmts) == expected

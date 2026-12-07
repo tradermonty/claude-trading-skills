@@ -217,6 +217,7 @@ class FMPClient:
         self.max_retries = 1
         # Circuit breaker: track consecutive failures per endpoint URL prefix
         self._endpoint_failures: dict[str, int] = {}
+        self._endpoint_errors: dict[str, str] = {}
         self._disabled_endpoints: set[str] = set()
         self._ENDPOINT_FAILURE_THRESHOLD = 3
 
@@ -295,6 +296,11 @@ class FMPClient:
 
         for i, (base_url, url_builder) in enumerate(endpoints):
             if base_url in self._disabled_endpoints:
+                self._last_error = (
+                    "rate_limited"
+                    if self.rate_limit_reached
+                    else self._endpoint_errors.get(base_url, "provider_error")
+                )
                 continue
 
             url, final_params = url_builder(base_url, symbols_str, dict(params))
@@ -358,6 +364,7 @@ class FMPClient:
         return None
 
     def _record_endpoint_failure(self, base_url: str) -> None:
+        self._endpoint_errors[base_url] = self._last_error or "provider_error"
         failures = self._endpoint_failures.get(base_url, 0) + 1
         self._endpoint_failures[base_url] = failures
         if failures >= self._ENDPOINT_FAILURE_THRESHOLD:

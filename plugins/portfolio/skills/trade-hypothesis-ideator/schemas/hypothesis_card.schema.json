@@ -22,8 +22,34 @@
     "assumptions",
     "dependencies"
   ],
+  "dependencies": {"blueprint_check": ["blueprint_ref"]},
   "properties": {
     "hypothesis_id": {"type": "string"},
+    "blueprint_ref": {
+      "description": "Reference to an independently stored strategy-blueprint/v1. The ID must match the card.",
+      "type": "object",
+      "required": ["hypothesis_id", "path", "specification_sha256"],
+      "properties": {
+        "hypothesis_id": {"type": "string", "minLength": 1},
+        "path": {"type": "string", "minLength": 1, "description": "Relative to --blueprint-dir or the Pass 2 input directory."},
+        "specification_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      },
+      "additionalProperties": false
+    },
+    "blueprint_check": {
+      "description": "Output only. Recomputed from the referenced specification in Pass 2.",
+      "readOnly": true,
+      "type": "object",
+      "required": ["readiness", "execution_support", "specification_sha256", "errors", "warnings"],
+      "properties": {
+        "readiness": {"enum": ["ready_for_research", "requires_resolution", "invalid"]},
+        "execution_support": {"const": "unsupported"},
+        "specification_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "errors": {"type": "array", "items": {"type": "string"}},
+        "warnings": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
     "title": {"type": "string"},
     "thesis": {"type": "string"},
     "problem_target": {"type": "string"},

@@ -9,7 +9,13 @@
       "type": "array",
       "minItems": 1,
       "maxItems": 5,
-      "items": {"type": "object"}
+      "items": {
+        "type": "object",
+        "dependencies": {"blueprint_check": ["blueprint_ref"]},
+        "properties": {
+          "blueprint_ref": {"$ref": "./hypothesis_card.schema.json#/properties/blueprint_ref"}
+        }
+      }
     }
   },
   "additionalProperties": false

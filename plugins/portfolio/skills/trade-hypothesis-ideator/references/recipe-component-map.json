@@ -1,0 +1,1272 @@
+{
+  "schema_version": "recipe-component-map/v1",
+  "recipe_catalog": {
+    "namespace": "trade-idea-composer",
+    "snapshot_date": "2026-12-06",
+    "sha256": "adc7bc0c080d8c1bf0cf84873ba73f4bf3c5e74ed257db437e3453da99905b76"
+  },
+  "component_catalog": {
+    "namespace": "strategy-design-toolkit",
+    "version": "1.0.0",
+    "sha256": "14002b19fd68320630b802a47ad780d2b3a88cc1181e872e974df4f57be6a9a1"
+  },
+  "mappings": [
+    {
+      "recipe_id": "T01",
+      "status": "reviewed",
+      "components": [
+        {
+          "component_id": "E-TREND",
+          "version": "1.0.0",
+          "role": "edge",
+          "reason": "The recipe tests persistence within each asset.",
+          "conditions": "Keep each asset's decision independent of the others."
+        },
+        {
+          "component_id": "I-TS-MOMENTUM",
+          "version": "1.0.0",
+          "role": "context",
+          "reason": "Each asset competes against BIL over 12 months.",
+          "conditions": "Use matched total-return series at month-end. A tie goes to BIL."
+        },
+        {
+          "component_id": "R-FIXED-WEIGHT",
+          "version": "1.0.0",
+          "role": "sizing",
+          "reason": "Each of SPY, IEF and GLD has one third of capital available.",
+          "conditions": "Substitute BIL for each failed test, aggregate the BIL weight and reset monthly."
+        }
+      ],
+      "uncovered_parts": [],
+      "notes": "Use a common live history for all four funds. Set execution after the month-end data are available."
+    },
+    {
+      "recipe_id": "T02",
+      "status": "reviewed",
+      "components": [
+        {
+          "component_id": "E-TREND",
+          "version": "1.0.0",
+          "role": "edge",
+          "reason": "The switch tests persistence of equity declines.",
+          "conditions": "Compare with a static SPY/BIL mix at similar equity exposure."
+        },
+        {
+          "component_id": "I-SMA",
+          "version": "1.0.0",
+          "role": "context",
+          "reason": "A ten-month moving average determines the monthly SPY state.",
+          "conditions": "Use the last ten completed month-end SPY total-return index levels including the current one. Require the latest level to be strictly above their mean."
+        },
+        {
+          "component_id": "R-FIXED-WEIGHT",
+          "version": "1.0.0",
+          "role": "sizing",
+          "reason": "The monthly decision assigns the full allocation to SPY or BIL.",
+          "conditions": "Use BIL at or below the mean. Include distributions in both legs."
+        },
+        {
+          "component_id": "X-NEXT-BAR",
+          "version": "1.0.0",
+          "role": "execution",
+          "reason": "The month-end close precedes the next month's first eligible open.",
+          "conditions": "Freeze quantities before submission. Specify a missed-open policy."
+        }
+      ],
+      "uncovered_parts": [],
+      "notes": "T02 leaves holdings alone within the month. Weekly sizing from V01 changes this rule. Preserve the last confirmed monthly state between decisions."
+    },
+    {
+      "recipe_id": "T03",
+      "status": "reviewed",
+      "components": [
+        {
+          "component_id": "E-MOMENTUM",
+          "version": "1.0.0",
+          "role": "edge",
+          "reason": "The hypothesis concerns persistence among relative winners.",
+          "conditions": "Test the skipped month against an otherwise identical 12-month ranking."
+        },
+        {
+          "component_id": "I-RS-RANK",
+          "version": "1.0.0",
+          "role": "selection",
+          "reason": "The score ranks returns across contemporaneous S&P 500 members.",
+          "conditions": "At month-end t, rank total returns from month-end t-12 through t-1. Require coverage for at least 50 names and freeze tie breaking."
+        },
+        {
+          "component_id": "R-FIXED-WEIGHT",
+          "version": "1.0.0",
+          "role": "sizing",
+          "reason": "The top 50 receive equal target weights.",
+          "conditions": "Reset monthly after the signal is known and track sector and size concentrations."
+        }
+      ],
+      "uncovered_parts": [],
+      "notes": "Use point-in-time membership. Including the latest month or substituting RSI changes the selection rule."
+    },
+    {
+      "recipe_id": "T04",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T05",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T06",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T07",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T08",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T09",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T10",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T11",
+      "status": "partial",
+      "components": [
+        {
+          "component_id": "P-COMPRESSION",
+          "version": "1.0.0",
+          "role": "context",
+          "reason": "The setup calls for three progressively narrower ranges.",
+          "conditions": "Use split-consistent highs and lows. The direction comes from the separate breakout test."
+        },
+        {
+          "component_id": "I-DONCHIAN",
+          "version": "1.0.0",
+          "role": "entry",
+          "reason": "The current close must exceed the prior 30-session high.",
+          "conditions": "Exclude the signal bar from the reference window and use point-in-time S&P 500 members."
+        }
+      ],
+      "uncovered_parts": [
+        "Divide the prior 30 sessions into three consecutive ten-session blocks and require max(high) / min(low) - 1 to decrease strictly from oldest to newest.",
+        "Specify the 20-session exit and the counting convention from actual fills."
+      ],
+      "notes": "Fixed windows approximate VCP. If importing V14's early exit, retain one entry and record removal of V14's 55-session test."
+    },
+    {
+      "recipe_id": "T12",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T13",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T14",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T15",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T16",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "T17",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R01",
+      "status": "partial",
+      "components": [
+        {
+          "component_id": "E-REVERSAL",
+          "version": "1.0.0",
+          "role": "edge",
+          "reason": "Temporary selling pressure may reverse quickly in volatile stocks.",
+          "conditions": "Compare two- and five-session holds with losses of similar size."
+        },
+        {
+          "component_id": "I-RV",
+          "version": "1.0.0",
+          "role": "context",
+          "reason": "Prior return dispersion defines the volatility groups.",
+          "conditions": "Use 60 daily returns through yesterday. Freeze the eligible US stock universe and the tercile boundaries."
+        },
+        {
+          "component_id": "I-RETURN",
+          "version": "1.0.0",
+          "role": "selection",
+          "reason": "Today's one-session return identifies the largest losses.",
+          "conditions": "Require a negative return in the bottom decile of the highest-volatility tercile."
+        },
+        {
+          "component_id": "X-NEXT-BAR",
+          "version": "1.0.0",
+          "role": "execution",
+          "reason": "Purchases follow the signal at the next eligible open.",
+          "conditions": "Exclude the preceding close-to-open price move from trade returns."
+        }
+      ],
+      "uncovered_parts": [
+        "Prevent duplicate entries while invested and schedule the open-to-open exit two trading sessions after entry."
+      ],
+      "notes": "Freeze tie handling for both sorts."
+    },
+    {
+      "recipe_id": "R02",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R03",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R04",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R05",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R06",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R07",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R08",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R09",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R10",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R11",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R12",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R13",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R14",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R15",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R16",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R17",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "R18",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F01",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F02",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F03",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F04",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F05",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F06",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F07",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F08",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F09",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F10",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F11",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F12",
+      "status": "partial",
+      "components": [
+        {
+          "component_id": "E-QUALITY",
+          "version": "1.0.0",
+          "role": "edge",
+          "reason": "The recipe tests whether financial strength and payout growth improve dividend selection.",
+          "conditions": "Compare against the continuity and yield screen alone."
+        },
+        {
+          "component_id": "I-DIVIDEND-YIELD",
+          "version": "1.0.0",
+          "role": "selection",
+          "reason": "Trailing ordinary dividend yield supplies both a screen and a rank.",
+          "conditions": "At June end retain the top half by one-year yield within the eligible universe. Exclude special payments."
+        },
+        {
+          "component_id": "I-DIVIDEND-GROWTH",
+          "version": "1.0.0",
+          "role": "selection",
+          "reason": "Five-year per-share payout growth enters the composite.",
+          "conditions": "Use comparable ordinary payments and complete histories. Declare the growth convention."
+        },
+        {
+          "component_id": "I-QUALITY",
+          "version": "1.0.0",
+          "role": "selection",
+          "reason": "Four equally weighted ranks combine yield, ROE, free cash flow to interest-bearing debt and payout growth.",
+          "conditions": "Define peer set, ties and filing availability. Use operating cash flow less capital expenditure and rank debt-free firms highest on the debt measure."
+        }
+      ],
+      "uncovered_parts": [
+        "Reconstruct ten consecutive years of ordinary payouts for US nonfinancials, excluding REITs and firms with negative equity.",
+        "Reconstitute the top 20% at equal weights each June and track subsequent cuts."
+      ],
+      "notes": "Today's yield list cannot recover past eligibility. A monthly two-stock purchase plan changes the annual recipe."
+    },
+    {
+      "recipe_id": "F13",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F14",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F15",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F16",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "F17",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E01",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E02",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E03",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E04",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E05",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E06",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E07",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E08",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E09",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E10",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E11",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E12",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E13",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E14",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E15",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E16",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "E17",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S01",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S02",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S03",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S04",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S05",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S06",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S07",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S08",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S09",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S10",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S11",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S12",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S13",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S14",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "S15",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M01",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M02",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M03",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M04",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M05",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M06",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M07",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M08",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M09",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M10",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M11",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M12",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M13",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M14",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M15",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "M16",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V01",
+      "status": "reviewed",
+      "components": [
+        {
+          "component_id": "P-VOL-CLUSTER",
+          "version": "1.0.0",
+          "role": "context",
+          "reason": "The scaling rule assumes volatility can persist.",
+          "conditions": "Separate exposure management from the reason to hold SPY."
+        },
+        {
+          "component_id": "I-RV",
+          "version": "1.0.0",
+          "role": "sizing",
+          "reason": "Realized SPY volatility is the denominator.",
+          "conditions": "At each week-end use 20 adjusted daily simple returns, sample standard deviation times sqrt(252), in annual decimal units."
+        },
+        {
+          "component_id": "R-VOL-TARGET",
+          "version": "1.0.0",
+          "role": "sizing",
+          "reason": "The SPY weight is min(1, 0.12 / sigma) with the remainder in short Treasuries.",
+          "conditions": "Specify a positive floor no greater than 0.12 and a conservative fallback for missing, nonfinite or zero inputs. Freeze weekly orders before execution."
+        }
+      ],
+      "uncovered_parts": [],
+      "notes": "The recipe specifies the target and cap. Record estimator and fallback choices in the handoff. Gaps can exceed the target."
+    },
+    {
+      "recipe_id": "V02",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V03",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V04",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V05",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V06",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V07",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V08",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V09",
+      "status": "reviewed",
+      "components": [
+        {
+          "component_id": "I-RV",
+          "version": "1.0.0",
+          "role": "sizing",
+          "reason": "Each ETF supplies its own 63-session volatility estimate.",
+          "conditions": "Use SPY, IEF and GLD total returns on common dates with consistent volatility units."
+        },
+        {
+          "component_id": "R-INVERSE-VOL",
+          "version": "1.0.0",
+          "role": "sizing",
+          "reason": "Normalize the three reciprocal volatilities to total 100% each month-end.",
+          "conditions": "Declare floors, caps and a cash or redistribution policy. Block unsupported risk if any input is missing, zero or nonfinite."
+        }
+      ],
+      "uncovered_parts": [],
+      "notes": "This monthly rule ignores correlations. Realized risk contributions can be unequal. Record changes caused by floors or caps."
+    },
+    {
+      "recipe_id": "V10",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V11",
+      "status": "partial",
+      "components": [
+        {
+          "component_id": "P-LEVERAGED-PATH",
+          "version": "1.0.0",
+          "role": "context",
+          "reason": "QLD has embedded daily leverage.",
+          "conditions": "Require permission for leveraged products and use actual QLD returns. Distinguish embedded leverage from borrowing."
+        },
+        {
+          "component_id": "P-CORRELATION-CHANGE",
+          "version": "1.0.0",
+          "role": "context",
+          "reason": "The effect of gold depends on its covariance with QLD.",
+          "conditions": "Stress rising correlations and compare against fixed scaling and zero-correlation controls."
+        },
+        {
+          "component_id": "R-PORTFOLIO-VOL",
+          "version": "1.0.0",
+          "role": "sizing",
+          "reason": "The weekly estimate uses a 63-session annualized covariance matrix and base weights of 40% QLD and 60% GLD.",
+          "conditions": "Use common return dates, a valid covariance matrix and a conservative fallback for invalid risk. Scale the base by min(1, 0.15 / sigma) only under the stated residual-risk approximation."
+        }
+      ],
+      "uncovered_parts": [
+        "The recipe omits covariance with residual short Treasuries. Include the residual sleeve and recompute risk to apply the full portfolio constraint."
+      ],
+      "notes": "The 15% target is an estimate. Record any change of target or treatment of residual Treasury risk."
+    },
+    {
+      "recipe_id": "V12",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V13",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V14",
+      "status": "partial",
+      "components": [
+        {
+          "component_id": "I-DONCHIAN",
+          "version": "1.0.0",
+          "role": "entry",
+          "reason": "The original close clears the highest high of the previous 55 sessions.",
+          "conditions": "Exclude today's high. Drop this condition explicitly when inheriting T11's 30-session entry."
+        },
+        {
+          "component_id": "X-NEXT-BAR",
+          "version": "1.0.0",
+          "role": "execution",
+          "reason": "An early exit follows the fifth holding-day close at the next eligible open.",
+          "conditions": "Count holding days from the actual entry fill and define handling for a missed open."
+        }
+      ],
+      "uncovered_parts": [
+        "Exit early if the fifth holding-day close is at or below the actual entry fill. Otherwise end the trade on day 20.",
+        "Keep proceeds in short Treasuries through the original end date."
+      ],
+      "notes": "An exit-only adaptation needs an explicit parent entry. Compare all variants through the original horizon with a fixed hold and matched random early sales."
+    },
+    {
+      "recipe_id": "V15",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    },
+    {
+      "recipe_id": "V16",
+      "status": "unmapped",
+      "components": [],
+      "uncovered_parts": [
+        "Entire recipe."
+      ],
+      "notes": "Component review pending."
+    }
+  ]
+}

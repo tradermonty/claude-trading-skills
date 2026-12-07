@@ -55,7 +55,11 @@ def calculate_annual_growth(income_statements: list[dict]) -> dict:
 
     for i in range(4):
         stmt = income_statements[i]
-        eps = stmt.get("eps") or stmt.get("epsdiluted")
+        eps = stmt.get("eps")
+        # Keep measured numeric zero; retain the existing fallback for other
+        # empty primary values (including an empty string).
+        if not eps and (not isinstance(eps, (int, float)) or isinstance(eps, bool)):
+            eps = stmt.get("epsdiluted")
         revenue = stmt.get("revenue")
 
         if eps is None:

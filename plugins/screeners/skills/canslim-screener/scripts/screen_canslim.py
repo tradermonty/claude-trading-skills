@@ -173,6 +173,15 @@ def _not_evaluated(collector, symbol, client, reason=None):
     collector[symbol] = reason
 
 
+def _component_reason(payload, result, fetch_reason=None, measured_rejection=False):
+    """Separate unavailable inputs from a measured low score without rescoring."""
+    if not payload:
+        return fetch_reason or "missing_data"
+    if result.get("error") and not measured_rejection:
+        return "missing_data"
+    return None
+
+
 def analyze_stock(
     symbol: str,
     client: FMPClient,
@@ -182,6 +191,7 @@ def analyze_stock(
     disable_rs: bool = False,
     rs_price_diagnostics: Optional[list] = None,
     not_evaluated: Optional[dict] = None,
+    rs_benchmark_error: Optional[str] = None,
 ) -> Optional[dict]:
     """
     Analyze a single stock using CANSLIM Phase 3 components (7 components: C, A, N, S, L, I, M)
@@ -225,32 +235,55 @@ def analyze_stock(
 
         price = quote[0].get("price", 0)
 
+        unavailable = {}
+
         # C Component: Current Quarterly Earnings
         quarterly_income = client.get_income_statement(symbol, period="quarter", limit=8)
+        quarterly_income_error = (
+            getattr(client, "_last_error", None) if not quarterly_income else None
+        )
         c_result = (
             calculate_quarterly_growth(quarterly_income)
             if quarterly_income
             else {"score": 0, "error": "No quarterly data"}
         )
 
+        unavailable["C"] = _component_reason(quarterly_income, c_result, quarterly_income_error)
+
         # A Component: Annual Growth
         annual_income = client.get_income_statement(symbol, period="annual", limit=5)
+        annual_income_error = getattr(client, "_last_error", None) if not annual_income else None
         a_result = (
             calculate_annual_growth(annual_income)
             if annual_income
             else {"score": 50, "error": "No annual data"}
         )
 
+        unavailable["A"] = _component_reason(
+            annual_income,
+            a_result,
+            annual_income_error,
+            measured_rejection=str(a_result.get("error", "")).startswith(
+                "Negative or zero EPS in year "
+            ),
+        )
+
         # N Component: Newness / New Highs
         n_result = calculate_newness(quote[0])
+        unavailable["N"] = _component_reason(quote, n_result)
 
         # S Component: Supply/Demand (uses existing historical_prices data - no extra API call)
         historical_prices = client.get_historical_prices(symbol, days=90)
+        historical_prices_error = (
+            getattr(client, "_last_error", None) if not historical_prices else None
+        )
         s_result = (
             calculate_supply_demand(historical_prices)
             if historical_prices
             else {"score": 0, "error": "No price history data"}
         )
+
+        unavailable["S"] = _component_reason(historical_prices, s_result, historical_prices_error)
 
         # L Component: Leadership / Relative Strength
         # When --disable-rs is set, skip the 365-day fetch entirely and emit a neutral
@@ -297,6 +330,9 @@ def analyze_stock(
             }
         else:
             historical_prices_52w_data = client.get_historical_prices(symbol, days=365)
+            historical_prices_52w_data_error = (
+                getattr(client, "_last_error", None) if not historical_prices_52w_data else None
+            )
             historical_prices_52w = (
                 historical_prices_52w_data.get("historical", [])
                 if historical_prices_52w_data
@@ -322,6 +358,15 @@ def analyze_stock(
                 }
             )
 
+            unavailable["L"] = _component_reason(
+                historical_prices_52w, l_result, historical_prices_52w_data_error
+            )
+            if not unavailable["L"] and (
+                l_result.get("weighted_relative_performance") is None
+                and l_result.get("sp500_52w_performance") is None
+            ):
+                unavailable["L"] = rs_benchmark_error or "missing_data"
+
         if l_result.get("data_gaps"):
             reason = l_result["error"]
             print(f"  {symbol}: excluded from ranking: {reason}", file=sys.stderr)
@@ -334,12 +379,23 @@ def analyze_stock(
 
         # I Component: Institutional Sponsorship (with Finviz fallback)
         institutional_holders = client.get_institutional_holders(symbol)
+        institutional_holders_error = (
+            getattr(client, "_last_error", None) if not institutional_holders else None
+        )
         i_result = calculate_institutional_sponsorship(
             institutional_holders, profile[0], symbol=symbol, use_finviz_fallback=True
         )
 
+        if i_result.get("ownership_pct") is None:
+            unavailable["I"] = institutional_holders_error or "missing_data"
+
         # M Component: Market Direction (use pre-calculated)
         m_result = market_data
+        if m_result.get("error"):
+            unavailable["M"] = m_result.get("evaluation_unavailable_reason") or "missing_data"
+        unavailable = {component: reason for component, reason in unavailable.items() if reason}
+        if unavailable:
+            _not_evaluated(not_evaluated, symbol, None, next(iter(unavailable.values())))
 
         # Calculate composite score (Phase 3: 7 components - FULL CANSLIM)
         composite = calculate_composite_score_phase3(
@@ -367,6 +423,7 @@ def analyze_stock(
 
         return {
             "symbol": symbol,
+            "evaluation_unavailable": unavailable,
             "company_name": company_name,
             "sector": sector,
             "price": price,
@@ -439,6 +496,9 @@ def main():
     # (see test_canslim_fixes.py::TestBenchmarkScaleConsistency).
     print("Fetching ^GSPC 52-week data for M component (EMA)...")
     market_sp500_historical = client.get_historical_prices("^GSPC", days=365)
+    market_history_error = (
+        getattr(client, "_last_error", None) if not market_sp500_historical else None
+    )
     if market_sp500_historical and market_sp500_historical.get("historical"):
         market_days = len(market_sp500_historical.get("historical", []))
         print(f"✓ ^GSPC historical data: {market_days} days")
@@ -450,14 +510,19 @@ def main():
     # but the explicit reuse here documents the intent). When --disable-rs is
     # set, skip the benchmark fetch entirely.
     rs_benchmark_historical = None
+    rs_benchmark_error = None
     if not args.disable_rs:
         if args.rs_benchmark == "^GSPC":
             rs_benchmark_historical = market_sp500_historical
+            rs_benchmark_error = market_history_error
         else:
             print(
                 f"Fetching {args.rs_benchmark} 52-week data for L component (Relative Strength)..."
             )
             rs_benchmark_historical = client.get_historical_prices(args.rs_benchmark, days=365)
+            rs_benchmark_error = (
+                getattr(client, "_last_error", None) if not rs_benchmark_historical else None
+            )
             if rs_benchmark_historical and rs_benchmark_historical.get("historical"):
                 rs_days = len(rs_benchmark_historical.get("historical", []))
                 print(f"✓ {args.rs_benchmark} historical data: {rs_days} days")
@@ -478,6 +543,9 @@ def main():
         sp500_prices=market_sp500_list if market_sp500_list else None,
         vix_quote=vix_quote[0] if vix_quote else None,
     )
+
+    if market_data.get("error"):
+        market_data["evaluation_unavailable_reason"] = market_history_error or "missing_data"
 
     # A quote without a usable price is as unusable as no quote: fail closed rather
     # than rank candidates on a fabricated neutral M score.
@@ -522,6 +590,7 @@ def main():
             disable_rs=args.disable_rs,
             rs_price_diagnostics=rs_price_diagnostics,
             not_evaluated=not_evaluated,
+            rs_benchmark_error=rs_benchmark_error,
         )
         if analysis:
             results.append(analysis)
@@ -582,11 +651,11 @@ def main():
     # Limit to top N for report
     top_results = results[: args.top]
 
-    # Every requested symbol counts once: evaluated when it reached a ranking.
+    # Every symbol counts once; fallback-ranked rows still have unavailable evidence.
     analyzed = {stock.get("symbol") for stock in results}
     coverage = _load_coverage().build_evaluation_coverage(
         {
-            symbol: None if symbol in analyzed else not_evaluated.get(symbol, "invalid_data")
+            symbol: not_evaluated.get(symbol, None if symbol in analyzed else "invalid_data")
             for symbol in universe
         }
     )

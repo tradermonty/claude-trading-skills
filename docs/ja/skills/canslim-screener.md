@@ -53,6 +53,17 @@ CANSLIM Screenerは、William O'Neilが著書「How to Make Money in Stocks」�
 
 ---
 
+### 評価カバレッジ
+
+JSON・Markdown の `evaluation_coverage` は `--top` 適用前の対象銘柄全体を集計します。
+`complete` は設定された全必須コンポーネントを全銘柄で評価できた場合に限ります。
+従来の代替スコアを使った銘柄が順位表に残る場合も、JSON の
+`evaluation_unavailable` に未評価のコンポーネントと理由を記録します。
+順位が表示されても、不完全な結果は判定不能として読んでください。
+実測された年次 EPS の非正値は評価済みです。明示的な `--disable-rs` は L を
+必須対象から除外し、Finviz による対応済みの機関保有比率の補完は有効な証拠として扱います。
+
+
 ## 2. 前提条件
 
 > FMP APIキーが必須です。無料ティア（250回/日）で35銘柄のスクリーニングが可能です。40銘柄フルスクリーニングには有料プランが推奨されます。最新の料金と上限は [FMP プラン]({{ '/ja/getting-started/' | relative_url }}#fmp-plans) を参照してください。

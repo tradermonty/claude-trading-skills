@@ -113,13 +113,18 @@ penalty. `--disable-rs` retains its explicit neutral L=50 behavior.
 ### Evaluation coverage
 
 Both reports carry an `evaluation_coverage` block (`docs/dev/evaluation-coverage-contract.md`).
-Read the ranking together with its `verdict`: only `complete` means every
-requested symbol reached the ranking. A symbol whose profile or quote could not
-be fetched (rate limit, plan restriction, provider error, empty answer) or that
-was left out for RS price gaps is listed under `not_evaluated_reasons`, not
-counted as a weak stock. A run where no stock could be fetched still writes both
-reports, with verdict `not_evaluable` and exit 0; the two exit-1 cases above
-(market data, RS gaps with nothing ranked) are unchanged.
+Read the ranking together with its `verdict`: `complete` means all required
+components of the configured screen were evaluated for every requested symbol,
+before the `--top` limit. Missing profile/quote, earnings, price history,
+institutional ownership, market trend or RS benchmark evidence is counted under
+`not_evaluated_reasons`. Displayed rows retain the existing scores, including
+fallback scores; each row's `evaluation_unavailable` maps unavailable components
+to reasons. An incomplete verdict makes the full-universe result undetermined.
+A measured low score (including nonpositive annual EPS) remains evaluated.
+Explicit `--disable-rs` excludes L from the required components; supported
+Finviz ownership recovery and usable relative-strength fallback remain valid.
+A run where no stock could be fetched still writes both reports with verdict
+`not_evaluable` and exit 0; the two exit-1 cases above are unchanged.
 
 
 ## Workflow
