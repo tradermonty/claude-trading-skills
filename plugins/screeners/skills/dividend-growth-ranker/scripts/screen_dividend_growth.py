@@ -584,7 +584,7 @@ def _write_reports(report, output_dir):
         output_dir / f"{stem}.md": render_markdown(report),
         output_dir / f"{stem}.csv": _render_csv(report),
     }
-    staged, backups, replaced = {}, {}, []
+    staged, backups, replaced, kept = {}, {}, [], set()
     try:
         for path, text in contents.items():
             temp = path.with_name(f".{path.name}.tmp")
@@ -600,15 +600,19 @@ def _write_reports(report, output_dir):
             replaced.append(path)
     except BaseException:
         for path in replaced:
-            if path in backups:
-                os.replace(backups[path], path)
-            else:
-                path.unlink(missing_ok=True)
+            try:
+                if path in backups:
+                    os.replace(backups[path], path)
+                else:
+                    path.unlink(missing_ok=True)
+            except OSError:
+                kept.add(path)  # leave the backup on disk for manual recovery
         raise
     finally:
         for path in contents:
             path.with_name(f".{path.name}.tmp").unlink(missing_ok=True)
-            path.with_name(f".{path.name}.bak").unlink(missing_ok=True)
+            if path not in kept:
+                path.with_name(f".{path.name}.bak").unlink(missing_ok=True)
     return list(contents)
 
 

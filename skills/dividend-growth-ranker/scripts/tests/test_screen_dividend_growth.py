@@ -678,3 +678,33 @@ def test_failed_report_replace_restores_previous_set(tmp_path, monkeypatch):
     monkeypatch.undo()
 
     assert {path.name: path.read_bytes() for path in output_dir.iterdir()} == before
+
+
+def test_failed_restore_keeps_backup_and_restores_the_rest(tmp_path, monkeypatch):
+    import screen_dividend_growth as module
+
+    output_dir = tmp_path / "output"
+    first = screen_snapshot(snapshot())
+    paths = module._write_reports(first, output_dir)
+    before = {path.name: path.read_bytes() for path in paths}
+
+    second = copy.deepcopy(first)
+    second["selected"] = []
+    real_replace = module.os.replace
+
+    def failing_replace(src, dst):
+        name = Path(src).name
+        if name.endswith(".csv.tmp") or (name.endswith(".json.bak")):
+            raise PermissionError("simulated failure")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(module.os, "replace", failing_replace)
+    with pytest.raises(PermissionError):
+        module._write_reports(second, output_dir)
+    monkeypatch.undo()
+
+    json_name, md_name, _ = (path.name for path in paths)
+    backup = output_dir / f".{json_name}.bak"
+    assert backup.read_bytes() == before[json_name]
+    assert (output_dir / md_name).read_bytes() == before[md_name]
+    assert not list(output_dir.glob(".*.tmp"))
