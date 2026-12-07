@@ -584,6 +584,12 @@ def _write_reports(report, output_dir):
         output_dir / f"{stem}.md": render_markdown(report),
         output_dir / f"{stem}.csv": _render_csv(report),
     }
+    for path in contents:
+        leftover = path.with_name(f".{path.name}.bak")
+        if leftover.exists():
+            raise FileExistsError(
+                f"{leftover} is left from a failed write; restore or remove it before rerunning"
+            )
     staged, backups, replaced, kept = {}, {}, [], set()
     try:
         for path, text in contents.items():

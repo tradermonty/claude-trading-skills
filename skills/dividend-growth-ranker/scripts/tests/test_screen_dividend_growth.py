@@ -708,3 +708,22 @@ def test_failed_restore_keeps_backup_and_restores_the_rest(tmp_path, monkeypatch
     assert backup.read_bytes() == before[json_name]
     assert (output_dir / md_name).read_bytes() == before[md_name]
     assert not list(output_dir.glob(".*.tmp"))
+
+
+def test_retry_refuses_to_run_while_a_recovery_backup_remains(tmp_path, monkeypatch):
+    import screen_dividend_growth as module
+
+    output_dir = tmp_path / "output"
+    first = screen_snapshot(snapshot())
+    paths = module._write_reports(first, output_dir)
+    json_name = paths[0].name
+    backup = output_dir / f".{json_name}.bak"
+    backup.write_bytes(b"previous complete set")
+
+    second = copy.deepcopy(first)
+    second["selected"] = []
+    with pytest.raises(FileExistsError):
+        module._write_reports(second, output_dir)
+
+    assert backup.read_bytes() == b"previous complete set"
+    assert not list(output_dir.glob(".*.tmp"))
