@@ -626,3 +626,28 @@ def test_cli_rejects_duplicate_json_keys_instead_of_overwriting_financial_eviden
     assert "duplicate" in result.stderr.lower()
     assert "traceback" not in result.stderr.lower()
     assert not output_dir.exists() or not list(output_dir.iterdir())
+
+
+def test_failed_report_write_keeps_previous_set_and_leaves_no_temp_files(tmp_path, monkeypatch):
+    import screen_dividend_growth as module
+
+    output_dir = tmp_path / "output"
+    first = screen_snapshot(snapshot())
+    paths = module._write_reports(first, output_dir)
+    before = {path.name: path.read_bytes() for path in paths}
+
+    second = copy.deepcopy(first)
+    second["selected"] = []
+    real_open = Path.open
+
+    def failing_open(self, *args, **kwargs):
+        if self.name.endswith(".md.tmp"):
+            raise PermissionError("simulated write failure")
+        return real_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", failing_open)
+    with pytest.raises(PermissionError):
+        module._write_reports(second, output_dir)
+    monkeypatch.undo()
+
+    assert {path.name: path.read_bytes() for path in output_dir.iterdir()} == before

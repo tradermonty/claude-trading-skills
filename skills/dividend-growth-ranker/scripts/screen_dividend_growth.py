@@ -11,8 +11,10 @@ import argparse
 import copy
 import csv
 import hashlib
+import io
 import json
 import math
+import os
 import re
 import sys
 from datetime import date, datetime
@@ -553,29 +555,47 @@ def render_markdown(report):
     return "\n".join(lines)
 
 
+def _render_csv(report):
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=list(report["candidates"][0]))
+    writer.writeheader()
+    for row in report["candidates"]:
+        writer.writerow(
+            {
+                key: json.dumps(value, ensure_ascii=False, sort_keys=True)
+                if isinstance(value, (list, dict))
+                else value
+                for key, value in row.items()
+            }
+        )
+    return buffer.getvalue()
+
+
 def _write_reports(report, output_dir):
+    """Stage JSON, Markdown and CSV first, so a failed write keeps the previous set."""
     output_dir.mkdir(parents=True, exist_ok=True)
     stem = f"g1_dividend_growth_{report['as_of']}"
-    json_path = output_dir / f"{stem}.json"
-    markdown_path = output_dir / f"{stem}.md"
-    csv_path = output_dir / f"{stem}.csv"
-    json_path.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-    )
-    markdown_path.write_text(render_markdown(report), encoding="utf-8")
-    with csv_path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(report["candidates"][0]))
-        writer.writeheader()
-        for row in report["candidates"]:
-            writer.writerow(
-                {
-                    key: json.dumps(value, ensure_ascii=False, sort_keys=True)
-                    if isinstance(value, (list, dict))
-                    else value
-                    for key, value in row.items()
-                }
-            )
-    return [json_path, markdown_path, csv_path]
+    contents = {
+        output_dir / f"{stem}.json": json.dumps(
+            report, ensure_ascii=False, indent=2, allow_nan=False
+        )
+        + "\n",
+        output_dir / f"{stem}.md": render_markdown(report),
+        output_dir / f"{stem}.csv": _render_csv(report),
+    }
+    staged = {}
+    try:
+        for path, text in contents.items():
+            temp = path.with_name(f".{path.name}.tmp")
+            with temp.open("w", encoding="utf-8", newline="") as handle:
+                handle.write(text)
+            staged[path] = temp
+        for path, temp in staged.items():
+            os.replace(temp, path)
+    finally:
+        for path in contents:
+            path.with_name(f".{path.name}.tmp").unlink(missing_ok=True)
+    return list(contents)
 
 
 def _unique_object(pairs):
