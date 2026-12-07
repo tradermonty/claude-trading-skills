@@ -218,3 +218,16 @@ class TestInstrumentMetadata:
         result = calculate_divergence(rows, custom)
         assert result["data_available"] is False
         assert result["instrument"] == custom
+
+
+class TestPython39Compatibility:
+    """Standalone skills support Python 3.9 (config/python-support.json).
+
+    `dict | None` in a signature raises TypeError at import time on 3.9
+    unless annotations are postponed, so they must stay strings.
+    """
+
+    def test_annotations_are_postponed(self):
+        annotations = calculate_divergence.__annotations__
+        assert annotations
+        assert all(isinstance(value, str) for value in annotations.values())
