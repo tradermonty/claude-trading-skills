@@ -727,3 +727,11 @@ def test_retry_refuses_to_run_while_a_recovery_backup_remains(tmp_path, monkeypa
 
     assert backup.read_bytes() == b"previous complete set"
     assert not list(output_dir.glob(".*.tmp"))
+
+
+@pytest.mark.parametrize("field", ["label", "frequency"])
+def test_non_text_classification_field_is_rejected(field):
+    sec = security()
+    sec["dividends"]["events"][0][field] = ["Special"]
+    with pytest.raises(InputError):
+        screen_snapshot(snapshot(sec))

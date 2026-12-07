@@ -258,11 +258,10 @@ def _history_metadata(security, as_of, result):
 
 def _is_special(event):
     labels = [event.get("label"), event.get("frequency")]
+    if any(label is not None and not isinstance(label, str) for label in labels):
+        raise InputError("dividend label and frequency must be text when supplied")
     return any(
-        word in label.lower()
-        for label in labels
-        if isinstance(label, str)
-        for word in SPECIAL_LABELS
+        word in label.lower() for label in labels if label is not None for word in SPECIAL_LABELS
     )
 
 
