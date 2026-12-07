@@ -651,3 +651,30 @@ def test_failed_report_write_keeps_previous_set_and_leaves_no_temp_files(tmp_pat
     monkeypatch.undo()
 
     assert {path.name: path.read_bytes() for path in output_dir.iterdir()} == before
+
+
+def test_failed_report_replace_restores_previous_set(tmp_path, monkeypatch):
+    import screen_dividend_growth as module
+
+    output_dir = tmp_path / "output"
+    first = screen_snapshot(snapshot())
+    paths = module._write_reports(first, output_dir)
+    before = {path.name: path.read_bytes() for path in paths}
+
+    second = copy.deepcopy(first)
+    second["selected"] = []
+    real_replace = module.os.replace
+    calls = []
+
+    def failing_replace(src, dst):
+        calls.append(dst)
+        if len(calls) == 2:
+            raise PermissionError("simulated replace failure")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(module.os, "replace", failing_replace)
+    with pytest.raises(PermissionError):
+        module._write_reports(second, output_dir)
+    monkeypatch.undo()
+
+    assert {path.name: path.read_bytes() for path in output_dir.iterdir()} == before

@@ -16,6 +16,7 @@ import json
 import math
 import os
 import re
+import shutil
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -572,7 +573,7 @@ def _render_csv(report):
 
 
 def _write_reports(report, output_dir):
-    """Stage JSON, Markdown and CSV first, so a failed write keeps the previous set."""
+    """Publish JSON, Markdown and CSV as one set; a failed write restores the previous set."""
     output_dir.mkdir(parents=True, exist_ok=True)
     stem = f"g1_dividend_growth_{report['as_of']}"
     contents = {
@@ -583,18 +584,31 @@ def _write_reports(report, output_dir):
         output_dir / f"{stem}.md": render_markdown(report),
         output_dir / f"{stem}.csv": _render_csv(report),
     }
-    staged = {}
+    staged, backups, replaced = {}, {}, []
     try:
         for path, text in contents.items():
             temp = path.with_name(f".{path.name}.tmp")
             with temp.open("w", encoding="utf-8", newline="") as handle:
                 handle.write(text)
             staged[path] = temp
+        for path in contents:
+            if path.exists():
+                backups[path] = path.with_name(f".{path.name}.bak")
+                shutil.copy2(path, backups[path])
         for path, temp in staged.items():
             os.replace(temp, path)
+            replaced.append(path)
+    except BaseException:
+        for path in replaced:
+            if path in backups:
+                os.replace(backups[path], path)
+            else:
+                path.unlink(missing_ok=True)
+        raise
     finally:
         for path in contents:
             path.with_name(f".{path.name}.tmp").unlink(missing_ok=True)
+            path.with_name(f".{path.name}.bak").unlink(missing_ok=True)
     return list(contents)
 
 
