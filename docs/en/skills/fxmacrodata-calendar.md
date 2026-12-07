@@ -37,7 +37,7 @@ Fetch official FXMacroData macro release-calendar events for trade planning, mac
 
 ## 2. Prerequisites
 
-- **FXMacroData API key:** Optional. Set `FXMACRODATA_API_KEY` for authenticated endpoints. Public USD calendar rows can be fetched without a key.
+- **FXMacroData API key:** Optional. Set `FXMACRODATA_API_KEY` for authenticated endpoints. Public USD calendar rows can be fetched without a key; a keyless response that is not point-in-time safe is returned with a warning on stderr and in `warnings[]`.
 - **Other API keys:** None used.
 - **Python:** 3.9+ with the standard library only (see `requirements.txt`).
 - **Network:** Access to `https://api.fxmacrodata.com/v1`.
@@ -68,7 +68,13 @@ python3 skills/fxmacrodata-calendar/scripts/fetch_calendar.py --currency usd --m
    the response currency matches the request and `data_quality` confirms an
    official, current, non-proxy, non-fallback, timestamp-complete,
    point-in-time-safe source. Each event must include an announcement timestamp
-   and a non-empty release identifier.
+   and a non-empty release identifier. The one exception is a keyless run,
+   which accepts `point_in_time_safe: false`, exits 0 and warns on stderr and
+   in `warnings[]`. With a key set, that response still fails.
+
+   Check `warnings[]` in the output. It is empty for an analysis-ready
+   response. A non-empty list means the events are for event-timing review
+   only.
 
 3. Fold the event timing into the trade plan:
    - pause new entries around high-impact releases;

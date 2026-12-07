@@ -25,6 +25,8 @@ Scoring per window (100 = healthy):
   Otherwise                          -> 50
 """
 
+from __future__ import annotations
+
 
 def calculate_divergence(rows: list[dict], instrument: dict | None = None) -> dict:
     """
