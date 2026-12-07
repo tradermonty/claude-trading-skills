@@ -191,6 +191,36 @@
       "timeframe": "weekly"
     },
     {
+      "category": "dividend-income",
+      "difficulty": "intermediate",
+      "display_name": "Dividend Growth Ranker",
+      "id": "dividend-growth-ranker",
+      "integrations": [
+        {
+          "id": "snapshot_json",
+          "requirement": "required",
+          "type": "local_file"
+        },
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "fmp_mcp",
+          "requirement": "optional",
+          "type": "mcp"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Ranks an explicitly dated universe and dividend snapshot on demand using the fixed G1 research rules.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Ranks regular dividend growth over four completed calendar years with the fixed G1 rules, auditable exclusions, and up to ten 10% target weights plus a BIL remainder. Offline research screen.",
+      "timeframe": "research"
+    },
+    {
       "category": "market-regime",
       "difficulty": "intermediate",
       "display_name": "Downtrend Duration Analyzer",
