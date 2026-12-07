@@ -1,0 +1,53 @@
+    def get_market_cap_universe(
+        self, min_market_cap: float, limit: int = 10000
+    ) -> Optional[dict[str, dict]]:
+        """Fetch the market-cap universe in one /stable/company-screener call.
+
+        Returns a ``symbol -> row`` dict when the screener response is a
+        complete (``len(data) < limit``), non-empty list with at least one
+        symbol row. Returns ``None`` when the request fails, returns an empty
+        or non-list payload, or reaches ``limit`` rows (possibly truncated, so
+        absence proves nothing), allowing callers to fall back to per-symbol
+        ``get_company_profiles()`` fetches (#970).
+        """
+        if (
+            isinstance(min_market_cap, bool)
+            or not isinstance(min_market_cap, (int, float))
+            or limit <= 0
+        ):
+            return None
+        if (
+            min_market_cap != min_market_cap
+            or min_market_cap in (float("inf"), float("-inf"))
+            or min_market_cap < 0
+        ):
+            return None
+
+        int_floor = int(min_market_cap)
+        floor = int_floor if float(int_floor) == float(min_market_cap) else float(min_market_cap)
+        cache_key = f"market_cap_universe_{floor}_{limit}"
+        if cache_key in self.cache:
+            cached = self.cache[cache_key]
+            if isinstance(cached, dict):
+                return cached
+
+        url = "https://financialmodelingprep.com/stable/company-screener"
+        data = self._rate_limited_get(
+            url,
+            {"marketCapMoreThan": floor, "limit": limit},
+            quiet=True,
+        )
+        if not isinstance(data, list) or not data or len(data) >= limit:
+            return None
+
+        universe: dict[str, dict] = {}
+        for row in data:
+            if isinstance(row, dict):
+                symbol = row.get("symbol")
+                if isinstance(symbol, str) and symbol:
+                    universe[symbol] = row
+        if not universe:
+            return None
+
+        self.cache[cache_key] = universe
+        return universe

@@ -2049,7 +2049,7 @@ class TestMainZeroResultExitCodes:
         err = capsys.readouterr().err
         assert "ZERO_RESULT_REASON=profiles_budget_exhausted" in err  # pragma: allowlist secret
 
-    @pytest.mark.parametrize("max_calls", [1, 2])
+    @pytest.mark.parametrize("max_calls", [1, 2, 3])
     def test_mode_a_profile_fetch_budget_exception_exits_cleanly(
         self, max_calls, tmp_path, capsys, monkeypatch
     ):
@@ -2060,10 +2060,14 @@ class TestMainZeroResultExitCodes:
             {"symbol": symbol, "date": "2026-09-03", "time": "bmo"}
             for symbol in ("AAPL", "MSFT", "GOOG")
         ]
+        empty_screener = MagicMock(status_code=200)
+        empty_screener.json.return_value = []
 
         def respond(url, params, timeout):
             if url.endswith("/earnings-calendar"):
                 return calendar
+            if url.endswith("/company-screener"):
+                return empty_screener
             assert url.endswith("/profile")
             response = MagicMock(status_code=200)
             response.json.return_value = [
@@ -2075,8 +2079,9 @@ class TestMainZeroResultExitCodes:
         monkeypatch.setattr(client.session, "get", get)
         with patch("screen_pead.FMPClient", return_value=client):
             # gh-672: the calendar endpoint now costs one call per day, so a
-            # zero-lookback window keeps it at exactly one call and the budget
-            # still exhausts mid-profile-fetch, which is what this test pins.
+            # zero-lookback window keeps it at exactly one call; max_calls=1
+            # exhausts before /company-screener, and max_calls=2..3 exhaust in
+            # the fallback /profile loop after /company-screener returns [].
             with patch.object(
                 sys,
                 "argv",
@@ -2095,7 +2100,7 @@ class TestMainZeroResultExitCodes:
         )
         assert "Traceback" not in captured.err
         assert get.call_count == max_calls
-        assert sum(key.startswith("profile_") for key in client.cache) == max_calls - 1
+        assert sum(key.startswith("profile_") for key in client.cache) == max(0, max_calls - 2)
         assert not list(tmp_path.iterdir())
 
     @patch("screen_pead.FMPClient")
@@ -2162,3 +2167,172 @@ class TestMainZeroResultExitCodes:
         assert exc_info.value.code == 0
         err = capsys.readouterr().err
         assert "ZERO_RESULT_REASON=no_input_candidates" in err
+
+
+class TestMarketCapUniverseModeA:
+    """Issue #970: Mode A fetches market-cap universe in one /stable/company-screener
+    call and only falls back to per-symbol /stable/profile when unusable or truncated."""
+
+    @staticmethod
+    def _args(min_market_cap=500_000_000, lookback_days=0):
+        args = MagicMock()
+        args.min_market_cap = min_market_cap
+        args.lookback_days = lookback_days
+        return args
+
+    def test_fmp_client_get_market_cap_universe_queries_screener_and_caches(self, monkeypatch):
+        client = FMPClient(api_key="test-key", max_api_calls=10)
+        client.RATE_LIMIT_DELAY = 0
+
+        resp = MagicMock(status_code=200)
+        resp.json.return_value = [
+            {
+                "symbol": "AAPL",
+                "marketCap": 3_500_000_000_000,
+                "sector": "Technology",
+                "exchangeShortName": "NASDAQ",
+            },
+            {
+                "symbol": "MSFT",
+                "marketCap": 3_100_000_000_000,
+                "sector": "Technology",
+                "exchangeShortName": "NASDAQ",
+            },
+        ]
+        get = MagicMock(return_value=resp)
+        monkeypatch.setattr(client.session, "get", get)
+
+        universe = client.get_market_cap_universe(500_000_000.0)
+        assert universe is not None
+        assert set(universe) == {"AAPL", "MSFT"}
+        assert universe["AAPL"]["marketCap"] == 3_500_000_000_000
+        get.assert_called_once_with(
+            "https://financialmodelingprep.com/stable/company-screener",
+            params={"marketCapMoreThan": 500_000_000, "limit": 10000},
+            timeout=30,
+        )
+
+        # Second call hits cache without another HTTP request
+        cached = client.get_market_cap_universe(500_000_000.0)
+        assert cached == universe
+        assert get.call_count == 1
+
+    @pytest.mark.parametrize(
+        "payload,limit",
+        [
+            ([], 10000),
+            ({"Error Message": "Restricted"}, 10000),
+            ("invalid", 10000),
+            ([{"marketCap": 1_000_000_000}], 10000),
+            (
+                [
+                    {"symbol": "AAPL", "marketCap": 3e12},
+                    {"symbol": "MSFT", "marketCap": 2e12},
+                ],
+                2,
+            ),
+        ],
+    )
+    def test_fmp_client_get_market_cap_universe_returns_none_when_unusable_or_truncated(
+        self, payload, limit, monkeypatch
+    ):
+        client = FMPClient(api_key="test-key", max_api_calls=10)
+        client.RATE_LIMIT_DELAY = 0
+        resp = MagicMock(status_code=200)
+        resp.json.return_value = payload
+        monkeypatch.setattr(client.session, "get", MagicMock(return_value=resp))
+
+        assert client.get_market_cap_universe(500_000_000, limit=limit) is None
+
+    def test_mode_a_filters_large_earnings_season_in_one_screener_call(self, monkeypatch):
+        """1,100 earnings symbols complete within the default 200-call budget."""
+        client = FMPClient(api_key="test-key", max_api_calls=200)
+        client.RATE_LIMIT_DELAY = 0
+
+        earnings_rows = [
+            {"symbol": f"SYM{i:04d}", "date": "2026-12-06", "time": "amc"} for i in range(1100)
+        ]
+        screener_rows = [
+            {"symbol": "SYM0001", "marketCap": 2_000_000_000, "exchangeShortName": "NASDAQ"},
+            {"symbol": "SYM0500", "marketCap": 800_000_000, "exchangeShortName": "NYSE"},
+            {"symbol": "OTHER", "marketCap": 5_000_000_000, "exchangeShortName": "NYSE"},
+        ]
+        called_urls = []
+
+        def respond(url, params, timeout):
+            called_urls.append(url)
+            r = MagicMock(status_code=200)
+            if url.endswith("/earnings-calendar"):
+                r.json.return_value = earnings_rows
+            elif url.endswith("/company-screener"):
+                r.json.return_value = screener_rows
+            else:
+                raise AssertionError(f"unexpected endpoint called: {url}")
+            return r
+
+        monkeypatch.setattr(client.session, "get", MagicMock(side_effect=respond))
+
+        candidates, reason = _get_candidates_mode_a(client, self._args(lookback_days=0))
+        assert reason is None
+        assert {c["symbol"] for c in candidates} == {"SYM0001", "SYM0500"}
+        assert client.api_calls_made == 2
+        assert all(not u.endswith("/profile") for u in called_urls)
+
+    def test_mode_a_absent_symbols_report_all_below_market_cap_floor(self, monkeypatch):
+        """When screener succeeds with valid rows and no earnings symbol is in the map,
+        report all_below_market_cap_floor (not profiles_missing_required_field:marketCap)."""
+        client = FMPClient(api_key="test-key", max_api_calls=50)
+        client.RATE_LIMIT_DELAY = 0
+
+        def respond(url, params, timeout):
+            r = MagicMock(status_code=200)
+            if url.endswith("/earnings-calendar"):
+                r.json.return_value = [{"symbol": "TINY", "date": "2026-12-06", "time": "bmo"}]
+            elif url.endswith("/company-screener"):
+                r.json.return_value = [{"symbol": "AAPL", "marketCap": 3_500_000_000_000}]
+            else:
+                raise AssertionError(f"unexpected endpoint: {url}")
+            return r
+
+        monkeypatch.setattr(client.session, "get", MagicMock(side_effect=respond))
+
+        candidates, reason = _get_candidates_mode_a(client, self._args(lookback_days=0))
+        assert candidates == []
+        assert reason == "all_below_market_cap_floor"
+
+    def test_mode_a_falls_back_to_per_symbol_profiles_on_truncation(self, monkeypatch):
+        """When screener response hits limit (possibly truncated), fall back to /profile."""
+        client = FMPClient(api_key="test-key", max_api_calls=50)
+        client.RATE_LIMIT_DELAY = 0
+        trunc_rows = [{"symbol": f"U{i}", "marketCap": 1_000_000_000} for i in range(10000)]
+
+        def respond(url, params, timeout):
+            r = MagicMock(status_code=200)
+            if url.endswith("/earnings-calendar"):
+                r.json.return_value = [{"symbol": "ADRSYM", "date": "2026-12-06", "time": "amc"}]
+            elif url.endswith("/company-screener"):
+                r.json.return_value = trunc_rows
+            elif url.endswith("/profile"):
+                r.json.return_value = [{"symbol": "ADRSYM", "marketCap": 900_000_000}]
+            else:
+                raise AssertionError(f"unexpected endpoint: {url}")
+            return r
+
+        monkeypatch.setattr(client.session, "get", MagicMock(side_effect=respond))
+
+        candidates, reason = _get_candidates_mode_a(client, self._args(lookback_days=0))
+        assert reason is None
+        assert len(candidates) == 1
+        assert candidates[0]["symbol"] == "ADRSYM"
+        assert client.api_calls_made == 3
+
+    def test_mode_a_screener_budget_exhaustion_maps_to_profiles_budget_exhausted(self, monkeypatch):
+        client = FMPClient(api_key="test-key", max_api_calls=1)
+        client.RATE_LIMIT_DELAY = 0
+        cal = MagicMock(status_code=200)
+        cal.json.return_value = [{"symbol": "AAPL", "date": "2026-12-06", "time": "amc"}]
+        monkeypatch.setattr(client.session, "get", MagicMock(return_value=cal))
+
+        candidates, reason = _get_candidates_mode_a(client, self._args(lookback_days=0))
+        assert candidates == []
+        assert reason == "profiles_budget_exhausted"
