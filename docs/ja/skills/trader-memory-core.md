@@ -82,7 +82,9 @@ IDEA / ENTRY_READY / ACTIVE / PARTIALLY_CLOSED → INVALIDATED
 
 ## 4. クイックスタート
 
-依存関係をインストールし、リポジトリのルートで実行します。Python例は既存thesisを使うため、`REPLACE_WITH_EXISTING_THESIS_ID` を実際のIDに置き換え、更新前にレポートのパスと日付を合わせてください。ランチャーはstore/ingest/reviewの引数を転送し、uvがあれば `uv run --project` を使用します。
+依存関係をインストールし、リポジトリのルートで実行します。Python例は既存thesisを使うため、`REPLACE_WITH_EXISTING_THESIS_ID` を実際のIDに置き換え、更新前にレポートのパスと日付を合わせてください。ランチャーはstore/ingest/reviewの引数を転送し、uvが利用可能で、対象スクリプトが `pyproject.toml` のあるリポジトリに属する場合に `uv run --project` を使用します。
+
+pluginや展開した `.skill` では、uvがPATHにあっても現在のPythonで隣接スクリプトを実行します。先にそのPythonへスキルの `requirements.txt` の依存関係をインストールしてください。`jsonschema` または `PyYAML` が不足すると、導入手順を表示して終了コード3を返します。別のcheckoutのスクリプトと環境を明示的に使う場合だけ `CLAUDE_TRADING_SKILLS_REPO` を設定してください。無関係な祖先プロジェクトは自動選択しません。
 
 過去日の例を順に記録する場合、最初のthesis履歴は2026年3月15日以前である必要があります。履歴の時刻は時系列を維持し、実際の記録日に合わせてください。
 
