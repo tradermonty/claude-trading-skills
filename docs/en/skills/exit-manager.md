@@ -3,7 +3,7 @@ layout: default
 title: "Exit Manager"
 grand_parent: English
 parent: Skill Guides
-nav_order: 31
+nav_order: 32
 lang_peer: /ja/skills/exit-manager/
 permalink: /en/skills/exit-manager/
 generated: true

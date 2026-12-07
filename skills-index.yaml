@@ -357,6 +357,46 @@ skills:
   - yield_growth_metrics
   workflows:
   - kanchi-dividend-weekly
+- id: dividend-growth-ranker
+  display_name: Dividend Growth Ranker
+  category: dividend-income
+  status: beta
+  verification:
+    instruction_contract: not_verified
+    unit_tests: not_verified
+    workflow_contract: not_applicable
+    end_to_end_replay: not_verified
+    data_provenance: not_verified
+    financial_logic_review: not_verified
+    empirical_validation: not_verified
+    security_review: not_verified
+  operational_role:
+    type: standalone
+    rationale: Ranks an explicitly dated universe and dividend snapshot on demand using the fixed G1 research rules.
+  summary: Ranks regular dividend growth over four completed calendar years with the fixed G1 rules,
+    auditable exclusions, and up to ten 10% target weights plus a BIL remainder. Offline research screen.
+  timeframe: research
+  difficulty: intermediate
+  integrations:
+  - id: snapshot_json
+    type: local_file
+    requirement: required
+    note: Dated universe, split-consistent prices, and regular-dividend events in a local JSON snapshot
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Deterministic standard-library Python engine; no network or API key required
+  - id: fmp_mcp
+    type: mcp
+    requirement: optional
+    note: Optional external FMP MCP acquisition for snapshot preparation; the engine does not call the provider
+  inputs:
+  - dated_universe_and_dividend_snapshot
+  outputs:
+  - ranked_dividend_candidates
+  - candidate_exclusion_audit
+  - proposed_target_weights
+  workflows: []
 - id: downtrend-duration-analyzer
   display_name: Downtrend Duration Analyzer
   category: market-regime

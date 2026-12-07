@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 77 | 63 | 13 | 3 | 74 | 74 | 0 |
+| 78 | 63 | 14 | 3 | 75 | 75 | 0 |
 
 ## テストカバレッジ
 
@@ -39,13 +39,14 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 35 |
+| オフライン（外部データなし） | 36 |
 
 ## ベータパイプライン
 
 | スキル | ベータ経過日数 |
 |---|---:|
 | `crypto-regime-analyzer` | not yet measured |
+| `dividend-growth-ranker` | not yet measured |
 | `fxmacrodata-calendar` | not yet measured |
 | `manifoldbt-backtester` | not yet measured |
 | `mt5-robot-tester` | not yet measured |
@@ -72,6 +73,7 @@ generated: true
 | **Crypto Regime Analyzer** (`crypto-regime-analyzer`) | ベータ | はい | はい | 91.9% |
 | **Data Quality Checker** (`data-quality-checker`) | 本番 | はい | はい | 81.9% |
 | **Dividend Growth Pullback Screener** (`dividend-growth-pullback-screener`) | 本番 | はい | はい | 86.9% |
+| **Dividend Growth Ranker** (`dividend-growth-ranker`) | ベータ | はい | はい | not yet measured |
 | **Downtrend Duration Analyzer** (`downtrend-duration-analyzer`) | 本番 | はい | はい | 86.4% |
 | **Drawdown Circuit Breaker** (`drawdown-circuit-breaker`) | 本番 | はい | はい | 90.0% |
 | **Dual Axis Skill Reviewer** (`dual-axis-skill-reviewer`) | 本番 | はい | はい | 73.2% |

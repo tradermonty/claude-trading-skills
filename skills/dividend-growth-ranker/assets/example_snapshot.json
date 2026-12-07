@@ -1,0 +1,484 @@
+{
+  "schema_version": "g1-snapshot/v1",
+  "as_of": "2026-06-30",
+  "collected_at": "2026-07-01T00:00:00Z",
+  "profile": "custom",
+  "universe": {
+    "name": "Fictional demonstration universe",
+    "effective_date": "2026-06-30",
+    "source": "synthetic-example; not the Dow and not real investment candidates",
+    "complete": true,
+    "members": [
+      "SYN1",
+      "SYN2",
+      "SYN3"
+    ]
+  },
+  "securities": [
+    {
+      "symbol": "SYN1",
+      "company_name": "Synthetic Growing Dividend Company",
+      "identity_verified": true,
+      "price": {
+        "date": "2026-06-30",
+        "close": 100,
+        "basis": "decision_date",
+        "currency": "USD",
+        "source": "synthetic-example; fictional data, not market observations"
+      },
+      "dividends": {
+        "basis": "decision_date",
+        "basis_date": "2026-06-30",
+        "source": "synthetic-example; fictional data, not market observations",
+        "complete": true,
+        "coverage_start": "2021-01-01",
+        "coverage_end": "2026-06-30",
+        "events": [
+          {
+            "ex_date": "2021-11-15",
+            "amount": 0.2,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2021-10-20"
+          },
+          {
+            "ex_date": "2022-02-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-02-01"
+          },
+          {
+            "ex_date": "2022-05-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-05-01"
+          },
+          {
+            "ex_date": "2022-08-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-08-01"
+          },
+          {
+            "ex_date": "2022-11-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-11-01"
+          },
+          {
+            "ex_date": "2023-02-15",
+            "amount": 0.275,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-02-01"
+          },
+          {
+            "ex_date": "2023-05-15",
+            "amount": 0.275,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-05-01"
+          },
+          {
+            "ex_date": "2023-08-15",
+            "amount": 0.275,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-08-01"
+          },
+          {
+            "ex_date": "2023-11-15",
+            "amount": 0.275,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-11-01"
+          },
+          {
+            "ex_date": "2024-02-15",
+            "amount": 0.3025,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-02-01"
+          },
+          {
+            "ex_date": "2024-05-15",
+            "amount": 0.3025,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-05-01"
+          },
+          {
+            "ex_date": "2024-08-15",
+            "amount": 0.3025,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-08-01"
+          },
+          {
+            "ex_date": "2024-11-15",
+            "amount": 0.3025,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-11-01"
+          },
+          {
+            "ex_date": "2025-02-15",
+            "amount": 0.33275,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-02-01"
+          },
+          {
+            "ex_date": "2025-05-15",
+            "amount": 0.33275,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-05-01"
+          },
+          {
+            "ex_date": "2025-08-15",
+            "amount": 0.33275,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-08-01"
+          },
+          {
+            "ex_date": "2025-11-15",
+            "amount": 0.33275,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-11-01"
+          },
+          {
+            "ex_date": "2026-02-15",
+            "amount": 0.33275,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2026-02-01"
+          },
+          {
+            "ex_date": "2026-05-15",
+            "amount": 0.33275,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2026-05-01"
+          }
+        ]
+      }
+    },
+    {
+      "symbol": "SYN2",
+      "company_name": "Synthetic Interrupted Growth Company",
+      "identity_verified": true,
+      "price": {
+        "date": "2026-06-30",
+        "close": 90,
+        "basis": "decision_date",
+        "currency": "USD",
+        "source": "synthetic-example; fictional data, not market observations"
+      },
+      "dividends": {
+        "basis": "decision_date",
+        "basis_date": "2026-06-30",
+        "source": "synthetic-example; fictional data, not market observations",
+        "complete": true,
+        "coverage_start": "2021-01-01",
+        "coverage_end": "2026-06-30",
+        "events": [
+          {
+            "ex_date": "2021-11-15",
+            "amount": 0.2,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2021-10-20"
+          },
+          {
+            "ex_date": "2022-02-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-02-01"
+          },
+          {
+            "ex_date": "2022-05-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-05-01"
+          },
+          {
+            "ex_date": "2022-08-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-08-01"
+          },
+          {
+            "ex_date": "2022-11-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-11-01"
+          },
+          {
+            "ex_date": "2023-02-15",
+            "amount": 0.325,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-02-01"
+          },
+          {
+            "ex_date": "2023-05-15",
+            "amount": 0.325,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-05-01"
+          },
+          {
+            "ex_date": "2023-08-15",
+            "amount": 0.325,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-08-01"
+          },
+          {
+            "ex_date": "2023-11-15",
+            "amount": 0.325,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-11-01"
+          },
+          {
+            "ex_date": "2024-02-15",
+            "amount": 0.3,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-02-01"
+          },
+          {
+            "ex_date": "2024-05-15",
+            "amount": 0.3,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-05-01"
+          },
+          {
+            "ex_date": "2024-08-15",
+            "amount": 0.3,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-08-01"
+          },
+          {
+            "ex_date": "2024-11-15",
+            "amount": 0.3,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-11-01"
+          },
+          {
+            "ex_date": "2025-02-15",
+            "amount": 0.375,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-02-01"
+          },
+          {
+            "ex_date": "2025-05-15",
+            "amount": 0.375,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-05-01"
+          },
+          {
+            "ex_date": "2025-08-15",
+            "amount": 0.375,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-08-01"
+          },
+          {
+            "ex_date": "2025-11-15",
+            "amount": 0.375,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-11-01"
+          },
+          {
+            "ex_date": "2026-02-15",
+            "amount": 0.375,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2026-02-01"
+          },
+          {
+            "ex_date": "2026-05-15",
+            "amount": 0.375,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2026-05-01"
+          }
+        ]
+      }
+    },
+    {
+      "symbol": "SYN3",
+      "company_name": "Synthetic Low Growth Company",
+      "identity_verified": true,
+      "price": {
+        "date": "2026-06-30",
+        "close": 100,
+        "basis": "decision_date",
+        "currency": "USD",
+        "source": "synthetic-example; fictional data, not market observations"
+      },
+      "dividends": {
+        "basis": "decision_date",
+        "basis_date": "2026-06-30",
+        "source": "synthetic-example; fictional data, not market observations",
+        "complete": true,
+        "coverage_start": "2021-01-01",
+        "coverage_end": "2026-06-30",
+        "events": [
+          {
+            "ex_date": "2021-11-15",
+            "amount": 0.2,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2021-10-20"
+          },
+          {
+            "ex_date": "2022-02-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-02-01"
+          },
+          {
+            "ex_date": "2022-05-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-05-01"
+          },
+          {
+            "ex_date": "2022-08-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-08-01"
+          },
+          {
+            "ex_date": "2022-11-15",
+            "amount": 0.25,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2022-11-01"
+          },
+          {
+            "ex_date": "2023-02-15",
+            "amount": 0.2575,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-02-01"
+          },
+          {
+            "ex_date": "2023-05-15",
+            "amount": 0.2575,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-05-01"
+          },
+          {
+            "ex_date": "2023-08-15",
+            "amount": 0.2575,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-08-01"
+          },
+          {
+            "ex_date": "2023-11-15",
+            "amount": 0.2575,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2023-11-01"
+          },
+          {
+            "ex_date": "2024-02-15",
+            "amount": 0.265225,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-02-01"
+          },
+          {
+            "ex_date": "2024-05-15",
+            "amount": 0.265225,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-05-01"
+          },
+          {
+            "ex_date": "2024-08-15",
+            "amount": 0.265225,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-08-01"
+          },
+          {
+            "ex_date": "2024-11-15",
+            "amount": 0.265225,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2024-11-01"
+          },
+          {
+            "ex_date": "2025-02-15",
+            "amount": 0.27318175,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-02-01"
+          },
+          {
+            "ex_date": "2025-05-15",
+            "amount": 0.27318175,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-05-01"
+          },
+          {
+            "ex_date": "2025-08-15",
+            "amount": 0.27318175,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-08-01"
+          },
+          {
+            "ex_date": "2025-11-15",
+            "amount": 0.27318175,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2025-11-01"
+          },
+          {
+            "ex_date": "2026-02-15",
+            "amount": 0.27318175,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2026-02-01"
+          },
+          {
+            "ex_date": "2026-05-15",
+            "amount": 0.27318175,
+            "label": "Ordinary",
+            "frequency": "Quarterly",
+            "available_date": "2026-05-01"
+          }
+        ]
+      }
+    }
+  ]
+}
