@@ -585,6 +585,28 @@ def test_cli_failure_is_nonzero_stderr_and_does_not_emit_success_artifacts(tmp_p
     assert not output_dir.exists() or not list(output_dir.iterdir())
 
 
+def test_bundled_example_runs_from_an_unrelated_working_directory(tmp_path):
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT_DIR / "run_example.py")],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=20,
+    )
+    assert result.returncode == 0, result.stderr
+    output_dir = tmp_path / "reports"
+    stem = "g1_dividend_growth_2026-06-30"
+    assert {path.name for path in output_dir.iterdir()} == {
+        f"{stem}.json",
+        f"{stem}.md",
+        f"{stem}.csv",
+    }
+    report = json.loads((output_dir / f"{stem}.json").read_text())
+    assert report["profile"] == "custom"
+    assert [row["symbol"] for row in report["selected"]] == ["SYN1"]
+
+
 @pytest.mark.parametrize("location", ["root", "nested_price"])
 def test_cli_rejects_duplicate_json_keys_instead_of_overwriting_financial_evidence(
     tmp_path, location

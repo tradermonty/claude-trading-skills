@@ -40,7 +40,7 @@ Keep this workflow separate from `dividend-growth-pullback-screener`, whose tech
 ## 2. Prerequisites
 
 - Use Python 3.9 or later. The bundled script uses only the standard library.
-- Prepare the snapshot described in [references/input-schema.md](references/input-schema.md).
+- Prepare the snapshot described in bundled `references/input-schema.md` ([source](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/dividend-growth-ranker/references/input-schema.md)).
 - Obtain documented market data through an available connector or supplied files. The script itself needs no API key and makes no network requests. Provider subscriptions may be required for the acquisition step.
 - Use USD prices and dividends with a documented common share basis.
 
@@ -73,7 +73,7 @@ The researched strategy selected at the last June trading-session close and exec
 
 ### 2. Prepare and audit the evidence
 
-Read [references/data-acquisition.md](references/data-acquisition.md) before converting provider data. Preserve sources, collection time, coverage dates, and security identity.
+Read bundled `references/data-acquisition.md` ([source](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/dividend-growth-ranker/references/data-acquisition.md)) before converting provider data. Preserve sources, collection time, coverage dates, and security identity.
 
 Include:
 
@@ -100,12 +100,11 @@ For the bundled fictional demonstration, run:
 
 <!-- exec: offline ci -->
 ```bash
-python3 skills/dividend-growth-ranker/scripts/screen_dividend_growth.py \
-  --input-json skills/dividend-growth-ranker/assets/example_snapshot.json \
+python3 skills/dividend-growth-ranker/scripts/run_example.py \
   --output-dir reports/
 ```
 
-The example contains synthetic companies and prices. Never present it as a current market screen.
+The example runner locates its bundled snapshot relative to the installed skill, so input lookup is independent of the working directory. It contains synthetic companies and prices. Never present it as a current market screen.
 
 ### 4. Read the full audit
 
@@ -141,4 +140,5 @@ Keep the generated artifacts in English. Discuss their interpretation in the use
 
 **Scripts:**
 
+- `skills/dividend-growth-ranker/scripts/run_example.py`
 - `skills/dividend-growth-ranker/scripts/screen_dividend_growth.py`
