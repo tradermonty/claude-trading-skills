@@ -127,6 +127,8 @@ See the [Changelog](CHANGELOG.md) for changes and the [release compatibility and
 2. For an individual account, open **Settings > Capabilities** and enable **Code execution and file creation**. Team and Enterprise users may need an organization owner to enable Skills.
 3. Open **Customize > Skills**, upload the ZIP, confirm it appears in the list, and enable it if needed (see Anthropic's [current Skills help](https://support.claude.com/en/articles/12512180-use-skills-in-claude)).
 
+> Note: the repository ZIP from GitHub's **Code > Download ZIP** is not a skill or plugin package and is not supported for upload. Upload one `.skill` file per skill instead, or install a theme plugin as described in [Install the agents skills marketplace](#install-the-agents-skills-marketplace).
+
 ### Use with Claude Code (desktop or CLI)
 1. Clone or download this repository.
 2. Copy the desired skill folder (e.g., `backtest-expert`) to `~/.claude/skills/` for personal use or `.claude/skills/` inside a project (see the [Claude Code setup guide](https://code.claude.com/docs/en/getting-started)).
