@@ -240,6 +240,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Crypto Regime Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Free public API, no key; universe, price history, BTC dominance; Public futures endpoint for perp funding; component skipped if unreachable; Offline snapshot path (--input-json); schema in references |
 | **Data Quality Checker** | ❌ Not used | ❌ Not used | ❌ Not used | Local markdown validation; works offline |
 | **Dividend Growth Pullback Screener** | ✅ Required | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API; FMP-only mode needs a plan that includes the stock screener, otherwise use FINVIZ |
+| **Dividend Growth Ranker** | ❌ Not used | ❌ Not used | ❌ Not used | Dated universe, split-consistent prices, and regular-dividend events in a local JSON snapshot; Deterministic standard-library Python engine; no network or API key required; Optional external FMP MCP acquisition for snapshot preparation; the engine does not call the provider |
 | **Downtrend Duration Analyzer** | ✅ Required | ❌ Not used | ❌ Not used | FMP stock universe and historical prices; the company screener needs a paid FMP plan (HTTP 402/403 on a Basic key) |
 | **Drawdown Circuit Breaker** | ❌ Not used | ❌ Not used | ❌ Not used | Reads trader-memory-core thesis YAML files; pure calculation, works offline |
 | **Dual Axis Skill Reviewer** | ❌ Not used | ❌ Not used | ❌ Not used | Deterministic scoring + optional LLM review |

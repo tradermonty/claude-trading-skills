@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 77 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 78 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -55,6 +55,7 @@ A comprehensive catalog of all 77 Claude Trading Skills organized by category. B
 | `crypto-regime-analyzer` | `standalone` | Provides an independent crypto regime assessment on demand. |
 | `data-quality-checker` | `standalone` | Runs directly against a document before publication or review. |
 | `dividend-growth-pullback-screener` | `workflow_step` | — |
+| `dividend-growth-ranker` | `standalone` | Ranks an explicitly dated universe and dividend snapshot on demand using the fixed G1 research rules. |
 | `downtrend-duration-analyzer` | `research_only` | — |
 | `drawdown-circuit-breaker` | `workflow_step` | — |
 | `dual-axis-skill-reviewer` | `workflow_step` | — |
@@ -215,6 +216,7 @@ A comprehensive catalog of all 77 Claude Trading Skills organized by category. B
 
 | Skill | Description | API Requirements |
 |-------|-------------|-----------------|
+| **[Dividend Growth Ranker]({{ '/en/skills/dividend-growth-ranker/' | relative_url }})** | Applies the fixed G1 dividend-growth rules to a dated local snapshot: four completed calendar years with an initiation-year guard, 3-year regular-DPS CAGR of at least 5%, non-decreasing annual DPS, prior-year yield of at least 0.5%, and a regular dividend within 180 days. Produces auditable ranks and up to ten 10% target weights with a BIL remainder. Beta; offline research screen. FMP MCP is an optional external data-preparation route | <span class="badge badge-free">No API</span> |
 | **Kanchi Dividend SOP** | Converts Kanchi-style 5-step dividend investing into a repeatable US-stock workflow. Screening, quality checks, valuation mapping, profit filters, pullback entry planning | <span class="badge badge-optional">FMP Recommended</span> |
 | **Kanchi Dividend Review Monitor** | Forced-review anomaly detection for T1-T5 triggers with deterministic OK/WARN/REVIEW outputs. Local rule-engine script with unit tests for trigger boundaries | <span class="badge badge-optional">FMP Recommended</span> |
 | **Kanchi Dividend US Tax Accounting** | US dividend tax classification and account-location workflow. Qualified vs ordinary assumptions, holding-period checks, and account placement tradeoffs | <span class="badge badge-free">No API</span> |
@@ -267,6 +269,7 @@ A comprehensive catalog of all 77 Claude Trading Skills organized by category. B
 - **[US Undervalued Growth Screener]({{ '/en/skills/us-undervalued-growth-screener/' | relative_url }})** -- Audited GARP screen for US small/mid caps
 - **Value Dividend Screener** -- High-yield value stocks with sustainability checks
 - **Dividend Growth Pullback Screener** -- Growth-focused dividend stocks at oversold entry points
+- **[Dividend Growth Ranker]({{ '/en/skills/dividend-growth-ranker/' | relative_url }})** -- Fixed G1 regular-dividend growth ranking from a dated local snapshot, with candidate-level audit and target weights
 - **Kanchi Dividend SOP** -- Systematic 5-step dividend stock selection process
 
 ### I want to understand market conditions
@@ -321,6 +324,7 @@ A comprehensive catalog of all 77 Claude Trading Skills organized by category. B
 | Crypto Regime Analyzer | -- | -- | -- |
 | Data Quality Checker | -- | -- | -- |
 | Dividend Growth Pullback Screener | Required | Recommended | -- |
+| Dividend Growth Ranker | -- | -- | -- |
 | Downtrend Duration Analyzer | Required | -- | -- |
 | Drawdown Circuit Breaker | -- | -- | -- |
 | Dual Axis Skill Reviewer | -- | -- | -- |

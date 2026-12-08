@@ -19,7 +19,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 77 | 63 | 13 | 3 | 74 | 74 | 0 |
+| 78 | 63 | 14 | 3 | 75 | 75 | 0 |
 
 ## Test coverage
 
@@ -39,13 +39,14 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 35 |
+| offline (no external data source) | 36 |
 
 ## Beta pipeline
 
 | Skill | Days in beta |
 |---|---:|
 | `crypto-regime-analyzer` | not yet measured |
+| `dividend-growth-ranker` | not yet measured |
 | `fxmacrodata-calendar` | not yet measured |
 | `manifoldbt-backtester` | not yet measured |
 | `mt5-robot-tester` | not yet measured |
@@ -72,6 +73,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Crypto Regime Analyzer** (`crypto-regime-analyzer`) | beta | yes | yes | 91.9% |
 | **Data Quality Checker** (`data-quality-checker`) | production | yes | yes | 81.9% |
 | **Dividend Growth Pullback Screener** (`dividend-growth-pullback-screener`) | production | yes | yes | 86.9% |
+| **Dividend Growth Ranker** (`dividend-growth-ranker`) | beta | yes | yes | not yet measured |
 | **Downtrend Duration Analyzer** (`downtrend-duration-analyzer`) | production | yes | yes | 86.4% |
 | **Drawdown Circuit Breaker** (`drawdown-circuit-breaker`) | production | yes | yes | 90.0% |
 | **Dual Axis Skill Reviewer** (`dual-axis-skill-reviewer`) | production | yes | yes | 73.2% |

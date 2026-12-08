@@ -219,6 +219,43 @@ class TestResponseContract:
         with pytest.raises(RuntimeError, match=field):
             fetch_calendar._validate_calendar_payload(_payload(data_quality=quality), "USD")
 
+    def test_point_in_time_unsafe_is_accepted_only_when_allowed(self):
+        quality = dict(SAFE_DATA_QUALITY, point_in_time_safe=False)
+
+        result = fetch_calendar._validate_calendar_payload(
+            _payload(data_quality=quality), "USD", allow_point_in_time_unsafe=True
+        )
+
+        assert result["data_quality"]["point_in_time_safe"] is False
+
+    @pytest.mark.parametrize(
+        ("field", "unsafe_value"),
+        [
+            ("is_official", False),
+            ("is_proxy", True),
+            ("is_fallback", True),
+            ("is_stale", True),
+            ("has_announcement_datetime", False),
+            ("source_type", "fallback"),
+        ],
+    )
+    def test_allowance_covers_no_other_unsafe_quality_field(self, field, unsafe_value):
+        quality = dict(SAFE_DATA_QUALITY, point_in_time_safe=False, **{field: unsafe_value})
+
+        with pytest.raises(RuntimeError, match=field):
+            fetch_calendar._validate_calendar_payload(
+                _payload(data_quality=quality), "USD", allow_point_in_time_unsafe=True
+            )
+
+    @pytest.mark.parametrize("bad_value", [0, None, "false"])
+    def test_allowance_keeps_point_in_time_safe_strictly_typed(self, bad_value):
+        quality = dict(SAFE_DATA_QUALITY, point_in_time_safe=bad_value)
+
+        with pytest.raises(RuntimeError, match="point_in_time_safe must be a boolean"):
+            fetch_calendar._validate_calendar_payload(
+                _payload(data_quality=quality), "USD", allow_point_in_time_unsafe=True
+            )
+
     @pytest.mark.parametrize("announcement_datetime", [None, True, "1800000000"])
     def test_event_requires_integer_announcement_datetime(self, announcement_datetime):
         event = _events([1])[0]
@@ -424,6 +461,109 @@ class TestFetchCalendar:
         with pytest.raises(RuntimeError, match="non-finite number"):
             fetch_calendar.fetch_calendar("usd", 50, 1)
 
+    def test_keyless_point_in_time_unsafe_returns_events_with_warning(self, monkeypatch):
+        quality = dict(
+            SAFE_DATA_QUALITY,
+            point_in_time_safe=False,
+            unknown_publication_time_count=2,
+            unverified_vintage_count=0,
+        )
+        payload = _payload(_events([1, 2]), data_quality=quality)
+        monkeypatch.delenv("FXMACRODATA_API_KEY", raising=False)
+        monkeypatch.setattr(fetch_calendar, "_urlopen", lambda *a, **k: _FakeResponse(payload))
+
+        result = fetch_calendar.fetch_calendar("usd", 50, 1)
+
+        assert [event["release"] for event in result["events"]] == ["event_0"]
+        assert result["data_quality"]["point_in_time_safe"] is False
+        assert len(result["warnings"]) == 1
+        warning = result["warnings"][0]
+        assert "data_quality.point_in_time_safe is false" in warning
+        assert "unknown_publication_time_count=2" in warning
+        assert "unverified_vintage_count=0" in warning
+        assert "FXMACRODATA_API_KEY" in warning
+
+    @pytest.mark.parametrize("bad_count", [None, True, "2", 2.5])
+    def test_keyless_warning_omits_absent_or_non_integer_counts(self, monkeypatch, bad_count):
+        quality = dict(SAFE_DATA_QUALITY, point_in_time_safe=False)
+        if bad_count is not None:
+            quality["unknown_publication_time_count"] = bad_count
+        monkeypatch.delenv("FXMACRODATA_API_KEY", raising=False)
+        monkeypatch.setattr(
+            fetch_calendar,
+            "_urlopen",
+            lambda *a, **k: _FakeResponse(_payload(data_quality=quality)),
+        )
+
+        result = fetch_calendar.fetch_calendar("usd", 50, 1)
+
+        assert len(result["warnings"]) == 1
+        assert "data_quality.point_in_time_safe is false;" in result["warnings"][0]
+        assert "unknown_publication_time_count" not in result["warnings"][0]
+
+    @pytest.mark.parametrize("empty_key", ["", "   "])
+    def test_blank_key_counts_as_keyless(self, monkeypatch, empty_key):
+        quality = dict(SAFE_DATA_QUALITY, point_in_time_safe=False)
+        monkeypatch.setenv("FXMACRODATA_API_KEY", empty_key)
+        monkeypatch.setattr(
+            fetch_calendar,
+            "_urlopen",
+            lambda *a, **k: _FakeResponse(_payload(data_quality=quality)),
+        )
+
+        result = fetch_calendar.fetch_calendar("usd", 50, 1)
+
+        assert len(result["warnings"]) == 1
+
+    def test_keyed_point_in_time_unsafe_still_fails_closed(self, monkeypatch):
+        quality = dict(SAFE_DATA_QUALITY, point_in_time_safe=False)
+        monkeypatch.setenv("FXMACRODATA_API_KEY", "KEYED_SECRET")
+        monkeypatch.setattr(
+            fetch_calendar,
+            "_urlopen",
+            lambda *a, **k: _FakeResponse(_payload(_events([1]), data_quality=quality)),
+        )
+
+        with pytest.raises(RuntimeError, match="point_in_time_safe is not analysis-ready"):
+            fetch_calendar.fetch_calendar("usd", 50, 1)
+
+    @pytest.mark.parametrize(
+        ("field", "unsafe_value"),
+        [
+            ("is_official", False),
+            ("is_proxy", True),
+            ("is_fallback", True),
+            ("is_stale", True),
+            ("has_announcement_datetime", False),
+            ("source_type", "fallback"),
+        ],
+    )
+    def test_keyless_other_unsafe_quality_still_fails_closed(
+        self, monkeypatch, field, unsafe_value
+    ):
+        quality = dict(SAFE_DATA_QUALITY, point_in_time_safe=False, **{field: unsafe_value})
+        monkeypatch.delenv("FXMACRODATA_API_KEY", raising=False)
+        monkeypatch.setattr(
+            fetch_calendar,
+            "_urlopen",
+            lambda *a, **k: _FakeResponse(_payload(data_quality=quality)),
+        )
+
+        with pytest.raises(RuntimeError, match=field):
+            fetch_calendar.fetch_calendar("usd", 50, 1)
+
+    @pytest.mark.parametrize("api_key", [None, "KEYED_SECRET"])
+    def test_safe_response_has_no_warnings(self, monkeypatch, api_key):
+        if api_key is None:
+            monkeypatch.delenv("FXMACRODATA_API_KEY", raising=False)
+        else:
+            monkeypatch.setenv("FXMACRODATA_API_KEY", api_key)
+        monkeypatch.setattr(fetch_calendar, "_urlopen", lambda *a, **k: _FakeResponse(_payload()))
+
+        result = fetch_calendar.fetch_calendar("usd", 50, 1)
+
+        assert result["warnings"] == []
+
     def test_uses_canonical_api_host(self, monkeypatch):
         seen_urls = []
 
@@ -626,11 +766,11 @@ class TestMainErrorHandling:
             _payload(data_quality=dict(SAFE_DATA_QUALITY, is_fallback=True)),
             _payload(data_quality=dict(SAFE_DATA_QUALITY, is_proxy=True)),
             _payload(data_quality=dict(SAFE_DATA_QUALITY, has_announcement_datetime=False)),
-            _payload(data_quality=dict(SAFE_DATA_QUALITY, point_in_time_safe=False)),
             _payload([{"market_tier": 1, "release": "inflation"}]),
         ],
     )
     def test_contract_violation_exits_nonzero_without_traceback(self, monkeypatch, capsys, payload):
+        monkeypatch.delenv("FXMACRODATA_API_KEY", raising=False)
         monkeypatch.setattr(
             fetch_calendar,
             "_urlopen",
@@ -646,6 +786,63 @@ class TestMainErrorHandling:
         assert captured.out == ""
         assert "Error:" in captured.err
         assert "Traceback" not in captured.err
+
+    def test_keyed_point_in_time_unsafe_exits_nonzero_without_output(self, monkeypatch, capsys):
+        quality = dict(SAFE_DATA_QUALITY, point_in_time_safe=False)
+        monkeypatch.setenv("FXMACRODATA_API_KEY", "CLI_SECRET")
+        monkeypatch.setattr(
+            fetch_calendar,
+            "_urlopen",
+            lambda *a, **k: _FakeResponse(_payload(_events([1]), data_quality=quality)),
+        )
+        monkeypatch.setattr(sys, "argv", ["fetch_calendar.py", "--currency", "usd"])
+
+        with pytest.raises(SystemExit) as exc_info:
+            fetch_calendar.main()
+
+        assert exc_info.value.code != 0
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "point_in_time_safe is not analysis-ready" in captured.err
+        assert "Warning:" not in captured.err
+        assert "CLI_SECRET" not in captured.err
+
+    def test_keyless_point_in_time_unsafe_warns_and_exits_zero(self, monkeypatch, capsys):
+        quality = dict(
+            SAFE_DATA_QUALITY, point_in_time_safe=False, unknown_publication_time_count=2
+        )
+        monkeypatch.delenv("FXMACRODATA_API_KEY", raising=False)
+        monkeypatch.setattr(
+            fetch_calendar,
+            "_urlopen",
+            lambda *a, **k: _FakeResponse(_payload(_events([1]), data_quality=quality)),
+        )
+        monkeypatch.setattr(sys, "argv", ["fetch_calendar.py", "--currency", "usd"])
+
+        with pytest.raises(SystemExit) as exc_info:
+            fetch_calendar.main()
+
+        assert exc_info.value.code == 0
+        captured = capsys.readouterr()
+        output = json.loads(captured.out)
+        assert [event["release"] for event in output["events"]] == ["event_0"]
+        assert len(output["warnings"]) == 1
+        assert "unknown_publication_time_count=2" in output["warnings"][0]
+        assert captured.err == f"Warning: {output['warnings'][0]}\n"
+        assert "Error:" not in captured.err
+
+    def test_safe_response_prints_empty_warnings_and_no_stderr(self, monkeypatch, capsys):
+        monkeypatch.delenv("FXMACRODATA_API_KEY", raising=False)
+        monkeypatch.setattr(fetch_calendar, "_urlopen", lambda *a, **k: _FakeResponse(_payload()))
+        monkeypatch.setattr(sys, "argv", ["fetch_calendar.py", "--currency", "usd"])
+
+        with pytest.raises(SystemExit) as exc_info:
+            fetch_calendar.main()
+
+        assert exc_info.value.code == 0
+        captured = capsys.readouterr()
+        assert json.loads(captured.out)["warnings"] == []
+        assert captured.err == ""
 
     def test_deep_finite_value_is_checked_iteratively_at_cli_level(self, monkeypatch, capsys):
         payload = _payload()

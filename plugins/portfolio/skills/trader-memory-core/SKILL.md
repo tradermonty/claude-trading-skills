@@ -28,7 +28,7 @@ Phase 1 supports single-ticker theses: dividend_income, growth_momentum, mean_re
 
 ### How to invoke the CLI
 
-Use the stdlib-only launcher `trader_memory_cli.py` for all CLI work. It transparently routes through `uv run --project <repo>` when `uv` is available, so the repo's pinned `jsonschema` is reachable even from a foreign cwd or from `python3` with no global `jsonschema` (e.g. cron / Hermes profile runs):
+Use the stdlib-only launcher `trader_memory_cli.py` for all CLI work. In a repository checkout with `pyproject.toml`, it routes through `uv run --project <repo>` when `uv` is available, so project dependencies are reachable even from a foreign cwd (e.g. cron / Hermes profile runs). A plugin or extracted `.skill` uses its adjacent scripts with the current Python interpreter; having `uv` on PATH does not switch it into an unrelated project:
 
 ```bash
 # From inside the repo
@@ -42,15 +42,13 @@ python3 "$CLAUDE_TRADING_SKILLS_REPO/skills/trader-memory-core/scripts/trader_me
 
 Subcommands: `store` → `thesis_store.py`, `ingest` → `thesis_ingest.py`, `review` → `thesis_review.py`. Everything after the subcommand is forwarded verbatim, so existing argument flags (`--state-dir`, `transition`, `open-position`, etc.) work unchanged.
 
-If the launcher reports that `jsonschema` is not importable AND `uv` is not on `PATH`, the actionable fixes (in priority order) are:
+For a plugin or extracted `.skill`, install its `requirements.txt` into the Python interpreter used to invoke the launcher. The direct-interpreter path checks both `jsonschema` and `PyYAML`; missing dependencies return exit 3 with installation guidance. For example:
 
-1. Install `uv` (https://docs.astral.sh/uv/) and re-run the launcher.
-2. Install the project's dependencies into the current interpreter:
-   ```bash
-   uv pip install -e /path/to/claude-trading-skills
-   # or, as a last resort:
-   python3 -m pip install jsonschema
-   ```
+```bash
+python3 -m pip install -r /path/to/trader-memory-core/requirements.txt
+```
+
+To use a repository environment instead, install `uv` (https://docs.astral.sh/uv/) and set `CLAUDE_TRADING_SKILLS_REPO` to a checkout containing `pyproject.toml`. This explicit override selects that repository's target scripts. Without uv, the launcher checks dependencies and uses the current interpreter.
 
 Do **not** treat the thesis store as unavailable and do **not** mutate `state/theses/*.yaml` by hand to work around a missing dependency — schema validation is part of thesis state integrity.
 
