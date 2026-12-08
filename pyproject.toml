@@ -89,6 +89,7 @@ testpaths = [
     "skills/crypto-regime-analyzer/scripts/tests",
     "skills/data-quality-checker/scripts/tests",
     "skills/dividend-growth-pullback-screener/scripts/tests",
+    "skills/dividend-growth-ranker/scripts/tests",
     "skills/downtrend-duration-analyzer/scripts/tests",
     "skills/drawdown-circuit-breaker/scripts/tests",
     "skills/dual-axis-skill-reviewer/scripts/tests",

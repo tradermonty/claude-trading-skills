@@ -715,7 +715,7 @@ class FakeFMP:
 
     def get_key_metrics(self, symbol, limit=5):
         self._maybe_trip("metrics")
-        value = [{"roe": 0.15}]
+        value = self.cfg.get("metrics", {}).get(symbol, [{"roe": 0.15}])
         self._note_fetch(symbol, value)
         return value
 
@@ -1114,6 +1114,39 @@ class TestScreeningPipeline:
         assert "Found 1 initial candidates" in err
         assert "Found 1 oversold stocks" in err
 
+    @pytest.mark.parametrize(
+        ("metrics", "expected"),
+        [
+            ([{"roe": None}], None),
+            ([{"roe": float("nan")}], None),
+            ([{"roe": float("inf")}], None),
+            ([{"roe": float("-inf")}], None),
+            ([{"roe": True}], None),
+            ([{"roe": False}], None),
+            ([{"roe": 10**400}], None),
+            ([{"roe": "n/a"}], None),
+            ([{}], None),
+            ([], None),
+            ([{"roe": 0}], 0.0),
+            ([{"roe": 0.15}], 15.0),
+        ],
+    )
+    def test_unavailable_roe_is_unknown_and_keeps_other_candidates(
+        self, fake_fmp, metrics, expected
+    ):
+        """Issue #961: a null ROE aborted the whole run with TypeError."""
+        symbols = ("GOOD", "ALSO")
+        fake_fmp.cfg = {
+            "candidates": [_good_candidate(s, sector="Utilities") for s in symbols],
+            "income": {s: _income() for s in symbols},
+            "dividends": {s: _dividend_history() for s in symbols},
+            "prices": {s: _falling_prices() for s in symbols},
+            "metrics": {"GOOD": metrics},
+        }
+        results = mod.screen_value_dividend_stocks("fixture-only")
+        roe = {r["symbol"]: r["roe"] for r in results}
+        assert roe == {"GOOD": expected, "ALSO": 15.0}
+
     def test_no_candidates_returns_empty(self, fake_fmp, capsys):
         fake_fmp.cfg = {"candidates": []}
         assert mod.screen_value_dividend_stocks("key") == []
@@ -1346,6 +1379,33 @@ class TestMain:
         self._run(monkeypatch, [] if output is None else ["--output", output])
         expected = tmp_path / (output or "reports/dividend_screener_results.json")
         assert json.loads(expected.read_text(encoding="utf-8"))["stocks"] == [{"symbol": "AAA"}]
+
+    @pytest.mark.parametrize(
+        ("metrics", "expected"),
+        [
+            ([{"roe": None}], None),
+            ([{}], None),
+            ([], None),
+            ([{"roe": 0}], 0.0),
+            ([{"roe": 0.15}], 15.0),
+        ],
+    )
+    def test_nullable_roe_still_writes_the_report(
+        self, fake_fmp, monkeypatch, tmp_path, metrics, expected
+    ):
+        out = tmp_path / "res.json"
+        fake_fmp.cfg = {
+            "candidates": [_good_candidate(sector="Utilities")],
+            "income": {"GOOD": _income()},
+            "dividends": {"GOOD": _dividend_history()},
+            "prices": {"GOOD": _falling_prices()},
+            "metrics": {"GOOD": metrics},
+        }
+        monkeypatch.setenv("FMP_API_KEY", "fake")
+        self._run(monkeypatch, ["--output", str(out)])
+        stocks = json.loads(out.read_text(encoding="utf-8"))["stocks"]
+        assert [(s["symbol"], s["roe"]) for s in stocks] == [("GOOD", expected)]
+        json.dumps(stocks, allow_nan=False)
 
     def test_missing_fmp_key_exits_1(self, monkeypatch, capsys):
         monkeypatch.delenv("FMP_API_KEY", raising=False)
