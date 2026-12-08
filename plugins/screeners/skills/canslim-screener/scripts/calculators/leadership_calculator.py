@@ -36,6 +36,12 @@ Score Bands (vs benchmark, weighted relative performance):
 
 When no benchmark is available, scoring falls back to the weighted absolute performance
 of the stock and a 20% penalty is applied (preserves the legacy fallback behavior).
+
+rs_scoring_path names the branch that produced the score: "weighted_relative",
+"weighted_absolute", "legacy_relative" or "legacy_absolute" (None when nothing was
+scored). Only the two relative paths measure the stock against the benchmark; a
+benchmark too short for any period window still gives sp500_52w_performance, but the
+score then comes from the absolute path.
 """
 
 from typing import Optional
@@ -43,6 +49,7 @@ from typing import Optional
 # Multi-period configuration (trading days)
 DEFAULT_PERIODS_DAYS = {"3m": 63, "6m": 126, "12m": 252}
 DEFAULT_PERIOD_WEIGHTS = {"3m": 0.40, "6m": 0.30, "12m": 0.30}
+RELATIVE_SCORING_PATHS = frozenset({"weighted_relative", "legacy_relative"})
 
 
 def _sort_prices_ascending(prices: list[dict]) -> list[dict]:
@@ -366,15 +373,19 @@ def calculate_leadership(
     if multi["weighted_relative_performance"] is not None:
         scoring_input = multi["weighted_relative_performance"]
         has_benchmark = True
+        scoring_path = "weighted_relative"
     elif multi["weighted_stock_performance"] is not None:
         scoring_input = multi["weighted_stock_performance"]
         has_benchmark = False
+        scoring_path = "weighted_absolute"
     elif legacy_relative_performance is not None:
         scoring_input = legacy_relative_performance
         has_benchmark = True
+        scoring_path = "legacy_relative"
     else:
         scoring_input = legacy_stock_performance
         has_benchmark = False
+        scoring_path = "legacy_absolute"
 
     # If even the fallback stock performance is unavailable, flag as data error.
     if scoring_input is None:
@@ -442,6 +453,7 @@ def calculate_leadership(
         "rs_rating": rs_rating,
         "rs_component_score": score,
         "rs_rank_percentile": rs_rank_estimate,
+        "rs_scoring_path": scoring_path,
     }
 
 
@@ -476,6 +488,7 @@ def _empty_result(error: str, interpretation: str, rs_benchmark: str = "^GSPC") 
         "rs_rating": "Weak",
         "rs_component_score": 0,
         "rs_rank_percentile": None,
+        "rs_scoring_path": None,
     }
 
 
@@ -528,6 +541,7 @@ def _legacy_single_period_path(
         "rs_rating": rs_rating,
         "rs_component_score": score,
         "rs_rank_percentile": rs_rank_estimate,
+        "rs_scoring_path": "legacy_relative",
     }
 
 
