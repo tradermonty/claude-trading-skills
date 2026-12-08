@@ -123,11 +123,9 @@ declare `["float", "int"]`, `["int"]` is used only for `Breadth_200MA_Trend`, wh
 consumer parses with `int()`, and the timeseries `count` / `total` declare `["int", "float"]`
 because the uptrend consumer's `_safe_int` is `int(float(v))` and so tolerates `840.0`. Bool
 columns declare `["bool"]` (only `true`/`false` in any case) and are deliberately **stricter**
-than any single consumer. The owners disagree on other spellings: market-breadth-analyzer's
-`_parse_bool` accepts `1`/`0`/`yes`/`no` and raises on anything else, while
-market-top-detector's (`breadth_csv_client.py`) silently reads every value other than
-`true`/`1`/`yes` as `False`. A provider switch to `Y`/`N`, `1`/`0` or `yes`/`no` would
-therefore produce wrong signals in one owner, so the canary reports it as fatal
+than any single consumer. market-breadth-analyzer's `_parse_bool` and market-top-detector's
+(`breadth_csv_client.py`) also accept `1`/`0`/`yes`/`no` and reject anything else. A provider
+switch to another spelling is a change nobody recorded, so the canary reports it as fatal
 `wrong_type:<col>:str` / `:int`. The summary `Value` column declares
 `["int", "float", "str"]` because it mixes numbers and dates.
 
@@ -720,6 +718,22 @@ scheduled canary remains report-only. Slice 2a (`company-screener` contract +
 its field-usage inventory) has landed; slice 2b is the consumer reason codes for
 the nine `company-screener` consumers.
 
+## Public CSV reader failure behaviour (#968)
+
+market-top-detector, breadth-chart-analyst, sector-analyst and theme-detector give no result and
+state the reason when a column they need is missing or renamed, or when a row they check has an
+invalid date or a non-numeric or non-finite number. One bad row rejects the file, so an older row
+is never published as the latest. `ma_10` and `slope` may be blank. Dates must be strictly
+ascending (per worksheet for the timeseries), except in sector-analyst, which only takes the
+newest date.
+
+| Skill | Unavailable state |
+|---|---|
+| market-top-detector | auto breadth is `None`; the report labels the source `unavailable` |
+| breadth-chart-analyst | exit 1 with `ERROR: Data analysis failed: <reason>` |
+| sector-analyst | `freshness.date` is `null` with a `Freshness unavailable` warning |
+| theme-detector | no sector uptrend data; `data_sources.uptrend_error` holds the reason |
+
 ## Out of scope (this slice)
 
 Binance funding now has consumer-side selected-batch and cache validation in
@@ -731,12 +745,6 @@ was bypassed. Binance still lacks a registered recorded-response contract and
 scheduled canary, and remains part of the open #332 scope below.
 
 - Providers still without contracts: yfinance, Binance, Alpaca and FXMacroData. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
-- Parser hardening for the four trader-monty contract owners that are not hardened yet.
-  Their behavior is unchanged and each is a follow-up:
-  - market-top-detector: `breadth_csv_client.py`, the read of `market_breadth_data.csv`.
-  - breadth-chart-analyst: `fetch_breadth_csv.py`, `fetch_breadth_data` and the uptrend reader.
-  - sector-analyst: `analyze_sector_rotation.py`, the uptrend timeseries read.
-  - theme-detector: `uptrend_client.py`, the uptrend timeseries read.
 - Every `/stable` endpoint above marked ❌ in the "Covered in slice 1" column.
 - Zero-result reason codes for the `company-screener` consumers (slice 2b — the
   inventory above is 2b's prerequisite and was delivered in 2a).

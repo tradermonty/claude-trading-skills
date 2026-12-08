@@ -435,7 +435,7 @@ class TestCheckFreshness:
         today = date.today()
         yesterday = today - timedelta(days=1)
         csv_text = (
-            "date,value\n"
+            "date,ratio\n"
             f"{today - timedelta(days=10)},0.1\n"
             f"{yesterday},0.2\n"
             f"{today - timedelta(days=5)},0.15\n"
@@ -449,7 +449,7 @@ class TestCheckFreshness:
     @patch("analyze_sector_rotation.urllib.request.urlopen")
     def test_stale_data(self, mock_urlopen):
         old_date = date.today() - timedelta(days=10)
-        csv_text = f"date,value\n{old_date - timedelta(days=5)},0.1\n{old_date},0.2\n"
+        csv_text = f"date,ratio\n{old_date - timedelta(days=5)},0.1\n{old_date},0.2\n"
         mock_urlopen.return_value = self._make_mock_response(csv_text)
         result = check_freshness("https://example.com/ts.csv")
         assert result["is_fresh"] is False
@@ -478,7 +478,7 @@ class TestCheckFreshness:
         """Max date is found regardless of row order."""
         today = date.today()
         csv_text = (
-            "date,value\n"
+            "date,ratio\n"
             f"{today - timedelta(days=3)},0.1\n"
             f"{today},0.2\n"
             f"{today - timedelta(days=7)},0.15\n"
@@ -489,7 +489,7 @@ class TestCheckFreshness:
 
     @patch("analyze_sector_rotation.urllib.request.urlopen")
     def test_empty_timeseries(self, mock_urlopen):
-        csv_text = "date,value\n"
+        csv_text = "date,ratio\n"
         mock_urlopen.return_value = self._make_mock_response(csv_text)
         result = check_freshness("https://example.com/ts.csv")
         assert result is None

@@ -235,3 +235,309 @@ def test_uptrend_sector_summary_drift_message_names_file(monkeypatch, capsys, up
     fetcher = _fetcher(monkeypatch, uptrend, _csv_text(UPTREND_SECTOR, rename="Sector"))
     fetcher.fetch_sector_summary()
     assert "ERROR: sector_summary.csv schema drift: missing columns" in capsys.readouterr().err
+
+
+# --- remaining owners (#968) -------------------------------------------------
+#
+# These four readers must give no result and one stated reason on drifted
+# content, instead of dropping the bad row and publishing an older one.
+
+
+def _series_rows(contract, worksheet: str | None = None) -> list[dict]:
+    """Fixture rows in date order (the live files are strictly ascending)."""
+    rows = [dict(r) for r in contract.fixture]
+    if worksheet is not None:
+        rows = [r for r in rows if r["worksheet"] == worksheet]
+    return sorted(rows, key=lambda r: r.get("Date") or r.get("date"))
+
+
+def _rows_text(rows: list[dict], rename: str | None = None) -> str:
+    header = list(rows[0])
+    names = [c + "_renamed" if c == rename else c for c in header]
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(names)
+    for row in rows:
+        writer.writerow(["" if row[c] is None else row[c] for c in header])
+    return buffer.getvalue()
+
+
+def _corrupt_latest(rows: list[dict], column: str, value) -> str:
+    rows = [dict(r) for r in rows]
+    rows[-1][column] = value
+    return _rows_text(rows)
+
+
+class _Body(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _patch_urlopen(monkeypatch, module, text):
+    monkeypatch.setattr(
+        module.urllib.request, "urlopen", lambda *a, **k: _Body(text.encode("utf-8"))
+    )
+
+
+# market-top-detector (breadth_csv_client.py)
+
+
+@pytest.fixture(scope="module")
+def top():
+    return _load_module("skills/market-top-detector/scripts/breadth_csv_client.py")
+
+
+def _fetch_top(monkeypatch, top, text):
+    monkeypatch.setattr(top.requests, "get", lambda *a, **k: _response(text))
+    monkeypatch.setattr(
+        top, "_check_data_freshness", lambda *a, **k: {"is_fresh": True, "days_old": 0}
+    )
+    return top.fetch_breadth_200dma()
+
+
+def test_top_parses_fixture(monkeypatch, capsys, top):
+    rows = _series_rows(BREADTH_DETAIL)
+    result = _fetch_top(monkeypatch, top, _rows_text(rows))
+    assert result["date"] == rows[-1]["Date"]
+    assert result["value"] == round(rows[-1]["Breadth_Index_Raw"] * 100, 2)
+    assert "ERROR" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("column", sorted(BREADTH_DETAIL.required_fields))
+def test_top_required_column_rename_is_unavailable(monkeypatch, capsys, top, column):
+    text = _rows_text(_series_rows(BREADTH_DETAIL), rename=column)
+    assert _fetch_top(monkeypatch, top, text) is None
+    _assert_single_drift_error(_stderr_lines(capsys), column)
+
+
+@pytest.mark.parametrize(
+    "column,value",
+    [
+        ("Breadth_Index_Raw", "N/A"),
+        ("Breadth_Index_Raw", "nan"),
+        ("Breadth_Index_200MA", "inf"),
+        ("S&P500_Price", ""),
+        ("Breadth_200MA_Trend", "up"),
+        ("Bearish_Signal", "Y"),
+        ("Date", "10/23/2026"),
+    ],
+)
+def test_top_bad_latest_value_is_unavailable(monkeypatch, capsys, top, column, value):
+    text = _corrupt_latest(_series_rows(BREADTH_DETAIL), column, value)
+    assert _fetch_top(monkeypatch, top, text) is None
+    err = capsys.readouterr().err
+    assert "market_breadth_data.csv schema drift" in err and column in err
+
+
+@pytest.mark.parametrize("change", ["reversed", "duplicate"])
+def test_top_date_order_is_required(monkeypatch, capsys, top, change):
+    rows = _series_rows(BREADTH_DETAIL)
+    rows = rows[::-1] if change == "reversed" else rows + [rows[-1]]
+    assert _fetch_top(monkeypatch, top, _rows_text(rows)) is None
+    assert "not in ascending order" in capsys.readouterr().err
+
+
+# breadth-chart-analyst (fetch_breadth_csv.py)
+
+
+@pytest.fixture(scope="module")
+def chart():
+    return _load_module("skills/breadth-chart-analyst/scripts/fetch_breadth_csv.py")
+
+
+def test_chart_parses_fixtures(monkeypatch, chart):
+    breadth_rows = _series_rows(BREADTH_DETAIL)
+    _patch_urlopen(monkeypatch, chart, _rows_text(breadth_rows))
+    assert chart.fetch_breadth_data()[-1].date == breadth_rows[-1]["Date"]
+    uptrend_rows = _series_rows(UPTREND_TS, "all")
+    _patch_urlopen(monkeypatch, chart, _csv_text(UPTREND_TS))
+    parsed = chart.fetch_uptrend_data()
+    assert [r.date for r in parsed] == [r["date"] for r in uptrend_rows]
+    assert parsed[0].ma_10 is None
+
+
+@pytest.mark.parametrize("column", ["Date", "Breadth_Index_200MA", "Breadth_Index_8MA"])
+def test_chart_breadth_renamed_column_raises(monkeypatch, chart, column):
+    _patch_urlopen(monkeypatch, chart, _rows_text(_series_rows(BREADTH_DETAIL), rename=column))
+    with pytest.raises(ValueError, match=f"missing columns \\[{column}\\]"):
+        chart.fetch_breadth_data()
+
+
+@pytest.mark.parametrize("value", ["N/A", "nan", "inf", ""])
+def test_chart_breadth_bad_latest_value_raises(monkeypatch, chart, value):
+    text = _corrupt_latest(_series_rows(BREADTH_DETAIL), "Breadth_Index_8MA", value)
+    _patch_urlopen(monkeypatch, chart, text)
+    with pytest.raises(ValueError, match="Breadth_Index_8MA"):
+        chart.fetch_breadth_data()
+
+
+@pytest.mark.parametrize("column", ["worksheet", "date", "ratio", "ma_10", "slope", "trend"])
+def test_chart_uptrend_renamed_column_raises(monkeypatch, chart, column):
+    _patch_urlopen(monkeypatch, chart, _csv_text(UPTREND_TS, rename=column))
+    with pytest.raises(ValueError, match=f"missing columns \\[{column}\\]"):
+        chart.fetch_uptrend_data()
+
+
+@pytest.mark.parametrize(
+    "column,value", [("ratio", "N/A"), ("ratio", ""), ("ratio", "nan"), ("slope", "inf")]
+)
+def test_chart_uptrend_bad_latest_value_raises(monkeypatch, chart, column, value):
+    text = _corrupt_latest(_series_rows(UPTREND_TS, "all"), column, value)
+    _patch_urlopen(monkeypatch, chart, text)
+    with pytest.raises(ValueError, match=column):
+        chart.fetch_uptrend_data()
+
+
+def test_chart_date_order_is_required(monkeypatch, chart):
+    _patch_urlopen(monkeypatch, chart, _rows_text(_series_rows(BREADTH_DETAIL)[::-1]))
+    with pytest.raises(ValueError, match="not in ascending order"):
+        chart.fetch_breadth_data()
+    _patch_urlopen(monkeypatch, chart, _rows_text(_series_rows(UPTREND_TS, "all")[::-1]))
+    with pytest.raises(ValueError, match="not in ascending order"):
+        chart.fetch_uptrend_data()
+
+
+# sector-analyst (analyze_sector_rotation.py, freshness read)
+
+
+@pytest.fixture(scope="module")
+def sector():
+    return _load_module("skills/sector-analyst/scripts/analyze_sector_rotation.py")
+
+
+def test_sector_freshness_parses_fixture(monkeypatch, sector):
+    _patch_urlopen(monkeypatch, sector, _csv_text(UPTREND_TS))
+    result = sector.check_freshness("https://example.invalid/ts.csv")
+    assert result["date"] == max(r["date"] for r in UPTREND_TS.fixture)
+
+
+@pytest.mark.parametrize("column", ["date", "ratio"])
+def test_sector_renamed_column_is_unavailable(monkeypatch, sector, column):
+    _patch_urlopen(monkeypatch, sector, _csv_text(UPTREND_TS, rename=column))
+    result = sector.check_freshness("https://example.invalid/ts.csv")
+    assert result["date"] is None and result["is_fresh"] is False
+    assert f"missing columns [{column}]" in result["warning"]
+
+
+@pytest.mark.parametrize(
+    "column,value", [("ratio", "N/A"), ("ratio", "nan"), ("date", "10/23/2026")]
+)
+def test_sector_bad_value_is_unavailable(monkeypatch, sector, column, value):
+    text = _corrupt_latest(_series_rows(UPTREND_TS, "all"), column, value)
+    _patch_urlopen(monkeypatch, sector, text)
+    result = sector.check_freshness("https://example.invalid/ts.csv")
+    assert result["date"] is None and result["is_fresh"] is False
+    assert column in result["warning"]
+
+
+# theme-detector (uptrend_client.py)
+
+
+@pytest.fixture(scope="module")
+def theme():
+    return _load_module("skills/theme-detector/scripts/uptrend_client.py")
+
+
+def _fetch_theme(monkeypatch, theme, text):
+    monkeypatch.setattr(theme.requests, "get", lambda *a, **k: _response(text))
+    errors: list[str] = []
+    return theme.fetch_sector_uptrend_data(errors=errors), errors
+
+
+def test_theme_parses_fixture(monkeypatch, theme):
+    result, errors = _fetch_theme(monkeypatch, theme, _csv_text(UPTREND_TS))
+    assert set(result) == {"Technology", "Energy"} and errors == []
+
+
+@pytest.mark.parametrize("column", ["worksheet", "date", "ratio", "ma_10", "slope", "trend"])
+def test_theme_renamed_column_is_unavailable(monkeypatch, capsys, theme, column):
+    result, errors = _fetch_theme(monkeypatch, theme, _csv_text(UPTREND_TS, rename=column))
+    assert result == {}
+    assert len(errors) == 1 and f"missing columns [{column}]" in errors[0]
+    _assert_single_drift_error(_stderr_lines(capsys), column)
+
+
+@pytest.mark.parametrize(
+    "column,value",
+    [("ratio", "N/A"), ("ratio", ""), ("ratio", "nan"), ("ma_10", "inf"), ("date", "bad")],
+)
+def test_theme_bad_value_is_unavailable(monkeypatch, theme, column, value):
+    text = _corrupt_latest(_series_rows(UPTREND_TS, "sec_energy"), column, value)
+    result, errors = _fetch_theme(monkeypatch, theme, text)
+    assert result == {}
+    assert len(errors) == 1 and column in errors[0]
+
+
+def test_theme_date_order_is_required(monkeypatch, theme):
+    row = _series_rows(UPTREND_TS, "sec_energy")[0]
+    result, errors = _fetch_theme(monkeypatch, theme, _rows_text([row, row]))
+    assert result == {} and "not in ascending order" in errors[0]
+
+
+def test_theme_without_sector_rows_is_unavailable(monkeypatch, theme):
+    text = _rows_text(_series_rows(UPTREND_TS, "all"))
+    result, errors = _fetch_theme(monkeypatch, theme, text)
+    assert result == {} and "no sector rows" in errors[0]
+
+
+# malformed quoting and blank worksheet identifiers
+
+
+def _unterminated_quote(text: str) -> str:
+    """Open a quote on the next-to-last row that would swallow the latest one."""
+    lines = [f"{line},x" for line in text.splitlines()]
+    lines[-2] = f'{lines[-2][:-1]}"x'
+    return "\n".join(lines) + "\n"
+
+
+def test_top_unterminated_quote_is_unavailable(monkeypatch, capsys, top):
+    text = _unterminated_quote(_rows_text(_series_rows(BREADTH_DETAIL)))
+    assert _fetch_top(monkeypatch, top, text) is None
+    assert "market_breadth_data.csv schema drift" in capsys.readouterr().err
+
+
+def test_chart_unterminated_quote_raises(monkeypatch, chart):
+    for fetch, rows in (
+        (chart.fetch_breadth_data, _series_rows(BREADTH_DETAIL)),
+        (chart.fetch_uptrend_data, _series_rows(UPTREND_TS, "all")),
+        (chart.fetch_sector_data, _series_rows(BREADTH_DETAIL)),
+    ):
+        _patch_urlopen(monkeypatch, chart, _unterminated_quote(_rows_text(rows)))
+        with pytest.raises(ValueError, match="unparsable CSV"):
+            fetch()
+
+
+def test_sector_unterminated_quote_is_unavailable(monkeypatch, capsys, sector):
+    text = _unterminated_quote(_rows_text(_series_rows(UPTREND_TS, "all")))
+    _patch_urlopen(monkeypatch, sector, text)
+    result = sector.check_freshness("https://example.invalid/ts.csv")
+    assert result["date"] is None and result["is_fresh"] is False
+    with pytest.raises(SystemExit):
+        sector.fetch_csv("https://example.invalid/summary.csv")
+    assert "unparsable CSV" in capsys.readouterr().err
+
+
+def test_theme_unterminated_quote_is_unavailable(monkeypatch, theme):
+    row = _series_rows(UPTREND_TS, "sec_energy")[-1]
+    rows = [{**row, "date": "2026-01-02"}, {**row, "date": "2026-01-05"}]
+    text = _unterminated_quote(_rows_text(rows))
+    result, errors = _fetch_theme(monkeypatch, theme, text)
+    assert result == {} and len(errors) == 1
+
+
+@pytest.mark.parametrize("value", ["", "  "])
+def test_chart_blank_worksheet_raises(monkeypatch, chart, value):
+    text = _corrupt_latest(_series_rows(UPTREND_TS, "all"), "worksheet", value)
+    _patch_urlopen(monkeypatch, chart, text)
+    with pytest.raises(ValueError, match="missing worksheet"):
+        chart.fetch_uptrend_data()
+
+
+@pytest.mark.parametrize("value", ["", "  "])
+def test_theme_blank_worksheet_is_unavailable(monkeypatch, theme, value):
+    text = _corrupt_latest(_series_rows(UPTREND_TS, "sec_energy"), "worksheet", value)
+    result, errors = _fetch_theme(monkeypatch, theme, text)
+    assert result == {} and "missing worksheet" in errors[0]

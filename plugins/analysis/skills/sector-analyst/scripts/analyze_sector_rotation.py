@@ -123,8 +123,11 @@ def fetch_csv(url: str, timeout: int = 30) -> list[dict]:
         print(f"ERROR: Failed to fetch {url}: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
 
-    reader = csv.DictReader(io.StringIO(text))
-    return list(reader)
+    try:
+        return list(csv.DictReader(io.StringIO(text), strict=True))
+    except csv.Error as exc:
+        print(f"ERROR: {url} schema drift: unparsable CSV ({exc})", file=sys.stderr)
+        raise SystemExit(1) from exc
 
 
 def validate_columns(raw_rows: list[dict]) -> None:
@@ -174,41 +177,64 @@ def parse_sector_rows(raw_rows: list[dict]) -> list[SectorData]:
 def check_freshness(uptrend_csv_url: str, timeout: int = 30) -> dict | None:
     """Check data freshness using max(date) from uptrend timeseries CSV.
 
-    Returns dict with 'date', 'is_fresh', 'warning' or None on failure.
-    Fetch failures are treated as non-fatal (returns None with no ERROR log).
+    Returns dict with 'date', 'is_fresh', 'warning', or None if the fetch fails
+    or the file has no rows. Fetch failures are treated as non-fatal (returns
+    None with no ERROR log).
+
+    A missing column, invalid date or non-finite ratio returns 'date': None,
+    'is_fresh': False and a 'warning' stating the defect, so the report never
+    claims a freshness date taken from a drifted file.
     """
     try:
         req = urllib.request.Request(uptrend_csv_url, headers={"User-Agent": "sector-analyst/1.0"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            text = resp.read().decode("utf-8")
-        reader = csv.DictReader(io.StringIO(text))
-        rows = list(reader)
+            body = resp.read()
     except (urllib.error.URLError, OSError):
         return None
 
-    if not rows:
-        return None
-
-    dates: list[str] = []
-    for row in rows:
-        d = row.get("date", "").strip()
-        if d:
-            dates.append(d)
-
-    if not dates:
-        return None
-
-    max_date_str = max(dates)
     try:
-        max_date = datetime.strptime(max_date_str, "%Y-%m-%d").date()
-    except ValueError:
+        max_date_str = _latest_timeseries_date(body.decode("utf-8-sig"))
+    except (csv.Error, ValueError) as exc:
+        return {
+            "date": None,
+            "is_fresh": False,
+            "warning": f"Freshness unavailable: uptrend_ratio_timeseries.csv {exc}",
+        }
+    if max_date_str is None:
         return None
 
-    days_old = (date.today() - max_date).days
+    days_old = (date.today() - date.fromisoformat(max_date_str)).days
     is_fresh = days_old <= FRESHNESS_MAX_DAYS
     warning = None if is_fresh else f"Data is {days_old} days old (latest: {max_date_str})"
 
     return {"date": max_date_str, "is_fresh": is_fresh, "warning": warning}
+
+
+def _latest_timeseries_date(text: str) -> str | None:
+    """Return the newest date, or None for no rows; raise ValueError on drift."""
+    reader = csv.DictReader(io.StringIO(text), strict=True)
+    missing = sorted({"date", "ratio"} - set(reader.fieldnames or []))
+    if missing:
+        raise ValueError(f"schema drift: missing columns [{','.join(missing)}]")
+
+    latest = None
+    for line_num, row in enumerate(reader, start=2):
+        value = (row.get("date") or "").strip()
+        try:
+            valid = date.fromisoformat(value).isoformat() == value
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError(f"schema drift: line {line_num}: invalid date")
+        try:
+            ratio = float(row.get("ratio") or "")
+        except ValueError:
+            ratio = math.nan
+        if not math.isfinite(ratio):
+            raise ValueError(f"schema drift: line {line_num}: ratio is not a finite number")
+        if latest is None or value > latest:
+            latest = value
+    return latest
 
 
 # ---------------------------------------------------------------------------
