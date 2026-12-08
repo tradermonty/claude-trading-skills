@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "calculators"))
 from calculators.earnings_calculator import calculate_quarterly_growth
 from calculators.growth_calculator import calculate_annual_growth
 from calculators.institutional_calculator import calculate_institutional_sponsorship
-from calculators.leadership_calculator import calculate_leadership
+from calculators.leadership_calculator import RELATIVE_SCORING_PATHS, calculate_leadership
 from calculators.market_calculator import calculate_market_direction
 from calculators.new_highs_calculator import calculate_newness
 from calculators.supply_demand_calculator import calculate_supply_demand
@@ -361,9 +361,11 @@ def analyze_stock(
             unavailable["L"] = _component_reason(
                 historical_prices_52w, l_result, historical_prices_52w_data_error
             )
-            if not unavailable["L"] and (
-                l_result.get("weighted_relative_performance") is None
-                and l_result.get("sp500_52w_performance") is None
+            # A benchmark return alone is not enough: L must have been scored on a
+            # relative path, not the penalized absolute fallback.
+            if (
+                not unavailable["L"]
+                and l_result.get("rs_scoring_path") not in RELATIVE_SCORING_PATHS
             ):
                 unavailable["L"] = rs_benchmark_error or "missing_data"
 

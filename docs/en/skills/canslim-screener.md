@@ -61,7 +61,9 @@ symbol. Ranked rows may retain historical fallback scores; JSON
 incomplete results as undetermined, even when ranked stocks are displayed.
 Measured nonpositive annual EPS remains evaluated. Explicit `--disable-rs`
 excludes L from the required set, and supported Finviz ownership recovery counts
-as available evidence.
+as available evidence. L is evaluated only when it was scored against the
+benchmark (`rs_scoring_path` `weighted_relative` or `legacy_relative`); the
+penalized absolute fallback leaves it unavailable.
 
 
 ## 2. Prerequisites

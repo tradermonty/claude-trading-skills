@@ -385,6 +385,46 @@ def test_missing_custom_benchmark_does_not_hide_absolute_fallback(monkeypatch, t
     assert all(r["evaluation_unavailable"] == {"L": "plan_gated"} for r in payload["results"])
 
 
+def test_short_benchmark_absolute_fallback_is_not_complete(monkeypatch, tmp_path):
+    """60 benchmark bars beside 300 stock bars: L is scored on the penalized absolute
+    path although the 365-day benchmark return exists (#959 review, 2026-12-08)."""
+
+    def answer(url, blob):
+        result = _valid_answer(url, blob)
+        if "SPY" in blob and "historical" in url:
+            if isinstance(result.payload, dict):
+                result.payload["historical"] = result.payload["historical"][:60]
+            else:
+                result.payload = result.payload[:60]
+        return result
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--rs-benchmark", "SPY", "--top", "20"))
+    _assert_coverage(payload, md, 0, {"missing_data": 20})
+    assert "ranked rows may retain fallback scores" in md
+    for row in payload["results"]:
+        assert row["evaluation_unavailable"] == {"L": "missing_data"}
+        assert row["l_component"]["sp500_52w_performance"] is not None
+        assert row["l_component"]["rs_scoring_path"] == "weighted_absolute"
+
+
+def test_short_stock_history_scored_against_the_benchmark_is_complete(monkeypatch, tmp_path):
+    """60 stock bars fill no period window, but the 365-day return is still measured
+    against the benchmark (legacy relative path), so L is evaluated."""
+
+    def answer(url, blob):
+        result = _valid_answer(url, blob)
+        if "historical" in url and "S0" in blob and _history_days(url, blob) == 365:
+            if isinstance(result.payload, dict):
+                result.payload["historical"] = result.payload["historical"][:60]
+            else:
+                result.payload = result.payload[:60]
+        return result
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 20, {})
+    assert all(r["l_component"]["rs_scoring_path"] == "legacy_relative" for r in payload["results"])
+
+
 def _history_days(url, blob):
     """Recover requested days from stable windows or legacy timeseries."""
     import re

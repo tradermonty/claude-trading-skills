@@ -62,6 +62,8 @@ JSON・Markdown の `evaluation_coverage` は `--top` 適用前の対象銘柄�
 順位が表示されても、不完全な結果は判定不能として読んでください。
 実測された年次 EPS の非正値は評価済みです。明示的な `--disable-rs` は L を
 必須対象から除外し、Finviz による対応済みの機関保有比率の補完は有効な証拠として扱います。
+L はベンチマーク比で採点された場合（`rs_scoring_path` が `weighted_relative` または
+`legacy_relative`）のみ評価済みです。ペナルティ付きの絶対リターンによる代替採点では未評価のままです。
 
 
 ## 2. 前提条件

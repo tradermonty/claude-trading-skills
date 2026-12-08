@@ -123,6 +123,9 @@ to reasons. An incomplete verdict makes the full-universe result undetermined.
 A measured low score (including nonpositive annual EPS) remains evaluated.
 Explicit `--disable-rs` excludes L from the required components; supported
 Finviz ownership recovery and usable relative-strength fallback remain valid.
+L counts as evaluated only when `l_component.rs_scoring_path` is
+`weighted_relative` or `legacy_relative`. A benchmark too short for any period
+window scores L on the penalized absolute path, so L stays unavailable.
 A run where no stock could be fetched still writes both reports with verdict
 `not_evaluable` and exit 0; the two exit-1 cases above are unchanged.
 

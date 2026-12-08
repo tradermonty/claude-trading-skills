@@ -141,7 +141,10 @@ stop), `plan_gated` (HTTP 402), `provider_error` (other HTTP/transport failures)
 for missing/insufficient evidence use `missing_data`, without reusing a stale
 client error. Measured annual nonpositive EPS remains an evaluated rejection.
 Missing market history affects M for every symbol; L requires a usable relative
-benchmark path. Explicit `--disable-rs` excludes L from the required set.
+benchmark path, named in `l_component.rs_scoring_path` (`weighted_relative` or
+`legacy_relative`). A benchmark shorter than every period window still gives a
+365-day benchmark return, but L is then scored on the absolute fallback and stays
+unavailable. Explicit `--disable-rs` excludes L from the required set.
 Successful supported Finviz ownership recovery counts as available I evidence;
 unavailable ownership does not. A symbol with several unavailable components
 contributes one reason, the first in C/A/N/S/L/I/M order. A missing profile or
