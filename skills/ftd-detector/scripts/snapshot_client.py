@@ -278,11 +278,12 @@ class SnapshotClient:
         rows = [data] if isinstance(data, dict) else data
         if not isinstance(rows, list):
             raise SnapshotInputError(f"{self._rel(path)}: expected a quote object or list")
-        matched = [
-            q
-            for q in rows
-            if isinstance(q, dict) and _same_symbol(str(q.get("symbol") or symbol), symbol)
-        ]
+        for i, quote in enumerate(rows):
+            if not isinstance(quote, dict):
+                raise SnapshotInputError(
+                    f"{self._rel(path)} quote {i}: expected an object, got {quote!r}"
+                )
+        matched = [q for q in rows if _same_symbol(str(q.get("symbol") or symbol), symbol)]
         for i, quote in enumerate(matched):
             _check_price(quote.get("price"), f"{self._rel(path)} quote {i}")
         self._record(path)

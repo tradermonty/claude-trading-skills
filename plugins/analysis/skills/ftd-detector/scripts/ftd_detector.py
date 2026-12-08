@@ -66,7 +66,10 @@ def parse_arguments():
         default="^IXIC",
         help="Nasdaq Composite (default), or explicit Nasdaq-100 ETF proxy",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.input_dir is not None and not args.input_dir.strip():
+        parser.error("--input-dir is empty; pass the snapshot directory")
+    return args
 
 
 def main():

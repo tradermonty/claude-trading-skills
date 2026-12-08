@@ -394,3 +394,19 @@ def test_date_with_a_time_is_accepted(tmp_path):
     write_json(tmp_path / "history" / "^IXIC.json", payload)
     bar = SnapshotClient(tmp_path).get_historical_prices("^IXIC", days=500)["historical"][1]
     assert bar["date"] == "2026-12-03"
+
+
+@pytest.mark.parametrize("bad", [None, 17, "oops"])
+def test_quote_entry_that_is_not_an_object_is_rejected(tmp_path, bad):
+    write_json(tmp_path / "quote" / "^GSPC.json", [bad])
+    with pytest.raises(SnapshotInputError, match=r"\^GSPC\.json quote 0"):
+        SnapshotClient(tmp_path).get_quote("^GSPC")
+
+
+@pytest.mark.parametrize("empty", ["", "  "])
+def test_empty_input_dir_is_a_usage_error_not_live_mode(monkeypatch, empty):
+    monkeypatch.setenv("FMP_API_KEY", "x")
+    monkeypatch.setattr("sys.argv", ["ftd_detector.py", "--input-dir", empty])
+    with pytest.raises(SystemExit) as exc:
+        ftd_detector.main()
+    assert exc.value.code == 2
