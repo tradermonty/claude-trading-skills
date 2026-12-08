@@ -133,11 +133,6 @@
       "complexity": 23
     },
     {
-      "path": "skills/ftd-detector/scripts/ftd_detector.py",
-      "function": "main",
-      "complexity": 21
-    },
-    {
       "path": "skills/ftd-detector/scripts/post_ftd_monitor.py",
       "function": "calculate_ftd_quality_score",
       "complexity": 29
