@@ -366,3 +366,31 @@ def test_json_null_numeric_field_stays_missing(tmp_path):
     write_json(tmp_path / "history" / "^IXIC.json", payload)
     bar = SnapshotClient(tmp_path).get_historical_prices("^IXIC", days=500)["historical"][1]
     assert "low" not in bar
+
+
+def test_csv_with_a_repeated_column_is_rejected(tmp_path):
+    path = tmp_path / "history" / "^GSPC.csv"
+    write_csv(path, ROWS)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    lines[0] += ", volume"
+    lines[1:] = [line + ",1" for line in lines[1:]]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with pytest.raises(SnapshotInputError, match=r"\^GSPC\.csv: repeated column.*volume"):
+        SnapshotClient(tmp_path).get_historical_prices("^GSPC", days=500)
+
+
+@pytest.mark.parametrize("bad", ["2026-12-03garbage", "2026-12-03 x", "2026-12-03T25:00"])
+def test_date_with_trailing_text_is_rejected(tmp_path, bad):
+    payload = stable_flat_list("^IXIC", ROWS)
+    payload[1]["date"] = bad
+    write_json(tmp_path / "history" / "^IXIC.json", payload)
+    with pytest.raises(SnapshotInputError, match="YYYY-MM-DD"):
+        SnapshotClient(tmp_path).get_historical_prices("^IXIC", days=500)
+
+
+def test_date_with_a_time_is_accepted(tmp_path):
+    payload = stable_flat_list("^IXIC", ROWS)
+    payload[1]["date"] = "2026-12-03 00:00:00"
+    write_json(tmp_path / "history" / "^IXIC.json", payload)
+    bar = SnapshotClient(tmp_path).get_historical_prices("^IXIC", days=500)["historical"][1]
+    assert bar["date"] == "2026-12-03"

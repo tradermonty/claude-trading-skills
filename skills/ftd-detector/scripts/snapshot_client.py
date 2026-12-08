@@ -36,7 +36,7 @@ import csv
 import json
 import math
 import os
-from datetime import date
+from datetime import date, datetime
 
 # Numeric bar fields: read from CSV and validated in JSON. Other CSV columns are ignored.
 NUMERIC_FIELDS = (
@@ -66,6 +66,8 @@ def _check_date(value, where: str) -> str:
     text = str(value).strip() if value is not None else ""
     try:
         parsed = date.fromisoformat(text[:10])
+        if len(text) > 10:
+            datetime.fromisoformat(text)  # a trailing time is fine, other text is not
     except ValueError:
         raise SnapshotInputError(f"{where}: date {value!r} is not YYYY-MM-DD") from None
     if parsed.isoformat() != text[:10]:
@@ -176,6 +178,9 @@ class SnapshotClient:
             missing = [c for c in REQUIRED_CSV_COLUMNS if c not in columns]
             if missing:
                 raise SnapshotInputError(f"{rel}: missing column(s) {', '.join(missing)}")
+            repeated = sorted({c for c in columns if c and columns.count(c) > 1})
+            if repeated:
+                raise SnapshotInputError(f"{rel}: repeated column(s) {', '.join(repeated)}")
             bars = []
             for line_no, row in enumerate(reader, start=2):
                 if None in row:
