@@ -210,7 +210,7 @@
     {
       "path": "skills/market-top-detector/scripts/report_generator.py",
       "function": "generate_markdown_report",
-      "complexity": 48
+      "complexity": 47
     },
     {
       "path": "skills/market-top-detector/scripts/scorer.py",

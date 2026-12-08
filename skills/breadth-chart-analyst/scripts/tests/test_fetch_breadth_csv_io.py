@@ -69,15 +69,15 @@ class TestFetchBreadthData:
         assert row.breadth_raw is None
         assert row.trend == "DOWN"
 
-    def test_malformed_row_skipped(self, monkeypatch):
+    def test_malformed_row_rejects_the_file(self, monkeypatch):
         csv_text = (
             "Date,Breadth_Index_200MA,Breadth_Index_8MA\n"
             "2026-02-12,not-a-number,0.5\n"
             "2026-02-13,0.6,0.7\n"
         )
         install_fake_urlopen(monkeypatch, csv_text)
-        rows = fbc.fetch_breadth_data()
-        assert [r.date for r in rows] == ["2026-02-13"]
+        with pytest.raises(ValueError, match="line 2: Breadth_Index_200MA"):
+            fbc.fetch_breadth_data()
 
 
 class TestFetchUptrendData:
@@ -86,14 +86,20 @@ class TestFetchUptrendData:
         "2026-02-12,all,0.31,0.30,0.004,up\n"
         "2026-02-12,Technology,0.5,0.5,0.0,up\n"
         "2026-02-13,ALL,0.33,0.3265,0.0055,\n"
-        "2026-02-14,all,bad,0.3,0.0,up\n"
     )
 
-    def test_filters_by_worksheet_case_insensitive_and_skips_bad(self, monkeypatch):
+    def test_filters_by_worksheet_case_insensitive(self, monkeypatch):
         install_fake_urlopen(monkeypatch, self.CSV)
         rows = fbc.fetch_uptrend_data()
         assert [r.date for r in rows] == ["2026-02-12", "2026-02-13"]
         assert rows[1] == UptrendData("2026-02-13", 0.33, 0.3265, 0.0055, None)
+
+    def test_bad_row_in_requested_worksheet_rejects_the_file(self, monkeypatch):
+        install_fake_urlopen(monkeypatch, self.CSV + "2026-02-14,all,bad,0.3,0.0,up\n")
+        with pytest.raises(ValueError, match="line 5: ratio"):
+            fbc.fetch_uptrend_data()
+        # Another worksheet is not affected by it.
+        assert [r.ratio for r in fbc.fetch_uptrend_data(worksheet="technology")] == [0.5]
 
     def test_other_worksheet(self, monkeypatch):
         install_fake_urlopen(monkeypatch, self.CSV)

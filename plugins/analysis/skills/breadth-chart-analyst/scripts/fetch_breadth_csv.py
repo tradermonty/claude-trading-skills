@@ -15,9 +15,11 @@ import argparse
 import csv
 import io
 import json
+import math
 import sys
 import urllib.request
 from dataclasses import asdict, dataclass
+from datetime import date
 from typing import Optional
 
 # --- Constants ---
@@ -165,52 +167,117 @@ def fetch_csv(url: str, timeout: int = 30) -> list:
 
 
 def fetch_breadth_data(url: str = BREADTH_CSV_URL) -> list:
-    """Fetch market breadth CSV data."""
-    rows = fetch_csv(url)
+    """Fetch market breadth CSV data.
+
+    Raises ValueError, naming the defect, if a required column is absent or any
+    row is invalid: dropping the row would publish an older one as the latest.
+    """
+    name = "market_breadth_data.csv"
+    rows = _fetch_rows(url, name)
+    if not rows:
+        return []
+    # Legacy alternate names stay accepted; the canonical name wins.
+    ma200 = _column(rows[0], "Breadth_Index_200MA", "Breadth_200MA")
+    ma8 = _column(rows[0], "Breadth_Index_8MA", "Breadth_8MA")
+    price = _column(rows[0], "S&P500_Price", "SP500_Price")
+    trend = _column(rows[0], "Breadth_200MA_Trend", "Trend")
+    _require_columns(rows[0], ("Date", ma200, ma8), name)
+
     results = []
-    for row in rows:
-        try:
-            results.append(
-                BreadthData(
-                    date=row.get("Date", "").strip(),
-                    sp500_price=_float_or_none(row.get("S&P500_Price") or row.get("SP500_Price")),
-                    breadth_raw=_float_or_none(row.get("Breadth_Index_Raw")),
-                    breadth_200ma=_float_or_none(
-                        row.get("Breadth_Index_200MA") or row.get("Breadth_200MA")
-                    ),
-                    breadth_8ma=_float_or_none(
-                        row.get("Breadth_Index_8MA") or row.get("Breadth_8MA")
-                    ),
-                    trend=(row.get("Breadth_200MA_Trend", "") or row.get("Trend", "")).strip()
-                    or None,
-                )
+    previous = ""
+    for line_num, row in enumerate(rows, start=2):
+        where = f"{name} line {line_num}"
+        previous = _next_date(row.get("Date"), previous, "Date", where)
+        results.append(
+            BreadthData(
+                date=previous,
+                sp500_price=_finite(row.get(price), price, where),
+                breadth_raw=_finite(row.get("Breadth_Index_Raw"), "Breadth_Index_Raw", where),
+                breadth_200ma=_finite(row.get(ma200), ma200, where, required=True),
+                breadth_8ma=_finite(row.get(ma8), ma8, where, required=True),
+                trend=(row.get(trend) or "").strip() or None,
             )
-        except (ValueError, KeyError):
-            continue
+        )
     return results
 
 
 def fetch_uptrend_data(url: str = UPTREND_CSV_URL, worksheet: str = "all") -> list:
-    """Fetch uptrend ratio CSV data, filtered by worksheet."""
-    rows = fetch_csv(url)
+    """Fetch uptrend ratio CSV data, filtered by worksheet.
+
+    Raises ValueError, naming the defect, if a required column is absent or any
+    row of the requested worksheet is invalid. ``ma_10`` and ``slope`` may be
+    blank, as they are for the first rows of each series.
+    """
+    name = "uptrend_ratio_timeseries.csv"
+    rows = _fetch_rows(url, name)
+    if not rows:
+        return []
+    _require_columns(rows[0], ("worksheet", "date", "ratio", "ma_10", "slope", "trend"), name)
+
     results = []
-    for row in rows:
-        ws = row.get("worksheet", "").strip().lower()
-        if ws != worksheet.lower():
+    previous = ""
+    for line_num, row in enumerate(rows, start=2):
+        if (row.get("worksheet") or "").strip().lower() != worksheet.lower():
             continue
-        try:
-            results.append(
-                UptrendData(
-                    date=row.get("date", "").strip(),
-                    ratio=_float_or_none(row.get("ratio")),
-                    ma_10=_float_or_none(row.get("ma_10")),
-                    slope=_float_or_none(row.get("slope")),
-                    trend=row.get("trend", "").strip() or None,
-                )
+        where = f"{name} line {line_num}"
+        previous = _next_date(row.get("date"), previous, "date", where)
+        results.append(
+            UptrendData(
+                date=previous,
+                ratio=_finite(row.get("ratio"), "ratio", where, required=True),
+                ma_10=_finite(row.get("ma_10"), "ma_10", where),
+                slope=_finite(row.get("slope"), "slope", where),
+                trend=(row.get("trend") or "").strip() or None,
             )
-        except (ValueError, KeyError):
-            continue
+        )
     return results
+
+
+def _fetch_rows(url: str, name: str) -> list:
+    try:
+        return fetch_csv(url)
+    except csv.Error as exc:
+        raise ValueError(f"{name} schema drift: unparsable CSV ({exc})") from exc
+
+
+def _column(row: dict, canonical: str, alternate: str) -> str:
+    return alternate if canonical not in row and alternate in row else canonical
+
+
+def _require_columns(row: dict, required: tuple, name: str) -> None:
+    missing = sorted(set(required) - set(row))
+    if missing:
+        raise ValueError(f"{name} schema drift: missing columns [{','.join(missing)}]")
+
+
+def _next_date(value, previous: str, column: str, where: str) -> str:
+    """Return the ISO date in *value*, which must be later than *previous*."""
+    text = (value or "").strip()
+    try:
+        valid = date.fromisoformat(text).isoformat() == text
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ValueError(f"{where}: invalid {column}")
+    if text <= previous:
+        raise ValueError(f"{where}: {column} is not in ascending order")
+    return text
+
+
+def _finite(value, column: str, where: str, required: bool = False) -> Optional[float]:
+    """Parse a finite number. Blank is None unless the value is required."""
+    text = (value or "").strip()
+    if not text:
+        if required:
+            raise ValueError(f"{where}: missing {column}")
+        return None
+    try:
+        number = float(text)
+    except ValueError:
+        number = math.nan
+    if not math.isfinite(number):
+        raise ValueError(f"{where}: {column} is not a finite number")
+    return number
 
 
 def fetch_sector_data(url: str = SECTOR_CSV_URL) -> list:

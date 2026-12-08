@@ -843,7 +843,8 @@ def main(argv: list[str] | None = None) -> int:
     # Step 7: Fetch uptrend-dashboard data
     # -----------------------------------------------------------------------
     print("Fetching uptrend ratio data...", file=sys.stderr)
-    sector_uptrend = fetch_sector_uptrend_data(as_of_date=run_date_value)
+    uptrend_errors: list[str] = []
+    sector_uptrend = fetch_sector_uptrend_data(as_of_date=run_date_value, errors=uptrend_errors)
     stale_data = False
 
     if sector_uptrend:
@@ -867,7 +868,9 @@ def main(argv: list[str] | None = None) -> int:
         metadata["data_sources"]["uptrend_stale_sectors"] = stale_sectors
     else:
         print("  WARNING: Uptrend data unavailable", file=sys.stderr)
-        metadata["data_sources"]["uptrend_error"] = "fetch failed"
+        metadata["data_sources"]["uptrend_error"] = (
+            uptrend_errors[0] if uptrend_errors else "fetch failed"
+        )
 
     # -----------------------------------------------------------------------
     # Step 8: Score each theme

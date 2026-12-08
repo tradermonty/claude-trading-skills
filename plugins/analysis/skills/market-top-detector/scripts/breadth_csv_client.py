@@ -11,6 +11,8 @@ Data source:
 
 import csv
 import io
+import math
+import sys
 from datetime import date, datetime
 from typing import Optional
 from zoneinfo import ZoneInfo
@@ -20,6 +22,20 @@ import requests
 DEFAULT_DETAIL_URL = "https://tradermonty.github.io/market-breadth-analysis/market_breadth_data.csv"
 
 TIMEOUT = 30
+
+FILENAME = "market_breadth_data.csv"
+DETAIL_COLUMNS = (
+    "Date",
+    "S&P500_Price",
+    "Breadth_Index_Raw",
+    "Breadth_Index_200MA",
+    "Breadth_Index_8MA",
+    "Breadth_200MA_Trend",
+    "Bearish_Signal",
+    "Is_Peak",
+    "Is_Trough",
+    "Is_Trough_8MA_Below_04",
+)
 
 
 def fetch_breadth_200dma(
@@ -33,7 +49,8 @@ def fetch_breadth_200dma(
     Returns:
         Dict with keys: value (0-100%), date (str), is_fresh (bool),
         days_old (int), source (str).
-        None if fetch fails or CSV is empty.
+        None if the fetch fails, the CSV is empty, or any column or row is
+        invalid. The reason is printed to stderr.
     """
     rows = _fetch_detail_csv(url)
     if as_of_date is not None:
@@ -58,27 +75,42 @@ def fetch_breadth_200dma(
 
 
 def _fetch_detail_csv(url: str) -> list:
-    """Fetch and parse the detail CSV. Returns rows sorted by date ascending."""
+    """Fetch and parse the detail CSV. Returns rows in date ascending order.
+
+    One invalid column or row rejects the whole file. Dropping only the bad row
+    would publish an older value as the latest one.
+    """
     try:
         resp = requests.get(url, timeout=TIMEOUT)
         resp.raise_for_status()
-    except (requests.RequestException, OSError, ValueError):
+    except (requests.RequestException, OSError, ValueError) as exc:
+        print(f"ERROR: Failed to fetch {FILENAME}: {exc}", file=sys.stderr)
         return []
 
-    reader = csv.DictReader(io.StringIO(resp.text))
-    rows = []
+    try:
+        return _parse_detail_csv(resp.text)
+    except (csv.Error, ValueError) as exc:
+        print(f"ERROR: {FILENAME} schema drift: {exc}", file=sys.stderr)
+        return []
 
-    for raw_row in reader:
+
+def _parse_detail_csv(text: str) -> list:
+    """Parse the whole CSV body; raise ValueError naming the first defect."""
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
+    reader.fieldnames = [(name or "").strip() for name in reader.fieldnames or []]
+    missing = sorted(set(DETAIL_COLUMNS) - set(reader.fieldnames))
+    if missing:
+        raise ValueError(f"missing columns [{','.join(missing)}]")
+
+    rows: list = []
+    for line_num, raw_row in enumerate(reader, start=2):
         try:
             row = _parse_detail_row(raw_row)
-            rows.append(row)
-        except (ValueError, KeyError):
-            continue
-
-    if not rows:
-        return []
-
-    rows.sort(key=lambda r: r["Date"])
+        except ValueError as exc:
+            raise ValueError(f"line {line_num}: {exc}") from exc
+        if rows and row["Date"] <= rows[-1]["Date"]:
+            raise ValueError(f"line {line_num}: Date is not in ascending order")
+        rows.append(row)
     return rows
 
 
@@ -123,20 +155,32 @@ def _check_data_freshness(
 
 def _parse_detail_row(raw: dict) -> dict:
     """Convert a raw CSV row dict to properly typed values."""
-    return {
-        "Date": raw["Date"].strip(),
-        "S&P500_Price": float(raw["S&P500_Price"]),
-        "Breadth_Index_Raw": float(raw["Breadth_Index_Raw"]),
-        "Breadth_Index_200MA": float(raw["Breadth_Index_200MA"]),
-        "Breadth_Index_8MA": float(raw["Breadth_Index_8MA"]),
-        "Breadth_200MA_Trend": int(raw["Breadth_200MA_Trend"]),
-        "Bearish_Signal": _parse_bool(raw["Bearish_Signal"]),
-        "Is_Peak": _parse_bool(raw["Is_Peak"]),
-        "Is_Trough": _parse_bool(raw["Is_Trough"]),
-        "Is_Trough_8MA_Below_04": _parse_bool(raw["Is_Trough_8MA_Below_04"]),
-    }
+    row = {}
+    for column in DETAIL_COLUMNS:
+        value = (raw.get(column) or "").strip()
+        try:
+            if column == "Date":
+                if date.fromisoformat(value).isoformat() != value:
+                    raise ValueError
+                row[column] = value
+            elif column == "Breadth_200MA_Trend":
+                row[column] = int(value)
+            elif column.startswith(("Bearish_", "Is_")):
+                row[column] = _parse_bool(value)
+            else:
+                row[column] = float(value)
+                if not math.isfinite(row[column]):
+                    raise ValueError
+        except ValueError as exc:
+            raise ValueError(f"invalid {column}") from exc
+    return row
 
 
 def _parse_bool(val: str) -> bool:
-    """Parse boolean from CSV string."""
-    return val.strip().lower() in ("true", "1", "yes")
+    """Parse boolean from CSV string; reject unknown spellings."""
+    normalized = val.strip().lower()
+    if normalized in ("true", "1", "yes"):
+        return True
+    if normalized in ("false", "0", "no"):
+        return False
+    raise ValueError("not a boolean")

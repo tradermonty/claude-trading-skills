@@ -511,6 +511,7 @@ def main(argv: Optional[list[str]] = None):
             if not auto_result["is_fresh"]:
                 print(f"  WARNING: Breadth data is {auto_result['days_old']} days old")
         else:
+            breadth_source = "unavailable"
             print("FAILED (will use neutral default)")
 
     # Component 4: Breadth Divergence (15%)

@@ -45,6 +45,16 @@ def _duplicate_bar_notes(sp: dict, nq: dict) -> list[str]:
     return notes
 
 
+def _breadth_source_label(brd: dict) -> str:
+    """Say where the 200DMA breadth value came from."""
+    source = brd.get("breadth_source", "cli")
+    if source == "auto":
+        return f"auto (TraderMonty CSV, {brd.get('breadth_auto_date', 'N/A')})"
+    if source == "unavailable":
+        return "unavailable (TraderMonty CSV auto-fetch failed)"
+    return "manual (CLI input)"
+
+
 def generate_markdown_report(analysis: dict, output_file: str):
     """Generate comprehensive Markdown report"""
     lines = []
@@ -297,12 +307,7 @@ def generate_markdown_report(analysis: dict, output_file: str):
     lines.append("### 4. Market Breadth Divergence")
     lines.append("")
     if brd:
-        breadth_source = brd.get("breadth_source", "cli")
-        if breadth_source == "auto":
-            auto_date = brd.get("breadth_auto_date", "N/A")
-            source_label = f"auto (TraderMonty CSV, {auto_date})"
-        else:
-            source_label = "manual (CLI input)"
+        source_label = _breadth_source_label(brd)
         lines.append(f"- **200DMA Breadth:** {brd.get('breadth_200dma', 'N/A')}% — {source_label}")
         lines.append(f"- **50DMA Breadth:** {brd.get('breadth_50dma', 'N/A')}%")
         lines.append(

@@ -10,6 +10,7 @@ Data Source: https://github.com/tradermonty/uptrend-dashboard
 
 import csv
 import io
+import math
 import sys
 from datetime import date
 from typing import Optional
@@ -51,15 +52,61 @@ FINVIZ_TO_WORKSHEET = {
 # Reverse mapping for display
 WORKSHEET_TO_DISPLAY = {v: k for k, v in FINVIZ_TO_WORKSHEET.items()}
 
+FILENAME = "uptrend_ratio_timeseries.csv"
+TIMESERIES_COLUMNS = ("worksheet", "date", "ratio", "ma_10", "slope", "trend")
 
-def _safe_float(value) -> Optional[float]:
-    """Convert to float, return None if empty or invalid."""
-    if value is None or str(value).strip() == "":
+
+def _finite(value, column: str, line_num: int, required: bool = False) -> Optional[float]:
+    """Parse a finite number. Blank is None unless the value is required."""
+    text = (value or "").strip()
+    if not text and not required:
         return None
     try:
-        return float(value)
-    except (ValueError, TypeError):
-        return None
+        number = float(text)
+    except ValueError:
+        number = math.nan
+    if not math.isfinite(number):
+        raise ValueError(f"line {line_num}: {column} is not a finite number")
+    return number
+
+
+def _parse_sector_rows(text: str, as_of_date: Optional[date]) -> dict[str, list[dict]]:
+    """Group the sector rows by worksheet; raise ValueError on the first defect."""
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
+    missing = sorted(set(TIMESERIES_COLUMNS) - set(reader.fieldnames or []))
+    if missing:
+        raise ValueError(f"missing columns [{','.join(missing)}]")
+
+    sector_rows: dict[str, list[dict]] = {}
+    previous: dict[str, str] = {}
+    for line_num, row in enumerate(reader, start=2):
+        ws = (row.get("worksheet") or "").strip()
+        if not ws.startswith("sec_"):
+            continue
+        date_str = (row.get("date") or "").strip()
+        try:
+            row_date = date.fromisoformat(date_str)
+            if row_date.isoformat() != date_str:
+                raise ValueError
+        except ValueError as exc:
+            raise ValueError(f"line {line_num}: invalid date") from exc
+        if date_str <= previous.get(ws, ""):
+            raise ValueError(f"line {line_num}: date is not in ascending order")
+        previous[ws] = date_str
+
+        parsed = {
+            "date": date_str,
+            "ratio": _finite(row.get("ratio"), "ratio", line_num, required=True),
+            "ma_10": _finite(row.get("ma_10"), "ma_10", line_num),
+            "slope_csv": _finite(row.get("slope"), "slope", line_num),
+            "trend": (row.get("trend") or "").strip(),
+        }
+        if as_of_date is None or row_date <= as_of_date:
+            sector_rows.setdefault(ws, []).append(parsed)
+
+    if not sector_rows:
+        raise ValueError("no sector rows")
+    return sector_rows
 
 
 def _calculate_slope(values: list[float]) -> Optional[float]:
@@ -130,7 +177,9 @@ def _live_et_date() -> date:
     return datetime.now(ZoneInfo("America/New_York")).date()
 
 
-def fetch_sector_uptrend_data(*, as_of_date: Optional[date] = None) -> dict[str, dict]:
+def fetch_sector_uptrend_data(
+    *, as_of_date: Optional[date] = None, errors: Optional[list[str]] = None
+) -> dict[str, dict]:
     """Fetch sector uptrend ratio data from timeseries CSV.
 
     Downloads the full timeseries, extracts the latest row per sector,
@@ -145,52 +194,30 @@ def fetch_sector_uptrend_data(*, as_of_date: Optional[date] = None) -> dict[str,
             "trend": str,         # "up" or "down"
             "latest_date": str,   # YYYY-MM-DD
         }
-        Empty dict on failure.
+        Empty dict on failure, including a missing column or any invalid
+        sector row. The reason is printed to stderr and appended to
+        ``errors`` when a list is given.
     """
-    if not HAS_REQUESTS:
-        print("WARNING: requests library not installed.", file=sys.stderr)
+
+    def unavailable(level: str, reason: str) -> dict[str, dict]:
+        print(f"{level}: {reason}", file=sys.stderr)
+        if errors is not None:
+            errors.append(reason)
         return {}
+
+    if not HAS_REQUESTS:
+        return unavailable("WARNING", "requests library not installed.")
 
     try:
         response = requests.get(TIMESERIES_URL, timeout=30)
         response.raise_for_status()
     except Exception as e:
-        print(f"WARNING: Failed to fetch uptrend timeseries: {e}", file=sys.stderr)
-        return {}
+        return unavailable("WARNING", f"Failed to fetch uptrend timeseries: {e}")
 
-    # Parse all rows, grouped by worksheet
-    sector_rows: dict[str, list[dict]] = {}
-    reader = csv.DictReader(io.StringIO(response.text))
-    for row in reader:
-        ws = row.get("worksheet", "").strip()
-        if ws == "all" or not ws.startswith("sec_"):
-            continue
-        date_str = row.get("date", "").strip()
-        ratio = _safe_float(row.get("ratio"))
-        ma_10 = _safe_float(row.get("ma_10"))
-        slope_csv = _safe_float(row.get("slope"))
-        trend = row.get("trend", "").strip()
-
-        if not date_str or ratio is None:
-            continue
-        try:
-            row_date = date.fromisoformat(date_str)
-        except ValueError:
-            continue
-        if as_of_date is not None and row_date > as_of_date:
-            continue
-
-        if ws not in sector_rows:
-            sector_rows[ws] = []
-        sector_rows[ws].append(
-            {
-                "date": date_str,
-                "ratio": ratio,
-                "ma_10": ma_10,
-                "slope_csv": slope_csv,
-                "trend": trend,
-            }
-        )
+    try:
+        sector_rows = _parse_sector_rows(response.text, as_of_date)
+    except (csv.Error, ValueError) as exc:
+        return unavailable("ERROR", f"{FILENAME} schema drift: {exc}")
 
     # For each sector: sort by date, get latest, calculate slope from last 5
     result = {}
