@@ -1,0 +1,4 @@
+interface:
+  display_name: "Dividend Growth Ranker"
+  short_description: "Screen dividend growth with the reproducible G1 rules"
+  default_prompt: "Use $dividend-growth-ranker to rank stocks by the G1 dividend-growth rules and explain every inclusion and exclusion."

@@ -768,8 +768,8 @@ def _get_candidates_mode_a(client: FMPClient, args) -> tuple[list[dict], Optiona
         return [], "no_earnings_rows"
 
     # Prefer a single /stable/company-screener call for the market-cap floor so
-    # earnings-heavy windows stay within the default 200-call budget (#970).
-    # Fall back to per-symbol /stable/profile when unavailable or truncated.
+    # fully covered earnings windows avoid per-symbol calls (#970).
+    # Resolve absent symbols with /stable/profile: coverage may be plan-dependent.
     universe: Optional[dict[str, dict]] = None
     get_universe = getattr(client, "get_market_cap_universe", None)
     if callable(get_universe):
@@ -780,32 +780,29 @@ def _get_candidates_mode_a(client: FMPClient, args) -> tuple[list[dict], Optiona
         if isinstance(maybe_universe, dict) and maybe_universe:
             universe = maybe_universe
 
-    if universe is not None:
-        print(
-            f"  Loaded market-cap universe ({len(universe)} symbols >= {args.min_market_cap:,.0f})"
-        )
-        profiles = universe
-    else:
-        # Fetch company profiles for market cap filtering
-        print(f"  Fetching profiles for {len(symbols)} symbols...")
+    profiles = dict(universe or {})
+    missing_symbols = [symbol for symbol in symbols if symbol not in profiles]
+    if missing_symbols:
+        print(f"  Fetching profiles for {len(missing_symbols)} unresolved symbols...")
         try:
-            profiles = client.get_company_profiles(symbols)
+            profiles.update(client.get_company_profiles(missing_symbols))
         except ApiCallBudgetExceeded:
-            # Partial profiles remain in the client cache, but this fetch did not
-            # complete and there is no budget left for historical-price analysis.
+            # Do not return a partial selection as a completed screening run.
+            return [], "profiles_budget_exhausted"
+        if client.get_api_stats().get("rate_limit_reached"):
             return [], "profiles_budget_exhausted"
 
-        if not profiles:
-            api_stats = client.get_api_stats()
-            if api_stats.get("budget_remaining") == 0 or api_stats.get("rate_limit_reached"):
-                return [], "profiles_budget_exhausted"
-            return [], "no_profiles_returned"
+    if not profiles:
+        api_stats = client.get_api_stats()
+        if api_stats.get("budget_remaining") == 0 or api_stats.get("rate_limit_reached"):
+            return [], "profiles_budget_exhausted"
+        return [], "no_profiles_returned"
 
     # Build candidates with market cap filter (gap filter deferred to Phase 2
     # where actual price data is available for accurate gap calculation)
     grade_map = {e.get("symbol"): e for e in earnings if isinstance(e, dict)}
     candidates = []
-    cap_rows = universe.values() if universe is not None else (profiles.get(s, {}) for s in symbols)
+    cap_rows = (profiles.get(s, {}) for s in symbols)
     any_usable_cap = any(
         isinstance(row, dict)
         and (

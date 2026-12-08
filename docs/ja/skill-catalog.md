@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全77個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全78個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -55,6 +55,7 @@ permalink: /ja/skill-catalog/
 | `crypto-regime-analyzer` | `standalone` | Provides an independent crypto regime assessment on demand. |
 | `data-quality-checker` | `standalone` | Runs directly against a document before publication or review. |
 | `dividend-growth-pullback-screener` | `workflow_step` | — |
+| `dividend-growth-ranker` | `standalone` | Ranks an explicitly dated universe and dividend snapshot on demand using the fixed G1 research rules. |
 | `downtrend-duration-analyzer` | `research_only` | — |
 | `drawdown-circuit-breaker` | `workflow_step` | — |
 | `dual-axis-skill-reviewer` | `workflow_step` | — |
@@ -215,6 +216,7 @@ permalink: /ja/skill-catalog/
 
 | スキル | 説明 | API要件 |
 |--------|------|---------|
+| **[Dividend Growth Ranker]({{ '/ja/skills/dividend-growth-ranker/' | relative_url }})** | 日付を固定したローカルスナップショットにG1の増配ルールを適用。完了した4暦年の普通配当と初年より前の配当実績、3年DPS CAGR 5%以上、年ごとの減配なし、前年配当利回り0.5%以上、180日以内の普通配当を確認し、監査可能な順位と最大10銘柄×10%・残余BILの目標配分を出力。Betaのオフライン研究用スクリーナー。FMP MCPによる事前データ取得は任意 | <span class="badge badge-free">API不要</span> |
 | **Kanchi Dividend SOP** | かんち式5ステップを米国株向け再現可能ワークフローに変換。閾値表、評価基準、銘柄メモテンプレを収録 | <span class="badge badge-optional">FMP推奨</span> |
 | **Kanchi Dividend Review Monitor** | T1-T5トリガーで異常検知。OK/WARN/REVIEWの機械判定で強制点検キューを生成 | <span class="badge badge-optional">FMP推奨</span> |
 | **Kanchi Dividend US Tax Accounting** | qualified/ordinaryの前提整理、保有期間チェック、口座配置の意思決定を支援 | <span class="badge badge-free">API不要</span> |
@@ -269,6 +271,7 @@ permalink: /ja/skill-catalog/
 - **[US Undervalued Growth Screener]({{ '/ja/skills/us-undervalued-growth-screener/' | relative_url }})** - 米国中小型株の監査付きGARPスクリーニング
 - **Value Dividend Screener** - 高配当バリュー株をスクリーニング
 - **Dividend Growth Pullback Screener** - 増配株のプルバック買い機会を検出
+- **[Dividend Growth Ranker]({{ '/ja/skills/dividend-growth-ranker/' | relative_url }})** - 日付を固定したデータからG1の普通配当成長を順位付けし、銘柄ごとの採否理由と目標配分を出力
 - **Kanchi Dividend SOP** - かんち式5ステップで体系的に配当株を選定
 
 ### 市場環境を把握したい
@@ -319,6 +322,7 @@ permalink: /ja/skill-catalog/
 | Crypto Regime Analyzer | - | - | - |
 | Data Quality Checker | - | - | - |
 | Dividend Growth Pullback Screener | 必須 | 推奨 | - |
+| Dividend Growth Ranker | - | - | - |
 | Downtrend Duration Analyzer | 必須 | - | - |
 | Drawdown Circuit Breaker | - | - | - |
 | Dual Axis Skill Reviewer | - | - | - |

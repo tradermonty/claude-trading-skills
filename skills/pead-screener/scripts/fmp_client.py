@@ -585,11 +585,13 @@ class FMPClient:
         """Fetch the market-cap universe in one /stable/company-screener call.
 
         Returns a ``symbol -> row`` dict when the screener response is a
-        complete (``len(data) < limit``), non-empty list with at least one
+        non-empty list shorter than ``limit`` with at least one
         symbol row. Returns ``None`` when the request fails, returns an empty
         or non-list payload, or reaches ``limit`` rows (possibly truncated, so
         absence proves nothing), allowing callers to fall back to per-symbol
-        ``get_company_profiles()`` fetches (#970).
+        ``get_company_profiles()`` fetches (#970). Even a shorter response may
+        have plan-dependent omissions; callers must resolve absent symbols
+        separately rather than treating absence as proof of ineligibility.
         """
         if (
             isinstance(min_market_cap, bool)

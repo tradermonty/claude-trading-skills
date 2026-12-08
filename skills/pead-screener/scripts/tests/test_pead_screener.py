@@ -1477,6 +1477,7 @@ class TestModeACandidates:
     @staticmethod
     def _client(profile):
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = [
             {"symbol": "AAPL", "date": "2026-09-03", "time": "amc"}
         ]
@@ -1550,6 +1551,7 @@ class TestModeACandidates:
     @staticmethod
     def _client_with_time(time_value, profile=None):
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = [
             {"symbol": "AAPL", "date": "2026-09-03", "time": time_value}
         ]
@@ -1580,6 +1582,7 @@ class TestModeACandidates:
 
     def test_missing_time_key_normalizes_to_unknown(self):
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = [{"symbol": "AAPL", "date": "2026-09-03"}]
         client.get_company_profiles.return_value = {
             "AAPL": {"symbol": "AAPL", "marketCap": 3_500_000_000_000}
@@ -1606,6 +1609,7 @@ class TestModeAZeroResultReasons:
 
     def test_no_earnings_rows_when_calendar_empty(self):
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = []
         result, reason = _get_candidates_mode_a(client, self._args())
         assert result == []
@@ -1613,6 +1617,7 @@ class TestModeAZeroResultReasons:
 
     def test_no_earnings_rows_when_no_symbols(self):
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = [{"date": "2026-09-03", "time": "amc"}]
         result, reason = _get_candidates_mode_a(client, self._args())
         assert result == []
@@ -1621,6 +1626,7 @@ class TestModeAZeroResultReasons:
     def test_calendar_fetch_failed_when_calendar_is_none(self):
         """A failed fetch (None body) must not look like a quiet day."""
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = None
         result, reason = _get_candidates_mode_a(client, self._args())
         assert result == []
@@ -1630,6 +1636,7 @@ class TestModeAZeroResultReasons:
 
     def test_calendar_fetch_failed_when_calendar_is_non_list(self):
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = {"error": "Bad Request"}
         result, reason = _get_candidates_mode_a(client, self._args())
         assert result == []
@@ -1638,6 +1645,7 @@ class TestModeAZeroResultReasons:
     def test_malformed_rows_are_ignored_not_crash(self):
         """Non-dict rows are never dereferenced; symbols-empty stays benign."""
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = ["x", None, {"foo": 1}]
         result, reason = _get_candidates_mode_a(client, self._args())
         assert result == []
@@ -1645,6 +1653,7 @@ class TestModeAZeroResultReasons:
 
     def test_profiles_budget_exhausted_when_budget_remaining_zero(self):
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = [
             {"symbol": "AAPL", "date": "2026-09-03", "time": "amc"}
         ]
@@ -1656,6 +1665,7 @@ class TestModeAZeroResultReasons:
 
     def test_profiles_budget_exhausted_when_rate_limit_reached(self):
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = [
             {"symbol": "AAPL", "date": "2026-09-03", "time": "amc"}
         ]
@@ -1667,6 +1677,7 @@ class TestModeAZeroResultReasons:
 
     def test_no_profiles_returned_when_budget_remains(self):
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = [
             {"symbol": "AAPL", "date": "2026-09-03", "time": "amc"}
         ]
@@ -1678,6 +1689,7 @@ class TestModeAZeroResultReasons:
 
     def test_missing_required_field_market_cap_when_key_absent_from_all_profiles(self):
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = [
             {"symbol": "AAPL", "date": "2026-09-03", "time": "amc"}
         ]
@@ -1689,6 +1701,7 @@ class TestModeAZeroResultReasons:
 
     def test_all_below_market_cap_floor_when_key_present_but_low(self):
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = [
             {"symbol": "AAPL", "date": "2026-09-03", "time": "amc"}
         ]
@@ -1705,6 +1718,7 @@ class TestModeAZeroResultReasons:
         classified as missing-field, not as an ordinary below-floor day
         (review round 1)."""
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = [
             {"symbol": "AAPL", "date": "2026-09-03", "time": "amc"},
             {"symbol": "MSFT", "date": "2026-09-03", "time": "amc"},
@@ -1803,6 +1817,7 @@ class TestFixtureConsumerFieldContracts:
         del renamed["mktCap"]
 
         client = MagicMock()
+        client.get_api_stats.return_value = {}
         client.get_earnings_calendar.return_value = [
             {"symbol": "AAPL", "date": "2026-09-03", "time": "amc"}
         ]
@@ -2171,7 +2186,7 @@ class TestMainZeroResultExitCodes:
 
 class TestMarketCapUniverseModeA:
     """Issue #970: Mode A fetches market-cap universe in one /stable/company-screener
-    call and only falls back to per-symbol /stable/profile when unusable or truncated."""
+    call and resolves missing earnings symbols with per-symbol /stable/profile."""
 
     @staticmethod
     def _args(min_market_cap=500_000_000, lookback_days=0):
@@ -2253,9 +2268,7 @@ class TestMarketCapUniverseModeA:
             {"symbol": f"SYM{i:04d}", "date": "2026-12-06", "time": "amc"} for i in range(1100)
         ]
         screener_rows = [
-            {"symbol": "SYM0001", "marketCap": 2_000_000_000, "exchangeShortName": "NASDAQ"},
-            {"symbol": "SYM0500", "marketCap": 800_000_000, "exchangeShortName": "NYSE"},
-            {"symbol": "OTHER", "marketCap": 5_000_000_000, "exchangeShortName": "NYSE"},
+            {"symbol": row["symbol"], "marketCap": 2_000_000_000} for row in earnings_rows
         ]
         called_urls = []
 
@@ -2274,13 +2287,14 @@ class TestMarketCapUniverseModeA:
 
         candidates, reason = _get_candidates_mode_a(client, self._args(lookback_days=0))
         assert reason is None
-        assert {c["symbol"] for c in candidates} == {"SYM0001", "SYM0500"}
+        assert {c["symbol"] for c in candidates} == {row["symbol"] for row in earnings_rows}
         assert client.api_calls_made == 2
         assert all(not u.endswith("/profile") for u in called_urls)
 
-    def test_mode_a_absent_symbols_report_all_below_market_cap_floor(self, monkeypatch):
-        """When screener succeeds with valid rows and no earnings symbol is in the map,
-        report all_below_market_cap_floor (not profiles_missing_required_field:marketCap)."""
+    def test_mode_a_absent_symbols_are_profile_checked_before_reporting_below_floor(
+        self, monkeypatch
+    ):
+        """A screener omission is not evidence that an earnings symbol is too small."""
         client = FMPClient(api_key="test-key", max_api_calls=50)
         client.RATE_LIMIT_DELAY = 0
 
@@ -2290,6 +2304,9 @@ class TestMarketCapUniverseModeA:
                 r.json.return_value = [{"symbol": "TINY", "date": "2026-12-06", "time": "bmo"}]
             elif url.endswith("/company-screener"):
                 r.json.return_value = [{"symbol": "AAPL", "marketCap": 3_500_000_000_000}]
+            elif url.endswith("/profile"):
+                assert params["symbol"] == "TINY"
+                r.json.return_value = [{"symbol": "TINY", "marketCap": 100_000_000}]
             else:
                 raise AssertionError(f"unexpected endpoint: {url}")
             return r
@@ -2336,3 +2353,92 @@ class TestMarketCapUniverseModeA:
         candidates, reason = _get_candidates_mode_a(client, self._args(lookback_days=0))
         assert candidates == []
         assert reason == "profiles_budget_exhausted"
+
+    def test_partial_universe_fetches_only_missing_earnings_symbols(self):
+        client = MagicMock()
+        client.get_api_stats.return_value = {}
+        client.get_earnings_calendar.return_value = [
+            {"symbol": "AAPL", "date": "2026-12-06"},
+            {"symbol": "MSFT", "date": "2026-12-06"},
+        ]
+        universe = {"MSFT": {"marketCap": 2e9}, "OTHER": {"marketCap": 3e9}}
+        client.get_market_cap_universe.return_value = universe
+        client.get_company_profiles.return_value = {"AAPL": {"marketCap": 1e9}}
+
+        candidates, reason = _get_candidates_mode_a(client, self._args())
+
+        assert reason is None
+        assert {c["symbol"] for c in candidates} == {"AAPL", "MSFT"}
+        client.get_company_profiles.assert_called_once_with(["AAPL"])
+        assert "AAPL" not in universe  # Keep the client's cached map unchanged.
+
+    @pytest.mark.parametrize("earning_cap", [None, {}])
+    def test_unrelated_cap_cannot_hide_missing_earnings_cap(self, earning_cap):
+        client = MagicMock()
+        client.get_api_stats.return_value = {}
+        client.get_earnings_calendar.return_value = [{"symbol": "AAPL", "date": "2026-12-06"}]
+        client.get_market_cap_universe.return_value = {
+            "AAPL": {"marketCap": earning_cap},
+            "OTHER": {"marketCap": 3e9},
+        }
+
+        candidates, reason = _get_candidates_mode_a(client, self._args())
+
+        assert candidates == []
+        assert reason == "profiles_missing_required_field:marketCap"
+        client.get_company_profiles.assert_not_called()
+
+    def test_partial_universe_missing_profile_is_not_below_floor(self):
+        client = MagicMock()
+        client.get_api_stats.return_value = {}
+        client.get_earnings_calendar.return_value = [{"symbol": "AAPL", "date": "2026-12-06"}]
+        client.get_market_cap_universe.return_value = {"OTHER": {"marketCap": 3e9}}
+        client.get_company_profiles.return_value = {}
+
+        candidates, reason = _get_candidates_mode_a(client, self._args())
+
+        assert candidates == []
+        assert reason == "profiles_missing_required_field:marketCap"
+        client.get_company_profiles.assert_called_once_with(["AAPL"])
+
+    def test_partial_universe_fallback_budget_failure_rejects_partial_selection(self):
+        client = MagicMock()
+        client.get_api_stats.return_value = {}
+        client.get_earnings_calendar.return_value = [
+            {"symbol": "AAPL", "date": "2026-12-06"},
+            {"symbol": "MSFT", "date": "2026-12-06"},
+        ]
+        client.get_market_cap_universe.return_value = {"MSFT": {"marketCap": 2e9}}
+        client.get_company_profiles.side_effect = ApiCallBudgetExceeded("exhausted")
+
+        candidates, reason = _get_candidates_mode_a(client, self._args())
+
+        assert candidates == []
+        assert reason == "profiles_budget_exhausted"
+        client.get_company_profiles.assert_called_once_with(["AAPL"])
+
+    @pytest.mark.parametrize("covered_earnings", [False, True])
+    def test_partial_universe_rate_limit_rejects_partial_selection(
+        self, monkeypatch, covered_earnings
+    ):
+        client = FMPClient(api_key="test-key", max_api_calls=50)
+        client.max_retries = 0
+        client.RATE_LIMIT_DELAY = 0
+        earnings = [{"symbol": "AAPL", "date": "2026-12-06"}]
+        if covered_earnings:
+            earnings.append({"symbol": "MSFT", "date": "2026-12-06"})
+        monkeypatch.setattr(client, "get_earnings_calendar", lambda *args: earnings)
+        monkeypatch.setattr(
+            client,
+            "get_market_cap_universe",
+            lambda *args: {"MSFT": {"marketCap": 2e9}, "OTHER": {"marketCap": 3e9}},
+        )
+        response = MagicMock(status_code=429)
+        response.headers = {}
+        monkeypatch.setattr(client.session, "get", MagicMock(return_value=response))
+
+        candidates, reason = _get_candidates_mode_a(client, self._args())
+
+        assert candidates == []
+        assert reason == "profiles_budget_exhausted"
+        assert client.get_api_stats()["rate_limit_reached"] is True

@@ -27,7 +27,7 @@
       "name": "trading-skills-screeners",
       "displayName": "Trading Screeners",
       "source": "./plugins/screeners",
-      "description": "Equity screener and candidate discovery skills. Part of Claude Trading Skills (18 skills referenced from skills/).",
+      "description": "Equity screener and candidate discovery skills. Part of Claude Trading Skills (19 skills referenced from skills/).",
       "category": "productivity",
       "keywords": [
         "trading",
