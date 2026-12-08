@@ -90,6 +90,12 @@ def _fixture_client_class(fmp_module: Any, fixture: dict[str, Any], price_shape:
                 if from_date <= row["date"] <= to_date
             ]
 
+        def get_market_cap_universe(self, min_market_cap: float, limit: int = 10000) -> None:
+            # Offline fixtures supply explicit per-symbol profiles; return None so
+            # Mode A replays exercise the deterministic fixture profile table
+            # without attempting any HTTP request.
+            return None
+
         def get_company_profiles(self, symbols: list[str]) -> dict[str, dict[str, Any]]:
             # The real client issues one request per requested symbol, before any
             # market-cap filtering.
