@@ -162,7 +162,7 @@ def fetch_csv(url: str, timeout: int = 30) -> list:
     req = urllib.request.Request(url, headers={"User-Agent": "breadth-csv-fetcher/1.0"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         text = resp.read().decode("utf-8")
-    reader = csv.DictReader(io.StringIO(text))
+    reader = csv.DictReader(io.StringIO(text), strict=True)
     return list(reader)
 
 
@@ -217,9 +217,12 @@ def fetch_uptrend_data(url: str = UPTREND_CSV_URL, worksheet: str = "all") -> li
     results = []
     previous = ""
     for line_num, row in enumerate(rows, start=2):
-        if (row.get("worksheet") or "").strip().lower() != worksheet.lower():
-            continue
         where = f"{name} line {line_num}"
+        row_worksheet = (row.get("worksheet") or "").strip().lower()
+        if not row_worksheet:
+            raise ValueError(f"{where}: missing worksheet")
+        if row_worksheet != worksheet.lower():
+            continue
         previous = _next_date(row.get("date"), previous, "date", where)
         results.append(
             UptrendData(
@@ -282,7 +285,7 @@ def _finite(value, column: str, where: str, required: bool = False) -> Optional[
 
 def fetch_sector_data(url: str = SECTOR_CSV_URL) -> list:
     """Fetch sector summary CSV data."""
-    rows = fetch_csv(url)
+    rows = _fetch_rows(url, "sector_summary.csv")
     results = []
     for row in rows:
         try:

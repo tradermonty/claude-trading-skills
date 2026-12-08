@@ -96,7 +96,7 @@ def _fetch_detail_csv(url: str) -> list:
 
 def _parse_detail_csv(text: str) -> list:
     """Parse the whole CSV body; raise ValueError naming the first defect."""
-    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")), strict=True)
     reader.fieldnames = [(name or "").strip() for name in reader.fieldnames or []]
     missing = sorted(set(DETAIL_COLUMNS) - set(reader.fieldnames))
     if missing:

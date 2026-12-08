@@ -123,8 +123,11 @@ def fetch_csv(url: str, timeout: int = 30) -> list[dict]:
         print(f"ERROR: Failed to fetch {url}: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
 
-    reader = csv.DictReader(io.StringIO(text))
-    return list(reader)
+    try:
+        return list(csv.DictReader(io.StringIO(text), strict=True))
+    except csv.Error as exc:
+        print(f"ERROR: {url} schema drift: unparsable CSV ({exc})", file=sys.stderr)
+        raise SystemExit(1) from exc
 
 
 def validate_columns(raw_rows: list[dict]) -> None:
@@ -209,7 +212,7 @@ def check_freshness(uptrend_csv_url: str, timeout: int = 30) -> dict | None:
 
 def _latest_timeseries_date(text: str) -> str | None:
     """Return the newest date, or None for no rows; raise ValueError on drift."""
-    reader = csv.DictReader(io.StringIO(text))
+    reader = csv.DictReader(io.StringIO(text), strict=True)
     missing = sorted({"date", "ratio"} - set(reader.fieldnames or []))
     if missing:
         raise ValueError(f"schema drift: missing columns [{','.join(missing)}]")

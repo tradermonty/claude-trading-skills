@@ -481,3 +481,63 @@ def test_theme_without_sector_rows_is_unavailable(monkeypatch, theme):
     text = _rows_text(_series_rows(UPTREND_TS, "all"))
     result, errors = _fetch_theme(monkeypatch, theme, text)
     assert result == {} and "no sector rows" in errors[0]
+
+
+# malformed quoting and blank worksheet identifiers
+
+
+def _unterminated_quote(text: str) -> str:
+    """Open a quote on the next-to-last row that would swallow the latest one."""
+    lines = [f"{line},x" for line in text.splitlines()]
+    lines[-2] = f'{lines[-2][:-1]}"x'
+    return "\n".join(lines) + "\n"
+
+
+def test_top_unterminated_quote_is_unavailable(monkeypatch, capsys, top):
+    text = _unterminated_quote(_rows_text(_series_rows(BREADTH_DETAIL)))
+    assert _fetch_top(monkeypatch, top, text) is None
+    assert "market_breadth_data.csv schema drift" in capsys.readouterr().err
+
+
+def test_chart_unterminated_quote_raises(monkeypatch, chart):
+    for fetch, rows in (
+        (chart.fetch_breadth_data, _series_rows(BREADTH_DETAIL)),
+        (chart.fetch_uptrend_data, _series_rows(UPTREND_TS, "all")),
+        (chart.fetch_sector_data, _series_rows(BREADTH_DETAIL)),
+    ):
+        _patch_urlopen(monkeypatch, chart, _unterminated_quote(_rows_text(rows)))
+        with pytest.raises(ValueError, match="unparsable CSV"):
+            fetch()
+
+
+def test_sector_unterminated_quote_is_unavailable(monkeypatch, capsys, sector):
+    text = _unterminated_quote(_rows_text(_series_rows(UPTREND_TS, "all")))
+    _patch_urlopen(monkeypatch, sector, text)
+    result = sector.check_freshness("https://example.invalid/ts.csv")
+    assert result["date"] is None and result["is_fresh"] is False
+    with pytest.raises(SystemExit):
+        sector.fetch_csv("https://example.invalid/summary.csv")
+    assert "unparsable CSV" in capsys.readouterr().err
+
+
+def test_theme_unterminated_quote_is_unavailable(monkeypatch, theme):
+    row = _series_rows(UPTREND_TS, "sec_energy")[-1]
+    rows = [{**row, "date": "2026-01-02"}, {**row, "date": "2026-01-05"}]
+    text = _unterminated_quote(_rows_text(rows))
+    result, errors = _fetch_theme(monkeypatch, theme, text)
+    assert result == {} and len(errors) == 1
+
+
+@pytest.mark.parametrize("value", ["", "  "])
+def test_chart_blank_worksheet_raises(monkeypatch, chart, value):
+    text = _corrupt_latest(_series_rows(UPTREND_TS, "all"), "worksheet", value)
+    _patch_urlopen(monkeypatch, chart, text)
+    with pytest.raises(ValueError, match="missing worksheet"):
+        chart.fetch_uptrend_data()
+
+
+@pytest.mark.parametrize("value", ["", "  "])
+def test_theme_blank_worksheet_is_unavailable(monkeypatch, theme, value):
+    text = _corrupt_latest(_series_rows(UPTREND_TS, "sec_energy"), "worksheet", value)
+    result, errors = _fetch_theme(monkeypatch, theme, text)
+    assert result == {} and "missing worksheet" in errors[0]

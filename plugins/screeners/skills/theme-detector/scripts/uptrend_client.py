@@ -72,7 +72,7 @@ def _finite(value, column: str, line_num: int, required: bool = False) -> Option
 
 def _parse_sector_rows(text: str, as_of_date: Optional[date]) -> dict[str, list[dict]]:
     """Group the sector rows by worksheet; raise ValueError on the first defect."""
-    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
+    reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")), strict=True)
     missing = sorted(set(TIMESERIES_COLUMNS) - set(reader.fieldnames or []))
     if missing:
         raise ValueError(f"missing columns [{','.join(missing)}]")
@@ -81,6 +81,8 @@ def _parse_sector_rows(text: str, as_of_date: Optional[date]) -> dict[str, list[
     previous: dict[str, str] = {}
     for line_num, row in enumerate(reader, start=2):
         ws = (row.get("worksheet") or "").strip()
+        if not ws:
+            raise ValueError(f"line {line_num}: missing worksheet")
         if not ws.startswith("sec_"):
             continue
         date_str = (row.get("date") or "").strip()
