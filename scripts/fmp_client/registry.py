@@ -70,7 +70,7 @@ SKILLS: dict[str, SkillConfig] = {
         has_compat=True,
         feature_lines=_FAMILY_B_FEATURES,
         class_constants=(),
-        extensions=("family_b_profiles",),
+        extensions=("family_b_profiles", "market_cap_universe"),
     ),
     "earnings-trade-analyzer": SkillConfig(
         skill="earnings-trade-analyzer",

@@ -767,14 +767,30 @@ def _get_candidates_mode_a(client: FMPClient, args) -> tuple[list[dict], Optiona
     if not symbols:
         return [], "no_earnings_rows"
 
-    # Fetch company profiles for market cap filtering
-    print(f"  Fetching profiles for {len(symbols)} symbols...")
-    try:
-        profiles = client.get_company_profiles(symbols)
-    except ApiCallBudgetExceeded:
-        # Partial profiles remain in the client cache, but this fetch did not
-        # complete and there is no budget left for historical-price analysis.
-        return [], "profiles_budget_exhausted"
+    # Prefer a single /stable/company-screener call for the market-cap floor so
+    # fully covered earnings windows avoid per-symbol calls (#970).
+    # Resolve absent symbols with /stable/profile: coverage may be plan-dependent.
+    universe: Optional[dict[str, dict]] = None
+    get_universe = getattr(client, "get_market_cap_universe", None)
+    if callable(get_universe):
+        try:
+            maybe_universe = get_universe(args.min_market_cap)
+        except ApiCallBudgetExceeded:
+            return [], "profiles_budget_exhausted"
+        if isinstance(maybe_universe, dict) and maybe_universe:
+            universe = maybe_universe
+
+    profiles = dict(universe or {})
+    missing_symbols = [symbol for symbol in symbols if symbol not in profiles]
+    if missing_symbols:
+        print(f"  Fetching profiles for {len(missing_symbols)} unresolved symbols...")
+        try:
+            profiles.update(client.get_company_profiles(missing_symbols))
+        except ApiCallBudgetExceeded:
+            # Do not return a partial selection as a completed screening run.
+            return [], "profiles_budget_exhausted"
+        if client.get_api_stats().get("rate_limit_reached"):
+            return [], "profiles_budget_exhausted"
 
     if not profiles:
         api_stats = client.get_api_stats()
@@ -786,17 +802,19 @@ def _get_candidates_mode_a(client: FMPClient, args) -> tuple[list[dict], Optiona
     # where actual price data is available for accurate gap calculation)
     grade_map = {e.get("symbol"): e for e in earnings if isinstance(e, dict)}
     candidates = []
-    any_usable_cap = False
+    cap_rows = (profiles.get(s, {}) for s in symbols)
+    any_usable_cap = any(
+        isinstance(row, dict)
+        and (
+            _coerce_market_cap(row.get("marketCap")) is not None
+            or _coerce_market_cap(row.get("mktCap")) is not None
+        )
+        for row in cap_rows
+    )
 
     for symbol in symbols:
         earning = grade_map.get(symbol, {})
         profile = profiles.get(symbol, {})
-
-        if isinstance(profile, dict) and (
-            _coerce_market_cap(profile.get("marketCap")) is not None
-            or _coerce_market_cap(profile.get("mktCap")) is not None
-        ):
-            any_usable_cap = True
 
         # Market cap filter (/stable returns marketCap; v3 returned mktCap)
         market_cap = profile_market_cap(profile)
