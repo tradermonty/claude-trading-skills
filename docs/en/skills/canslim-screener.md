@@ -52,6 +52,20 @@ The CANSLIM Screener applies William O'Neil's growth stock selection system -- d
 
 ---
 
+### Evaluation coverage
+
+JSON and Markdown report `evaluation_coverage` over the requested universe before
+`--top`. `complete` requires usable evidence for every configured component and
+symbol. Ranked rows may retain historical fallback scores; JSON
+`evaluation_unavailable` names their unavailable components and reasons. Read
+incomplete results as undetermined, even when ranked stocks are displayed.
+Measured nonpositive annual EPS remains evaluated. Explicit `--disable-rs`
+excludes L from the required set, and supported Finviz ownership recovery counts
+as available evidence. L is evaluated only when it was scored against the
+benchmark (`rs_scoring_path` `weighted_relative` or `legacy_relative`); the
+penalized absolute fallback leaves it unavailable.
+
+
 ## 2. Prerequisites
 
 > FMP API key is required. The free tier (250 calls/day) supports up to 35 stocks per run. Use `--max-candidates 35` to stay within the limit.

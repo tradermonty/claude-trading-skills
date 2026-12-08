@@ -210,10 +210,14 @@ class FMPClient:
         self.cache = {}  # Simple in-memory cache for session
         self.last_call_time = 0
         self.rate_limit_reached = False
+        # Why the last request returned nothing, as an evaluation_coverage
+        # reason: rate_limited, plan_gated, provider_error or missing_data.
+        self._last_error: Optional[str] = None
         self.retry_count = 0
         self.max_retries = 1
         # Circuit breaker: track consecutive failures per endpoint URL prefix
         self._endpoint_failures: dict[str, int] = {}
+        self._endpoint_errors: dict[str, str] = {}
         self._disabled_endpoints: set[str] = set()
         self._ENDPOINT_FAILURE_THRESHOLD = 3
 
@@ -232,6 +236,7 @@ class FMPClient:
             JSON response dict, or None on error
         """
         if self.rate_limit_reached:
+            self._last_error = "rate_limited"
             return None
 
         if params is None:
@@ -248,7 +253,9 @@ class FMPClient:
 
             if response.status_code == 200:
                 self.retry_count = 0  # Reset on success
-                return response.json()
+                payload = response.json()
+                self._last_error = None if payload else "missing_data"
+                return payload
 
             elif response.status_code == 429:
                 # Rate limit exceeded
@@ -262,9 +269,11 @@ class FMPClient:
                         "ERROR: Daily API rate limit reached. Stopping analysis.", file=sys.stderr
                     )
                     self.rate_limit_reached = True
+                    self._last_error = "rate_limited"
                     return None
 
             else:
+                self._last_error = "plan_gated" if response.status_code == 402 else "provider_error"
                 if not quiet:
                     print(
                         self._redact_secret(
@@ -275,6 +284,7 @@ class FMPClient:
                 return None
 
         except requests.exceptions.RequestException as e:
+            self._last_error = "provider_error"
             print(self._redact_secret(f"ERROR: Request exception: {e}"), file=sys.stderr)
             return None
 
@@ -286,6 +296,11 @@ class FMPClient:
 
         for i, (base_url, url_builder) in enumerate(endpoints):
             if base_url in self._disabled_endpoints:
+                self._last_error = (
+                    "rate_limited"
+                    if self.rate_limit_reached
+                    else self._endpoint_errors.get(base_url, "provider_error")
+                )
                 continue
 
             url, final_params = url_builder(base_url, symbols_str, dict(params))
@@ -304,6 +319,7 @@ class FMPClient:
                 limit = params.get("timeseries") if isinstance(params, dict) else None
                 data = _normalize_eod_flat_list(data, symbols_str, limit=limit)
                 if not data:
+                    self._last_error = "invalid_data"
                     self._record_endpoint_failure(base_url)
                     continue
 
@@ -343,10 +359,12 @@ class FMPClient:
             if valid:
                 self._endpoint_failures[base_url] = 0
                 return data
+            self._last_error = "invalid_data"
             self._record_endpoint_failure(base_url)
         return None
 
     def _record_endpoint_failure(self, base_url: str) -> None:
+        self._endpoint_errors[base_url] = self._last_error or "provider_error"
         failures = self._endpoint_failures.get(base_url, 0) + 1
         self._endpoint_failures[base_url] = failures
         if failures >= self._ENDPOINT_FAILURE_THRESHOLD:

@@ -299,6 +299,47 @@ class TestCalculateLeadershipExtended:
         )
 
 
+class TestRsScoringPath:
+    """rs_scoring_path names the branch that produced the L score (#959 review)."""
+
+    def test_full_history_scores_weighted_relative(self):
+        stock = _make_price_series(100.0, 0.002, 260)
+        bench = _make_price_series(100.0, 0.001, 260)
+        assert calculate_leadership(stock, bench)["rs_scoring_path"] == "weighted_relative"
+
+    def test_no_benchmark_scores_weighted_absolute(self):
+        stock = _make_price_series(100.0, 0.002, 260)
+        assert calculate_leadership(stock, None)["rs_scoring_path"] == "weighted_absolute"
+
+    def test_short_benchmark_beside_long_stock_scores_weighted_absolute(self):
+        # 60 benchmark bars fill no 63-bar window, so no period has a relative return,
+        # while the 300-bar stock fills all three: the absolute path with the penalty.
+        stock = _make_price_series(100.0, 0.002, 300)
+        bench = _make_price_series(100.0, 0.001, 60)
+        result = calculate_leadership(stock, bench)
+        assert result["sp500_52w_performance"] is not None
+        assert result["weighted_relative_performance"] is None
+        assert result["rs_scoring_path"] == "weighted_absolute"
+        assert result["score"] == calculate_leadership(stock, None)["score"]
+
+    def test_short_stock_and_benchmark_score_legacy_relative(self):
+        stock = _make_price_series(100.0, 0.002, 60)
+        bench = _make_price_series(100.0, 0.001, 60)
+        assert calculate_leadership(stock, bench)["rs_scoring_path"] == "legacy_relative"
+
+    def test_short_stock_without_benchmark_scores_legacy_absolute(self):
+        stock = _make_price_series(100.0, 0.002, 60)
+        assert calculate_leadership(stock, None)["rs_scoring_path"] == "legacy_absolute"
+
+    def test_precomputed_benchmark_return_scores_legacy_relative(self):
+        stock = _make_price_series(100.0, 0.002, 260)
+        result = calculate_leadership(stock, sp500_performance=10.0)
+        assert result["rs_scoring_path"] == "legacy_relative"
+
+    def test_unscored_result_has_no_path(self):
+        assert calculate_leadership([], None)["rs_scoring_path"] is None
+
+
 # ---------------------------------------------------------------------------
 # screen_canslim CLI flags
 # ---------------------------------------------------------------------------
