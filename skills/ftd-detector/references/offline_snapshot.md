@@ -58,8 +58,8 @@ to use the latest close instead.
 | Problem in a file | Result |
 |-------------------|--------|
 | File missing | Same as a failed API request (S&P 500 missing stops the run; Nasdaq missing runs S&P-only) |
-| Blank cell | Field stays missing (never 0); the skill's data-gap handling reports it |
-| Value not a number, date not YYYY-MM-DD, invalid JSON | Exit 1 naming the file and line |
+| Blank cell or JSON `null` | Field stays missing (never 0); the skill's data-gap handling reports it |
+| Value not a finite number, date not YYYY-MM-DD, invalid JSON, a JSON row that is not an object, a CSV row with more cells than columns | Exit 1 naming the file and line |
 | Two different bars for one date | Exit 1 naming the date |
 | Quote file present but `price` unusable | Exit 1 naming the file and `price` (no fallback, no report) |
 | Same bar twice | Collapsed to one |

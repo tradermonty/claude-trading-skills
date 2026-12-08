@@ -38,7 +38,7 @@ import math
 import os
 from datetime import date
 
-# Numeric bar fields read from CSV. Anything else in a CSV is ignored.
+# Numeric bar fields: read from CSV and validated in JSON. Other CSV columns are ignored.
 NUMERIC_FIELDS = (
     "open",
     "high",
@@ -178,6 +178,11 @@ class SnapshotClient:
                 raise SnapshotInputError(f"{rel}: missing column(s) {', '.join(missing)}")
             bars = []
             for line_no, row in enumerate(reader, start=2):
+                if None in row:
+                    raise SnapshotInputError(
+                        f"{rel} line {line_no}: more cells than columns "
+                        "(quote numbers that contain commas)"
+                    )
                 row = {(k or "").strip(): (v if v is not None else "") for k, v in row.items()}
                 if not any(str(v).strip() for v in row.values()):
                     continue  # blank line
@@ -217,15 +222,26 @@ class SnapshotClient:
             )
         bars = []
         for i, row in enumerate(rows):
+            where = f"{rel} row {i}"
             if not isinstance(row, dict):
-                continue
+                raise SnapshotInputError(f"{where}: expected an object, got {row!r}")
             # The stable endpoint repeats the symbol on every row; a row with
             # no symbol belongs to the requested one (single-symbol endpoint).
             row_symbol = row.get("symbol")
             if row_symbol and not _same_symbol(str(row_symbol), symbol):
                 continue
             bar = {k: v for k, v in row.items() if k != "symbol"}
-            bar["date"] = _check_date(row.get("date"), f"{rel} row {i}")
+            bar["date"] = _check_date(row.get("date"), where)
+            for field in NUMERIC_FIELDS:
+                if field not in bar:
+                    continue
+                value = bar[field]
+                if value is None:
+                    del bar[field]  # missing, like a blank CSV cell
+                elif isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise SnapshotInputError(f"{where}: {field} {value!r} is not a number")
+                elif not math.isfinite(value):
+                    raise SnapshotInputError(f"{where}: {field} {value!r} is not finite")
             bars.append(bar)
         return bars
 

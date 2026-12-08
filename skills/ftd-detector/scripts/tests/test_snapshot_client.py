@@ -330,3 +330,39 @@ def test_input_dir_and_api_key_are_exclusive(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as exc:
         ftd_detector.main()
     assert exc.value.code == 2
+
+
+def test_csv_row_with_extra_cells_is_rejected(tmp_path):
+    path = tmp_path / "history" / "^GSPC.csv"
+    write_csv(path, ROWS)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    lines[1] = lines[1].rsplit(",", 1)[0] + ",1,500,000"  # unquoted thousands separators
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with pytest.raises(SnapshotInputError, match=r"\^GSPC\.csv line 2.*more cells"):
+        SnapshotClient(tmp_path).get_historical_prices("^GSPC", days=500)
+
+
+@pytest.mark.parametrize("bad", [None, "bar", 3, ["2026-12-03"]])
+def test_json_row_that_is_not_an_object_is_rejected(tmp_path, bad):
+    payload = stable_flat_list("^IXIC", ROWS)
+    payload[1] = bad
+    write_json(tmp_path / "history" / "^IXIC.json", payload)
+    with pytest.raises(SnapshotInputError, match=r"\^IXIC\.json row 1"):
+        SnapshotClient(tmp_path).get_historical_prices("^IXIC", days=500)
+
+
+@pytest.mark.parametrize("bad", ["oops", float("nan"), float("inf"), True, [1]])
+def test_json_numeric_field_must_be_a_finite_number(tmp_path, bad):
+    payload = stable_flat_list("^IXIC", ROWS)
+    payload[1]["high"] = bad
+    write_json(tmp_path / "history" / "^IXIC.json", payload)
+    with pytest.raises(SnapshotInputError, match=r"\^IXIC\.json row 1.*high"):
+        SnapshotClient(tmp_path).get_historical_prices("^IXIC", days=500)
+
+
+def test_json_null_numeric_field_stays_missing(tmp_path):
+    payload = stable_flat_list("^IXIC", ROWS)
+    payload[1]["low"] = None
+    write_json(tmp_path / "history" / "^IXIC.json", payload)
+    bar = SnapshotClient(tmp_path).get_historical_prices("^IXIC", days=500)["historical"][1]
+    assert "low" not in bar
