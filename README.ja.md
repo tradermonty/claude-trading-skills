@@ -126,6 +126,8 @@ FMP / FINVIZ / Alpaca の有料サブスクをまだ持っていない場合は�
 2. 個人アカウントでは**Settings > Capabilities**を開き、**Code execution and file creation**を有効にします。Team/Enterpriseでは組織オーナーによる有効化が必要な場合があります。
 3. **Customize > Skills**でZIPをアップロードし、一覧への表示を確認して、必要に応じて有効化します（Anthropicの[最新のSkillsヘルプ](https://support.claude.com/en/articles/12512180-use-skills-in-claude)も参照）。
 
+> 注意: GitHubの**Code > Download ZIP**で得られるリポジトリ全体のZIPは、スキルやプラグインのパッケージではなく、アップロードには使えません。スキルごとの`.skill`ファイルをアップロードするか、[エージェント向けスキルマーケットプレイスの導入](#エージェント向けスキルマーケットプレイスの導入)の手順でテーマ別プラグインを導入してください。
+
 ### Claude Code（デスクトップ/CLI）で使う場合
 1. このリポジトリをクローン、もしくはダウンロードします。
 2. 使いたいスキルのフォルダ（例: `backtest-expert`）を、個人利用なら`~/.claude/skills/`、プロジェクト内だけなら`.claude/skills/`へコピーします（[Claude Codeセットアップガイド](https://code.claude.com/docs/en/getting-started)も参照）。
