@@ -576,6 +576,7 @@ printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 | `market-breadth-summary` (trader-monty) | market-breadth-analyzer (`csv_client.py`) |
 | `uptrend-ratio-timeseries` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst (`analyze_sector_rotation.py`), breadth-chart-analyst (`fetch_breadth_csv.py`), theme-detector (`uptrend_client.py`) |
 | `uptrend-sector-summary` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst, theme-detector, breadth-chart-analyst |
+| `calendar-usd` (fxmacrodata) | fxmacrodata-calendar (`fetch_calendar.py`) |
 
 Owners are validated against `skills-index.yaml` by `check` — an owner naming a
 skill directory that does not exist there is a validation error.
@@ -935,7 +936,7 @@ keyless acquisition attempt for this change returned HTTP 451; no restriction
 was bypassed. Binance still lacks a registered recorded-response contract and
 scheduled canary, and remains part of the open #332 scope below.
 
-- Providers still without contracts: yfinance, Binance, Alpaca and FXMacroData. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
+- Providers still without contracts: yfinance, Binance and Alpaca (FXMacroData is covered, see "FXMacroData calendar contract"). CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
 - Every `/stable` endpoint above marked ❌ in the "Covered in slice 1" column.
 - Zero-result reason codes for the `company-screener` consumers (slice 2b — the
   inventory above is 2b's prerequisite and was delivered in 2a).
@@ -958,18 +959,19 @@ python3 scripts/check_provider_contracts.py check
 # Live probe. --provider fmp (default) needs FMP_API_KEY and makes one GET per
 # contract (query-param auth). --provider trader-monty probes the keyless public
 # CSVs. --provider coingecko probes the keyless JSON universe endpoint.
-# --provider all runs all three providers. Scores each response, writes a JSON report
+# --provider fxmacrodata makes one keyless GET of the USD calendar (no key is ever sent).
+# --provider all runs every provider. Scores each response, writes a JSON report
 # (default reports/<provider>_canary_<date>.json) with a top-level "provider"
 # key, and exits 1 if any contract is not ok.
-python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,all}] [--max-calls N] [--report PATH]
+python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,fxmacrodata,all}] [--max-calls N] [--report PATH]
 
 # Render a canary report as markdown (stdout, or appended to --summary-file such as
 # $GITHUB_STEP_SUMMARY). --github also prints ::error / ::warning annotations to
 # stdout. Stdlib only. Exits 0 for missing/malformed reports (report problems never gate);
 # argument or write errors exit non-zero.
-python3 scripts/check_provider_contracts.py summarize --report PATH [--provider {fmp,trader-monty,coingecko,all}] [--summary-file PATH] [--github]
+python3 scripts/check_provider_contracts.py summarize --report PATH [--provider {fmp,trader-monty,coingecko,fxmacrodata,all}] [--summary-file PATH] [--github]
 # A report's own "provider" key picks the titles: absent or fmp uses FMP titles,
-# trader-monty uses Public CSV titles, coingecko or all uses Provider titles.
+# trader-monty uses Public CSV titles, coingecko, fxmacrodata or all uses Provider titles.
 # --provider only chooses the title when the report is missing.
 ```
 
@@ -1221,3 +1223,31 @@ a responding endpoint cannot hide another endpoint's outage. The generic
 FMP/CSV/`all` health policy is unchanged. Hosted/scheduled acceptance, other
 providers and other #332 work remain open; no notification Issue or workflow
 was dispatched by these local tests.
+
+## FXMacroData calendar contract (Issue #966)
+
+`config/provider-contracts/fxmacrodata/calendar-usd.v1.json` records the keyless
+`GET /v1/calendar/usd?limit=3` response read by `fxmacrodata-calendar`
+(`fetch_calendar.py`). The capture date is 2026-12-09. `response_fixture` is the
+live HTTP-200 body projected to the fields the consumer reads, kept unchanged:
+`currency`, `timezone`, the `data_quality` fields it checks or reports, and
+`data[].announcement_datetime`, `release` and `market_tier`. Every other provider
+field, including source names, URLs and event titles, is omitted. `fixture` holds
+the normalized event rows, and the row contract requires an integer
+`announcement_datetime`, a non-blank string `release` and an integer `market_tier`.
+
+`normalize_fxmacrodata` in `provider_contracts.py` calls the packaged consumer's own
+`_validate_calendar_payload`, loaded from a fixed repository path, so the contract
+cannot disagree with the consumer. The probe is keyless, so it accepts
+`point_in_time_safe: false` as the consumer does without `FXMACRODATA_API_KEY`. It
+rejects every other unsafe or malformed `data_quality` field, a wrong `currency`,
+a missing or non-array `data`, an empty calendar and any event with a missing or
+mistyped consumed field. `scripts/tests/test_fxmacrodata_contracts.py` fails when
+any of those fields is renamed or changes type.
+
+`--provider fxmacrodata` makes exactly one GET with a 30-second timeout, a 2 MiB
+decompressed-body cap, disabled redirects, no retries and fixed error codes. It
+never reads or sends `FXMACRODATA_API_KEY`. The recording is not a future
+entitlement guarantee, and a `limit=3` sample does not certify freshness,
+completeness or point-in-time safety. No scheduled workflow is added; the canary is
+run on demand.
