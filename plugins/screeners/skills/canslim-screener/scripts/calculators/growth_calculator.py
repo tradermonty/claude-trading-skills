@@ -18,6 +18,17 @@ Bonus: +10 points for stability (no down years)
 Penalty: -20% if revenue CAGR significantly lags EPS CAGR (buyback-driven growth)
 """
 
+import math
+from typing import Optional
+
+if __name__ == "__main__":
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from _price_bars import read_price  # noqa: E402
+
 
 def calculate_annual_growth(income_statements: list[dict]) -> dict:
     """
@@ -60,7 +71,7 @@ def calculate_annual_growth(income_statements: list[dict]) -> dict:
         # empty primary values (including an empty string).
         if not eps and (not isinstance(eps, (int, float)) or isinstance(eps, bool)):
             eps = stmt.get("epsdiluted")
-        revenue = stmt.get("revenue")
+        revenue = read_price(stmt, "revenue", allow_zero=True)
 
         if eps is None:
             return {
@@ -85,7 +96,7 @@ def calculate_annual_growth(income_statements: list[dict]) -> dict:
             }
 
         eps_values.append(eps)
-        revenue_values.append(revenue if revenue else 0)
+        revenue_values.append(revenue)
 
     # Reverse to chronological order (oldest first)
     eps_values_chrono = eps_values[::-1]
@@ -103,10 +114,11 @@ def calculate_annual_growth(income_statements: list[dict]) -> dict:
     revenue_start = revenue_values_chrono[0]
     revenue_end = revenue_values_chrono[3]
 
-    if revenue_start > 0:
-        revenue_cagr = (((revenue_end / revenue_start) ** (1 / years)) - 1) * 100
-    else:
-        revenue_cagr = 0
+    revenue_cagr = None
+    if all(revenue is not None for revenue in revenue_values_chrono) and revenue_start > 0:
+        measured_cagr = (((revenue_end / revenue_start) ** (1 / years)) - 1) * 100
+        if math.isfinite(measured_cagr):
+            revenue_cagr = measured_cagr
 
     # Check growth stability (no down years)
     stable = all(
@@ -121,7 +133,9 @@ def calculate_annual_growth(income_statements: list[dict]) -> dict:
 
     # Quality warning
     quality_warning = None
-    if revenue_cagr < (eps_cagr * 0.5) and eps_cagr > 20:
+    if revenue_cagr is None:
+        quality_warning = "Revenue validation unavailable; buyback check skipped (EPS-only score)"
+    elif revenue_cagr < (eps_cagr * 0.5) and eps_cagr > 20:
         quality_warning = (
             "Revenue CAGR significantly lags EPS CAGR - "
             "growth may be buyback-driven rather than organic"
@@ -130,18 +144,18 @@ def calculate_annual_growth(income_statements: list[dict]) -> dict:
     return {
         "score": score,
         "eps_cagr_3yr": round(eps_cagr, 1),
-        "revenue_cagr_3yr": round(revenue_cagr, 1),
+        "revenue_cagr_3yr": round(revenue_cagr, 1) if revenue_cagr is not None else None,
         "stability": "stable" if stable else "erratic",
         "eps_values": [round(eps, 2) for eps in eps_values_chrono],
-        "revenue_values": [int(rev) for rev in revenue_values_chrono],
+        "revenue_values": [int(rev) if rev is not None else None for rev in revenue_values_chrono],
         "years_analyzed": len(eps_values_chrono),
         "interpretation": interpretation,
         "quality_warning": quality_warning,
-        "error": None,
+        "error": "Revenue validation unavailable" if revenue_cagr is None else None,
     }
 
 
-def score_annual_growth(eps_cagr: float, revenue_cagr: float, stable: bool) -> int:
+def score_annual_growth(eps_cagr: float, revenue_cagr: Optional[float], stable: bool) -> int:
     """
     Score A component based on EPS CAGR, revenue validation, and stability
 
@@ -176,7 +190,7 @@ def score_annual_growth(eps_cagr: float, revenue_cagr: float, stable: bool) -> i
         base_score = 0
 
     # Revenue growth validation penalty
-    if revenue_cagr < (eps_cagr * 0.5):
+    if revenue_cagr is not None and revenue_cagr < (eps_cagr * 0.5):
         base_score = int(base_score * 0.8)  # 20% penalty
 
     # Stability bonus

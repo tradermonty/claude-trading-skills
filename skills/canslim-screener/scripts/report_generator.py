@@ -300,7 +300,10 @@ def format_stock_entry(rank: int, stock: dict) -> list[str]:
     a_cagr = a_details.get("eps_cagr_3yr", "N/A")
     a_stability = a_details.get("stability", "unknown")
     a_cagr_str = f"{a_cagr:.1f}%" if isinstance(a_cagr, (int, float)) else str(a_cagr)
-    lines.append(f"| 🅰 Annual Growth | {a_score}/100 | 3yr CAGR: {a_cagr_str}, {a_stability} |")
+    a_warning = f"; {a_details['quality_warning']}" if a_details.get("quality_warning") else ""
+    lines.append(
+        f"| 🅰 Annual Growth | {a_score}/100 | 3yr CAGR: {a_cagr_str}, {a_stability}{a_warning} |"
+    )
 
     # N component
     n_details = stock.get("n_component", {})
@@ -310,7 +313,12 @@ def format_stock_entry(rank: int, stock: dict) -> list[str]:
     n_distance_str = (
         f"{n_distance:+.1f}%" if isinstance(n_distance, (int, float)) else str(n_distance)
     )
-    lines.append(f"| 🅽 Newness | {n_score}/100 | {n_distance_str} from 52wk high {n_breakout} |")
+    n_detail = (
+        f"Unavailable: {n_details['error']}; breakout unknown"
+        if n_details.get("error")
+        else f"{n_distance_str} from 52wk high {n_breakout}"
+    )
+    lines.append(f"| 🅽 Newness | {n_score}/100 | {n_detail} |")
 
     # S component
     s_details = stock.get("s_component", {})

@@ -366,10 +366,11 @@ class TestGrowthCalculator:
         stmts = _annual([2.0, 2.0, 3.0, 1.0], [0, 0, 0, 0])
         result = calculate_annual_growth(stmts)
         assert result["stability"] == "erratic"
-        assert result["revenue_cagr_3yr"] == 0
+        assert result["revenue_cagr_3yr"] is None
         assert result["eps_cagr_3yr"] == pytest.approx(26.0, abs=0.1)
-        # base 50, revenue 0 < 13 -> int(40.0), no stability bonus
-        assert result["score"] == 40
+        # Undefined zero-denominator revenue CAGR cannot justify a penalty.
+        assert result["score"] == 50
+        assert result["error"] == "Revenue validation unavailable"
 
     def test_alternate_eps_key_epsdiluted(self):
         stmts = [
@@ -451,12 +452,12 @@ class TestNewHighsCalculator:
         assert "with volume breakout" in result["interpretation"]
         assert result["error"] is None
 
-    def test_no_volume_info_no_breakout(self):
+    def test_no_volume_info_is_unavailable(self):
         result = calculate_newness({"price": 90.0, "yearHigh": 100.0})
-        assert result["breakout_detected"] is False
+        assert result["breakout_detected"] is None
         assert result["volume_ratio"] is None
-        assert result["score"] == 60  # within 15% of high
-        assert result["interpretation"].startswith("Acceptable")
+        assert result["score"] == 0
+        assert result["error"] == "Current volume unavailable"
 
     def test_volume_below_threshold_is_not_breakout(self):
         quote = {"price": 100.0, "yearHigh": 100.0, "volume": 1_400_000, "avgVolume": 1_000_000}

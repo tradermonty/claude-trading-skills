@@ -260,6 +260,132 @@ def _assert_coverage(payload, md, evaluated, reasons):
     assert ("**Result undetermined**" in md) == (evaluated < len(SYMBOLS))
 
 
+def _stable_volume_answer(url, blob):
+    """Stable quotes omit avgVolume; history supplies the measured reference."""
+    response = _valid_answer(url, blob)
+    if "quote" in url:
+        response.payload[0].pop("avgVolume")
+        response.payload[0].update(price=110, yearHigh=110, volume=2_000_000)
+    if "historical" in url:
+        rows = (
+            response.payload
+            if isinstance(response.payload, list)
+            else response.payload["historical"]
+        )
+        for row in rows:
+            row["volume"] = 900_000
+        rows[0]["volume"] = 9e9  # excluded from the reference, not self-confirming
+    return response
+
+
+def test_stable_volume_breakout_uses_existing_history_request(monkeypatch, tmp_path):
+    history_calls = []
+
+    def answer(url, blob):
+        if "historical" in url:
+            history_calls.append(_history_days(url, blob))
+        return _stable_volume_answer(url, blob)
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 20, {})
+    assert history_calls.count(90) == 20
+    assert history_calls.count(365) == 20
+    assert len(history_calls) == 40
+    for row in payload["results"]:
+        assert row["n_component"]["score"] == 100
+        assert row["n_component"]["avg_volume"] == 900_000
+        assert row["evaluation_unavailable"] == {}
+
+
+def test_missing_annual_revenue_is_partial_without_a_penalty(monkeypatch, tmp_path):
+    def answer(url, blob):
+        response = _valid_answer(url, blob)
+        if "S000" in blob and "income-statement" in url and '"annual"' in blob:
+            for row, eps in zip(response.payload, (8, 4, 2, 1)):
+                row.update(eps=eps, revenue=eps * 100)
+            response.payload[2].pop("revenue")
+        return response
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 19, {"missing_data": 1})
+    row = next(row for row in payload["results"] if row["symbol"] == "S000")
+    assert row["a_component"]["score"] == 100
+    assert row["a_component"]["revenue_cagr_3yr"] is None
+    assert row["evaluation_unavailable"] == {"A": "missing_data"}
+    assert "Revenue validation unavailable" in md
+
+
+def test_unmeasured_current_volume_is_explicit_in_both_reports(monkeypatch, tmp_path):
+    def answer(url, blob):
+        response = _stable_volume_answer(url, blob)
+        if "S000" in blob and "quote" in url:
+            response.payload[0]["volume"] = None
+        return response
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 19, {"missing_data": 1})
+    row = next(row for row in payload["results"] if row["symbol"] == "S000")
+    assert row["n_component"]["breakout_detected"] is None
+    assert row["evaluation_unavailable"] == {"N": "missing_data"}
+    assert "Unavailable: Current volume unavailable; breakout unknown" in md
+    json.dumps(payload, allow_nan=False)
+
+
+def test_short_reference_for_every_stock_is_not_evaluable(monkeypatch, tmp_path):
+    def answer(url, blob):
+        response = _stable_volume_answer(url, blob)
+        if "historical" in url and _history_days(url, blob) == 90:
+            response.payload = response.payload[:50]
+        return response
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 0, {"missing_data": 20})
+    assert payload["evaluation_coverage"]["verdict"] == "not_evaluable"
+    assert all(row["n_component"]["breakout_detected"] is None for row in payload["results"])
+
+
+@pytest.mark.parametrize(
+    "status,reason", [(402, "plan_gated"), (429, "rate_limited"), (500, "provider_error")]
+)
+@pytest.mark.parametrize("quote_average", [False, True])
+def test_failed_reference_preserves_its_reason_only_when_required(
+    monkeypatch, tmp_path, status, reason, quote_average
+):
+    def answer(url, blob):
+        if "historical" in url and _history_days(url, blob) == 90:
+            return _Resp([], status=status)
+        response = _stable_volume_answer(url, blob)
+        if "quote" in url and quote_average:
+            response.payload[0]["avgVolume"] = 900_000
+        return response
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 0, {reason: 20})
+    first = next(row for row in payload["results"] if row["symbol"] == "S000")
+    assert first["evaluation_unavailable"]["S"] == reason
+    if quote_average:
+        assert "N" not in first["evaluation_unavailable"]
+        assert first["n_component"]["score"] == 100
+    else:
+        assert first["evaluation_unavailable"]["N"] == reason
+        assert first["n_component"]["breakout_detected"] is None
+
+
+def test_bad_current_volume_never_inherits_history_plan_error(monkeypatch, tmp_path):
+    def answer(url, blob):
+        if "S000" in blob and "historical" in url and _history_days(url, blob) == 90:
+            return _Resp([], status=402)
+        response = _stable_volume_answer(url, blob)
+        if "S000" in blob and "quote" in url:
+            response.payload[0]["volume"] = None
+        return response
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 19, {"missing_data": 1})
+    row = next(row for row in payload["results"] if row["symbol"] == "S000")
+    assert row["evaluation_unavailable"] == {"N": "missing_data", "S": "plan_gated"}
+
+
 @pytest.mark.parametrize("extra_args", [(), ("--disable-rs",)])
 def test_real_inputs_complete_in_configured_screen(monkeypatch, tmp_path, extra_args):
     payload, md, _ = _run(monkeypatch, tmp_path, _valid_answer, extra_args)
