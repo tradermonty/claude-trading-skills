@@ -301,7 +301,7 @@ or complete #332's remaining provider/endpoint inventory.
 ## Consumer zero-result reason codes
 
 The anomaly table above is what the contract layer itself detects (fixture vs.
-live, or live vs. contract in the canary). Two consumer skills go further: when
+live, or live vs. contract in the canary). Three consumer skills go further: when
 their own candidate-selection logic empties out, each prints a machine-readable
 `ZERO_RESULT_REASON=<code>` line to stderr (one line, exactly that format) before
 exiting, so a CI/scheduler consumer can tell "an ordinary quiet day" apart from
@@ -366,6 +366,32 @@ value-based usability check), which collapses a missing/null/non-numeric cap to
 *single* bad profile among otherwise-usable ones, not the "everything is null"
 signal above.
 
+**vcp-screener `--universe-us`** (`screen_vcp.py`, `_ZERO_RESULT_REASONS`;
+universe codes from `explain_empty_universe` in `us_universe.py`, later-stage codes
+from `explain_empty_us_result`; only `--universe-us` emits a code, the S&P 500 and
+custom `--universe` paths are unchanged). The universe-stage codes exit before any
+report is written; the later-stage codes are emitted after the JSON/Markdown reports
+are written, so an exit-1 run still leaves its reports (with `evaluation_coverage`)
+on disk. First match wins in the order below:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | `fetch_us_universe` returned `None` (HTTP/tier/network failure or a non-list body) | 1 |
+| `universe_empty` | the endpoint returned `[]`; a whole-US universe is never genuinely empty | 1 |
+| `universe_missing_required_field:symbol` / `:exchange` / `:price` / `:volume` | rows exist but none carries a usable value for that field (`symbol`/`exchangeShortName`-or-`exchange` non-blank text; `price`/`volume` finite numbers). Checked in that order, value-based like pead-screener's `marketCap` check | 1 |
+| `universe_all_filtered` | every required field is usable somewhere, yet `select_us_universe` rejected every row (exchange, ETF/fund, inactive, price/volume floors). Exit 1 because the server-side params already pin those rules, so a zero here means the provider ignored them | 1 |
+| `no_quotes_returned` | universe OK, but the batch quote fetch returned nothing | 1 |
+| `quotes_unusable` | quotes returned, but none passed the quote shape checks (null/non-numeric price, high, low or volume) so no symbol reached a pre-filter decision | 1 |
+| `benchmark_unavailable` | candidates passed the pre-filter but the SPY benchmark history is unusable | 1 |
+| `no_histories_returned` | candidates passed the pre-filter but every history fetch failed | 1 |
+| `all_rejected_by_prefilter` | quotes were usable and every symbol was rejected by the quote pre-filter (price, volume, 52-week low/high rules) | 0 |
+| `no_vcp_candidates` | data was usable, but no stock passed the Trend Template / VCP stages (or `--strict` / `--mode prebreakout` removed the rest); an ordinary quiet day | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+An exit-0 code still writes the reports exactly as before; the line only labels
+why the list is empty. Partial failures (some symbols plan-gated or missing) do not
+emit a code when at least one stock reaches the final result.
+
 ## Ownership table (this slice)
 
 | Endpoint | Owners (skills that call it) |
@@ -378,7 +404,7 @@ signal above.
 | `sp500-constituent` | vcp-screener, parabolic-short-trade-planner |
 | `income-statement` | canslim-screener, dividend-growth-pullback-screener, value-dividend-screener — ad-hoc consumers (their own inline FMP fetch layer) |
 | `ratios` | value-dividend-screener — ad-hoc consumer |
-| `company-screener` (slice 2a) | dividend-growth-pullback-screener, downtrend-duration-analyzer, institutional-flow-tracker, pair-trade-screener, stockbee-20pct-study, stockbee-exhaustion-hammer-screener, stockbee-momentum-burst-screener, us-undervalued-growth-screener, value-dividend-screener — all nine use generated clients after #495's downtrend slice. Downtrend uses stable-only screener and explicit-range EOD adapters; malformed symbol rows fail visibly. Its local v3 fallbacks are removed. |
+| `company-screener` (slice 2a) | dividend-growth-pullback-screener, downtrend-duration-analyzer, institutional-flow-tracker, pair-trade-screener, stockbee-20pct-study, stockbee-exhaustion-hammer-screener, stockbee-momentum-burst-screener, us-undervalued-growth-screener, value-dividend-screener — all nine use generated clients after #495's downtrend slice — plus vcp-screener `--universe-us` (`us_universe.py`, reads rows through the generated client's `_rate_limited_get`, #942). Downtrend uses stable-only screener and explicit-range EOD adapters; malformed symbol rows fail visibly. Its local v3 fallbacks are removed. |
 | `income-statement` (this slice) | canslim-screener, dividend-growth-pullback-screener, value-dividend-screener — ad-hoc consumers (their own inline FMP fetch layer) |
 | `ratios` (this slice) | value-dividend-screener — ad-hoc consumer |
 
@@ -393,8 +419,8 @@ skill directory that does not exist there is a validation error.
 ## `company-screener` field-usage inventory (slice 2a prerequisite)
 
 `/stable/company-screener` (legacy alias for callers: v3 `/stock-screener`,
-which returns the same fields for legacy keys) is read by 9 call sites — one
-per skill, no shared helper — across 9 skills. Recorded below is what each
+which returns the same fields for legacy keys) is read by 10 call sites — one
+per skill, no shared helper — across 10 skills. Recorded below is what each
 consumer actually reads from the
 response rows, per grep-verified call sites:
 
@@ -407,6 +433,7 @@ response rows, per grep-verified call sites:
 | stockbee-20pct-study | `symbol`, `exchangeShortName`, `type` (defaults to `"stock"` — a key `/stable` rows do not carry), `price`, `isEtf`, `isFund` |
 | stockbee-exhaustion-hammer-screener | `symbol`, `isEtf`, `isFund`, `marketCap` (defensive fallback `mktCap`) |
 | stockbee-momentum-burst-screener | `symbol`, `isEtf`, `isFund`, `isActivelyTrading` (requested as `isActivelyTrading=true` and re-checked client-side), `marketCap` (defensive fallback `mktCap`) |
+| vcp-screener (`--universe-us`, `us_universe.py`) | `symbol`, `exchangeShortName` OR `exchange`, `price`, `volume`, `isEtf`, `isFund`, `isActivelyTrading`, `companyName`, `sector` (the server-side params pin exchange, ETF/fund, active, price and volume; `select_us_universe` re-checks them client-side) |
 | us-undervalued-growth-screener | `symbol`, `companyName`, `exchange` OR `exchangeShortName`, `sector`, `industry`, `price`, `marketCap`, `volume`, `isEtf`, `isFund`, `isActivelyTrading` (client pins the three flags server-side; `normalize_listing` re-checks them client-side) |
 | value-dividend-screener | `symbol`, `price`, `lastAnnualDividend`, `marketCap`, `isEtf`, `isFund` |
 
@@ -664,7 +691,7 @@ endpoints, and are excluded.
 | `historical-price-eod/full` | ✅ `historical-price-eod-full.v2.json` | see ownership table above | — |
 | `historical-price-eod/dividend-adjusted` | ✅ `historical-price-eod-dividend-adjusted.v2.json` | pair-trade-screener (SPY fixture window 2026-10-26..2026-10-30; plan-tier availability unverified) | — |
 | `earnings-calendar` (v3 alias: `earning_calendar`) | ✅ `earnings-calendar.v2.json` | pead-screener, earnings-trade-analyzer, ibd-distribution-day-monitor call `get_earnings_calendar`; vcp-screener/parabolic-short-trade-planner vendor the same v3→stable compat rename but do not call it | — |
-| `company-screener` | ✅ `company-screener.v2.json` | dividend-growth-pullback-screener, downtrend-duration-analyzer, institutional-flow-tracker, pair-trade-screener, stockbee-20pct-study, stockbee-exhaustion-hammer-screener, stockbee-momentum-burst-screener, us-undervalued-growth-screener, value-dividend-screener — the stockbee three are generated-client consumers (`fetch_screener_rows`, stable-only, no v3 fallback) | consumer reason codes → slice 2b |
+| `company-screener` | ✅ `company-screener.v2.json` | dividend-growth-pullback-screener, downtrend-duration-analyzer, institutional-flow-tracker, pair-trade-screener, stockbee-20pct-study, stockbee-exhaustion-hammer-screener, stockbee-momentum-burst-screener, us-undervalued-growth-screener, value-dividend-screener, vcp-screener `--universe-us` — the stockbee three are generated-client consumers (`fetch_screener_rows`, stable-only, no v3 fallback) | consumer reason codes → slice 2b |
 | `sp500-constituent` (v3 alias: `sp500_constituent`) | ✅ `sp500-constituent.v1.json` | vcp-screener, parabolic-short-trade-planner call `get_sp500_constituents`; pead-screener/earnings-trade-analyzer/ibd-distribution-day-monitor vendor the compat rename but do not call it | covered |
 | `income-statement` | ✅ `income-statement.v2.json` | canslim-screener, dividend-growth-pullback-screener, value-dividend-screener — ad-hoc consumers (their own inline FMP fetch layer) | — |
 | `ratios` | ✅ `ratios.v2.json` | value-dividend-screener — ad-hoc consumer | — |
@@ -678,7 +705,7 @@ endpoints, and are excluded.
 
 This table defines slice 2's completion criteria: every row marked ❌ needs its own
 contract file before slice 2 can close. `company-screener` (✅ as of slice 2a)
-also carries the field-usage inventory across its nine ad-hoc consumers, and the
+also carries the field-usage inventory across its ten ad-hoc consumers, and the
 headings above now name the two remaining deferred pieces for that endpoint:
 consumer zero-result reason codes (slice 2b) and the remaining ❌ rows (each its
 own endpoint contract; several need dynamic-date or weekly-report recording

@@ -56,7 +56,61 @@ from coverage_client import CoverageFMPClient as FMPClient
 from evaluation_coverage import build_evaluation_coverage
 from report_generator import generate_json_report, generate_markdown_report
 from scorer import calculate_composite_score
-from us_universe import fetch_us_universe, select_us_universe
+from us_universe import explain_empty_universe, fetch_us_universe, select_us_universe
+
+# --universe-us ZERO_RESULT_REASON -> exit code. One `ZERO_RESULT_REASON=<code>` line goes to
+# stderr; an unknown reason falls back to exit 1. Same convention as pead-screener and
+# earnings-trade-analyzer (docs/dev/provider-contracts.md). Only --universe-us emits codes.
+_ZERO_RESULT_REASONS = {
+    "universe_fetch_failed": 1,
+    "universe_empty": 1,
+    "universe_missing_required_field:symbol": 1,
+    "universe_missing_required_field:exchange": 1,
+    "universe_missing_required_field:price": 1,
+    "universe_missing_required_field:volume": 1,
+    "universe_all_filtered": 1,
+    "no_quotes_returned": 1,
+    "quotes_unusable": 1,
+    "benchmark_unavailable": 1,
+    "no_histories_returned": 1,
+    "all_rejected_by_prefilter": 0,
+    "no_vcp_candidates": 0,
+}
+
+
+def _emit_zero_result(reason: str) -> int:
+    """Print the single machine-readable reason line to stderr; return its exit code."""
+    print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
+    return _ZERO_RESULT_REASONS.get(reason, 1)
+
+
+def explain_empty_us_result(
+    all_quotes, pre_filtered, candidates, candidate_histories, benchmark_problem, outcomes
+) -> str:
+    """Reason code for a --universe-us run that ends with no VCP results (universe was OK)."""
+    if not all_quotes:
+        return "no_quotes_returned"
+    if not pre_filtered:
+        # outcome None is a completed filter decision; anything else is a data failure
+        if not any(outcomes.get(sym) is None for sym in all_quotes):
+            return "quotes_unusable"
+        return "all_rejected_by_prefilter"
+    if not candidate_histories:
+        if benchmark_problem:
+            return "benchmark_unavailable"
+        if any(outcomes.get(c[0]) is not None for c in candidates):
+            return "no_histories_returned"
+    return "no_vcp_candidates"
+
+
+def _finish_empty_us_run(args, results, *explain_args) -> None:
+    """Emit the reason line for an empty --universe-us result and exit with its code."""
+    if not args.universe_us or results:
+        return
+    code = _emit_zero_result(explain_empty_us_result(*explain_args))
+    if code:
+        sys.exit(code)
+
 
 # Historical scan window default (~5 years in trading days). Used by
 # argparse `const=` so bare `--history` keeps the prior default behavior.
@@ -823,7 +877,7 @@ def main():
                 "endpoint. Your FMP plan may not include it; use --full-sp500 or --universe.",
                 file=sys.stderr,
             )
-            sys.exit(1)
+            sys.exit(_emit_zero_result(explain_empty_universe(rows)))
         symbols = [c["symbol"] for c in constituents]
         print(f"OK ({len(symbols)} stocks)")
     else:
@@ -1258,6 +1312,18 @@ def main():
     print(f"  API calls made: {api_stats['api_calls_made']}")
     print(f"  Cache entries:  {api_stats['cache_entries']}")
     print()
+
+    # --universe-us only: a run with no results states why, after the reports are written.
+    _finish_empty_us_run(
+        args,
+        results,
+        all_quotes,
+        pre_filtered,
+        candidates,
+        candidate_histories,
+        benchmark_problem,
+        outcomes,
+    )
 
 
 if __name__ == "__main__":
