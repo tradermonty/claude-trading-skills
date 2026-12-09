@@ -11,6 +11,8 @@ from a real yfinance 1.8.0 call and projected to the consumed columns.
 import copy
 import importlib.util
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -270,7 +272,7 @@ def test_theme_detector_grouped_batch_reads_the_recorded_group_by_ticker_frame(m
     monkeypatch.syspath_prepend(str(ROOT / "skills/theme-detector/scripts"))
     scanner_mod = _load("_t_theme_scanner", "skills/theme-detector/scripts/etf_scanner.py")
     fake, calls = _fake_yf(_frame(_raw(GROUPED)))
-    monkeypatch.setattr(scanner_mod, "yf", fake)
+    monkeypatch.setattr(scanner_mod, "yf", fake, raising=False)
     monkeypatch.setattr(scanner_mod, "HAS_YFINANCE", True)
     results = scanner_mod.ETFScanner()._batch_stock_metrics_yfinance(["SPY", "XLK"])
     assert [r["symbol"] for r in results] == ["SPY", "XLK"]
@@ -293,7 +295,7 @@ def test_theme_detector_grouped_batch_degrades_when_a_column_is_renamed(monkeypa
     for col in raw["columns"]:
         if col[1] == "Close":
             col[1] = "Close_renamed"
-    monkeypatch.setattr(scanner_mod, "yf", _fake_yf(_frame(raw))[0])
+    monkeypatch.setattr(scanner_mod, "yf", _fake_yf(_frame(raw))[0], raising=False)
     monkeypatch.setattr(scanner_mod, "HAS_YFINANCE", True)
     for entry in scanner_mod.ETFScanner()._batch_stock_metrics_yfinance(["SPY", "XLK"]):
         assert entry["dist_from_52w_high"] is None
@@ -516,3 +518,51 @@ def test_health_still_fails_for_other_missing_contracts_or_skip_reasons(monkeypa
     wrong_provider["skipped"]["provider"] = "coingecko"
     report.write_text(json.dumps(wrong_provider), encoding="utf-8")
     assert _health(report) == 1
+
+
+def test_consumer_tests_run_when_yfinance_is_not_installed():
+    pytest.importorskip("pandas")
+    code = (
+        "import sys, pytest; sys.modules['yfinance'] = None; "
+        "sys.exit(pytest.main(['-q', '-p', 'no:cacheprovider', sys.argv[1], '-k', "
+        "'theme_detector_grouped']))"
+    )
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", code, str(Path(__file__).resolve())],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )
+    assert done.returncode == 0, done.stdout[-800:]
+
+
+def test_nonempty_invalid_payload_keeps_observed_rows_and_health_is_report_only(
+    monkeypatch, tmp_path
+):
+    pytest.importorskip("pandas")
+    frame = _frame(_raw(SINGLE))
+    frame.columns = frame.columns.set_names([None, None])  # level names lost, values intact
+    monkeypatch.setitem(sys.modules, "yfinance", _fake_yf(frame)[0])
+    result = cli._build_yfinance_fetch()(SINGLE)
+    assert result.observed_rows == len(SINGLE.response_fixture["index"])
+    report = tmp_path / "yf.json"
+    assert cli.main(["canary", "--provider", "yfinance", "--report", str(report)]) == 1
+    entry = json.loads(report.read_text(encoding="utf-8"))["contracts"]["download-single"]
+    assert entry["rows"] == 3 and entry["status"] == 200
+    args = ["health", "--provider", "yfinance", "--report", str(report)]
+    assert cli.main(args + ["--probe-outcome", "failure", "--probe-exit-code", "1"]) == 0
+
+
+def test_summarize_reports_a_recorded_yfinance_skip_as_a_notice(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(cli, "_yfinance_importable", lambda: False)
+    report = tmp_path / "yf.json"
+    assert cli.main(["canary", "--provider", "yfinance", "--report", str(report)]) == 0
+    capsys.readouterr()
+    assert (
+        cli.main(["summarize", "--provider", "yfinance", "--report", str(report), "--github"]) == 0
+    )
+    out = capsys.readouterr().out
+    assert "yfinance_not_installed" in out and "::notice" in out
+    assert "::error" not in out and "ANOMALIES" not in out

@@ -326,11 +326,14 @@ def _build_yfinance_fetch() -> ProviderFetch:
                 )
         except Exception:  # noqa: BLE001 - the library raises many unrelated types
             return FetchResult(-1, None, [Anomaly("transport_error", FATAL)])
+        observed = 0
         try:
             payload = frame_to_payload(frame)
+            observed = len(payload["index"])
             return FetchResult(200, normalize_yfinance(contract.endpoint, payload))
         except (ValueError, AttributeError, TypeError, KeyError):
-            return FetchResult(200, None, [Anomaly("invalid_yfinance_payload", FATAL)])
+            # Keep the observed row count so non-empty drift is report-only, as for CoinGecko.
+            return FetchResult(200, None, [Anomaly("invalid_yfinance_payload", FATAL)], observed)
 
     return fetch
 
@@ -538,6 +541,14 @@ _NO_REPORT_MESSAGE = (
 )
 
 
+_YFINANCE_SKIP = {"provider": "yfinance", "reason": "yfinance_not_installed"}
+_YFINANCE_SKIP_NOTICE = "yfinance canary skipped: yfinance_not_installed. No call was made."
+
+
+def _is_yfinance_skip(report: dict[str, Any]) -> bool:
+    return report.get("skipped") == _YFINANCE_SKIP
+
+
 def load_report(path: Path) -> dict[str, Any] | None:
     """Return the parsed report, or ``None`` if it is missing, unreadable, or not an object."""
     try:
@@ -610,6 +621,8 @@ def render_summary(report: dict[str, Any] | None, provider: str | None = None) -
         return f"## {titles['heading']}\n\n**{_NO_REPORT_MESSAGE}**\n"
 
     entries = _contract_entries(report)
+    if not entries and _is_yfinance_skip(report):
+        return f"## {titles['heading']}: SKIPPED\n\n{_YFINANCE_SKIP_NOTICE}\n"
     all_ok = bool(entries) and bool(report.get("ok")) and all(e.get("ok") for _, e in entries)
     budget = report.get("budget") if isinstance(report.get("budget"), dict) else {}
     lines = [
@@ -655,6 +668,8 @@ def annotations(report: dict[str, Any] | None, provider: str | None = None) -> l
     if report is None:
         return _capped("error", titles["missing"], [_NO_REPORT_MESSAGE])
     if not _contract_entries(report):
+        if _is_yfinance_skip(report):
+            return _capped("notice", titles["heading"], [_YFINANCE_SKIP_NOTICE])
         title = titles["missing"].replace("report missing", "report has no contracts")
         return _capped("error", title, ["No contracts found in the canary report."])
     errors: list[str] = []
