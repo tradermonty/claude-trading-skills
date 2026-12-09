@@ -50,7 +50,7 @@ Location follows `config/ci-test-policy.yaml`'s convention: data lives under
 
 ## FMP required numeric finiteness (Issue #332)
 
-All 39 numeric-only required fields across the ten numeric-bearing FMP contracts
+All numeric-only required fields across the FMP contracts
 explicitly declare `finite: true`. This rejects NaN, positive/negative infinity,
 and integers outside finite float range with fatal
 `non_finite_required_field:<field>`, even when HTTP status is 200. A valid JSON
@@ -669,7 +669,7 @@ endpoints, and are excluded.
 | `income-statement` | ✅ `income-statement.v2.json` | canslim-screener, dividend-growth-pullback-screener, value-dividend-screener — ad-hoc consumers (their own inline FMP fetch layer) | — |
 | `ratios` | ✅ `ratios.v2.json` | value-dividend-screener — ad-hoc consumer | — |
 | `profile-bulk` | ❌ | parabolic-short-trade-planner | slice 2 |
-| `aftermarket-quote` | ❌ | parabolic-short-trade-planner | slice 2 |
+| `aftermarket-quote` | ✅ `aftermarket-quote.v1.json` | parabolic-short-trade-planner (client method; not wired into pre-market planning) | — |
 | `institutional-ownership/symbol-positions-summary` | ❌ | canslim-screener | slice 2 |
 | `etf/holdings` | ❌ | theme-detector | slice 2 |
 | `economic-calendar` | ✅ | economic-calendar-fetcher | recorded contract + consumer validation; #332 economic-calendar slice |
@@ -1030,3 +1030,41 @@ a responding endpoint cannot hide another endpoint's outage. The generic
 FMP/CSV/`all` health policy is unchanged. Hosted/scheduled acceptance, other
 providers and other #332 work remain open; no notification Issue or workflow
 was dispatched by these local tests.
+
+## Aftermarket quote slice (Issue #967)
+
+`aftermarket-quote.v1.json` records the public AAPL response returned by the
+connected FMP quote tool on 2026-12-08. The tool exposes the response payload,
+not raw HTTP status or subscription tier; this is response-shape evidence, not
+a direct HTTP or freshness check. Only `bidSize` and `askSize` are optional
+observed fields. Required `symbol`, `bidPrice`, `askPrice`, `volume` and
+`timestamp` describe the representative AAPL probe. Numeric fields require
+finite JSON numbers (integers or floats); missing, null, renamed or wrong-type
+required values and an empty probe response are fatal contract anomalies.
+This minimum is probe-specific and does not establish all-symbol availability.
+
+The standalone client maps `bidPrice` / `askPrice` to `bid` / `ask`, preserving
+legacy aliases only when the canonical key is absent. `price`, `high` and `low`
+are absent in the recording and remain `None`; no last-trade price or intraday
+range is synthesized from quotes. The Phase 2 pre-market planner does not yet
+call this method, so this fixes a client normalization defect without claiming
+an observed change to current plan output. A local fixture makes the consumer
+regression test runnable without repository-level configuration. Root tests
+ensure that fixture agrees with the recorded contract and mutate required
+fields to verify the contract/canary drift alarms. The standalone client does
+not import or enforce the repository-level contract at runtime.
+
+The canary automatically discovers the new contract: one GET per endpoint,
+no retries or slack. Its default FMP budget grows from 11 to 12 requests; an
+explicit `--max-calls` below the loaded contract count still refuses before
+any network request. The weekly workflow and its configured API key are
+unchanged. Direct entitlement has not been verified locally; HTTP denials and
+empty responses are reported as anomalies, never counted as successful skips.
+
+Issue #967 remains open: `profile-bulk`,
+`institutional-ownership/symbol-positions-summary`, `etf/holdings` and
+`commitment-of-traders-report` still need recorded contracts, consumer tests
+and canary coverage or explicit plan-gating decisions. The local environment
+has no `FMP_API_KEY`, and the connected FMP tools do not expose these four
+endpoints. Their fixtures must be recorded using an authorized access path;
+synthetic examples must not be described as real provider recordings.
