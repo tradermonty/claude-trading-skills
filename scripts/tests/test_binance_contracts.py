@@ -60,6 +60,14 @@ def test_projection_of_raw_response_equals_fixture():
     assert validate_contract_file(mutated, OWNERS)
 
 
+def test_non_object_raw_row_fails_the_contract_like_the_consumer():
+    mutated = copy.deepcopy(CONTRACT)
+    mutated.response_fixture.append(None)
+    assert validate_contract_file(mutated, OWNERS)
+    with pytest.raises(CONSUMER.FundingPayloadError, match="BINANCE_INVALID_ROW"):
+        CONSUMER.funding_from_response(mutated.response_fixture, SYMBOLS)
+
+
 def test_recorded_response_is_accepted_by_the_real_consumer():
     funding = CONSUMER.funding_from_response(_raw(), SYMBOLS)
     assert set(funding) == {"AAAUSDT", "BBBUSDT"}

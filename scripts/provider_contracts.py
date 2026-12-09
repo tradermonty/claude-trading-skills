@@ -357,9 +357,12 @@ def _validate_offline_only(contract: Contract, label: str) -> list[str]:
     if contract.provider == "binance":
         names = tuple(contract.required_fields)
         raw = contract.response_fixture
-        if not isinstance(raw, list) or contract.fixture != [
-            {k: row.get(k) for k in names} for row in raw if isinstance(row, dict)
-        ]:
+        # Every raw row must be an object: the consumer rejects any other entry.
+        if (
+            not isinstance(raw, list)
+            or not all(isinstance(row, dict) for row in raw)
+            or contract.fixture != [{k: row.get(k) for k in names} for row in raw]
+        ):
             errors.append(f"{label}: raw and normalized fixtures disagree")
     return errors
 
