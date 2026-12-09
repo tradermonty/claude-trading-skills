@@ -243,3 +243,9 @@ def test_emit_writes_single_line(capsys):
     assert screen_parabolic._emit_zero_result("all_rejected_by_thresholds") == 0
     expected = "ZERO_RESULT_REASON=all_rejected_by_thresholds\n"  # pragma: allowlist secret
     assert capsys.readouterr().err == expected
+
+
+def test_top_zero_is_not_a_watch_grade_filter(tmp_path, capsys):
+    rc, err = _dry(tmp_path, capsys, _write_fixture(tmp_path, {"XYZ"}), "--top", "0")
+    assert rc == 0
+    assert _reasons(err) == ["ZERO_RESULT_REASON=all_truncated_by_top"]  # pragma: allowlist secret

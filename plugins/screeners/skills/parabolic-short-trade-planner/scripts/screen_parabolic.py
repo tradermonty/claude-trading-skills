@@ -69,6 +69,7 @@ _ZERO_RESULT_REASONS = {
     "no_symbols_evaluated": 1,
     "all_rejected_by_thresholds": 0,
     "all_filtered_by_watch_grade": 0,
+    "all_truncated_by_top": 0,
 }
 
 
@@ -84,7 +85,9 @@ def _fail_closed(reason: str, message: str) -> SystemExit:
     return SystemExit(message)
 
 
-def explain_empty_result(outcomes: dict[str, str], scored_before_watch: int) -> str:
+def explain_empty_result(
+    outcomes: dict[str, str], scored_before_watch: int, passed_grade: int = 0
+) -> str:
     """Reason code for a run whose final candidate list is empty.
 
     Decided from per-symbol outcomes, not from intermediate lists: a symbol counts as
@@ -100,6 +103,8 @@ def explain_empty_result(outcomes: dict[str, str], scored_before_watch: int) -> 
         return "universe_truncated_by_budget"
     if counts["insufficient_history"]:
         return "insufficient_history"
+    if passed_grade:
+        return "all_truncated_by_top"
     if scored_before_watch:
         return "all_filtered_by_watch_grade"
     if counts["rejected"]:
@@ -804,6 +809,7 @@ def main(argv: list[str] | None = None) -> int:
     # Apply --watch-min-grade and --top after scoring/grading.
     scored_before_watch = len(candidates)
     candidates = [c for c in candidates if grade_at_or_above(c["rank"], args.watch_min_grade)]
+    passed_grade = len(candidates)
     candidates.sort(key=lambda c: -c["score"])
     candidates = candidates[: args.top]
 
@@ -823,7 +829,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Wrote {json_path}")
     print(f"Wrote {md_path}")
     if not candidates:
-        return _emit_zero_result(explain_empty_result(outcomes, scored_before_watch))
+        return _emit_zero_result(explain_empty_result(outcomes, scored_before_watch, passed_grade))
     return 0
 
 

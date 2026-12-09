@@ -629,6 +629,7 @@ below.
 | `universe_truncated_by_budget` | empty result and `--max-api-calls` stopped the loop before every symbol was attempted | 1 |
 | `insufficient_history` | empty result and a symbol could not be evaluated: fewer than 21 usable bars, no bar on or before `--as-of`, or an undefined ATR | 1 |
 | `all_filtered_by_watch_grade` | symbols were scored but `--watch-min-grade` removed every one | 0 |
+| `all_truncated_by_top` | symbols passed `--watch-min-grade` but `--top` (<= 0) emptied the list | 0 |
 | `all_rejected_by_thresholds` | every symbol was evaluated and rejected by invalidation rules or the ROC, extension and ATR thresholds; an ordinary quiet day | 0 |
 | `no_symbols_evaluated` | nothing was evaluated at all (for example an empty fixture); not a quiet day | 1 |
 | *(fallback)* any other reason not in the table | none of the above matched | 1 |
