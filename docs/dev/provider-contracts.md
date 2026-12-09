@@ -381,16 +381,16 @@ on disk. First match wins in the order below:
 | `universe_missing_required_field:symbol` / `:exchange` / `:price` / `:volume` | rows exist but none carries a usable value for that field (`symbol`/`exchangeShortName`-or-`exchange` non-blank text; `price`/`volume` finite numbers). Checked in that order, value-based like pead-screener's `marketCap` check | 1 |
 | `universe_all_filtered` | every required field is usable somewhere, yet `select_us_universe` rejected every row (exchange, ETF/fund, inactive, price/volume floors). Exit 1 because the server-side params already pin those rules, so a zero here means the provider ignored them | 1 |
 | `no_quotes_returned` | universe OK, but the batch quote fetch returned nothing | 1 |
-| `quotes_unusable` | quotes returned, but none passed the quote shape checks (null/non-numeric price, high, low or volume) so no symbol reached a pre-filter decision | 1 |
-| `benchmark_unavailable` | candidates passed the pre-filter but the SPY benchmark history is unusable | 1 |
-| `no_histories_returned` | candidates passed the pre-filter but every history fetch failed | 1 |
-| `all_rejected_by_prefilter` | quotes were usable and every symbol was rejected by the quote pre-filter (price, volume, 52-week low/high rules) | 0 |
-| `no_vcp_candidates` | data was usable, but no stock passed the Trend Template / VCP stages (or `--strict` / `--mode prebreakout` removed the rest); an ordinary quiet day | 0 |
+| `incomplete_evaluation` | quotes came back, but the run's `evaluation_coverage` verdict is not `complete`: at least one selected symbol never reached a decision (missing or invalid quote, unusable history or price bars, unusable SPY benchmark that a candidate needed, plan-gated or failed fetch). Decided from the coverage the script already writes to the report, not from intermediate lists, so one completed rejection cannot hide a missing quote and an irrelevant benchmark gap cannot fail a run whose symbols were all decided | 1 |
+| `all_rejected_by_prefilter` | coverage is `complete` and no symbol passed the quote pre-filter (price, volume, 52-week low/high rules) | 0 |
+| `no_vcp_candidates` | coverage is `complete`, but no stock passed the Trend Template / VCP stages (or `--strict` / `--mode prebreakout` removed the rest); an ordinary quiet day | 0 |
 | *(fallback)* any other reason not in the table | none of the above matched | 1 |
 
 An exit-0 code still writes the reports exactly as before; the line only labels
-why the list is empty. Partial failures (some symbols plan-gated or missing) do not
-emit a code when at least one stock reaches the final result.
+why the list is empty. `incomplete_evaluation` is deliberately one code: the
+coverage's per-symbol reasons are already in the report, and mapping them to
+separate codes would need heuristics. Partial failures (some symbols plan-gated or
+missing) do not emit a code when at least one stock reaches the final result.
 
 ## Ownership table (this slice)
 

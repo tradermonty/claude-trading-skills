@@ -29,8 +29,8 @@ Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP),
   A `--universe-us` run that ends with no results prints one `ZERO_RESULT_REASON=<code>` line
   to stderr: provider or data failures (`universe_fetch_failed`, `universe_empty`,
   `universe_missing_required_field:<field>`, `universe_all_filtered`, `no_quotes_returned`,
-  `quotes_unusable`, `benchmark_unavailable`, `no_histories_returned`) exit 1, while an ordinary
-  quiet day (`all_rejected_by_prefilter`, `no_vcp_candidates`) exits 0 and still writes the reports.
+  `incomplete_evaluation`) exit 1, while an ordinary
+  quiet day (every symbol evaluated: `all_rejected_by_prefilter`, `no_vcp_candidates`) exits 0 and still writes the reports.
   See `docs/dev/provider-contracts.md`.
 
 ## Workflow

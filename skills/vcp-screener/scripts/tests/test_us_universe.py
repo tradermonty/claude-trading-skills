@@ -235,7 +235,7 @@ def test_no_quotes_returned_exits_1_after_writing_reports(monkeypatch, tmp_path,
 def test_quotes_unusable_exits_1(monkeypatch, tmp_path, capsys):
     client = _client([_row("AAA")], {"AAA": {"price": None}}, [])
     code, lines = _run(monkeypatch, tmp_path, capsys, client)
-    assert lines == ["ZERO_RESULT_REASON=quotes_unusable"]
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
     assert code == 1
 
 
@@ -253,7 +253,7 @@ def test_no_histories_returned_exits_1(monkeypatch, tmp_path, capsys):
         {"historical": _flat_history()} if symbol == "SPY" else {"historical": []}
     )
     code, lines = _run(monkeypatch, tmp_path, capsys, client)
-    assert lines == ["ZERO_RESULT_REASON=no_histories_returned"]
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
     assert code == 1
 
 
@@ -263,7 +263,7 @@ def test_benchmark_unavailable_exits_1(monkeypatch, tmp_path, capsys):
         {"historical": []} if symbol == "SPY" else {"historical": _flat_history()}
     )
     code, lines = _run(monkeypatch, tmp_path, capsys, client)
-    assert lines == ["ZERO_RESULT_REASON=benchmark_unavailable"]
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
     assert code == 1
 
 
@@ -285,3 +285,50 @@ def test_other_universe_modes_emit_no_reason_line(monkeypatch, tmp_path, capsys)
     monkeypatch.setattr(sys, "argv", ["screen_vcp.py", "--output-dir", str(tmp_path)])
     screen_vcp.main()
     assert "ZERO_RESULT_REASON" not in capsys.readouterr().err
+
+
+def _bars_with_null_latest_high():
+    bars = _flat_history()
+    bars[0] = dict(bars[0], high=None)
+    return bars
+
+
+def test_unusable_latest_bar_is_incomplete_not_a_quiet_day(monkeypatch, tmp_path, capsys):
+    client = _client([_row("AAA")], {"AAA": dict(_GOOD_QUOTE)}, [])
+    client.get_historical_prices = lambda symbol, days: {
+        "historical": _flat_history() if symbol == "SPY" else _bars_with_null_latest_high()
+    }
+    code, lines = _run(monkeypatch, tmp_path, capsys, client)
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
+    assert code == 1
+
+
+def test_null_benchmark_close_is_incomplete_not_a_quiet_day(monkeypatch, tmp_path, capsys):
+    client = _client([_row("AAA")], {"AAA": dict(_GOOD_QUOTE)}, [])
+    spy = _flat_history()
+    spy[0] = dict(spy[0], close=None, adjClose=None)
+    client.get_historical_prices = lambda symbol, days: {
+        "historical": spy if symbol == "SPY" else _flat_history()
+    }
+    code, lines = _run(monkeypatch, tmp_path, capsys, client)
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
+    assert code == 1
+
+
+def test_one_rejection_does_not_hide_a_missing_quote(monkeypatch, tmp_path, capsys):
+    quotes = {"AAA": {"price": 15, "yearHigh": 100, "yearLow": 10, "avgVolume": 1000000}}
+    client = _client([_row("AAA"), _row("BBB")], quotes, [])
+    code, lines = _run(monkeypatch, tmp_path, capsys, client)
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
+    assert code == 1
+
+
+def test_irrelevant_missing_benchmark_is_still_a_quiet_day(monkeypatch, tmp_path, capsys):
+    quote = {"price": 50, "yearHigh": 55, "yearLow": 49, "avgVolume": 1000000}
+    client = _client([_row("AAA")], {"AAA": quote}, [])
+    client.get_historical_prices = lambda symbol, days: {
+        "historical": [] if symbol == "SPY" else _flat_history()
+    }
+    code, lines = _run(monkeypatch, tmp_path, capsys, client)
+    assert lines == ["ZERO_RESULT_REASON=no_vcp_candidates"]
+    assert code == 0

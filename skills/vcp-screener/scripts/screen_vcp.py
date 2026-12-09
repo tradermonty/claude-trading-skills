@@ -70,9 +70,7 @@ _ZERO_RESULT_REASONS = {
     "universe_missing_required_field:volume": 1,
     "universe_all_filtered": 1,
     "no_quotes_returned": 1,
-    "quotes_unusable": 1,
-    "benchmark_unavailable": 1,
-    "no_histories_returned": 1,
+    "incomplete_evaluation": 1,
     "all_rejected_by_prefilter": 0,
     "no_vcp_candidates": 0,
 }
@@ -84,23 +82,17 @@ def _emit_zero_result(reason: str) -> int:
     return _ZERO_RESULT_REASONS.get(reason, 1)
 
 
-def explain_empty_us_result(
-    all_quotes, pre_filtered, candidates, candidate_histories, benchmark_problem, outcomes
-) -> str:
-    """Reason code for a --universe-us run that ends with no VCP results (universe was OK)."""
+def explain_empty_us_result(all_quotes, pre_filtered, coverage) -> str:
+    """Reason code for a --universe-us run that ends with no VCP results (universe was OK).
+
+    Decided from the run's evaluation coverage, not from intermediate lists: only a run in
+    which every selected symbol reached a decision can be called a quiet day.
+    """
     if not all_quotes:
         return "no_quotes_returned"
-    if not pre_filtered:
-        # outcome None is a completed filter decision; anything else is a data failure
-        if not any(outcomes.get(sym) is None for sym in all_quotes):
-            return "quotes_unusable"
-        return "all_rejected_by_prefilter"
-    if not candidate_histories:
-        if benchmark_problem:
-            return "benchmark_unavailable"
-        if any(outcomes.get(c[0]) is not None for c in candidates):
-            return "no_histories_returned"
-    return "no_vcp_candidates"
+    if coverage["verdict"] != "complete":
+        return "incomplete_evaluation"
+    return "no_vcp_candidates" if pre_filtered else "all_rejected_by_prefilter"
 
 
 def _finish_empty_us_run(args, results, *explain_args) -> None:
@@ -1314,16 +1306,7 @@ def main():
     print()
 
     # --universe-us only: a run with no results states why, after the reports are written.
-    _finish_empty_us_run(
-        args,
-        results,
-        all_quotes,
-        pre_filtered,
-        candidates,
-        candidate_histories,
-        benchmark_problem,
-        outcomes,
-    )
+    _finish_empty_us_run(args, results, all_quotes, pre_filtered, coverage)
 
 
 if __name__ == "__main__":
