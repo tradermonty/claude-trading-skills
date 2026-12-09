@@ -24,7 +24,12 @@ def _fake_get(universe, error=None, fetch_error=None, quote=None):
             self._last_error = error
             return universe
         self._last_error = fetch_error
-        return quote if family == "quote" else None
+        if family == "quote":
+            return quote
+        if fetch_error:
+            return None
+        # A clean, well-formed answer: a dividend response with no payments.
+        return {"historical": []} if family == "historical-price-full" else None
 
     return _get
 
@@ -130,12 +135,13 @@ def test_finviz_prescreen_failure_keeps_existing_error_without_code(monkeypatch,
     assert lines == []
 
 
-def test_null_price_row_is_rejected_not_a_crash(monkeypatch, tmp_path, capsys):
+def test_null_price_row_is_unevaluated_not_a_crash(monkeypatch, tmp_path, capsys):
     # One usable row keeps the universe valid; the null-price row must not raise TypeError.
+    # It is skipped without a threshold decision, so the run cannot be called a quiet day.
     rows = [GOOD_ROW, {**GOOD_ROW, "symbol": "BBB", "price": None}]
     code, lines = _run(monkeypatch, tmp_path, capsys, _fake_get(rows))
-    assert code == 0
-    assert lines == ["ZERO_RESULT_REASON=all_candidates_rejected"]
+    assert code == 1
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
 
 
 def _transport(routes):
@@ -155,16 +161,19 @@ def _transport(routes):
     return _rate_limited_get
 
 
-def test_partial_finviz_quote_failure_is_incomplete_not_quiet(monkeypatch, tmp_path, capsys):
-    # AAA is enriched and then rejected (no dividend history); BBB's quote fails (HTTP 500).
-    transport = _transport(
-        {
-            "quote": lambda sym: (
-                ([{"symbol": "AAA", "price": 20.0}], None) if sym == "AAA" else (None, "HTTP 500")
-            )
-        }
-    )
-    code, lines = _run(
+def _finviz_transport(bbb_quote, bbb_error=None):
+    """AAA enriches and is rejected by the dividend-CAGR criterion; BBB gets ``bbb_quote``."""
+
+    def quote(sym):
+        if sym == "AAA":
+            return [{"symbol": "AAA", "price": 20.0}], None
+        return bbb_quote, bbb_error
+
+    return _transport({"quote": quote, "dividends": lambda sym: ([], None)})
+
+
+def _run_finviz(monkeypatch, tmp_path, capsys, transport):
+    return _run(
         monkeypatch,
         tmp_path,
         capsys,
@@ -173,18 +182,57 @@ def test_partial_finviz_quote_failure_is_incomplete_not_quiet(monkeypatch, tmp_p
         finviz={"AAA", "BBB"},
         transport=transport,
     )
+
+
+def test_finviz_control_all_symbols_decided_is_quiet_day(monkeypatch, tmp_path, capsys):
+    transport = _finviz_transport([{"symbol": "BBB", "price": 20.0}])
+    code, lines = _run_finviz(monkeypatch, tmp_path, capsys, transport)
+    assert code == 0
+    assert lines == ["ZERO_RESULT_REASON=all_candidates_rejected"]
+
+
+@pytest.mark.parametrize(("bbb_quote", "bbb_error"), [(None, "HTTP 500"), ([], None)])
+def test_finviz_symbol_without_a_usable_quote_is_incomplete(
+    monkeypatch, tmp_path, capsys, bbb_quote, bbb_error
+):
+    # BBB's quote fails (HTTP 500) or comes back as a clean 200 []: it was never evaluated.
+    transport = _finviz_transport(bbb_quote, bbb_error)
+    code, lines = _run_finviz(monkeypatch, tmp_path, capsys, transport)
     assert code == 1
     assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
 
 
-def test_json_error_body_on_dividends_is_incomplete_not_quiet(monkeypatch, tmp_path, capsys):
-    # HTTP 200 with an error object: no transport failure flag is set by the shared client.
+@pytest.mark.parametrize(
+    "dividends_body",
+    [
+        {"Error Message": "upstream service unavailable"},
+        {"data": []},
+        None,
+    ],
+)
+def test_unusable_dividends_body_is_incomplete_not_quiet(
+    monkeypatch, tmp_path, capsys, dividends_body
+):
+    # HTTP 200 with an error object or an unexpected shape: AAA's dividend criteria never ran.
     transport = _transport(
         {
             "company-screener": lambda sym: ([GOOD_ROW], None),
-            "dividends": lambda sym: ({"Error Message": "upstream service unavailable"}, None),
+            "dividends": lambda sym: (dividends_body, None),
         }
     )
     code, lines = _run(monkeypatch, tmp_path, capsys, None, transport=transport)
     assert code == 1
     assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
+
+
+def test_well_formed_empty_dividend_history_is_a_decision(monkeypatch, tmp_path, capsys):
+    # A non-payer answers {"historical": []}: rejected by the dividend-growth criterion.
+    transport = _transport(
+        {
+            "company-screener": lambda sym: ([GOOD_ROW], None),
+            "dividends": lambda sym: ([], None),
+        }
+    )
+    code, lines = _run(monkeypatch, tmp_path, capsys, None, transport=transport)
+    assert code == 0
+    assert lines == ["ZERO_RESULT_REASON=all_candidates_rejected"]

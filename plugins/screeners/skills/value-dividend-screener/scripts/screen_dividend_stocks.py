@@ -214,22 +214,8 @@ def _is_plan_restriction(error: Optional[str]) -> bool:
     return any(marker in text for marker in _PLAN_RESTRICTION_MARKERS)
 
 
-_ERROR_BODY_KEYS = ("Error Message", "error", "errors")
-
-
 class FMPClient(SharedFMPClient):
     """Domain adapters backed by the generated shared FMP transport."""
-
-    def _get(self, endpoint: str, params: Optional[dict] = None):
-        """Shared routing, plus: a 200 JSON error object counts as a failed fetch.
-
-        FMP can answer HTTP 200 with {"Error Message": ...}; the shared transport sets no
-        failure flag for it, so the zero-result classification would call it a quiet day.
-        """
-        data = super()._get(endpoint, params)
-        if isinstance(data, dict) and any(k in data for k in _ERROR_BODY_KEYS):
-            self._last_failure_kind = "response_contract"
-        return data
 
     def screen_stocks(
         self,
@@ -317,15 +303,15 @@ class FMPClient(SharedFMPClient):
             if not symbol:
                 continue
             ratios = self._get(f"ratios/{symbol}", {"limit": 1})
-            if not (isinstance(ratios, list) and ratios):
-                if self._last_error or self._last_failure_kind:
-                    self.screen_incomplete = True  # request failed: symbol never evaluated
+            first = ratios[0] if isinstance(ratios, list) and ratios else None
+            first = first if isinstance(first, dict) else {}
+            pe = first.get("priceToEarningsRatio")
+            pb = first.get("priceToBookRatio")
+            if not (_usable_number(pe) and _usable_number(pb)):
+                # No explicit P/E and P/B comparison for this symbol: it was not evaluated.
+                self.screen_incomplete = True
                 if _is_plan_restriction(self._last_error):
                     plan_restricted_ratios += 1
-                continue
-            pe = ratios[0].get("priceToEarningsRatio")
-            pb = ratios[0].get("priceToBookRatio")
-            if pe is None or pb is None:
                 continue
             if 0 < pe <= pe_max and 0 < pb <= pb_max:
                 item["pe"] = pe
@@ -1109,24 +1095,25 @@ def _explain_no_candidates(client, finviz_mode: bool) -> str:
     return explain_empty_screen(client.universe_rows, client.screen_incomplete)
 
 
-def _note_fetch_failure(client, failed_symbols: set, symbol: str) -> None:
-    """Remember a symbol whose last fetch failed (HTTP/transport error or malformed 200)."""
-    failed = getattr(client, "_last_error", None) or getattr(client, "_last_failure_kind", None)
-    failed_symbols.update([symbol] if failed else [])
+def _decide(decided: set, symbol, ok: bool) -> None:
+    """Record that ``symbol`` was rejected by a named criterion on usable data."""
+    decided.update([symbol] if ok else [])
 
 
-def _note_quote_failure(client, failed_symbols: set, symbol: str, quote) -> None:
-    """FINVIZ enrichment: a quote that did not come back as a non-empty list is unevaluated."""
-    if not (isinstance(quote, list) and quote):
-        _note_fetch_failure(client, failed_symbols, symbol)
+def _well_formed_dividends(history) -> bool:
+    """A dividend response whose shape can be trusted: {"historical": [...]}, maybe empty."""
+    return isinstance(history, dict) and isinstance(history.get("historical"), list)
 
 
-def _record_empty_analysis(stats, results, client, failed_symbols: set) -> None:
-    """After the analysis loop: record the reason code when no stock qualified."""
+def _record_empty_analysis(stats, results, client, expected: set, decided: set) -> None:
+    """After the analysis loop: record the reason code when no stock qualified.
+
+    A symbol counts as evaluated only if it reached an explicit threshold decision; any
+    expected symbol with neither a result nor a recorded rejection makes the run incomplete.
+    """
     if results:
         return
-    incomplete = bool(failed_symbols) or client.rate_limit_reached
-    incomplete = incomplete or getattr(client, "screen_incomplete", False)
+    incomplete = bool(expected - decided) or getattr(client, "screen_incomplete", False)
     reason = "incomplete_evaluation" if incomplete else "all_candidates_rejected"
     _set_zero_reason(stats, reason)
 
@@ -1164,10 +1151,9 @@ def screen_value_dividend_stocks(
     analyzer = StockAnalyzer()
     rsi_calc = RSICalculator()
 
-    # Symbols with a failed fetch (HTTP/transport failure or a malformed 200), from the FINVIZ
-    # enrichment stage onward: they never reached a real decision, so an empty result is not
-    # a quiet day.
-    failed_symbols: set[str] = set()
+    # Symbols rejected by a named threshold on usable data. An empty run is a quiet day only
+    # if every candidate is in here; anything else was never really evaluated.
+    decided: set[str] = set()
 
     # Step 1: Get candidate list
     gate2_plan_gated = 0
@@ -1183,7 +1169,6 @@ def screen_value_dividend_stocks(
         print("Fetching quote and profile data from FMP for FINVIZ symbols...", file=sys.stderr)
         for symbol in finviz_symbols:
             quote = client._get(f"quote/{symbol}")
-            _note_quote_failure(client, failed_symbols, symbol, quote)
             if quote and isinstance(quote, list) and len(quote) > 0:
                 stock_data = quote[0].copy()
                 # Fetch profile for sector information
@@ -1255,7 +1240,6 @@ def screen_value_dividend_stocks(
     plan_gated_symbols: set[str] = set()
 
     def _note_plan_restriction(symbol: str) -> None:
-        _note_fetch_failure(client, failed_symbols, symbol)
         if _is_plan_restriction(getattr(client, "_last_error", None)):
             plan_gated_symbols.add(symbol)
 
@@ -1338,6 +1322,7 @@ def screen_value_dividend_stocks(
         # Skip if insufficient data
         if len(income_stmts) < 4:
             print("  ⚠️  Insufficient income statement data", file=sys.stderr)
+            _decide(decided, symbol, isinstance(income_stmts, list) and bool(income_stmts))
             continue
 
         # Analyze dividend growth and get latest annual dividend
@@ -1347,6 +1332,7 @@ def screen_value_dividend_stocks(
         )
         if not div_cagr or div_cagr < 4.0:
             print("  ⚠️  Dividend CAGR < 4% (or no data)", file=sys.stderr)
+            _decide(decided, symbol, _well_formed_dividends(dividend_history))
             continue
 
         # Calculate actual dividend yield
@@ -1356,6 +1342,7 @@ def screen_value_dividend_stocks(
                 "  ⚠️  Cannot calculate dividend yield (price or dividend data missing)",
                 file=sys.stderr,
             )
+            _decide(decided, symbol, _usable_number(current_price))
             continue
 
         actual_dividend_yield = (annual_dividend / current_price) * 100
@@ -1363,18 +1350,21 @@ def screen_value_dividend_stocks(
         # Verify dividend yield >= 3.0%
         if actual_dividend_yield < 3.0:
             print(f"  ⚠️  Dividend yield {actual_dividend_yield:.2f}% < 3.0%", file=sys.stderr)
+            _decide(decided, symbol, True)
             continue
 
         # Analyze revenue growth
         revenue_positive, revenue_cagr = analyzer.analyze_revenue_growth(income_stmts)
         if not revenue_positive:
             print("  ⚠️  Revenue trend not positive", file=sys.stderr)
+            _decide(decided, symbol, True)
             continue
 
         # Analyze EPS growth
         eps_positive, eps_cagr = analyzer.analyze_eps_growth(income_stmts)
         if not eps_positive:
             print("  ⚠️  EPS trend not positive", file=sys.stderr)
+            _decide(decided, symbol, True)
             continue
 
         # NEW: Check dividend stability - filter out highly volatile dividends
@@ -1386,6 +1376,7 @@ def screen_value_dividend_stocks(
                     f"  ⚠️  Dividend too volatile ({dividend_stability['volatility_pct']:.1f}%) and not consistently growing",
                     file=sys.stderr,
                 )
+                _decide(decided, symbol, True)
                 continue
 
         # Check if this is a REIT (uses different payout ratio calculation)
@@ -1490,7 +1481,8 @@ def screen_value_dividend_stocks(
     plan_gated_skipped = len(plan_gated_symbols - {r["symbol"] for r in results}) + gate2_plan_gated
     if stats is not None:
         stats["plan_gated_skipped"] = plan_gated_skipped
-    _record_empty_analysis(stats, results, client, failed_symbols)
+    expected = set(finviz_symbols or ()) or {c.get("symbol") for c in candidates}
+    _record_empty_analysis(stats, results, client, expected, decided)
     if not results and plan_gated_skipped:
         raise FMPPlanRestrictedError(
             "FMP plan does not include the per-symbol analysis endpoints "

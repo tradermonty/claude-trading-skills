@@ -14,6 +14,7 @@ GOOD_ROW = {
     "lastAnnualDividend": 1.0,  # 5% estimated yield: passes gate 1
     "marketCap": 5e10,
 }
+BARS = [{"close": 20.0 + i % 3} for i in range(30)]
 GOOD_RATIOS = [{"priceToEarningsRatio": 10.0, "priceToBookRatio": 1.0}]
 
 
@@ -37,7 +38,12 @@ def _fake_get(universe, ratios=GOOD_RATIOS, error=None, fetch_error=None, quote=
             self._last_error = fetch_error if ratios is None else None
             return ratios
         self._last_error = fetch_error
-        return None
+        if fetch_error:
+            return None
+        # Well-formed, clean answers: enough statements, a dividend response with no payments.
+        if family == "income-statement":
+            return [{"revenue": 1}] * 5
+        return {"historical": []} if family == "historical-price-full" else None
 
     return _get
 
@@ -48,7 +54,7 @@ def _run(monkeypatch, tmp_path, capsys, get, argv=(), finviz=None, transport=Non
         monkeypatch.setattr(mod.FMPClient, "_get", get)
     if transport is not None:
         monkeypatch.setattr(mod.FMPClient, "_rate_limited_get", transport)
-    monkeypatch.setattr(mod.FMPClient, "get_historical_prices", lambda self, s, days=30: [])
+    monkeypatch.setattr(mod.FMPClient, "get_historical_prices", lambda self, s, days=30: BARS)
     if finviz is not None:
         monkeypatch.setattr(mod.FINVIZClient, "screen_stocks", lambda self: finviz)
     out = tmp_path / "res.json"
@@ -170,16 +176,25 @@ def _transport(routes):
     return _rate_limited_get
 
 
-def test_partial_finviz_quote_failure_is_incomplete_not_quiet(monkeypatch, tmp_path, capsys):
-    # AAA is enriched and then rejected; BBB's quote fails (HTTP 500) and is never evaluated.
-    transport = _transport(
+def _finviz_transport(bbb_quote, bbb_error=None):
+    """AAA enriches and is rejected by the dividend-CAGR criterion; BBB gets ``bbb_quote``."""
+
+    def quote(sym):
+        if sym == "AAA":
+            return [{"symbol": "AAA", "price": 20.0}], None
+        return bbb_quote, bbb_error
+
+    return _transport(
         {
-            "quote": lambda sym: (
-                ([{"symbol": "AAA", "price": 20.0}], None) if sym == "AAA" else (None, "HTTP 500")
-            )
+            "quote": quote,
+            "income-statement": lambda sym: ([{"revenue": 1}] * 5, None),
+            "dividends": lambda sym: ([], None),
         }
     )
-    code, lines = _run(
+
+
+def _run_finviz(monkeypatch, tmp_path, capsys, transport):
+    return _run(
         monkeypatch,
         tmp_path,
         capsys,
@@ -188,18 +203,57 @@ def test_partial_finviz_quote_failure_is_incomplete_not_quiet(monkeypatch, tmp_p
         finviz={"AAA", "BBB"},
         transport=transport,
     )
+
+
+def test_finviz_control_all_symbols_decided_is_quiet_day(monkeypatch, tmp_path, capsys):
+    transport = _finviz_transport([{"symbol": "BBB", "price": 20.0}])
+    code, lines = _run_finviz(monkeypatch, tmp_path, capsys, transport)
+    assert code == 0
+    assert lines == ["ZERO_RESULT_REASON=all_candidates_rejected"]
+
+
+@pytest.mark.parametrize(("bbb_quote", "bbb_error"), [(None, "HTTP 500"), ([], None)])
+def test_finviz_symbol_without_a_usable_quote_is_incomplete(
+    monkeypatch, tmp_path, capsys, bbb_quote, bbb_error
+):
+    # BBB's quote fails (HTTP 500) or comes back as a clean 200 []: it was never evaluated.
+    transport = _finviz_transport(bbb_quote, bbb_error)
+    code, lines = _run_finviz(monkeypatch, tmp_path, capsys, transport)
     assert code == 1
     assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
 
 
-def test_json_error_body_on_ratios_is_incomplete_not_quiet(monkeypatch, tmp_path, capsys):
-    # HTTP 200 with an error object: no transport failure flag is set by the shared client.
+@pytest.mark.parametrize(
+    "ratios_body",
+    [
+        {"Error Message": "upstream service unavailable"},
+        {"priceToEarningsRatio": 10, "priceToBookRatio": 1},
+        [],
+        [{"priceToEarningsRatio": None, "priceToBookRatio": 1}],
+    ],
+)
+def test_unusable_ratios_body_is_incomplete_not_quiet(monkeypatch, tmp_path, capsys, ratios_body):
+    # HTTP 200 with an error object, a dict instead of a list, an empty list or null values:
+    # no explicit P/E and P/B comparison happened for AAA.
     transport = _transport(
         {
             "company-screener": lambda sym: ([GOOD_ROW], None),
-            "ratios": lambda sym: ({"Error Message": "upstream service unavailable"}, None),
+            "ratios": lambda sym: (ratios_body, None),
         }
     )
     code, lines = _run(monkeypatch, tmp_path, capsys, None, transport=transport)
     assert code == 1
     assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
+
+
+def test_ratios_threshold_rejection_is_a_decision(monkeypatch, tmp_path, capsys):
+    # A usable P/E above the cap is a real rejection: nothing is left to evaluate.
+    transport = _transport(
+        {
+            "company-screener": lambda sym: ([GOOD_ROW], None),
+            "ratios": lambda sym: ([{"priceToEarningsRatio": 99, "priceToBookRatio": 1}], None),
+        }
+    )
+    code, lines = _run(monkeypatch, tmp_path, capsys, None, transport=transport)
+    assert code == 0
+    assert lines == ["ZERO_RESULT_REASON=all_candidates_rejected"]

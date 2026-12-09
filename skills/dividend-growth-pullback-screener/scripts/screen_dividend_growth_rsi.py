@@ -181,18 +181,27 @@ def _positive_price(price) -> bool:
     return _finite_number(price) and price > 0
 
 
-def _note_fetch_failure(client, failed_symbols: set, symbol: str) -> None:
-    """Remember a symbol whose last fetch failed (HTTP/transport error or malformed 200)."""
-    failed = getattr(client, "_last_error", None) or getattr(client, "_last_failure_kind", None)
-    failed_symbols.update([symbol] if failed else [])
+def _decide(decided: set, symbol, ok: bool) -> None:
+    """Record that ``symbol`` was rejected by a named criterion on usable data."""
+    decided.update([symbol] if ok else [])
 
 
-def _record_empty_analysis(stats, results, client, finviz_mode: bool, failed_symbols: set) -> None:
-    """After the analysis loop: record the reason code when no stock qualified."""
+def _well_formed_dividends(history) -> bool:
+    """A dividend response whose shape can be trusted: {"historical": [...]}, maybe empty."""
+    return isinstance(history, dict) and isinstance(history.get("historical"), list)
+
+
+def _record_empty_analysis(
+    stats, results, client, finviz_mode: bool, expected: set, decided: set
+) -> None:
+    """After the analysis loop: record the reason code when no stock qualified.
+
+    A symbol counts as evaluated only if it reached an explicit threshold decision; any
+    expected symbol with neither a result nor a recorded rejection makes the run incomplete.
+    """
     if results:
         return
-    incomplete = bool(failed_symbols) or client.rate_limit_reached
-    _set_zero_reason(stats, _explain_empty_run(client, finviz_mode, incomplete))
+    _set_zero_reason(stats, _explain_empty_run(client, finviz_mode, bool(expected - decided)))
 
 
 def _set_zero_reason(stats: Optional[dict], reason: str) -> None:
@@ -224,22 +233,8 @@ def _is_plan_restriction(error: Optional[str]) -> bool:
     return any(marker in text for marker in _PLAN_RESTRICTION_MARKERS)
 
 
-_ERROR_BODY_KEYS = ("Error Message", "error", "errors")
-
-
 class FMPClient(SharedFMPClient):
     """Domain adapters backed by the generated shared FMP transport."""
-
-    def _get(self, endpoint: str, params: Optional[dict] = None):
-        """Shared routing, plus: a 200 JSON error object counts as a failed fetch.
-
-        FMP can answer HTTP 200 with {"Error Message": ...}; the shared transport sets no
-        failure flag for it, so the zero-result classification would call it a quiet day.
-        """
-        data = super()._get(endpoint, params)
-        if isinstance(data, dict) and any(k in data for k in _ERROR_BODY_KEYS):
-            self._last_failure_kind = "response_contract"
-        return data
 
     def screen_stocks(self, min_market_cap: int = 2000000000, exchange: str = None) -> list[dict]:
         """Screen stocks by market cap and exchange."""
@@ -918,10 +913,9 @@ def screen_dividend_growth_pullbacks(
     print("  - Exchange: NYSE, NASDAQ", file=sys.stderr)
     print(f"\n{'=' * 80}\n", file=sys.stderr)
 
-    # Symbols with a failed fetch (HTTP/transport failure or a malformed 200), from the FINVIZ
-    # enrichment stage onward: they never reached a real decision, so an empty result is not
-    # a quiet day.
-    failed_symbols: set[str] = set()
+    # Symbols rejected by a named threshold on usable data. An empty run is a quiet day only
+    # if every candidate is in here; anything else was never really evaluated.
+    decided: set[str] = set()
 
     # Step 1: Get candidate list
     if finviz_symbols:
@@ -938,8 +932,6 @@ def screen_dividend_growth_pullbacks(
             stock_data = client.get_quote_with_profile(symbol)
             if stock_data:
                 candidates.append(stock_data)
-            else:
-                _note_fetch_failure(client, failed_symbols, symbol)
 
             if _is_plan_restriction(getattr(client, "_last_error", None)):
                 plan_restricted = True
@@ -993,7 +985,6 @@ def screen_dividend_growth_pullbacks(
     health_excluded: dict[str, int] = {}
 
     def _note_plan_restriction(symbol: str) -> bool:
-        _note_fetch_failure(client, failed_symbols, symbol)
         gated = _is_plan_restriction(getattr(client, "_last_error", None))
         if gated:
             plan_gated_symbols.add(symbol)
@@ -1036,10 +1027,12 @@ def screen_dividend_growth_pullbacks(
         )
         if not div_cagr or div_cagr < min_div_growth:
             print(f"  ⚠️  Dividend CAGR {div_cagr}% < {min_div_growth}%", file=sys.stderr)
+            _decide(decided, symbol, _well_formed_dividends(dividend_history))
             continue
 
         if not annual_dividend:
             print("  ⚠️  Cannot determine annual dividend", file=sys.stderr)
+            _decide(decided, symbol, _well_formed_dividends(dividend_history))
             continue
 
         # Calculate actual dividend yield
@@ -1049,6 +1042,7 @@ def screen_dividend_growth_pullbacks(
             print(
                 f"  ⚠️  Dividend yield {actual_dividend_yield:.2f}% < {min_yield}%", file=sys.stderr
             )
+            _decide(decided, symbol, True)
             continue
 
         print(
@@ -1075,6 +1069,7 @@ def screen_dividend_growth_pullbacks(
 
         if rsi > rsi_max:
             print(f"  ⚠️  RSI {rsi} > {rsi_max}", file=sys.stderr)
+            _decide(decided, symbol, True)
             continue
 
         print(f"  ✓ RSI: {rsi} (oversold)", file=sys.stderr)
@@ -1109,10 +1104,12 @@ def screen_dividend_growth_pullbacks(
 
         if revenue_cagr is not None and revenue_cagr < 0:
             print("  ⚠️  Negative revenue growth", file=sys.stderr)
+            _decide(decided, symbol, True)
             continue
 
         if eps_cagr is not None and eps_cagr < 0:
             print("  ⚠️  Negative EPS growth", file=sys.stderr)
+            _decide(decided, symbol, True)
             continue
 
         # Analyze financial health
@@ -1124,6 +1121,7 @@ def screen_dividend_growth_pullbacks(
             if not balance_sheet_gated:
                 for reason in reasons:
                     health_excluded[reason] = health_excluded.get(reason, 0) + 1
+            _decide(decided, symbol, bool(balance_sheet))
             continue
 
         # Extract additional metrics
@@ -1204,7 +1202,8 @@ def screen_dividend_growth_pullbacks(
         stats["plan_gated_skipped"] = plan_gated_skipped
         if health_excluded:
             stats["health_excluded"] = dict(health_excluded)
-    _record_empty_analysis(stats, results, client, bool(finviz_symbols), failed_symbols)
+    expected = set(finviz_symbols or ()) or {c.get("symbol") for c in candidates}
+    _record_empty_analysis(stats, results, client, bool(finviz_symbols), expected, decided)
     if not results and plan_gated_skipped:
         raise FMPPlanRestrictedError(
             "FMP plan does not include the per-symbol analysis endpoints "
