@@ -301,13 +301,14 @@ or complete #332's remaining provider/endpoint inventory.
 ## Consumer zero-result reason codes
 
 The anomaly table above is what the contract layer itself detects (fixture vs.
-live, or live vs. contract in the canary). The consumer skills listed below go further: when
+live, or live vs. contract in the canary). Several consumer skills go further (see the
+per-skill tables below): when
 their own candidate-selection logic empties out, each prints a machine-readable
 `ZERO_RESULT_REASON=<code>` line to stderr (one line, exactly that format) before
 exiting, so a CI/scheduler consumer can tell "an ordinary quiet day" apart from
 "the provider response shape drifted" without parsing prose. Each code maps to a
 fixed exit code (and, for pead-screener, a log level); an unrecognized/`unknown`
-reason falls back to exit 1 in both scripts.
+reason falls back to exit 1 in every script.
 
 **earnings-trade-analyzer** (`analyze_earnings_trades.py`, `_ZERO_RESULT_MESSAGES`;
 falsy/non-list calendar bodies evaluated first in `classify_empty_calendar`;
@@ -463,6 +464,97 @@ execution". Only `run_pipeline.py` emits codes; `evaluate_candidates.py`,
 | `incomplete_evaluation` | summary status `needs_enrichment` with no selected symbol | 2 |
 | `no_candidates_in_scoped_pool` | summary status of the bounded `discover` stage: `candidate_pool_status` is `no_qualifying_candidates` with no selected symbol | 0 |
 | `no_candidates_in_marketwide_snapshot` | summary status of `screen-full-snapshot`: final market-wide scope and `no_qualifying_candidates` | 0 |
+
+**value-dividend-screener** (`screen_dividend_stocks.py`, `_ZERO_RESULT_REASONS`;
+`explain_empty_universe` / `explain_empty_screen`, `_finish_empty_run`). The universe
+codes apply to the FMP-only company-screener path (`FMPClient.screen_stocks`); the
+evaluation-stage codes also apply to `--use-finviz` runs. Rows are checked value-based for
+the fields the script reads: `symbol`, `price`, `lastAnnualDividend` (`marketCap` only sorts
+and the server-side floor already applies, so it is not required). Before this change every
+empty run exited 1 with only "No stocks found matching all criteria", including a quiet day.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` or a non-list body (HTTP/tier/network failure); a plan-restricted answer exits 1 with this code too | 1 |
+| `universe_empty` | the endpoint returned `[]`; a NASDAQ/NYSE universe above the market-cap floor is never genuinely empty | 1 |
+| `universe_missing_required_field:symbol` / `:price` / `:lastAnnualDividend` | rows exist but none carries a usable value for that field (non-blank text; finite number, `0` counts as present). Checked in that order | 1 |
+| `incomplete_evaluation` | the universe was usable, but at least one candidate never reached an explicit threshold decision: a symbol counts as evaluated only if a named criterion (P/E and P/B on usable values, income-statement depth, dividend CAGR on a well-shaped dividend response, yield, revenue, EPS or dividend stability) rejected it or it qualified. A failed, empty, error-object or wrongly shaped response, a rate-limit stop, a plan-restricted endpoint, or a `--use-finviz` symbol without a usable quote therefore all land here | 1 |
+| `all_candidates_rejected` | the universe was usable and every candidate was rejected by a named criterion on usable data; an ordinary quiet day. No output file is written, as before. Known limit: a decision is recorded when an analyzer returns its threshold result, so analyzers that fill a missing field inside a well-formed response with a default still count as evaluated (see #1000) | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+The `--use-finviz` pre-screen failure ("FINVIZ pre-screening failed or returned no
+results") is not a company-screener failure and keeps its existing ERROR and exit 1 with
+no reason line.
+
+**dividend-growth-pullback-screener** (`screen_dividend_growth_rsi.py`,
+`_ZERO_RESULT_REASONS`; `explain_empty_universe`, `_explain_empty_run`,
+`_finish_empty_run`). Same split as value-dividend-screener: universe codes for the
+FMP-only company-screener path, evaluation-stage codes for both modes. Required universe
+fields: `symbol` and `price` (`companyName` and `marketCap` are display-only). The reason
+line is emitted after the (possibly empty) JSON and Markdown reports are written, as those
+were always written. Before this change an empty run always exited 0, including a
+screener fetch failure, so a provider outage looked like a quiet day. A row with a null
+`price` used to raise `TypeError`; it is now rejected like any non-positive price.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` or a non-list body; a plan-restricted answer exits 1 with this code too | 1 |
+| `universe_empty` | the endpoint returned `[]`; a universe above the $2B market-cap floor is never genuinely empty | 1 |
+| `universe_missing_required_field:symbol` / `:price` | rows exist but none carries a usable value (non-blank text; finite number) for that field. Checked in that order | 1 |
+| `incomplete_evaluation` | the universe was usable, but at least one candidate never reached an explicit threshold decision: a symbol counts as evaluated only if a named criterion (dividend CAGR or yield on a well-shaped dividend response, RSI, revenue or EPS growth, financial health on a non-empty balance sheet) rejected it or it qualified. A failed, error-object or wrongly shaped response, a missing price or price history, a rate-limit stop, a plan-restricted endpoint, or a `--use-finviz` symbol without a usable quote therefore all land here. A well-shaped `{"historical": []}` is a non-payer and a real rejection | 1 |
+| `all_candidates_rejected` | the universe was usable and every candidate was rejected by a named criterion on usable data; an ordinary quiet day. Known limit: a decision is recorded when an analyzer returns its threshold result, so analyzers that fill a missing field inside a well-formed response with a default still count as evaluated (see #1000) | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+The `--use-finviz` "No stocks found in FINVIZ pre-screening" ERROR keeps its exit 1 with no
+reason line.
+
+**stockbee-exhaustion-hammer-screener and stockbee-momentum-burst-screener
+`--fmp-universe`** (`screen_exhaustion_hammer.py` / `screen_momentum_burst.py`,
+`_ZERO_RESULT_REASONS`, `explain_empty_universe`, `explain_empty_result`; both skills
+share the table, and only the quiet-day code name differs). Only `--fmp-universe` emits
+a code; `--symbols`, `--universe-file` and `--prices-json` runs are unchanged. The
+universe-stage codes exit before any report is written (the existing plan-gate message
+is still printed); the later-stage codes are emitted after both reports are written.
+`symbol` is the only screener field checked, because it is the only one whose absence
+empties the universe (`marketCap` only orders the rows, `isEtf`/`isFund`/
+`isActivelyTrading` only drop rows). First match wins in the order below:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` (HTTP, plan-gate, network failure or a non-list body) | 1 |
+| `universe_empty` | the endpoint returned `[]`. The thresholds are user flags, but a zero-row answer is indistinguishable from a provider that dropped its rows, so it is treated as a failure | 1 |
+| `universe_missing_required_field:symbol` | rows exist but none has non-blank text in `symbol` | 1 |
+| `universe_all_filtered` | `symbol` is usable, yet every row was an ETF or fund (momentum-burst also drops `isActivelyTrading: false`). Exit 1 because the requested universe is whole-market | 1 |
+| `incomplete_evaluation` | no non-rejected candidate and the run's `evaluation_coverage` verdict is not `complete`: a symbol's history was missing, invalid, plan-gated, rate-limited, too short, stale or not requested after the API budget ran out. Covers the all-fetches-failed case (`not_evaluable`) too | 1 |
+| `no_exhaustion_hammer_candidates` / `no_momentum_burst_candidates` | coverage is `complete` and every symbol was rejected by the setup rules; an ordinary quiet day | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+Before this change an `--fmp-universe` run that ended with no candidate exited 0 in
+the `incomplete_evaluation` case (the report said "Result undetermined" but the exit
+code did not). The universe-stage cases already exited 1, with no code.
+
+**stockbee-20pct-study `scan --fmp-universe`** (`run_20pct_study.py`,
+`_ZERO_RESULT_REASONS`, `explain_empty_universe`, `explain_empty_scan`; the other
+subcommands and `--prices-json` / `--symbols` scans are unchanged). The reason line is
+printed after the event/state files are written, when the scan detected no event.
+There is no `evaluation_coverage` block in this skill, so completeness comes from its
+own accounting: symbols whose history never arrived (empty, failed or invalid answer)
+plus the existing `skipped.no_as_of_bar` count. Short histories
+(`skipped.insufficient_lookback`) are legitimate decisions and do not make a run
+incomplete. First match wins:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` (HTTP/plan-gate/network failure or a non-list body) | 1 |
+| `universe_empty` | the endpoint returned `[]` | 1 |
+| `universe_missing_required_field:symbol` / `:price` | rows exist but none has a usable `symbol`, or none has a positive `price` (the scan filters `price <= 0`). Checked in that order. `exchangeShortName`/`type` are not checked: a missing value does not drop a row | 1 |
+| `universe_all_filtered` | `symbol` and `price` are usable, yet every row was an ETF/fund or on a non-US exchange | 1 |
+| `incomplete_evaluation` | the universe was selected but at least one symbol's history was unavailable or had no bar on or before `--as-of` | 1 |
+| `no_20pct_events` | every symbol's history was usable and none met the move, price and dollar-volume thresholds; an ordinary quiet day | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+Before this change `scan --fmp-universe` exited 0 in every empty case above and
+printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 
 ## Ownership table (this slice)
 
