@@ -301,7 +301,8 @@ or complete #332's remaining provider/endpoint inventory.
 ## Consumer zero-result reason codes
 
 The anomaly table above is what the contract layer itself detects (fixture vs.
-live, or live vs. contract in the canary). Three consumer skills go further: when
+live, or live vs. contract in the canary). Several consumer skills go further (see the
+per-skill tables below): when
 their own candidate-selection logic empties out, each prints a machine-readable
 `ZERO_RESULT_REASON=<code>` line to stderr (one line, exactly that format) before
 exiting, so a CI/scheduler consumer can tell "an ordinary quiet day" apart from
@@ -391,6 +392,49 @@ why the list is empty. `incomplete_evaluation` is deliberately one code: the
 coverage's per-symbol reasons are already in the report, and mapping them to
 separate codes would need heuristics. Partial failures (some symbols plan-gated or
 missing) do not emit a code when at least one stock reaches the final result.
+
+**value-dividend-screener** (`screen_dividend_stocks.py`, `_ZERO_RESULT_REASONS`;
+`explain_empty_universe` / `explain_empty_screen`, `_finish_empty_run`). The universe
+codes apply to the FMP-only company-screener path (`FMPClient.screen_stocks`); the
+evaluation-stage codes also apply to `--use-finviz` runs. Rows are checked value-based for
+the fields the script reads: `symbol`, `price`, `lastAnnualDividend` (`marketCap` only sorts
+and the server-side floor already applies, so it is not required). Before this change every
+empty run exited 1 with only "No stocks found matching all criteria", including a quiet day.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` or a non-list body (HTTP/tier/network failure); a plan-restricted answer exits 1 with this code too | 1 |
+| `universe_empty` | the endpoint returned `[]`; a NASDAQ/NYSE universe above the market-cap floor is never genuinely empty | 1 |
+| `universe_missing_required_field:symbol` / `:price` / `:lastAnnualDividend` | rows exist but none carries a usable value for that field (non-blank text; finite number, `0` counts as present). Checked in that order | 1 |
+| `incomplete_evaluation` | the universe was usable, but an evaluation call failed or was cut short: a failed `/ratios` fetch, a failed or malformed per-symbol fetch (income statement, balance sheet, cash flow, key metrics, dividends, prices), a rate limit, a plan-restricted per-symbol or ratios endpoint, or, in `--use-finviz` mode, every FINVIZ symbol's quote lookup coming back empty. Per-symbol failures are read from the client's `_last_error` / `_last_failure_kind` right after each fetch | 1 |
+| `all_candidates_rejected` | the universe was usable, every fetch that ran succeeded, and no candidate passed the yield, P/E, P/B, RSI-data, growth, stability or other criteria; an ordinary quiet day. No output file is written, as before | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+The `--use-finviz` pre-screen failure ("FINVIZ pre-screening failed or returned no
+results") is not a company-screener failure and keeps its existing ERROR and exit 1 with
+no reason line.
+
+**dividend-growth-pullback-screener** (`screen_dividend_growth_rsi.py`,
+`_ZERO_RESULT_REASONS`; `explain_empty_universe`, `_explain_empty_run`,
+`_finish_empty_run`). Same split as value-dividend-screener: universe codes for the
+FMP-only company-screener path, evaluation-stage codes for both modes. Required universe
+fields: `symbol` and `price` (`companyName` and `marketCap` are display-only). The reason
+line is emitted after the (possibly empty) JSON and Markdown reports are written, as those
+were always written. Before this change an empty run always exited 0, including a
+screener fetch failure, so a provider outage looked like a quiet day. A row with a null
+`price` used to raise `TypeError`; it is now rejected like any non-positive price.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` or a non-list body; a plan-restricted answer exits 1 with this code too | 1 |
+| `universe_empty` | the endpoint returned `[]`; a universe above the $2B market-cap floor is never genuinely empty | 1 |
+| `universe_missing_required_field:symbol` / `:price` | rows exist but none carries a usable value (non-blank text; finite number) for that field. Checked in that order | 1 |
+| `incomplete_evaluation` | a per-symbol fetch (dividends, prices, income statement, balance sheet, cash flow, key metrics) failed or came back malformed, or the rate limit stopped the loop, or a plan-restricted endpoint blocked analysis, or, in `--use-finviz` mode, every FINVIZ symbol's quote lookup came back empty | 1 |
+| `all_candidates_rejected` | the universe was usable, no fetch failed, and every candidate was rejected by the yield, dividend-growth, RSI, growth or financial-health criteria; an ordinary quiet day | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+The `--use-finviz` "No stocks found in FINVIZ pre-screening" ERROR keeps its exit 1 with no
+reason line.
 
 ## Ownership table (this slice)
 
