@@ -127,6 +127,13 @@ def normalize_listing(row: Mapping[str, Any], exchange: str) -> dict[str, Any] |
     }
 
 
+def _count_listing_field_usage(usage: dict[str, int], row: Mapping[str, Any]) -> None:
+    """Tally raw screener rows and the two fields ``normalize_listing`` requires."""
+    usage["rows"] += 1
+    usage["price"] += _first_number(row, "price", "last") is not None
+    usage["marketCap"] += _first_number(row, "marketCap", "mktCap", "market_cap") is not None
+
+
 def _coverage_count(value: Any) -> int:
     """Length of a list-valued audit field, or the int it already is."""
     if isinstance(value, list):
@@ -168,6 +175,7 @@ def collect_listing_universe(
     leaves: list[dict[str, Any]] = []
     query_count = 0
     saturated_leaves: list[dict[str, Any]] = []
+    usage = {"rows": 0, "price": 0, "marketCap": 0}
 
     for exchange in EXCHANGES:
         stack: list[tuple[float, float, int]] = [(min_market_cap, max_market_cap, 0)]
@@ -206,9 +214,15 @@ def collect_listing_universe(
             if saturated:
                 saturated_leaves.append(leaf)
             for item in payload:
+                _count_listing_field_usage(usage, item)
                 normalized = normalize_listing(item, exchange)
                 if normalized is not None:
                     rows.append(normalized)
+
+    try:
+        client.listing_field_usage = usage  # read by explain_empty_universe (Issue #969)
+    except (AttributeError, TypeError):
+        pass
 
     # Prefer one canonical listing row per ticker.  Dual-listed or provider
     # duplicate rows are resolved by the requested exchange order, then by the

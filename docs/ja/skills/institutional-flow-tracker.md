@@ -207,6 +207,18 @@ python3 skills/institutional-flow-tracker/scripts/analyze_single_stock.py AAPL
 
 ---
 
+### 追加の CLI オプション
+
+- `track_institutional_flow.py --sort-by`: `ownership_change` または `institution_count_change` で並べ替えます。既定は `ownership_change` です。
+- `track_institutional_flow.py --limit N`: スクリーナーから取得する銘柄数です。既定は 100 で、小さくすると API 呼び出しを節約できます。
+- `track_institutional_flow.py --output-dir DIR`: レポートの出力先ディレクトリです。既定は `reports/` です。
+- `analyze_single_stock.py --quarters N`: 分析する四半期数です。既定は 8 で、2 年分に当たります。
+- `analyze_single_stock.py --output-dir DIR`: レポートの出力先ディレクトリです。既定は `reports/` です。
+- `analyze_single_stock.py --compare-to SYMBOL`: 別の銘柄との比較です。任意で、将来の機能です。
+
+結果が空で終わった実行は、stderr に `ZERO_RESULT_REASON=<code>` を 1 行出力します。終了コード 1 はデータの問題、0 は該当なしの結果です。
+
+
 ## 6. リソース
 
 **リファレンス:**

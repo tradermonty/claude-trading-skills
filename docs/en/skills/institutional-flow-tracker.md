@@ -207,6 +207,18 @@ Read the references for interpretation guidance:
 
 ---
 
+### Additional CLI options
+
+- `track_institutional_flow.py --sort-by`: sort by `ownership_change` or `institution_count_change` (default `ownership_change`).
+- `track_institutional_flow.py --limit N`: number of stocks to fetch from the screener (default 100); lower values save API calls.
+- `track_institutional_flow.py --output-dir DIR`: output directory for reports (default `reports/`).
+- `analyze_single_stock.py --quarters N`: number of quarters to analyze (default 8, i.e. 2 years).
+- `analyze_single_stock.py --output-dir DIR`: output directory for reports (default `reports/`).
+- `analyze_single_stock.py --compare-to SYMBOL`: compare to another stock (optional, future feature).
+
+A run that ends with no result prints one `ZERO_RESULT_REASON=<code>` line to stderr. Exit 1 means a data problem; exit 0 means a quiet result.
+
+
 ## 6. Resources
 
 **References:**

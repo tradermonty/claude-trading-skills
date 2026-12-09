@@ -183,11 +183,15 @@ def test_empty_screen_cli_writes_empty_json_without_markdown(monkeypatch, tmp_pa
             str(tmp_path),
         ],
     )
-    flow.main()
+    with pytest.raises(SystemExit) as exc:  # #969: an empty universe is a data failure
+        flow.main()
+    assert exc.value.code == 1
+    captured = capsys.readouterr()
+    assert "ZERO_RESULT_REASON=universe_empty" in captured.err
     assert calls == ["company-screener"]
     assert json.loads((tmp_path / "empty.json").read_text()) == []
     assert list(tmp_path.glob("*.md")) == []
-    output = capsys.readouterr().out
+    output = captured.out
     assert "No results to report" in output
     assert "TOP 10 INSTITUTIONAL FLOW CHANGES" not in output
 
