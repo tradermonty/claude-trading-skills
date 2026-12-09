@@ -445,3 +445,74 @@ def test_provider_all_drops_yfinance_when_absent_but_still_runs_the_rest(monkeyp
     data = json.loads((tmp_path / "all.json").read_text(encoding="utf-8"))
     assert "download-single" not in data["contracts"]
     assert data["skipped"]["provider"] == "yfinance"
+
+
+@pytest.mark.parametrize("name", sorted(OWNERS))
+def test_duplicate_price_column_is_rejected(name):
+    raw = _raw(CONTRACTS[name])
+    price_at = raw["column_levels"].index("Price")
+    dup = next(c for c in raw["columns"] if c[price_at] == "Close")
+    raw["columns"].append(list(dup))
+    for row in raw["data"]:
+        row.append(1.0)
+    with pytest.raises(ValueError):
+        normalize_yfinance(name, raw)
+
+
+def test_canary_flags_duplicate_close_column_as_fatal(monkeypatch):
+    pd = pytest.importorskip("pandas")
+    frame = _frame(_raw(SINGLE))
+    frame = pd.concat([frame, frame[["Close"]]], axis=1)  # second ("Close", "SPY") column
+    monkeypatch.setitem(sys.modules, "yfinance", _fake_yf(frame)[0])
+    result = cli.run_canary({"download-single": SINGLE}, {"yfinance": cli._build_yfinance_fetch()})[
+        "download-single"
+    ]
+    assert not result["ok"]
+    assert {a["code"] for a in result["anomalies"]} == {"invalid_yfinance_payload"}
+
+
+def _all_canary_report(monkeypatch, tmp_path):
+    from scripts.tests import test_provider_contracts as tpc
+
+    monkeypatch.setattr(cli, "_yfinance_importable", lambda: False)
+    monkeypatch.setenv("FMP_API_KEY", "FAKEKEY123")
+    for builder in ("_build_coingecko_fetch", "_build_fxmacrodata_fetch"):
+        if hasattr(cli, builder):
+            monkeypatch.setattr(cli, builder, lambda: lambda c: cli.FetchResult(200, c.fixture))
+    monkeypatch.setattr(cli, "_build_requests_fetch", lambda api_key: tpc._stub_fetch_ok)
+    tpc._use_stub_public_fetch(monkeypatch)
+    report = tmp_path / "all.json"
+    assert cli.main(["canary", "--provider", "all", "--report", str(report)]) == 0
+    return report
+
+
+def _health(report):
+    args = ["health", "--provider", "all", "--report", str(report)]
+    return cli.main(args + ["--probe-outcome", "success", "--probe-exit-code", "0"])
+
+
+def test_health_accepts_recorded_yfinance_skip_for_provider_all(monkeypatch, tmp_path):
+    report = _all_canary_report(monkeypatch, tmp_path)
+    assert json.loads(report.read_text(encoding="utf-8"))["skipped"]["provider"] == "yfinance"
+    assert _health(report) == 0
+
+
+def test_health_still_fails_for_other_missing_contracts_or_skip_reasons(monkeypatch, tmp_path):
+    report = _all_canary_report(monkeypatch, tmp_path)
+    original = json.loads(report.read_text(encoding="utf-8"))
+
+    other = copy.deepcopy(original)
+    other["contracts"].pop(sorted(other["contracts"])[0])
+    other["budget"]["used"] -= 1
+    report.write_text(json.dumps(other), encoding="utf-8")
+    assert _health(report) == 1
+
+    reason = copy.deepcopy(original)
+    reason["skipped"]["reason"] = "something_else"
+    report.write_text(json.dumps(reason), encoding="utf-8")
+    assert _health(report) == 1
+
+    wrong_provider = copy.deepcopy(original)
+    wrong_provider["skipped"]["provider"] = "coingecko"
+    report.write_text(json.dumps(wrong_provider), encoding="utf-8")
+    assert _health(report) == 1

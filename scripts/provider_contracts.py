@@ -175,7 +175,11 @@ def normalize_yfinance(endpoint, payload):
             isinstance(col, list) and len(col) == 2 and all(isinstance(c, str) and c for c in col)
         ):
             raise ValueError("YFINANCE_BAD_SHAPE")
-        positions.setdefault(col[1 - price_at], {})[col[price_at]] = pos
+        by_field = positions.setdefault(col[1 - price_at], {})
+        if col[price_at] in by_field:
+            # A duplicate pair makes row["Close"] a Series in the consumers.
+            raise ValueError("YFINANCE_DUPLICATE_COLUMN")
+        by_field[col[price_at]] = pos
     expected = {"SPY"} if endpoint == "download-single" else {"SPY", "XLK"}
     if not expected <= set(positions):
         raise ValueError("YFINANCE_MISSING_SYMBOL")

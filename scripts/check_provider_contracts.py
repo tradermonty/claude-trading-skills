@@ -773,12 +773,21 @@ def health_errors(
 
 def cmd_health(args: argparse.Namespace) -> int:
     try:
-        expected = set(_select_contracts(load_contracts(_REPO_ROOT), args.provider))
+        selected = _select_contracts(load_contracts(_REPO_ROOT), args.provider)
+        expected = set(selected)
     except (ContractLoadError, OSError, ValueError):
         errors = ["Cannot load expected provider contracts for the health gate."]
     else:
+        report = load_report(Path(args.report))
+        # Only a recorded yfinance_not_installed skip makes the yfinance contracts an
+        # expected absence; any other missing contract still fails the set check.
+        if isinstance(report, dict) and report.get("skipped") == {
+            "provider": "yfinance",
+            "reason": "yfinance_not_installed",
+        }:
+            expected -= {n for n, c in selected.items() if c.provider == "yfinance"}
         errors = health_errors(
-            load_report(Path(args.report)),
+            report,
             expected,
             args.provider,
             args.probe_outcome,
