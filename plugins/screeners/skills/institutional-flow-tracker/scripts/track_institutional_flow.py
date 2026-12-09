@@ -120,7 +120,7 @@ class InstitutionalFlowTracker:
         self.empty_reason: Optional[str] = None
         self.screener_ok = True
         self._summary_wellformed = True
-        self._probe_failed = False
+        self._probe_outcomes: dict[tuple[int, int], bool] = {}
         self._summary_stats = {"with_summary": 0, "no_summary": 0, "failed": 0}
 
     def get_company_screener(
@@ -159,11 +159,16 @@ class InstitutionalFlowTracker:
         quarter is usually not yet filed. Probe backward until a quarter with
         data is found, caching the result for subsequent symbols.
         """
-        self._probe_failed = False
+        self._probe_outcomes = {}
         result = self._find_latest_summary(symbol, max_lookback)
-        # Probes run newest quarter first, so a failure before the summary that was used means a
-        # more recent quarter went unanalyzed: unevaluated for classification, same quarter used.
-        if self._probe_failed:
+        # Each quarter keeps the outcome of its last attempt, so a retry that recovers clears
+        # an earlier failure. The stock is unevaluated for classification only if a quarter
+        # newer than the one used ended failed (any failed quarter when none was used).
+        used = (result[0], result[1]) if result[2] else None
+        if any(
+            not ok and (used is None or quarter > used)
+            for quarter, ok in self._probe_outcomes.items()
+        ):
             self._summary_stats["failed"] += 1
         else:
             self._summary_stats["with_summary" if result[2] else "no_summary"] += 1
@@ -177,8 +182,7 @@ class InstitutionalFlowTracker:
         """
         self._summary_wellformed = True
         summary = self.get_ownership_summary(symbol, year, quarter)
-        if not summary and not self._summary_wellformed:
-            self._probe_failed = True
+        self._probe_outcomes[(year, quarter)] = bool(summary) or self._summary_wellformed
         return summary
 
     def _find_latest_summary(

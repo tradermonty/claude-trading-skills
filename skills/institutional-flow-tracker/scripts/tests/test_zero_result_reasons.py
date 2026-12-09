@@ -246,3 +246,19 @@ def test_failed_newer_quarter_probe_is_not_hidden_by_an_older_summary(
         return [_summary(shares=5_100_000)]
 
     expect_exit(monkeypatch, tmp_path, provider, capsys, 1, "incomplete_evaluation")
+
+
+def test_retry_that_recovers_clears_an_earlier_probe_failure(monkeypatch, tmp_path, capsys):
+    seen = {"BBB": 0}
+
+    def provider(self, path, **params):
+        if path == "company-screener":
+            return [_stock("AAA"), _stock("BBB")]
+        if params["symbol"] == "BBB" and (params["year"], params["quarter"]) == (2026, 1):
+            seen["BBB"] += 1
+            if seen["BBB"] == 1:
+                self._last_error = "HTTP 503 - busy"
+                return None
+        return [_summary(shares=5_100_000)]
+
+    expect_exit(monkeypatch, tmp_path, provider, capsys, 0, "no_stocks_meeting_criteria")
