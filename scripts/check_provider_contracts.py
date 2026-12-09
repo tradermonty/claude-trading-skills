@@ -326,10 +326,13 @@ def _build_yfinance_fetch() -> ProviderFetch:
                 )
         except Exception:  # noqa: BLE001 - the library raises many unrelated types
             return FetchResult(-1, None, [Anomaly("transport_error", FATAL)])
-        observed = 0
+        try:
+            # Count rows from the frame itself, so a bad index still reports them.
+            observed = len(frame.index)
+        except (AttributeError, TypeError):
+            observed = 0
         try:
             payload = frame_to_payload(frame)
-            observed = len(payload["index"])
             return FetchResult(200, normalize_yfinance(contract.endpoint, payload))
         except (ValueError, AttributeError, TypeError, KeyError):
             # Keep the observed row count so non-empty drift is report-only, as for CoinGecko.

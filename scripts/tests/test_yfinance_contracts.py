@@ -555,6 +555,16 @@ def test_nonempty_invalid_payload_keeps_observed_rows_and_health_is_report_only(
     assert cli.main(args + ["--probe-outcome", "failure", "--probe-exit-code", "1"]) == 0
 
 
+def test_unconvertible_index_still_keeps_observed_rows(monkeypatch):
+    pd = pytest.importorskip("pandas")
+    frame = _frame(_raw(SINGLE))
+    frame.index = pd.DatetimeIndex([pd.NaT, *frame.index[1:]])  # first date unusable
+    monkeypatch.setitem(sys.modules, "yfinance", _fake_yf(frame)[0])
+    result = cli._build_yfinance_fetch()(SINGLE)
+    assert result.extra_anomalies and result.extra_anomalies[0].code == "invalid_yfinance_payload"
+    assert result.observed_rows == len(SINGLE.response_fixture["index"])
+
+
 def test_summarize_reports_a_recorded_yfinance_skip_as_a_notice(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(cli, "_yfinance_importable", lambda: False)
     report = tmp_path / "yf.json"
