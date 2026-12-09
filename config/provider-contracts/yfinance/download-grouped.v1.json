@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "provider": "yfinance",
+  "endpoint": "download-grouped",
+  "path": "yfinance.download",
+  "query": {
+    "tickers": "SPY,XLK",
+    "period": "5d",
+    "interval": "1d",
+    "group_by": "ticker"
+  },
+  "contract_version": 1,
+  "recorded_on": "2026-12-09",
+  "recording": "Shape recorded from a real yf.download(['SPY', 'XLK'], start=2026-11-30, end=2026-12-04, group_by='ticker', threads=True) result from yfinance 1.8.0: (Ticker, Price) columns, first three trading days. All numeric values were replaced with fictional values of the same type (float prices, int volume) because real prices are not redistributed; the shape is from a real yfinance 1.8.0 call on 2026-12-09. Read by theme-detector _batch_stock_metrics_yfinance via data[symbol]['Close'/'High'/'Low']. Only the five price columns per ticker are retained. The fixture is the flat per-day, per-symbol projection of response_fixture.",
+  "owners": [
+    "theme-detector"
+  ],
+  "tier_notes": "Layout evidence for yfinance 1.8.0 on 2026-12-09, not a guarantee for other versions: yfinance is unofficial, rate-limited and breaks without notice. The recorded sample is three trading days for two ETFs and does not certify history depth, freshness or completeness.",
+  "required_fields": {
+    "date": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "iso_date": true
+    },
+    "symbol": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "open": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "high": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "low": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "close": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "volume": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    }
+  },
+  "optional_fields": [],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "A price history call that returns no rows silently empties the consumer's result."
+  },
+  "fixture": [
+    {
+      "date": "2026-11-30",
+      "symbol": "SPY",
+      "open": 100.0,
+      "high": 102.0,
+      "low": 99.0,
+      "close": 101.5,
+      "volume": 1000000
+    },
+    {
+      "date": "2026-12-01",
+      "symbol": "SPY",
+      "open": 101.0,
+      "high": 103.0,
+      "low": 100.0,
+      "close": 102.5,
+      "volume": 1001000
+    },
+    {
+      "date": "2026-12-02",
+      "symbol": "SPY",
+      "open": 102.0,
+      "high": 104.0,
+      "low": 101.0,
+      "close": 103.5,
+      "volume": 1002000
+    },
+    {
+      "date": "2026-11-30",
+      "symbol": "XLK",
+      "open": 150.0,
+      "high": 152.0,
+      "low": 149.0,
+      "close": 151.5,
+      "volume": 2000000
+    },
+    {
+      "date": "2026-12-01",
+      "symbol": "XLK",
+      "open": 151.0,
+      "high": 153.0,
+      "low": 150.0,
+      "close": 152.5,
+      "volume": 2001000
+    },
+    {
+      "date": "2026-12-02",
+      "symbol": "XLK",
+      "open": 152.0,
+      "high": 154.0,
+      "low": 151.0,
+      "close": 153.5,
+      "volume": 2002000
+    }
+  ],
+  "response_fixture": {
+    "column_levels": [
+      "Ticker",
+      "Price"
+    ],
+    "columns": [
+      [
+        "SPY",
+        "Open"
+      ],
+      [
+        "SPY",
+        "High"
+      ],
+      [
+        "SPY",
+        "Low"
+      ],
+      [
+        "SPY",
+        "Close"
+      ],
+      [
+        "SPY",
+        "Volume"
+      ],
+      [
+        "XLK",
+        "Open"
+      ],
+      [
+        "XLK",
+        "High"
+      ],
+      [
+        "XLK",
+        "Low"
+      ],
+      [
+        "XLK",
+        "Close"
+      ],
+      [
+        "XLK",
+        "Volume"
+      ]
+    ],
+    "index": [
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02"
+    ],
+    "data": [
+      [
+        100.0,
+        102.0,
+        99.0,
+        101.5,
+        1000000,
+        150.0,
+        152.0,
+        149.0,
+        151.5,
+        2000000
+      ],
+      [
+        101.0,
+        103.0,
+        100.0,
+        102.5,
+        1001000,
+        151.0,
+        153.0,
+        150.0,
+        152.5,
+        2001000
+      ],
+      [
+        102.0,
+        104.0,
+        101.0,
+        103.5,
+        1002000,
+        152.0,
+        154.0,
+        151.0,
+        153.5,
+        2002000
+      ]
+    ]
+  }
+}

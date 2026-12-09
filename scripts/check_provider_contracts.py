@@ -25,7 +25,7 @@ least one nonempty HTTP 200 response. Contract drift remains report-only.
 
 Usage:
     python3 scripts/check_provider_contracts.py check
-    python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,all}]
+    python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,yfinance,all}]
         [--max-calls N] [--report PATH]
     python3 scripts/check_provider_contracts.py summarize --report PATH
         [--summary-file PATH] [--github]
@@ -41,6 +41,7 @@ from __future__ import annotations
 import argparse
 import csv
 import html
+import importlib.util
 import json
 import os
 import sys
@@ -62,13 +63,16 @@ from scripts.provider_contracts import (  # noqa: E402
     COINGECKO_PROBES,
     DEPRECATION,
     FATAL,
+    YFINANCE_PROBES,
     Anomaly,
     Contract,
     ContractLoadError,
     RowValidation,
     coingecko_response_count,
+    frame_to_payload,
     load_contracts,
     normalize_coingecko,
+    normalize_yfinance,
     parse_csv_rows,
     redact_url,
     validate_contract_file,
@@ -282,6 +286,55 @@ def _build_coingecko_fetch() -> ProviderFetch:
     return fetch
 
 
+def _yfinance_importable() -> bool:
+    """True when ``yfinance`` can be imported; it is an optional canary dependency."""
+    if sys.modules.get("yfinance") is not None:
+        return True
+    return importlib.util.find_spec("yfinance") is not None
+
+
+def _build_yfinance_fetch() -> ProviderFetch:
+    """One bounded ``yf.download`` call per contract; yfinance is imported lazily.
+
+    yfinance has no key. ``period="5d"`` and a 10-second timeout keep each call small,
+    and failures are reported as fixed codes without the exception text.
+    """
+
+    def fetch(contract: Contract) -> FetchResult:
+        probe = YFINANCE_PROBES.get(contract.endpoint)
+        if (
+            not probe
+            or contract.format != "json"
+            or (contract.endpoint_path, contract.query) != probe
+        ):
+            return FetchResult(-1, None, [Anomaly("unsupported_probe_configuration", FATAL)])
+        query = probe[1]
+        kwargs: dict[str, Any] = {
+            "period": query["period"],
+            "interval": query["interval"],
+            "progress": False,
+            "timeout": 10,
+        }
+        try:
+            import yfinance as yf
+
+            if contract.endpoint == "download-single":
+                frame = yf.download(query["tickers"], auto_adjust=True, **kwargs)
+            else:
+                frame = yf.download(
+                    query["tickers"].split(","), group_by=query["group_by"], **kwargs
+                )
+        except Exception:  # noqa: BLE001 - the library raises many unrelated types
+            return FetchResult(-1, None, [Anomaly("transport_error", FATAL)])
+        try:
+            payload = frame_to_payload(frame)
+            return FetchResult(200, normalize_yfinance(contract.endpoint, payload))
+        except (ValueError, AttributeError, TypeError, KeyError):
+            return FetchResult(200, None, [Anomaly("invalid_yfinance_payload", FATAL)])
+
+    return fetch
+
+
 def _resolve_fetchers(
     contracts: dict[str, Contract], fetch: FetchFn | dict[str, ProviderFetch]
 ) -> dict[str, ProviderFetch]:
@@ -358,7 +411,7 @@ def _default_report_path(provider: str = _FMP_PROVIDER) -> Path:
     return _REPO_ROOT / "reports" / f"{provider}_canary_{date.today().isoformat()}.json"
 
 
-_PROVIDER_CHOICES = ("fmp", "trader-monty", "coingecko", "all")
+_PROVIDER_CHOICES = ("fmp", "trader-monty", "coingecko", "yfinance", "all")
 
 
 def _select_contracts(contracts: dict[str, Contract], provider: str) -> dict[str, Contract]:
@@ -388,6 +441,18 @@ def cmd_canary(args: argparse.Namespace) -> int:
         )
         return 1
 
+    # yfinance is an optional library: without it the probe is skipped with a clear
+    # message and no call is made, instead of failing every other provider's canary.
+    skipped: dict[str, str] | None = None
+    if any(c.provider == "yfinance" for c in contracts.values()) and not _yfinance_importable():
+        contracts = {n: c for n, c in contracts.items() if c.provider != "yfinance"}
+        skipped = {"provider": "yfinance", "reason": "yfinance_not_installed"}
+        print(
+            "SKIP: yfinance is not installed in this environment; the yfinance canary "
+            "was not run (pip install -r skills/macro-regime-detector/requirements.txt).",
+            file=sys.stderr,
+        )
+
     # Default budget is exactly the number of selected contracts (one call per
     # contract, no slack) — only an explicit --max-calls lower than that
     # refuses to start.
@@ -410,6 +475,8 @@ def cmd_canary(args: argparse.Namespace) -> int:
     for provider_name in {c.provider for c in contracts.values()} - {_FMP_PROVIDER}:
         if provider_name == "coingecko":
             fetchers[provider_name] = _build_coingecko_fetch()
+        elif provider_name == "yfinance":
+            fetchers[provider_name] = _build_yfinance_fetch()
         elif provider_name == "trader-monty":
             fetchers[provider_name] = _build_public_csv_fetch()
         else:
@@ -426,6 +493,8 @@ def cmd_canary(args: argparse.Namespace) -> int:
         "ok": all_ok,
         "contracts": results,
     }
+    if skipped is not None:
+        report["skipped"] = skipped
 
     report_path = Path(args.report) if args.report else _default_report_path(provider)
     report_path.parent.mkdir(parents=True, exist_ok=True)
@@ -484,7 +553,7 @@ def _titles(report: dict[str, Any] | None, provider: str | None) -> dict[str, st
     chosen = reported if isinstance(reported, str) and reported else provider
     if chosen in (None, "", _FMP_PROVIDER):
         return _FMP_TITLES
-    if chosen in {"all", "coingecko"}:
+    if chosen in {"all", "coingecko", "yfinance"}:
         return _NEUTRAL_TITLES
     return _PUBLIC_TITLES
 

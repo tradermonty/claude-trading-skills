@@ -576,6 +576,8 @@ printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 | `market-breadth-summary` (trader-monty) | market-breadth-analyzer (`csv_client.py`) |
 | `uptrend-ratio-timeseries` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst (`analyze_sector_rotation.py`), breadth-chart-analyst (`fetch_breadth_csv.py`), theme-detector (`uptrend_client.py`) |
 | `uptrend-sector-summary` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst, theme-detector, breadth-chart-analyst |
+| `download-single` (yfinance) | macro-regime-detector (`fmp_client.py`), market-top-detector (`fmp_client.py`), theme-detector (`etf_scanner.py` `_get_cached`) |
+| `download-grouped` (yfinance) | theme-detector (`etf_scanner.py` batch metrics) |
 
 Owners are validated against `skills-index.yaml` by `check` — an owner naming a
 skill directory that does not exist there is a validation error.
@@ -935,7 +937,7 @@ keyless acquisition attempt for this change returned HTTP 451; no restriction
 was bypassed. Binance still lacks a registered recorded-response contract and
 scheduled canary, and remains part of the open #332 scope below.
 
-- Providers still without contracts: yfinance, Binance, Alpaca and FXMacroData. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
+- Providers still without contracts: Binance, Alpaca and FXMacroData (yfinance is covered, see "yfinance download contracts"). CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
 - Every `/stable` endpoint above marked ❌ in the "Covered in slice 1" column.
 - Zero-result reason codes for the `company-screener` consumers (slice 2b — the
   inventory above is 2b's prerequisite and was delivered in 2a).
@@ -958,18 +960,19 @@ python3 scripts/check_provider_contracts.py check
 # Live probe. --provider fmp (default) needs FMP_API_KEY and makes one GET per
 # contract (query-param auth). --provider trader-monty probes the keyless public
 # CSVs. --provider coingecko probes the keyless JSON universe endpoint.
-# --provider all runs all three providers. Scores each response, writes a JSON report
+# --provider yfinance makes one yf.download call per contract and skips with a SKIP message when yfinance is not installed.
+# --provider all runs every provider. Scores each response, writes a JSON report
 # (default reports/<provider>_canary_<date>.json) with a top-level "provider"
 # key, and exits 1 if any contract is not ok.
-python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,all}] [--max-calls N] [--report PATH]
+python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,yfinance,all}] [--max-calls N] [--report PATH]
 
 # Render a canary report as markdown (stdout, or appended to --summary-file such as
 # $GITHUB_STEP_SUMMARY). --github also prints ::error / ::warning annotations to
 # stdout. Stdlib only. Exits 0 for missing/malformed reports (report problems never gate);
 # argument or write errors exit non-zero.
-python3 scripts/check_provider_contracts.py summarize --report PATH [--provider {fmp,trader-monty,coingecko,all}] [--summary-file PATH] [--github]
+python3 scripts/check_provider_contracts.py summarize --report PATH [--provider {fmp,trader-monty,coingecko,yfinance,all}] [--summary-file PATH] [--github]
 # A report's own "provider" key picks the titles: absent or fmp uses FMP titles,
-# trader-monty uses Public CSV titles, coingecko or all uses Provider titles.
+# trader-monty uses Public CSV titles, coingecko, yfinance or all uses Provider titles.
 # --provider only chooses the title when the report is missing.
 ```
 
@@ -1221,3 +1224,57 @@ a responding endpoint cannot hide another endpoint's outage. The generic
 FMP/CSV/`all` health policy is unchanged. Hosted/scheduled acceptance, other
 providers and other #332 work remain open; no notification Issue or workflow
 was dispatched by these local tests.
+
+## yfinance download contracts (Issue #966)
+
+yfinance is a Python library, not a REST endpoint, so these contracts describe the
+DataFrame layout the consumers read from `yf.download`, not an HTTP response. The
+contract files use `path: "yfinance.download"` and put the call arguments in `query`.
+`response_fixture` is a split projection of the real frame (`column_levels`,
+`columns`, ISO `index`, `data`), produced by `frame_to_payload` in
+`scripts/provider_contracts.py`. `fixture` holds the flat per-day, per-symbol rows
+(`date`, `symbol`, `open`, `high`, `low`, `close`, `volume`) that `normalize_yfinance`
+derives from it. Both were recorded on 2026-12-09 with yfinance 1.8.0, kept to three
+trading days and the five consumed price columns, with every numeric value replaced by a fictional value of the same type, because real prices are not redistributed.
+
+Live paths, confirmed in `skills/*/scripts` (non-test code):
+
+| Consumer | Call | Reads | Reached when |
+| --- | --- | --- | --- |
+| macro-regime-detector `fmp_client.py` `_get_from_yfinance` | `yf.download(sym, start, end, auto_adjust=True)` | `Open/High/Low/Close/Volume` after `droplevel(1)` of `(Price, Ticker)` columns | No FMP key (always), or FMP returns no usable history |
+| market-top-detector `fmp_client.py` `_get_hist_from_yfinance` (also `_get_quote_from_yfinance`) | same call | same columns | FMP returns no usable history or quote, for example gated indexes |
+| theme-detector `etf_scanner.py` `_get_cached` | `yf.download(sym, period/start/end)` | `Volume` (volume ratio) | No FMP key, or FMP returns no volume |
+| theme-detector `etf_scanner.py` `_batch_stock_metrics_yfinance` | `yf.download(list, group_by="ticker", threads=True)` | `data[sym]["Close"/"High"/"Low"]` of `(Ticker, Price)` columns | FMP RSI/range metrics missing for a symbol |
+
+Not contracted: `Ticker(sym).info["trailingPE"]` in theme-detector is a separate
+yfinance call. A missing value already degrades to `None` with a warning.
+
+| Endpoint | Layout | Owners |
+| --- | --- | --- |
+| `download-single` | `(Price, Ticker)`, one symbol (`SPY`) | macro-regime-detector, market-top-detector, theme-detector |
+| `download-grouped` | `(Ticker, Price)` with `group_by="ticker"` (`SPY`, `XLK`) | theme-detector |
+
+`normalize_yfinance` fails on swapped or missing column levels, a missing symbol or
+price column, an index that is not canonical `YYYY-MM-DD`, ragged data and any
+non-numeric, boolean, `None`, NaN or infinite cell. Extra columns such as `Adj Close`
+are tolerated. `scripts/tests/test_yfinance_contracts.py` also feeds the recorded
+frame, rebuilt as a real pandas DataFrame, through the real consumers, and checks that
+a renamed column makes each consumer return `None` or null metrics.
+
+Known consumer gap, left unfixed here: with yfinance 1.x and pandas 3, the
+single-symbol `_get_etf_volume_ratio_yfinance` in theme-detector reads the
+`(Price, Ticker)` frame as flat columns, `float(DataFrame.mean())` raises, and the
+volume ratio silently becomes `None`. The strict `xfail` test in
+`test_yfinance_contracts.py` turns into a failure once that is fixed, which is the
+signal to remove the marker.
+
+Canary: `check_provider_contracts.py canary --provider yfinance` makes one
+`yf.download` call per contract (two in total), with `period="5d"`, `interval="1d"`,
+`progress=False` and a 10-second timeout. yfinance is imported only inside the probe.
+When it is not installed, the run prints a `SKIP` message, writes a report with
+`"skipped": {"provider": "yfinance", "reason": "yfinance_not_installed"}` and exits 0,
+and `--provider all` drops the yfinance contracts and runs the rest. yfinance needs no
+key. No scheduled workflow is added, because Yahoo access from shared CI runners is
+unreliable and yfinance is unofficial; the canary is run on demand where the library is
+installed. The recording is not a guarantee for other yfinance versions or a future
+entitlement.
