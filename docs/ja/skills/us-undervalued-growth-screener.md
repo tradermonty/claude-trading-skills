@@ -273,6 +273,15 @@ python3 skills/us-undervalued-growth-screener/scripts/bundle_run_artifacts.py \
 
 ---
 
+### 追加の CLI オプション
+
+- `run_pipeline.py --version`: ランタイムのメタデータ（スキル版、スキーマ版、契約リビジョン、ランタイムフィンガープリント）を表示して終了します。
+- `run_pipeline.py --snapshot-dir DIR`: スナップショットのディレクトリです。`collect-estimates` の既定は `<output-dir>/estimate-snapshot` で、`screen-full-snapshot` では必須です。
+- `run_pipeline.py --shard-index N` と `--shard-count N`: `--stage collect-estimates` で、収集するシャードと総シャード数を指定します。
+- `run_pipeline.py --resume`: `--stage collect-estimates` で、途中のシャードを再開します。
+
+`run_pipeline.py` が候補を選ばずに終わると、stderr に `ZERO_RESULT_REASON=<code>` を 1 行出力します。既存の候補なし判定と `needs_enrichment` 判定、およびそれらの終了コードを再利用します。
+
 ## 6. リファレンス
 
 **リファレンス:**

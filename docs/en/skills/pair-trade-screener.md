@@ -418,6 +418,14 @@ Example: `pair_trade_analysis_Technology_2025-11-08.md`
 
 ---
 
+### Additional CLI options
+
+- `find_pairs.py --symbols A,B,C`: comma-separated list of stock symbols, as an alternative to `--sector`.
+- `uv run --with 'statsmodels>=0.14,<0.15' python ...`: the examples run the scripts through `uv run --with` so that statsmodels is available. `--with` is a `uv` option, not a script flag.
+
+A run that ends with no result prints one `ZERO_RESULT_REASON=<code>` line to stderr. Exit 1 means a data problem; exit 0 with `no_cointegrated_pairs` means every history was fetched and no pair was cointegrated.
+
+
 ## 6. Resources
 
 **References:**
