@@ -576,6 +576,7 @@ printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 | `market-breadth-summary` (trader-monty) | market-breadth-analyzer (`csv_client.py`) |
 | `uptrend-ratio-timeseries` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst (`analyze_sector_rotation.py`), breadth-chart-analyst (`fetch_breadth_csv.py`), theme-detector (`uptrend_client.py`) |
 | `uptrend-sector-summary` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst, theme-detector, breadth-chart-analyst |
+| `premium-index` (binance, offline-only) | crypto-regime-analyzer (`binance_payloads.py`) |
 
 Owners are validated against `skills-index.yaml` by `check` — an owner naming a
 skill directory that does not exist there is a validation error.
@@ -927,15 +928,16 @@ newest date.
 
 ## Out of scope (this slice)
 
-Binance funding now has consumer-side selected-batch and cache validation in
+Binance funding has a registered offline-only contract (see "Binance funding contract"
+below) and no canary. It also has consumer-side selected-batch and cache validation in
 `crypto-regime-analyzer`: malformed selected rates cannot publish/cache a valid
 prefix, and cached keys/rates must match the requested cohort and numeric bounds.
 Its fixtures are explicitly synthetic, not recorded live responses. A single
 keyless acquisition attempt for this change returned HTTP 451; no restriction
-was bypassed. Binance still lacks a registered recorded-response contract and
-scheduled canary, and remains part of the open #332 scope below.
+was bypassed. Binance has no recorded real response and no scheduled canary,
+by decision, not by omission.
 
-- Providers still without contracts: yfinance, Binance, Alpaca and FXMacroData. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
+- Providers still without contracts: yfinance, Alpaca and FXMacroData. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
 - Every `/stable` endpoint above marked ❌ in the "Covered in slice 1" column.
 - Zero-result reason codes for the `company-screener` consumers (slice 2b — the
   inventory above is 2b's prerequisite and was delivered in 2a).
@@ -1221,3 +1223,32 @@ a responding endpoint cannot hide another endpoint's outage. The generic
 FMP/CSV/`all` health policy is unchanged. Hosted/scheduled acceptance, other
 providers and other #332 work remain open; no notification Issue or workflow
 was dispatched by these local tests.
+
+## Binance funding contract (Issue #966)
+
+`config/provider-contracts/binance/premium-index.v1.json` contracts the USDS-M futures
+`GET /fapi/v1/premiumIndex` array read by `crypto-regime-analyzer`
+(`binance_payloads.py` `funding_from_response`). Only the two fields the consumer reads
+are contracted: `symbol` (non-blank string) and `lastFundingRate` (string in the
+documentation; the consumer also accepts int and float). The other documented row
+fields appear only in `response_fixture`, which shows the row shape.
+
+The fixture is **not a live recording**. It is built from the official documentation
+(https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Mark-Price,
+read 2026-12-09) with fictional symbols and rates. The documentation page shows the
+single-symbol object and gives no array example, so the array shape is taken from the
+consumer and the object schema. A live capture would replace it, so the fixture does
+not certify live compatibility.
+
+**Decision: no live probe.** The contract sets `offline_only`, a required reason string
+for this provider. A keyless GET from the maintainer's region returned HTTP 451 on
+2026-12-05 (#332), and GitHub-hosted US runners are geo-blocked too, so a canary could
+only report a regional block, never contract drift. No restriction is bypassed.
+`_select_contracts` skips offline-only contracts, so `canary --provider all` and
+`health` neither probe nor expect them, and `--provider binance` is not a valid choice.
+`check` still validates the contract. Revisit if a permitted runner region or a
+different public endpoint becomes available.
+
+`scripts/tests/test_binance_contracts.py` runs the recorded shape through the real
+consumer and fails when `symbol` or `lastFundingRate` is renamed or changes type.
+Consumer and cache validation remain covered by #960.
