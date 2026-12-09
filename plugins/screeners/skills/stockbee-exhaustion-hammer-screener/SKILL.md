@@ -119,7 +119,16 @@ Read a zero-candidate result together with its `verdict`: only `complete` means
 every requested symbol reached a screening decision. Short price histories and
 fetch failures are listed under `not_evaluated_reasons`, not counted as
 rejections. A run where nothing could be evaluated still writes both reports,
-with verdict `not_evaluable` and exit 0.
+with verdict `not_evaluable` and exit 0, except under `--fmp-universe` (below).
+
+An `--fmp-universe` run that ends with no candidate prints one
+`ZERO_RESULT_REASON=<code>` line to stderr. Provider or data failures
+(`universe_fetch_failed`, `universe_empty`, `universe_missing_required_field:symbol`,
+`universe_all_filtered`, `incomplete_evaluation`) exit 1; the universe-stage codes
+stop before any report is written, and `incomplete_evaluation` still writes both
+reports. An ordinary quiet day (verdict `complete`, `no_exhaustion_hammer_candidates`)
+exits 0. `--symbols`, `--universe-file` and `--prices-json` runs keep exit 0 and print
+no code. See `docs/dev/provider-contracts.md`.
 
 ## Resources
 
