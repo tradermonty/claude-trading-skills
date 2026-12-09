@@ -510,9 +510,10 @@ def explain_empty_universe(client: Any) -> str:
             return "universe_fetch_failed"
     usage = getattr(client, "listing_field_usage", None) or {}
     if usage.get("rows"):
-        for field in ("price", "marketCap"):
-            if not usage.get(field):
-                return f"universe_missing_required_field:{field}"
+        # Raw rows came back yet none survived: no single row has both fields usable. Name the
+        # field usable in fewer rows (price on a tie), so universe_empty means no raw rows.
+        field = min(("price", "marketCap"), key=lambda name: usage.get(name, 0))
+        return f"universe_missing_required_field:{field}"
     return "universe_empty"
 
 

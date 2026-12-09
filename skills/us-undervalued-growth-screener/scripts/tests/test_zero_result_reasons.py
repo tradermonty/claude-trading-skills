@@ -138,3 +138,14 @@ def test_marketwide_snapshot_verdicts_map_like_the_scoped_ones():
 def test_unknown_reason_falls_back_to_exit_1(capsys):
     assert run_pipeline._emit_zero_result("something_new") == 1
     assert capsys.readouterr().err.strip() == "ZERO_RESULT_REASON=something_new"
+
+
+def test_rows_each_missing_one_field_never_report_universe_empty(monkeypatch, tmp_path, capsys):
+    rows = [
+        {"symbol": "AAA", "price": 10.0},
+        {"symbol": "BBB", "marketCap": 2e9},
+        {"symbol": "CCC", "marketCap": 3e9},
+    ]
+    code, lines, _ = _run(monkeypatch, tmp_path, capsys, session=_Session(200, rows))
+    assert code == 1
+    assert lines == ["ZERO_RESULT_REASON=universe_missing_required_field:price"]

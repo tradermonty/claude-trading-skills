@@ -459,7 +459,7 @@ execution". Only `run_pipeline.py` emits codes; `evaluate_candidates.py`,
 |---|---|---|
 | `universe_fetch_failed` | the listing universe is empty and a company-screener failure was recorded (HTTP 402/403/5xx, request error, or an unusable body) | 1 |
 | `universe_empty` | the listing universe is empty, no screener failure was recorded, and no raw row came back | 1 |
-| `universe_missing_required_field:price` / `:marketCap` | raw rows came back but none had a finite `price` (or `last`), or none had a finite `marketCap`, so `normalize_listing` dropped all of them. Checked in that order | 1 |
+| `universe_missing_required_field:price` / `:marketCap` | raw rows came back but `normalize_listing` dropped all of them, because no single row had both a finite `price` (or `last`) and a finite `marketCap`. The code names the field usable in fewer rows, `price` on a tie. `universe_empty` is only used when no raw row came back | 1 |
 | `incomplete_evaluation` | summary status `needs_enrichment` with no selected symbol | 2 |
 | `no_candidates_in_scoped_pool` | summary status of the bounded `discover` stage: `candidate_pool_status` is `no_qualifying_candidates` with no selected symbol | 0 |
 | `no_candidates_in_marketwide_snapshot` | summary status of `screen-full-snapshot`: final market-wide scope and `no_qualifying_candidates` | 0 |
