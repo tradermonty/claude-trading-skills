@@ -224,7 +224,9 @@ def test_main_reuses_and_closes_one_client(monkeypatch, tmp_path):
     monkeypatch.setattr(
         sys, "argv", ["analyze_downtrends.py", "--api-key", SECRET, "--output-dir", str(tmp_path)]
     )
-    adt.main()
+    with pytest.raises(SystemExit) as exc:  # one-bar histories: nothing evaluated, no downtrends
+        adt.main()
+    assert exc.value.code == 1
     assert len(created) == 1 and session.closed
     assert len(session.calls) == 3
     assert {c[1].get("symbol") for c in session.calls[1:]} == {"AAA", "BBB"}
@@ -357,7 +359,7 @@ def test_rate_limit_stops_requests_and_marks_report_partial(monkeypatch, tmp_pat
         Response(status=429),
         Response(status=429),
     )
-    assert code == 0
+    assert code == 1  # partial coverage and no downtrend found: incomplete_evaluation
     assert [c[1].get("symbol") for c in session.calls[1:]] == ["AAA", "BBB", "CCC", "CCC"]
     block = report["evaluation_coverage"]
     assert block == {
@@ -395,8 +397,9 @@ def test_auth_or_plan_error_on_history_fails_fast(monkeypatch, tmp_path, capsys,
     assert report is None and not list(tmp_path.glob("*.md"))
     captured = capsys.readouterr()
     errors = [line for line in captured.err.splitlines() if line.strip()]
-    # The generated transport's own line, then one stop line; no per-symbol duplicate.
-    assert len(errors) == 2, errors
+    # The generated transport's own line, one stop line (no per-symbol duplicate), then the code.
+    assert len(errors) == 3, errors
+    assert errors[2] == "ZERO_RESULT_REASON=incomplete_evaluation"
     assert errors[0].startswith(f"ERROR: API request failed: HTTP {status}")
     assert errors[1].startswith(f"Error: stopping at AAA (1 of 2): HTTP {status}")
     for secret in [SECRET, quote(SECRET, safe=""), quote_plus(SECRET, safe="")]:
@@ -414,7 +417,7 @@ def test_empty_histories_never_stop_the_run(monkeypatch, tmp_path, capsys):
         Response([]),
         recent(),
     )
-    assert code == 0
+    assert code == 1  # partial coverage and no downtrend found: incomplete_evaluation
     assert len(session.calls) == 5
     block = report["evaluation_coverage"]
     assert (block["evaluated"], block["verdict"]) == (1, "partial")
@@ -437,7 +440,7 @@ def test_other_history_failures_are_counted_and_the_run_continues(
     exit_code, session, report = run_main(
         monkeypatch, tmp_path, universe("AAA", "BBB"), failure, recent()
     )
-    assert exit_code == 0
+    assert exit_code == 1  # partial coverage and no downtrend: incomplete_evaluation
     assert len(session.calls) == 3
     block = report["evaluation_coverage"]
     assert (block["evaluated"], block["verdict"]) == (1, "partial")
@@ -459,7 +462,7 @@ def test_plan_error_after_evaluated_symbols_keeps_a_partial_report(
     exit_code, session, report = run_main(
         monkeypatch, tmp_path, universe("AAA", "BBB", "CCC"), recent(), Response(status=status)
     )
-    assert exit_code == 0
+    assert exit_code == 1  # partial coverage and no downtrend: incomplete_evaluation
     assert len(session.calls) == 3
     block = report["evaluation_coverage"]
     assert (block["evaluated"], block["verdict"]) == (1, "partial")

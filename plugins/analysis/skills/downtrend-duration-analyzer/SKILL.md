@@ -43,6 +43,14 @@ exits 1 without a report. Otherwise the report is written with verdict
 before the statistics: exit 0 means the report was written, not that every
 symbol was evaluated.
 
+A run that ends with no stock universe or no downtrend prints one
+`ZERO_RESULT_REASON=<code>` line to stderr. Exit 1 covers a failed or empty
+screener (`universe_fetch_failed`, `universe_empty`,
+`universe_missing_required_field:symbol`) and a run with no downtrend whose
+coverage is not `complete` (`incomplete_evaluation`; the report is still
+written). Exit 0 with `no_downtrends_found` means every symbol was evaluated.
+See `docs/dev/provider-contracts.md`.
+
 `--peak-window` and `--trough-window` independently set the number of trading
 days on each side of a candidate and must be positive integers. A symbol needs
 at least `2 * max(peak_window, trough_window) + 1` bars to be evaluated.

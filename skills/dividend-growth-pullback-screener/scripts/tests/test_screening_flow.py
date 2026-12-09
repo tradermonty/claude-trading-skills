@@ -1598,6 +1598,8 @@ class TestMain:
 
         def fake_screen(**kwargs):
             captured.update(kwargs)
+            # An empty run without a reason code now exits 1; declare a quiet day (exit 0).
+            kwargs["stats"]["zero_result_reason"] = "all_candidates_rejected"
             return []
 
         monkeypatch.setattr(mod, "FINVIZClient", OkFinviz)

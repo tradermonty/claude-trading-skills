@@ -72,3 +72,34 @@ def select_us_universe(rows: list) -> list[dict]:
             }
         )
     return out
+
+
+def _has_text(value) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def explain_empty_universe(rows) -> str:
+    """Reason code for a --universe-us run whose selected universe is empty.
+
+    Value-based, like pead-screener's marketCap check: a field counts as present only if
+    at least one row carries a usable value for it, so a renamed or nulled column is told
+    apart from rows that were legitimately rejected by the universe rules.
+    """
+    if rows is None:
+        return "universe_fetch_failed"
+    if not rows:
+        return "universe_empty"
+    dict_rows = [r for r in rows if isinstance(r, dict)]
+    checks = (
+        ("symbol", lambda r: _has_text(r.get("symbol"))),
+        (
+            "exchange",
+            lambda r: _has_text(r.get("exchangeShortName")) or _has_text(r.get("exchange")),
+        ),
+        ("price", lambda r: _number(r.get("price")) is not None),
+        ("volume", lambda r: _number(r.get("volume")) is not None),
+    )
+    for field, usable in checks:
+        if not any(usable(r) for r in dict_rows):
+            return f"universe_missing_required_field:{field}"
+    return "universe_all_filtered"

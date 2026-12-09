@@ -327,6 +327,14 @@ pair_trade_analysis_[SECTOR]_[YYYY-MM-DD].md
 
 ---
 
+### 追加の CLI オプション
+
+- `find_pairs.py --symbols A,B,C`: 銘柄シンボルのカンマ区切りリストです。`--sector` の代わりに使います。
+- `uv run --with 'statsmodels>=0.14,<0.15' python ...`: 例では statsmodels を使えるようにするため `uv run --with` 経由でスクリプトを実行します。`--with` は `uv` のオプションで、スクリプトのフラグではありません。
+
+結果が空で終わった実行は、stderr に `ZERO_RESULT_REASON=<code>` を 1 行出力します。終了コード 1 はデータの問題です。終了コード 0 の `no_cointegrated_pairs` は、全銘柄の価格履歴を取得できたうえで共和分ペアが無かったことを示します。
+
+
 ## 6. リソース
 
 **リファレンス:**

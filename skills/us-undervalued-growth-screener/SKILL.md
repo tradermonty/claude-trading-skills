@@ -66,6 +66,8 @@ For a minimal request, perform all of the following without handing control back
 
 An exit code of `2` means **continue the same execution**: enrich the queue, verify the pool-generation audit, complete selected deep dives, or repair contract failures. It never means “ask the user to say continue.” After attaching the audit, run `manage_run_state.py next-action`; execute the returned action and every returned symbol. Never ask whether to process two versus five selected names. To change the budget, rerun the broad screen first so omitted names become `deferred_by_budget`.
 
+When `run_pipeline.py` ends with no selected symbol it also prints one `ZERO_RESULT_REASON=<code>` line to stderr that reuses the verdicts above: `no_candidates_in_scoped_pool` or `no_candidates_in_marketwide_snapshot` (exit 0), `incomplete_evaluation` for `needs_enrichment` (exit 2, continue), and `universe_fetch_failed`, `universe_empty` or `universe_missing_required_field:<field>` for an empty listing universe (exit 1). See `docs/dev/provider-contracts.md`.
+
 ## Completion Semantics
 
 ### Final ranking from an audited bounded pool

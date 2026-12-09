@@ -287,7 +287,9 @@ class TestMain:
     def test_no_downtrends_still_writes_zero_summary(self, monkeypatch, tmp_path):
         monkeypatch.setattr(adt, "fetch_stock_list", lambda key, sector=None, **kwargs: STOCKS)
         monkeypatch.setattr(adt, "fetch_historical_prices", lambda *a, **k: pd.DataFrame())
-        self._run(monkeypatch, tmp_path)
+        with pytest.raises(SystemExit) as exc:  # #969: not_evaluable and empty is exit 1
+            self._run(monkeypatch, tmp_path)
+        assert exc.value.code == 1
         data = json.loads(next((tmp_path / "out").glob("*.json")).read_text())
         assert data["summary"]["total_downtrends"] == 0
         assert data["downtrends"] == []
