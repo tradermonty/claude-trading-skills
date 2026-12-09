@@ -119,6 +119,7 @@ class InstitutionalFlowTracker:
         # fetch ended (found / clean no-data / provider failure).
         self.empty_reason: Optional[str] = None
         self.screener_ok = True
+        self._summary_wellformed = True
         self._probe_failed = False
         self._summary_stats = {"with_summary": 0, "no_summary": 0, "failed": 0}
 
@@ -133,8 +134,21 @@ class InstitutionalFlowTracker:
         return data if self.screener_ok else []
 
     def get_ownership_summary(self, symbol: str, year: int, quarter: int) -> Optional[dict]:
-        """Get the aggregate 13F positions summary for one symbol/quarter."""
-        return self._fmp.get_13f_summary(symbol, year, quarter)
+        """Get the aggregate 13F positions summary for one symbol/quarter.
+
+        Same endpoint as ``FMPClient.get_13f_summary``, read raw so a well-formed answer (a
+        list, possibly empty) can be told from None or an error body (Issue #969).
+        """
+        data = self._fmp._institutional_get(
+            "institutional-ownership/symbol-positions-summary",
+            symbol=symbol,
+            year=year,
+            quarter=quarter,
+        )
+        self._summary_wellformed = isinstance(data, list) and (
+            not data or isinstance(data[0], dict)
+        )
+        return data[0] if self._summary_wellformed and data else None
 
     def latest_summary(
         self, symbol: str, max_lookback: int = 5
@@ -154,9 +168,14 @@ class InstitutionalFlowTracker:
         return result
 
     def _probe_summary(self, symbol: str, year: int, quarter: int) -> Optional[dict]:
-        """One summary fetch; remember whether an empty result was a provider failure."""
+        """One summary fetch; remember whether an empty result was not a well-formed answer.
+
+        A list body, including a clean ``[]`` (no 13F filing for that quarter), is a decision.
+        None, an error dict or any other shape leaves the stock unevaluated.
+        """
+        self._summary_wellformed = True
         summary = self.get_ownership_summary(symbol, year, quarter)
-        if not summary and self._fmp._last_error:
+        if not summary and not self._summary_wellformed:
             self._probe_failed = True
         return summary
 

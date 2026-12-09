@@ -418,7 +418,7 @@ an exit-1 run still writes an empty `[]` file):
 | `universe_empty` | the screener returned `[]` (also what a `--min-market-cap` above every listed company produces) | 1 |
 | `universe_missing_required_field:symbol` | rows exist but none has a non-blank `symbol` | 1 |
 | `universe_missing_required_field:sector` | `--sector` was given but no row has a non-blank `sector`. Checked before the sector filter | 1 |
-| `incomplete_evaluation` | nothing qualified and at least one analyzed stock had no 13F summary because the summary fetch failed (HTTP error, 429 or exception) | 1 |
+| `incomplete_evaluation` | nothing qualified and at least one analyzed stock got no well-formed summary answer: None (HTTP error, 429, exception) or a non-list body such as a 200 error object. Only a list body is a decision, and a clean `[]` means no 13F filing for that quarter and counts as evaluated | 1 |
 | `no_ownership_data` | nothing qualified and no analyzed stock returned a 13F summary at all. The 13F endpoint is empty on a Basic key, so this is treated as a plan or provider problem | 1 |
 | `no_stocks_in_sector` | rows exist but none matches `--sector` | 0 |
 | `no_tradable_stocks` | every row is an ETF, fund or inactive listing | 0 |

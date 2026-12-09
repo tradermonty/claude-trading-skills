@@ -216,3 +216,16 @@ def test_reports_are_still_written_before_a_failing_exit(monkeypatch, tmp_path, 
     with pytest.raises(SystemExit):
         run_cli(monkeypatch, tmp_path, provider_for([], None), "--output", "out.json")
     assert (tmp_path / "out.json").read_text().strip() == "[]"
+
+
+def test_error_body_without_client_error_flag_is_not_clean_missing_data(
+    monkeypatch, tmp_path, capsys
+):
+    def provider(self, path, **params):
+        if path == "company-screener":
+            return [_stock("AAA"), _stock("BBB")]
+        if params.get("symbol") == "BBB":
+            return {"Error Message": "Exclusive Endpoint"}
+        return [{"investorsHolding": 1, "lastInvestorsHolding": 1}]
+
+    expect_exit(monkeypatch, tmp_path, provider, capsys, 1, "incomplete_evaluation")
