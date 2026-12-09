@@ -395,8 +395,9 @@ missing) do not emit a code when at least one stock reaches the final result.
 **downtrend-duration-analyzer** (`analyze_downtrends.py`, `_ZERO_RESULT_REASONS`;
 universe codes from `fetch_stock_list(..., on_reason=...)`, run codes from
 `explain_empty_run`). Universe-stage codes exit before any report is written;
-the run-stage codes are emitted after the JSON/Markdown reports are written, so an
-exit-1 run still leaves its reports (with `evaluation_coverage`) on disk:
+a run that stops on a 429/401/402/403 with nothing evaluated also exits before any
+report is written; the other run-stage codes follow the JSON/Markdown reports, so
+those exit-1 runs still leave their reports (with `evaluation_coverage`) on disk:
 
 | Code | Condition | Exit |
 |---|---|---|
@@ -431,8 +432,9 @@ fetch, an empty list and symbol-less rows stay distinct. `--symbols` runs skip t
 universe stage. `fetch_price_data_batch` returns a `PriceBatch` (a `dict`) whose
 `provider_failures` lists symbols whose history fetch failed or was skipped after
 the daily limit; a symbol that was fetched but has under 250 bars is a threshold
-rejection, not a failure. The run-stage code is emitted after the JSON file is
-written:
+rejection, not a failure. A symbol counts as a failure when its fetch yields no
+series at all, decided from the result. Fewer than two usable series exits before the
+JSON file is written; the zero-pair codes are emitted after it is written:
 
 | Code | Condition | Exit |
 |---|---|---|

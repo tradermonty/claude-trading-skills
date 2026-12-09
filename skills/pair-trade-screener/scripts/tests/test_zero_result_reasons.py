@@ -136,3 +136,18 @@ def test_batch_separates_provider_failure_from_short_history(monkeypatch):
 def test_unknown_reason_falls_back_to_exit_1(capsys):
     assert find_pairs._emit_zero_result("something_new") == 1
     assert reason_lines(capsys) == ["ZERO_RESULT_REASON=something_new"]
+
+
+def test_fallback_that_clears_client_error_flags_still_counts_as_failure(
+    monkeypatch, tmp_path, capsys
+):
+    a, b = independent_walks()
+    series = {"AAA": a, "BBB": b}
+    monkeypatch.setattr(
+        find_pairs, "fetch_historical_prices", lambda symbol, *args, **kw: series.get(symbol)
+    )
+    monkeypatch.setattr(find_pairs.time, "sleep", lambda _: None)
+    with pytest.raises(SystemExit) as exc:
+        run_main(monkeypatch, tmp_path, "--symbols", "AAA,BBB,CCC", "--min-correlation", "0")
+    assert exc.value.code == 1
+    assert reason_lines(capsys) == ["ZERO_RESULT_REASON=incomplete_evaluation"]

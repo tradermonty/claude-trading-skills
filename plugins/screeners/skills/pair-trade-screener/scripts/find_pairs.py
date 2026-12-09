@@ -241,7 +241,7 @@ def fetch_price_data_batch(symbols, api_key, lookback_days=730):
             print(f" ✓ ({len(prices)} days)")
         else:
             failed_symbols.append(symbol)
-            if prices is None and (client._last_error or client._last_failure_kind):
+            if prices is None:  # decide from the result: client error flags get overwritten
                 price_data.provider_failures.append(symbol)
             print(" ✗ (insufficient data)")
 
