@@ -556,6 +556,87 @@ incomplete. First match wins:
 Before this change `scan --fmp-universe` exited 0 in every empty case above and
 printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 
+**earnings-calendar** (`fetch_earnings_fmp.py`, `_ZERO_RESULT_REASONS`,
+`explain_empty_filter`). The reason line is printed after the (empty) `[]` JSON is
+written to stdout. The run is decided per earnings symbol: a symbol counts as evaluated
+only if the market-cap floor or the US-exchange filter rejected it on usable data (a
+finite numeric `marketCap`; a string `exchange` unless `us_only` is off). A symbol
+whose profile never came back, lacks a usable `marketCap`, or (after clearing the cap
+floor) lacks `exchange` is not evaluated. Before this change `filter_by_market_cap`
+dropped those rows silently, so a profile outage ended with `[]` and exit 0. A profile
+with a null or non-numeric `marketCap` is now skipped the same way a missing one always
+was, instead of raising `TypeError`. Non-empty runs are unchanged. First match wins:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `calendar_fetch_failed` | the calendar fetch returned no usable body (`None` on transport/HTTP/rate-limit failure, an `Error Message` body, or a non-list body) | 1 |
+| `earnings_calendar_empty_unverified` | the calendar returned a clean `[]`. Unlike earnings-trade-analyzer, this skill does not consult the XNYS session calendar (that would add a generated module and `pandas-market-calendars` to a requests-only skill), so a quiet window cannot be told from a silent provider drop; it is reported as quiet, exit 0, under a distinct code so a scheduler can still tell it apart | 0 |
+| `no_earnings_rows` | rows came back but none carries a `symbol` | 0 |
+| `no_profiles_returned` | every earnings symbol is missing its profile | 1 |
+| `profiles_missing_required_field:marketCap` | every symbol has a profile but none has a usable `marketCap` | 1 |
+| `profiles_missing_required_field:exchange` | every symbol clears the cap floor on usable data but none has a string `exchange` | 1 |
+| `incomplete_profile_evaluation` | some symbols were rejected on usable data and others were not evaluated, or the unevaluated symbols fail for different reasons | 1 |
+| `all_below_market_cap_floor` | every symbol was evaluated and rejected by the $2B floor | 0 |
+| `all_non_us_exchange` | every symbol cleared the floor and was rejected by the US-exchange filter | 0 |
+| `mixed_filters_rejected_all` | every symbol was evaluated and rejected, by a mix of both filters | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+**cot-contrarian-detector** (`screen_cot_crowding.py`, `_ZERO_RESULT_REASONS`,
+`explain_empty_screen`). Each skipped market in the JSON `skipped` list now carries a
+`skip_code` (`fetch_failed`, `missing_required_field`, `insufficient_history`,
+`flat_window`) next to its `reason`. A market counts as evaluated only if it reached a
+COT Index classification (`status: ok`). The reason line is printed after the reports
+are written, when no market is `CROWDED_LONG`/`CROWDED_SHORT`; a run with at least one
+crowded market emits no line and keeps exit 0 even if other markets were skipped. The
+universe codes exit before any report is written. `compute_net_position` is unchanged
+(a missing field still counts as 0 for a row); the consumer instead skips a market
+whose rows all lack a numeric `noncommPositionsLongAll` or `noncommPositionsShortAll`,
+which previously surfaced as a flat window. A flat window over a full lookback is
+treated as unevaluated, not as a quiet market, because real positioning never stays
+constant for years and a constant series is the signature of a coerced or renamed field.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_empty` | the resolved symbol list is empty (empty `--symbols`, or the COT market list returned no rows with a `symbol`) | 1 |
+| `universe_fetch_failed` | the COT market list request failed (HTTP, plan restriction, invalid JSON) | 1 |
+| `all_fetch_failed` | every market's report fetch failed or returned no rows; the message names the FMP Premium+ plan requirement (HTTP 402/403 is a plan restriction) | 1 |
+| `missing_required_field:noncommPositions` | every market was skipped because no row carries numeric `noncommPositionsLongAll` and `noncommPositionsShortAll` | 1 |
+| `insufficient_history_all_markets` | every market was skipped for too little history; exit 1 because it cannot be told from a schema problem | 1 |
+| `incomplete_evaluation` | no crowded market and at least one market was skipped for a data reason (mixed causes, a flat window, or some markets analyzed and others skipped) | 1 |
+| `no_crowded_markets` | every market was analyzed and none is crowded; an ordinary quiet week | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+**parabolic-short-trade-planner** (`screen_parabolic.py`, `_ZERO_RESULT_REASONS`,
+`explain_empty_result`). The fail-closed live paths keep their `SystemExit` message and
+exit status 1 and print their code first; the missing `FMP_API_KEY` and usage errors
+(`--universe finviz-csv` without `--universe-csv`) are configuration errors and carry no
+code. The remaining codes are emitted after the JSON and Markdown reports are written,
+when the final candidate list (after `--watch-min-grade` and `--top`) is empty, and are
+decided from per-symbol outcomes recorded by `screen_one_candidate`: `rejected` (a named
+criterion on usable data), `insufficient_history`, `price_fetch_failed`,
+`not_attempted` (never reached because `--max-api-calls` stopped the loop) or reaching
+scoring. Both `--dry-run` and live runs emit these codes. First match wins in the order
+below.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_unavailable` | live: the universe fetch returned no symbols (provider failure and empty universe are not distinguishable here) | 1 |
+| `earnings_calendar_fetch_failed` | live: the earnings calendar is `None` or a non-list body | 1 |
+| `earnings_calendar_malformed_rows` | live: the calendar has unparsable rows | 1 |
+| `max_api_calls_exhausted` | live: the budget ran out before any price fetch | 1 |
+| `price_fetch_failed_all` | live: every attempted price fetch failed | 1 |
+| `price_fetch_incomplete` | empty result and at least one price fetch failed (also recorded in `data_quality`) | 1 |
+| `universe_truncated_by_budget` | empty result and `--max-api-calls` stopped the loop before every symbol was attempted | 1 |
+| `insufficient_history` | empty result and a symbol could not be evaluated: fewer than 21 usable bars, no bar on or before `--as-of`, or an undefined ATR | 1 |
+| `all_filtered_by_watch_grade` | symbols were scored but `--watch-min-grade` removed every one | 0 |
+| `all_rejected_by_thresholds` | every symbol was evaluated and rejected by invalidation rules or the ROC, extension and ATR thresholds; an ordinary quiet day | 0 |
+| `no_symbols_evaluated` | nothing was evaluated at all (for example an empty fixture); not a quiet day | 1 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+A run with at least one candidate emits no line and keeps exit 0 even if other symbols
+could not be evaluated; those are still listed in `data_quality`. Before this change an
+empty run always exited 0.
+
 ## Ownership table (this slice)
 
 | Endpoint | Owners (skills that call it) |
