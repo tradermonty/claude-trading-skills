@@ -576,6 +576,8 @@ printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 | `market-breadth-summary` (trader-monty) | market-breadth-analyzer (`csv_client.py`) |
 | `uptrend-ratio-timeseries` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst (`analyze_sector_rotation.py`), breadth-chart-analyst (`fetch_breadth_csv.py`), theme-detector (`uptrend_client.py`) |
 | `uptrend-sector-summary` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst, theme-detector, breadth-chart-analyst |
+| `alpaca-assets` (alpaca, offline-only) | parabolic-short-trade-planner (`alpaca_inventory_adapter.py`) |
+| `alpaca-account`, `alpaca-positions` (alpaca, offline-only) | portfolio-manager (`check_alpaca_connection.py`) |
 
 Owners are validated against `skills-index.yaml` by `check` — an owner naming a
 skill directory that does not exist there is a validation error.
@@ -935,7 +937,7 @@ keyless acquisition attempt for this change returned HTTP 451; no restriction
 was bypassed. Binance still lacks a registered recorded-response contract and
 scheduled canary, and remains part of the open #332 scope below.
 
-- Providers still without contracts: yfinance, Binance, Alpaca and FXMacroData. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
+- Providers still without contracts: yfinance, Binance and FXMacroData (Alpaca is covered offline-only, see "Alpaca contracts"). CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
 - Every `/stable` endpoint above marked ❌ in the "Covered in slice 1" column.
 - Zero-result reason codes for the `company-screener` consumers (slice 2b — the
   inventory above is 2b's prerequisite and was delivered in 2a).
@@ -1221,3 +1223,52 @@ a responding endpoint cannot hide another endpoint's outage. The generic
 FMP/CSV/`all` health policy is unchanged. Hosted/scheduled acceptance, other
 providers and other #332 work remain open; no notification Issue or workflow
 was dispatched by these local tests.
+
+## Alpaca contracts (Issue #966)
+
+Three offline-only contracts cover the Alpaca trading-API responses that repository
+code parses over HTTP. `contract.offline_only` is a required reason string for this
+provider; `_select_contracts` skips such contracts, so `canary --provider all` and
+`health` neither probe nor expect them, and `--provider alpaca` is not a valid choice.
+`check` still validates them.
+
+| Contract | Endpoint | Consumer | Contracted fields |
+|---|---|---|---|
+| `alpaca-assets` | `GET /v2/assets/{symbol}` | parabolic-short-trade-planner, `alpaca_inventory_adapter.py` | `shortable` |
+| `alpaca-account` | `GET /v2/account` | portfolio-manager, `check_alpaca_connection.py` | `status`, `account_number`, `equity`, `cash`, `buying_power`, `portfolio_value` |
+| `alpaca-positions` | `GET /v2/positions` | portfolio-manager, `check_alpaca_connection.py` | `symbol`, `qty`, `avg_entry_price`, `current_price`, `market_value`, `unrealized_pl`, `unrealized_plpc` |
+
+**Decision: no live probe.** Every call needs an account key id and secret. The
+contract check never reads, requires or prints them, and neither the scheduled canary
+nor GitHub-hosted runners hold Alpaca secrets. Revisit if a paper-account secret is
+provisioned under the FMP canary's secret-handling rules.
+
+The fixtures are **not recordings**. They are built from the official documentation
+(https://docs.alpaca.markets/reference/get-v2-assets-symbol_or_asset_id,
+https://docs.alpaca.markets/reference/getaccount-1 and
+https://docs.alpaca.markets/reference/getallopenpositions, all read 2026-12-09) with
+fictional values and a fictional account number. Only the fields the consumer code
+reads are contracted.
+
+Not contracted: `normalize_alpaca_positions.py` and the portfolio-manager analysis
+read positions saved from the Alpaca MCP server, not an HTTP response, so no HTTP
+contract applies. The market-data host calls (`/v2/stocks/.../quotes/latest` in
+`check_alpaca_connection.py` and `/v2/stocks/{symbol}/bars` in
+`alpaca_market_data_adapter.py`) are not covered by this change and stay open.
+
+Known gaps, recorded not fixed:
+
+- `alpaca_inventory_adapter.py` reads a boolean `easy_to_borrow`, but the current
+  documentation lists `borrow_status` (`easy_to_borrow` or `hard_to_borrow`) and no
+  `easy_to_borrow` field. A response shaped like the documentation therefore reads as
+  not easy-to-borrow and the adapter never reports `can_open_new_short`. This fails
+  closed. `easy_to_borrow` is not contracted; the test
+  `test_assets_documented_borrow_status_is_not_read_by_the_adapter` pins the current
+  behaviour so the consumer fix is visible. Confirm against a live paper-account
+  response before changing the adapter.
+- The adapter converts `shortable` with `bool()`, so a string such as `"false"` is
+  treated as true. The row contract rejects a non-boolean `shortable`; the adapter does
+  not.
+
+`scripts/tests/test_alpaca_contracts.py` runs the documented shapes through the real
+consumers and fails when a consumed field is renamed or changes type.

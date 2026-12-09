@@ -57,6 +57,8 @@ DEPRECATION = "deprecation"
 CSV_ALLOWED_HOSTS = frozenset({"tradermonty.github.io", "raw.githubusercontent.com"})
 DEFAULT_CSV_MAX_BYTES = 2 * 1024 * 1024
 CONTRACT_FORMATS = ("json", "csv")
+# Providers whose contracts are offline fixtures only (no live canary; see offline_only).
+OFFLINE_ONLY_PROVIDERS = frozenset({"alpaca"})
 COINGECKO_PATH = "/api/v3/coins/markets"
 COINGECKO_QUERY = {
     "vs_currency": "usd",
@@ -192,6 +194,8 @@ class Contract:
     max_bytes: Any = None  # raw JSON value; validated by validate_contract_file
     required_values: dict[str, Any] = field(default_factory=dict)
     response_fixture: Any = None  # raw projected response before endpoint normalization
+    # Non-empty reason string: the contract has no live canary (offline fixture only).
+    offline_only: Any = ""
 
     @property
     def effective_max_bytes(self) -> int:
@@ -244,6 +248,7 @@ def _contract_from_data(file_path: Path, data: dict[str, Any]) -> Contract:
         max_bytes=data.get("max_bytes"),
         required_values=data.get("required_values") or {},
         response_fixture=data.get("response_fixture"),
+        offline_only=data.get("offline_only", ""),
     )
 
 
@@ -341,6 +346,27 @@ def _validate_csv_url(contract: Contract, label: str) -> list[str]:
     return errors
 
 
+def _validate_offline_only(contract: Contract, label: str) -> list[str]:
+    """``offline_only`` is a reason string; providers without a canary must carry one."""
+    errors: list[str] = []
+    value = contract.offline_only
+    if value != "" and (not isinstance(value, str) or not value.strip()):
+        errors.append(f"{label}: offline_only must be a non-blank reason string")
+    elif contract.provider in OFFLINE_ONLY_PROVIDERS and not value:
+        errors.append(f"{label}: {contract.provider} contracts must record an offline_only reason")
+    if contract.provider == "alpaca":
+        raw = contract.response_fixture
+        rows = raw if isinstance(raw, list) else [raw]
+        names = tuple(contract.required_fields)
+        if (
+            not rows
+            or not all(isinstance(row, dict) for row in rows)
+            or contract.fixture != [{k: row.get(k) for k in names} for row in rows]
+        ):
+            errors.append(f"{label}: raw and normalized fixtures disagree")
+    return errors
+
+
 def validate_contract_file(contract: Contract, skills_index_ids: Any) -> list[str]:
     """Static/structural checks on one contract file (no network, no rows-vs-live).
 
@@ -370,6 +396,7 @@ def validate_contract_file(contract: Contract, skills_index_ids: Any) -> list[st
             errors.append(f"{label}: owner '{owner}' is not a skill in skills-index.yaml")
 
     errors.extend(_validate_format_keys(contract, label))
+    errors.extend(_validate_offline_only(contract, label))
     if contract.provider == "coingecko":
         probe = COINGECKO_PROBES.get(contract.endpoint)
         if (
