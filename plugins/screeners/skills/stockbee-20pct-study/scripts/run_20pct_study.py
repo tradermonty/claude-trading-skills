@@ -119,6 +119,7 @@ class FMPClient:
         self._budget_error = shared.ApiCallBudgetExceeded
         self._client = shared.FMPClient(api_key=self.api_key, max_api_calls=max_api_calls)
         self.cache: dict[str, Any] = {}
+        self.last_universe_rows: list | None = None
 
     def _call(self, fn, *args, **kwargs):
         try:
@@ -136,6 +137,7 @@ class FMPClient:
             "limit": max(int(limit or 10000), 10000),
         }
         payload = self._call(self._client.fetch_screener_rows, params)
+        self.last_universe_rows = payload if isinstance(payload, list) else None
         symbols: list[str] = []
         if isinstance(payload, list):
             for row in payload:
@@ -333,6 +335,66 @@ def rows_to_prices_by_symbol(rows: list[Any]) -> dict[str, list[Bar]]:
     return result
 
 
+# scan --fmp-universe ZERO_RESULT_REASON -> exit code. One `ZERO_RESULT_REASON=<code>` line
+# goes to stderr when the scan detects no event; an unknown reason falls back to exit 1. Same
+# convention as vcp-screener --universe-us (docs/dev/provider-contracts.md). Only
+# `scan --fmp-universe` emits codes; --prices-json and --symbols runs are unchanged.
+_ZERO_RESULT_REASONS = {
+    "universe_fetch_failed": 1,
+    "universe_empty": 1,
+    "universe_missing_required_field:symbol": 1,
+    "universe_missing_required_field:price": 1,
+    "universe_all_filtered": 1,
+    "incomplete_evaluation": 1,
+    "no_20pct_events": 0,
+}
+
+# Private hand-off from fetch_prices_from_fmp to command_scan; popped before metadata is written.
+ZERO_RESULT_DIAGNOSTICS_KEY = "_zero_result_diagnostics"
+
+
+def _emit_zero_result(reason: str) -> int:
+    """Print the single machine-readable reason line to stderr; return its exit code."""
+    print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
+    return _ZERO_RESULT_REASONS.get(reason, 1)
+
+
+def explain_empty_universe(rows: Any) -> str:
+    """Reason code for an --fmp-universe run whose selected universe is empty.
+
+    Value-based: a field counts as present only if at least one row carries a usable value
+    for it, so a renamed or nulled column is told apart from rows legitimately filtered out.
+    """
+    if rows is None:
+        return "universe_fetch_failed"
+    if not rows:
+        return "universe_empty"
+    dict_rows = [r for r in rows if isinstance(r, dict)]
+    checks = (
+        ("symbol", lambda r: bool(normalize_symbol(r.get("symbol")))),
+        ("price", lambda r: to_float(r.get("price"), default=0.0) > 0),
+    )
+    for field, usable in checks:
+        if not any(usable(r) for r in dict_rows):
+            return f"universe_missing_required_field:{field}"
+    return "universe_all_filtered"
+
+
+def explain_empty_scan(diagnostics: dict[str, Any], metadata: dict[str, Any]) -> str:
+    """Reason code for a `scan --fmp-universe` run that detected no event.
+
+    Decided from what was evaluated: a symbol whose history never arrived, or that has no bar
+    on or before --as-of, never reached the threshold decision, so the run cannot be called a
+    quiet day. Short histories (insufficient_lookback) are legitimate decisions.
+    """
+    if diagnostics.get("universe_reason"):
+        return diagnostics["universe_reason"]
+    skipped = metadata.get("skipped", {})
+    if diagnostics.get("history_unavailable") or skipped.get("no_as_of_bar"):
+        return "incomplete_evaluation"
+    return "no_20pct_events"
+
+
 def fetch_prices_from_fmp(
     args: argparse.Namespace, days: int = 320
 ) -> tuple[dict[str, list[Bar]], dict[str, Any]]:
@@ -342,6 +404,7 @@ def fetch_prices_from_fmp(
     else:
         symbols = [normalize_symbol(symbol) for symbol in (args.symbols or [])]
     prices: dict[str, list[Bar]] = {}
+    history_unavailable = 0
     for symbol in symbols:
         try:
             bars = normalize_price_bars(
@@ -351,10 +414,21 @@ def fetch_prices_from_fmp(
             raise
         except Exception as exc:
             print(f"WARN: failed to fetch {symbol}: {exc}", file=sys.stderr)
+            history_unavailable += 1
             continue
         if bars:
             prices[symbol] = bars
-    return prices, client.stats()
+        else:
+            history_unavailable += 1
+    stats = client.stats()
+    if args.fmp_universe:
+        stats[ZERO_RESULT_DIAGNOSTICS_KEY] = {
+            "universe_reason": None
+            if symbols
+            else explain_empty_universe(client.last_universe_rows),
+            "history_unavailable": history_unavailable,
+        }
+    return prices, stats
 
 
 def load_state(path: PathLike) -> list[dict[str, Any]]:
@@ -1531,6 +1605,7 @@ def command_scan(args: argparse.Namespace) -> int:
     output_dir = ensure_dir(args.output_dir)
     state = load_state(args.state_file)
     prices, source_meta = load_prices_for_args(args)
+    diagnostics = source_meta.pop(ZERO_RESULT_DIAGNOSTICS_KEY, None)
     events, metadata = detect_twenty_pct_events(
         prices=prices,
         as_of=args.as_of,
@@ -1553,6 +1628,8 @@ def command_scan(args: argparse.Namespace) -> int:
     print(f"Wrote {json_path}")
     print(f"Wrote {md_path}")
     print(f"Updated {args.state_file}")
+    if diagnostics is not None and not events:
+        return _emit_zero_result(explain_empty_scan(diagnostics, metadata))
     return 0
 
 

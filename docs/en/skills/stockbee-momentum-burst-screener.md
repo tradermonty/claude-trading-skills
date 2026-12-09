@@ -141,6 +141,15 @@ not-yet-completed price data and fetch failures are listed under
 `not_evaluated_reasons`, not counted as rejections. A run where nothing could be
 evaluated still writes both reports, with verdict `not_evaluable` and exit 0.
 
+An `--fmp-universe` run that ends with no candidate prints one
+`ZERO_RESULT_REASON=<code>` line to stderr. Provider or data failures
+(`universe_fetch_failed`, `universe_empty`, `universe_missing_required_field:symbol`,
+`universe_all_filtered`, `incomplete_evaluation`) exit 1; the universe-stage codes
+stop before any report is written, and `incomplete_evaluation` still writes both
+reports. An ordinary quiet day (verdict `complete`, `no_momentum_burst_candidates`)
+exits 0. `--symbols`, `--universe-file` and `--prices-json` runs keep exit 0 and print
+no code. See `docs/dev/provider-contracts.md`.
+
 JSON candidates include `latest_bar_date` (null if unplaceable/no eligible bar),
 `expected_session`, `bar_age_sessions` (null when unknown) and
 `max_bar_age_sessions`. Report metadata includes the expected session, allowed age,

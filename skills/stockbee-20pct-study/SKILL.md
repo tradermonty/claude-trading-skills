@@ -46,6 +46,13 @@ python3 skills/stockbee-20pct-study/scripts/run_20pct_study.py scan \
   --output-dir reports/
 ```
 
+A `scan --fmp-universe` run that detects no event prints one `ZERO_RESULT_REASON=<code>`
+line to stderr, after writing the reports and state file. Provider or data failures
+(`universe_fetch_failed`, `universe_empty`, `universe_missing_required_field:symbol` or
+`:price`, `universe_all_filtered`, `incomplete_evaluation`) exit 1. An ordinary quiet day
+(every symbol evaluated, `no_20pct_events`) exits 0. `--prices-json` and `--symbols` runs
+print no code and keep exit 0. See `docs/dev/provider-contracts.md`.
+
 Use offline data instead of FMP:
 
 ```bash
