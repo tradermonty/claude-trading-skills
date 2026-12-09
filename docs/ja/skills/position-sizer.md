@@ -155,15 +155,19 @@ python3 skills/position-sizer/scripts/position_sizer.py \
 
 ### 例2: ATRベースのボラティリティ調整サイジング
 
-**プロンプト:** `ATRが$3.20の銘柄を$155で買いたい。ATR 2倍のストップで何株？`
+**プロンプト:** `NVDAを$850で買いたい。ATR(14)は$22.50、ATR 2倍のストップ、口座$100,000でリスク1%なら何株？`
 
 ```bash
 python3 skills/position-sizer/scripts/position_sizer.py \
-  --account-size 100000 --entry 155 --atr 3.20 \
-  --atr-multiplier 2.0 --risk-pct 1.0 --output-dir reports/
+  --account-size 100000 \
+  --entry 850 \
+  --atr 22.50 \
+  --atr-multiplier 2.0 \
+  --risk-pct 1.0 \
+  --output-dir reports/
 ```
 
-**結果:** 156株、ストップ$148.60（ATR x 2.0 = $6.40のストップ距離）。明確なサポートがない銘柄でもボラティリティに基づくストップを設定できます。
+**結果:** 22株、ストップ$805.00（ATR x 2.0 = $45.00のストップ距離）、ドルリスク$990。明確なサポートがない銘柄でもボラティリティに基づくストップを設定できます。
 
 ---
 

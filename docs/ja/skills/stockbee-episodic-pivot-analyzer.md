@@ -70,9 +70,21 @@ Episodic Pivot は、企業価値の見直しにつながるニュースと、�
 ## 4. クイックスタート
 
 ```bash
+# カタリスト JSON とオフライン OHLCV
 python3 skills/stockbee-episodic-pivot-analyzer/scripts/analyze_ep.py \
   --events-json data/catalysts.json \
   --prices-json data/daily_ohlcv.json \
+  --output-dir reports/
+
+# earnings パイプラインの出力を入力にする
+python3 skills/stockbee-episodic-pivot-analyzer/scripts/analyze_ep.py \
+  --earnings-json reports/earnings_trade_analyzer_YYYY-MM-DD_HHMMSS.json \
+  --output-dir reports/
+
+# カタリスト JSON と Stockbee momentum の補強
+python3 skills/stockbee-episodic-pivot-analyzer/scripts/analyze_ep.py \
+  --events-json data/catalysts.json \
+  --momentum-json reports/stockbee_momentum_burst_YYYY-MM-DD_HHMMSS.json \
   --output-dir reports/
 ```
 

@@ -87,6 +87,26 @@ python3 skills/exposure-coach/scripts/calculate_exposure.py \
 
 ## 5. 確認する出力
 
+### Exposure スコアリングエンジンの実行
+
+上流スキルの出力ファイルを指定してスコアリングスクリプトを実行します。
+入力は一部だけでも実行でき、欠けたファイルは信頼度を下げますが処理は止まりません。
+
+```bash
+python3 skills/exposure-coach/scripts/calculate_exposure.py \
+  --breadth reports/breadth_latest.json \
+  --uptrend reports/uptrend_latest.json \
+  --regime reports/regime_latest.json \
+  --top-risk reports/top_risk_latest.json \
+  --ftd reports/ftd_latest.json \
+  --theme reports/theme_latest.json \
+  --sector reports/sector_latest.json \
+  --institutional reports/institutional_latest.json \
+  --output-dir reports/
+```
+
+### 出力の見方
+
 入力に `evaluation_coverage` がある場合、schema 1.0の整合する件数と
 `verdict: complete` が必要です。部分評価・評価不能・不正な件数はstderrへ警告し、
 採点対象から除外します。そのスコアや元の文脈を信頼度・方向性へ戻さないでください。

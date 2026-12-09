@@ -174,7 +174,7 @@ python3 skills/signal-postmortem/scripts/postmortem_analyzer.py \
 
 ### Step 5: Review Summary Statistics
 
-Generate aggregate statistics by skill, by ticker, and by time period:
+Generate aggregate statistics by skill and by month:
 
 ```bash
 python3 skills/signal-postmortem/scripts/postmortem_analyzer.py \

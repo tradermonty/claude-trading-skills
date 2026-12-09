@@ -73,8 +73,12 @@ Breakout Trade Planner は、`vcp-screener` が見つけた VCP 候補を「何�
 ## 3. クイックスタート
 
 ```bash
+# ステップ 1: 先に VCP screener を実行する（未実行の場合）
+python3 skills/vcp-screener/scripts/screen_vcp.py --output-dir reports/
+
+# ステップ 2: スクリーナー出力から取引計画を生成する
 python3 skills/breakout-trade-planner/scripts/plan_breakout_trades.py \
-  --input reports/vcp_screener_YYYY-MM-DD.json \
+  --input reports/vcp_screener_2026-04-12_200418.json \
   --account-size 100000 \
   --risk-pct 0.5 \
   --output-dir reports/
