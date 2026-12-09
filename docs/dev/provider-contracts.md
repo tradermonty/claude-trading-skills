@@ -308,7 +308,7 @@ their own candidate-selection logic empties out, each prints a machine-readable
 exiting, so a CI/scheduler consumer can tell "an ordinary quiet day" apart from
 "the provider response shape drifted" without parsing prose. Each code maps to a
 fixed exit code (and, for pead-screener, a log level); an unrecognized/`unknown`
-reason falls back to exit 1 in both scripts.
+reason falls back to exit 1 in every script.
 
 **earnings-trade-analyzer** (`analyze_earnings_trades.py`, `_ZERO_RESULT_MESSAGES`;
 falsy/non-list calendar bodies evaluated first in `classify_empty_calendar`;
@@ -435,6 +435,54 @@ screener fetch failure, so a provider outage looked like a quiet day. A row with
 
 The `--use-finviz` "No stocks found in FINVIZ pre-screening" ERROR keeps its exit 1 with no
 reason line.
+
+**stockbee-exhaustion-hammer-screener and stockbee-momentum-burst-screener
+`--fmp-universe`** (`screen_exhaustion_hammer.py` / `screen_momentum_burst.py`,
+`_ZERO_RESULT_REASONS`, `explain_empty_universe`, `explain_empty_result`; both skills
+share the table, and only the quiet-day code name differs). Only `--fmp-universe` emits
+a code; `--symbols`, `--universe-file` and `--prices-json` runs are unchanged. The
+universe-stage codes exit before any report is written (the existing plan-gate message
+is still printed); the later-stage codes are emitted after both reports are written.
+`symbol` is the only screener field checked, because it is the only one whose absence
+empties the universe (`marketCap` only orders the rows, `isEtf`/`isFund`/
+`isActivelyTrading` only drop rows). First match wins in the order below:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` (HTTP, plan-gate, network failure or a non-list body) | 1 |
+| `universe_empty` | the endpoint returned `[]`. The thresholds are user flags, but a zero-row answer is indistinguishable from a provider that dropped its rows, so it is treated as a failure | 1 |
+| `universe_missing_required_field:symbol` | rows exist but none has non-blank text in `symbol` | 1 |
+| `universe_all_filtered` | `symbol` is usable, yet every row was an ETF or fund (momentum-burst also drops `isActivelyTrading: false`). Exit 1 because the requested universe is whole-market | 1 |
+| `incomplete_evaluation` | no non-rejected candidate and the run's `evaluation_coverage` verdict is not `complete`: a symbol's history was missing, invalid, plan-gated, rate-limited, too short, stale or not requested after the API budget ran out. Covers the all-fetches-failed case (`not_evaluable`) too | 1 |
+| `no_exhaustion_hammer_candidates` / `no_momentum_burst_candidates` | coverage is `complete` and every symbol was rejected by the setup rules; an ordinary quiet day | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+Before this change an `--fmp-universe` run that ended with no candidate exited 0 in
+the `incomplete_evaluation` case (the report said "Result undetermined" but the exit
+code did not). The universe-stage cases already exited 1, with no code.
+
+**stockbee-20pct-study `scan --fmp-universe`** (`run_20pct_study.py`,
+`_ZERO_RESULT_REASONS`, `explain_empty_universe`, `explain_empty_scan`; the other
+subcommands and `--prices-json` / `--symbols` scans are unchanged). The reason line is
+printed after the event/state files are written, when the scan detected no event.
+There is no `evaluation_coverage` block in this skill, so completeness comes from its
+own accounting: symbols whose history never arrived (empty, failed or invalid answer)
+plus the existing `skipped.no_as_of_bar` count. Short histories
+(`skipped.insufficient_lookback`) are legitimate decisions and do not make a run
+incomplete. First match wins:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` (HTTP/plan-gate/network failure or a non-list body) | 1 |
+| `universe_empty` | the endpoint returned `[]` | 1 |
+| `universe_missing_required_field:symbol` / `:price` | rows exist but none has a usable `symbol`, or none has a positive `price` (the scan filters `price <= 0`). Checked in that order. `exchangeShortName`/`type` are not checked: a missing value does not drop a row | 1 |
+| `universe_all_filtered` | `symbol` and `price` are usable, yet every row was an ETF/fund or on a non-US exchange | 1 |
+| `incomplete_evaluation` | the universe was selected but at least one symbol's history was unavailable or had no bar on or before `--as-of` | 1 |
+| `no_20pct_events` | every symbol's history was usable and none met the move, price and dollar-volume thresholds; an ordinary quiet day | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+Before this change `scan --fmp-universe` exited 0 in every empty case above and
+printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 
 ## Ownership table (this slice)
 
