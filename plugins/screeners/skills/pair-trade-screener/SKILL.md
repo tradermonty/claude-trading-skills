@@ -397,7 +397,7 @@ Solutions:
 - **Required**: FMP API key with access to the company screener and historical-price endpoints.
 - **Transport**: Generated client; screener uses `/stable/company-screener` only. Historical prices try the dividend-adjusted stable endpoint first, then the canonical stable `full` and v3 fallback.
 - **History**: Available history is fetched without a current-date bound, then the latest requested number of rows is retained. `adjClose` is used when supplied; otherwise raw `close`, which is not dividend-adjusted. Each symbol's basis is recorded as `price_basis` (`dividend_adjusted`, `adj_close` or `close`) in the `find_pairs` JSON `metadata` and printed by `analyze_spread`, and a stderr warning names every symbol on raw `close`. Mixed bases in one run warn separately.
-- **Failures**: Invalid provider shapes fail with a diagnostic; an empty/failed sector request exits instead of producing a candidate list. Historical failures return no series.
+- **Failures**: Invalid provider shapes fail with a diagnostic; an empty/failed sector request exits instead of producing a candidate list. Historical failures return no series. A run with no result prints one `ZERO_RESULT_REASON=<code>` line to stderr: exit 1 for a failed or empty sector request, too few usable series, or no pair while a history fetch failed (`incomplete_evaluation`); exit 0 with `no_cointegrated_pairs` only when every history was fetched. See `docs/dev/provider-contracts.md`.
 - **Access and quotas**: Depend on the provider plan; this migration does not verify free-tier availability, plan access to the dividend-adjusted endpoint, current pricing or quotas (all unverified). Once the daily limit is reached, a batch stops requesting immediately.
 
 ## Resources

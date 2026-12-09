@@ -301,7 +301,7 @@ or complete #332's remaining provider/endpoint inventory.
 ## Consumer zero-result reason codes
 
 The anomaly table above is what the contract layer itself detects (fixture vs.
-live, or live vs. contract in the canary). Three consumer skills go further: when
+live, or live vs. contract in the canary). The consumer skills listed below go further: when
 their own candidate-selection logic empties out, each prints a machine-readable
 `ZERO_RESULT_REASON=<code>` line to stderr (one line, exactly that format) before
 exiting, so a CI/scheduler consumer can tell "an ordinary quiet day" apart from
@@ -391,6 +391,76 @@ why the list is empty. `incomplete_evaluation` is deliberately one code: the
 coverage's per-symbol reasons are already in the report, and mapping them to
 separate codes would need heuristics. Partial failures (some symbols plan-gated or
 missing) do not emit a code when at least one stock reaches the final result.
+
+**downtrend-duration-analyzer** (`analyze_downtrends.py`, `_ZERO_RESULT_REASONS`;
+universe codes from `fetch_stock_list(..., on_reason=...)`, run codes from
+`explain_empty_run`). Universe-stage codes exit before any report is written;
+the run-stage codes are emitted after the JSON/Markdown reports are written, so an
+exit-1 run still leaves its reports (with `evaluation_coverage`) on disk:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company screener returned no usable body: HTTP failure including a 402/403 plan refusal, a non-list body, or an unusable row list | 1 |
+| `universe_empty` | the screener returned `[]`. Exit 1 even with `--sector`, because a mistyped sector filter is indistinguishable from a provider that dropped the filter | 1 |
+| `universe_missing_required_field:symbol` | rows exist but a row has no non-blank string `symbol`. The skill already rejects the whole response in that case; only `symbol` is required (`sector` and `marketCap` default to `Unknown`) | 1 |
+| `incomplete_evaluation` | no downtrend was found and the `evaluation_coverage` verdict is not `complete` (some symbol had insufficient or failed history), or the run stopped on a 429/401/402/403 with nothing evaluated | 1 |
+| `no_downtrends_found` | no downtrend was found and every selected symbol was evaluated (`complete`) | 0 |
+
+**institutional-flow-tracker** (`track_institutional_flow.py`,
+`_ZERO_RESULT_REASONS`; `explain_empty_universe` and `explain_empty_analysis`;
+the line is emitted after the optional `--output` JSON and the markdown report, so
+an exit-1 run still writes an empty `[]` file):
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the screener fetch failed or returned a non-list body | 1 |
+| `universe_empty` | the screener returned `[]` (also what a `--min-market-cap` above every listed company produces) | 1 |
+| `universe_missing_required_field:symbol` | rows exist but none has a non-blank `symbol` | 1 |
+| `universe_missing_required_field:sector` | `--sector` was given but no row has a non-blank `sector`. Checked before the sector filter | 1 |
+| `incomplete_evaluation` | nothing qualified and at least one analyzed stock had no 13F summary because the summary fetch failed (HTTP error, 429 or exception) | 1 |
+| `no_ownership_data` | nothing qualified and no analyzed stock returned a 13F summary at all. The 13F endpoint is empty on a Basic key, so this is treated as a plan or provider problem | 1 |
+| `no_stocks_in_sector` | rows exist but none matches `--sector` | 0 |
+| `no_tradable_stocks` | every row is an ETF, fund or inactive listing | 0 |
+| `no_stocks_meeting_criteria` | at least one stock had a 13F summary, every analyzed stock was evaluated, and none passed grade C, `--min-change-percent` or `--min-institutions` | 0 |
+
+**pair-trade-screener** (`find_pairs.py`, `_ZERO_RESULT_REASONS`;
+`explain_empty_universe`, `explain_too_few_series`, `explain_empty_pairs`).
+The sector screener is now read through `_rate_limited_get` before the symbol
+filter, with the same URL and parameters as `fetch_pair_screener_rows`, so a failed
+fetch, an empty list and symbol-less rows stay distinct. `--symbols` runs skip the
+universe stage. `fetch_price_data_batch` returns a `PriceBatch` (a `dict`) whose
+`provider_failures` lists symbols whose history fetch failed or was skipped after
+the daily limit; a symbol that was fetched but has under 250 bars is a threshold
+rejection, not a failure. The run-stage code is emitted after the JSON file is
+written:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the sector screener failed or returned a non-list body | 1 |
+| `universe_empty` | the sector screener returned `[]` | 1 |
+| `universe_missing_required_field:symbol` | rows exist but none has a non-blank `symbol` | 1 |
+| `incomplete_evaluation` | fewer than two usable series, or no cointegrated pair, and at least one history fetch failed at the provider | 1 |
+| `insufficient_price_history` | fewer than two symbols reached 250 bars and no fetch failed | 1 |
+| `no_cointegrated_pairs` | at least two series were analyzed, no history fetch failed, and no pair was cointegrated | 0 |
+
+**us-undervalued-growth-screener** (`run_pipeline.py`, `_ZERO_RESULT_REASONS`).
+This skill already has its own fail-closed verdict, so the codes reuse it instead
+of adding a second one: a no-candidate status is only set when the pool was
+exhausted with every row resolved (scoped) or the full listing universe was covered
+(market-wide). The line is printed on stderr after the JSON summary on stdout, and
+exit codes keep their existing meaning, including `2` for "continue the same
+execution". Only `run_pipeline.py` emits codes; `evaluate_candidates.py`,
+`prepublish_audit.py` and `manage_run_state.py` are unchanged. The
+`provider_budget_exhausted` exit 2 is not labelled.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the listing universe is empty and a company-screener failure was recorded (HTTP 402/403/5xx, request error, or an unusable body) | 1 |
+| `universe_empty` | the listing universe is empty, no screener failure was recorded, and no raw row came back | 1 |
+| `universe_missing_required_field:price` / `:marketCap` | raw rows came back but none had a finite `price` (or `last`), or none had a finite `marketCap`, so `normalize_listing` dropped all of them. Checked in that order | 1 |
+| `incomplete_evaluation` | summary status `needs_enrichment` with no selected symbol | 2 |
+| `no_candidates_in_scoped_pool` | summary status of the bounded `discover` stage: `candidate_pool_status` is `no_qualifying_candidates` with no selected symbol | 0 |
+| `no_candidates_in_marketwide_snapshot` | summary status of `screen-full-snapshot`: final market-wide scope and `no_qualifying_candidates` | 0 |
 
 ## Ownership table (this slice)
 

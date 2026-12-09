@@ -41,6 +41,62 @@ from data_quality import (
     quarter_end_date,
 )
 
+# ZERO_RESULT_REASON -> exit code. One `ZERO_RESULT_REASON=<code>` line goes to stderr when a
+# screening run ends with no stock; an unknown reason falls back to exit 1. Same convention as
+# vcp-screener (docs/dev/provider-contracts.md).
+_ZERO_RESULT_REASONS = {
+    "universe_fetch_failed": 1,
+    "universe_empty": 1,
+    "universe_missing_required_field:symbol": 1,
+    "universe_missing_required_field:sector": 1,
+    "incomplete_evaluation": 1,
+    "no_ownership_data": 1,
+    "no_stocks_in_sector": 0,
+    "no_tradable_stocks": 0,
+    "no_stocks_meeting_criteria": 0,
+}
+
+
+def _emit_zero_result(reason: str) -> int:
+    """Print the single machine-readable reason line to stderr; return its exit code."""
+    print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
+    return _ZERO_RESULT_REASONS.get(reason, 1)
+
+
+def _has_text(value) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def explain_empty_universe(fetched_ok: bool, rows: list, sector: Optional[str]) -> Optional[str]:
+    """Reason code when the screener universe cannot yield any stock, else None.
+
+    Value-based: a field counts as present only if at least one row carries a usable value
+    for it, so a renamed or nulled column is told apart from rows the filters rejected.
+    """
+    if not fetched_ok:
+        return "universe_fetch_failed"
+    if not rows:
+        return "universe_empty"
+    dict_rows = [r for r in rows if isinstance(r, dict)]
+    if not any(_has_text(r.get("symbol")) for r in dict_rows):
+        return "universe_missing_required_field:symbol"
+    if sector and not any(_has_text(r.get("sector")) for r in dict_rows):
+        return "universe_missing_required_field:sector"
+    return None
+
+
+def explain_empty_analysis(stats: dict) -> str:
+    """Reason code for a run whose analyzed stocks all ended without a result.
+
+    Decided from how many stocks reached a decision: a stock whose 13F summary fetch failed
+    never did, so any such failure makes the run incomplete rather than quiet.
+    """
+    if stats["failed"]:
+        return "incomplete_evaluation"
+    if not stats["with_summary"]:
+        return "no_ownership_data"
+    return "no_stocks_meeting_criteria"
+
 
 class InstitutionalFlowTracker:
     """Track institutional ownership changes across stocks.
@@ -58,12 +114,23 @@ class InstitutionalFlowTracker:
         # Cache of the most recent quarter that has filed 13F data, so we don't
         # re-probe the lag window for every symbol.
         self._latest_yq: Optional[tuple[int, int]] = None
+        # Zero-result bookkeeping (Issue #969): why the last screen_stocks() run was empty,
+        # whether the screener body was a list, and how each analyzed stock's 13F summary
+        # fetch ended (found / clean no-data / provider failure).
+        self.empty_reason: Optional[str] = None
+        self.screener_ok = True
+        self._probe_failed = False
+        self._summary_stats = {"with_summary": 0, "no_summary": 0, "failed": 0}
 
     def get_company_screener(
         self, market_cap_min: int = 1000000000, limit: int = 100
     ) -> list[dict]:
         """Get list of stocks meeting market cap criteria (/stable company-screener)."""
-        return self._fmp.get_company_screener(market_cap_min=market_cap_min, limit=limit)
+        data = self._fmp._institutional_get(
+            "company-screener", marketCapMoreThan=market_cap_min, limit=limit
+        )
+        self.screener_ok = isinstance(data, list)
+        return data if self.screener_ok else []
 
     def get_ownership_summary(self, symbol: str, year: int, quarter: int) -> Optional[dict]:
         """Get the aggregate 13F positions summary for one symbol/quarter."""
@@ -78,14 +145,32 @@ class InstitutionalFlowTracker:
         quarter is usually not yet filed. Probe backward until a quarter with
         data is found, caching the result for subsequent symbols.
         """
+        self._probe_failed = False
+        result = self._find_latest_summary(symbol, max_lookback)
+        if result[2]:
+            self._summary_stats["with_summary"] += 1
+        else:
+            self._summary_stats["failed" if self._probe_failed else "no_summary"] += 1
+        return result
+
+    def _probe_summary(self, symbol: str, year: int, quarter: int) -> Optional[dict]:
+        """One summary fetch; remember whether an empty result was a provider failure."""
+        summary = self.get_ownership_summary(symbol, year, quarter)
+        if not summary and self._fmp._last_error:
+            self._probe_failed = True
+        return summary
+
+    def _find_latest_summary(
+        self, symbol: str, max_lookback: int
+    ) -> tuple[Optional[int], Optional[int], Optional[dict]]:
         if self._latest_yq is not None:
-            summary = self.get_ownership_summary(symbol, *self._latest_yq)
+            summary = self._probe_summary(symbol, *self._latest_yq)
             if summary:
                 return (*self._latest_yq, summary)
 
         y0, q0 = current_quarter(self._as_of)
         for year, quarter in iter_quarters(y0, q0, max_lookback):
-            summary = self.get_ownership_summary(symbol, year, quarter)
+            summary = self._probe_summary(symbol, year, quarter)
             if summary:
                 self._latest_yq = (year, quarter)
                 return (year, quarter, summary)
@@ -181,15 +266,21 @@ class InstitutionalFlowTracker:
 
         print(f"Fetching stocks with market cap >= ${min_market_cap:,}...")
         stocks = self.get_company_screener(market_cap_min=min_market_cap, limit=limit)
+        self.empty_reason = None
+        self._summary_stats = {"with_summary": 0, "no_summary": 0, "failed": 0}
 
-        if not stocks:
+        universe_reason = explain_empty_universe(self.screener_ok, stocks, sector)
+        if universe_reason:
             print("No stocks found in screener")
+            self.empty_reason = universe_reason
             return []
 
         # Filter by sector if specified
         if sector:
-            stocks = [s for s in stocks if s.get("sector", "").lower() == sector.lower()]
+            stocks = [s for s in stocks if (s.get("sector") or "").lower() == sector.lower()]
             print(f"Filtered to {len(stocks)} stocks in {sector} sector")
+            if not stocks:
+                self.empty_reason = "no_stocks_in_sector"
 
         # Filter out ETFs and non-tradable stocks early (saves API calls)
         tradable_stocks = []
@@ -209,6 +300,8 @@ class InstitutionalFlowTracker:
             print(f"Skipped {skipped} ETFs/funds/inactive stocks")
 
         stocks = tradable_stocks
+        if not stocks and not self.empty_reason:
+            self.empty_reason = "no_tradable_stocks"
         print(f"Analyzing institutional ownership for {len(stocks)} stocks...")
         print("This may take a few minutes. Please wait...\n")
 
@@ -237,6 +330,8 @@ class InstitutionalFlowTracker:
         results = deduplicate_share_classes(results)
 
         print(f"\nFound {len(results)} stocks meeting criteria")
+        if not results and not self.empty_reason:
+            self.empty_reason = explain_empty_analysis(self._summary_stats)
 
         # Sort results
         if sort_by == "ownership_change":
@@ -402,6 +497,15 @@ For detailed interpretation framework, see:
         return report
 
 
+def _finish_empty_run(tracker: InstitutionalFlowTracker, results: list) -> None:
+    """Emit the reason line for an empty screen and exit when its code is nonzero."""
+    if results or not tracker.empty_reason:
+        return
+    code = _emit_zero_result(tracker.empty_reason)
+    if code:
+        sys.exit(code)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Track institutional ownership changes across stocks",
@@ -525,6 +629,8 @@ Examples:
                 f"{r['percent_change']:>9.2f}% {r['reliability_grade']:>5} "
                 f"{r['institution_count_change']:>+11d}"
             )
+
+    _finish_empty_run(tracker, results)
 
 
 if __name__ == "__main__":

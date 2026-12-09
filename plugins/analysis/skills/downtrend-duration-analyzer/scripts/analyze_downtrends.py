@@ -53,6 +53,41 @@ DEFAULT_SECTORS = [
 _STOPPING_FAILURE = re.compile(r"HTTP (?:429|40[123])\b|daily rate limit")
 INSUFFICIENT_HISTORY = "insufficient_history"
 
+# ZERO_RESULT_REASON -> exit code. One `ZERO_RESULT_REASON=<code>` line goes to stderr when the
+# run ends with no stock universe or no downtrend periods; an unknown reason falls back to
+# exit 1. Same convention as vcp-screener (docs/dev/provider-contracts.md).
+_ZERO_RESULT_REASONS = {
+    "universe_fetch_failed": 1,
+    "universe_empty": 1,
+    "universe_missing_required_field:symbol": 1,
+    "incomplete_evaluation": 1,
+    "no_downtrends_found": 0,
+}
+
+
+def _emit_zero_result(reason: str) -> int:
+    """Print the single machine-readable reason line to stderr; return its exit code."""
+    print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
+    return _ZERO_RESULT_REASONS.get(reason, 1)
+
+
+def explain_empty_run(coverage: dict) -> str:
+    """Reason code for a run that found no downtrend period.
+
+    Decided from the run's evaluation coverage: only a run in which every selected symbol
+    reached a decision can be called a quiet result.
+    """
+    return "no_downtrends_found" if coverage["verdict"] == "complete" else "incomplete_evaluation"
+
+
+def _finish_empty_run(all_downtrends: list, coverage: dict) -> None:
+    """Emit the reason line for a run without downtrends and exit when its code is nonzero."""
+    if all_downtrends:
+        return
+    code = _emit_zero_result(explain_empty_run(coverage))
+    if code:
+        sys.exit(code)
+
 
 def get_api_key(api_key_arg: str | None) -> str:
     """Get FMP API key from argument or environment variable."""
@@ -98,9 +133,27 @@ def _is_plan_restriction(error: str | None) -> bool:
 
 
 def fetch_stock_list(
-    api_key: str, sector: str | None = None, *, client: FMPClient | None = None
+    api_key: str,
+    sector: str | None = None,
+    *,
+    client: FMPClient | None = None,
+    on_reason: Callable[[str], None] | None = None,
 ) -> list[dict]:
-    """Fetch the unchanged stock universe through the generated stable transport."""
+    """Fetch the unchanged stock universe through the generated stable transport.
+
+    A failure returns an empty list. Its ZERO_RESULT_REASON code is passed to ``on_reason``
+    when given; a clean empty response reports nothing (the caller maps it to universe_empty).
+    """
+    reasons: list[str] = []
+    rows = _fetch_stock_rows(api_key, sector, client, reasons)
+    if on_reason is not None and reasons:
+        on_reason(reasons[0])
+    return rows
+
+
+def _fetch_stock_rows(
+    api_key: str, sector: str | None, client: FMPClient | None, reasons: list[str]
+) -> list[dict]:
     with client_scope(api_key, client) as transport:
         rows = transport.fetch_downtrend_screener(sector)
         transport_error = getattr(transport, "_last_error", None) if rows is None else None
@@ -111,6 +164,7 @@ def fetch_stock_list(
                 "(HTTP 403). Check the API key and that the plan includes the screener.",
                 file=sys.stderr,
             )
+            reasons.append("universe_fetch_failed")
             return []
     if rows is None and _is_plan_restriction(transport_error):
         print(
@@ -119,11 +173,15 @@ def fetch_stock_list(
             "See docs/en/getting-started.md#fmp-plans.",
             file=sys.stderr,
         )
+        reasons.append("universe_fetch_failed")
         return []
-    if rows is None or any(
-        not isinstance(row.get("symbol"), str) or not row["symbol"].strip() for row in rows
-    ):
+    if rows is None:
         print("Error fetching stock list: unusable screener response", file=sys.stderr)
+        reasons.append("universe_fetch_failed")
+        return []
+    if any(not isinstance(row.get("symbol"), str) or not row["symbol"].strip() for row in rows):
+        print("Error fetching stock list: unusable screener response", file=sys.stderr)
+        reasons.append("universe_missing_required_field:symbol")
         return []
     return rows
 
@@ -595,10 +653,13 @@ def main() -> None:
 
     with client_scope(api_key) as client:
         # Get stock list
-        stocks = fetch_stock_list(api_key, args.sector, client=client)
+        universe_reasons: list[str] = []
+        stocks = fetch_stock_list(
+            api_key, args.sector, client=client, on_reason=universe_reasons.append
+        )
         if not stocks:
             print("No stocks found matching criteria", file=sys.stderr)
-            sys.exit(1)
+            sys.exit(_emit_zero_result((universe_reasons or ["universe_empty"])[0]))
 
         stocks = stocks[: args.max_stocks]
         print(f"Analyzing {len(stocks)} stocks...")
@@ -654,7 +715,7 @@ def main() -> None:
 
     coverage = build_evaluation_coverage(outcomes)
     if stopped and coverage["evaluated"] == 0:
-        sys.exit(1)
+        sys.exit(_emit_zero_result("incomplete_evaluation"))
 
     print(
         f"Found {len(all_downtrends)} downtrend periods "
@@ -701,6 +762,7 @@ def main() -> None:
     md_path = output_dir / f"downtrend_analysis_{timestamp}.md"
     generate_markdown_report(result, md_path)
     print(f"Markdown report saved to: {md_path}")
+    _finish_empty_run(all_downtrends, coverage)
 
 
 if __name__ == "__main__":

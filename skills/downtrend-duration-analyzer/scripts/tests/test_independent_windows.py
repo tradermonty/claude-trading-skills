@@ -75,7 +75,12 @@ def test_main_reports_coverage_for_larger_trough_window(
             str(tmp_path),
         ],
     )
-    adt.main()
+    if verdict == "complete":
+        adt.main()
+    else:  # nothing evaluated and no downtrend: incomplete_evaluation, reports still written
+        with pytest.raises(SystemExit) as exc:
+            adt.main()
+        assert exc.value.code == 1
     data = json.loads(next(tmp_path.glob("*.json")).read_text())
     assert data["evaluation_coverage"]["verdict"] == verdict
     assert data["evaluation_coverage"]["evaluated"] == evaluated

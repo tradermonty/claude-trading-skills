@@ -71,24 +71,76 @@ def get_api_key(args_api_key):
     return api_key
 
 
+# ZERO_RESULT_REASON -> exit code. One `ZERO_RESULT_REASON=<code>` line goes to stderr when a
+# run ends with no stock universe or no cointegrated pair; an unknown reason falls back to
+# exit 1. Same convention as vcp-screener (docs/dev/provider-contracts.md).
+_ZERO_RESULT_REASONS = {
+    "universe_fetch_failed": 1,
+    "universe_empty": 1,
+    "universe_missing_required_field:symbol": 1,
+    "insufficient_price_history": 1,
+    "incomplete_evaluation": 1,
+    "no_cointegrated_pairs": 0,
+}
+PAIR_SCREENER_URL = "https://financialmodelingprep.com/stable/company-screener"
+
+
+def _emit_zero_result(reason):
+    """Print the single machine-readable reason line to stderr; return its exit code."""
+    print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
+    return _ZERO_RESULT_REASONS.get(reason, 1)
+
+
+def _has_symbol(row):
+    return (
+        isinstance(row, dict) and isinstance(row.get("symbol"), str) and bool(row["symbol"].strip())
+    )
+
+
+def explain_empty_universe(data):
+    """Reason code when the sector screener cannot yield any stock, else None.
+
+    Value-based: rows exist but none carries a usable ``symbol`` is told apart from an
+    endpoint that returned ``[]`` or failed outright.
+    """
+    if not isinstance(data, list):
+        return "universe_fetch_failed"
+    if not data:
+        return "universe_empty"
+    if not any(_has_symbol(row) for row in data):
+        return "universe_missing_required_field:symbol"
+    return None
+
+
 def fetch_sector_stocks(sector, api_key, min_market_cap=2_000_000_000):
     """Fetch stocks in a sector from FMP API"""
     print(f"\n[1/5] Fetching {sector} sector stocks from FMP API...")
 
-    data = FMPClient(api_key=api_key).fetch_pair_screener_rows(
-        {"sector": sector, "marketCapMoreThan": min_market_cap, "limit": 1000}
+    # Same request and transport as FMPClient.fetch_pair_screener_rows, read before its
+    # symbol filter so a failed fetch, an empty list and symbol-less rows stay distinct.
+    data = FMPClient(api_key=api_key)._rate_limited_get(
+        PAIR_SCREENER_URL,
+        params={"sector": sector, "marketCapMoreThan": min_market_cap, "limit": 1000},
     )
-
-    if not data:
+    reason = explain_empty_universe(data)
+    if reason:
+        if data is not None and not isinstance(data, list):
+            print("ERROR: FMP returned an unexpected screener response shape", file=sys.stderr)
         print(
             f"ERROR: No stocks found in {sector} sector with market cap > ${min_market_cap:,}",
             file=sys.stderr,
         )
-        sys.exit(1)
+        sys.exit(_emit_zero_result(reason))
+    rows = [row for row in data if _has_symbol(row)]
+    if len(rows) != len(data):
+        print(
+            f"WARN: dropped {len(data) - len(rows)} screener row(s) without a usable symbol",
+            file=sys.stderr,
+        )
 
     # Extract symbols and basic info
     stocks = []
-    for item in data:
+    for item in rows:
         if item.get("isActivelyTrading", True):
             stocks.append(
                 {
@@ -152,11 +204,23 @@ def warn_on_mixed_price_basis(price_basis):
         )
 
 
+class PriceBatch(dict):
+    """symbol -> price series, plus the symbols whose history fetch failed at the provider.
+
+    A symbol with too little history is not a provider failure: it was fetched and then
+    rejected by the 250-day rule, so it is absent from both.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.provider_failures = []
+
+
 def fetch_price_data_batch(symbols, api_key, lookback_days=730):
     """Fetch historical prices for multiple symbols"""
     print(f"\n[2/5] Fetching {lookback_days} days of price data for {len(symbols)} stocks...")
 
-    price_data = {}
+    price_data = PriceBatch()
     failed_symbols = []
     client = FMPClient(api_key=api_key)  # shared: keeps the rate-limit latch and breakers
 
@@ -164,6 +228,7 @@ def fetch_price_data_batch(symbols, api_key, lookback_days=730):
         if client.rate_limit_reached:
             # Quota is spent: fail the rest immediately, with no HTTP and no sleep.
             failed_symbols.extend(symbols[i - 1 :])
+            price_data.provider_failures.extend(symbols[i - 1 :])
             print("\n  → Daily API limit reached; skipping remaining symbols")
             break
 
@@ -176,6 +241,8 @@ def fetch_price_data_batch(symbols, api_key, lookback_days=730):
             print(f" ✓ ({len(prices)} days)")
         else:
             failed_symbols.append(symbol)
+            if prices is None and (client._last_error or client._last_failure_kind):
+                price_data.provider_failures.append(symbol)
             print(" ✗ (insufficient data)")
 
         # Rate limiting
@@ -507,6 +574,33 @@ def print_summary(pairs):
 # =============================================================================
 
 
+def explain_too_few_series(price_data):
+    """Reason code for a run that fetched fewer than two usable price series."""
+    if getattr(price_data, "provider_failures", None):
+        return "incomplete_evaluation"
+    return "insufficient_price_history"
+
+
+def explain_empty_pairs(price_data):
+    """Reason code for a run that analyzed its price series but found no cointegrated pair.
+
+    Decided from what was actually evaluated: a symbol whose history fetch failed never
+    reached the pair tests, so any such failure makes the run incomplete, not quiet.
+    """
+    if getattr(price_data, "provider_failures", None):
+        return "incomplete_evaluation"
+    return "no_cointegrated_pairs"
+
+
+def _finish_empty_run(ranked_pairs, price_data):
+    """Emit the reason line for a run without pairs and exit when its code is nonzero."""
+    if ranked_pairs:
+        return
+    code = _emit_zero_result(explain_empty_pairs(price_data))
+    if code:
+        sys.exit(code)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Screen for cointegrated stock pairs suitable for pair trading",
@@ -601,7 +695,7 @@ Examples:
 
     if len(price_data) < 2:
         print("\nERROR: Need at least 2 stocks with valid data", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(_emit_zero_result(explain_too_few_series(price_data)))
 
     # Screen all pairs
     pairs = screen_all_pairs(price_data, args.min_correlation)
@@ -621,6 +715,7 @@ Examples:
 
     # Print summary
     print_summary(ranked_pairs)
+    _finish_empty_run(ranked_pairs, price_data)
 
 
 def cli():
