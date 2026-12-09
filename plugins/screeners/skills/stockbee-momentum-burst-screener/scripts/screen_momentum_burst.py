@@ -1124,10 +1124,8 @@ def explain_empty_universe(rows: Any) -> str:
         return "universe_fetch_failed"
     if not rows:
         return "universe_empty"
-    has_symbol = any(
-        isinstance(r, dict) and isinstance(r.get("symbol"), str) and r["symbol"].strip()
-        for r in rows
-    )
+    # Same normalization the universe selector applies, so a row it drops ("NULL") is missing.
+    has_symbol = any(isinstance(r, dict) and normalize_symbol(r.get("symbol")) for r in rows)
     if not has_symbol:
         return "universe_missing_required_field:symbol"
     return "universe_all_filtered"

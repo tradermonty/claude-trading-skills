@@ -100,6 +100,14 @@ def test_universe_missing_symbol_field_exits_1(monkeypatch, tmp_path, capsys):
     ]
 
 
+def test_universe_symbol_rejected_by_normalizer_counts_as_missing(monkeypatch, tmp_path, capsys):
+    rows = [{"symbol": "NULL", "marketCap": 1_000_000}]
+    assert _run(monkeypatch, tmp_path, _Client(rows, {})) == 1
+    assert _reason_lines(capsys.readouterr().err) == [
+        "ZERO_RESULT_REASON=universe_missing_required_field:symbol"
+    ]
+
+
 def test_universe_all_filtered_exits_1(monkeypatch, tmp_path, capsys):
     rows = [{"symbol": "ETF1", "isEtf": True}, {"symbol": "DEAD", "isActivelyTrading": False}]
     assert _run(monkeypatch, tmp_path, _Client(rows, {})) == 1

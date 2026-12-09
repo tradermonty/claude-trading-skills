@@ -421,7 +421,7 @@ def fetch_prices_from_fmp(
         else:
             history_unavailable += 1
     stats = client.stats()
-    if args.fmp_universe:
+    if args.fmp_universe and getattr(args, "command", None) == "scan":
         stats[ZERO_RESULT_DIAGNOSTICS_KEY] = {
             "universe_reason": None
             if symbols

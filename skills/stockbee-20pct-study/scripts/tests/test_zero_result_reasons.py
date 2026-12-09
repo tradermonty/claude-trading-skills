@@ -191,6 +191,32 @@ def test_prices_json_wins_over_fmp_universe_flag(tmp_path, capsys):
     assert "ZERO_RESULT_REASON" not in capsys.readouterr().err
 
 
+def test_update_outcomes_fmp_universe_output_has_no_private_diagnostics(
+    monkeypatch, tmp_path, capsys
+):
+    state = tmp_path / "state.jsonl"
+    record = {"symbol": "AAA", "event_date": "2026-01-04", "direction": "UP"}
+    state.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    session = _Session([_row("AAA")], {"AAA": _bars(FLAT, "AAA")})
+    real = mod.FMPClient
+
+    def factory(**kw):
+        client = real(**kw)
+        client.session = session
+        return client
+
+    monkeypatch.setattr(mod, "FMPClient", factory)
+    rc = mod.main(
+        ["update-outcomes", "--fmp-universe", "--api-key", "test"]  # pragma: allowlist secret
+        + ["--horizons", "1", "--state-file", str(state), "--output-dir", str(tmp_path / "o")]
+    )
+    assert rc == 0
+    (report,) = (tmp_path / "o").glob("stockbee_20pct_outcome_update_*.json")
+    data_source = json.loads(report.read_text())["metadata"]["data_source"]
+    assert mod.ZERO_RESULT_DIAGNOSTICS_KEY not in data_source
+    assert "ZERO_RESULT_REASON" not in capsys.readouterr().err
+
+
 def test_unknown_reason_falls_back_to_exit_1(capsys):
     assert mod._emit_zero_result("something_new") == 1
     assert "ZERO_RESULT_REASON=something_new" in capsys.readouterr().err
