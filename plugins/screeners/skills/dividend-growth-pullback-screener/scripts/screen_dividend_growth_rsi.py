@@ -224,8 +224,22 @@ def _is_plan_restriction(error: Optional[str]) -> bool:
     return any(marker in text for marker in _PLAN_RESTRICTION_MARKERS)
 
 
+_ERROR_BODY_KEYS = ("Error Message", "error", "errors")
+
+
 class FMPClient(SharedFMPClient):
     """Domain adapters backed by the generated shared FMP transport."""
+
+    def _get(self, endpoint: str, params: Optional[dict] = None):
+        """Shared routing, plus: a 200 JSON error object counts as a failed fetch.
+
+        FMP can answer HTTP 200 with {"Error Message": ...}; the shared transport sets no
+        failure flag for it, so the zero-result classification would call it a quiet day.
+        """
+        data = super()._get(endpoint, params)
+        if isinstance(data, dict) and any(k in data for k in _ERROR_BODY_KEYS):
+            self._last_failure_kind = "response_contract"
+        return data
 
     def screen_stocks(self, min_market_cap: int = 2000000000, exchange: str = None) -> list[dict]:
         """Screen stocks by market cap and exchange."""
@@ -904,6 +918,11 @@ def screen_dividend_growth_pullbacks(
     print("  - Exchange: NYSE, NASDAQ", file=sys.stderr)
     print(f"\n{'=' * 80}\n", file=sys.stderr)
 
+    # Symbols with a failed fetch (HTTP/transport failure or a malformed 200), from the FINVIZ
+    # enrichment stage onward: they never reached a real decision, so an empty result is not
+    # a quiet day.
+    failed_symbols: set[str] = set()
+
     # Step 1: Get candidate list
     if finviz_symbols:
         print(
@@ -919,6 +938,8 @@ def screen_dividend_growth_pullbacks(
             stock_data = client.get_quote_with_profile(symbol)
             if stock_data:
                 candidates.append(stock_data)
+            else:
+                _note_fetch_failure(client, failed_symbols, symbol)
 
             if _is_plan_restriction(getattr(client, "_last_error", None)):
                 plan_restricted = True
@@ -970,9 +991,6 @@ def screen_dividend_growth_pullbacks(
     # an earlier plan restriction.
     plan_gated_symbols: set[str] = set()
     health_excluded: dict[str, int] = {}
-    # Symbols with a failed per-symbol fetch (HTTP/transport failure or a malformed 200):
-    # they never reached a real decision, so an empty result is not a quiet day.
-    failed_symbols: set[str] = set()
 
     def _note_plan_restriction(symbol: str) -> bool:
         _note_fetch_failure(client, failed_symbols, symbol)

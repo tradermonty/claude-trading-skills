@@ -214,8 +214,22 @@ def _is_plan_restriction(error: Optional[str]) -> bool:
     return any(marker in text for marker in _PLAN_RESTRICTION_MARKERS)
 
 
+_ERROR_BODY_KEYS = ("Error Message", "error", "errors")
+
+
 class FMPClient(SharedFMPClient):
     """Domain adapters backed by the generated shared FMP transport."""
+
+    def _get(self, endpoint: str, params: Optional[dict] = None):
+        """Shared routing, plus: a 200 JSON error object counts as a failed fetch.
+
+        FMP can answer HTTP 200 with {"Error Message": ...}; the shared transport sets no
+        failure flag for it, so the zero-result classification would call it a quiet day.
+        """
+        data = super()._get(endpoint, params)
+        if isinstance(data, dict) and any(k in data for k in _ERROR_BODY_KEYS):
+            self._last_failure_kind = "response_contract"
+        return data
 
     def screen_stocks(
         self,
@@ -304,7 +318,7 @@ class FMPClient(SharedFMPClient):
                 continue
             ratios = self._get(f"ratios/{symbol}", {"limit": 1})
             if not (isinstance(ratios, list) and ratios):
-                if self._last_error:
+                if self._last_error or self._last_failure_kind:
                     self.screen_incomplete = True  # request failed: symbol never evaluated
                 if _is_plan_restriction(self._last_error):
                     plan_restricted_ratios += 1
@@ -1101,6 +1115,12 @@ def _note_fetch_failure(client, failed_symbols: set, symbol: str) -> None:
     failed_symbols.update([symbol] if failed else [])
 
 
+def _note_quote_failure(client, failed_symbols: set, symbol: str, quote) -> None:
+    """FINVIZ enrichment: a quote that did not come back as a non-empty list is unevaluated."""
+    if not (isinstance(quote, list) and quote):
+        _note_fetch_failure(client, failed_symbols, symbol)
+
+
 def _record_empty_analysis(stats, results, client, failed_symbols: set) -> None:
     """After the analysis loop: record the reason code when no stock qualified."""
     if results:
@@ -1144,6 +1164,11 @@ def screen_value_dividend_stocks(
     analyzer = StockAnalyzer()
     rsi_calc = RSICalculator()
 
+    # Symbols with a failed fetch (HTTP/transport failure or a malformed 200), from the FINVIZ
+    # enrichment stage onward: they never reached a real decision, so an empty result is not
+    # a quiet day.
+    failed_symbols: set[str] = set()
+
     # Step 1: Get candidate list
     gate2_plan_gated = 0
     if finviz_symbols:
@@ -1158,6 +1183,7 @@ def screen_value_dividend_stocks(
         print("Fetching quote and profile data from FMP for FINVIZ symbols...", file=sys.stderr)
         for symbol in finviz_symbols:
             quote = client._get(f"quote/{symbol}")
+            _note_quote_failure(client, failed_symbols, symbol, quote)
             if quote and isinstance(quote, list) and len(quote) > 0:
                 stock_data = quote[0].copy()
                 # Fetch profile for sector information
@@ -1227,9 +1253,6 @@ def screen_value_dividend_stocks(
     # describes the most recent call, so a later successful fetch would hide
     # an earlier plan restriction.
     plan_gated_symbols: set[str] = set()
-    # Symbols with a failed per-symbol fetch (HTTP/transport failure or a malformed 200):
-    # they never reached a real decision, so an empty result is not a quiet day.
-    failed_symbols: set[str] = set()
 
     def _note_plan_restriction(symbol: str) -> None:
         _note_fetch_failure(client, failed_symbols, symbol)

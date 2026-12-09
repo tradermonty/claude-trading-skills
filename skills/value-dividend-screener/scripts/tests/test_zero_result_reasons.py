@@ -42,9 +42,12 @@ def _fake_get(universe, ratios=GOOD_RATIOS, error=None, fetch_error=None, quote=
     return _get
 
 
-def _run(monkeypatch, tmp_path, capsys, get, argv=(), finviz=None):
+def _run(monkeypatch, tmp_path, capsys, get, argv=(), finviz=None, transport=None):
     monkeypatch.setenv("FMP_API_KEY", "fake")
-    monkeypatch.setattr(mod.FMPClient, "_get", get)
+    if get is not None:
+        monkeypatch.setattr(mod.FMPClient, "_get", get)
+    if transport is not None:
+        monkeypatch.setattr(mod.FMPClient, "_rate_limited_get", transport)
     monkeypatch.setattr(mod.FMPClient, "get_historical_prices", lambda self, s, days=30: [])
     if finviz is not None:
         monkeypatch.setattr(mod.FINVIZClient, "screen_stocks", lambda self: finviz)
@@ -148,3 +151,55 @@ def test_finviz_prescreen_failure_keeps_existing_error_without_code(monkeypatch,
     )
     assert code == 1
     assert lines == []
+
+
+def _transport(routes):
+    """Replace the HTTP layer so the real FMPClient._get routing and error handling run.
+
+    ``routes`` maps an endpoint name to ``fn(symbol) -> (data, error)``; unknown endpoints
+    answer a clean empty list.
+    """
+
+    def _rate_limited_get(self, url, params=None, quiet=False, **kwargs):
+        name = url.rstrip("/").rsplit("/", 1)[-1]
+        data, error = routes.get(name, lambda sym: ([], None))((params or {}).get("symbol"))
+        self._last_error = error
+        self._last_failure_kind = "http_5xx" if error else None
+        return data
+
+    return _rate_limited_get
+
+
+def test_partial_finviz_quote_failure_is_incomplete_not_quiet(monkeypatch, tmp_path, capsys):
+    # AAA is enriched and then rejected; BBB's quote fails (HTTP 500) and is never evaluated.
+    transport = _transport(
+        {
+            "quote": lambda sym: (
+                ([{"symbol": "AAA", "price": 20.0}], None) if sym == "AAA" else (None, "HTTP 500")
+            )
+        }
+    )
+    code, lines = _run(
+        monkeypatch,
+        tmp_path,
+        capsys,
+        None,
+        argv=["--use-finviz", "--finviz-api-key", "fv"],
+        finviz={"AAA", "BBB"},
+        transport=transport,
+    )
+    assert code == 1
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
+
+
+def test_json_error_body_on_ratios_is_incomplete_not_quiet(monkeypatch, tmp_path, capsys):
+    # HTTP 200 with an error object: no transport failure flag is set by the shared client.
+    transport = _transport(
+        {
+            "company-screener": lambda sym: ([GOOD_ROW], None),
+            "ratios": lambda sym: ({"Error Message": "upstream service unavailable"}, None),
+        }
+    )
+    code, lines = _run(monkeypatch, tmp_path, capsys, None, transport=transport)
+    assert code == 1
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]

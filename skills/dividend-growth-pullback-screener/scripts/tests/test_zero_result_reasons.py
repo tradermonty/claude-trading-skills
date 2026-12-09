@@ -29,13 +29,16 @@ def _fake_get(universe, error=None, fetch_error=None, quote=None):
     return _get
 
 
-def _run(monkeypatch, tmp_path, capsys, get, argv=(), finviz=None):
+def _run(monkeypatch, tmp_path, capsys, get, argv=(), finviz=None, transport=None):
     fake_script = tmp_path / "skills" / "dividend-growth-pullback-screener" / "scripts" / "x.py"
     fake_script.parent.mkdir(parents=True)
     monkeypatch.setattr(mod, "__file__", str(fake_script))
     monkeypatch.setenv("FMP_API_KEY", "fake")
     monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
-    monkeypatch.setattr(mod.FMPClient, "_get", get)
+    if get is not None:
+        monkeypatch.setattr(mod.FMPClient, "_get", get)
+    if transport is not None:
+        monkeypatch.setattr(mod.FMPClient, "_rate_limited_get", transport)
     monkeypatch.setattr(mod.FMPClient, "get_historical_prices", lambda self, s, days=30: [])
     if finviz is not None:
         monkeypatch.setattr(mod.FINVIZClient, "screen_stocks", lambda self: finviz)
@@ -133,3 +136,55 @@ def test_null_price_row_is_rejected_not_a_crash(monkeypatch, tmp_path, capsys):
     code, lines = _run(monkeypatch, tmp_path, capsys, _fake_get(rows))
     assert code == 0
     assert lines == ["ZERO_RESULT_REASON=all_candidates_rejected"]
+
+
+def _transport(routes):
+    """Replace the HTTP layer so the real FMPClient._get routing and error handling run.
+
+    ``routes`` maps an endpoint name to ``fn(symbol) -> (data, error)``; unknown endpoints
+    answer a clean empty list.
+    """
+
+    def _rate_limited_get(self, url, params=None, quiet=False, **kwargs):
+        name = url.rstrip("/").rsplit("/", 1)[-1]
+        data, error = routes.get(name, lambda sym: ([], None))((params or {}).get("symbol"))
+        self._last_error = error
+        self._last_failure_kind = "http_5xx" if error else None
+        return data
+
+    return _rate_limited_get
+
+
+def test_partial_finviz_quote_failure_is_incomplete_not_quiet(monkeypatch, tmp_path, capsys):
+    # AAA is enriched and then rejected (no dividend history); BBB's quote fails (HTTP 500).
+    transport = _transport(
+        {
+            "quote": lambda sym: (
+                ([{"symbol": "AAA", "price": 20.0}], None) if sym == "AAA" else (None, "HTTP 500")
+            )
+        }
+    )
+    code, lines = _run(
+        monkeypatch,
+        tmp_path,
+        capsys,
+        None,
+        argv=["--use-finviz", "--finviz-api-key", "fv"],
+        finviz={"AAA", "BBB"},
+        transport=transport,
+    )
+    assert code == 1
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
+
+
+def test_json_error_body_on_dividends_is_incomplete_not_quiet(monkeypatch, tmp_path, capsys):
+    # HTTP 200 with an error object: no transport failure flag is set by the shared client.
+    transport = _transport(
+        {
+            "company-screener": lambda sym: ([GOOD_ROW], None),
+            "dividends": lambda sym: ({"Error Message": "upstream service unavailable"}, None),
+        }
+    )
+    code, lines = _run(monkeypatch, tmp_path, capsys, None, transport=transport)
+    assert code == 1
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]

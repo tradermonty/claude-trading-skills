@@ -406,7 +406,7 @@ empty run exited 1 with only "No stocks found matching all criteria", including 
 | `universe_fetch_failed` | the company-screener call returned `None` or a non-list body (HTTP/tier/network failure); a plan-restricted answer exits 1 with this code too | 1 |
 | `universe_empty` | the endpoint returned `[]`; a NASDAQ/NYSE universe above the market-cap floor is never genuinely empty | 1 |
 | `universe_missing_required_field:symbol` / `:price` / `:lastAnnualDividend` | rows exist but none carries a usable value for that field (non-blank text; finite number, `0` counts as present). Checked in that order | 1 |
-| `incomplete_evaluation` | the universe was usable, but an evaluation call failed or was cut short: a failed `/ratios` fetch, a failed or malformed per-symbol fetch (income statement, balance sheet, cash flow, key metrics, dividends, prices), a rate limit, a plan-restricted per-symbol or ratios endpoint, or, in `--use-finviz` mode, every FINVIZ symbol's quote lookup coming back empty. Per-symbol failures are read from the client's `_last_error` / `_last_failure_kind` right after each fetch | 1 |
+| `incomplete_evaluation` | the universe was usable, but an evaluation call failed or was cut short: a failed `/ratios` fetch, a failed or malformed per-symbol fetch (income statement, balance sheet, cash flow, key metrics, dividends, prices), a rate limit, a plan-restricted per-symbol or ratios endpoint, or, in `--use-finviz` mode, any FINVIZ symbol whose quote lookup failed. An HTTP 200 JSON error object (`Error Message`, `error`, `errors`) counts as a failed fetch. Per-symbol failures are read from the client's `_last_error` / `_last_failure_kind` right after each fetch | 1 |
 | `all_candidates_rejected` | the universe was usable, every fetch that ran succeeded, and no candidate passed the yield, P/E, P/B, RSI-data, growth, stability or other criteria; an ordinary quiet day. No output file is written, as before | 0 |
 | *(fallback)* any other reason not in the table | none of the above matched | 1 |
 
@@ -429,7 +429,7 @@ screener fetch failure, so a provider outage looked like a quiet day. A row with
 | `universe_fetch_failed` | the company-screener call returned `None` or a non-list body; a plan-restricted answer exits 1 with this code too | 1 |
 | `universe_empty` | the endpoint returned `[]`; a universe above the $2B market-cap floor is never genuinely empty | 1 |
 | `universe_missing_required_field:symbol` / `:price` | rows exist but none carries a usable value (non-blank text; finite number) for that field. Checked in that order | 1 |
-| `incomplete_evaluation` | a per-symbol fetch (dividends, prices, income statement, balance sheet, cash flow, key metrics) failed or came back malformed, or the rate limit stopped the loop, or a plan-restricted endpoint blocked analysis, or, in `--use-finviz` mode, every FINVIZ symbol's quote lookup came back empty | 1 |
+| `incomplete_evaluation` | a per-symbol fetch (dividends, prices, income statement, balance sheet, cash flow, key metrics) failed or came back malformed, or the rate limit stopped the loop, or a plan-restricted endpoint blocked analysis, or, in `--use-finviz` mode, any FINVIZ symbol whose quote lookup failed. An HTTP 200 JSON error object counts as a failed fetch | 1 |
 | `all_candidates_rejected` | the universe was usable, no fetch failed, and every candidate was rejected by the yield, dividend-growth, RSI, growth or financial-health criteria; an ordinary quiet day | 0 |
 | *(fallback)* any other reason not in the table | none of the above matched | 1 |
 
