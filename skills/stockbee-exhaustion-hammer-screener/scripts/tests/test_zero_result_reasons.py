@@ -139,6 +139,15 @@ def test_symbols_mode_empty_result_emits_no_reason_line(monkeypatch, tmp_path, c
     assert _reason_lines(capsys.readouterr().err) == []
 
 
+def test_prices_json_wins_over_fmp_universe_flag(monkeypatch, tmp_path, capsys):
+    prices = tmp_path / "prices.json"
+    prices.write_text(json.dumps({"AAA": []}))
+    argv = ["prog", "--prices-json", str(prices), "--fmp-universe", "--output-dir", str(tmp_path)]
+    monkeypatch.setattr(sys, "argv", argv)
+    mod.main()
+    assert _reason_lines(capsys.readouterr().err) == []
+
+
 def test_unknown_reason_falls_back_to_exit_1(capsys):
     assert mod._emit_zero_result("something_new") == 1
     assert _reason_lines(capsys.readouterr().err) == ["ZERO_RESULT_REASON=something_new"]

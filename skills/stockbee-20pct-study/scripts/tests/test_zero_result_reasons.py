@@ -181,6 +181,16 @@ def test_prices_json_empty_result_emits_no_reason_line(tmp_path, capsys):
     assert "ZERO_RESULT_REASON" not in capsys.readouterr().err
 
 
+def test_prices_json_wins_over_fmp_universe_flag(tmp_path, capsys):
+    prices = tmp_path / "prices.json"
+    prices.write_text(json.dumps({"prices": {"AAA": _bars(FLAT, "AAA")}}), encoding="utf-8")
+    argv = ["scan", "--prices-json", str(prices), "--fmp-universe", "--as-of", "2026-01-06"]
+    argv += ["--min-price", "1", "--min-dollar-volume", "0"]
+    argv += ["--state-file", str(tmp_path / "s.jsonl"), "--output-dir", str(tmp_path / "o")]
+    assert mod.main(argv) == 0
+    assert "ZERO_RESULT_REASON" not in capsys.readouterr().err
+
+
 def test_unknown_reason_falls_back_to_exit_1(capsys):
     assert mod._emit_zero_result("something_new") == 1
     assert "ZERO_RESULT_REASON=something_new" in capsys.readouterr().err

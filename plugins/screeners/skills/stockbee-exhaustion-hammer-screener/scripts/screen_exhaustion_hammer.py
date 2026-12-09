@@ -1279,7 +1279,12 @@ def _finish_empty_fmp_run(
     args: argparse.Namespace, results: list[dict[str, Any]], coverage: dict[str, Any]
 ) -> None:
     """Emit the reason line for an empty --fmp-universe result and exit on a failure code."""
-    if not args.fmp_universe or any(r.get("state") != "REJECTED" for r in results):
+    # --prices-json wins over --fmp-universe (see collect_price_data), so it is not a live run.
+    if (
+        args.prices_json
+        or not args.fmp_universe
+        or any(r.get("state") != "REJECTED" for r in results)
+    ):
         return
     code = _emit_zero_result(explain_empty_result(coverage))
     if code:

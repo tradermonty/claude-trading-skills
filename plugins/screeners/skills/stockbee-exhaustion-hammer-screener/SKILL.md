@@ -119,7 +119,7 @@ Read a zero-candidate result together with its `verdict`: only `complete` means
 every requested symbol reached a screening decision. Short price histories and
 fetch failures are listed under `not_evaluated_reasons`, not counted as
 rejections. A run where nothing could be evaluated still writes both reports,
-with verdict `not_evaluable` and exit 0.
+with verdict `not_evaluable` and exit 0, except under `--fmp-universe` (below).
 
 An `--fmp-universe` run that ends with no candidate prints one
 `ZERO_RESULT_REASON=<code>` line to stderr. Provider or data failures
