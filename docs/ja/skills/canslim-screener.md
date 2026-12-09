@@ -108,15 +108,15 @@ export FMP_API_KEY=your_key_here
 
 ```bash
 # デフォルト設定（S&P 500 トップ40銘柄、上位20件をレポート）
-python3 skills/canslim-screener/scripts/screen_canslim.py
+python3 skills/canslim-screener/scripts/screen_canslim.py --output-dir reports/
 ```
 
 ### カスタム設定
 
 ```bash
-# 無料ティア向け（35銘柄、上位10件）
+# 無料ティア向け（35銘柄まで）
 python3 skills/canslim-screener/scripts/screen_canslim.py \
-  --max-candidates 35 --top 10 --output-dir reports/
+  --max-candidates 35 --output-dir reports/
 ```
 
 ### Claudeへの自然言語
@@ -190,13 +190,13 @@ CANSLIM手法でS&P 500銘柄をスクリーニングして
 **プロンプト:**
 ```
 半導体セクターの銘柄でCANSLIMスクリーニングをして。
-NVDA, AVGO, AMD, INTC, QCOM, MRVL, TXN, AMAT, LRCX, KLAC を分析して。
+NVDA, AMD, QCOM, AVGO, TXN, INTC, MU, MRVL, AMAT, LRCX を分析して。
 ```
 
 **Claudeの動作:**
 ```bash
 python3 skills/canslim-screener/scripts/screen_canslim.py \
-  --universe NVDA AVGO AMD INTC QCOM MRVL TXN AMAT LRCX KLAC \
+  --universe NVDA AMD QCOM AVGO TXN INTC MU MRVL AMAT LRCX \
   --output-dir reports/
 ```
 

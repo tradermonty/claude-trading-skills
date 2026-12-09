@@ -72,9 +72,11 @@ Trading Skills Navigator は、ユーザーの目的を受け取り、このリ�
 
 ```bash
 python3 skills/trading-skills-navigator/scripts/recommend.py \
-  --query "<ユーザーの目的をそのまま入れる>" \
+  --query "<the user's goal, verbatim>" \
   --format json
 ```
+
+`--query` にはユーザーの目的を、翻訳や要約をせず原文のまま渡します。
 
 任意オプション:
 
@@ -103,7 +105,7 @@ python3 skills/trading-skills-navigator/scripts/recommend.py \
 
 ```bash
 python3 skills/trading-skills-navigator/scripts/recommend.py \
-  --query "<ユーザーの目的をそのまま入れる>" \
+  --query "<the user's goal, verbatim>" \
   --format json
 ```
 
