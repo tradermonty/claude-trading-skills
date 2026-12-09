@@ -161,10 +161,12 @@ class InstitutionalFlowTracker:
         """
         self._probe_failed = False
         result = self._find_latest_summary(symbol, max_lookback)
-        if result[2]:
-            self._summary_stats["with_summary"] += 1
+        # Probes run newest quarter first, so a failure before the summary that was used means a
+        # more recent quarter went unanalyzed: unevaluated for classification, same quarter used.
+        if self._probe_failed:
+            self._summary_stats["failed"] += 1
         else:
-            self._summary_stats["failed" if self._probe_failed else "no_summary"] += 1
+            self._summary_stats["with_summary" if result[2] else "no_summary"] += 1
         return result
 
     def _probe_summary(self, symbol: str, year: int, quarter: int) -> Optional[dict]:

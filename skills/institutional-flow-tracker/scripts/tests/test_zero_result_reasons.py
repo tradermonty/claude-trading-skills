@@ -229,3 +229,20 @@ def test_error_body_without_client_error_flag_is_not_clean_missing_data(
         return [{"investorsHolding": 1, "lastInvestorsHolding": 1}]
 
     expect_exit(monkeypatch, tmp_path, provider, capsys, 1, "incomplete_evaluation")
+
+
+def test_failed_newer_quarter_probe_is_not_hidden_by_an_older_summary(
+    monkeypatch, tmp_path, capsys
+):
+    def provider(self, path, **params):
+        if path == "company-screener":
+            return [_stock("AAA")]
+        quarter = (params["year"], params["quarter"])
+        if quarter == (2026, 1):
+            return []
+        if quarter == (2025, 4):
+            self._last_error = "HTTP 503 - busy"
+            return None
+        return [_summary(shares=5_100_000)]
+
+    expect_exit(monkeypatch, tmp_path, provider, capsys, 1, "incomplete_evaluation")
