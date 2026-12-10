@@ -42,3 +42,10 @@ Red tests on unchanged runtime: 5 failed / 7 passed new scanner cases; existing 
 
 - Normal changed-file pre-commit passed after integration. Ruff/format/spelling, complexity, dependencies, strict metadata/index and distribution checks passed.
 - Publication constraint: `.github/workflows/ci.yml`, `docs-site.yml` and `skill-doc-drift.yml` restrict pull_request branches to main. The stacked PR will be Draft while #1005 is unmerged; retarget to main after #1005 merges to trigger hosted CI before marking ready. No workflow changes or merge of the unreviewed dependency are part of this issue fix.
+
+
+## Follow-up after dependency merge
+
+PR #1005 merged. Retargeted #1013 to main and integrated `9357d120db90ba31f5c1e9d90c7bff7199d25253` (provider contracts and other zero-result screeners). Resolved the changelog conflict by retaining all upstream entries plus this fix and correcting the stale known-gap sentence. The theme runtime SHA256 remains unchanged. The previous stacked-target CI gate is cleared; hosted CI must pass on the updated head before marking ready. No merge of #1013 is included in this follow-up.
+
+Follow-up verification: provider/distribution/baseline 615 passed; theme 669 passed with the existing optional dependency skip; pre-commit passed; 25 provider contracts validated. Independent code review round 3 approved the integration with no findings and independently passed 220 focused tests.

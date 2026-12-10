@@ -60,6 +60,25 @@ from cot_index import (
     sort_dedupe_rows,
 )
 
+# Machine-readable zero-result reasons (Issue #969). One ZERO_RESULT_REASON=<code> line on
+# stderr; an unknown code falls back to exit 1 (docs/dev/provider-contracts.md).
+_ZERO_RESULT_REASONS = {
+    "universe_empty": 1,
+    "universe_fetch_failed": 1,
+    "all_fetch_failed": 1,
+    "missing_required_field:noncommPositions": 1,
+    "insufficient_history_all_markets": 1,
+    "incomplete_evaluation": 1,
+    "no_crowded_markets": 0,
+}
+
+# skip_code (set by analyze_market) -> reason when EVERY market was skipped for that cause.
+_ALL_SKIPPED_REASONS = {
+    "fetch_failed": "all_fetch_failed",
+    "missing_required_field": "missing_required_field:noncommPositions",
+    "insufficient_history": "insufficient_history_all_markets",
+}
+
 SKILL_NAME = "cot-contrarian-detector"
 SCHEMA_VERSION = "1.0"
 
@@ -176,6 +195,10 @@ class CotClient(FMPClient):
         return data, _redact(error, secret=self.api_key)
 
 
+class UniverseEmptyError(ValueError):
+    """The resolved COT universe contained no symbols."""
+
+
 def parse_symbols_arg(raw: str) -> list[str]:
     return [s.strip().upper() for s in raw.split(",") if s.strip()]
 
@@ -189,6 +212,15 @@ def resolve_universe(args: argparse.Namespace, client: CotClient) -> tuple[list[
     market_list = client.get_market_list()
     symbols = [row["symbol"] for row in market_list if row.get("symbol")]
     return symbols, "all_markets"
+
+
+def _has_position_fields(row: dict[str, Any]) -> bool:
+    """True if the row carries numeric non-commercial long AND short position fields."""
+    for key in ("noncommPositionsLongAll", "noncommPositionsShortAll"):
+        value = row.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
+    return True
 
 
 def analyze_market(
@@ -207,6 +239,7 @@ def analyze_market(
             "symbol": symbol,
             "status": "skipped",
             "reason": f"API fetch failed: {fetch_error}",
+            "skip_code": "fetch_failed",
             "weeks_available": 0,
         }
     if not rows:
@@ -214,10 +247,22 @@ def analyze_market(
             "symbol": symbol,
             "status": "skipped",
             "reason": "no data returned by API",
+            "skip_code": "fetch_failed",
             "weeks_available": 0,
         }
 
     sorted_rows = sort_dedupe_rows(rows)
+    if not any(_has_position_fields(row) for row in sorted_rows):
+        return {
+            "symbol": symbol,
+            "status": "skipped",
+            "reason": (
+                "required field missing: noncommPositionsLongAll/noncommPositionsShortAll "
+                "absent or non-numeric in every row"
+            ),
+            "skip_code": "missing_required_field",
+            "weeks_available": len(sorted_rows),
+        }
     net_series = [compute_net_position(row) for row in sorted_rows]
     weeks_available = len(net_series)
 
@@ -229,14 +274,17 @@ def analyze_market(
                 f"insufficient history: {weeks_available}/{args.short_lookback_weeks} "
                 "weeks (below short lookback)"
             ),
+            "skip_code": "insufficient_history",
             "weeks_available": weeks_available,
         }
 
     cot_index_3y = compute_cot_index(net_series, args.lookback_weeks)
     if cot_index_3y is None:
+        skip_code = "insufficient_history"
         if weeks_available < args.lookback_weeks:
             reason = f"insufficient history: {weeks_available}/{args.lookback_weeks} weeks"
         else:
+            skip_code = "flat_window"
             reason = (
                 f"flat net-position window over {args.lookback_weeks} weeks "
                 "(max == min, index undefined)"
@@ -245,6 +293,7 @@ def analyze_market(
             "symbol": symbol,
             "status": "skipped",
             "reason": reason,
+            "skip_code": skip_code,
             "weeks_available": weeks_available,
         }
 
@@ -286,7 +335,9 @@ def collect_results(
     """
     universe_symbols, universe_mode = resolve_universe(args, client)
     if not universe_symbols:
-        raise ValueError("No symbols to process. Check --symbols/--core or the FMP COT list API.")
+        raise UniverseEmptyError(
+            "No symbols to process. Check --symbols/--core or the FMP COT list API."
+        )
 
     as_of = datetime.strptime(args.as_of, "%Y-%m-%d").date()
     from_date = (as_of - timedelta(weeks=args.lookback_weeks + BUFFER_WEEKS)).strftime("%Y-%m-%d")
@@ -548,6 +599,43 @@ def generate_markdown_report(
     Path(output_path).write_text("\n".join(lines), encoding="utf-8")
 
 
+def _emit_zero_result(reason: str) -> int:
+    """Print the single machine-readable reason line to stderr; return its exit code."""
+    print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
+    return _ZERO_RESULT_REASONS.get(reason, 1)
+
+
+def explain_empty_screen(ok_results, skipped) -> str:
+    """Reason code for a run with no crowded market.
+
+    Decided from per-market decisions: a market is evaluated only if it reached a
+    classification (``ok``). Any skipped market means the screen is incomplete, so a run
+    can only be called a quiet day when every market was analyzed and none was crowded.
+    """
+    if ok_results and not skipped:
+        return "no_crowded_markets"
+    codes = {r.get("skip_code") for r in skipped}
+    if not ok_results and len(codes) == 1 and next(iter(codes)) in _ALL_SKIPPED_REASONS:
+        return _ALL_SKIPPED_REASONS[next(iter(codes))]
+    return "incomplete_evaluation"
+
+
+def _finish_empty_screen(ok_results, skipped, crowded) -> None:
+    """Emit the reason line (and exit non-zero) when the run found no crowded market."""
+    if crowded:
+        return
+    reason = explain_empty_screen(ok_results, skipped)
+    if reason == "all_fetch_failed":
+        print(
+            "Error: no market returned COT data. COT endpoints require an FMP Premium+ plan; "
+            "HTTP 402/403 means a plan restriction.",
+            file=sys.stderr,
+        )
+    code = _emit_zero_result(reason)
+    if code:
+        sys.exit(code)
+
+
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Screen CFTC COT reports for crowded large-speculator positioning "
@@ -626,7 +714,13 @@ def main() -> None:
 
     try:
         results, universe_symbols, universe_mode = collect_results(args, client)
-    except (ValueError, RuntimeError) as exc:
+    except UniverseEmptyError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(_emit_zero_result("universe_empty"))
+    except RuntimeError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(_emit_zero_result("universe_fetch_failed"))
+    except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
 
@@ -667,6 +761,7 @@ def main() -> None:
                 f"  {r['symbol']:6} {r['classification']:14} "
                 f"Index3y: {r['cot_index_3y']:5.1f}  Net: {r['net_position']:>10,}"
             )
+    _finish_empty_screen(ok_results, skipped, crowded)
 
 
 if __name__ == "__main__":
