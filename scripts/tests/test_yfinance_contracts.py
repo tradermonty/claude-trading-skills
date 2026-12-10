@@ -301,15 +301,6 @@ def test_theme_detector_grouped_batch_degrades_when_a_column_is_renamed(monkeypa
         assert entry["dist_from_52w_high"] is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Known consumer gap, not fixed here (#966 scope is the contract): "
-        "etf_scanner._get_etf_volume_ratio_yfinance reads the single-ticker frame as flat "
-        "columns, but yfinance 1.x returns (Price, Ticker) MultiIndex columns, so "
-        "float(DataFrame.mean()) raises and the volume ratio silently becomes None."
-    ),
-)
 def test_theme_detector_single_ticker_volume_ratio_reads_the_recorded_layout(monkeypatch):
     pd = pytest.importorskip("pandas")
     monkeypatch.syspath_prepend(str(ROOT / "skills/theme-detector/scripts"))
