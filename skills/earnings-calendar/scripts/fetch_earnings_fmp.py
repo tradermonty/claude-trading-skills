@@ -18,12 +18,94 @@ Usage:
 """
 
 import json
+import math
 import os
 import sys
 from datetime import datetime
 from typing import Optional
 
 from fmp_client import FMPClient
+
+# Machine-readable zero-result reasons (Issue #969). One ZERO_RESULT_REASON=<code> line on
+# stderr; an unknown code falls back to exit 1. Same convention as earnings-trade-analyzer
+# (docs/dev/provider-contracts.md).
+_ZERO_RESULT_REASONS = {
+    "calendar_fetch_failed": 1,
+    "no_profiles_returned": 1,
+    "profiles_missing_required_field:marketCap": 1,
+    "profiles_missing_required_field:exchange": 1,
+    "incomplete_profile_evaluation": 1,
+    "no_earnings_rows": 0,
+    "earnings_calendar_empty_unverified": 0,
+    "all_below_market_cap_floor": 0,
+    "all_non_us_exchange": 0,
+    "mixed_filters_rejected_all": 0,
+}
+
+_UNEVALUATED_CODES = {
+    "no_profile": "no_profiles_returned",
+    "no_cap": "profiles_missing_required_field:marketCap",
+    "no_exchange": "profiles_missing_required_field:exchange",
+}
+
+
+def _emit_zero_result(reason: str) -> int:
+    """Print the single machine-readable reason line to stderr; return its exit code."""
+    print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
+    return _ZERO_RESULT_REASONS.get(reason, 1)
+
+
+def _usable_market_cap(profile) -> Optional[float]:
+    """Return the profile's marketCap if it is a finite non-bool number, else None."""
+    cap = profile.get("marketCap") if isinstance(profile, dict) else None
+    if isinstance(cap, bool) or not isinstance(cap, (int, float)):
+        return None
+    if isinstance(cap, float) and not math.isfinite(cap):
+        return None
+    return cap
+
+
+def _classify_symbol(profile, min_cap: float, us_only: bool, us_exchanges) -> str:
+    """Decision for one symbol: a rejecting filter, or why it could not be evaluated."""
+    if not isinstance(profile, dict) or not profile:
+        return "no_profile"
+    cap = _usable_market_cap(profile)
+    if cap is None:
+        return "no_cap"
+    if cap < min_cap:
+        return "below_cap"
+    if not us_only:
+        return "passed"
+    exchange = profile.get("exchange")
+    if not isinstance(exchange, str):
+        return "no_exchange"
+    return "passed" if exchange in us_exchanges else "non_us"
+
+
+def explain_empty_filter(earnings, profiles, min_cap, us_only, us_exchanges) -> str:
+    """Reason code for a run whose market-cap/exchange filter left zero rows.
+
+    Inverse accounting: a symbol counts as evaluated only if a named criterion rejected it
+    on usable data. Any symbol that could not be evaluated (no profile, no usable
+    marketCap, missing exchange) makes the run a data failure (exit 1), never a quiet day.
+    """
+    symbols = {e.get("symbol") for e in earnings if isinstance(e, dict) and e.get("symbol")}
+    if not symbols:
+        return "no_earnings_rows"
+    decisions = {
+        s: _classify_symbol(profiles.get(s), min_cap, us_only, us_exchanges) for s in symbols
+    }
+    unevaluated = {d for d in decisions.values() if d in _UNEVALUATED_CODES}
+    if unevaluated:
+        if len(unevaluated) == 1 and all(d in unevaluated for d in decisions.values()):
+            return _UNEVALUATED_CODES[next(iter(unevaluated))]
+        return "incomplete_profile_evaluation"
+    rejected = set(decisions.values())
+    if rejected == {"below_cap"}:
+        return "all_below_market_cap_floor"
+    if rejected == {"non_us"}:
+        return "all_non_us_exchange"
+    return "mixed_filters_rejected_all"
 
 
 class FMPEarningsCalendar:
@@ -146,8 +228,8 @@ class FMPEarningsCalendar:
 
             # Filter by market cap and exchange
             if profile:
-                market_cap = profile.get("marketCap", 0)
-                if market_cap < self.MIN_MARKET_CAP:
+                market_cap = _usable_market_cap(profile)
+                if market_cap is None or market_cap < self.MIN_MARKET_CAP:
                     continue
 
                 exchange = profile.get("exchange", "N/A")
@@ -394,13 +476,13 @@ def main():
     # Step 1: Fetch earnings calendar
     print("Step 1: Fetching earnings calendar...", file=sys.stderr)
     earnings = client.fetch_earnings_calendar(start_date, end_date)
-    if earnings is None:
-        sys.exit(1)
+    if not isinstance(earnings, list):
+        sys.exit(_emit_zero_result("calendar_fetch_failed") or 1)
 
     if len(earnings) == 0:
         print("⚠️  Warning: No earnings announcements found for date range", file=sys.stderr)
         print(json.dumps([], indent=2))
-        sys.exit(0)
+        sys.exit(_emit_zero_result("earnings_calendar_empty_unverified"))
 
     # Step 2: Fetch company profiles
     print("", file=sys.stderr)
@@ -416,7 +498,10 @@ def main():
     if len(filtered_earnings) == 0:
         print("⚠️  Warning: No companies with market cap >$2B found", file=sys.stderr)
         print(json.dumps([], indent=2))
-        sys.exit(0)
+        reason = explain_empty_filter(
+            earnings, profiles, client.MIN_MARKET_CAP, client.us_only, client.US_EXCHANGES
+        )
+        sys.exit(_emit_zero_result(reason))
 
     # Step 4: Process earnings data
     print("", file=sys.stderr)

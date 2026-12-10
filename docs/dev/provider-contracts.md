@@ -560,6 +560,88 @@ incomplete. First match wins:
 Before this change `scan --fmp-universe` exited 0 in every empty case above and
 printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 
+**earnings-calendar** (`fetch_earnings_fmp.py`, `_ZERO_RESULT_REASONS`,
+`explain_empty_filter`). The reason line is printed after the (empty) `[]` JSON is
+written to stdout. The run is decided per earnings symbol: a symbol counts as evaluated
+only if the market-cap floor or the US-exchange filter rejected it on usable data (a
+finite numeric `marketCap`; a string `exchange` unless `us_only` is off). A symbol
+whose profile never came back, lacks a usable `marketCap`, or (after clearing the cap
+floor) lacks `exchange` is not evaluated. Before this change `filter_by_market_cap`
+dropped those rows silently, so a profile outage ended with `[]` and exit 0. A profile
+with a null or non-numeric `marketCap` is now skipped the same way a missing one always
+was, instead of raising `TypeError`. Non-empty runs are unchanged. First match wins:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `calendar_fetch_failed` | the calendar fetch returned no usable body (`None` on transport/HTTP/rate-limit failure, an `Error Message` body, or a non-list body) | 1 |
+| `earnings_calendar_empty_unverified` | the calendar returned a clean `[]`. Unlike earnings-trade-analyzer, this skill does not consult the XNYS session calendar (that would add a generated module and `pandas-market-calendars` to a requests-only skill), so a quiet window cannot be told from a silent provider drop; it is reported as quiet, exit 0, under a distinct code so a scheduler can still tell it apart | 0 |
+| `no_earnings_rows` | rows came back but none carries a `symbol` | 0 |
+| `no_profiles_returned` | every earnings symbol is missing its profile | 1 |
+| `profiles_missing_required_field:marketCap` | every symbol has a profile but none has a usable `marketCap` | 1 |
+| `profiles_missing_required_field:exchange` | every symbol clears the cap floor on usable data but none has a string `exchange` | 1 |
+| `incomplete_profile_evaluation` | some symbols were rejected on usable data and others were not evaluated, or the unevaluated symbols fail for different reasons | 1 |
+| `all_below_market_cap_floor` | every symbol was evaluated and rejected by the $2B floor | 0 |
+| `all_non_us_exchange` | every symbol cleared the floor and was rejected by the US-exchange filter | 0 |
+| `mixed_filters_rejected_all` | every symbol was evaluated and rejected, by a mix of both filters | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+**cot-contrarian-detector** (`screen_cot_crowding.py`, `_ZERO_RESULT_REASONS`,
+`explain_empty_screen`). Each skipped market in the JSON `skipped` list now carries a
+`skip_code` (`fetch_failed`, `missing_required_field`, `insufficient_history`,
+`flat_window`) next to its `reason`. A market counts as evaluated only if it reached a
+COT Index classification (`status: ok`). The reason line is printed after the reports
+are written, when no market is `CROWDED_LONG`/`CROWDED_SHORT`; a run with at least one
+crowded market emits no line and keeps exit 0 even if other markets were skipped. The
+universe codes exit before any report is written. `compute_net_position` is unchanged
+(a missing field still counts as 0 for a row); the consumer instead skips a market
+whose rows all lack a numeric `noncommPositionsLongAll` or `noncommPositionsShortAll`,
+which previously surfaced as a flat window. A flat window over a full lookback is
+treated as unevaluated, not as a quiet market, because real positioning never stays
+constant for years and a constant series is the signature of a coerced or renamed field.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_empty` | the resolved symbol list is empty (empty `--symbols`, or the COT market list returned no rows with a `symbol`) | 1 |
+| `universe_fetch_failed` | the COT market list request failed (HTTP, plan restriction, invalid JSON) | 1 |
+| `all_fetch_failed` | every market's report fetch failed or returned no rows; the message names the FMP Premium+ plan requirement (HTTP 402/403 is a plan restriction) | 1 |
+| `missing_required_field:noncommPositions` | every market was skipped because no row carries numeric `noncommPositionsLongAll` and `noncommPositionsShortAll` | 1 |
+| `insufficient_history_all_markets` | every market was skipped for too little history; exit 1 because it cannot be told from a schema problem | 1 |
+| `incomplete_evaluation` | no crowded market and at least one market was skipped for a data reason (mixed causes, a flat window, or some markets analyzed and others skipped) | 1 |
+| `no_crowded_markets` | every market was analyzed and none is crowded; an ordinary quiet week | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+**parabolic-short-trade-planner** (`screen_parabolic.py`, `_ZERO_RESULT_REASONS`,
+`explain_empty_result`). The fail-closed live paths keep their `SystemExit` message and
+exit status 1 and print their code first; the missing `FMP_API_KEY` and usage errors
+(`--universe finviz-csv` without `--universe-csv`) are configuration errors and carry no
+code. The remaining codes are emitted after the JSON and Markdown reports are written,
+when the final candidate list (after `--watch-min-grade` and `--top`) is empty, and are
+decided from per-symbol outcomes recorded by `screen_one_candidate`: `rejected` (a named
+criterion on usable data), `insufficient_history`, `price_fetch_failed`,
+`not_attempted` (never reached because `--max-api-calls` stopped the loop) or reaching
+scoring. Both `--dry-run` and live runs emit these codes. First match wins in the order
+below.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_unavailable` | live: the universe fetch returned no symbols (provider failure and empty universe are not distinguishable here) | 1 |
+| `earnings_calendar_fetch_failed` | live: the earnings calendar is `None` or a non-list body | 1 |
+| `earnings_calendar_malformed_rows` | live: the calendar has unparsable rows | 1 |
+| `max_api_calls_exhausted` | live: the budget ran out before any price fetch | 1 |
+| `price_fetch_failed_all` | live: every attempted price fetch failed | 1 |
+| `price_fetch_incomplete` | empty result and at least one price fetch failed (also recorded in `data_quality`) | 1 |
+| `universe_truncated_by_budget` | empty result and `--max-api-calls` stopped the loop before every symbol was attempted | 1 |
+| `insufficient_history` | empty result and a symbol could not be evaluated: fewer than 21 usable bars, no bar on or before `--as-of`, or an undefined ATR | 1 |
+| `all_filtered_by_watch_grade` | symbols were scored but `--watch-min-grade` removed every one | 0 |
+| `all_truncated_by_top` | symbols passed `--watch-min-grade` but `--top` (<= 0) emptied the list | 0 |
+| `all_rejected_by_thresholds` | every symbol was evaluated and rejected by invalidation rules or the ROC, extension and ATR thresholds; an ordinary quiet day | 0 |
+| `no_symbols_evaluated` | nothing was evaluated at all (for example an empty fixture); not a quiet day | 1 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+A run with at least one candidate emits no line and keeps exit 0 even if other symbols
+could not be evaluated; those are still listed in `data_quality`. Before this change an
+empty run always exited 0.
+
 ## Ownership table (this slice)
 
 | Endpoint | Owners (skills that call it) |
@@ -580,6 +662,11 @@ printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 | `market-breadth-summary` (trader-monty) | market-breadth-analyzer (`csv_client.py`) |
 | `uptrend-ratio-timeseries` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst (`analyze_sector_rotation.py`), breadth-chart-analyst (`fetch_breadth_csv.py`), theme-detector (`uptrend_client.py`) |
 | `uptrend-sector-summary` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst, theme-detector, breadth-chart-analyst |
+| `premium-index` (binance, offline-only) | crypto-regime-analyzer (`binance_payloads.py`) |
+| `alpaca-assets` (alpaca, offline-only) | parabolic-short-trade-planner (`alpaca_inventory_adapter.py`) |
+| `alpaca-account`, `alpaca-positions` (alpaca, offline-only) | portfolio-manager (`check_alpaca_connection.py`) |
+| `download-single` (yfinance) | macro-regime-detector (`fmp_client.py`), market-top-detector (`fmp_client.py`), theme-detector (`etf_scanner.py` `_get_cached`) |
+| `download-grouped` (yfinance) | theme-detector (`etf_scanner.py` batch metrics) |
 | `calendar-usd` (fxmacrodata) | fxmacrodata-calendar (`fetch_calendar.py`) |
 
 Owners are validated against `skills-index.yaml` by `check` — an owner naming a
@@ -932,15 +1019,16 @@ newest date.
 
 ## Out of scope (this slice)
 
-Binance funding now has consumer-side selected-batch and cache validation in
+Binance funding has a registered offline-only contract (see "Binance funding contract"
+below) and no canary. It also has consumer-side selected-batch and cache validation in
 `crypto-regime-analyzer`: malformed selected rates cannot publish/cache a valid
 prefix, and cached keys/rates must match the requested cohort and numeric bounds.
 Its fixtures are explicitly synthetic, not recorded live responses. A single
 keyless acquisition attempt for this change returned HTTP 451; no restriction
-was bypassed. Binance still lacks a registered recorded-response contract and
-scheduled canary, and remains part of the open #332 scope below.
+was bypassed. Binance has no recorded real response and no scheduled canary,
+by decision, not by omission.
 
-- Providers still without contracts: yfinance, Binance and Alpaca (FXMacroData is covered, see "FXMacroData calendar contract"). CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
+- Providers still without contracts: none of the providers listed in #966. Binance (offline-only, see "Binance funding contract"), Alpaca (offline-only, see "Alpaca contracts"), yfinance and FXMacroData (see "yfinance download contracts" and "FXMacroData calendar contract") are covered. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
 - Every `/stable` endpoint above marked ❌ in the "Covered in slice 1" column.
 - Zero-result reason codes for the `company-screener` consumers (slice 2b — the
   inventory above is 2b's prerequisite and was delivered in 2a).
@@ -963,19 +1051,20 @@ python3 scripts/check_provider_contracts.py check
 # Live probe. --provider fmp (default) needs FMP_API_KEY and makes one GET per
 # contract (query-param auth). --provider trader-monty probes the keyless public
 # CSVs. --provider coingecko probes the keyless JSON universe endpoint.
+# --provider yfinance makes one yf.download call per contract and skips with a SKIP message when yfinance is not installed.
 # --provider fxmacrodata makes one keyless GET of the USD calendar (no key is ever sent).
 # --provider all runs every provider. Scores each response, writes a JSON report
 # (default reports/<provider>_canary_<date>.json) with a top-level "provider"
 # key, and exits 1 if any contract is not ok.
-python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,fxmacrodata,all}] [--max-calls N] [--report PATH]
+python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,yfinance,fxmacrodata,all}] [--max-calls N] [--report PATH]
 
 # Render a canary report as markdown (stdout, or appended to --summary-file such as
 # $GITHUB_STEP_SUMMARY). --github also prints ::error / ::warning annotations to
 # stdout. Stdlib only. Exits 0 for missing/malformed reports (report problems never gate);
 # argument or write errors exit non-zero.
-python3 scripts/check_provider_contracts.py summarize --report PATH [--provider {fmp,trader-monty,coingecko,fxmacrodata,all}] [--summary-file PATH] [--github]
+python3 scripts/check_provider_contracts.py summarize --report PATH [--provider {fmp,trader-monty,coingecko,yfinance,fxmacrodata,all}] [--summary-file PATH] [--github]
 # A report's own "provider" key picks the titles: absent or fmp uses FMP titles,
-# trader-monty uses Public CSV titles, coingecko, fxmacrodata or all uses Provider titles.
+# trader-monty uses Public CSV titles, coingecko, yfinance, fxmacrodata or all uses Provider titles.
 # --provider only chooses the title when the report is missing.
 ```
 
@@ -1227,6 +1316,138 @@ a responding endpoint cannot hide another endpoint's outage. The generic
 FMP/CSV/`all` health policy is unchanged. Hosted/scheduled acceptance, other
 providers and other #332 work remain open; no notification Issue or workflow
 was dispatched by these local tests.
+
+## Binance funding contract (Issue #966)
+
+`config/provider-contracts/binance/premium-index.v1.json` contracts the USDS-M futures
+`GET /fapi/v1/premiumIndex` array read by `crypto-regime-analyzer`
+(`binance_payloads.py` `funding_from_response`). Only the two fields the consumer reads
+are contracted: `symbol` (non-blank string) and `lastFundingRate` (string in the
+documentation; the consumer also accepts int and float). The other documented row
+fields appear only in `response_fixture`, which shows the row shape.
+
+The fixture is **not a live recording**. It is built from the official documentation
+(https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Mark-Price,
+read 2026-12-09) with fictional symbols and rates. The documentation page shows the
+single-symbol object and gives no array example, so the array shape is taken from the
+consumer and the object schema. A live capture would replace it, so the fixture does
+not certify live compatibility.
+
+**Decision: no live probe.** The contract sets `offline_only`, a required reason string
+for this provider. A keyless GET from the maintainer's region returned HTTP 451 on
+2026-12-05 (#332), and GitHub-hosted US runners are geo-blocked too, so a canary could
+only report a regional block, never contract drift. No restriction is bypassed.
+`_select_contracts` skips offline-only contracts, so `canary --provider all` and
+`health` neither probe nor expect them, and `--provider binance` is not a valid choice.
+`check` still validates the contract. Revisit if a permitted runner region or a
+different public endpoint becomes available.
+
+`scripts/tests/test_binance_contracts.py` runs the recorded shape through the real
+consumer and fails when `symbol` or `lastFundingRate` is renamed or changes type.
+Consumer and cache validation remain covered by #960.
+
+## Alpaca contracts (Issue #966)
+
+Three offline-only contracts cover the Alpaca trading-API responses that repository
+code parses over HTTP. `contract.offline_only` is a required reason string for this
+provider; `_select_contracts` skips such contracts, so `canary --provider all` and
+`health` neither probe nor expect them, and `--provider alpaca` is not a valid choice.
+`check` still validates them.
+
+| Contract | Endpoint | Consumer | Contracted fields |
+|---|---|---|---|
+| `alpaca-assets` | `GET /v2/assets/{symbol}` | parabolic-short-trade-planner, `alpaca_inventory_adapter.py` | `shortable` |
+| `alpaca-account` | `GET /v2/account` | portfolio-manager, `check_alpaca_connection.py` | `status`, `account_number`, `equity`, `cash`, `buying_power`, `portfolio_value` |
+| `alpaca-positions` | `GET /v2/positions` | portfolio-manager, `check_alpaca_connection.py` | `symbol`, `qty`, `avg_entry_price`, `current_price`, `market_value`, `unrealized_pl`, `unrealized_plpc` |
+
+**Decision: no live probe.** Every call needs an account key id and secret. The
+contract check never reads, requires or prints them, and neither the scheduled canary
+nor GitHub-hosted runners hold Alpaca secrets. Revisit if a paper-account secret is
+provisioned under the FMP canary's secret-handling rules.
+
+The fixtures are **not recordings**. They are built from the official documentation
+(https://docs.alpaca.markets/reference/get-v2-assets-symbol_or_asset_id,
+https://docs.alpaca.markets/reference/getaccount-1 and
+https://docs.alpaca.markets/reference/getallopenpositions, all read 2026-12-09) with
+fictional values and a fictional account number. Only the fields the consumer code
+reads are contracted.
+
+Not contracted: `normalize_alpaca_positions.py` and the portfolio-manager analysis
+read positions saved from the Alpaca MCP server, not an HTTP response, so no HTTP
+contract applies. The market-data host calls (`/v2/stocks/.../quotes/latest` in
+`check_alpaca_connection.py` and `/v2/stocks/{symbol}/bars` in
+`alpaca_market_data_adapter.py`) are not covered by this change and stay open.
+
+Known gaps, recorded not fixed:
+
+- `alpaca_inventory_adapter.py` reads a boolean `easy_to_borrow`, but the current
+  documentation lists `borrow_status` (`easy_to_borrow` or `hard_to_borrow`) and no
+  `easy_to_borrow` field. A response shaped like the documentation therefore reads as
+  not easy-to-borrow and the adapter never reports `can_open_new_short`. This fails
+  closed. `easy_to_borrow` is not contracted; the test
+  `test_assets_documented_borrow_status_is_not_read_by_the_adapter` pins the current
+  behaviour so the consumer fix is visible. Confirm against a live paper-account
+  response before changing the adapter.
+- The adapter converts `shortable` with `bool()`, so a string such as `"false"` is
+  treated as true. The row contract rejects a non-boolean `shortable`; the adapter does
+  not.
+
+`scripts/tests/test_alpaca_contracts.py` runs the documented shapes through the real
+consumers and fails when a consumed field is renamed or changes type.
+
+## yfinance download contracts (Issue #966)
+
+yfinance is a Python library, not a REST endpoint, so these contracts describe the
+DataFrame layout the consumers read from `yf.download`, not an HTTP response. The
+contract files use `path: "yfinance.download"` and put the call arguments in `query`.
+`response_fixture` is a split projection of the real frame (`column_levels`,
+`columns`, ISO `index`, `data`), produced by `frame_to_payload` in
+`scripts/provider_contracts.py`. `fixture` holds the flat per-day, per-symbol rows
+(`date`, `symbol`, `open`, `high`, `low`, `close`, `volume`) that `normalize_yfinance`
+derives from it. Both were recorded on 2026-12-09 with yfinance 1.8.0, kept to three
+trading days and the five consumed price columns, with every numeric value replaced by a fictional value of the same type, because real prices are not redistributed.
+
+Live paths, confirmed in `skills/*/scripts` (non-test code):
+
+| Consumer | Call | Reads | Reached when |
+| --- | --- | --- | --- |
+| macro-regime-detector `fmp_client.py` `_get_from_yfinance` | `yf.download(sym, start, end, auto_adjust=True)` | `Open/High/Low/Close/Volume` after `droplevel(1)` of `(Price, Ticker)` columns | No FMP key (always), or FMP returns no usable history |
+| market-top-detector `fmp_client.py` `_get_hist_from_yfinance` (also `_get_quote_from_yfinance`) | same call | same columns | FMP returns no usable history or quote, for example gated indexes |
+| theme-detector `etf_scanner.py` `_get_cached` | `yf.download(sym, period/start/end)` | `Volume` (volume ratio) | No FMP key, or FMP returns no volume |
+| theme-detector `etf_scanner.py` `_batch_stock_metrics_yfinance` | `yf.download(list, group_by="ticker", threads=True)` | `data[sym]["Close"/"High"/"Low"]` of `(Ticker, Price)` columns | FMP RSI/range metrics missing for a symbol |
+
+Not contracted: `Ticker(sym).info["trailingPE"]` in theme-detector is a separate
+yfinance call. A missing value already degrades to `None` with a warning.
+
+| Endpoint | Layout | Owners |
+| --- | --- | --- |
+| `download-single` | `(Price, Ticker)`, one symbol (`SPY`) | macro-regime-detector, market-top-detector, theme-detector |
+| `download-grouped` | `(Ticker, Price)` with `group_by="ticker"` (`SPY`, `XLK`) | theme-detector |
+
+`normalize_yfinance` fails on swapped or missing column levels, a missing symbol or
+price column, an index that is not canonical `YYYY-MM-DD`, ragged data and any
+non-numeric, boolean, `None`, NaN or infinite cell. Extra columns such as `Adj Close`
+are tolerated. `scripts/tests/test_yfinance_contracts.py` also feeds the recorded
+frame, rebuilt as a real pandas DataFrame, through the real consumers, and checks that
+a renamed column makes each consumer return `None` or null metrics.
+
+Known consumer gap, left unfixed here: with yfinance 1.x and pandas 3, the
+single-symbol `_get_etf_volume_ratio_yfinance` in theme-detector reads the
+`(Price, Ticker)` frame as flat columns, `float(DataFrame.mean())` raises, and the
+volume ratio silently becomes `None`. The strict `xfail` test in
+`test_yfinance_contracts.py` turns into a failure once that is fixed, which is the
+signal to remove the marker.
+
+Canary: `check_provider_contracts.py canary --provider yfinance` makes one
+`yf.download` call per contract (two in total), with `period="5d"`, `interval="1d"`,
+`progress=False` and a 10-second timeout. yfinance is imported only inside the probe.
+When it is not installed, the run prints a `SKIP` message, writes a report with
+`"skipped": {"provider": "yfinance", "reason": "yfinance_not_installed"}` and exits 0,
+and `--provider all` drops the yfinance contracts and runs the rest. yfinance needs no
+key. No scheduled workflow is added, because Yahoo access from shared CI runners is
+unreliable and yfinance is unofficial; the canary is run on demand where the library is
+installed. The recording is not a guarantee for other yfinance versions or a future
+entitlement.
 
 ## FXMacroData calendar contract (Issue #966)
 

@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "provider": "alpaca",
+  "endpoint": "alpaca-positions",
+  "path": "/v2/positions",
+  "query": {},
+  "contract_version": 1,
+  "recorded_on": "2026-12-09",
+  "recording": "NOT a live recording. Shape built from the official Alpaca Trading API documentation (https://docs.alpaca.markets/reference/getallopenpositions, read 2026-12-09). All values are fictional. Read by check_alpaca_connection.py test_positions: the seven fields below are required by require_object and converted with float(). The documentation does not give an array example for an empty account; the consumer accepts an empty list but the contract requires a populated row.",
+  "owners": [
+    "portfolio-manager"
+  ],
+  "tier_notes": "Requires credentials. All seven fields are decimal strings in the documentation; unrealized_plpc is a factor of 1.",
+  "offline_only": "Excluded from live probing: every Alpaca trading-API call needs account credentials (APCA key id and secret), which this repository's scheduled canary and GitHub-hosted runners do not hold, and the contract check never reads or requires them. The fixture is built from the official documentation and is not a recording. Revisit if a paper-account secret is provisioned under the FMP canary's secret-handling rules.",
+  "required_fields": {
+    "symbol": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "qty": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "avg_entry_price": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "current_price": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "market_value": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "unrealized_pl": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "unrealized_plpc": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    }
+  },
+  "optional_fields": [],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "A probe must return at least one object."
+  },
+  "fixture": [
+    {
+      "symbol": "AAA",
+      "qty": "10",
+      "avg_entry_price": "50.00",
+      "current_price": "55.00",
+      "market_value": "550.00",
+      "unrealized_pl": "50.00",
+      "unrealized_plpc": "0.10"
+    }
+  ],
+  "response_fixture": [
+    {
+      "symbol": "AAA",
+      "qty": "10",
+      "avg_entry_price": "50.00",
+      "current_price": "55.00",
+      "market_value": "550.00",
+      "unrealized_pl": "50.00",
+      "unrealized_plpc": "0.10"
+    }
+  ]
+}
