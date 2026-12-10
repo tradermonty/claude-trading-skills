@@ -25,7 +25,7 @@ least one nonempty HTTP 200 response. Contract drift remains report-only.
 
 Usage:
     python3 scripts/check_provider_contracts.py check
-    python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,all}]
+    python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,fxmacrodata,all}]
         [--max-calls N] [--report PATH]
     python3 scripts/check_provider_contracts.py summarize --report PATH
         [--summary-file PATH] [--github]
@@ -62,6 +62,7 @@ from scripts.provider_contracts import (  # noqa: E402
     COINGECKO_PROBES,
     DEPRECATION,
     FATAL,
+    FXMACRODATA_PROBES,
     Anomaly,
     Contract,
     ContractLoadError,
@@ -69,6 +70,7 @@ from scripts.provider_contracts import (  # noqa: E402
     coingecko_response_count,
     load_contracts,
     normalize_coingecko,
+    normalize_fxmacrodata,
     parse_csv_rows,
     redact_url,
     validate_contract_file,
@@ -282,6 +284,62 @@ def _build_coingecko_fetch() -> ProviderFetch:
     return fetch
 
 
+def _build_fxmacrodata_fetch() -> ProviderFetch:
+    """One bounded keyless GET to the reviewed FXMacroData calendar; no key, no retries.
+
+    FXMACRODATA_API_KEY is deliberately never read: the public USD calendar works
+    without a key, and the canary must not require or transmit one.
+    """
+    import requests
+
+    def fetch(contract: Contract) -> FetchResult:
+        probe = FXMACRODATA_PROBES.get(contract.endpoint)
+        if (
+            not probe
+            or contract.format != "json"
+            or (contract.endpoint_path, contract.query) != probe
+        ):
+            return FetchResult(-1, None, [Anomaly("unsupported_probe_configuration", FATAL)])
+        response = None
+        limit = 2 * 1024 * 1024
+        try:
+            response = requests.get(
+                "https://api.fxmacrodata.com" + probe[0],
+                params=dict(probe[1]),
+                headers={"User-Agent": "claude-trading-skills-fxmacrodata-canary/1.0"},
+                timeout=30,
+                allow_redirects=False,
+                stream=True,
+            )
+            if response.status_code != 200:
+                return FetchResult(response.status_code, None)
+            buffer = bytearray()
+            for chunk in response.iter_content(chunk_size=64 * 1024):
+                buffer.extend(chunk)
+                if len(buffer) > limit:
+                    return FetchResult(200, None, [Anomaly("body_too_large", FATAL)])
+        except requests.exceptions.RequestException:
+            return FetchResult(-1, None, [Anomaly("transport_error", FATAL)])
+        finally:
+            if response is not None:
+                response.close()
+        try:
+            payload = json.loads(bytes(buffer).decode("utf-8"))
+        except (ValueError, UnicodeError):
+            return FetchResult(200, None, [Anomaly("parse_error", FATAL)])
+        observed = (
+            len(payload["data"])
+            if isinstance(payload, dict) and isinstance(payload.get("data"), list)
+            else 0
+        )
+        try:
+            return FetchResult(200, normalize_fxmacrodata(payload), observed_rows=observed)
+        except ValueError:
+            return FetchResult(200, None, [Anomaly("invalid_fxmacrodata_payload", FATAL)], observed)
+
+    return fetch
+
+
 def _resolve_fetchers(
     contracts: dict[str, Contract], fetch: FetchFn | dict[str, ProviderFetch]
 ) -> dict[str, ProviderFetch]:
@@ -358,7 +416,7 @@ def _default_report_path(provider: str = _FMP_PROVIDER) -> Path:
     return _REPO_ROOT / "reports" / f"{provider}_canary_{date.today().isoformat()}.json"
 
 
-_PROVIDER_CHOICES = ("fmp", "trader-monty", "coingecko", "all")
+_PROVIDER_CHOICES = ("fmp", "trader-monty", "coingecko", "fxmacrodata", "all")
 
 
 def _select_contracts(contracts: dict[str, Contract], provider: str) -> dict[str, Contract]:
@@ -410,6 +468,8 @@ def cmd_canary(args: argparse.Namespace) -> int:
     for provider_name in {c.provider for c in contracts.values()} - {_FMP_PROVIDER}:
         if provider_name == "coingecko":
             fetchers[provider_name] = _build_coingecko_fetch()
+        elif provider_name == "fxmacrodata":
+            fetchers[provider_name] = _build_fxmacrodata_fetch()
         elif provider_name == "trader-monty":
             fetchers[provider_name] = _build_public_csv_fetch()
         else:
@@ -484,7 +544,7 @@ def _titles(report: dict[str, Any] | None, provider: str | None) -> dict[str, st
     chosen = reported if isinstance(reported, str) and reported else provider
     if chosen in (None, "", _FMP_PROVIDER):
         return _FMP_TITLES
-    if chosen in {"all", "coingecko"}:
+    if chosen in {"all", "coingecko", "fxmacrodata"}:
         return _NEUTRAL_TITLES
     return _PUBLIC_TITLES
 
