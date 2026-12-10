@@ -148,9 +148,9 @@ average. The composite score stays untouched and
 Inspect the `market_status_overlay` block (`status`, `legacy_state`, `cap_pct`,
 `applied`, `reason`, `days_since_ftd`, `per_index`, `pressure_reasons`), also shown
 in the Markdown report. The caps are uncalibrated, IBD-inspired model choices.
-IBD's own guidance is cited only from secondary reports
-([risk management rules](https://inkl.com/news/trump-tariff-sell-off-how-ibd-s-risk-management-rules-avoided-big-losses),
-[after a follow-through day](https://www.inkl.com/news/how-to-invest-after-a-follow-through-day-3-breakout-stocks-to-watch)).
+IBD's own guidance is cited only from secondary reports: inkl.com summaries
+of IBD articles on its risk management rules during the Trump tariff sell-off and on
+investing after a follow-through day. inkl.com has since removed both pages.
 A maintainer test found that varying exposure by these signals barely changed
 index-level returns (S&P 500, Nasdaq, RSP, SPY, QQQ) versus holding the same
 average exposure. The ceiling judges whether the environment supports adding
