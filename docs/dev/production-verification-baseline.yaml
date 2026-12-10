@@ -310,6 +310,10 @@ skills:
       - reviewed_files: screen_dividend_growth_rsi.py, fmp_client.py
       - collector: python3 scripts/backfill_security_review.py --reviewer-confirmed dividend-growth-pullback-screener
       - checklist: docs/dev/security-review-checklist.md; scope and gaps in docs/dev/issue-778-credential-diagnostics.md
+      - refresh_date: "2026-12-09"
+      - refresh_reviewer: "Codex independent code_review_1000, round 2; five security dimensions confirmed"
+      - refresh_scope: "Issue #1000 dividend missing-evidence changes; reviewed source SHA256 and commands recorded in docs/plans/issue1000-dividend-missing-evidence.md"
+      - refresh_checks: "Reviewer-confirmed collector clean for this skill; check_skill_deps.py check passed"
 - id: downtrend-duration-analyzer
   profile: executable_standalone_trading
   overrides:
@@ -802,6 +806,10 @@ skills:
       - reviewed_files: screen_dividend_stocks.py, fmp_client.py, _price_bars.py
       - collector: python3 scripts/backfill_security_review.py --reviewer-confirmed value-dividend-screener
       - checklist: docs/dev/security-review-checklist.md; scope and gaps in docs/dev/issue-778-credential-diagnostics.md
+      - refresh_date: "2026-12-09"
+      - refresh_reviewer: "Codex independent code_review_1000, round 2; five security dimensions confirmed"
+      - refresh_scope: "Issue #1000 dividend missing-evidence changes; reviewed source SHA256 and commands recorded in docs/plans/issue1000-dividend-missing-evidence.md"
+      - refresh_checks: "Reviewer-confirmed collector clean for this skill; check_skill_deps.py check passed"
 - id: vcp-screener
   profile: executable_workflow_trading
   overrides:
