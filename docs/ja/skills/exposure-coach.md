@@ -175,9 +175,8 @@ ftd-detectorのJSONに統合された`market_state.market_status`がある場合
 
 結果の`market_status_overlay`ブロックを確認します。項目は`status`、`legacy_state`、`cap_pct`、`applied`、`reason`、`days_since_ftd`、`per_index`、`pressure_reasons`です。Markdownレポートにも表示します。
 
-これらのcapは、IBDに着想を得た未較正のモデル上の選択です。IBD自身の指針は二次報道からの引用にとどまります。
-[リスク管理ルール](https://inkl.com/news/trump-tariff-sell-off-how-ibd-s-risk-management-rules-avoided-big-losses)、
-[FTD後の投資](https://www.inkl.com/news/how-to-invest-after-a-follow-through-day-3-breakout-stocks-to-watch)を参照してください。
+これらのcapは、IBDに着想を得た未較正のモデル上の選択です。IBD自身の指針は二次報道からの引用にとどまります。引用元は、トランプ関税による急落時のIBDのリスク管理ルールと、
+FTD後の投資を扱った inkl.com の要約記事です。どちらのページも inkl.com から削除されています。
 メンテナーの検証では、これらのシグナルでエクスポージャーを変えても、同じ平均エクスポージャーを保つ場合と比べて、指数レベルのリターン（S&P 500、Nasdaq、RSP、SPY、QQQ）はほとんど変わりませんでした。
 この上限は、個別株を買い増せる環境かどうかを判断するためのもので、指数売買のシグナルではありません。
 

@@ -3,11 +3,20 @@
   "entries": [
     {
       "url": "https://site.financialmodelingprep.com/developer/docs",
-      "statuses": [403],
-      "reason": "Repeated HEAD/GET 403 from automated clients (weekly runs through 2026-11-09 and bounded recheck 2026-11-12); bot-blocked and unverifiable, not proof of link health. Revisit before expiry.",
+      "statuses": [
+        403
+      ],
+      "reason": "Repeated HEAD/GET 403 from automated clients (weekly runs through 2026-11-09, bounded recheck 2026-11-12, recheck 2026-12-09); bot-blocked and unverifiable, not proof of link health. Revisit before expiry.",
       "owner": "tradermonty",
       "issue": "https://github.com/tradermonty/claude-trading-skills/issues/660",
-      "expires_on": "2026-12-31"
+      "expires_on": "2027-06-30"
+    },
+    {
+      "url": "https://uptrend-dashboard.streamlit.app",
+      "reason": "Streamlit Community Cloud redirects automated clients through its auth flow until the redirect limit is hit (scheduled runs 2026-11-30 and 2026-12-07); the app opened in a browser on 2026-12-09. Unverifiable by the checker, not proof of link health. Revisit before expiry.",
+      "owner": "tradermonty",
+      "issue": "https://github.com/tradermonty/claude-trading-skills/issues/660",
+      "expires_on": "2027-06-30"
     }
   ]
 }

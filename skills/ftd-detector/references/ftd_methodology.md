@@ -314,8 +314,10 @@ accumulates and key averages are lost. Under pressure returns to confirmed when 
 ages off and the indexes regain the 50-day line, with no new FTD. Secondary sources (IBD's
 official rule text was not verified):
 
-- https://inkl.com/news/why-we-wait-for-a-follow-through-day-before-declaring-an-uptrend
-- https://inkl.com/news/how-to-spot-a-stock-market-bottom-this-signal-marks-all-major-lows
+- inkl.com summary of an IBD article on why IBD waits for a follow-through day before
+  declaring an uptrend (page since removed)
+- inkl.com summary of an IBD article on the signal that marks major market bottoms
+  (page since removed)
 - https://origin.williamoneil.com/tag/distribution-days/page/2
 
 The numeric thresholds (5 and 6 distribution days, the 50-session SMA, the 10%
