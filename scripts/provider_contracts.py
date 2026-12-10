@@ -216,6 +216,40 @@ def _validate_yfinance_contract(contract: Contract, label: str) -> list[str]:
     return errors
 
 
+FXMACRODATA_PROBES = {
+    "calendar-usd": ("/v1/calendar/usd", {"limit": "3"}),
+}
+FXMACRODATA_ROW_FIELDS = ("announcement_datetime", "release", "market_tier")
+
+
+@lru_cache(maxsize=1)
+def _fxmacrodata_consumer():
+    # Fixed repository-owned path, never derived from a contract or response.
+    path = ROOT / "skills/fxmacrodata-calendar/scripts/fetch_calendar.py"
+    spec = importlib.util.spec_from_file_location("_cts_fxmacrodata_fetch_calendar", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def normalize_fxmacrodata(payload):
+    """Run the packaged consumer's own validator, then project the consumed event fields.
+
+    The probe is keyless, so a ``point_in_time_safe=false`` answer is accepted exactly
+    as the consumer accepts it without a key; every other check is unchanged.
+    """
+    consumer = _fxmacrodata_consumer()
+    try:
+        checked = consumer._validate_calendar_payload(
+            payload, "USD", allow_point_in_time_unsafe=True
+        )
+    except RuntimeError as exc:
+        raise ValueError("FXMACRODATA_INVALID_PAYLOAD") from exc
+    if not checked["data"]:
+        raise ValueError("FXMACRODATA_EMPTY_CALENDAR")
+    return [{name: event[name] for name in FXMACRODATA_ROW_FIELDS} for event in checked["data"]]
+
+
 _APIKEY_RE = re.compile(r"([?&](?:apikey|api_key)=)[^&\s]+", re.IGNORECASE)
 
 
@@ -453,6 +487,22 @@ def _validate_csv_url(contract: Contract, label: str) -> list[str]:
     return errors
 
 
+def _validate_fxmacrodata_contract(contract: Contract, label: str) -> list[str]:
+    """Probe allowlist plus raw-vs-normalized fixture agreement for FXMacroData."""
+    errors: list[str] = []
+    if contract.provider != "fxmacrodata":
+        return errors
+    probe = FXMACRODATA_PROBES.get(contract.endpoint)
+    if not probe or contract.format != "json" or (contract.endpoint_path, contract.query) != probe:
+        errors.append(f"{label}: unsupported FXMacroData probe configuration")
+    try:
+        if normalize_fxmacrodata(contract.response_fixture) != contract.fixture:
+            errors.append(f"{label}: raw and normalized fixtures disagree")
+    except ValueError:
+        errors.append(f"{label}: raw response fixture fails normalization")
+    return errors
+
+
 def validate_contract_file(contract: Contract, skills_index_ids: Any) -> list[str]:
     """Static/structural checks on one contract file (no network, no rows-vs-live).
 
@@ -499,6 +549,7 @@ def validate_contract_file(contract: Contract, skills_index_ids: Any) -> list[st
                 errors.append(f"{label}: raw response fixture fails normalization")
 
     errors.extend(_validate_yfinance_contract(contract, label))
+    errors.extend(_validate_fxmacrodata_contract(contract, label))
 
     if not contract.fixture:
         errors.append(f"{label}: fixture must have at least one row")
