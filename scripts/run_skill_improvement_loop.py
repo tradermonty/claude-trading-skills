@@ -83,6 +83,7 @@ REVIEW_TOOLS = "Read,Grep,Glob"  # read-only: no Bash, Edit or Write
 # still fires daily and the in-script gate skips the days in between.
 MIN_INTERVAL_ENV = "SKILL_LOOP_MIN_INTERVAL_HOURS"
 DEFAULT_MIN_INTERVAL_HOURS = 72
+CADENCE_GRACE = timedelta(minutes=5)
 MIN_INTERVAL_HOURS_MIN = 1
 MIN_INTERVAL_HOURS_MAX = 720
 CLAUDE_BUDGET_IMPROVE = 2.00
@@ -236,8 +237,14 @@ def discover_skills(project_root: Path) -> list[str]:
 def pick_next_skill(skills: list[str], state: dict) -> str | None:
     if not skills:
         return None
-    idx = (state.get("last_skill_index", -1) + 1) % len(skills)
+    previous = state.get("last_skill_name")
+    if previous in skills:
+        idx = (skills.index(previous) + 1) % len(skills)
+    else:
+        # Old states have no catalog snapshot; history can lag an interrupted attempt.
+        idx = (state.get("last_skill_index", -1) + 1) % len(skills)
     state["last_skill_index"] = idx
+    state["last_skill_name"] = skills[idx]
     return skills[idx]
 
 
@@ -339,7 +346,7 @@ def min_interval_hours() -> int:
 
 
 def next_due_after_attempt(state: dict, interval_hours: int) -> datetime | None:
-    """When the next paid run is due, or None if the last attempt is unusable."""
+    """Eligible time, with daily-scale startup grace; None for an unusable stamp."""
     stamp = state.get("last_attempt_at")
     if not isinstance(stamp, str):
         return None
@@ -349,7 +356,8 @@ def next_due_after_attempt(state: dict, interval_hours: int) -> datetime | None:
         return None
     if attempt.tzinfo is None or attempt > datetime.now(timezone.utc):
         return None  # naive or future stamps must not block runs
-    return attempt + timedelta(hours=interval_hours)
+    grace = CADENCE_GRACE if interval_hours >= 24 else timedelta(0)
+    return attempt + timedelta(hours=interval_hours) - grace
 
 
 def review_max_turns() -> int:
@@ -1007,12 +1015,7 @@ def apply_improvement(
                             check=False,
                         )
                         if pc2.returncode != 0:
-                            logger.error(
-                                "pre-commit still failing after auto-fix; rolling back.\n"
-                                "stdout: %s\nstderr: %s",
-                                pc2.stdout.strip()[:500],
-                                pc2.stderr.strip()[:500] if pc2.stderr else "(empty)",
-                            )
+                            _log_precommit_failure(pc2.stdout, pc2.stderr)
                             _rollback(project_root, skill_name, branch_name)
                             return None
 
@@ -1137,6 +1140,21 @@ def _rollback(project_root: Path, skill_name: str, branch_name: str) -> None:
         cwd=project_root,
         capture_output=True,
         check=False,
+    )
+
+
+def _log_precommit_failure(stdout: str | None = None, stderr: str | None = None) -> None:
+    """Keep failing hook ids even when long successful output precedes them."""
+    output = [re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text or "") for text in (stdout, stderr)]
+    hook_ids = list(
+        dict.fromkeys(re.findall(r"(?m)^[ \t]*- hook id:[ \t]*(\S+)", "\n".join(output)))
+    )
+    logger.error(
+        "pre-commit still failing after auto-fix; rolling back.\n"
+        "failed hook ids: %s\nstdout (tail): %s\nstderr (tail): %s",
+        ", ".join(hook_ids) or "(unknown)",
+        output[0].strip()[-2000:] or "(empty)",
+        output[1].strip()[-2000:] or "(empty)",
     )
 
 
