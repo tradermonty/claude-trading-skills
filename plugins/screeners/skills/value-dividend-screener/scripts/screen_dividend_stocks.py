@@ -26,7 +26,7 @@ import math
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from statistics import median
 from typing import Optional
 
@@ -154,7 +154,19 @@ def _emit_zero_result(reason: str) -> int:
 
 
 def _usable_number(value) -> bool:
-    return type(value) in (int, float) and math.isfinite(value)
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _usable_revenue_history(statements) -> bool:
+    """Every observation consumed by the revenue growth decision must be measured."""
+    return len(statements) >= 4 and all(
+        isinstance(stmt, dict) and _usable_number(stmt.get("revenue")) for stmt in statements[:4]
+    )
 
 
 def _usable_text(value) -> bool:
@@ -277,8 +289,11 @@ class FMPClient(SharedFMPClient):
         for item in universe:
             if item.get("isEtf") or item.get("isFund"):
                 continue  # not an operating company; no statements to analyze
-            price = item.get("price") or 0
-            last_div = item.get("lastAnnualDividend") or 0
+            price = item.get("price")
+            last_div = item.get("lastAnnualDividend")
+            if not (_usable_number(price) and _usable_number(last_div)):
+                self.screen_incomplete = True
+                continue
             if price <= 0:
                 continue
             est_yield = (last_div / price) * 100
@@ -635,7 +650,9 @@ class StockAnalyzer:
         if len(income_statements) < 4:
             return False, None
 
-        revenues = [stmt.get("revenue", 0) for stmt in income_statements[:4]]
+        if not _usable_revenue_history(income_statements):
+            return False, None
+        revenues = [stmt["revenue"] for stmt in income_statements[:4]]
         revenues.reverse()  # Oldest to newest
 
         positive_trend = StockAnalyzer.check_positive_trend(revenues)
@@ -1101,8 +1118,9 @@ def _decide(decided: set, symbol, ok: bool) -> None:
 
 
 def _well_formed_dividends(history) -> bool:
-    """A dividend response whose shape can be trusted: {"historical": [...]}, maybe empty."""
-    return isinstance(history, dict) and isinstance(history.get("historical"), list)
+    """True for usable eligible payments, including a valid empty history."""
+    rows = regular_dividends(history, date.today())
+    return rows is not None and annual_totals(rows) is not None
 
 
 def _record_empty_analysis(stats, results, client, expected: set, decided: set) -> None:
@@ -1356,8 +1374,8 @@ def screen_value_dividend_stocks(
         # Analyze revenue growth
         revenue_positive, revenue_cagr = analyzer.analyze_revenue_growth(income_stmts)
         if not revenue_positive:
-            print("  ⚠️  Revenue trend not positive", file=sys.stderr)
-            _decide(decided, symbol, True)
+            print("  ⚠️  Revenue trend not positive or unavailable", file=sys.stderr)
+            _decide(decided, symbol, _usable_revenue_history(income_stmts))
             continue
 
         # Analyze EPS growth

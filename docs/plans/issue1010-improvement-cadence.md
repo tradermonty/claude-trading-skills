@@ -49,3 +49,15 @@ Code review round 1 approved cadence/diagnostics and the stable-catalog regressi
 Reviewed runtime SHA256: `833fd86e12eab1c86c114f23e6e6c72ae91e722cd27842a8d15d2ff3390b593d`. No scheduler, paid process or primary state was changed. A read-only primary-state check confirmed two historical same-skill records, but the synthetic catalog-shift reproduction does not by itself establish their historical cause.
 
 Full repository matrix: 79/79 rows passed, 19,961 pytest tests passed, 2 skipped. Skips: optional finvizfinance absent; legacy generator formatter requires Ruff0.9.6 versus locked0.17.6. Three existing numerical/duplicate-ZIP warnings in root tests. Final main/Issue/PR overlap check unchanged (887c326b); no deployment or live paid run performed.
+
+
+## PR conflict repair (2026-12-10)
+
+Existing-PR repair takes precedence over new Issue work: five non-Dependabot PRs were open. Merge main (`9b706a5e`) into PR head `5641d925` in a fresh detached temporary worktree; retain both Unreleased changelog additions and preserve the original runtime, tests and runbook byte-for-byte. No new Issue implementation, PR, deployment or paid run.
+
+Repair plan review round 1 approved with no outstanding findings. This is separate from the original three plan rounds and two implementation rounds. Recheck the remote head before a normal push to the existing branch, then confirm CI, unchanged PR draft status, empty closing references and Issue #1010 open.
+
+Repair validation: Python 3.9 focused improvement/recovery tests 177 passed; job-monitor tests 24 passed (201 total). Ruff check/format and catalog, skill-docs, strict metadata/workflow, skillset, workflow-docs, skillset-docs and navigator snapshot checks passed. Independent repair code review round 1 approved without findings, confirming byte-for-byte preservation of the original runtime/tests/runbook and all main-side files. All-files pre-commit completion is recorded separately. No skill package regeneration or full test matrix rerun is needed for this changelog-only conflict resolution; original PR full-matrix evidence remains historical.
+
+
+The first all-files pre-commit run passed every check except a file-modification result attributed to detect-secrets while this repair record was being edited concurrently; no unexpected tracked change remained. The targeted secret check then passed. The second all-files run passed every hook after edits stopped.

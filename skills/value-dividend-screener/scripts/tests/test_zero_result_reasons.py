@@ -257,3 +257,45 @@ def test_ratios_threshold_rejection_is_a_decision(monkeypatch, tmp_path, capsys)
     code, lines = _run(monkeypatch, tmp_path, capsys, None, transport=transport)
     assert code == 0
     assert lines == ["ZERO_RESULT_REASON=all_candidates_rejected"]
+
+
+@pytest.mark.parametrize("amount", [None, "bad", True, float("nan")])
+def test_issue1000_unusable_dividend_is_incomplete(monkeypatch, tmp_path, capsys, amount):
+    get = _fake_get([GOOD_ROW])
+
+    def missing(self, endpoint, params=None):
+        if endpoint.startswith("historical-price-full/stock_dividend/"):
+            return {"historical": [{"date": "2025-01-01", "dividend": amount}]}
+        return get(self, endpoint, params)
+
+    code, lines = _run(monkeypatch, tmp_path, capsys, missing)
+    assert (code, lines) == (1, ["ZERO_RESULT_REASON=incomplete_evaluation"])
+
+
+@pytest.mark.parametrize("amount", [None, 10**400])
+def test_issue1000_mixed_universe_null_dividend_is_incomplete(
+    monkeypatch, tmp_path, capsys, amount
+):
+    rows = [
+        {**GOOD_ROW, "lastAnnualDividend": amount},
+        {**GOOD_ROW, "symbol": "BBB", "lastAnnualDividend": 0},
+    ]
+    code, lines = _run(monkeypatch, tmp_path, capsys, _fake_get(rows))
+    assert (code, lines) == (1, ["ZERO_RESULT_REASON=incomplete_evaluation"])
+
+
+@pytest.mark.parametrize("revenue", [{}, {"revenue": None}, {"revenue": True}])
+def test_issue1000_missing_revenue_is_incomplete(monkeypatch, tmp_path, capsys, revenue):
+    get = _fake_get([GOOD_ROW])
+
+    def missing(self, endpoint, params=None):
+        if endpoint.startswith("income-statement/"):
+            return [dict(revenue) for _ in range(4)]
+        if endpoint.startswith("historical-price-full/stock_dividend/"):
+            from test_clients_and_pipeline import _dividend_history
+
+            return _dividend_history()
+        return get(self, endpoint, params)
+
+    code, lines = _run(monkeypatch, tmp_path, capsys, missing)
+    assert (code, lines) == (1, ["ZERO_RESULT_REASON=incomplete_evaluation"])
