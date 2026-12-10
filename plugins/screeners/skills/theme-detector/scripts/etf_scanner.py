@@ -438,10 +438,19 @@ class ETFScanner:
 
         try:
             data = self._get_cached(symbol, period="6mo")
-            if data is None or data.empty or "Volume" not in data.columns:
+            if data is None or data.empty:
+                return result
+            # Single-symbol downloads use (Price, Ticker) columns in yfinance 1.x.
+            # Keep the cached frame intact; only normalize this local view.
+            if isinstance(data.columns, pd.MultiIndex):
+                data = data.droplevel(1, axis=1)
+            if "Volume" not in data.columns:
                 return result
 
-            volume = data["Volume"].dropna()
+            volume = data["Volume"]
+            if not isinstance(volume, pd.Series):
+                return result  # Duplicate/multiple ticker columns are ambiguous.
+            volume = volume.dropna()
             if len(volume) < 20:
                 return result
 

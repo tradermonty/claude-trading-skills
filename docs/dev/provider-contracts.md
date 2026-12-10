@@ -1427,12 +1427,11 @@ are tolerated. `scripts/tests/test_yfinance_contracts.py` also feeds the recorde
 frame, rebuilt as a real pandas DataFrame, through the real consumers, and checks that
 a renamed column makes each consumer return `None` or null metrics.
 
-Known consumer gap, left unfixed here: with yfinance 1.x and pandas 3, the
-single-symbol `_get_etf_volume_ratio_yfinance` in theme-detector reads the
-`(Price, Ticker)` frame as flat columns, `float(DataFrame.mean())` raises, and the
-volume ratio silently becomes `None`. The strict `xfail` test in
-`test_yfinance_contracts.py` turns into a failure once that is fixed, which is the
-signal to remove the marker.
+The single-symbol `_get_etf_volume_ratio_yfinance` in theme-detector normalizes
+`(Price, Ticker)` columns on a local frame before selecting the Volume Series
+(#1008). The cache retains its original columns. Ambiguous multiple/duplicate
+Volume columns remain unavailable. The recorded-layout regression in
+`test_yfinance_contracts.py` is a passing test; its former strict `xfail` is removed.
 
 Canary: `check_provider_contracts.py canary --provider yfinance` makes one
 `yf.download` call per contract (two in total), with `period="5d"`, `interval="1d"`,
