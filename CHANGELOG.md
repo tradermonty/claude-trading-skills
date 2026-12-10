@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- canslim-screener: measure N breakout volume from existing history when quote avgVolume is absent; missing volume or annual revenue now marks the component unavailable, and unknown revenue no longer creates a buyback penalty. Report the missing checks and rebuild the package/plugin copies (#993).
 - provider contracts: add the FXMacroData USD calendar contract (`config/provider-contracts/fxmacrodata/calendar-usd.v1.json`) with a sanitized recorded fixture, consumer tests that fail when a field `fxmacrodata-calendar` reads is renamed or changes type, and a keyless one-request canary, `check_provider_contracts.py canary --provider fxmacrodata`. The probe never reads or sends `FXMACRODATA_API_KEY`. FXMacroData is removed from the "Out of scope" list in `docs/dev/provider-contracts.md`; yfinance, Alpaca and Binance remain open (Refs #966).
 - Dividend screeners: missing eligible dividend amounts, value-screen annual dividends/revenue, and pullback leverage evidence no longer count as measured threshold failures. Empty unresolved runs exit 1 with `incomplete_evaluation`; measured failures and non-empty rankings retain their behavior. Rebuilt both distributions (#1000).
 
