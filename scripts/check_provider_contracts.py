@@ -479,9 +479,11 @@ _PROVIDER_CHOICES = ("fmp", "trader-monty", "coingecko", "yfinance", "fxmacrodat
 
 
 def _select_contracts(contracts: dict[str, Contract], provider: str) -> dict[str, Contract]:
+    # Offline-only contracts (a recorded exclusion from live probing) are never probed or expected.
+    live = {name: c for name, c in contracts.items() if not c.offline_only}
     if provider == "all":
-        return dict(contracts)
-    return {name: c for name, c in contracts.items() if c.provider == provider}
+        return live
+    return {name: c for name, c in live.items() if c.provider == provider}
 
 
 def _count_suffix(item: dict[str, Any]) -> str:
