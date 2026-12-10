@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "provider": "binance",
+  "endpoint": "premium-index",
+  "path": "/fapi/v1/premiumIndex",
+  "query": {},
+  "contract_version": 1,
+  "recorded_on": "2026-12-09",
+  "recording": "NOT a live recording. Shape built from the official Binance USDS-M Futures Mark Price documentation (https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Mark-Price, read 2026-12-09; GET /fapi/v1/premiumIndex without a symbol returns an array of the documented per-symbol object). All values are fictional. Only the fields crypto-regime-analyzer reads (binance_payloads.py funding_from_response: symbol, lastFundingRate) are contracted; the other documented fields are kept in response_fixture only to show the row shape.",
+  "owners": [
+    "crypto-regime-analyzer"
+  ],
+  "tier_notes": "Keyless public endpoint. Documented request weight is 10 without a symbol. lastFundingRate is a decimal string in the documentation; the consumer also accepts int and float. The fixture does not certify live compatibility, freshness or the set of listed symbols.",
+  "offline_only": "Excluded from live probing: a keyless GET from the maintainer's region returned HTTP 451 on 2026-12-05 (#332), and GitHub-hosted US runners are geo-blocked too, so a canary could only report a regional block, not contract drift. No restriction is bypassed. Revisit if a permitted runner region or a different public endpoint becomes available.",
+  "required_fields": {
+    "symbol": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "lastFundingRate": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    }
+  },
+  "optional_fields": [],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "The funding response must list at least one perpetual to be usable evidence."
+  },
+  "fixture": [
+    {
+      "symbol": "AAAUSDT",
+      "lastFundingRate": "0.00010000"
+    },
+    {
+      "symbol": "BBBUSDT",
+      "lastFundingRate": "-0.00020000"
+    }
+  ],
+  "response_fixture": [
+    {
+      "symbol": "AAAUSDT",
+      "markPrice": "100.00000000",
+      "indexPrice": "100.10000000",
+      "estimatedSettlePrice": "100.05000000",
+      "lastFundingRate": "0.00010000",
+      "interestRate": "0.00010000",
+      "nextFundingTime": 1800000000000,
+      "time": 1799990000000
+    },
+    {
+      "symbol": "BBBUSDT",
+      "markPrice": "50.00000000",
+      "indexPrice": "50.05000000",
+      "estimatedSettlePrice": "50.02000000",
+      "lastFundingRate": "-0.00020000",
+      "interestRate": "0.00010000",
+      "nextFundingTime": 1800000000000,
+      "time": 1799990000000
+    }
+  ]
+}

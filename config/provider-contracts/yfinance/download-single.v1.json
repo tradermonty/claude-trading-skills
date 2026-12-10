@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "provider": "yfinance",
+  "endpoint": "download-single",
+  "path": "yfinance.download",
+  "query": {
+    "tickers": "SPY",
+    "period": "5d",
+    "interval": "1d",
+    "auto_adjust": "true"
+  },
+  "contract_version": 1,
+  "recorded_on": "2026-12-09",
+  "recording": "Shape recorded from a real yf.download('SPY', start=2026-11-30, end=2026-12-04, auto_adjust=True) result from yfinance 1.8.0: two-level (Price, Ticker) columns, DatetimeIndex, first three trading days. All numeric values were replaced with fictional values of the same type (float prices, int volume) because real prices are not redistributed; the shape is from a real yfinance 1.8.0 call on 2026-12-09. Read by macro-regime-detector _get_from_yfinance, market-top-detector _get_hist_from_yfinance and theme-detector _get_cached. Only Open/High/Low/Close/Volume are retained; the frame carries no Adj Close because auto_adjust=True. The fixture is the flat per-day projection of response_fixture.",
+  "owners": [
+    "macro-regime-detector",
+    "market-top-detector",
+    "theme-detector"
+  ],
+  "tier_notes": "Layout evidence for yfinance 1.8.0 on 2026-12-09, not a guarantee for other versions: yfinance is unofficial, rate-limited and breaks without notice. The recorded sample is three trading days and does not certify history depth, adjustment, freshness or completeness.",
+  "required_fields": {
+    "date": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "iso_date": true
+    },
+    "symbol": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "open": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "high": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "low": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "close": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "volume": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    }
+  },
+  "optional_fields": [],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "A price history call that returns no rows silently empties the consumer's result."
+  },
+  "fixture": [
+    {
+      "date": "2026-11-30",
+      "symbol": "SPY",
+      "open": 100.0,
+      "high": 102.0,
+      "low": 99.0,
+      "close": 101.5,
+      "volume": 1000000
+    },
+    {
+      "date": "2026-12-01",
+      "symbol": "SPY",
+      "open": 101.0,
+      "high": 103.0,
+      "low": 100.0,
+      "close": 102.5,
+      "volume": 1001000
+    },
+    {
+      "date": "2026-12-02",
+      "symbol": "SPY",
+      "open": 102.0,
+      "high": 104.0,
+      "low": 101.0,
+      "close": 103.5,
+      "volume": 1002000
+    }
+  ],
+  "response_fixture": {
+    "column_levels": [
+      "Price",
+      "Ticker"
+    ],
+    "columns": [
+      [
+        "Close",
+        "SPY"
+      ],
+      [
+        "High",
+        "SPY"
+      ],
+      [
+        "Low",
+        "SPY"
+      ],
+      [
+        "Open",
+        "SPY"
+      ],
+      [
+        "Volume",
+        "SPY"
+      ]
+    ],
+    "index": [
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02"
+    ],
+    "data": [
+      [
+        101.5,
+        102.0,
+        99.0,
+        100.0,
+        1000000
+      ],
+      [
+        102.5,
+        103.0,
+        100.0,
+        101.0,
+        1001000
+      ],
+      [
+        103.5,
+        104.0,
+        101.0,
+        102.0,
+        1002000
+      ]
+    ]
+  }
+}
