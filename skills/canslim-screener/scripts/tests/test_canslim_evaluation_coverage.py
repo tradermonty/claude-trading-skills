@@ -116,14 +116,17 @@ def _run(monkeypatch, tmp_path, stock_answer, extra_args=(), market_answer=None)
             *extra_args,
         ],
     )
+    code = 0
     try:
         screen_canslim.main()
     except SystemExit as exc:
-        # Exit 1 is the empty-ranking data failure; its reports are still written.
-        assert exc.code in (0, None, 1), f"main() exited {exc.code}"
+        code = exc.code or 0
     (js,) = tmp_path.glob("*.json")
     (md,) = tmp_path.glob("*.md")
-    return json.loads(js.read_text()), md.read_text(), session
+    report = json.loads(js.read_text())
+    # Exit 1 is allowed only for the empty-ranking data failure; its reports are still written.
+    assert code == (1 if not report["results"] else 0), f"main() exited {code}"
+    return report, md.read_text(), session
 
 
 @pytest.mark.parametrize(
