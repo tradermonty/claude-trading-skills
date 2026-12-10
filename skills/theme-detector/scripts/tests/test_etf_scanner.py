@@ -1069,3 +1069,85 @@ def test_optional_yfinance_imports_preserve_fmp(monkeypatch, missing):
     assert module.ETFScanner(fmp_api_key="test_key", rate_limit_sec=0)._fmp_request(
         "quote", "FAKE"
     ) == [{"symbol": "FAKE"}]
+
+
+# Issue #1008: yf.download(single_symbol) returns (Price, Ticker) columns.
+@pytest.mark.parametrize("multi", [False, True])
+@pytest.mark.parametrize(
+    "count,mean60,ratio", [(60, 400 / 3, 1.5), (30, 500 / 3, 1.2), (20, 200, 1)]
+)
+def test_issue1008_volume_layout_means_and_cache(monkeypatch, multi, count, mean60, ratio):
+    import etf_scanner as mod
+
+    frame = pd.DataFrame(
+        {"Volume": [100] * (count - 20) + [200] * 20},
+        index=pd.date_range("2026-01-01", periods=count),
+    )
+    if multi:
+        frame.columns = pd.MultiIndex.from_product(
+            [frame.columns, ["SPY"]], names=["Price", "Ticker"]
+        )
+    before = frame.copy(deep=True)
+    scanner = ETFScanner()
+    scanner._cache["SPY_6mo_live"] = frame
+    monkeypatch.setattr(mod, "HAS_YFINANCE", True)
+    result = scanner._get_etf_volume_ratio_yfinance("SPY")
+    assert result["vol_20d"] == 200
+    assert result["vol_60d"] == pytest.approx(mean60)
+    assert result["vol_ratio"] == pytest.approx(ratio)
+    pd.testing.assert_frame_equal(frame, before)
+    pd.testing.assert_frame_equal(scanner._cache["SPY_6mo_live"], before)
+
+
+@pytest.mark.parametrize("case", ["empty", "short", "missing", "zero", "multiple", "duplicate"])
+def test_issue1008_unavailable_volume_remains_safe(monkeypatch, case):
+    import etf_scanner as mod
+
+    frame = pd.DataFrame(
+        {"Volume": [0 if case == "zero" else 100] * (19 if case == "short" else 60)}
+    )
+    if case == "empty":
+        frame = frame.iloc[:0]
+    if case == "missing":
+        frame = frame.rename(columns={"Volume": "Renamed"})
+    if case in {"multiple", "duplicate"}:
+        frame = pd.concat([frame, frame], axis=1)
+        tickers = ["SPY", "XLK"] if case == "multiple" else ["SPY", "SPY"]
+        frame.columns = pd.MultiIndex.from_tuples(
+            [("Volume", t) for t in tickers], names=["Price", "Ticker"]
+        )
+    else:
+        frame.columns = pd.MultiIndex.from_product(
+            [frame.columns, ["SPY"]], names=["Price", "Ticker"]
+        )
+    scanner = ETFScanner()
+    scanner._cache["SPY_6mo_live"] = frame
+    monkeypatch.setattr(mod, "HAS_YFINANCE", True)
+    result = scanner._get_etf_volume_ratio_yfinance("SPY")
+    assert result["vol_ratio"] is None
+    assert result["vol_20d"] == (0 if case == "zero" else None)
+    assert result["vol_60d"] == (0 if case == "zero" else None)
+
+
+@pytest.mark.parametrize("fmp_key", [None, "offline-fixture"])
+def test_issue1008_public_fallback_preserves_asof(monkeypatch, fmp_key):
+    import etf_scanner as mod
+
+    frame = pd.DataFrame(
+        {"Volume": [100] * 40 + [200] * 20 + [100_000]},
+        index=pd.date_range("2026-01-01", periods=61),
+    )
+    frame.columns = pd.MultiIndex.from_product([frame.columns, ["SPY"]], names=["Price", "Ticker"])
+    scanner = ETFScanner(fmp_api_key=fmp_key, as_of_date=date(2026, 3, 1))
+    monkeypatch.setattr(mod, "HAS_YFINANCE", True)
+    monkeypatch.setattr(mod, "HAS_REQUESTS", True)
+    monkeypatch.setattr(mod.yf, "download", lambda *a, **kw: frame)
+    monkeypatch.setattr(scanner, "_batch_etf_volume_ratios_fmp", lambda symbols: {})
+    result = scanner.batch_etf_volume_ratios(["SPY"])["SPY"]
+    assert result["vol_ratio"] == pytest.approx(1.5)
+    assert result["vol_20d"] == 200
+    stats = scanner.backend_stats()["etf"]
+    assert stats["yf_calls"] == 1
+    assert stats["yf_fallbacks"] == (1 if fmp_key else 0)
+    assert len(scanner._cache["SPY_6mo_2026-03-01"]) == 60
+    assert isinstance(scanner._cache["SPY_6mo_2026-03-01"].columns, pd.MultiIndex)
