@@ -268,15 +268,21 @@ def analyze_stock(
             ),
         )
 
-        # N Component: Newness / New Highs
-        n_result = calculate_newness(quote[0])
-        unavailable["N"] = _component_reason(quote, n_result)
-
-        # S Component: Supply/Demand (uses existing historical_prices data - no extra API call)
+        # N and S share the existing 90-bar request; N can measure volume when
+        # stable quotes do not include avgVolume (issue #993).
         historical_prices = client.get_historical_prices(symbol, days=90)
         historical_prices_error = (
             getattr(client, "_last_error", None) if not historical_prices else None
         )
+        n_result = calculate_newness(quote[0], historical_prices)
+        history_required = n_result.get("unavailable_input") == "historical_volume"
+        unavailable["N"] = _component_reason(
+            historical_prices if history_required else quote,
+            n_result,
+            historical_prices_error if history_required else None,
+        )
+
+        # S Component: Supply/Demand
         s_result = (
             calculate_supply_demand(historical_prices)
             if historical_prices

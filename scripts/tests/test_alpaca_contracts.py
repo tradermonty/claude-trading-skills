@@ -224,6 +224,8 @@ def test_canary_all_never_expects_alpaca(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "_legacy_fmp_adapter", lambda f: fetch)
     monkeypatch.setattr(cli, "_build_coingecko_fetch", lambda: fetch)
     monkeypatch.setattr(cli, "_build_public_csv_fetch", lambda: fetch)
+    monkeypatch.setattr(cli, "_build_yfinance_fetch", lambda: fetch)
+    monkeypatch.setattr(cli, "_build_fxmacrodata_fetch", lambda: fetch)
     report = tmp_path / "all.json"
     cli.main(["canary", "--provider", "all", "--report", str(report)])
     data = json.loads(report.read_text(encoding="utf-8"))

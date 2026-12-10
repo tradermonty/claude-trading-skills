@@ -151,6 +151,17 @@ contributes one reason, the first in C/A/N/S/L/I/M order. A missing profile or
 quote uses that failed fetch's reason instead. RS price-gap exclusions and
 analysis exceptions remain `invalid_data`.
 
+N needs measured current volume and a positive finite reference average. When a
+valid quote average is absent, it shares S's 90-bar history and averages 50 bars
+after excluding the newest bar. An unusable reference makes N unavailable, not a
+measured non-breakout. A failed history fetch retains its acquisition reason
+only when N depends on that history; bad current quote volume is missing data.
+A needs usable revenue in all four years and a positive starting revenue for
+its buyback check. Missing revenue leaves an EPS-only fallback score without a
+buyback penalty and makes A unavailable. Measured annual nonpositive EPS still
+terminates as an evaluated rejection. Ending-zero revenue is a measured -100%
+revenue CAGR; a zero starting denominator is unavailable, never a fabricated 0%.
+
 Two runs still exit 1 without a report: a failed ^GSPC quote (or unusable market
 price), and no ranked stock while some stock had RS price gaps (#796).
 Otherwise both reports are written. Markdown prints evaluated / total beside
