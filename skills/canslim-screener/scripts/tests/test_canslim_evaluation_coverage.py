@@ -119,7 +119,8 @@ def _run(monkeypatch, tmp_path, stock_answer, extra_args=(), market_answer=None)
     try:
         screen_canslim.main()
     except SystemExit as exc:
-        assert exc.code in (0, None), f"main() exited {exc.code}"
+        # Exit 1 is the empty-ranking data failure; its reports are still written.
+        assert exc.code in (0, None, 1), f"main() exited {exc.code}"
     (js,) = tmp_path.glob("*.json")
     (md,) = tmp_path.glob("*.md")
     return json.loads(js.read_text()), md.read_text(), session
