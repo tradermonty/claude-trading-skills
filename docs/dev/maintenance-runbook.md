@@ -491,18 +491,42 @@ single turn stopped every review at its first read (#652). On
 `error_max_turns` the loop stops at once, without retrying, and the log names
 this variable. Set it in the plist the same way as the budget variable.
 
-Because a review is expensive, the loop does paid work at most once per
+Because a review is expensive, the loop spaces paid work using
 `SKILL_LOOP_MIN_INTERVAL_HOURS` (default `72`; integers from 1 to 720, anything
 else falls back to the default with a warning). launchd still fires the
 `StartCalendarInterval` every day. After the lock and git checks, the loop reads
 `last_attempt_at` from `logs/.skill_improvement_state.json`. If it is newer than
-the interval, the run logs `skipping: last attempt at X, next due at Y` and
-exits 0 without scoring or calling `claude`. A skip never writes
+the eligible interval, the run logs `skipping: last attempt at X, next due at Y`
+and exits 0 without scoring or calling `claude`. For settings of 24 hours or
+more, the eligible time is five minutes before the nominal interval expires
+(default: 71 hours 55 minutes after the last attempt). This bounded startup-jitter
+grace keeps a daily trigger on its third day when the previous scoring/startup
+finished a few seconds later. Settings below 24 hours remain strict. The grace
+does not promise DST/calendar scheduling or catch up a missed trigger.
+A skip never writes
 `last_success_at`. `last_attempt_at` is written right before the LLM review
 starts, whatever the outcome, so a failing review is not retried before the next
-interval either. Missing, unparsable, timezone-less or future stamps do not
+eligible window either. Missing, unparsable, timezone-less or future stamps do not
 block a run. `--dry-run` never spends and ignores the gate. To run now, pass
 `--force`, for example `python3 scripts/run_skill_improvement_loop.py --force`.
+
+On a second-pass pre-commit failure, the loop logs the detected failed hook IDs
+from the entire captured output (ANSI color stripped) and the final 2,000 characters
+of each output stream before rolling back. If no hook ID is available, the log
+says `unknown`; the diagnostic tails remain available. Round-robin state advances
+to the next skill on the next eligible run even after a pre-commit rollback;
+a failed run does not write `last_success_at`. Selection uses `last_skill_name`
+to locate the next name in the current sorted catalog, so a new earlier-sorting
+skill cannot shift the numeric cursor into retrying the previous skill. Both
+`last_skill_name` and the legacy `last_skill_index` are saved through the existing
+attempt/completion state paths. Old states without a name, and states naming a
+removed skill, retain the numeric-index fallback for their first selection;
+the chosen name is then persisted. History is not a cursor fallback because it
+can lag an interrupted attempt. Old states have no catalog snapshot, so their
+first migrated selection cannot reconstruct historical catalog changes.
+A one-skill catalog necessarily selects that sole skill again. No additional
+cooldown is applied.
+
 `job_monitor.py --check-heartbeat` derives its improvement threshold from the
 same variable and default (interval plus 24 hours), so if you override the
 variable in the improvement plist, set the same value in the heartbeat job's

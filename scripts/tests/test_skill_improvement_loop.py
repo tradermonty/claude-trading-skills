@@ -1698,3 +1698,175 @@ def test_cli_exposes_force_flag(loop_module, monkeypatch):
     assert loop_module.parse_args().force is True
     monkeypatch.setattr(loop_module.sys, "argv", ["x"])
     assert loop_module.parse_args().force is False
+
+
+# Issue #1010: daily trigger jitter must not postpone a due paid run by a full day.
+@pytest.mark.parametrize(
+    "hours,now,expected",
+    [
+        (72, "2026-12-09T13:00:09+00:00", 1),
+        (72, "2026-12-08T13:00:23+00:00", 0),
+        (72, "2026-12-09T12:55:23+00:00", 1),
+        (72, "2026-12-09T12:55:22+00:00", 0),
+        (24, "2026-12-07T13:00:09+00:00", 1),
+        (1, "2026-12-06T14:00:09+00:00", 0),
+        (1, "2026-12-06T14:00:23+00:00", 1),
+    ],
+)
+def test_issue1010_cadence_grace(loop_module, tmp_path, monkeypatch, hours, now, expected):
+    from datetime import datetime
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls.fromisoformat(now).astimezone(tz)
+
+    monkeypatch.setattr(loop_module, "datetime", Clock)
+    monkeypatch.setenv("SKILL_LOOP_MIN_INTERVAL_HOURS", str(hours))
+    _stub_run(loop_module, monkeypatch, llm_result=None, outcome=None)
+    old = "2026-12-06T13:00:23+00:00"
+    _write_state(loop_module, tmp_path, last_attempt_at=old)
+    # A due run reaches the stubbed failed review (exit 1); a gated run skips (exit 0).
+    assert loop_module.run(tmp_path) == expected
+    state = loop_module.load_state(tmp_path)
+    assert state["last_attempt_at"] == (now if expected else old)
+    assert "last_success_at" not in state
+
+
+@pytest.mark.parametrize("stream", ["stdout", "stderr"])
+def test_issue1010_precommit_failure_details_are_bounded(loop_module, caplog, stream):
+    caplog.set_level("ERROR")
+    payload = (
+        "Passing hook................................................................Passed\n" * 200
+        + "\x1b[31m- hook id: late-check\x1b[0m\n"
+        + "specific late failure\n"
+        + "- hook id: other-check\n"
+        + "x" * 4000
+        + "\nlast useful diagnostic\n"
+    )
+    loop_module._log_precommit_failure(**{stream: payload})
+    assert "late-check" in caplog.text
+    assert "other-check" in caplog.text
+    assert "last useful diagnostic" in caplog.text
+    assert "\x1b" not in caplog.text
+    assert len(caplog.text) < 5000
+
+
+def test_issue1010_precommit_failure_without_hook_ids(loop_module, caplog):
+    caplog.set_level("ERROR")
+    loop_module._log_precommit_failure(stdout="", stderr="unable to start pre-commit")
+    assert "unknown" in caplog.text.lower()
+    assert "unable to start pre-commit" in caplog.text
+
+
+def test_issue1010_precommit_rollback_advances_next_run(loop_module, tmp_path, monkeypatch, caplog):
+    """Exercise real apply/rollback with fake external commands and real saved state."""
+    from subprocess import CompletedProcess
+
+    original_apply = loop_module.apply_improvement
+    _stub_run(loop_module, monkeypatch, llm_result=None, outcome=None)
+    monkeypatch.setattr(loop_module, "apply_improvement", original_apply)
+    monkeypatch.setattr(loop_module, "discover_skills", lambda root: ["alpha", "beta"])
+    monkeypatch.setattr(loop_module, "check_existing_pr", lambda *a, **kw: False)
+    monkeypatch.setattr(loop_module.shutil, "which", lambda name: f"/usr/bin/{name}")
+    for name in ("alpha", "beta"):
+        _make_skill(tmp_path, name)
+
+    selected = []
+
+    def score(root, name, **kwargs):
+        if kwargs.get("emit_prompt"):
+            selected.append(name)
+        value = 70 if kwargs.get("emit_prompt") else 85
+        return {
+            "auto_review": {"score": value},
+            "llm_prompt_file": "p.md",
+            "final_review": {"score": value, "improvement_items": ["fix X"], "findings": []},
+        }
+
+    calls = []
+
+    def command(cmd, **kwargs):
+        calls.append(list(cmd))
+        if list(cmd)[:3] == ["git", "diff", "--cached"]:
+            return CompletedProcess(cmd, 0, f"skills/{selected[-1]}/SKILL.md\n", "")
+        if cmd[0] == "pre-commit":
+            output = "passed hook\n" * 100 + "- hook id: failing-check\nroot cause after prefix\n"
+            return CompletedProcess(cmd, 1, output, "")
+        return CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(loop_module, "run_auto_score", score)
+    monkeypatch.setattr(loop_module.subprocess, "run", command)
+    caplog.set_level("ERROR")
+    assert loop_module.run(tmp_path, force=True) == 1
+    state = loop_module.load_state(tmp_path)
+    assert state["last_skill_index"] == 0
+    assert state["history"][-1]["skill"] == "alpha"
+    assert "last_attempt_at" in state
+    assert "last_success_at" not in state
+    # Daily generation may insert an earlier-sorting skill between paid attempts.
+    _make_skill(tmp_path, "aardvark")
+    monkeypatch.setattr(loop_module, "discover_skills", lambda root: ["aardvark", "alpha", "beta"])
+    assert loop_module.run(tmp_path, force=True) == 1
+    assert selected == ["alpha", "beta"]
+    assert loop_module.load_state(tmp_path)["last_skill_index"] == 2
+    assert "failing-check" in caplog.text
+    assert "root cause after prefix" in caplog.text
+    assert any(c[:2] == ["git", "clean"] for c in calls), "must exercise rollback"
+    assert not any(c[:2] == ["git", "commit"] for c in calls)
+
+
+def test_issue1010_daily_triggers_stay_on_third_day(loop_module, tmp_path, monkeypatch):
+    from datetime import datetime
+
+    current = ["2026-12-06T13:00:23+00:00"]
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls.fromisoformat(current[0]).astimezone(tz)
+
+    monkeypatch.setattr(loop_module, "datetime", Clock)
+    monkeypatch.delenv("SKILL_LOOP_MIN_INTERVAL_HOURS", raising=False)
+    _stub_run(loop_module, monkeypatch, llm_result=None, outcome=None)
+    _write_state(loop_module, tmp_path, last_attempt_at=current[0])
+    outcomes = []
+    for day in range(7, 13):
+        current[0] = f"2026-12-{day:02d}T13:00:09+00:00"
+        outcomes.append(loop_module.run(tmp_path))
+    assert outcomes == [0, 0, 1, 0, 0, 1]
+    assert loop_module.load_state(tmp_path)["last_attempt_at"] == current[0]
+
+
+def test_issue1010_empty_precommit_output_has_explicit_unknown(loop_module, caplog):
+    caplog.set_level("ERROR")
+    loop_module._log_precommit_failure()
+    assert "unknown" in caplog.text.lower()
+    assert "(empty)" in caplog.text
+
+
+def test_issue1010_selection_survives_catalog_insertion(loop_module):
+    state = {"last_skill_index": 0, "last_skill_name": "alpha", "history": []}
+    assert loop_module.pick_next_skill(["aardvark", "alpha", "beta"], state) == "beta"
+    assert state["last_skill_index"] == 2
+    assert state["last_skill_name"] == "beta"
+
+
+def test_issue1010_removed_skill_retains_legacy_index_fallback(loop_module):
+    state = {"last_skill_index": 1, "last_skill_name": "removed", "history": []}
+    assert loop_module.pick_next_skill(["alpha", "beta"], state) == "alpha"
+
+
+@pytest.mark.parametrize(
+    "skills,index,history_name,expected",
+    [
+        (["alpha", "beta", "gamma"], 1, "alpha", "gamma"),
+        (["aardvark", "alpha", "beta"], 0, "alpha", "alpha"),
+        (["alpha", "beta"], 0, "removed", "beta"),
+    ],
+)
+def test_issue1010_legacy_cursor_does_not_rewind_from_history(
+    loop_module, skills, index, history_name, expected
+):
+    state = {"last_skill_index": index, "history": [{"skill": history_name}]}
+    assert loop_module.pick_next_skill(skills, state) == expected
