@@ -201,3 +201,8 @@ Exclude explicitly special, supplemental, one-time and extra payments identified
 Use the latest four consecutive available completed calendar years for the three-year CAGR and annual yield numerator. Exclude every year at or after the evaluation year, including future declarations; do not compress missing years into a three-year interval or a continuous growth streak. Current-year partial cash is not an annual total. An optional Python `as_of` date makes historical tests deterministic; the CLI keeps its current-date behavior. The latest available year is not proof of freshness or complete provider history.
 
 Read `annual_dividend_basis` in result rows and JSON metadata (`regular_completed_calendar_year`). The Markdown report explains the completed-calendar-year basis.
+
+
+### Missing evidence and empty results
+
+Missing/null or invalid eligible dividend payments are missing evidence, not a measured CAGR rejection. A valid empty dividend history remains a rejection. Unavailable leverage or current-ratio evidence alone remains unresolved and is not counted in `health_excluded`; a measured health failure still rejects the stock. An empty run with an unresolved candidate emits `ZERO_RESULT_REASON=incomplete_evaluation` to stderr and exits 1. Fully measured rejections exit 0. Non-empty rankings keep their existing ordering.

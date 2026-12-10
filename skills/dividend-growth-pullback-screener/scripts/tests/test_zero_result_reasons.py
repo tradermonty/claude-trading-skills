@@ -236,3 +236,16 @@ def test_well_formed_empty_dividend_history_is_a_decision(monkeypatch, tmp_path,
     code, lines = _run(monkeypatch, tmp_path, capsys, None, transport=transport)
     assert code == 0
     assert lines == ["ZERO_RESULT_REASON=all_candidates_rejected"]
+
+
+@pytest.mark.parametrize("amount", [None, "bad", True, float("nan")])
+def test_issue1000_unusable_dividend_is_incomplete(monkeypatch, tmp_path, capsys, amount):
+    get = _fake_get([GOOD_ROW])
+
+    def missing(self, endpoint, params=None):
+        if endpoint.startswith("historical-price-full/stock_dividend/"):
+            return {"historical": [{"date": "2025-01-01", "dividend": amount}]}
+        return get(self, endpoint, params)
+
+    code, lines = _run(monkeypatch, tmp_path, capsys, missing)
+    assert (code, lines) == (1, ["ZERO_RESULT_REASON=incomplete_evaluation"])

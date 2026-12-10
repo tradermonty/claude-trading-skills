@@ -234,7 +234,7 @@ def test_screen_ranking_bonus_only_for_supported_coverage(monkeypatch):
             ]
 
         def get_income_statement(self, _symbol, **_kwargs):
-            return [{"netIncome": 100} for _ in range(4)]
+            return [{"netIncome": 100, "revenue": 100} for _ in range(4)]
 
         def get_balance_sheet(self, _symbol, **_kwargs):
             return [{}]

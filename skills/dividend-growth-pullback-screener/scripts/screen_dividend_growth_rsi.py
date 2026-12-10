@@ -187,8 +187,9 @@ def _decide(decided: set, symbol, ok: bool) -> None:
 
 
 def _well_formed_dividends(history) -> bool:
-    """A dividend response whose shape can be trusted: {"historical": [...]}, maybe empty."""
-    return isinstance(history, dict) and isinstance(history.get("historical"), list)
+    """True for usable eligible payments, including a valid empty history."""
+    rows = regular_dividends(history, date.today(), completed_only=True)
+    return rows is not None and annual_totals(rows) is not None
 
 
 def _record_empty_analysis(
@@ -1118,10 +1119,15 @@ def screen_dividend_growth_pullbacks(
         if not health_metrics.get("financially_healthy", False):
             reasons = list(health_metrics.get("health_issues") or []) or ["unspecified"]
             print(f"  ⚠️  Financial health concerns: {', '.join(reasons)}", file=sys.stderr)
+            measured_issues = [
+                reason
+                for reason in reasons
+                if reason in {"non_positive_equity", "high_debt_to_equity", "low_current_ratio"}
+            ]
             if not balance_sheet_gated:
-                for reason in reasons:
+                for reason in measured_issues:
                     health_excluded[reason] = health_excluded.get(reason, 0) + 1
-            _decide(decided, symbol, bool(balance_sheet))
+            _decide(decided, symbol, bool(measured_issues))
             continue
 
         # Extract additional metrics

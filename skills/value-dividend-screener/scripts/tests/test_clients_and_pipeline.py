@@ -1521,3 +1521,35 @@ class TestMain:
             "symbols": {"ZZZ", "YYY"},
         }
         assert json.loads(out.read_text(encoding="utf-8"))["stocks"][0]["symbol"] == "ZZZ"
+
+
+@pytest.mark.parametrize(
+    "field", [{}, {"revenue": None}, {"revenue": float("inf")}, {"revenue": 10**400}]
+)
+def test_issue1000_missing_revenue_preserves_other_ranking(fake_fmp, field):
+    symbols = ("BAD", "GOOD", "ALSO")
+    fake_fmp.cfg = {
+        "candidates": [_good_candidate(s, sector="Utilities") for s in symbols],
+        "income": {s: _income() for s in symbols},
+        "dividends": {s: _dividend_history() for s in symbols},
+        "prices": {s: _falling_prices() for s in symbols},
+    }
+    control = mod.screen_value_dividend_stocks("fake")
+    fake_fmp.cfg["income"]["BAD"][2] = dict(field)
+    stats = {}
+    result = mod.screen_value_dividend_stocks("fake", stats=stats)
+    assert result == [row for row in control if row["symbol"] != "BAD"]
+    assert "zero_result_reason" not in stats
+
+
+@pytest.mark.parametrize("value", [0, -1])
+def test_issue1000_reported_nonpositive_revenue_is_measured(fake_fmp, value):
+    fake_fmp.cfg = {
+        "candidates": [_good_candidate(sector="Utilities")],
+        "income": {"GOOD": [{"revenue": value, "eps": 3} for _ in range(4)]},
+        "dividends": {"GOOD": _dividend_history()},
+        "prices": {"GOOD": _falling_prices()},
+    }
+    stats = {}
+    assert mod.screen_value_dividend_stocks("fake", stats=stats) == []
+    assert stats["zero_result_reason"] == "all_candidates_rejected"
