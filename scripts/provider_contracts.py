@@ -58,7 +58,7 @@ CSV_ALLOWED_HOSTS = frozenset({"tradermonty.github.io", "raw.githubusercontent.c
 DEFAULT_CSV_MAX_BYTES = 2 * 1024 * 1024
 CONTRACT_FORMATS = ("json", "csv")
 # Providers whose contracts are offline fixtures only (no live canary; see offline_only).
-OFFLINE_ONLY_PROVIDERS = frozenset({"alpaca"})
+OFFLINE_ONLY_PROVIDERS = frozenset({"alpaca", "binance"})
 COINGECKO_PATH = "/api/v3/coins/markets"
 COINGECKO_QUERY = {
     "vs_currency": "usd",
@@ -500,6 +500,16 @@ def _validate_offline_only(contract: Contract, label: str) -> list[str]:
         errors.append(f"{label}: offline_only must be a non-blank reason string")
     elif contract.provider in OFFLINE_ONLY_PROVIDERS and not value:
         errors.append(f"{label}: {contract.provider} contracts must record an offline_only reason")
+    if contract.provider == "binance":
+        names = tuple(contract.required_fields)
+        raw = contract.response_fixture
+        # Every raw row must be an object: the consumer rejects any other entry.
+        if (
+            not isinstance(raw, list)
+            or not all(isinstance(row, dict) for row in raw)
+            or contract.fixture != [{k: row.get(k) for k in names} for row in raw]
+        ):
+            errors.append(f"{label}: raw and normalized fixtures disagree")
     if contract.provider == "alpaca":
         raw = contract.response_fixture
         rows = raw if isinstance(raw, list) else [raw]

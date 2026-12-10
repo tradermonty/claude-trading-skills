@@ -79,6 +79,7 @@ def test_expected_contracts_are_present():
         "coins-markets",
         "global",
         "market-chart",
+        "premium-index",
         "alpaca-assets",
         "alpaca-account",
         "alpaca-positions",
