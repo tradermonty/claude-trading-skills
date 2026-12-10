@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "provider": "fxmacrodata",
+  "endpoint": "calendar-usd",
+  "path": "/v1/calendar/usd",
+  "query": {
+    "limit": "3"
+  },
+  "contract_version": 1,
+  "recorded_on": "2026-12-09",
+  "recording": "Live keyless HTTP 200 USD calendar response (limit=3). Only fields read by fxmacrodata-calendar fetch_calendar.py are retained unchanged: currency, timezone, the data_quality fields it checks or reports, and data[].announcement_datetime, release and market_tier. All other fields are omitted. The fixture rows are the normalized data[] projection.",
+  "owners": [
+    "fxmacrodata-calendar"
+  ],
+  "tier_notes": "Keyless HTTP 200 observed at recording time, not a future entitlement guarantee. The keyless response reported data_quality.point_in_time_safe=false, which the consumer accepts with a warning only when FXMACRODATA_API_KEY is unset. The canary never sends a key. A fixed limit=3 sample does not certify freshness, completeness, release times or point-in-time safety.",
+  "required_fields": {
+    "announcement_datetime": {
+      "types": [
+        "int"
+      ],
+      "nullable": false
+    },
+    "release": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "market_tier": {
+      "types": [
+        "int"
+      ],
+      "nullable": false
+    }
+  },
+  "optional_fields": [],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "The release calendar must return at least one event to be usable evidence."
+  },
+  "fixture": [
+    {
+      "announcement_datetime": 1796792400,
+      "release": "treasury_auction",
+      "market_tier": 2
+    },
+    {
+      "announcement_datetime": 1796828400,
+      "release": "wholesale_inventories",
+      "market_tier": 3
+    },
+    {
+      "announcement_datetime": 1796830200,
+      "release": "crude_oil_inventories",
+      "market_tier": 3
+    }
+  ],
+  "response_fixture": {
+    "currency": "USD",
+    "timezone": "America/New_York",
+    "data_quality": {
+      "is_official": true,
+      "is_proxy": false,
+      "is_fallback": false,
+      "is_stale": false,
+      "has_announcement_datetime": true,
+      "point_in_time_safe": false,
+      "unknown_publication_time_count": 1,
+      "unverified_vintage_count": 0,
+      "source_type": "official"
+    },
+    "data": [
+      {
+        "announcement_datetime": 1796792400,
+        "release": "treasury_auction",
+        "market_tier": 2
+      },
+      {
+        "announcement_datetime": 1796828400,
+        "release": "wholesale_inventories",
+        "market_tier": 3
+      },
+      {
+        "announcement_datetime": 1796830200,
+        "release": "crude_oil_inventories",
+        "market_tier": 3
+      }
+    ]
+  }
+}

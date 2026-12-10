@@ -58,7 +58,7 @@ CSV_ALLOWED_HOSTS = frozenset({"tradermonty.github.io", "raw.githubusercontent.c
 DEFAULT_CSV_MAX_BYTES = 2 * 1024 * 1024
 CONTRACT_FORMATS = ("json", "csv")
 # Providers whose contracts are offline fixtures only (no live canary; see offline_only).
-OFFLINE_ONLY_PROVIDERS = frozenset({"binance"})
+OFFLINE_ONLY_PROVIDERS = frozenset({"alpaca", "binance"})
 COINGECKO_PATH = "/api/v3/coins/markets"
 COINGECKO_QUERY = {
     "vs_currency": "usd",
@@ -104,6 +104,152 @@ def coingecko_response_count(endpoint, payload):
     if isinstance(payload, (dict, list, str)):
         return int(bool(payload)) if not isinstance(payload, list) else len(payload)
     return 0 if payload is None else 1
+
+
+def frame_to_payload(frame):
+    """Project a ``yf.download`` DataFrame to a JSON-safe split payload (duck-typed).
+
+    Keeps the layout the consumers depend on: the column level names, one
+    ``[level0, level1]`` pair per column, ISO ``YYYY-MM-DD`` index labels and
+    native Python cell values (``astype(object)`` keeps ints as ints).
+    """
+    names = [n if isinstance(n, str) else None for n in frame.columns.names]
+    columns = [list(c) if isinstance(c, tuple) else [c] for c in frame.columns]
+    return {
+        "column_levels": names,
+        "columns": columns,
+        "index": [idx.strftime("%Y-%m-%d") for idx in frame.index],
+        "data": frame.astype(object).values.tolist(),
+    }
+
+
+YFINANCE_PATH = "yfinance.download"  # a library call, not an HTTP path
+YFINANCE_PROBES = {
+    "download-single": (
+        YFINANCE_PATH,
+        {"tickers": "SPY", "period": "5d", "interval": "1d", "auto_adjust": "true"},
+    ),
+    "download-grouped": (
+        YFINANCE_PATH,
+        {"tickers": "SPY,XLK", "period": "5d", "interval": "1d", "group_by": "ticker"},
+    ),
+}
+# Columns every consumer reads, in the order the row projection emits them.
+YFINANCE_PRICE_FIELDS = ("Open", "High", "Low", "Close", "Volume")
+_YFINANCE_LEVELS = {
+    "download-single": ["Price", "Ticker"],
+    "download-grouped": ["Ticker", "Price"],
+}
+
+
+def _yfinance_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("YFINANCE_INVALID_CELL")
+    if not math.isfinite(value):
+        raise ValueError("YFINANCE_INVALID_CELL")
+    return value
+
+
+def normalize_yfinance(endpoint, payload):
+    """Project a ``frame_to_payload`` split payload to flat per-day, per-symbol rows.
+
+    Mirrors what the consumers read: the ``(Price, Ticker)`` / ``(Ticker, Price)``
+    column layout, the five price columns per symbol, one date per row and finite
+    numeric cells. Extra columns (for example ``Adj Close``) are tolerated.
+    Raises ``ValueError`` for any drift.
+    """
+    levels = _YFINANCE_LEVELS.get(endpoint)
+    if levels is None:
+        raise ValueError("YFINANCE_UNSUPPORTED_ENDPOINT")
+    if not isinstance(payload, dict) or payload.get("column_levels") != levels:
+        raise ValueError("YFINANCE_LAYOUT_CHANGED")
+    columns, index, data = payload.get("columns"), payload.get("index"), payload.get("data")
+    if not (isinstance(columns, list) and isinstance(index, list) and isinstance(data, list)):
+        raise ValueError("YFINANCE_BAD_SHAPE")
+    if not index or len(index) != len(data):
+        raise ValueError("YFINANCE_BAD_SHAPE")
+    if any(not isinstance(i, str) or not _is_canonical_iso_date(i) for i in index):
+        raise ValueError("YFINANCE_BAD_INDEX")
+    price_at = levels.index("Price")
+    positions: dict[str, dict[str, int]] = {}
+    for pos, col in enumerate(columns):
+        if not (
+            isinstance(col, list) and len(col) == 2 and all(isinstance(c, str) and c for c in col)
+        ):
+            raise ValueError("YFINANCE_BAD_SHAPE")
+        by_field = positions.setdefault(col[1 - price_at], {})
+        if col[price_at] in by_field:
+            # A duplicate pair makes row["Close"] a Series in the consumers.
+            raise ValueError("YFINANCE_DUPLICATE_COLUMN")
+        by_field[col[price_at]] = pos
+    expected = {"SPY"} if endpoint == "download-single" else {"SPY", "XLK"}
+    if not expected <= set(positions):
+        raise ValueError("YFINANCE_MISSING_SYMBOL")
+    if endpoint == "download-single" and len(positions) != 1:
+        raise ValueError("YFINANCE_LAYOUT_CHANGED")
+    for symbol in expected:
+        if any(f not in positions[symbol] for f in YFINANCE_PRICE_FIELDS):
+            raise ValueError("YFINANCE_MISSING_COLUMN")
+    rows = []
+    for symbol in sorted(expected):
+        for day, cells in zip(index, data):
+            if not isinstance(cells, list) or len(cells) != len(columns):
+                raise ValueError("YFINANCE_BAD_SHAPE")
+            row = {"date": day, "symbol": symbol}
+            for field_name in YFINANCE_PRICE_FIELDS:
+                row[field_name.lower()] = _yfinance_number(cells[positions[symbol][field_name]])
+            rows.append(row)
+    return rows
+
+
+def _validate_yfinance_contract(contract: Contract, label: str) -> list[str]:
+    """Probe allowlist plus raw-vs-normalized fixture agreement for yfinance."""
+    errors: list[str] = []
+    if contract.provider != "yfinance":
+        return errors
+    probe = YFINANCE_PROBES.get(contract.endpoint)
+    if not probe or contract.format != "json" or (contract.endpoint_path, contract.query) != probe:
+        errors.append(f"{label}: unsupported yfinance probe configuration")
+    try:
+        if normalize_yfinance(contract.endpoint, contract.response_fixture) != contract.fixture:
+            errors.append(f"{label}: raw and normalized fixtures disagree")
+    except ValueError:
+        errors.append(f"{label}: raw response fixture fails normalization")
+    return errors
+
+
+FXMACRODATA_PROBES = {
+    "calendar-usd": ("/v1/calendar/usd", {"limit": "3"}),
+}
+FXMACRODATA_ROW_FIELDS = ("announcement_datetime", "release", "market_tier")
+
+
+@lru_cache(maxsize=1)
+def _fxmacrodata_consumer():
+    # Fixed repository-owned path, never derived from a contract or response.
+    path = ROOT / "skills/fxmacrodata-calendar/scripts/fetch_calendar.py"
+    spec = importlib.util.spec_from_file_location("_cts_fxmacrodata_fetch_calendar", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def normalize_fxmacrodata(payload):
+    """Run the packaged consumer's own validator, then project the consumed event fields.
+
+    The probe is keyless, so a ``point_in_time_safe=false`` answer is accepted exactly
+    as the consumer accepts it without a key; every other check is unchanged.
+    """
+    consumer = _fxmacrodata_consumer()
+    try:
+        checked = consumer._validate_calendar_payload(
+            payload, "USD", allow_point_in_time_unsafe=True
+        )
+    except RuntimeError as exc:
+        raise ValueError("FXMACRODATA_INVALID_PAYLOAD") from exc
+    if not checked["data"]:
+        raise ValueError("FXMACRODATA_EMPTY_CALENDAR")
+    return [{name: event[name] for name in FXMACRODATA_ROW_FIELDS} for event in checked["data"]]
 
 
 _APIKEY_RE = re.compile(r"([?&](?:apikey|api_key)=)[^&\s]+", re.IGNORECASE)
@@ -364,6 +510,32 @@ def _validate_offline_only(contract: Contract, label: str) -> list[str]:
             or contract.fixture != [{k: row.get(k) for k in names} for row in raw]
         ):
             errors.append(f"{label}: raw and normalized fixtures disagree")
+    if contract.provider == "alpaca":
+        raw = contract.response_fixture
+        rows = raw if isinstance(raw, list) else [raw]
+        names = tuple(contract.required_fields)
+        if (
+            not rows
+            or not all(isinstance(row, dict) for row in rows)
+            or contract.fixture != [{k: row.get(k) for k in names} for row in rows]
+        ):
+            errors.append(f"{label}: raw and normalized fixtures disagree")
+    return errors
+
+
+def _validate_fxmacrodata_contract(contract: Contract, label: str) -> list[str]:
+    """Probe allowlist plus raw-vs-normalized fixture agreement for FXMacroData."""
+    errors: list[str] = []
+    if contract.provider != "fxmacrodata":
+        return errors
+    probe = FXMACRODATA_PROBES.get(contract.endpoint)
+    if not probe or contract.format != "json" or (contract.endpoint_path, contract.query) != probe:
+        errors.append(f"{label}: unsupported FXMacroData probe configuration")
+    try:
+        if normalize_fxmacrodata(contract.response_fixture) != contract.fixture:
+            errors.append(f"{label}: raw and normalized fixtures disagree")
+    except ValueError:
+        errors.append(f"{label}: raw response fixture fails normalization")
     return errors
 
 
@@ -412,6 +584,9 @@ def validate_contract_file(contract: Contract, skills_index_ids: Any) -> list[st
                     errors.append(f"{label}: raw and normalized fixtures disagree")
             except ValueError:
                 errors.append(f"{label}: raw response fixture fails normalization")
+
+    errors.extend(_validate_yfinance_contract(contract, label))
+    errors.extend(_validate_fxmacrodata_contract(contract, label))
 
     if not contract.fixture:
         errors.append(f"{label}: fixture must have at least one row")

@@ -284,6 +284,10 @@ skills:
       - reviewed_files: check_institutional_endpoint.py, screen_canslim.py, fmp_client.py, finviz_stock_client.py, calculators/
       - collector: python3 scripts/backfill_security_review.py --reviewer-confirmed canslim-screener
       - checklist: docs/dev/security-review-checklist.md; scope and gaps in docs/dev/issue-778-credential-diagnostics.md
+      - refresh_reviewer: OpenAI Codex independent code_review_993; numeric input/output and fixed helper import paths plus existing credential/network/dependency boundaries reviewed
+      - refresh_date: '2026-12-08'
+      - refresh_scope: 'Issue #993 final source tree in this commit; changed calculator/pipeline/report file hashes and review details are recorded in docs/plans/issue993-canslim-missing-evidence.md'
+      - refresh_checks: python3 scripts/backfill_security_review.py --skill canslim-screener --reviewer-confirmed canslim-screener --output-dir reports/issue993-security (exit 0; proposed passed; mechanical.clean=true; no findings); python3 scripts/check_skill_deps.py check (exit 0)
 - id: contrarian-setup-gate
   profile: executable_workflow_trading
 - id: cot-contrarian-detector
