@@ -93,7 +93,46 @@ The two fields point at the same dependency from opposite sides. Use both for cl
 
 ## Running a workflow
 
-There is no auto-runner yet. Workflows are followed manually:
+### Guided fictional market-regime run
+
+For a fictional, offline `market-regime-daily` run, use
+[`scripts/run_market_regime_daily.py`](../scripts/run_market_regime_daily.py).
+The full guide is available in [English](../docs/dev/guided-market-regime-daily.md)
+and [日本語](../docs/dev/guided-market-regime-daily.ja.md).
+
+From the repository root, after `uv sync --locked --extra dev`:
+
+```bash
+uv run python scripts/run_market_regime_daily.py --run-dir reports/regime-demo
+```
+
+Choose a new run directory each time; even an existing empty directory is
+refused. The runner checks readiness, snapshots the fictional fixtures, and
+passes only artifacts belonging to that run between steps. Optional top-risk
+analysis is explicitly skipped unless `--include-top-risk` is set at creation.
+No provider credentials are needed.
+
+The command displays the proposal and asks for a fictional posture in an
+interactive terminal. A blank answer, or redirected input, leaves the run at
+`AWAITING_DECISION` and returns **3**. Inspect the saved run, then record your
+chosen posture explicitly; `restrict` below is an example:
+
+```bash
+uv run python scripts/run_market_regime_daily.py \
+  --run-dir reports/regime-demo --status
+uv run python scripts/run_market_regime_daily.py \
+  --run-dir reports/regime-demo --resume --decision restrict
+```
+
+`--status` also returns 3 while awaiting a decision. Completion returns **0**
+and writes a local `journal.json` with `delivery: handoff_only`. It is **not
+delivered to trader-memory-core**. The data is fictional and is not today's
+market or a buy/sell signal. See the guide for artifact integrity checks,
+interruption recovery, and the optional two-day decision diff.
+
+### Manual execution
+
+For live market analysis and all other workflows, follow the manifest manually:
 
 1. Read the manifest top-to-bottom for `when_to_run` / `when_not_to_run`.
 2. Confirm the API profile matches your environment.
@@ -103,7 +142,9 @@ There is no auto-runner yet. Workflows are followed manually:
 6. Complete the `manual_review` checklist before journaling.
 7. Write the workflow's outcome to the `journal_destination` (always `trader-memory-core`).
 
-Future versions of this repo (vision Phase 1: Trading Skills Navigator) may automate step orchestration. The schema is designed for that, but PR2 ships only the manifests + manual workflow.
+The guided runner above supports only the fictional `market-regime-daily` path.
+Live-data orchestration, additional workflows, and delivery to the journal
+destination remain outside that runner; see [Issue #513](https://github.com/tradermonty/claude-trading-skills/issues/513).
 
 ## Validation
 
