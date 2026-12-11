@@ -309,3 +309,52 @@ def test_ambiguous_year_prefix_uses_only_valid_readings():
     assert len(findings) == 1
     assert "(inferred year: 2028)" in findings[0].message
     assert check_dates("2025-2/29(火)", as_of=date(2028, 3, 1)) == []
+
+
+@pytest.mark.parametrize("as_of", [None, date(2026, 1, 5), date(2026, 12, 10)])
+@pytest.mark.parametrize(
+    "value",
+    ["2025年12月31日", "2025年 12月31日", "２０２５年１２月３１日", "FOMC2025年12月31日"],
+)
+def test_japanese_explicit_year_wins_over_inferred_year(value, as_of):
+    # 2025-12-31 is a Wednesday; the first year in the document is 2026.
+    title = "作成日: 2026年1月5日（月）\n\n"
+    assert check_dates(f"{title}{value}（水）", as_of=as_of) == []
+    findings = check_dates(f"{title}{value}（木）", as_of=as_of)
+    assert len(findings) == 1
+    assert findings[0].line_number == 3
+    written = value.removeprefix("FOMC")
+    assert findings[0].message == (
+        f"Date-weekday mismatch: {written}（木） -- actual weekday is 水"
+    )
+
+
+def test_japanese_explicit_year_skips_dates_missing_from_that_year():
+    # 2028-02-29 is a Tuesday, but 2025 has no February 29.
+    assert check_dates("2025年2月29日（月）", as_of=date(2028, 3, 1)) == []
+    assert len(check_dates("2月29日（月）", as_of=date(2028, 3, 1))) == 1
+
+
+@pytest.mark.parametrize(
+    "prefix", ["", "令和7年", "25年", "2025年度", "12025年", "2025年の", "2025年\n"]
+)
+def test_japanese_dates_without_a_four_digit_year_keep_the_inferred_year(prefix):
+    # 2026-12-31 is a Thursday.
+    as_of = date(2026, 12, 10)
+    assert check_dates(f"{prefix}12月31日（木）", as_of=as_of) == []
+    findings = check_dates(f"{prefix}12月31日（水）", as_of=as_of)
+    assert [row.message for row in findings] == [
+        "Date-weekday mismatch: 12月31日（水） -- actual weekday is 木 (inferred year: 2026)"
+    ]
+
+
+def test_japanese_range_uses_the_written_year_only_where_it_is_written():
+    # 2025-12-30 is a Tuesday and 2026-01-05 is a Monday.
+    text = "2025年12月30日（{}）〜1月5日（{}）"
+    as_of = date(2026, 1, 5)
+    assert check_dates(text.format("火", "月"), as_of=as_of) == []
+    findings = check_dates(text.format("水", "火"), as_of=as_of)
+    assert [row.message for row in findings] == [
+        "Date-weekday mismatch: 2025年12月30日（水） -- actual weekday is 火",
+        "Date-weekday mismatch: 1月5日（火） -- actual weekday is 月 (inferred year: 2026)",
+    ]
