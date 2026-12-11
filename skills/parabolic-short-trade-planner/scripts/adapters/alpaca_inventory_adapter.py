@@ -84,8 +84,18 @@ class AlpacaInventoryAdapter(BrokerShortInventoryAdapter):
         response.raise_for_status()
         data = response.json()
 
-        shortable = bool(data.get("shortable"))
-        etb = bool(data.get("easy_to_borrow"))
+        # Only a JSON boolean true counts; a string such as "false" must not.
+        shortable = data.get("shortable") is True
+        # A live paper response (2026-12-11) carries both the documented
+        # ``borrow_status`` string and the boolean ``easy_to_borrow``. Read
+        # whichever is present; if both are present they must agree, and
+        # neither present means not ETB (fail closed).
+        etb_signals = []
+        if "borrow_status" in data:
+            etb_signals.append(data["borrow_status"] == "easy_to_borrow")
+        if "easy_to_borrow" in data:
+            etb_signals.append(data["easy_to_borrow"] is True)
+        etb = bool(etb_signals) and all(etb_signals)
         # Alpaca: new shorts only on ETB names. Treat HTB-but-shortable as
         # ``not openable`` so Phase 2 surfaces a blocking reason.
         can_open = shortable and etb
