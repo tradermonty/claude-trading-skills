@@ -642,6 +642,30 @@ A run with at least one candidate emits no line and keeps exit 0 even if other s
 could not be evaluated; those are still listed in `data_quality`. Before this change an
 empty run always exited 0.
 
+**canslim-screener** (`screen_canslim.py`, `_ZERO_RESULT_REASONS`). The universe is a
+fixed list (`DEFAULT_UNIVERSE` or `--universe`), not the company screener. There is no
+threshold rejection: every symbol `analyze_stock` analyzes is ranked, and it returns
+`None` only on a data failure, recorded in `not_evaluated`. An empty ranking is
+therefore always a data failure, and canslim has no exit-0 zero-result code. The two
+market codes keep their existing `ERROR:` message and exit before any report is
+written. For an empty ranking the RS price gap early exit also writes no report; any
+other empty ranking writes both reports (with verdict `not_evaluable`), then prints the
+code and exits 1. A missing API key is a configuration error and carries no code.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `market_quote_fetch_failed` | the `^GSPC` quote came back empty | 1 |
+| `market_quote_missing_required_field:price` | the quote came back but has no usable S&P 500 price | 1 |
+| `incomplete_evaluation` | no symbol could be evaluated (includes the RS price gap exit) | 1 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+A run with at least one ranked symbol emits no line and exits 0 even when coverage is
+partial; the gap is reported in `evaluation_coverage`. Before this change an empty
+ranking exited 0.
+
+With canslim-screener covered, every consumer in the #969 inventory either emits these
+codes or is recorded as not affected.
+
 ## Ownership table (this slice)
 
 | Endpoint | Owners (skills that call it) |
@@ -1030,10 +1054,6 @@ by decision, not by omission.
 
 - Providers still without contracts: none of the providers listed in #966. Binance (offline-only, see "Binance funding contract"), Alpaca (offline-only, see "Alpaca contracts"), yfinance and FXMacroData (see "yfinance download contracts" and "FXMacroData calendar contract") are covered. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
 - Every `/stable` endpoint above marked ❌ in the "Covered in slice 1" column.
-- Zero-result reason codes for the `company-screener` consumers (slice 2b — the
-  inventory above is 2b's prerequisite and was delivered in 2a).
-- Zero-result reason codes for consumers other than earnings-trade-analyzer and
-  pead-screener (outside the slice-1 scope note below).
 - Fixing the `earnings-calendar` `time` gap (#352) — only documented here.
 - Promoting the canary to fail-closed.
 - `skills-index.yaml` schema changes.
