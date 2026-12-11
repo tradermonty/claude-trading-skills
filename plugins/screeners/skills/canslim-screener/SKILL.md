@@ -127,7 +127,21 @@ L counts as evaluated only when `l_component.rs_scoring_path` is
 `weighted_relative` or `legacy_relative`. A benchmark too short for any period
 window scores L on the penalized absolute path, so L stays unavailable.
 A run where no stock could be fetched still writes both reports with verdict
-`not_evaluable` and exit 0; the two exit-1 cases above are unchanged.
+`not_evaluable`, then exits 1; the RS price gap case above also exits 1.
+
+### Zero-result reason codes
+
+When the run ends with nothing ranked, the CLI prints one line
+`ZERO_RESULT_REASON=<code>` to stderr and exits 1. CANSLIM never rejects a usable
+stock by a threshold, so an empty ranking is always a data failure and there is no
+exit-0 code. A run with at least one ranked symbol prints no code and exits 0, even
+when coverage is partial.
+
+| Code | Condition |
+|---|---|
+| `market_quote_fetch_failed` | the `^GSPC` quote came back empty |
+| `market_quote_missing_required_field:price` | the quote has no usable S&P 500 price |
+| `incomplete_evaluation` | no symbol could be evaluated, including the RS price gap exit |
 
 ### Volume and revenue evidence
 

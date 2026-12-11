@@ -293,8 +293,9 @@ one block of constants in `calculate_exposure.py`. IBD's own guidance is cited o
 from secondary reports: 0-20% in a correction or after a failed FTD, 20-40% right
 after an FTD with steps up as the uptrend confirms, and an FTD is permission to
 start buying, not to go all in
-([inkl: IBD risk management rules](https://inkl.com/news/trump-tariff-sell-off-how-ibd-s-risk-management-rules-avoided-big-losses),
-[inkl: investing after a follow-through day](https://www.inkl.com/news/how-to-invest-after-a-follow-through-day-3-breakout-stocks-to-watch)).
+(inkl.com summaries of IBD articles on its risk management rules during the Trump
+tariff sell-off and on investing after a follow-through day; inkl.com has since removed
+both pages).
 A maintainer test found that varying exposure by these signals barely changed
 index-level returns (S&P 500, Nasdaq, RSP, SPY, QQQ) versus holding the same
 average exposure. The ceiling is meant to judge whether the environment supports
