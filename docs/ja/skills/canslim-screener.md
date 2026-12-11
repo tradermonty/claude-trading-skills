@@ -65,6 +65,19 @@ JSON・Markdown の `evaluation_coverage` は `--top` 適用前の対象銘柄�
 L はベンチマーク比で採点された場合（`rs_scoring_path` が `weighted_relative` または
 `legacy_relative`）のみ評価済みです。ペナルティ付きの絶対リターンによる代替採点では未評価のままです。
 
+N は有効な quote の `avgVolume` を優先します。欠測・不正値の場合は S 用の90本の履歴を再利用し、
+未完了の可能性がある最新足を除いた次の50本の出来高を平均します。これは定義済みの参照平均で、
+プロバイダーの平均値の再現ではありません。追加のAPI呼び出しは行いません。
+50本すべてが有限・非負の数値で、平均が正であることを要求します。JSON の
+`avg_volume_source` は `quote` または `history_50_excluding_newest` を記録します。
+当日の出来高が欠測、または平均を計測できない場合は breakout を不明（`null`）とし、N を未評価にします。
+平均を計測できる場合、実測ゼロ出来高は評価済みの非ブレイクアウトです。ブレイクアウトには出来高比が1.4を厳密に超える必要があります。
+
+A は4年分の売上のどれかが不明、または開始年の売上がゼロの場合に売上検証を未評価とします。
+売上 CAGR は `null` とし、EPSだけの点数を保持して根拠のない買戻しペナルティは付けず、
+カバレッジ上の A を未評価にします。実測の横ばい売上や終了年のゼロ売上には通常のペナルティを適用します。
+Markdown に不足する検証を表示します。EPSだけの高得点を完全な評価と解釈せず、影響のある過去レポートは再実行してください。
+
 
 ## 2. 前提条件
 
@@ -108,15 +121,15 @@ export FMP_API_KEY=your_key_here
 
 ```bash
 # デフォルト設定（S&P 500 トップ40銘柄、上位20件をレポート）
-python3 skills/canslim-screener/scripts/screen_canslim.py
+python3 skills/canslim-screener/scripts/screen_canslim.py --output-dir reports/
 ```
 
 ### カスタム設定
 
 ```bash
-# 無料ティア向け（35銘柄、上位10件）
+# 無料ティア向け（35銘柄まで）
 python3 skills/canslim-screener/scripts/screen_canslim.py \
-  --max-candidates 35 --top 10 --output-dir reports/
+  --max-candidates 35 --output-dir reports/
 ```
 
 ### Claudeへの自然言語
@@ -190,13 +203,13 @@ CANSLIM手法でS&P 500銘柄をスクリーニングして
 **プロンプト:**
 ```
 半導体セクターの銘柄でCANSLIMスクリーニングをして。
-NVDA, AVGO, AMD, INTC, QCOM, MRVL, TXN, AMAT, LRCX, KLAC を分析して。
+NVDA, AMD, QCOM, AVGO, TXN, INTC, MU, MRVL, AMAT, LRCX を分析して。
 ```
 
 **Claudeの動作:**
 ```bash
 python3 skills/canslim-screener/scripts/screen_canslim.py \
-  --universe NVDA AVGO AMD INTC QCOM MRVL TXN AMAT LRCX KLAC \
+  --universe NVDA AMD QCOM AVGO TXN INTC MU MRVL AMAT LRCX \
   --output-dir reports/
 ```
 

@@ -284,6 +284,10 @@ skills:
       - reviewed_files: check_institutional_endpoint.py, screen_canslim.py, fmp_client.py, finviz_stock_client.py, calculators/
       - collector: python3 scripts/backfill_security_review.py --reviewer-confirmed canslim-screener
       - checklist: docs/dev/security-review-checklist.md; scope and gaps in docs/dev/issue-778-credential-diagnostics.md
+      - refresh_reviewer: OpenAI Codex independent code_review_993; numeric input/output and fixed helper import paths plus existing credential/network/dependency boundaries reviewed
+      - refresh_date: '2026-12-08'
+      - refresh_scope: 'Issue #993 final source tree in this commit; changed calculator/pipeline/report file hashes and review details are recorded in docs/plans/issue993-canslim-missing-evidence.md'
+      - refresh_checks: python3 scripts/backfill_security_review.py --skill canslim-screener --reviewer-confirmed canslim-screener --output-dir reports/issue993-security (exit 0; proposed passed; mechanical.clean=true; no findings); python3 scripts/check_skill_deps.py check (exit 0)
 - id: contrarian-setup-gate
   profile: executable_workflow_trading
 - id: cot-contrarian-detector
@@ -310,6 +314,10 @@ skills:
       - reviewed_files: screen_dividend_growth_rsi.py, fmp_client.py
       - collector: python3 scripts/backfill_security_review.py --reviewer-confirmed dividend-growth-pullback-screener
       - checklist: docs/dev/security-review-checklist.md; scope and gaps in docs/dev/issue-778-credential-diagnostics.md
+      - refresh_date: "2026-12-09"
+      - refresh_reviewer: "Codex independent code_review_1000, round 2; five security dimensions confirmed"
+      - refresh_scope: "Issue #1000 dividend missing-evidence changes; reviewed source SHA256 and commands recorded in docs/plans/issue1000-dividend-missing-evidence.md"
+      - refresh_checks: "Reviewer-confirmed collector clean for this skill; check_skill_deps.py check passed"
 - id: downtrend-duration-analyzer
   profile: executable_standalone_trading
   overrides:
@@ -802,6 +810,10 @@ skills:
       - reviewed_files: screen_dividend_stocks.py, fmp_client.py, _price_bars.py
       - collector: python3 scripts/backfill_security_review.py --reviewer-confirmed value-dividend-screener
       - checklist: docs/dev/security-review-checklist.md; scope and gaps in docs/dev/issue-778-credential-diagnostics.md
+      - refresh_date: "2026-12-09"
+      - refresh_reviewer: "Codex independent code_review_1000, round 2; five security dimensions confirmed"
+      - refresh_scope: "Issue #1000 dividend missing-evidence changes; reviewed source SHA256 and commands recorded in docs/plans/issue1000-dividend-missing-evidence.md"
+      - refresh_checks: "Reviewer-confirmed collector clean for this skill; check_skill_deps.py check passed"
 - id: vcp-screener
   profile: executable_workflow_trading
   overrides:

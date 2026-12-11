@@ -236,14 +236,15 @@ AIテーマの銘柄で、直近パフォーマンスが良好なものを見せ
 **CLI コマンド:**
 ```bash
 python3 skills/finviz-screener/scripts/open_finviz_screener.py \
-  --filters "cap_mega,fa_div_o3,fa_pe_u15,ta_sma200_pa" \
+  --filters "fa_div_o3,fa_pe_u20,cap_large" \
   --view valuation \
+  --order dividendyield \
   --url-only
 ```
 
 **出力:**
 ```
-https://finviz.com/screener.ashx?v=121&f=cap_mega,fa_div_o3,fa_pe_u15,ta_sma200_pa
+[Public] https://finviz.com/screener.ashx?v=121&f=cap_large,fa_div_o3,fa_pe_u20&o=dividendyield
 ```
 
 **なぜ有用か:** `--url-only` オプションを使えば、ブラウザを開かずにURLだけを取得できます。スクリプトやSlack連携、定期実行での利用に便利です。

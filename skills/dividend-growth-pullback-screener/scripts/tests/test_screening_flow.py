@@ -432,7 +432,7 @@ class TestPlanGating:
             "key", finviz_symbols=["BADBS", "BADKM", "GOOD"], stats=stats
         )
         assert sorted(r["symbol"] for r in results) == ["BADKM", "GOOD"]
-        assert stats["health_excluded"] == {"balance_sheet_unavailable": 1}
+        assert not stats.get("health_excluded")
         assert mod._dict_rows([{"a": 1}, None, "x"]) == [{"a": 1}]
         assert mod._dict_rows({"Error Message": "x"}) == []
 
@@ -1598,6 +1598,8 @@ class TestMain:
 
         def fake_screen(**kwargs):
             captured.update(kwargs)
+            # An empty run without a reason code now exits 1; declare a quiet day (exit 0).
+            kwargs["stats"]["zero_result_reason"] = "all_candidates_rejected"
             return []
 
         monkeypatch.setattr(mod, "FINVIZClient", OkFinviz)
@@ -1610,3 +1612,56 @@ class TestMain:
         assert json.loads(json_path.read_text(encoding="utf-8"))["stocks"] == []
         (md_path,) = (cli_env / "logs").glob("dividend_growth_pullback_screening_*.md")
         assert "No Stocks Qualified" in md_path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "balance",
+    [[{"totalStockholdersEquity": 100}], [{"totalStockholdersEquity": 100, "totalDebt": None}]],
+)
+def test_issue1000_missing_debt_is_unresolved(mod, fake_fmp, balance, capsys):
+    fake_fmp.registry = {"screen": [_stock("AAA")], "balance": {"AAA": balance}}
+    stats = {}
+    assert mod.screen_dividend_growth_pullbacks("fake", stats=stats) == []
+    assert stats["zero_result_reason"] == "incomplete_evaluation"
+    assert not stats.get("health_excluded")
+    with pytest.raises(SystemExit) as exc:
+        mod._finish_empty_run([], stats)
+    assert exc.value.code == 1
+    assert "ZERO_RESULT_REASON=incomplete_evaluation" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "balance,reason",
+    [
+        ({"totalStockholdersEquity": 0}, "non_positive_equity"),
+        (
+            {"totalStockholdersEquity": 100, "totalDebt": 200, "totalCurrentLiabilities": 100},
+            "high_debt_to_equity",
+        ),
+        (
+            {
+                "totalStockholdersEquity": 100,
+                "totalCurrentAssets": 50,
+                "totalCurrentLiabilities": 100,
+            },
+            "low_current_ratio",
+        ),
+    ],
+)
+def test_issue1000_measured_health_failure_overrides_missing(mod, fake_fmp, balance, reason):
+    fake_fmp.registry = {"screen": [_stock("AAA")], "balance": {"AAA": [balance]}}
+    stats = {}
+    assert mod.screen_dividend_growth_pullbacks("fake", stats=stats) == []
+    assert stats["zero_result_reason"] == "all_candidates_rejected"
+    assert stats["health_excluded"] == {reason: 1}
+
+
+def test_issue1000_missing_debt_preserves_other_ranking(mod, fake_fmp):
+    fake_fmp.registry = {"screen": [_stock("BAD"), _stock("GOOD"), _stock("ALSO")]}
+    control = mod.screen_dividend_growth_pullbacks("fake")
+    fake_fmp.registry["balance"] = {"BAD": [{"totalStockholdersEquity": 100}]}
+    stats = {}
+    result = mod.screen_dividend_growth_pullbacks("fake", stats=stats)
+    assert result == [row for row in control if row["symbol"] != "BAD"]
+    assert not stats.get("health_excluded")
+    assert "zero_result_reason" not in stats

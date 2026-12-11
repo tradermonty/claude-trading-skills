@@ -297,6 +297,8 @@ Main screening script for finding stocks with significant institutional changes.
 - `--output-dir DIR`: Output directory for reports (default: reports/)
 - `--sort-by FIELD`: Sort by 'ownership_change' or 'institution_count_change'
 
+**Exit codes:** a run with no result prints one `ZERO_RESULT_REASON=<code>` line to stderr. Exit 1 means a data problem: a failed, empty or unusable screener, a failed 13F summary fetch (`incomplete_evaluation`), or no 13F data for any analyzed stock (`no_ownership_data`). Exit 0 means a quiet result such as `no_stocks_meeting_criteria`, `no_stocks_in_sector` or `no_tradable_stocks`. See `docs/dev/provider-contracts.md`.
+
 ### analyze_single_stock.py
 
 Deep dive analysis on a specific stock's institutional ownership.

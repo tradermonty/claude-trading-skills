@@ -840,12 +840,14 @@ def test_legacy_unconditional_entry_remains_offline(tmp_path):
 
 def test_committed_fmp_exception_is_exact_scoped_and_expiring(tmp_path):
     entries = json.loads((ROOT / "config/docs-external-link-allowlist.json").read_text())["entries"]
-    assert len(entries) == 1
-    assert entries[0]["url"] == FMP_DOCS
-    assert entries[0]["statuses"] == [403]
-    assert entries[0]["owner"] == "tradermonty"
-    assert entries[0]["expires_on"] == "2026-12-31"
-    errors, report, _, _ = scoped_run(tmp_path, [_response(403), _response(403)], entries=entries)
+    by_url = {entry["url"]: entry for entry in entries}
+    # Pin the committed set so a new exception needs a deliberate test change.
+    assert set(by_url) == {FMP_DOCS, "https://uptrend-dashboard.streamlit.app"}
+    fmp = by_url[FMP_DOCS]
+    assert fmp["statuses"] == [403]
+    assert fmp["owner"] == "tradermonty"
+    assert fmp["expires_on"] == "2027-06-30"
+    errors, report, _, _ = scoped_run(tmp_path, [_response(403), _response(403)], entries=[fmp])
     assert errors == []
     assert report["summary"]["unverifiable"] == 1
 

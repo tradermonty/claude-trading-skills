@@ -183,6 +183,7 @@ class FMPClient:
         self._client = shared.FMPClient(api_key=self.api_key, max_api_calls=max_api_calls)
         self.cache: dict[str, Any] = {}
         self.last_fetch_error: str | None = None
+        self.last_universe_rows: list | None = None
 
     def _call(self, fn, *args, **kwargs):
         try:
@@ -212,6 +213,7 @@ class FMPClient:
         }
         data = self._call(self._client.fetch_screener_rows, params)
         self.last_fetch_error = self._client._last_error if data is None else None
+        self.last_universe_rows = data if isinstance(data, list) else None
         if not isinstance(data, list):
             return []
 
@@ -1085,6 +1087,79 @@ def fetch_failure_reason(last_error: str | None) -> str:
     return "invalid_data"
 
 
+# --fmp-universe ZERO_RESULT_REASON -> exit code. One `ZERO_RESULT_REASON=<code>` line goes
+# to stderr; an unknown reason falls back to exit 1. Same convention as vcp-screener
+# --universe-us (docs/dev/provider-contracts.md). Only --fmp-universe emits codes.
+_ZERO_RESULT_REASONS = {
+    "universe_fetch_failed": 1,
+    "universe_empty": 1,
+    "universe_missing_required_field:symbol": 1,
+    "universe_all_filtered": 1,
+    "incomplete_evaluation": 1,
+    "no_momentum_burst_candidates": 0,
+}
+
+
+class UniverseUnavailable(ValueError):
+    """--fmp-universe produced no symbols; ``reason`` is its ZERO_RESULT_REASON code."""
+
+    def __init__(self, message: str, reason: str):
+        super().__init__(message)
+        self.reason = reason
+
+
+def _emit_zero_result(reason: str) -> int:
+    """Print the single machine-readable reason line to stderr; return its exit code."""
+    print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
+    return _ZERO_RESULT_REASONS.get(reason, 1)
+
+
+def explain_empty_universe(rows: Any) -> str:
+    """Reason code for an --fmp-universe run whose selected universe is empty.
+
+    Value-based: a field counts as present only if at least one row carries a usable value
+    for it, so a renamed or nulled column is told apart from rows legitimately filtered out.
+    """
+    if rows is None:
+        return "universe_fetch_failed"
+    if not rows:
+        return "universe_empty"
+    # Same normalization the universe selector applies, so a row it drops ("NULL") is missing.
+    has_symbol = any(isinstance(r, dict) and normalize_symbol(r.get("symbol")) for r in rows)
+    if not has_symbol:
+        return "universe_missing_required_field:symbol"
+    return "universe_all_filtered"
+
+
+def explain_empty_result(coverage: dict[str, Any]) -> str:
+    """Reason code for an --fmp-universe run with no non-rejected candidate.
+
+    Decided from the evaluation coverage, not from intermediate lists: only a run in which
+    every selected symbol reached a decision can be called a quiet day.
+    """
+    return (
+        "incomplete_evaluation"
+        if coverage["verdict"] != "complete"
+        else "no_momentum_burst_candidates"
+    )
+
+
+def _finish_empty_fmp_run(
+    args: argparse.Namespace, results: list[dict[str, Any]], coverage: dict[str, Any]
+) -> None:
+    """Emit the reason line for an empty --fmp-universe result and exit on a failure code."""
+    # --prices-json wins over --fmp-universe (see collect_price_data), so it is not a live run.
+    if (
+        args.prices_json
+        or not args.fmp_universe
+        or any(r.get("state") != "REJECTED" for r in results)
+    ):
+        return
+    code = _emit_zero_result(explain_empty_result(coverage))
+    if code:
+        sys.exit(code)
+
+
 def collect_price_data(
     args: argparse.Namespace,
     outcomes: dict[str, str | None] | None = None,
@@ -1129,20 +1204,27 @@ def collect_price_data(
         if args.fmp_universe and (client.last_fetch_error or "").startswith(
             ("HTTP 402", "HTTP 403")
         ):
+            reason = explain_empty_universe(client.last_universe_rows)
             if not _is_plan_restriction(client.last_fetch_error):
-                raise ValueError(
+                raise UniverseUnavailable(
                     "FMP refused the company screener request for --fmp-universe (HTTP 403). "
-                    "Check the API key and that the plan includes the screener."
+                    "Check the API key and that the plan includes the screener.",
+                    reason,
                 )
-            raise ValueError(
+            raise UniverseUnavailable(
                 "FMP plan does not include the company screener endpoint required for "
                 "--fmp-universe (HTTP 402/403). Use --symbols, --universe-file or "
                 "--prices-json, or switch to an FMP plan that includes the screener. "
-                "See docs/en/getting-started.md#fmp-plans."
+                "See docs/en/getting-started.md#fmp-plans.",
+                reason,
             )
-        raise ValueError(
-            "No symbols to process. Use --fmp-universe, --symbols, --universe-file, or --prices-json."
+        message = (
+            "No symbols to process. Use --fmp-universe, --symbols, --universe-file, "
+            "or --prices-json."
         )
+        if args.fmp_universe:
+            raise UniverseUnavailable(message, explain_empty_universe(client.last_universe_rows))
+        raise ValueError(message)
 
     price_data: dict[str, list[Bar]] = {}
     for idx, symbol in enumerate(symbols, 1):
@@ -1348,6 +1430,9 @@ def main() -> None:
         args._expected_session = resolve_expected_session(args.as_of)
         outcomes: dict[str, str | None] = {}
         price_data, api_stats = collect_price_data(args, outcomes)
+    except UniverseUnavailable as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(_emit_zero_result(exc.reason))
     except (ValueError, FileNotFoundError, calendar.CalendarUnavailableError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(2 if isinstance(exc, calendar.CalendarDependencyMissingError) else 1)
@@ -1430,6 +1515,7 @@ def main() -> None:
                 f"Score: {row['setup_score']:3} ({row['rating']}) "
                 f"Trigger: {row['primary_trigger']}"
             )
+    _finish_empty_fmp_run(args, results, coverage)
 
 
 if __name__ == "__main__":

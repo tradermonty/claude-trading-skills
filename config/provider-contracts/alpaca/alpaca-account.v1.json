@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "provider": "alpaca",
+  "endpoint": "alpaca-account",
+  "path": "/v2/account",
+  "query": {},
+  "contract_version": 1,
+  "recorded_on": "2026-12-09",
+  "recording": "NOT a live recording. Shape built from the official Alpaca Trading API documentation (https://docs.alpaca.markets/reference/getaccount-1, read 2026-12-09). All values are fictional. Read by check_alpaca_connection.py test_account_info: status, account_number, equity, cash, buying_power and portfolio_value are required by require_object; account_blocked and trading_blocked are read when present. The Alpaca MCP server, not this HTTP path, serves portfolio-manager analysis.",
+  "owners": [
+    "portfolio-manager"
+  ],
+  "tier_notes": "Requires credentials. Money fields are decimal strings in the documentation; the consumer converts them with float(). account_number is nullable in the documentation but the consumer requires the key.",
+  "offline_only": "Excluded from live probing: every Alpaca trading-API call needs account credentials (APCA key id and secret), which this repository's scheduled canary and GitHub-hosted runners do not hold, and the contract check never reads or requires them. The fixture is built from the official documentation and is not a recording. Revisit if a paper-account secret is provisioned under the FMP canary's secret-handling rules.",
+  "required_fields": {
+    "status": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "account_number": {
+      "types": [
+        "str"
+      ],
+      "nullable": true
+    },
+    "equity": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "cash": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "buying_power": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    },
+    "portfolio_value": {
+      "types": [
+        "str"
+      ],
+      "nullable": false,
+      "non_blank": true
+    }
+  },
+  "optional_fields": [
+    "account_blocked",
+    "trading_blocked"
+  ],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "A probe must return at least one object."
+  },
+  "fixture": [
+    {
+      "status": "ACTIVE",
+      "account_number": "PA0000000000",
+      "equity": "1000.00",
+      "cash": "400.00",
+      "buying_power": "2000.00",
+      "portfolio_value": "1000.00"
+    }
+  ],
+  "response_fixture": {
+    "status": "ACTIVE",
+    "account_number": "PA0000000000",
+    "equity": "1000.00",
+    "cash": "400.00",
+    "buying_power": "2000.00",
+    "portfolio_value": "1000.00",
+    "account_blocked": false,
+    "trading_blocked": false
+  }
+}

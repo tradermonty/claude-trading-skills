@@ -126,8 +126,100 @@ _PLAN_RESTRICTION_MARKERS = (
 )
 
 
+# ZERO_RESULT_REASON -> exit code. One `ZERO_RESULT_REASON=<code>` line goes to stderr when a
+# run ends with no qualified stocks; an unknown reason falls back to exit 1. Same convention as
+# vcp-screener --universe-us (docs/dev/provider-contracts.md). The universe codes are specific
+# to the FMP-only company-screener path; the evaluation-stage codes also apply to --use-finviz
+# runs. FINVIZ pre-screen failures keep their existing ERROR exit 1.
+_ZERO_RESULT_REASONS = {
+    "universe_fetch_failed": 1,
+    "universe_empty": 1,
+    "universe_missing_required_field:symbol": 1,
+    "universe_missing_required_field:price": 1,
+    "incomplete_evaluation": 1,
+    "all_candidates_rejected": 0,
+}
+_NO_ROWS = object()  # client did not record its universe (finviz mode, test doubles)
+
+
+def _emit_zero_result(reason: str) -> int:
+    """Print the single machine-readable reason line to stderr; return its exit code."""
+    print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
+    return _ZERO_RESULT_REASONS.get(reason, 1)
+
+
+def explain_empty_universe(rows) -> Optional[str]:
+    """Reason code when the company-screener universe is unusable, else None.
+
+    Value-based: a field counts as present only if at least one row carries a usable value
+    for it, so a renamed or nulled column is told apart from rows the thresholds rejected.
+    """
+    if not isinstance(rows, list):
+        return "universe_fetch_failed"
+    if not rows:
+        return "universe_empty"
+    dict_rows = [r for r in rows if isinstance(r, dict)]
+    has_symbol = any(isinstance(r.get("symbol"), str) and r["symbol"].strip() for r in dict_rows)
+    if not has_symbol:
+        return "universe_missing_required_field:symbol"
+    if not any(_finite_number(r.get("price")) for r in dict_rows):
+        return "universe_missing_required_field:price"
+    return None
+
+
+def _explain_empty_run(client, finviz_mode: bool, incomplete: bool) -> str:
+    """Reason code for a run that ended with no qualified stocks."""
+    if not finviz_mode:
+        rows = getattr(client, "universe_rows", _NO_ROWS)
+        reason = None if rows is _NO_ROWS else explain_empty_universe(rows)
+        if reason:
+            return reason
+    return "incomplete_evaluation" if incomplete else "all_candidates_rejected"
+
+
+def _positive_price(price) -> bool:
+    return _finite_number(price) and price > 0
+
+
+def _decide(decided: set, symbol, ok: bool) -> None:
+    """Record that ``symbol`` was rejected by a named criterion on usable data."""
+    decided.update([symbol] if ok else [])
+
+
+def _well_formed_dividends(history) -> bool:
+    """True for usable eligible payments, including a valid empty history."""
+    rows = regular_dividends(history, date.today(), completed_only=True)
+    return rows is not None and annual_totals(rows) is not None
+
+
+def _record_empty_analysis(
+    stats, results, client, finviz_mode: bool, expected: set, decided: set
+) -> None:
+    """After the analysis loop: record the reason code when no stock qualified.
+
+    A symbol counts as evaluated only if it reached an explicit threshold decision; any
+    expected symbol with neither a result nor a recorded rejection makes the run incomplete.
+    """
+    if results:
+        return
+    _set_zero_reason(stats, _explain_empty_run(client, finviz_mode, bool(expected - decided)))
+
+
+def _set_zero_reason(stats: Optional[dict], reason: str) -> None:
+    """Record why the run ended with no stocks, for the CLI to emit."""
+    if stats is not None:
+        stats["zero_result_reason"] = reason
+
+
 class FMPPlanRestrictedError(RuntimeError):
-    """The FMP plan does not serve an endpoint this screen requires."""
+    """The FMP plan does not serve an endpoint this screen requires.
+
+    ``reason`` is the ZERO_RESULT_REASON code the CLI prints for it.
+    """
+
+    def __init__(self, message: str = "", reason: str = "incomplete_evaluation"):
+        super().__init__(message)
+        self.reason = reason
 
 
 def _is_plan_restriction(error: Optional[str]) -> bool:
@@ -152,14 +244,17 @@ class FMPClient(SharedFMPClient):
             params["exchange"] = exchange
 
         result = self._get("stock-screener", params)
+        # Read by screen_dividend_growth_pullbacks to explain an empty result.
+        self.universe_rows = result if isinstance(result, list) else None
         if not result and _is_plan_restriction(self._last_error):
             raise FMPPlanRestrictedError(
                 "FMP plan does not include the stock screener endpoint required "
                 "for FMP-only screening (HTTP 402/403). Use --use-finviz, or "
                 "switch to an FMP plan that includes the screener. See "
-                "docs/en/getting-started.md#fmp-plans."
+                "docs/en/getting-started.md#fmp-plans.",
+                reason="universe_fetch_failed",
             )
-        return result if result else []
+        return self.universe_rows or []
 
     def get_historical_prices(self, symbol: str, days: int = 30) -> Optional[list[dict]]:
         data = self.get_dividend_prices(symbol, days)
@@ -819,6 +914,10 @@ def screen_dividend_growth_pullbacks(
     print("  - Exchange: NYSE, NASDAQ", file=sys.stderr)
     print(f"\n{'=' * 80}\n", file=sys.stderr)
 
+    # Symbols rejected by a named threshold on usable data. An empty run is a quiet day only
+    # if every candidate is in here; anything else was never really evaluated.
+    decided: set[str] = set()
+
     # Step 1: Get candidate list
     if finviz_symbols:
         print(
@@ -865,6 +964,8 @@ def screen_dividend_growth_pullbacks(
 
     if not candidates:
         print("ERROR: No candidates found or API error", file=sys.stderr)
+        # FINVIZ mode: every symbol's quote lookup came back empty, so nothing was evaluated.
+        _set_zero_reason(stats, _explain_empty_run(client, bool(finviz_symbols), True))
         return []
 
     # Limit candidates if specified
@@ -907,7 +1008,7 @@ def screen_dividend_growth_pullbacks(
 
         # Get current price
         current_price = stock.get("price", 0)
-        if current_price <= 0:
+        if not _positive_price(current_price):
             print("  ⚠️  No valid price data", file=sys.stderr)
             continue
 
@@ -927,10 +1028,12 @@ def screen_dividend_growth_pullbacks(
         )
         if not div_cagr or div_cagr < min_div_growth:
             print(f"  ⚠️  Dividend CAGR {div_cagr}% < {min_div_growth}%", file=sys.stderr)
+            _decide(decided, symbol, _well_formed_dividends(dividend_history))
             continue
 
         if not annual_dividend:
             print("  ⚠️  Cannot determine annual dividend", file=sys.stderr)
+            _decide(decided, symbol, _well_formed_dividends(dividend_history))
             continue
 
         # Calculate actual dividend yield
@@ -940,6 +1043,7 @@ def screen_dividend_growth_pullbacks(
             print(
                 f"  ⚠️  Dividend yield {actual_dividend_yield:.2f}% < {min_yield}%", file=sys.stderr
             )
+            _decide(decided, symbol, True)
             continue
 
         print(
@@ -966,6 +1070,7 @@ def screen_dividend_growth_pullbacks(
 
         if rsi > rsi_max:
             print(f"  ⚠️  RSI {rsi} > {rsi_max}", file=sys.stderr)
+            _decide(decided, symbol, True)
             continue
 
         print(f"  ✓ RSI: {rsi} (oversold)", file=sys.stderr)
@@ -1000,10 +1105,12 @@ def screen_dividend_growth_pullbacks(
 
         if revenue_cagr is not None and revenue_cagr < 0:
             print("  ⚠️  Negative revenue growth", file=sys.stderr)
+            _decide(decided, symbol, True)
             continue
 
         if eps_cagr is not None and eps_cagr < 0:
             print("  ⚠️  Negative EPS growth", file=sys.stderr)
+            _decide(decided, symbol, True)
             continue
 
         # Analyze financial health
@@ -1012,9 +1119,15 @@ def screen_dividend_growth_pullbacks(
         if not health_metrics.get("financially_healthy", False):
             reasons = list(health_metrics.get("health_issues") or []) or ["unspecified"]
             print(f"  ⚠️  Financial health concerns: {', '.join(reasons)}", file=sys.stderr)
+            measured_issues = [
+                reason
+                for reason in reasons
+                if reason in {"non_positive_equity", "high_debt_to_equity", "low_current_ratio"}
+            ]
             if not balance_sheet_gated:
-                for reason in reasons:
+                for reason in measured_issues:
                     health_excluded[reason] = health_excluded.get(reason, 0) + 1
+            _decide(decided, symbol, bool(measured_issues))
             continue
 
         # Extract additional metrics
@@ -1095,6 +1208,8 @@ def screen_dividend_growth_pullbacks(
         stats["plan_gated_skipped"] = plan_gated_skipped
         if health_excluded:
             stats["health_excluded"] = dict(health_excluded)
+    expected = set(finviz_symbols or ()) or {c.get("symbol") for c in candidates}
+    _record_empty_analysis(stats, results, client, bool(finviz_symbols), expected, decided)
     if not results and plan_gated_skipped:
         raise FMPPlanRestrictedError(
             "FMP plan does not include the per-symbol analysis endpoints "
@@ -1457,9 +1572,10 @@ Environment Variables:
             finviz_symbols=finviz_symbols,
             stats=stats,
         )
-    except FMPPlanRestrictedError:
+    except FMPPlanRestrictedError as exc:
         # Keep the CLI boundary independent of exception/request text. The
         # library exception retains detailed endpoint/count diagnostics.
+        _emit_zero_result(exc.reason)
         print(
             "ERROR: FMP plan does not include the stock screener endpoint or a "
             "required per-symbol analysis endpoint (quotes, ratios, dividends, "
@@ -1517,6 +1633,20 @@ Environment Variables:
     print(f"\n{'=' * 80}", file=sys.stderr)
     print(f"Screening complete! Found {len(results)} qualified stocks.", file=sys.stderr)
     print(f"{'=' * 80}\n", file=sys.stderr)
+    _finish_empty_run(results, stats)
+
+
+def _finish_empty_run(results: list, stats: dict) -> None:
+    """Emit the reason line for a run with no stocks; exit when its code is non-zero.
+
+    Runs after the (empty) reports are written, as before. A quiet day exits 0; a provider or
+    data failure that ended empty exits 1.
+    """
+    if results:
+        return
+    code = _emit_zero_result(stats.get("zero_result_reason", "unknown"))
+    if code:
+        sys.exit(code)
 
 
 if __name__ == "__main__":

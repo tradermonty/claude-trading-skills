@@ -26,6 +26,12 @@ Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP),
   It analyzes every pre-filter pass: about 2,300 API calls and 10-15 minutes per run. Use it
   when mid and small caps (outside the S&P 500) should be included. If the plan does not
   serve the endpoint, the run exits with an error that suggests `--full-sp500` or `--universe`.
+  A `--universe-us` run that ends with no results prints one `ZERO_RESULT_REASON=<code>` line
+  to stderr: provider or data failures (`universe_fetch_failed`, `universe_empty`,
+  `universe_missing_required_field:<field>`, `universe_all_filtered`, `no_quotes_returned`,
+  `incomplete_evaluation`) exit 1, while an ordinary
+  quiet day (every symbol evaluated: `all_rejected_by_prefilter`, `no_vcp_candidates`) exits 0 and still writes the reports.
+  See `docs/dev/provider-contracts.md`.
 
 ## Workflow
 

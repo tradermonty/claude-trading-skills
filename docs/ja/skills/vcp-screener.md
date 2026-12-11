@@ -101,7 +101,7 @@ python3 skills/vcp-screener/scripts/screen_vcp.py --output-dir reports/
 ```bash
 # 特定銘柄のみ分析
 python3 skills/vcp-screener/scripts/screen_vcp.py \
-  --universe AAPL NVDA MSFT AMZN META \
+  --universe AAPL NVDA MSFT AMZN META AVGO CRM ADBE \
   --output-dir reports/
 ```
 
@@ -226,15 +226,15 @@ python3 skills/vcp-screener/scripts/screen_vcp.py \
 
 **プロンプト:**
 ```
-高品質なVCPのみ表示して。最低3回の収縮、T1深度12%以上、ブレイクアウト出来高2倍以上で。
+高品質なVCPのみ表示して。最低3回の収縮、ブレイクアウト出来高2倍以上、トレンドスコア90以上で。
 ```
 
 **Claudeの動作:**
 ```bash
 python3 skills/vcp-screener/scripts/screen_vcp.py \
   --min-contractions 3 \
-  --t1-depth-min 12.0 \
   --breakout-volume-ratio 2.0 \
+  --trend-min-score 90 \
   --output-dir reports/
 ```
 

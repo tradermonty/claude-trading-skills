@@ -39,6 +39,23 @@ from scorer import (
     check_minimum_thresholds_phase3,
 )
 
+# Machine-readable zero-result reasons (Issue #969). One ZERO_RESULT_REASON=<code> line on
+# stderr; an unknown code falls back to exit 1. CANSLIM never rejects a usable stock by a
+# threshold (every analyzed symbol is ranked), so an empty ranking is always a data failure
+# and no code exits 0. Codes are listed in docs/dev/provider-contracts.md.
+_ZERO_RESULT_REASONS = {
+    "market_quote_fetch_failed": 1,
+    "market_quote_missing_required_field:price": 1,
+    "incomplete_evaluation": 1,
+}
+
+
+def _emit_zero_result(reason: str) -> int:
+    """Print the single machine-readable reason line to stderr; return its exit code."""
+    print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
+    return _ZERO_RESULT_REASONS.get(reason, 1)
+
+
 # S&P 500 sample tickers (top 40 by market cap)
 DEFAULT_UNIVERSE = [
     "AAPL",
@@ -268,15 +285,21 @@ def analyze_stock(
             ),
         )
 
-        # N Component: Newness / New Highs
-        n_result = calculate_newness(quote[0])
-        unavailable["N"] = _component_reason(quote, n_result)
-
-        # S Component: Supply/Demand (uses existing historical_prices data - no extra API call)
+        # N and S share the existing 90-bar request; N can measure volume when
+        # stable quotes do not include avgVolume (issue #993).
         historical_prices = client.get_historical_prices(symbol, days=90)
         historical_prices_error = (
             getattr(client, "_last_error", None) if not historical_prices else None
         )
+        n_result = calculate_newness(quote[0], historical_prices)
+        history_required = n_result.get("unavailable_input") == "historical_volume"
+        unavailable["N"] = _component_reason(
+            historical_prices if history_required else quote,
+            n_result,
+            historical_prices_error if history_required else None,
+        )
+
+        # S Component: Supply/Demand
         s_result = (
             calculate_supply_demand(historical_prices)
             if historical_prices
@@ -491,7 +514,7 @@ def main():
 
     if not sp500_quote:
         print("ERROR: Unable to fetch S&P 500 data", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(_emit_zero_result("market_quote_fetch_failed"))
 
     # Fetch ^GSPC historical prices for the M component. ^GSPC must remain the
     # benchmark for the M component to keep scale consistent with the ^GSPC quote
@@ -556,7 +579,7 @@ def main():
             f"ERROR: Unable to determine market direction: {market_data.get('error')}",
             file=sys.stderr,
         )
-        sys.exit(1)
+        sys.exit(_emit_zero_result("market_quote_missing_required_field:price"))
 
     print(f"S&P 500: ${market_data['sp500_price']:.2f}")
     _dist = market_data.get("distance_from_ema_pct")
@@ -603,7 +626,7 @@ def main():
 
     if not results and rs_price_diagnostics:
         print("No rankable results: RS price data gaps prevented evaluation.", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(_emit_zero_result("incomplete_evaluation"))
 
     # Step 3: Rank by composite score
     print("Step 3: Ranking Results")
@@ -692,6 +715,11 @@ def main():
         )
     print("  Phase 3.1 includes all 7 CANSLIM components (C, A, N, S, L, I, M)")
     print()
+
+    # No symbol could be evaluated: the reports above are written, but this is a data
+    # failure, not a quiet day.
+    if not results:
+        sys.exit(_emit_zero_result("incomplete_evaluation"))
 
 
 if __name__ == "__main__":

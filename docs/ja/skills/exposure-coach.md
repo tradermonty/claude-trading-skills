@@ -87,6 +87,26 @@ python3 skills/exposure-coach/scripts/calculate_exposure.py \
 
 ## 5. 確認する出力
 
+### Exposure スコアリングエンジンの実行
+
+上流スキルの出力ファイルを指定してスコアリングスクリプトを実行します。
+入力は一部だけでも実行でき、欠けたファイルは信頼度を下げますが処理は止まりません。
+
+```bash
+python3 skills/exposure-coach/scripts/calculate_exposure.py \
+  --breadth reports/breadth_latest.json \
+  --uptrend reports/uptrend_latest.json \
+  --regime reports/regime_latest.json \
+  --top-risk reports/top_risk_latest.json \
+  --ftd reports/ftd_latest.json \
+  --theme reports/theme_latest.json \
+  --sector reports/sector_latest.json \
+  --institutional reports/institutional_latest.json \
+  --output-dir reports/
+```
+
+### 出力の見方
+
 入力に `evaluation_coverage` がある場合、schema 1.0の整合する件数と
 `verdict: complete` が必要です。部分評価・評価不能・不正な件数はstderrへ警告し、
 採点対象から除外します。そのスコアや元の文脈を信頼度・方向性へ戻さないでください。
@@ -155,9 +175,8 @@ ftd-detectorのJSONに統合された`market_state.market_status`がある場合
 
 結果の`market_status_overlay`ブロックを確認します。項目は`status`、`legacy_state`、`cap_pct`、`applied`、`reason`、`days_since_ftd`、`per_index`、`pressure_reasons`です。Markdownレポートにも表示します。
 
-これらのcapは、IBDに着想を得た未較正のモデル上の選択です。IBD自身の指針は二次報道からの引用にとどまります。
-[リスク管理ルール](https://inkl.com/news/trump-tariff-sell-off-how-ibd-s-risk-management-rules-avoided-big-losses)、
-[FTD後の投資](https://www.inkl.com/news/how-to-invest-after-a-follow-through-day-3-breakout-stocks-to-watch)を参照してください。
+これらのcapは、IBDに着想を得た未較正のモデル上の選択です。IBD自身の指針は二次報道からの引用にとどまります。引用元は、トランプ関税による急落時のIBDのリスク管理ルールと、
+FTD後の投資を扱った inkl.com の要約記事です。どちらのページも inkl.com から削除されています。
 メンテナーの検証では、これらのシグナルでエクスポージャーを変えても、同じ平均エクスポージャーを保つ場合と比べて、指数レベルのリターン（S&P 500、Nasdaq、RSP、SPY、QQQ）はほとんど変わりませんでした。
 この上限は、個別株を買い増せる環境かどうかを判断するためのもので、指数売買のシグナルではありません。
 

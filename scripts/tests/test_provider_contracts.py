@@ -80,6 +80,13 @@ def test_expected_contracts_are_present():
         "coins-markets",
         "global",
         "market-chart",
+        "premium-index",
+        "alpaca-assets",
+        "alpaca-account",
+        "alpaca-positions",
+        "download-single",
+        "download-grouped",
+        "calendar-usd",
     }
 
 
@@ -1640,6 +1647,17 @@ def test_canary_provider_all_runs_both(tmp_path, monkeypatch):
         "_build_coingecko_fetch",
         lambda: lambda c: check_provider_contracts.FetchResult(200, c.fixture),
     )
+    monkeypatch.setattr(check_provider_contracts, "_yfinance_importable", lambda: True)
+    monkeypatch.setattr(
+        check_provider_contracts,
+        "_build_yfinance_fetch",
+        lambda: lambda c: check_provider_contracts.FetchResult(200, c.fixture),
+    )
+    monkeypatch.setattr(
+        check_provider_contracts,
+        "_build_fxmacrodata_fetch",
+        lambda: lambda c: check_provider_contracts.FetchResult(200, c.fixture),
+    )
     monkeypatch.setenv("FMP_API_KEY", "FAKEKEY123")
     monkeypatch.setattr(
         check_provider_contracts, "_build_requests_fetch", lambda api_key: _stub_fetch_ok
@@ -1650,8 +1668,9 @@ def test_canary_provider_all_runs_both(tmp_path, monkeypatch):
     assert check_provider_contracts.main(args) == 0
     report = json.loads(report_path.read_text(encoding="utf-8"))
     assert report["provider"] == "all"
-    assert set(report["contracts"]) == set(CONTRACTS)
-    assert report["budget"]["max"] == len(CONTRACTS)
+    live = {n for n, c in CONTRACTS.items() if not c.offline_only}  # offline-only: never probed
+    assert set(report["contracts"]) == live
+    assert report["budget"]["max"] == len(live)
 
 
 def test_canary_trader_monty_budget_refuses(tmp_path, capsys):

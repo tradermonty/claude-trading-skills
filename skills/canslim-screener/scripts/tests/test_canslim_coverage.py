@@ -1606,7 +1606,9 @@ class TestMain:
 
     def test_default_universe_respects_max_candidates(self, monkeypatch, capsys, tmp_path):
         fake = FakeFMP({})
-        run_main(monkeypatch, ["--max-candidates", "2", "--output-dir", str(tmp_path)], fake)
+        with pytest.raises(SystemExit) as exc:
+            run_main(monkeypatch, ["--max-candidates", "2", "--output-dir", str(tmp_path)], fake)
+        assert exc.value.code == 1  # nothing ranked: ZERO_RESULT_REASON=incomplete_evaluation
         profile_calls = [c[1] for c in fake.calls if c[0] == "profile"]
         assert profile_calls == sc.DEFAULT_UNIVERSE[:2]
         report, md = read_reports(tmp_path)
@@ -1749,7 +1751,9 @@ class TestMain:
 
         monkeypatch.setattr(sys, "argv", ["screen_canslim.py", "--api-key", "cli-key", "--max-candidates", "1", "--output-dir", str(tmp_path)])  # fmt: skip  # pragma: allowlist secret
         monkeypatch.setattr(sc, "FMPClient", factory)
-        sc.main()
+        with pytest.raises(SystemExit) as exc:
+            sc.main()
+        assert exc.value.code == 1  # no stock could be evaluated
         assert seen["api_key"] == "cli-key"  # pragma: allowlist secret
 
     def test_script_guard_runs_main(self, monkeypatch, tmp_path):

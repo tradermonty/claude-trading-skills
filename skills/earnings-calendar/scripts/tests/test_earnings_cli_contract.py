@@ -195,7 +195,9 @@ def test_empty_fetch_outputs_array(monkeypatch, capsys, has_earnings):
     fetch_args(monkeypatch, "fixture-key")
     with pytest.raises(SystemExit) as error:
         fetcher.main()
-    assert error.value.code == 0
+    # Issue #969: an empty calendar is a quiet (exit 0) window, but a symbol whose profile
+    # never came back is an unevaluated row, so it exits 1.
+    assert error.value.code == (1 if has_earnings else 0)
     captured = capsys.readouterr()
     assert json.loads(captured.out) == []
     assert "Warning:" in captured.err

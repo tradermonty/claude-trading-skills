@@ -301,13 +301,14 @@ or complete #332's remaining provider/endpoint inventory.
 ## Consumer zero-result reason codes
 
 The anomaly table above is what the contract layer itself detects (fixture vs.
-live, or live vs. contract in the canary). Two consumer skills go further: when
+live, or live vs. contract in the canary). Several consumer skills go further (see the
+per-skill tables below): when
 their own candidate-selection logic empties out, each prints a machine-readable
 `ZERO_RESULT_REASON=<code>` line to stderr (one line, exactly that format) before
 exiting, so a CI/scheduler consumer can tell "an ordinary quiet day" apart from
 "the provider response shape drifted" without parsing prose. Each code maps to a
 fixed exit code (and, for pead-screener, a log level); an unrecognized/`unknown`
-reason falls back to exit 1 in both scripts.
+reason falls back to exit 1 in every script.
 
 **earnings-trade-analyzer** (`analyze_earnings_trades.py`, `_ZERO_RESULT_MESSAGES`;
 falsy/non-list calendar bodies evaluated first in `classify_empty_calendar`;
@@ -366,6 +367,305 @@ value-based usability check), which collapses a missing/null/non-numeric cap to
 *single* bad profile among otherwise-usable ones, not the "everything is null"
 signal above.
 
+**vcp-screener `--universe-us`** (`screen_vcp.py`, `_ZERO_RESULT_REASONS`;
+universe codes from `explain_empty_universe` in `us_universe.py`, later-stage codes
+from `explain_empty_us_result`; only `--universe-us` emits a code, the S&P 500 and
+custom `--universe` paths are unchanged). The universe-stage codes exit before any
+report is written; the later-stage codes are emitted after the JSON/Markdown reports
+are written, so an exit-1 run still leaves its reports (with `evaluation_coverage`)
+on disk. First match wins in the order below:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | `fetch_us_universe` returned `None` (HTTP/tier/network failure or a non-list body) | 1 |
+| `universe_empty` | the endpoint returned `[]`; a whole-US universe is never genuinely empty | 1 |
+| `universe_missing_required_field:symbol` / `:exchange` / `:price` / `:volume` | rows exist but none carries a usable value for that field (`symbol`/`exchangeShortName`-or-`exchange` non-blank text; `price`/`volume` finite numbers). Checked in that order, value-based like pead-screener's `marketCap` check | 1 |
+| `universe_all_filtered` | every required field is usable somewhere, yet `select_us_universe` rejected every row (exchange, ETF/fund, inactive, price/volume floors). Exit 1 because the server-side params already pin those rules, so a zero here means the provider ignored them | 1 |
+| `no_quotes_returned` | universe OK, but the batch quote fetch returned nothing | 1 |
+| `incomplete_evaluation` | quotes came back, but the run's `evaluation_coverage` verdict is not `complete`: at least one selected symbol never reached a decision (missing or invalid quote, unusable history or price bars, unusable SPY benchmark that a candidate needed, plan-gated or failed fetch). Decided from the coverage the script already writes to the report, not from intermediate lists, so one completed rejection cannot hide a missing quote and an irrelevant benchmark gap cannot fail a run whose symbols were all decided | 1 |
+| `all_rejected_by_prefilter` | coverage is `complete` and no symbol passed the quote pre-filter (price, volume, 52-week low/high rules) | 0 |
+| `no_vcp_candidates` | coverage is `complete`, but no stock passed the Trend Template / VCP stages (or `--strict` / `--mode prebreakout` removed the rest); an ordinary quiet day | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+An exit-0 code still writes the reports exactly as before; the line only labels
+why the list is empty. `incomplete_evaluation` is deliberately one code: the
+coverage's per-symbol reasons are already in the report, and mapping them to
+separate codes would need heuristics. Partial failures (some symbols plan-gated or
+missing) do not emit a code when at least one stock reaches the final result.
+
+**downtrend-duration-analyzer** (`analyze_downtrends.py`, `_ZERO_RESULT_REASONS`;
+universe codes from `fetch_stock_list(..., on_reason=...)`, run codes from
+`explain_empty_run`). Universe-stage codes exit before any report is written;
+a run that stops on a 429/401/402/403 with nothing evaluated also exits before any
+report is written; the other run-stage codes follow the JSON/Markdown reports, so
+those exit-1 runs still leave their reports (with `evaluation_coverage`) on disk:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company screener returned no usable body: HTTP failure including a 402/403 plan refusal, a non-list body, or an unusable row list | 1 |
+| `universe_empty` | the screener returned `[]`. Exit 1 even with `--sector`, because a mistyped sector filter is indistinguishable from a provider that dropped the filter | 1 |
+| `universe_missing_required_field:symbol` | rows exist but a row has no non-blank string `symbol`. The skill already rejects the whole response in that case; only `symbol` is required (`sector` and `marketCap` default to `Unknown`) | 1 |
+| `incomplete_evaluation` | no downtrend was found and the `evaluation_coverage` verdict is not `complete` (some symbol had insufficient or failed history), or the run stopped on a 429/401/402/403 with nothing evaluated | 1 |
+| `no_downtrends_found` | no downtrend was found and every selected symbol was evaluated (`complete`) | 0 |
+
+**institutional-flow-tracker** (`track_institutional_flow.py`,
+`_ZERO_RESULT_REASONS`; `explain_empty_universe` and `explain_empty_analysis`;
+the line is emitted after the optional `--output` JSON and the markdown report, so
+an exit-1 run still writes an empty `[]` file):
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the screener fetch failed or returned a non-list body | 1 |
+| `universe_empty` | the screener returned `[]` (also what a `--min-market-cap` above every listed company produces) | 1 |
+| `universe_missing_required_field:symbol` | rows exist but none has a non-blank `symbol` | 1 |
+| `universe_missing_required_field:sector` | `--sector` was given but no row has a non-blank `sector`. Checked before the sector filter | 1 |
+| `incomplete_evaluation` | nothing qualified and at least one analyzed stock got no well-formed summary answer: None (HTTP error, 429, exception) or a non-list body such as a 200 error object. Only a list body is a decision, and a clean `[]` means no 13F filing for that quarter and counts as evaluated. A more recent quarter than the one analyzed whose last attempt failed also leaves the stock unevaluated; a retry that recovers clears it | 1 |
+| `no_ownership_data` | nothing qualified and no analyzed stock returned a 13F summary at all. The 13F endpoint is empty on a Basic key, so this is treated as a plan or provider problem | 1 |
+| `no_stocks_in_sector` | rows exist but none matches `--sector` | 0 |
+| `no_tradable_stocks` | every row is an ETF, fund or inactive listing | 0 |
+| `no_stocks_meeting_criteria` | at least one stock had a 13F summary, every analyzed stock was evaluated, and none passed grade C, `--min-change-percent` or `--min-institutions` | 0 |
+
+**pair-trade-screener** (`find_pairs.py`, `_ZERO_RESULT_REASONS`;
+`explain_empty_universe`, `explain_too_few_series`, `explain_empty_pairs`).
+The sector screener is now read through `_rate_limited_get` before the symbol
+filter, with the same URL and parameters as `fetch_pair_screener_rows`, so a failed
+fetch, an empty list and symbol-less rows stay distinct. `--symbols` runs skip the
+universe stage. `fetch_price_data_batch` returns a `PriceBatch` (a `dict`) whose
+`provider_failures` lists symbols whose history fetch failed or was skipped after
+the daily limit; a symbol that was fetched but has under 250 bars is a threshold
+rejection, not a failure. A symbol counts as a failure when its fetch yields no
+series at all, decided from the result. Fewer than two usable series exits before the
+JSON file is written; the zero-pair codes are emitted after it is written:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the sector screener failed or returned a non-list body | 1 |
+| `universe_empty` | the sector screener returned `[]` | 1 |
+| `universe_missing_required_field:symbol` | rows exist but none has a non-blank `symbol` | 1 |
+| `incomplete_evaluation` | fewer than two usable series, or no cointegrated pair, and at least one history fetch failed at the provider | 1 |
+| `insufficient_price_history` | fewer than two symbols reached 250 bars and no fetch failed | 1 |
+| `no_cointegrated_pairs` | at least two series were analyzed, no history fetch failed, and no pair was cointegrated | 0 |
+
+**us-undervalued-growth-screener** (`run_pipeline.py`, `_ZERO_RESULT_REASONS`).
+This skill already has its own fail-closed verdict, so the codes reuse it instead
+of adding a second one: a no-candidate status is only set when the pool was
+exhausted with every row resolved (scoped) or the full listing universe was covered
+(market-wide). The line is printed on stderr after the JSON summary on stdout, and
+exit codes keep their existing meaning, including `2` for "continue the same
+execution". Only `run_pipeline.py` emits codes; `evaluate_candidates.py`,
+`prepublish_audit.py` and `manage_run_state.py` are unchanged. The
+`provider_budget_exhausted` exit 2 is not labelled.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the listing universe is empty and a company-screener failure was recorded (HTTP 402/403/5xx, request error, or an unusable body) | 1 |
+| `universe_empty` | the listing universe is empty, no screener failure was recorded, and no raw row came back | 1 |
+| `universe_missing_required_field:price` / `:marketCap` | raw rows came back but `normalize_listing` dropped all of them, because no single row had both a finite `price` (or `last`) and a finite `marketCap`. The code names the field usable in fewer rows, `price` on a tie. `universe_empty` is only used when no raw row came back | 1 |
+| `incomplete_evaluation` | summary status `needs_enrichment` with no selected symbol | 2 |
+| `no_candidates_in_scoped_pool` | summary status of the bounded `discover` stage: `candidate_pool_status` is `no_qualifying_candidates` with no selected symbol | 0 |
+| `no_candidates_in_marketwide_snapshot` | summary status of `screen-full-snapshot`: final market-wide scope and `no_qualifying_candidates` | 0 |
+
+**value-dividend-screener** (`screen_dividend_stocks.py`, `_ZERO_RESULT_REASONS`;
+`explain_empty_universe` / `explain_empty_screen`, `_finish_empty_run`). The universe
+codes apply to the FMP-only company-screener path (`FMPClient.screen_stocks`); the
+evaluation-stage codes also apply to `--use-finviz` runs. Rows are checked value-based for
+the fields the script reads: `symbol`, `price`, `lastAnnualDividend` (`marketCap` only sorts
+and the server-side floor already applies, so it is not required). Before this change every
+empty run exited 1 with only "No stocks found matching all criteria", including a quiet day.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` or a non-list body (HTTP/tier/network failure); a plan-restricted answer exits 1 with this code too | 1 |
+| `universe_empty` | the endpoint returned `[]`; a NASDAQ/NYSE universe above the market-cap floor is never genuinely empty | 1 |
+| `universe_missing_required_field:symbol` / `:price` / `:lastAnnualDividend` | rows exist but none carries a usable value for that field (non-blank text; finite number, `0` counts as present). Checked in that order | 1 |
+| `incomplete_evaluation` | the universe was usable, but at least one candidate never reached an explicit threshold decision: a symbol counts as evaluated only if a named criterion (P/E and P/B on usable values, income-statement depth, dividend CAGR on usable eligible dividend rows, yield, revenue, EPS or dividend stability) rejected it or it qualified. A failed, empty, error-object or wrongly shaped response, a rate-limit stop, a plan-restricted endpoint, or a `--use-finviz` symbol without a usable quote therefore all land here | 1 |
+| `all_candidates_rejected` | the universe was usable and every candidate was rejected by a named criterion on usable data; an ordinary quiet day. No output file is written, as before. | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+Missing/null/invalid eligible dividend amounts are unresolved rather than measured CAGR failures. In Gate 1, missing/invalid price or annual dividend marks the screen incomplete; reported zero remains measured. Revenue growth requires four finite numeric revenue observations before comparison. A valid empty dividend history remains a measured rejection. These checks cover the four paths in #1000; they are not an audit of every optional analyzer field.
+
+The `--use-finviz` pre-screen failure ("FINVIZ pre-screening failed or returned no
+results") is not a company-screener failure and keeps its existing ERROR and exit 1 with
+no reason line.
+
+**dividend-growth-pullback-screener** (`screen_dividend_growth_rsi.py`,
+`_ZERO_RESULT_REASONS`; `explain_empty_universe`, `_explain_empty_run`,
+`_finish_empty_run`). Same split as value-dividend-screener: universe codes for the
+FMP-only company-screener path, evaluation-stage codes for both modes. Required universe
+fields: `symbol` and `price` (`companyName` and `marketCap` are display-only). The reason
+line is emitted after the (possibly empty) JSON and Markdown reports are written, as those
+were always written. Before this change an empty run always exited 0, including a
+screener fetch failure, so a provider outage looked like a quiet day. A row with a null
+`price` used to raise `TypeError`; it is now rejected like any non-positive price.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` or a non-list body; a plan-restricted answer exits 1 with this code too | 1 |
+| `universe_empty` | the endpoint returned `[]`; a universe above the $2B market-cap floor is never genuinely empty | 1 |
+| `universe_missing_required_field:symbol` / `:price` | rows exist but none carries a usable value (non-blank text; finite number) for that field. Checked in that order | 1 |
+| `incomplete_evaluation` | the universe was usable, but at least one candidate never reached an explicit threshold decision: a symbol counts as evaluated only if a named criterion (dividend CAGR or yield on usable eligible dividend rows, RSI, revenue or EPS growth, a measured financial-health failure) rejected it or it qualified. A failed, error-object or wrongly shaped response, a missing price or price history, a rate-limit stop, a plan-restricted endpoint, or a `--use-finviz` symbol without a usable quote therefore all land here. A well-shaped `{"historical": []}` is a non-payer and a real rejection | 1 |
+| `all_candidates_rejected` | the universe was usable and every candidate was rejected by a named criterion on usable data; an ordinary quiet day. | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+Missing/null/invalid eligible dividend amounts are unresolved. Missing debt/equity or unavailable current-ratio evidence alone keeps financial health unresolved, without adding to `health_excluded`. A measured non-positive equity, high D/E or low current ratio still rejects the candidate, even if another health measurement is unavailable (#1000).
+
+The `--use-finviz` "No stocks found in FINVIZ pre-screening" ERROR keeps its exit 1 with no
+reason line.
+
+**stockbee-exhaustion-hammer-screener and stockbee-momentum-burst-screener
+`--fmp-universe`** (`screen_exhaustion_hammer.py` / `screen_momentum_burst.py`,
+`_ZERO_RESULT_REASONS`, `explain_empty_universe`, `explain_empty_result`; both skills
+share the table, and only the quiet-day code name differs). Only `--fmp-universe` emits
+a code; `--symbols`, `--universe-file` and `--prices-json` runs are unchanged. The
+universe-stage codes exit before any report is written (the existing plan-gate message
+is still printed); the later-stage codes are emitted after both reports are written.
+`symbol` is the only screener field checked, because it is the only one whose absence
+empties the universe (`marketCap` only orders the rows, `isEtf`/`isFund`/
+`isActivelyTrading` only drop rows). First match wins in the order below:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` (HTTP, plan-gate, network failure or a non-list body) | 1 |
+| `universe_empty` | the endpoint returned `[]`. The thresholds are user flags, but a zero-row answer is indistinguishable from a provider that dropped its rows, so it is treated as a failure | 1 |
+| `universe_missing_required_field:symbol` | rows exist but none has non-blank text in `symbol` | 1 |
+| `universe_all_filtered` | `symbol` is usable, yet every row was an ETF or fund (momentum-burst also drops `isActivelyTrading: false`). Exit 1 because the requested universe is whole-market | 1 |
+| `incomplete_evaluation` | no non-rejected candidate and the run's `evaluation_coverage` verdict is not `complete`: a symbol's history was missing, invalid, plan-gated, rate-limited, too short, stale or not requested after the API budget ran out. Covers the all-fetches-failed case (`not_evaluable`) too | 1 |
+| `no_exhaustion_hammer_candidates` / `no_momentum_burst_candidates` | coverage is `complete` and every symbol was rejected by the setup rules; an ordinary quiet day | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+Before this change an `--fmp-universe` run that ended with no candidate exited 0 in
+the `incomplete_evaluation` case (the report said "Result undetermined" but the exit
+code did not). The universe-stage cases already exited 1, with no code.
+
+**stockbee-20pct-study `scan --fmp-universe`** (`run_20pct_study.py`,
+`_ZERO_RESULT_REASONS`, `explain_empty_universe`, `explain_empty_scan`; the other
+subcommands and `--prices-json` / `--symbols` scans are unchanged). The reason line is
+printed after the event/state files are written, when the scan detected no event.
+There is no `evaluation_coverage` block in this skill, so completeness comes from its
+own accounting: symbols whose history never arrived (empty, failed or invalid answer)
+plus the existing `skipped.no_as_of_bar` count. Short histories
+(`skipped.insufficient_lookback`) are legitimate decisions and do not make a run
+incomplete. First match wins:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_fetch_failed` | the company-screener call returned `None` (HTTP/plan-gate/network failure or a non-list body) | 1 |
+| `universe_empty` | the endpoint returned `[]` | 1 |
+| `universe_missing_required_field:symbol` / `:price` | rows exist but none has a usable `symbol`, or none has a positive `price` (the scan filters `price <= 0`). Checked in that order. `exchangeShortName`/`type` are not checked: a missing value does not drop a row | 1 |
+| `universe_all_filtered` | `symbol` and `price` are usable, yet every row was an ETF/fund or on a non-US exchange | 1 |
+| `incomplete_evaluation` | the universe was selected but at least one symbol's history was unavailable or had no bar on or before `--as-of` | 1 |
+| `no_20pct_events` | every symbol's history was usable and none met the move, price and dollar-volume thresholds; an ordinary quiet day | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+Before this change `scan --fmp-universe` exited 0 in every empty case above and
+printed only "Wrote ..." lines. Reports and state are still written on exit 1.
+
+**earnings-calendar** (`fetch_earnings_fmp.py`, `_ZERO_RESULT_REASONS`,
+`explain_empty_filter`). The reason line is printed after the (empty) `[]` JSON is
+written to stdout. The run is decided per earnings symbol: a symbol counts as evaluated
+only if the market-cap floor or the US-exchange filter rejected it on usable data (a
+finite numeric `marketCap`; a string `exchange` unless `us_only` is off). A symbol
+whose profile never came back, lacks a usable `marketCap`, or (after clearing the cap
+floor) lacks `exchange` is not evaluated. Before this change `filter_by_market_cap`
+dropped those rows silently, so a profile outage ended with `[]` and exit 0. A profile
+with a null or non-numeric `marketCap` is now skipped the same way a missing one always
+was, instead of raising `TypeError`. Non-empty runs are unchanged. First match wins:
+
+| Code | Condition | Exit |
+|---|---|---|
+| `calendar_fetch_failed` | the calendar fetch returned no usable body (`None` on transport/HTTP/rate-limit failure, an `Error Message` body, or a non-list body) | 1 |
+| `earnings_calendar_empty_unverified` | the calendar returned a clean `[]`. Unlike earnings-trade-analyzer, this skill does not consult the XNYS session calendar (that would add a generated module and `pandas-market-calendars` to a requests-only skill), so a quiet window cannot be told from a silent provider drop; it is reported as quiet, exit 0, under a distinct code so a scheduler can still tell it apart | 0 |
+| `no_earnings_rows` | rows came back but none carries a `symbol` | 0 |
+| `no_profiles_returned` | every earnings symbol is missing its profile | 1 |
+| `profiles_missing_required_field:marketCap` | every symbol has a profile but none has a usable `marketCap` | 1 |
+| `profiles_missing_required_field:exchange` | every symbol clears the cap floor on usable data but none has a string `exchange` | 1 |
+| `incomplete_profile_evaluation` | some symbols were rejected on usable data and others were not evaluated, or the unevaluated symbols fail for different reasons | 1 |
+| `all_below_market_cap_floor` | every symbol was evaluated and rejected by the $2B floor | 0 |
+| `all_non_us_exchange` | every symbol cleared the floor and was rejected by the US-exchange filter | 0 |
+| `mixed_filters_rejected_all` | every symbol was evaluated and rejected, by a mix of both filters | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+**cot-contrarian-detector** (`screen_cot_crowding.py`, `_ZERO_RESULT_REASONS`,
+`explain_empty_screen`). Each skipped market in the JSON `skipped` list now carries a
+`skip_code` (`fetch_failed`, `missing_required_field`, `insufficient_history`,
+`flat_window`) next to its `reason`. A market counts as evaluated only if it reached a
+COT Index classification (`status: ok`). The reason line is printed after the reports
+are written, when no market is `CROWDED_LONG`/`CROWDED_SHORT`; a run with at least one
+crowded market emits no line and keeps exit 0 even if other markets were skipped. The
+universe codes exit before any report is written. `compute_net_position` is unchanged
+(a missing field still counts as 0 for a row); the consumer instead skips a market
+whose rows all lack a numeric `noncommPositionsLongAll` or `noncommPositionsShortAll`,
+which previously surfaced as a flat window. A flat window over a full lookback is
+treated as unevaluated, not as a quiet market, because real positioning never stays
+constant for years and a constant series is the signature of a coerced or renamed field.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_empty` | the resolved symbol list is empty (empty `--symbols`, or the COT market list returned no rows with a `symbol`) | 1 |
+| `universe_fetch_failed` | the COT market list request failed (HTTP, plan restriction, invalid JSON) | 1 |
+| `all_fetch_failed` | every market's report fetch failed or returned no rows; the message names the FMP Premium+ plan requirement (HTTP 402/403 is a plan restriction) | 1 |
+| `missing_required_field:noncommPositions` | every market was skipped because no row carries numeric `noncommPositionsLongAll` and `noncommPositionsShortAll` | 1 |
+| `insufficient_history_all_markets` | every market was skipped for too little history; exit 1 because it cannot be told from a schema problem | 1 |
+| `incomplete_evaluation` | no crowded market and at least one market was skipped for a data reason (mixed causes, a flat window, or some markets analyzed and others skipped) | 1 |
+| `no_crowded_markets` | every market was analyzed and none is crowded; an ordinary quiet week | 0 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+**parabolic-short-trade-planner** (`screen_parabolic.py`, `_ZERO_RESULT_REASONS`,
+`explain_empty_result`). The fail-closed live paths keep their `SystemExit` message and
+exit status 1 and print their code first; the missing `FMP_API_KEY` and usage errors
+(`--universe finviz-csv` without `--universe-csv`) are configuration errors and carry no
+code. The remaining codes are emitted after the JSON and Markdown reports are written,
+when the final candidate list (after `--watch-min-grade` and `--top`) is empty, and are
+decided from per-symbol outcomes recorded by `screen_one_candidate`: `rejected` (a named
+criterion on usable data), `insufficient_history`, `price_fetch_failed`,
+`not_attempted` (never reached because `--max-api-calls` stopped the loop) or reaching
+scoring. Both `--dry-run` and live runs emit these codes. First match wins in the order
+below.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `universe_unavailable` | live: the universe fetch returned no symbols (provider failure and empty universe are not distinguishable here) | 1 |
+| `earnings_calendar_fetch_failed` | live: the earnings calendar is `None` or a non-list body | 1 |
+| `earnings_calendar_malformed_rows` | live: the calendar has unparsable rows | 1 |
+| `max_api_calls_exhausted` | live: the budget ran out before any price fetch | 1 |
+| `price_fetch_failed_all` | live: every attempted price fetch failed | 1 |
+| `price_fetch_incomplete` | empty result and at least one price fetch failed (also recorded in `data_quality`) | 1 |
+| `universe_truncated_by_budget` | empty result and `--max-api-calls` stopped the loop before every symbol was attempted | 1 |
+| `insufficient_history` | empty result and a symbol could not be evaluated: fewer than 21 usable bars, no bar on or before `--as-of`, or an undefined ATR | 1 |
+| `all_filtered_by_watch_grade` | symbols were scored but `--watch-min-grade` removed every one | 0 |
+| `all_truncated_by_top` | symbols passed `--watch-min-grade` but `--top` (<= 0) emptied the list | 0 |
+| `all_rejected_by_thresholds` | every symbol was evaluated and rejected by invalidation rules or the ROC, extension and ATR thresholds; an ordinary quiet day | 0 |
+| `no_symbols_evaluated` | nothing was evaluated at all (for example an empty fixture); not a quiet day | 1 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+A run with at least one candidate emits no line and keeps exit 0 even if other symbols
+could not be evaluated; those are still listed in `data_quality`. Before this change an
+empty run always exited 0.
+
+**canslim-screener** (`screen_canslim.py`, `_ZERO_RESULT_REASONS`). The universe is a
+fixed list (`DEFAULT_UNIVERSE` or `--universe`), not the company screener. There is no
+threshold rejection: every symbol `analyze_stock` analyzes is ranked, and it returns
+`None` only on a data failure, recorded in `not_evaluated`. An empty ranking is
+therefore always a data failure, and canslim has no exit-0 zero-result code. The two
+market codes keep their existing `ERROR:` message and exit before any report is
+written. For an empty ranking the RS price gap early exit also writes no report; any
+other empty ranking writes both reports (with verdict `not_evaluable`), then prints the
+code and exits 1. A missing API key is a configuration error and carries no code.
+
+| Code | Condition | Exit |
+|---|---|---|
+| `market_quote_fetch_failed` | the `^GSPC` quote came back empty | 1 |
+| `market_quote_missing_required_field:price` | the quote came back but has no usable S&P 500 price | 1 |
+| `incomplete_evaluation` | no symbol could be evaluated (includes the RS price gap exit) | 1 |
+| *(fallback)* any other reason not in the table | none of the above matched | 1 |
+
+A run with at least one ranked symbol emits no line and exits 0 even when coverage is
+partial; the gap is reported in `evaluation_coverage`. Before this change an empty
+ranking exited 0.
+
+With canslim-screener covered, every consumer in the #969 inventory either emits these
+codes or is recorded as not affected.
+
 ## Ownership table (this slice)
 
 | Endpoint | Owners (skills that call it) |
@@ -378,7 +678,7 @@ signal above.
 | `sp500-constituent` | vcp-screener, parabolic-short-trade-planner |
 | `income-statement` | canslim-screener, dividend-growth-pullback-screener, value-dividend-screener — ad-hoc consumers (their own inline FMP fetch layer) |
 | `ratios` | value-dividend-screener — ad-hoc consumer |
-| `company-screener` (slice 2a) | dividend-growth-pullback-screener, downtrend-duration-analyzer, institutional-flow-tracker, pair-trade-screener, stockbee-20pct-study, stockbee-exhaustion-hammer-screener, stockbee-momentum-burst-screener, us-undervalued-growth-screener, value-dividend-screener — all nine use generated clients after #495's downtrend slice. Downtrend uses stable-only screener and explicit-range EOD adapters; malformed symbol rows fail visibly. Its local v3 fallbacks are removed. |
+| `company-screener` (slice 2a) | dividend-growth-pullback-screener, downtrend-duration-analyzer, institutional-flow-tracker, pair-trade-screener, stockbee-20pct-study, stockbee-exhaustion-hammer-screener, stockbee-momentum-burst-screener, us-undervalued-growth-screener, value-dividend-screener — all nine use generated clients after #495's downtrend slice — plus vcp-screener `--universe-us` (`us_universe.py`, reads rows through the generated client's `_rate_limited_get`, #942). Downtrend uses stable-only screener and explicit-range EOD adapters; malformed symbol rows fail visibly. Its local v3 fallbacks are removed. |
 | `income-statement` (this slice) | canslim-screener, dividend-growth-pullback-screener, value-dividend-screener — ad-hoc consumers (their own inline FMP fetch layer) |
 | `ratios` (this slice) | value-dividend-screener — ad-hoc consumer |
 
@@ -386,6 +686,12 @@ signal above.
 | `market-breadth-summary` (trader-monty) | market-breadth-analyzer (`csv_client.py`) |
 | `uptrend-ratio-timeseries` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst (`analyze_sector_rotation.py`), breadth-chart-analyst (`fetch_breadth_csv.py`), theme-detector (`uptrend_client.py`) |
 | `uptrend-sector-summary` (trader-monty) | uptrend-analyzer (`data_fetcher.py`), sector-analyst, theme-detector, breadth-chart-analyst |
+| `premium-index` (binance, offline-only) | crypto-regime-analyzer (`binance_payloads.py`) |
+| `alpaca-assets` (alpaca, offline-only) | parabolic-short-trade-planner (`alpaca_inventory_adapter.py`) |
+| `alpaca-account`, `alpaca-positions` (alpaca, offline-only) | portfolio-manager (`check_alpaca_connection.py`) |
+| `download-single` (yfinance) | macro-regime-detector (`fmp_client.py`), market-top-detector (`fmp_client.py`), theme-detector (`etf_scanner.py` `_get_cached`) |
+| `download-grouped` (yfinance) | theme-detector (`etf_scanner.py` batch metrics) |
+| `calendar-usd` (fxmacrodata) | fxmacrodata-calendar (`fetch_calendar.py`) |
 
 Owners are validated against `skills-index.yaml` by `check` — an owner naming a
 skill directory that does not exist there is a validation error.
@@ -393,8 +699,8 @@ skill directory that does not exist there is a validation error.
 ## `company-screener` field-usage inventory (slice 2a prerequisite)
 
 `/stable/company-screener` (legacy alias for callers: v3 `/stock-screener`,
-which returns the same fields for legacy keys) is read by 9 call sites — one
-per skill, no shared helper — across 9 skills. Recorded below is what each
+which returns the same fields for legacy keys) is read by 10 call sites — one
+per skill, no shared helper — across 10 skills. Recorded below is what each
 consumer actually reads from the
 response rows, per grep-verified call sites:
 
@@ -407,6 +713,7 @@ response rows, per grep-verified call sites:
 | stockbee-20pct-study | `symbol`, `exchangeShortName`, `type` (defaults to `"stock"` — a key `/stable` rows do not carry), `price`, `isEtf`, `isFund` |
 | stockbee-exhaustion-hammer-screener | `symbol`, `isEtf`, `isFund`, `marketCap` (defensive fallback `mktCap`) |
 | stockbee-momentum-burst-screener | `symbol`, `isEtf`, `isFund`, `isActivelyTrading` (requested as `isActivelyTrading=true` and re-checked client-side), `marketCap` (defensive fallback `mktCap`) |
+| vcp-screener (`--universe-us`, `us_universe.py`) | `symbol`, `exchangeShortName` OR `exchange`, `price`, `volume`, `isEtf`, `isFund`, `isActivelyTrading`, `companyName`, `sector` (the server-side params pin exchange, ETF/fund, active, price and volume; `select_us_universe` re-checks them client-side) |
 | us-undervalued-growth-screener | `symbol`, `companyName`, `exchange` OR `exchangeShortName`, `sector`, `industry`, `price`, `marketCap`, `volume`, `isEtf`, `isFund`, `isActivelyTrading` (client pins the three flags server-side; `normalize_listing` re-checks them client-side) |
 | value-dividend-screener | `symbol`, `price`, `lastAnnualDividend`, `marketCap`, `isEtf`, `isFund` |
 
@@ -664,7 +971,7 @@ endpoints, and are excluded.
 | `historical-price-eod/full` | ✅ `historical-price-eod-full.v2.json` | see ownership table above | — |
 | `historical-price-eod/dividend-adjusted` | ✅ `historical-price-eod-dividend-adjusted.v2.json` | pair-trade-screener (SPY fixture window 2026-10-26..2026-10-30; plan-tier availability unverified) | — |
 | `earnings-calendar` (v3 alias: `earning_calendar`) | ✅ `earnings-calendar.v2.json` | pead-screener, earnings-trade-analyzer, ibd-distribution-day-monitor call `get_earnings_calendar`; vcp-screener/parabolic-short-trade-planner vendor the same v3→stable compat rename but do not call it | — |
-| `company-screener` | ✅ `company-screener.v2.json` | dividend-growth-pullback-screener, downtrend-duration-analyzer, institutional-flow-tracker, pair-trade-screener, stockbee-20pct-study, stockbee-exhaustion-hammer-screener, stockbee-momentum-burst-screener, us-undervalued-growth-screener, value-dividend-screener — the stockbee three are generated-client consumers (`fetch_screener_rows`, stable-only, no v3 fallback) | consumer reason codes → slice 2b |
+| `company-screener` | ✅ `company-screener.v2.json` | dividend-growth-pullback-screener, downtrend-duration-analyzer, institutional-flow-tracker, pair-trade-screener, stockbee-20pct-study, stockbee-exhaustion-hammer-screener, stockbee-momentum-burst-screener, us-undervalued-growth-screener, value-dividend-screener, vcp-screener `--universe-us` — the stockbee three are generated-client consumers (`fetch_screener_rows`, stable-only, no v3 fallback) | consumer reason codes → slice 2b |
 | `sp500-constituent` (v3 alias: `sp500_constituent`) | ✅ `sp500-constituent.v1.json` | vcp-screener, parabolic-short-trade-planner call `get_sp500_constituents`; pead-screener/earnings-trade-analyzer/ibd-distribution-day-monitor vendor the compat rename but do not call it | covered |
 | `income-statement` | ✅ `income-statement.v2.json` | canslim-screener, dividend-growth-pullback-screener, value-dividend-screener — ad-hoc consumers (their own inline FMP fetch layer) | — |
 | `ratios` | ✅ `ratios.v2.json` | value-dividend-screener — ad-hoc consumer | — |
@@ -678,7 +985,7 @@ endpoints, and are excluded.
 
 This table defines slice 2's completion criteria: every row marked ❌ needs its own
 contract file before slice 2 can close. `company-screener` (✅ as of slice 2a)
-also carries the field-usage inventory across its nine ad-hoc consumers, and the
+also carries the field-usage inventory across its ten ad-hoc consumers, and the
 headings above now name the two remaining deferred pieces for that endpoint:
 consumer zero-result reason codes (slice 2b) and the remaining ❌ rows (each its
 own endpoint contract; several need dynamic-date or weekly-report recording
@@ -736,20 +1043,17 @@ newest date.
 
 ## Out of scope (this slice)
 
-Binance funding now has consumer-side selected-batch and cache validation in
+Binance funding has a registered offline-only contract (see "Binance funding contract"
+below) and no canary. It also has consumer-side selected-batch and cache validation in
 `crypto-regime-analyzer`: malformed selected rates cannot publish/cache a valid
 prefix, and cached keys/rates must match the requested cohort and numeric bounds.
 Its fixtures are explicitly synthetic, not recorded live responses. A single
 keyless acquisition attempt for this change returned HTTP 451; no restriction
-was bypassed. Binance still lacks a registered recorded-response contract and
-scheduled canary, and remains part of the open #332 scope below.
+was bypassed. Binance has no recorded real response and no scheduled canary,
+by decision, not by omission.
 
-- Providers still without contracts: yfinance, Binance, Alpaca and FXMacroData. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
+- Providers still without contracts: none of the providers listed in #966. Binance (offline-only, see "Binance funding contract"), Alpaca (offline-only, see "Alpaca contracts"), yfinance and FXMacroData (see "yfinance download contracts" and "FXMacroData calendar contract") are covered. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
 - Every `/stable` endpoint above marked ❌ in the "Covered in slice 1" column.
-- Zero-result reason codes for the `company-screener` consumers (slice 2b — the
-  inventory above is 2b's prerequisite and was delivered in 2a).
-- Zero-result reason codes for consumers other than earnings-trade-analyzer and
-  pead-screener (outside the slice-1 scope note below).
 - Fixing the `earnings-calendar` `time` gap (#352) — only documented here.
 - Promoting the canary to fail-closed.
 - `skills-index.yaml` schema changes.
@@ -767,18 +1071,20 @@ python3 scripts/check_provider_contracts.py check
 # Live probe. --provider fmp (default) needs FMP_API_KEY and makes one GET per
 # contract (query-param auth). --provider trader-monty probes the keyless public
 # CSVs. --provider coingecko probes the keyless JSON universe endpoint.
-# --provider all runs all three providers. Scores each response, writes a JSON report
+# --provider yfinance makes one yf.download call per contract and skips with a SKIP message when yfinance is not installed.
+# --provider fxmacrodata makes one keyless GET of the USD calendar (no key is ever sent).
+# --provider all runs every provider. Scores each response, writes a JSON report
 # (default reports/<provider>_canary_<date>.json) with a top-level "provider"
 # key, and exits 1 if any contract is not ok.
-python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,all}] [--max-calls N] [--report PATH]
+python3 scripts/check_provider_contracts.py canary [--provider {fmp,trader-monty,coingecko,yfinance,fxmacrodata,all}] [--max-calls N] [--report PATH]
 
 # Render a canary report as markdown (stdout, or appended to --summary-file such as
 # $GITHUB_STEP_SUMMARY). --github also prints ::error / ::warning annotations to
 # stdout. Stdlib only. Exits 0 for missing/malformed reports (report problems never gate);
 # argument or write errors exit non-zero.
-python3 scripts/check_provider_contracts.py summarize --report PATH [--provider {fmp,trader-monty,coingecko,all}] [--summary-file PATH] [--github]
+python3 scripts/check_provider_contracts.py summarize --report PATH [--provider {fmp,trader-monty,coingecko,yfinance,fxmacrodata,all}] [--summary-file PATH] [--github]
 # A report's own "provider" key picks the titles: absent or fmp uses FMP titles,
-# trader-monty uses Public CSV titles, coingecko or all uses Provider titles.
+# trader-monty uses Public CSV titles, coingecko, yfinance, fxmacrodata or all uses Provider titles.
 # --provider only chooses the title when the report is missing.
 ```
 
@@ -1068,3 +1374,162 @@ and canary coverage or explicit plan-gating decisions. The local environment
 has no `FMP_API_KEY`, and the connected FMP tools do not expose these four
 endpoints. Their fixtures must be recorded using an authorized access path;
 synthetic examples must not be described as real provider recordings.
+
+## Binance funding contract (Issue #966)
+
+`config/provider-contracts/binance/premium-index.v1.json` contracts the USDS-M futures
+`GET /fapi/v1/premiumIndex` array read by `crypto-regime-analyzer`
+(`binance_payloads.py` `funding_from_response`). Only the two fields the consumer reads
+are contracted: `symbol` (non-blank string) and `lastFundingRate` (string in the
+documentation; the consumer also accepts int and float). The other documented row
+fields appear only in `response_fixture`, which shows the row shape.
+
+The fixture is **not a live recording**. It is built from the official documentation
+(https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Mark-Price,
+read 2026-12-09) with fictional symbols and rates. The documentation page shows the
+single-symbol object and gives no array example, so the array shape is taken from the
+consumer and the object schema. A live capture would replace it, so the fixture does
+not certify live compatibility.
+
+**Decision: no live probe.** The contract sets `offline_only`, a required reason string
+for this provider. A keyless GET from the maintainer's region returned HTTP 451 on
+2026-12-05 (#332), and GitHub-hosted US runners are geo-blocked too, so a canary could
+only report a regional block, never contract drift. No restriction is bypassed.
+`_select_contracts` skips offline-only contracts, so `canary --provider all` and
+`health` neither probe nor expect them, and `--provider binance` is not a valid choice.
+`check` still validates the contract. Revisit if a permitted runner region or a
+different public endpoint becomes available.
+
+`scripts/tests/test_binance_contracts.py` runs the recorded shape through the real
+consumer and fails when `symbol` or `lastFundingRate` is renamed or changes type.
+Consumer and cache validation remain covered by #960.
+
+## Alpaca contracts (Issue #966)
+
+Three offline-only contracts cover the Alpaca trading-API responses that repository
+code parses over HTTP. `contract.offline_only` is a required reason string for this
+provider; `_select_contracts` skips such contracts, so `canary --provider all` and
+`health` neither probe nor expect them, and `--provider alpaca` is not a valid choice.
+`check` still validates them.
+
+| Contract | Endpoint | Consumer | Contracted fields |
+|---|---|---|---|
+| `alpaca-assets` | `GET /v2/assets/{symbol}` | parabolic-short-trade-planner, `alpaca_inventory_adapter.py` | `shortable` |
+| `alpaca-account` | `GET /v2/account` | portfolio-manager, `check_alpaca_connection.py` | `status`, `account_number`, `equity`, `cash`, `buying_power`, `portfolio_value` |
+| `alpaca-positions` | `GET /v2/positions` | portfolio-manager, `check_alpaca_connection.py` | `symbol`, `qty`, `avg_entry_price`, `current_price`, `market_value`, `unrealized_pl`, `unrealized_plpc` |
+
+**Decision: no live probe.** Every call needs an account key id and secret. The
+contract check never reads, requires or prints them, and neither the scheduled canary
+nor GitHub-hosted runners hold Alpaca secrets. Revisit if a paper-account secret is
+provisioned under the FMP canary's secret-handling rules.
+
+The fixtures are **not recordings**. They are built from the official documentation
+(https://docs.alpaca.markets/reference/get-v2-assets-symbol_or_asset_id,
+https://docs.alpaca.markets/reference/getaccount-1 and
+https://docs.alpaca.markets/reference/getallopenpositions, all read 2026-12-09) with
+fictional values and a fictional account number. Only the fields the consumer code
+reads are contracted.
+
+Not contracted: `normalize_alpaca_positions.py` and the portfolio-manager analysis
+read positions saved from the Alpaca MCP server, not an HTTP response, so no HTTP
+contract applies. The market-data host calls (`/v2/stocks/.../quotes/latest` in
+`check_alpaca_connection.py` and `/v2/stocks/{symbol}/bars` in
+`alpaca_market_data_adapter.py`) are not covered by this change and stay open.
+
+Known gaps, recorded not fixed:
+
+- `alpaca_inventory_adapter.py` reads a boolean `easy_to_borrow`, but the current
+  documentation lists `borrow_status` (`easy_to_borrow` or `hard_to_borrow`) and no
+  `easy_to_borrow` field. A response shaped like the documentation therefore reads as
+  not easy-to-borrow and the adapter never reports `can_open_new_short`. This fails
+  closed. `easy_to_borrow` is not contracted; the test
+  `test_assets_documented_borrow_status_is_not_read_by_the_adapter` pins the current
+  behaviour so the consumer fix is visible. Confirm against a live paper-account
+  response before changing the adapter.
+- The adapter converts `shortable` with `bool()`, so a string such as `"false"` is
+  treated as true. The row contract rejects a non-boolean `shortable`; the adapter does
+  not.
+
+`scripts/tests/test_alpaca_contracts.py` runs the documented shapes through the real
+consumers and fails when a consumed field is renamed or changes type.
+
+## yfinance download contracts (Issue #966)
+
+yfinance is a Python library, not a REST endpoint, so these contracts describe the
+DataFrame layout the consumers read from `yf.download`, not an HTTP response. The
+contract files use `path: "yfinance.download"` and put the call arguments in `query`.
+`response_fixture` is a split projection of the real frame (`column_levels`,
+`columns`, ISO `index`, `data`), produced by `frame_to_payload` in
+`scripts/provider_contracts.py`. `fixture` holds the flat per-day, per-symbol rows
+(`date`, `symbol`, `open`, `high`, `low`, `close`, `volume`) that `normalize_yfinance`
+derives from it. Both were recorded on 2026-12-09 with yfinance 1.8.0, kept to three
+trading days and the five consumed price columns, with every numeric value replaced by a fictional value of the same type, because real prices are not redistributed.
+
+Live paths, confirmed in `skills/*/scripts` (non-test code):
+
+| Consumer | Call | Reads | Reached when |
+| --- | --- | --- | --- |
+| macro-regime-detector `fmp_client.py` `_get_from_yfinance` | `yf.download(sym, start, end, auto_adjust=True)` | `Open/High/Low/Close/Volume` after `droplevel(1)` of `(Price, Ticker)` columns | No FMP key (always), or FMP returns no usable history |
+| market-top-detector `fmp_client.py` `_get_hist_from_yfinance` (also `_get_quote_from_yfinance`) | same call | same columns | FMP returns no usable history or quote, for example gated indexes |
+| theme-detector `etf_scanner.py` `_get_cached` | `yf.download(sym, period/start/end)` | `Volume` (volume ratio) | No FMP key, or FMP returns no volume |
+| theme-detector `etf_scanner.py` `_batch_stock_metrics_yfinance` | `yf.download(list, group_by="ticker", threads=True)` | `data[sym]["Close"/"High"/"Low"]` of `(Ticker, Price)` columns | FMP RSI/range metrics missing for a symbol |
+
+Not contracted: `Ticker(sym).info["trailingPE"]` in theme-detector is a separate
+yfinance call. A missing value already degrades to `None` with a warning.
+
+| Endpoint | Layout | Owners |
+| --- | --- | --- |
+| `download-single` | `(Price, Ticker)`, one symbol (`SPY`) | macro-regime-detector, market-top-detector, theme-detector |
+| `download-grouped` | `(Ticker, Price)` with `group_by="ticker"` (`SPY`, `XLK`) | theme-detector |
+
+`normalize_yfinance` fails on swapped or missing column levels, a missing symbol or
+price column, an index that is not canonical `YYYY-MM-DD`, ragged data and any
+non-numeric, boolean, `None`, NaN or infinite cell. Extra columns such as `Adj Close`
+are tolerated. `scripts/tests/test_yfinance_contracts.py` also feeds the recorded
+frame, rebuilt as a real pandas DataFrame, through the real consumers, and checks that
+a renamed column makes each consumer return `None` or null metrics.
+
+The single-symbol `_get_etf_volume_ratio_yfinance` in theme-detector normalizes
+`(Price, Ticker)` columns on a local frame before selecting the Volume Series
+(#1008). The cache retains its original columns. Ambiguous multiple/duplicate
+Volume columns remain unavailable. The recorded-layout regression in
+`test_yfinance_contracts.py` is a passing test; its former strict `xfail` is removed.
+
+Canary: `check_provider_contracts.py canary --provider yfinance` makes one
+`yf.download` call per contract (two in total), with `period="5d"`, `interval="1d"`,
+`progress=False` and a 10-second timeout. yfinance is imported only inside the probe.
+When it is not installed, the run prints a `SKIP` message, writes a report with
+`"skipped": {"provider": "yfinance", "reason": "yfinance_not_installed"}` and exits 0,
+and `--provider all` drops the yfinance contracts and runs the rest. yfinance needs no
+key. No scheduled workflow is added, because Yahoo access from shared CI runners is
+unreliable and yfinance is unofficial; the canary is run on demand where the library is
+installed. The recording is not a guarantee for other yfinance versions or a future
+entitlement.
+
+## FXMacroData calendar contract (Issue #966)
+
+`config/provider-contracts/fxmacrodata/calendar-usd.v1.json` records the keyless
+`GET /v1/calendar/usd?limit=3` response read by `fxmacrodata-calendar`
+(`fetch_calendar.py`). The capture date is 2026-12-09. `response_fixture` is the
+live HTTP-200 body projected to the fields the consumer reads, kept unchanged:
+`currency`, `timezone`, the `data_quality` fields it checks or reports, and
+`data[].announcement_datetime`, `release` and `market_tier`. Every other provider
+field, including source names, URLs and event titles, is omitted. `fixture` holds
+the normalized event rows, and the row contract requires an integer
+`announcement_datetime`, a non-blank string `release` and an integer `market_tier`.
+
+`normalize_fxmacrodata` in `provider_contracts.py` calls the packaged consumer's own
+`_validate_calendar_payload`, loaded from a fixed repository path, so the contract
+cannot disagree with the consumer. The probe is keyless, so it accepts
+`point_in_time_safe: false` as the consumer does without `FXMACRODATA_API_KEY`. It
+rejects every other unsafe or malformed `data_quality` field, a wrong `currency`,
+a missing or non-array `data`, an empty calendar and any event with a missing or
+mistyped consumed field. `scripts/tests/test_fxmacrodata_contracts.py` fails when
+any of those fields is renamed or changes type.
+
+`--provider fxmacrodata` makes exactly one GET with a 30-second timeout, a 2 MiB
+decompressed-body cap, disabled redirects, no retries and fixed error codes. It
+never reads or sends `FXMACRODATA_API_KEY`. The recording is not a future
+entitlement guarantee, and a `limit=3` sample does not certify freshness,
+completeness or point-in-time safety. No scheduled workflow is added; the canary is
+run on demand.

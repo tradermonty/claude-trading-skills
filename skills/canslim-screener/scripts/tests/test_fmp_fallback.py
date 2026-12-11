@@ -391,14 +391,15 @@ class TestCallerRegression:
             ):
                 import screen_canslim
 
-                # Should NOT raise SystemExit — historical failure is non-fatal
-                try:
+                # The ^GSPC history failure is non-fatal. Every stock fetch is mocked to
+                # fail too, so the run ends with no ranked symbol: exit 1 with the reason.
+                with pytest.raises(SystemExit) as exc:
                     screen_canslim.main()
-                except SystemExit:
-                    pytest.fail("screen_canslim.main() should not exit when historical prices fail")
+                assert exc.value.code == 1
 
             captured = capsys.readouterr()
             assert "EMA fallback" in captured.out or "historical data unavailable" in captured.out
+            assert "ZERO_RESULT_REASON=incomplete_evaluation" in captured.err
 
 
 class TestEODFlatListSuccess:

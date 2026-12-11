@@ -94,6 +94,48 @@ python3 skills/signal-postmortem/scripts/postmortem_recorder.py \
 5. source skill、market regime、setup type ごとに失敗パターンをまとめる
 6. 改善 backlog や aggregator weight の見直し材料にする
 
+### 成熟したシグナルの確認
+
+記録前に、保有期間が経過したシグナルを一覧します。
+
+```bash
+# 例: 5日以上経過したシグナルを一覧する
+python3 skills/signal-postmortem/scripts/postmortem_recorder.py \
+  --list-ready \
+  --signals-dir state/signals/ \
+  --min-days 5
+```
+
+### 重みと改善 backlog へのフィードバック
+
+分析結果から、edge-signal-aggregator の重み調整案と、スキル改善 backlog を生成します。
+
+```bash
+# edge-signal-aggregator 向けの重み調整案を生成する
+python3 skills/signal-postmortem/scripts/postmortem_analyzer.py \
+  --postmortems-dir reports/postmortems/ \
+  --generate-weight-feedback \
+  --output-dir reports/
+
+# スキル改善 backlog のエントリーを生成する
+python3 skills/signal-postmortem/scripts/postmortem_analyzer.py \
+  --postmortems-dir reports/postmortems/ \
+  --generate-improvement-backlog \
+  --output-dir reports/
+```
+
+### 集計統計の確認
+
+スキル別と月別に集計統計を作成します。
+
+```bash
+python3 skills/signal-postmortem/scripts/postmortem_analyzer.py \
+  --postmortems-dir reports/postmortems/ \
+  --summary \
+  --group-by skill,month \
+  --output-dir reports/
+```
+
 ---
 
 ## 6. 出力の読み方
