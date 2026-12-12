@@ -421,7 +421,7 @@ an exit-1 run still writes an empty `[]` file):
 | `universe_missing_required_field:sector` | `--sector` was given but no row has a non-blank `sector`. Checked before the sector filter | 1 |
 | `incomplete_evaluation` | nothing qualified and at least one analyzed stock got no well-formed summary answer: None (HTTP error, 429, exception) or a non-list body such as a 200 error object. Only a list body is a decision, and a clean `[]` means no 13F filing for that quarter and counts as evaluated. A more recent quarter than the one analyzed whose last attempt failed also leaves the stock unevaluated; a retry that recovers clears it | 1 |
 | `no_ownership_data` | nothing qualified and no analyzed stock returned a 13F summary at all. The 13F endpoint is empty on a Basic key, so this is treated as a plan or provider problem | 1 |
-| `no_stocks_in_sector` | rows exist but none matches `--sector` | 0 |
+| `no_stocks_in_sector` | rows exist but no usable row matches `--sector`. Rows that are not objects or lack a non-blank text `symbol` are skipped before the filter, and a non-text `sector` never matches | 0 |
 | `no_tradable_stocks` | every row is an ETF, fund or inactive listing | 0 |
 | `no_stocks_meeting_criteria` | at least one stock had a 13F summary, every analyzed stock was evaluated, and none passed grade C, `--min-change-percent` or `--min-institutions` | 0 |
 
