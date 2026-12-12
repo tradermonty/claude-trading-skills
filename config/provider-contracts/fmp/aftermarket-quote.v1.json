@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "provider": "fmp",
+  "endpoint": "aftermarket-quote",
+  "path": "/stable/aftermarket-quote",
+  "query": {
+    "symbol": "AAPL"
+  },
+  "contract_version": 1,
+  "recorded_on": "2026-12-08",
+  "recording": "Live AAPL response returned by the connected FMP quote tool (endpoint aftermarket-quote) on 2026-12-08. Public response fields retained; no request URL, credentials or raw HTTP status were exposed by the tool. This records response shape, not freshness or direct HTTP verification.",
+  "owners": [
+    "parabolic-short-trade-planner"
+  ],
+  "tier_notes": "Subscription tier unknown; successful connected-tool recording proves only that access path and symbol. Direct HTTP entitlement and free-tier availability are unverified. The scheduled canary uses its existing FMP_API_KEY; denial or empty responses remain visible anomalies, never a successful skip.",
+  "required_fields": {
+    "symbol": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "bidPrice": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "askPrice": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "volume": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "timestamp": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    }
+  },
+  "optional_fields": [
+    "bidSize",
+    "askSize"
+  ],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "AAPL is the representative aftermarket probe; an empty response is reported as an anomaly, not evidence of a quiet market."
+  },
+  "fixture": [
+    {
+      "symbol": "AAPL",
+      "bidSize": 1,
+      "bidPrice": 352.93,
+      "askSize": 50,
+      "askPrice": 353.27,
+      "volume": 38078208,
+      "timestamp": 1796776714000
+    }
+  ]
+}
