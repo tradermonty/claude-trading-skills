@@ -299,3 +299,40 @@ def test_issue1000_missing_revenue_is_incomplete(monkeypatch, tmp_path, capsys, 
 
     code, lines = _run(monkeypatch, tmp_path, capsys, missing)
     assert (code, lines) == (1, ["ZERO_RESULT_REASON=incomplete_evaluation"])
+
+
+def _income_run(monkeypatch, tmp_path, capsys, statements):
+    get = _fake_get([GOOD_ROW])
+
+    def patched(self, endpoint, params=None):
+        if endpoint.startswith("income-statement/"):
+            return [dict(stmt) for stmt in statements]
+        if endpoint.startswith("historical-price-full/stock_dividend/"):
+            from test_clients_and_pipeline import _dividend_history
+
+            return _dividend_history()
+        return get(self, endpoint, params)
+
+    return _run(monkeypatch, tmp_path, capsys, patched)
+
+
+@pytest.mark.parametrize(
+    "statements",
+    [[{}], [{}, {}], [{"revenue": None}] * 3, [{"revenue": 100.0}, {}]],
+)
+def test_short_income_statement_without_measured_revenue_is_incomplete(
+    monkeypatch, tmp_path, capsys, statements
+):
+    # Fewer than 4 periods with unmeasured revenue is no evidence, like the 4-empty case.
+    code, lines = _income_run(monkeypatch, tmp_path, capsys, statements)
+    assert (code, lines) == (1, ["ZERO_RESULT_REASON=incomplete_evaluation"])
+
+
+@pytest.mark.parametrize("periods", [1, 3])
+def test_short_income_statement_with_valid_revenue_is_a_decision(
+    monkeypatch, tmp_path, capsys, periods
+):
+    # A company that genuinely reports only 1-3 valid periods is rejected on history length.
+    statements = [{"revenue": 100.0 + i} for i in range(periods)]
+    code, lines = _income_run(monkeypatch, tmp_path, capsys, statements)
+    assert (code, lines) == (0, ["ZERO_RESULT_REASON=all_candidates_rejected"])
