@@ -1,0 +1,114 @@
+{
+  "schema_version": "quant-research-plan/v1",
+  "plan_id": null,
+  "readiness": "provisional",
+  "evidence_status": "design_only",
+  "question": {
+    "decision": null,
+    "task_types": [],
+    "hypothesis": null,
+    "upstream_references": [],
+    "universe": null,
+    "horizon": null,
+    "baseline": null,
+    "constraints": [],
+    "allowed_changes": [],
+    "assumptions": []
+  },
+  "data": {
+    "observation_unit": null,
+    "date_range": null,
+    "row_count": null,
+    "unique_decision_dates": null,
+    "asset_count": null,
+    "event_count": null,
+    "dependence_structure": [],
+    "historical_universe_status": "unknown",
+    "feature_availability": [],
+    "missingness_policy": null,
+    "provenance": [],
+    "dependencies": []
+  },
+  "target": {
+    "definition": null,
+    "units": null,
+    "benchmark": null,
+    "label_start_rule": null,
+    "label_end_rule": null,
+    "outcome_available_rule": null,
+    "overlap_policy": null,
+    "censoring_policy": null
+  },
+  "clock": {
+    "feature_cutoff": null,
+    "decision_time": null,
+    "order_time": null,
+    "eligible_fill": null,
+    "rebalance_rule": null,
+    "retraining_rule": null,
+    "timezone": null
+  },
+  "methods": {
+    "baseline": null,
+    "selected": [],
+    "rejected_alternatives": [],
+    "escalation_condition": null
+  },
+  "validation": {
+    "outer_schedule": null,
+    "inner_schedule": null,
+    "date_grouping": null,
+    "entity_generalization_goal": null,
+    "training_label_maturity_rule": null,
+    "purge_interval_rule": null,
+    "gap_or_embargo_rationale": null,
+    "training_only_operations": [],
+    "holdout_period": null,
+    "holdout_access_history": null,
+    "refit_policy": null
+  },
+  "uncertainty": {
+    "estimand": null,
+    "method": null,
+    "dependence_unit": null,
+    "lag_or_block_rule": null,
+    "sensitivity": null,
+    "conditional_on_selected_model": null,
+    "limitations": []
+  },
+  "search_control": {
+    "prior_trials": null,
+    "history_completeness": "unknown",
+    "trial_budget": null,
+    "trial_definition": null,
+    "ledger_location": null,
+    "selection_adjustment": null,
+    "adjustment_assumptions": []
+  },
+  "evaluation": {
+    "primary_statistical_metric": null,
+    "primary_economic_metric": null,
+    "meaningful_effect_threshold": null,
+    "threshold_rationale": null,
+    "cost_model": null,
+    "capital_and_risk_constraints": null,
+    "portfolio_construction": null,
+    "exposure_comparator": null,
+    "stress_tests": [],
+    "advance_if": [],
+    "stop_or_simplify_if": [],
+    "inconclusive_if": []
+  },
+  "handoff": {
+    "targets": [],
+    "first_experiment": null,
+    "blockers": [],
+    "next_action": null
+  },
+  "recommendation": {
+    "status": "inconclusive",
+    "reason": "Template only; no research question or evidence has been supplied."
+  },
+  "results": null,
+  "sources": []
+}

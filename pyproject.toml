@@ -129,6 +129,7 @@ testpaths = [
     "skills/portfolio-manager/scripts/tests",
     "skills/position-sizer/scripts/tests",
     "skills/pre-trade-discipline-gate/scripts/tests",
+    "skills/quant-method-selector/scripts/tests",
     "skills/relative-strength-ranker/scripts/tests",
     "skills/residual-edge-analyzer/scripts/tests",
     "skills/scenario-analyzer/scripts/tests",

@@ -19,7 +19,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 79 | 63 | 15 | 3 | 76 | 76 | 0 |
+| 80 | 63 | 15 | 3 | 77 | 77 | 0 |
 
 ## Test coverage
 
@@ -39,7 +39,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 36 |
+| offline (no external data source) | 37 |
 
 ## Beta pipeline
 
@@ -114,6 +114,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Portfolio Manager** (`portfolio-manager`) | production | yes | yes | 97.9% |
 | **Position Sizer** (`position-sizer`) | production | yes | yes | 89.0% |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | production | yes | yes | 92.5% |
+| **Quant Method Selector** (`quant-method-selector`) | other (experimental) | yes | yes | not yet measured |
 | **Relative Strength Ranker** (`relative-strength-ranker`) | beta | yes | yes | not yet measured |
 | **Residual Edge Analyzer** (`residual-edge-analyzer`) | beta | yes | yes | 82.4% |
 | **Scenario Analyzer** (`scenario-analyzer`) | production | no | no | not yet measured |
