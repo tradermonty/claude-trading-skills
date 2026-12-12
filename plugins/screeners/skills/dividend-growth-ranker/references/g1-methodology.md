@@ -64,7 +64,7 @@ This yield is not TTM yield, a forward annualized yield, or yield on cost. Inclu
 
 Exclude a distribution if its label or frequency explicitly contains `special`, `supplemental`, `one-time`, `one time`, or `extra`, case-insensitively. Retain large payments without those labels. Do not infer special status from amount ratios or introduce variable-dividend heuristics.
 
-Collapse duplicate regular events with the same ex-date and amount. Reject conflicting regular amounts on one ex-date. A regular event and an explicitly special event on the same date are separate categories, not a conflict. Preserve source evidence when resolving a source conflict before building the snapshot.
+Collapse duplicate regular events with the same ex-date and amount. The collapsed event counts as having an availability date when any of its duplicates supplies one, so input order does not change the missing-availability count. Reject conflicting regular amounts on one ex-date. A regular event and an explicitly special event on the same date are separate categories, not a conflict. Preserve source evidence when resolving a source conflict before building the snapshot.
 
 ## Share Units
 
