@@ -300,9 +300,20 @@ class InstitutionalFlowTracker:
             self.empty_reason = universe_reason
             return []
 
-        # Filter by sector if specified
+        # Skip malformed rows (not an object, or no text symbol); the check above
+        # guarantees at least one usable row remains.
+        usable = [s for s in stocks if isinstance(s, dict) and _has_text(s.get("symbol"))]
+        if len(usable) < len(stocks):
+            print(f"Skipped {len(stocks) - len(usable)} malformed screener rows")
+        stocks = usable
+
+        # Filter by sector if specified (a non-text sector never matches)
         if sector:
-            stocks = [s for s in stocks if (s.get("sector") or "").lower() == sector.lower()]
+            stocks = [
+                s
+                for s in stocks
+                if isinstance(s.get("sector"), str) and s["sector"].lower() == sector.lower()
+            ]
             print(f"Filtered to {len(stocks)} stocks in {sector} sector")
             if not stocks:
                 self.empty_reason = "no_stocks_in_sector"
