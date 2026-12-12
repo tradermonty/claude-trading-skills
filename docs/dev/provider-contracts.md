@@ -365,7 +365,10 @@ than 100% coincidental missing fundamentals data. Contrast this with
 value-based usability check), which collapses a missing/null/non-numeric cap to
 `0.0` so the plain `<` floor comparison never raises — that fallback is for a
 *single* bad profile among otherwise-usable ones, not the "everything is null"
-signal above.
+signal above. In Mode A a `/stable/company-screener` row whose cap is unusable
+is treated like an absent symbol and re-fetched through `/stable/profile`, so
+the bulk and per-symbol paths select the same candidates; only a symbol whose
+re-fetch also yields no usable cap falls to that `0.0` fallback.
 
 **vcp-screener `--universe-us`** (`screen_vcp.py`, `_ZERO_RESULT_REASONS`;
 universe codes from `explain_empty_universe` in `us_universe.py`, later-stage codes
