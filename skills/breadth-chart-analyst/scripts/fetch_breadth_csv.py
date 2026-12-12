@@ -163,6 +163,11 @@ def fetch_csv(url: str, timeout: int = 30) -> list:
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         text = resp.read().decode("utf-8")
     reader = csv.DictReader(io.StringIO(text), strict=True)
+    seen = set()
+    for name in reader.fieldnames or []:
+        if name in seen:
+            raise csv.Error(f"duplicate column [{name}]")
+        seen.add(name)
     return list(reader)
 
 

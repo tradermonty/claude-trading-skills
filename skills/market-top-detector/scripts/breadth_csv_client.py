@@ -98,6 +98,11 @@ def _parse_detail_csv(text: str) -> list:
     """Parse the whole CSV body; raise ValueError naming the first defect."""
     reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")), strict=True)
     reader.fieldnames = [(name or "").strip() for name in reader.fieldnames or []]
+    seen = set()
+    for name in reader.fieldnames:
+        if name in seen:
+            raise ValueError(f"duplicate column [{name}]")
+        seen.add(name)
     missing = sorted(set(DETAIL_COLUMNS) - set(reader.fieldnames))
     if missing:
         raise ValueError(f"missing columns [{','.join(missing)}]")
