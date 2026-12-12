@@ -20,8 +20,8 @@ Directory layout (``<SYMBOL>`` is the exact FMP symbol, caret included)::
       quote/<SYMBOL>.json     # optional: FMP quote response saved as-is
 
 CSV rows may be in any date order; extra numeric columns (adjClose, vwap,
-change, changePercent) are kept. An optional ``symbol`` column must name the
-requested symbol on every row, or the file is ignored. A blank cell stays missing (never 0), so the
+change, changePercent) are kept. An optional ``symbol`` column must name the requested
+symbol (a blank symbol cell counts as it), or the file is ignored. A blank cell stays missing (never 0), so the
 skill's data-gap handling reports it. A value that is present but not a number,
 a date that is not YYYY-MM-DD, or two different bars for one date raise
 ``SnapshotInputError`` naming the file and line, because a silently wrong file
