@@ -1401,19 +1401,13 @@ contract applies. The market-data host calls (`/v2/stocks/.../quotes/latest` in
 `check_alpaca_connection.py` and `/v2/stocks/{symbol}/bars` in
 `alpaca_market_data_adapter.py`) are not covered by this change and stay open.
 
-Known gaps, recorded not fixed:
-
-- `alpaca_inventory_adapter.py` reads a boolean `easy_to_borrow`, but the current
-  documentation lists `borrow_status` (`easy_to_borrow` or `hard_to_borrow`) and no
-  `easy_to_borrow` field. A response shaped like the documentation therefore reads as
-  not easy-to-borrow and the adapter never reports `can_open_new_short`. This fails
-  closed. `easy_to_borrow` is not contracted; the test
-  `test_assets_documented_borrow_status_is_not_read_by_the_adapter` pins the current
-  behaviour so the consumer fix is visible. Confirm against a live paper-account
-  response before changing the adapter.
-- The adapter converts `shortable` with `bool()`, so a string such as `"false"` is
-  treated as true. The row contract rejects a non-boolean `shortable`; the adapter does
-  not.
+Borrow fields (#1009): a read-only paper-account check on 2026-12-11 (AAPL, GME, SPY)
+returned both the documented `borrow_status` string and a boolean `easy_to_borrow`.
+`alpaca_inventory_adapter.py` reads whichever is present. An asset is easy to borrow
+only when every present field says so: `borrow_status == "easy_to_borrow"` and
+`easy_to_borrow is true`. Disagreeing fields, neither field, or an unknown value fail
+closed. Only a JSON boolean `true` counts as `shortable`; a string such as `"false"` is
+not shortable. Both borrow fields stay optional in the contract.
 
 `scripts/tests/test_alpaca_contracts.py` runs the documented shapes through the real
 consumers and fails when a consumed field is renamed or changes type.

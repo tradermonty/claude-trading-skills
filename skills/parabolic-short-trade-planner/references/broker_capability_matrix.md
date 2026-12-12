@@ -6,7 +6,7 @@ it maps onto this skill's `BrokerShortInventoryAdapter` contract.
 | Field | Alpaca (paper + live) | Interactive Brokers | Manual |
 |---|---|---|---|
 | `shortable` | ✅ (`/v2/assets/{symbol}.shortable`) | ✅ via TWS API | n/a |
-| `easy_to_borrow` | ✅ (`easy_to_borrow`) | ⚠️ inferred from rate sheet | n/a |
+| `easy_to_borrow` | ✅ (`borrow_status` and/or boolean `easy_to_borrow`; every present field must say ETB) | ⚠️ inferred from rate sheet | n/a |
 | `can_open_new_short` | shortable AND ETB | locate-dependent | always False (default-deny) |
 | `borrow_fee_apr` | 0.0 for ETB; None for HTB | quoted per-symbol | None |
 | `borrow_fee_manual_check_required` | True only for HTB | False (rate is quoted) | always True |
