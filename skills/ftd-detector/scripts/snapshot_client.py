@@ -20,7 +20,8 @@ Directory layout (``<SYMBOL>`` is the exact FMP symbol, caret included)::
       quote/<SYMBOL>.json     # optional: FMP quote response saved as-is
 
 CSV rows may be in any date order; extra numeric columns (adjClose, vwap,
-change, changePercent) are kept. A blank cell stays missing (never 0), so the
+change, changePercent) are kept. An optional ``symbol`` column must name the
+requested symbol on every row, or the file is ignored. A blank cell stays missing (never 0), so the
 skill's data-gap handling reports it. A value that is present but not a number,
 a date that is not YYYY-MM-DD, or two different bars for one date raise
 ``SnapshotInputError`` naming the file and line, because a silently wrong file
@@ -157,7 +158,7 @@ class SnapshotClient:
                 f"both {self._rel(csv_path)} and {self._rel(json_path)} exist; keep one"
             )
         if has_csv:
-            bars = self._read_csv(csv_path)
+            bars = self._read_csv(csv_path, symbol)
             self._record(csv_path)
         elif has_json:
             bars = self._read_history_json(json_path, symbol)
@@ -170,7 +171,7 @@ class SnapshotClient:
         self.latest_bar_date[symbol] = bars[0]["date"]
         return bars
 
-    def _read_csv(self, path: str) -> list[dict]:
+    def _read_csv(self, path: str, symbol: str) -> list[dict]:
         rel = self._rel(path)
         with open(path, newline="", encoding="utf-8-sig") as f:
             reader = csv.DictReader(f)
@@ -191,6 +192,12 @@ class SnapshotClient:
                 row = {(k or "").strip(): (v if v is not None else "") for k, v in row.items()}
                 if not any(str(v).strip() for v in row.values()):
                     continue  # blank line
+                # An optional symbol column must name the requested symbol on
+                # every row (blank = this symbol), like the JSON reader: a file
+                # for another or mixed symbols is not this index's history.
+                row_symbol = str(row.get("symbol", "")).strip()
+                if row_symbol and not _same_symbol(row_symbol, symbol):
+                    return []
                 where = f"{rel} line {line_no}"
                 bar = {"date": _check_date(row.get("date"), where)}
                 for field in NUMERIC_FIELDS:
