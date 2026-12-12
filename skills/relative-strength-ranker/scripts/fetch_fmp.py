@@ -78,6 +78,18 @@ def normalize_symbol(value: Any) -> str:
     return value
 
 
+def _valid_symbol_rows(rows: list[dict]) -> tuple[list[tuple[str, dict]], int]:
+    """Return (symbol, row) pairs for normalizable symbols and the invalid-row count."""
+    pairs = []
+    invalid = 0
+    for row in rows:
+        try:
+            pairs.append((normalize_symbol(row.get("symbol")), row))
+        except FetchError:
+            invalid += 1
+    return pairs, invalid
+
+
 def _number(value: Any, *, positive: bool) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise FetchError("invalid_price" if positive else "invalid_volume")
@@ -214,18 +226,25 @@ def enumerate_universe(
         rows = _payload_rows(client.get(endpoint, {}))
         if not rows:
             raise FetchError("provider_constituent_list_empty")
+        pairs, invalid_rows = _valid_symbol_rows(rows)
+        if not pairs:
+            raise FetchError("provider_constituent_list_empty")
         metadata = {}
-        for row in rows:
-            symbol = normalize_symbol(row.get("symbol"))
+        for symbol, row in pairs:
             metadata[symbol] = _metadata(row)
         symbols = sorted(metadata)
+        if invalid_rows:
+            base["complete"] = False
+            base["selection_notes"].append(
+                f"{invalid_rows} constituent row(s) had an invalid symbol and were left out; enumeration is incomplete."
+            )
         low, high = (450, 550) if preset == "sp500" else (90, 125)
         if not low <= len(symbols) <= high:
             base["complete"] = False
             base["selection_notes"].append(
                 "Provider constituent count is outside the preset sanity band; enumeration is unverified and must be treated as partial."
             )
-        if len(symbols) != len(rows):
+        if len(symbols) != len(pairs):
             base["selection_notes"].append(
                 "Duplicate identical symbols in the constituent response were removed."
             )
@@ -241,13 +260,18 @@ def enumerate_universe(
         return (
             base,
             metadata,
-            {"endpoint": endpoint, "response_rows": len(rows), "unique_symbols": len(symbols)},
+            {
+                "endpoint": endpoint,
+                "response_rows": len(rows),
+                "unique_symbols": len(symbols),
+                "invalid_symbol_rows": invalid_rows,
+            },
         )
 
     # Enumerate each exchange independently. Continue until an empty page, even
     # after a short page: servers can enforce a smaller page size than requested.
     metadata: dict[str, dict] = {}
-    evidence = {"endpoint": "company-screener", "exchanges": {}}
+    evidence = {"endpoint": "company-screener", "exchanges": {}, "invalid_symbol_rows": 0}
     for exchange in ("NYSE", "NASDAQ", "AMEX"):
         seen: set[str] = set()
         page_fingerprints: set[str] = set()
@@ -268,7 +292,14 @@ def enumerate_universe(
                 pages.append({"page": page, "rows": 0})
                 reached_end = True
                 break
-            symbols = [normalize_symbol(row.get("symbol")) for row in rows]
+            pairs, invalid_rows = _valid_symbol_rows(rows)
+            if invalid_rows:
+                evidence["invalid_symbol_rows"] += invalid_rows
+                base["complete"] = False
+                base["selection_notes"].append(
+                    f"{exchange}: rows with an invalid symbol were left out; enumeration is incomplete."
+                )
+            symbols = [symbol for symbol, _ in pairs]
             fingerprint = hashlib.sha256("\n".join(sorted(symbols)).encode()).hexdigest()
             pages.append({"page": page, "rows": len(rows), "symbols_sha256": fingerprint})
             if fingerprint in page_fingerprints:
@@ -284,7 +315,7 @@ def enumerate_universe(
                     f"{exchange}: overlapping or duplicate page symbols; membership may have shifted during enumeration."
                 )
             seen.update(symbols)
-            for symbol, row in zip(symbols, rows):
+            for symbol, row in pairs:
                 # If returned flags contradict requested filters, exclude the
                 # row and mark the provider enumeration unreliable.
                 invalid_flag = any(
@@ -332,8 +363,24 @@ def enumerate_universe(
     return base, metadata, evidence
 
 
-def normalize_prices(payload: Any, symbol: str, basis: str, start: date, end: date) -> list[dict]:
+def normalize_prices(
+    payload: Any,
+    symbol: str,
+    basis: str,
+    start: date,
+    end: date,
+    quality: dict | None = None,
+) -> list[dict]:
+    """Normalize one EOD history.
+
+    Volume is not used for ranking, so an invalid volume is dropped, never fatal.
+    With ``quality`` (stock histories), a row with an invalid close is skipped and
+    counted; the ranker then excludes the stock only if that session is required.
+    Without it (the benchmark, which defines the session grid), any invalid close
+    fails the whole history.
+    """
     rows = _payload_rows(payload)
+    counts = quality if quality is not None else {}
     price_field = "close" if basis == "split_adjusted" else "adjClose"
     seen = set()
     prices = []
@@ -346,12 +393,24 @@ def normalize_prices(payload: Any, symbol: str, basis: str, start: date, end: da
         if day in seen:
             raise FetchError("duplicate_price_date")
         seen.add(day)
-        bar = {"date": day.isoformat(), "close": _number(row.get(price_field), positive=True)}
+        try:
+            close = _number(row.get(price_field), positive=True)
+        except FetchError:
+            if quality is None:
+                raise
+            counts["invalid_close_rows"] = counts.get("invalid_close_rows", 0) + 1
+            continue
+        bar = {"date": day.isoformat(), "close": close}
         if "volume" in row and row["volume"] is not None:
-            bar["volume"] = _number(row["volume"], positive=False)
+            try:
+                bar["volume"] = _number(row["volume"], positive=False)
+            except FetchError:
+                counts["invalid_volume_rows"] = counts.get("invalid_volume_rows", 0) + 1
         prices.append(bar)
     if not prices:
-        raise FetchError("empty_price_history")
+        raise FetchError(
+            "invalid_price" if counts.get("invalid_close_rows") else "empty_price_history"
+        )
     return sorted(prices, key=lambda row: row["date"])
 
 
@@ -388,7 +447,10 @@ def fetch_snapshot(
     errors = []
     params = {"from": start.isoformat(), "to": effective.isoformat()}
 
-    def get_stock(symbol: str) -> tuple[str, list[dict] | None, str | None]:
+    dropped: dict[str, dict] = {}
+
+    def get_stock(symbol: str) -> tuple[str, list[dict] | None, str | None, dict]:
+        quality: dict = {}
         try:
             result = normalize_prices(
                 client.get(endpoint, {**params, "symbol": symbol}),
@@ -396,19 +458,22 @@ def fetch_snapshot(
                 args.price_basis,
                 start,
                 effective,
+                quality=quality,
             )
-            return symbol, result, None
+            return symbol, result, None, quality
         except FetchError as exc:
-            return symbol, None, str(exc)
+            return symbol, None, str(exc), quality
         except Exception:
             # Do not propagate provider exception text: it may contain credentials.
-            return symbol, None, "unexpected_price_acquisition_failure"
+            return symbol, None, "unexpected_price_acquisition_failure", quality
 
     targets = [symbol for symbol in universe["symbols"] if symbol != benchmark]
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = [pool.submit(get_stock, symbol) for symbol in targets]
         for future in as_completed(futures):
-            symbol, bars, error = future.result()
+            symbol, bars, error, quality = future.result()
+            if quality:
+                dropped[symbol] = quality
             if error:
                 errors.append({"symbol": symbol, "reason": error})
             else:
@@ -435,6 +500,7 @@ def fetch_snapshot(
             "completion_policy": "Exclude today's EOD bar until 17:00 America/New_York; use returned benchmark session dates.",
             "freshness_notes": notes,
             "universe_enumeration": enumeration,
+            "price_rows_dropped": dict(sorted(dropped.items())),
         },
     }
 

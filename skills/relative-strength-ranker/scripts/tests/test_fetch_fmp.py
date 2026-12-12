@@ -99,15 +99,18 @@ class TestPriceContracts(unittest.TestCase):
                 date(2026, 12, 11),
             )
 
-    def test_invalid_volume_and_non_array_response_fail(self):
-        with self.assertRaisesRegex(fmp.FetchError, "invalid_volume"):
-            fmp.normalize_prices(
-                [{"date": "2026-12-11", "close": 10, "volume": True}],
-                "AAA",
-                "split_adjusted",
-                date(2026, 1, 1),
-                date(2026, 12, 11),
-            )
+    def test_invalid_volume_is_dropped_and_non_array_response_fails(self):
+        quality = {}
+        out = fmp.normalize_prices(
+            [{"date": "2026-12-11", "close": 10, "volume": True}],
+            "AAA",
+            "split_adjusted",
+            date(2026, 1, 1),
+            date(2026, 12, 11),
+            quality=quality,
+        )
+        self.assertEqual(out, [{"date": "2026-12-11", "close": 10.0}])
+        self.assertEqual(quality, {"invalid_volume_rows": 1})
         for value in ({"Error Message": "secret"}, None, "oops", [True]):
             with self.subTest(value=value), self.assertRaisesRegex(fmp.FetchError, "not_row_array"):
                 fmp._payload_rows(value)
@@ -367,6 +370,83 @@ class TestTransientHttpClientErrors(unittest.TestCase):
             with self.assertRaisesRegex(fmp.FetchError, "provider_network_failure"):
                 fmp.FMPClient("private", retries=2).get("sp500-constituent")
             self.assertEqual(factory.return_value.open.call_count, 3)
+
+
+class TestReviewRobustness(unittest.TestCase):
+    def test_stock_invalid_close_row_is_skipped_and_counted(self):
+        rows = [
+            {"date": "2026-12-10", "close": None},
+            {"date": "2026-12-11", "close": 10, "volume": -5},
+        ]
+        quality = {}
+        out = fmp.normalize_prices(
+            rows, "AAA", "split_adjusted", date(2026, 1, 1), date(2026, 12, 11), quality=quality
+        )
+        self.assertEqual([row["date"] for row in out], ["2026-12-11"])
+        self.assertNotIn("volume", out[0])
+        self.assertEqual(quality, {"invalid_close_rows": 1, "invalid_volume_rows": 1})
+
+    def test_benchmark_invalid_close_still_fails(self):
+        rows = [{"date": "2026-12-10", "close": None}, {"date": "2026-12-11", "close": 10}]
+        with self.assertRaisesRegex(fmp.FetchError, "invalid_price"):
+            fmp.normalize_prices(
+                rows, "SPY", "split_adjusted", date(2026, 1, 1), date(2026, 12, 11)
+            )
+
+    def test_all_invalid_closes_report_invalid_price(self):
+        with self.assertRaisesRegex(fmp.FetchError, "invalid_price"):
+            fmp.normalize_prices(
+                [{"date": "2026-12-11", "close": 50}],
+                "AAA",
+                "total_return",
+                date(2026, 1, 1),
+                date(2026, 12, 11),
+                quality={},
+            )
+
+    def test_snapshot_records_dropped_rows_in_provenance(self):
+        data = {symbol: bars(symbol) for symbol in ("SPY", "AAA", "BBB")}
+        data["AAA"][0]["close"] = None
+        data["BBB"][5]["volume"] = float("nan")
+        now = datetime(2026, 12, 12, 15, tzinfo=timezone.utc)
+        snap = fmp.fetch_snapshot(args(), FakePrices(data), now)
+        self.assertEqual(snap["fetch_errors"], [])
+        self.assertEqual(
+            snap["provenance"]["price_rows_dropped"],
+            {"AAA": {"invalid_close_rows": 1}, "BBB": {"invalid_volume_rows": 1}},
+        )
+
+    def test_invalid_constituent_symbol_is_skipped_and_marks_incomplete(self):
+        options = fmp.parse_args(["--universe", "nasdaq100", "--output", "unused.json"])
+        good = [{"symbol": f"S{i:03d}"} for i in range(100)]
+
+        class Client:
+            def get(self, endpoint, query):
+                return good + [{"symbol": "BAD SYMBOL"}, {"symbol": None}]
+
+        now = datetime(2026, 12, 12, 15, tzinfo=timezone.utc)
+        roster, _, evidence = fmp.enumerate_universe(options, Client(), now)
+        self.assertEqual(len(roster["symbols"]), 100)
+        self.assertFalse(roster["complete"])
+        self.assertEqual(evidence["invalid_symbol_rows"], 2)
+        self.assertTrue(any("invalid symbol" in note for note in roster["selection_notes"]))
+
+    def test_invalid_screener_symbol_is_skipped_and_marks_incomplete(self):
+        options = fmp.parse_args(
+            ["--universe", "us-stocks", "--output", "unused.json", "--max-pages", "3"]
+        )
+
+        class Client:
+            def get(self, endpoint, query):
+                if query["exchange"] == "NYSE" and query["page"] == 0:
+                    return [{"symbol": "AAA"}, {"symbol": "B@D"}]
+                return []
+
+        now = datetime(2026, 12, 12, 15, tzinfo=timezone.utc)
+        roster, _, evidence = fmp.enumerate_universe(options, Client(), now)
+        self.assertEqual(roster["symbols"], ["AAA"])
+        self.assertFalse(roster["complete"])
+        self.assertEqual(evidence["invalid_symbol_rows"], 1)
 
 
 if __name__ == "__main__":

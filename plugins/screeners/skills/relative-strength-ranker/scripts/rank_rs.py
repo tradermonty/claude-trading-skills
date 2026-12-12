@@ -233,6 +233,22 @@ def _assign_ranks(rows):
         i = j
 
 
+def _attach_fetch_errors(exclusions, fetch_errors):
+    """Add the recorded acquisition reason to matching exclusions (new field only)."""
+    if not isinstance(fetch_errors, list):
+        return
+    reasons = {}
+    for entry in fetch_errors:
+        if not isinstance(entry, dict):
+            continue
+        symbol, reason = entry.get("symbol"), entry.get("reason")
+        if isinstance(symbol, str) and isinstance(reason, str) and reason.strip():
+            reasons.setdefault(symbol.strip().upper(), _redact_text(reason.strip()))
+    for row in exclusions:
+        if row["symbol"] in reasons:
+            row["fetch_error"] = reasons[row["symbol"]]
+
+
 def _validate_universe(snapshot):
     """Validate the snapshot header and roster; return the parsed fields."""
     if not isinstance(snapshot, dict):
@@ -479,6 +495,7 @@ def rank_snapshot(
             reason = str(exc.args[0]) if isinstance(exc, StockError) else "non_finite_calculation"
             exclusions.append({"symbol": symbol, "reason": reason})
 
+    _attach_fetch_errors(exclusions, snapshot.get("fetch_errors", []))
     _assign_ranks(ranked)
     filters = {
         "min_percentile": min_percentile,
@@ -653,9 +670,20 @@ def report_markdown(result):
         ]
     )
     if result["exclusions"]:
-        lines.extend(["", "## Excluded stocks", "", "| Symbol | Reason |", "|---|---|"])
         lines.extend(
-            f"| {_md(row['symbol'])} | {_md(row['reason'])} |" for row in result["exclusions"]
+            [
+                "",
+                "## Excluded stocks",
+                "",
+                "Acquisition error is the fetcher's reason when the price history could not be retrieved; `-` means the data was retrieved but failed a calculation check.",
+                "",
+                "| Symbol | Reason | Acquisition error |",
+                "|---|---|---|",
+            ]
+        )
+        lines.extend(
+            f"| {_md(row['symbol'])} | {_md(row['reason'])} | {_md(row.get('fetch_error') or '-')} |"
+            for row in result["exclusions"]
         )
     return "\n".join(lines) + "\n"
 

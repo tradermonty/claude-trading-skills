@@ -277,7 +277,7 @@ python3 skills/relative-strength-ranker/scripts/rank_rs.py \
 | `weighted_return_pct` / `weighted_excess_pp` | 選択方式による銘柄成績 / ベンチマークとの差（パーセントポイント） |
 | `periods.3m`、`6m`、`9m`、`12m` | `intervals`、`return_pct`、`benchmark_return_pct`、`excess_pp`。未使用の期間はデータ不足なら`null` |
 | `passes_filters` / `selected` / `failed_filters` | フィルター判定 / 上位表示への採用 / 通過しなかった条件名 |
-| `exclusions` / `fetch_errors` | 計算上の除外理由 / 機密情報を除いた取得失敗記録 |
+| `exclusions` / `fetch_errors` | 計算上の除外理由。取得スクリプトがその銘柄の取得失敗を記録していれば、`fetch_error`も入ります。レポートでは「Acquisition error」列に表示します / 機密情報を除いた取得失敗記録 |
 | `warnings` / `provenance` | 比較範囲の注意事項と取得記録 |
 
 `diagnostics`には、`sma50`、`sma200`、`above_sma50`、`above_sma200`、`high_52w_close`、`pct_below_52w_high_close`、`avg_volume20`が入ります。SMA判定は「等しい」を含まない、厳密な「より大きい」です。SMAと高値の診断には、対応するベンチマーク営業日に揃った完全な窓が必要です。平均出来高には20個の有効な非負値が必要で、不足する場合は`null`になります。
@@ -326,6 +326,8 @@ python3 skills/relative-strength-ranker/scripts/rank_rs.py \
 保存済みスナップショットや利用可能なコネクターを使うか、スタンドアロン用の`FMP_API_KEY`をチャット外で設定します。アクセス権はエンドポイントごとに異なります。Basic（無料）キーでは、構成銘柄エンドポイントとcompany screenerがHTTP 402/403を返すことがあります。その場合は`--symbols`か`--symbols-file`で銘柄リストを渡してください。利用できない場合はその事実を残し、無関係なユニバースや異なる価格基準で代用しません。
 
 ### 欠損営業日、新規上場、古い価格がある
+
+取得スクリプトは、出来高の値が不正なら出来高だけを省き、その日の価格は残します。出来高は順位計算に使わないためです。個別銘柄で終値が不正な日は、その日を省き、件数を`provenance.price_rows_dropped`に記録します。その日が計算に必要な期間に入っている場合に限り、銘柄が除外されます。ベンチマークの終値が不正な場合は、営業日の基準が崩れるため、取得全体を止めます。構成銘柄やスクリーナーの結果に不正なシンボルの行があれば、その行を省き、ユニバースを不完全として扱います。
 
 `exclusions`を確認します。代表的な理由は、`insufficient_history:need_253_bars`、`missing_as_of_price`、`missing_required_sessions`で始まる理由（例：`missing_required_sessions:1:first_2026-07-27`）です。不足しているデータを補うか、部分的な結果と明記して提示します。価格の前方補完、欠損リターンのゼロ埋め、新規上場銘柄だけの重み変更は行いません。
 

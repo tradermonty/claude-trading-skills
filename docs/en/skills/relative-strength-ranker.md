@@ -277,7 +277,7 @@ Keep the input snapshot with these outputs. Use fresh run directories and inspec
 | `weighted_return_pct` / `weighted_excess_pp` | Selected-method stock performance / benchmark difference in percentage points |
 | `periods.3m`, `6m`, `9m`, `12m` | `intervals`, `return_pct`, `benchmark_return_pct`, and `excess_pp`; unavailable unused horizons can be `null` |
 | `passes_filters` / `selected` / `failed_filters` | Filter result / inclusion in the top display list / named failed filters |
-| `exclusions` / `fetch_errors` | Calculation eligibility reasons / sanitized acquisition failures |
+| `exclusions` / `fetch_errors` | Calculation eligibility reasons, plus `fetch_error` when the fetcher recorded an acquisition failure for that symbol (the report shows it as *Acquisition error*) / sanitized acquisition failures |
 | `warnings` / `provenance` | Scope qualifications and acquisition evidence |
 
 `diagnostics` contains `sma50`, `sma200`, `above_sma50`, `above_sma200`, `high_52w_close`, `pct_below_52w_high_close`, and `avg_volume20`. SMA comparisons are strictly "greater than." SMA/high diagnostics require complete corresponding benchmark-aligned windows. Average volume requires 20 valid nonnegative volume values; otherwise it is `null`.
@@ -326,6 +326,8 @@ These are manual handoffs. `watchlist.txt` is not automatically consumed by anot
 Use a supplied snapshot or an available connector, or configure `FMP_API_KEY` outside chat for the standalone fetcher. Provider access is endpoint-specific. On a Basic (free) key, the index-constituent endpoints and the company screener can return HTTP 402/403; pass an explicit `--symbols` or `--symbols-file` roster instead. Keep an unavailable endpoint explicit rather than substituting an unrelated universe or price basis.
 
 ### Missing sessions, recent IPOs, or stale prices
+
+The fetcher drops an invalid volume value and keeps the bar, because volume is not used for ranking. For a stock, a bar with an invalid close is left out and counted in `provenance.price_rows_dropped`. The stock is then excluded only if that session is required. An invalid benchmark close still stops the fetch, because the benchmark defines the session grid. A constituent or screener row with an invalid symbol is left out, and the universe is marked incomplete.
 
 Read `exclusions`. Typical reasons include `insufficient_history:need_253_bars`, `missing_as_of_price`, and reasons starting with `missing_required_sessions` (for example `missing_required_sessions:1:first_2026-07-27`). Obtain the missing evidence, or publish a properly labeled partial ranking. Do not forward-fill prices, set missing returns to zero, or reweight IPOs into the weighted population.
 

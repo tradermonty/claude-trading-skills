@@ -519,5 +519,34 @@ class MaintainerRegressionTests(unittest.TestCase):
         self.assertEqual(rs._format(None), "N/A")
 
 
+class FetchErrorAttributionTests(unittest.TestCase):
+    def test_exclusion_carries_fetch_error_and_report_shows_it(self):
+        snap = snapshot()
+        del snap["prices"]["LOW"]
+        snap["fetch_errors"] = [{"symbol": "LOW", "reason": "provider_http_402"}]
+        result = rs.rank_snapshot(snap)
+        self.assertEqual(
+            result["exclusions"],
+            [
+                {
+                    "symbol": "LOW",
+                    "reason": "missing_price_history",
+                    "fetch_error": "provider_http_402",
+                }
+            ],
+        )
+        report = rs.report_markdown(result)
+        self.assertIn("| LOW | missing_price_history | provider_http_402 |", report)
+
+    def test_data_quality_exclusion_has_no_fetch_error(self):
+        snap = snapshot()
+        snap["prices"]["LOW"] = snap["prices"]["LOW"][-100:]
+        result = rs.rank_snapshot(snap)
+        self.assertNotIn("fetch_error", result["exclusions"][0])
+        self.assertIn(
+            "| LOW | insufficient_history:need_253_bars | - |", rs.report_markdown(result)
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
