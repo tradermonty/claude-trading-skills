@@ -267,6 +267,7 @@ def _is_special(event):
 
 def _regular_rows(history, splits, as_of, result):
     by_date = {}
+    with_availability = set()
     for event in history["events"]:
         event = _mapping(event, "dividend event")
         ex_date = _day(event.get("ex_date"), "dividend.ex_date")
@@ -290,14 +291,16 @@ def _regular_rows(history, splits, as_of, result):
         normalized = amount / factor
         if not math.isfinite(normalized) or normalized <= 0:
             raise InputError("normalized dividend amount is invalid")
+        if available is not None:
+            # Any merged duplicate with a supplied (already filtered) date is evidence.
+            with_availability.add(ex_date)
         if ex_date in by_date:
             if by_date[ex_date] != normalized:
                 raise InputError("conflicting regular dividend amounts on the same ex-date")
             result["duplicate_removed_count"] += 1
             continue
         by_date[ex_date] = normalized
-        if available is None:
-            result["missing_availability_count"] += 1
+    result["missing_availability_count"] += len(by_date.keys() - with_availability)
     return sorted(by_date.items())
 
 
