@@ -1,0 +1,13 @@
+interface:
+  display_name: Relative Strength Ranker
+  short_description: 対象銘柄全体をRSで順位付けし、市場より強い銘柄の候補を抽出
+  default_prompt: $relative-strength-ranker を使って、S&P 500全体をSPYに対するRelative Strengthで順位付けし、上位20銘柄を見せて。
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
