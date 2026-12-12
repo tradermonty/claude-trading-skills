@@ -482,7 +482,7 @@ empty run exited 1 with only "No stocks found matching all criteria", including 
 | `all_candidates_rejected` | the universe was usable and every candidate was rejected by a named criterion on usable data; an ordinary quiet day. No output file is written, as before. | 0 |
 | *(fallback)* any other reason not in the table | none of the above matched | 1 |
 
-Missing/null/invalid eligible dividend amounts are unresolved rather than measured CAGR failures. In Gate 1, missing/invalid price or annual dividend marks the screen incomplete; reported zero remains measured. Revenue growth requires four finite numeric revenue observations before comparison. A valid empty dividend history remains a measured rejection. These checks cover the four paths in #1000; they are not an audit of every optional analyzer field.
+Missing/null/invalid eligible dividend amounts are unresolved rather than measured CAGR failures. In Gate 1, missing/invalid price or annual dividend marks the screen incomplete; reported zero remains measured. Revenue growth requires four finite numeric revenue observations before comparison. A history of fewer than four periods is an income-statement depth rejection only when every returned period carries a finite numeric revenue; otherwise it is unresolved. A valid empty dividend history remains a measured rejection. These checks cover the four paths in #1000; they are not an audit of every optional analyzer field.
 
 The `--use-finviz` pre-screen failure ("FINVIZ pre-screening failed or returned no
 results") is not a company-screener failure and keeps its existing ERROR and exit 1 with

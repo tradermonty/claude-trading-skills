@@ -1340,7 +1340,17 @@ def screen_value_dividend_stocks(
         # Skip if insufficient data
         if len(income_stmts) < 4:
             print("  ⚠️  Insufficient income statement data", file=sys.stderr)
-            _decide(decided, symbol, isinstance(income_stmts, list) and bool(income_stmts))
+            # A decision only when every short-history period carries a measured revenue.
+            _decide(
+                decided,
+                symbol,
+                isinstance(income_stmts, list)
+                and bool(income_stmts)
+                and all(
+                    isinstance(stmt, dict) and _usable_number(stmt.get("revenue"))
+                    for stmt in income_stmts
+                ),
+            )
             continue
 
         # Analyze dividend growth and get latest annual dividend
