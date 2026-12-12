@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 78 | 63 | 14 | 3 | 75 | 75 | 0 |
+| 79 | 63 | 15 | 3 | 76 | 76 | 0 |
 
 ## テストカバレッジ
 
@@ -35,7 +35,7 @@ generated: true
 
 | プロバイダ | 件数 |
 |---|---:|
-| FMP | 32 |
+| FMP | 33 |
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
@@ -50,6 +50,7 @@ generated: true
 | `fxmacrodata-calendar` | not yet measured |
 | `manifoldbt-backtester` | not yet measured |
 | `mt5-robot-tester` | not yet measured |
+| `relative-strength-ranker` | not yet measured |
 | `residual-edge-analyzer` | not yet measured |
 | `stockbee-20pct-study` | not yet measured |
 | `stockbee-episodic-pivot-analyzer` | not yet measured |
@@ -113,6 +114,7 @@ generated: true
 | **Portfolio Manager** (`portfolio-manager`) | 本番 | はい | はい | 97.9% |
 | **Position Sizer** (`position-sizer`) | 本番 | はい | はい | 89.0% |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | 本番 | はい | はい | 92.5% |
+| **Relative Strength Ranker** (`relative-strength-ranker`) | ベータ | はい | はい | not yet measured |
 | **Residual Edge Analyzer** (`residual-edge-analyzer`) | ベータ | はい | はい | 82.4% |
 | **Scenario Analyzer** (`scenario-analyzer`) | 本番 | いいえ | いいえ | not yet measured |
 | **Sector Analyst** (`sector-analyst`) | 本番 | はい | はい | 81.6% |

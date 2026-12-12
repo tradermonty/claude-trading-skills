@@ -1009,6 +1009,41 @@
       "timeframe": "event-driven"
     },
     {
+      "category": "swing-opportunity",
+      "difficulty": "intermediate",
+      "display_name": "Relative Strength Ranker",
+      "id": "relative-strength-ranker",
+      "integrations": [
+        {
+          "id": "snapshot_json",
+          "requirement": "required",
+          "type": "local_file"
+        },
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "fmp",
+          "requirement": "optional",
+          "type": "market_data"
+        },
+        {
+          "id": "fmp_mcp",
+          "requirement": "optional",
+          "type": "mcp"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Ranks an explicitly dated complete universe on demand before optional setup screening.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Rank a declared US-stock universe using dated adjusted prices, actual cross-sectional percentiles, and auditable coverage.",
+      "timeframe": "research"
+    },
+    {
       "category": "strategy-research",
       "difficulty": "advanced",
       "display_name": "Residual Edge Analyzer",

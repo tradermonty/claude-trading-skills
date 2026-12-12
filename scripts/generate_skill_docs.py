@@ -39,6 +39,7 @@ HAND_WRITTEN = frozenset(
         "market-breadth-analyzer",
         "market-news-analyst",
         "position-sizer",
+        "relative-strength-ranker",
         "theme-detector",
         "us-market-bubble-detector",
         "us-stock-analysis",
