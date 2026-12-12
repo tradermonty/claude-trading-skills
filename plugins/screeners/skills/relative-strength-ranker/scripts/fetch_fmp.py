@@ -300,7 +300,8 @@ def enumerate_universe(
                     f"{exchange}: rows with an invalid symbol were left out; enumeration is incomplete."
                 )
             symbols = [symbol for symbol, _ in pairs]
-            fingerprint = hashlib.sha256("\n".join(sorted(symbols)).encode()).hexdigest()
+            raw_symbols = sorted(repr(row.get("symbol")) for row in rows)
+            fingerprint = hashlib.sha256("\n".join(raw_symbols).encode()).hexdigest()
             pages.append({"page": page, "rows": len(rows), "symbols_sha256": fingerprint})
             if fingerprint in page_fingerprints:
                 base["complete"] = False

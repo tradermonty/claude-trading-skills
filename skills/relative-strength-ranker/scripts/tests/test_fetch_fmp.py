@@ -449,5 +449,23 @@ class TestReviewRobustness(unittest.TestCase):
         self.assertEqual(evidence["invalid_symbol_rows"], 1)
 
 
+class TestPageFingerprintUsesRawRows(unittest.TestCase):
+    def test_pages_differing_only_in_invalid_rows_are_not_repeats(self):
+        options = fmp.parse_args(
+            ["--universe", "us-stocks", "--output", "unused.json", "--max-pages", "5"]
+        )
+        pages = {0: [{"symbol": "B@D1"}], 1: [{"symbol": "B@D2"}], 2: [{"symbol": "AAA"}], 3: []}
+
+        class Client:
+            def get(self, endpoint, query):
+                return pages[query["page"]] if query["exchange"] == "NYSE" else []
+
+        now = datetime(2026, 12, 12, 15, tzinfo=timezone.utc)
+        roster, _, evidence = fmp.enumerate_universe(options, Client(), now)
+        self.assertEqual(roster["symbols"], ["AAA"])
+        self.assertEqual(len(evidence["exchanges"]["NYSE"]["pages"]), 4)
+        self.assertTrue(evidence["exchanges"]["NYSE"]["empty_terminal_page"])
+
+
 if __name__ == "__main__":
     unittest.main()
