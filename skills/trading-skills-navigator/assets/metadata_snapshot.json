@@ -501,6 +501,25 @@
       "timeframe": "research"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Event Edge Miner",
+      "id": "event-edge-miner",
+      "integrations": [
+        {
+          "id": "csv_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Compare earnings surprises and initial price reactions with industry peers across four horizons using pre-release consensus, busy-day splits and delayed entries.",
+      "timeframe": "research"
+    },
+    {
       "category": "trade-planning",
       "difficulty": "intermediate",
       "display_name": "Exit Manager",
