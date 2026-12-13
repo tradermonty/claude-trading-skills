@@ -319,7 +319,7 @@ def annotate(records: list, loaded: src.Loaded) -> None:
         notes = []
         if rec["history_insufficient"]:
             notes.append(
-                "History is shorter than the 20-session window or the detection warm-up; "
+                "History is shorter than 25 sessions (20-session window plus the 5-session outcome horizon) or the detection warm-up; "
                 "values are partial."
             )
         if rec["previous_history_insufficient"] and not rec["history_insufficient"]:

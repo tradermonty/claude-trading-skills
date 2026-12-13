@@ -86,7 +86,24 @@ class TestWindowBoundaries(unittest.TestCase):
         self.assertTrue(rec["history_insufficient"])
         self.assertEqual(rec["status"], br.STATUS_INSUFFICIENT)
         self.assertEqual((rec["wins"], rec["n"]), (2, 3))  # partial values stay visible
-        self.assertFalse(record([], position=20)["history_insufficient"])
+        self.assertFalse(record([], position=25)["history_insufficient"])
+
+    def test_history_includes_the_outcome_horizon(self):
+        # A finish session at position k needs its signal at k-5 inside the calendar,
+        # so a full current window needs 20 + 5 sessions and the previous one 40 + 5.
+        for position, short, prev_short in (
+            (20, True, True),
+            (24, True, True),
+            (25, False, True),
+            (40, False, True),
+            (44, False, True),
+            (45, False, False),
+        ):
+            rec = record([], position=position)
+            self.assertEqual(rec["history_insufficient"], short, position)
+            self.assertEqual(rec["previous_history_insufficient"], prev_short, position)
+            if prev_short:
+                self.assertIsNone(rec["previous_rate"], position)
 
 
 class TestNAndStatus(unittest.TestCase):

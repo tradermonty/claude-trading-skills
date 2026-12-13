@@ -151,10 +151,11 @@ Each run writes `breakout_breadth_<series>_<date>.json`, `.md`, and `breakout_br
 |---|---|---|
 | `AT_OR_ABOVE_50` | n ≥ 30 and rate ≥ 50% | 1.0 |
 | `BELOW_50` | n ≥ 30 and rate < 50% | 0.5 |
-| `INSUFFICIENT_DATA` | n < 30, or history shorter than the window or detection warm-up | null |
+| `INSUFFICIENT_DATA` | n < 30, fewer than 25 sessions (20-session window plus the 5-session outcome horizon), or history shorter than the detection warm-up | null |
 | `DATA_INCOMPLETE` | Price coverage gap, download failures over the limit, or a benchmark missing a session | null |
 
-- `rate` is between 0 and 1, and `change_pp` is in percentage points. Null means "not computable", for example n = 0.
+- `rate` is between 0 and 1, and `change_pp` is in percentage points. Null means "not computable", for example n = 0. `previous_rate` and `change_pp` stay null until 45 sessions are available, because the previous window needs 40 sessions plus the 5-session outcome horizon.
+- Input column names must be unique after surrounding spaces are removed. A file with a repeated column name stops with exit 2, so that one copy cannot silently overwrite the other.
 - `excluded` counts events dropped for bad prices. `unconfirmed` counts events signalled but not yet decided at D's open.
 - The research multiplier is a research output for sizing new purchases only. It never applies to existing holdings. `--simulation-reproduction` replays the research rule that returned 1.0 when n < 30. It never rewrites the observed rate.
 - With an events-only input, `data_through` is null unless `--events-through` states how far the file is complete.

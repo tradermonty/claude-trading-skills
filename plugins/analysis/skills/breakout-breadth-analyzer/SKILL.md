@@ -68,7 +68,7 @@ FMP_API_KEY=... python3 skills/breakout-breadth-analyzer/scripts/analyze_breakou
 |---|---|---|
 | `AT_OR_ABOVE_50` | n >= 30 and rate >= 50% | 1.0 |
 | `BELOW_50` | n >= 30 and rate < 50% | 0.5 |
-| `INSUFFICIENT_DATA` | n < 30, or the history is shorter than the window or the detection warm-up | null (1.0 only with `--simulation-reproduction`) |
+| `INSUFFICIENT_DATA` | n < 30, or fewer than 25 calendar sessions (20-session window plus the 5-session outcome horizon), or the history is shorter than the detection warm-up | null (1.0 only with `--simulation-reproduction`) |
 | `DATA_INCOMPLETE` | market-wide price gap, download failures above the limit, or stale benchmark | null, always |
 
 - `n` counts valid events only. `excluded` counts events dropped for a missing, non-finite or non-positive price. `unconfirmed` counts events signalled but not yet decided at D's open. Excluded and unconfirmed events are never filled from neighbouring prices.

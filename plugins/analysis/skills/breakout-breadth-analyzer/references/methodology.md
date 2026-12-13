@@ -32,7 +32,9 @@ The window is defined by the **finish** session, never by the signal or buy sess
 
 `AT_OR_ABOVE_50` (n >= 30, rate >= 50%, multiplier 1.0); `BELOW_50` (n >= 30, rate < 50%, 0.5); `INSUFFICIENT_DATA` (n < 30 or short history, null); `DATA_INCOMPLETE` (null). The multiplier is meant for new purchase amounts only. The original simulation replaced the rate with 50% when n < 30, so that case got 1.0; this tool offers that only through `--simulation-reproduction` and never rewrites the observed rate.
 
-Where the history is shorter than the 20-session window (or the detection warm-up), the partial counts stay visible and are flagged `history_insufficient`, separate from complete-window values. In the research file this affects only the first 20 sessions of the 2013 calendar; the reconciled range is unaffected.
+A finish session needs its signal 5 sessions earlier inside the calendar, so the current window is complete only after 25 calendar sessions (20-session window plus the 5-session outcome horizon) and the previous-window comparison only after 45. Shorter history, or history shorter than the detection warm-up, keeps the partial counts visible but flags them `history_insufficient` (or `previous_history_insufficient`), separate from complete-window values. Every input path applies this rule. In the research file it affects only the first 45 sessions of the 2013 calendar; the reconciled range is unaffected.
+
+Input columns must be unique after surrounding whitespace is stripped. A repeated header is rejected, because otherwise the last copy would silently overwrite the first.
 
 ## Research background and limits
 

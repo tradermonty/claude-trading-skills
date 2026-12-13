@@ -173,8 +173,13 @@ def window_record(
     position: int,
     window: int = DEFAULT_WINDOW,
     extension: date | None = None,
+    horizon: int = DEFAULT_HORIZON,
 ) -> dict:
     """Aggregate for the trading day at ``position`` using finish days D-window..D-1.
+
+    A finish session at index k holds events whose signal is at k - horizon, so a
+    window is fully covered only when its first finish session is at least
+    ``horizon`` sessions into the calendar.
 
     ``position == len(calendar)`` is the next session after the data: the
     window is read directly, so nothing is shifted twice.
@@ -185,8 +190,8 @@ def window_record(
     wins, valid, excluded = _window_sums(tallies, lo, hi)
     prev_lo, prev_hi = position - 2 * window, position - window - 1
     p_wins, p_valid, _ = _window_sums(tallies, prev_lo, prev_hi)
-    history_ok = lo >= 0
-    prev_history_ok = prev_lo >= 0
+    history_ok = lo - horizon >= 0
+    prev_history_ok = prev_lo - horizon >= 0
     rate = _rate(wins, valid)
     previous_rate = _rate(p_wins, p_valid) if prev_history_ok else None
     change = None
@@ -265,7 +270,7 @@ def compute_series(
     tallies = tally_events(events, calendar, horizon, cost_bps)
     out = []
     for position in positions:
-        record = window_record(tallies, calendar, position, window, extension)
+        record = window_record(tallies, calendar, position, window, extension, horizon)
         record["unconfirmed"] = unconfirmed_as_of(tallies, position, horizon)
         verdict = assess(position) if assess else (False, [])
         extra_history, reasons = verdict[0], verdict[1]

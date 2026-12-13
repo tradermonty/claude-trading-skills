@@ -152,7 +152,9 @@ def markdown(doc: dict) -> str:
     lines = ["# Breakout breadth report", ""]
     if doc["status"] in ("DATA_INCOMPLETE", "INSUFFICIENT_DATA"):
         reasons = doc["incomplete_reasons"] or (
-            ["history is shorter than the window"] if doc["history_insufficient"] else []
+            ["history is shorter than the window plus the outcome horizon (25 sessions)"]
+            if doc["history_insufficient"]
+            else []
         )
         detail = (
             "; ".join(reasons)

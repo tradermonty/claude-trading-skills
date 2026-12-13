@@ -90,6 +90,15 @@ def parse_float(value: Any) -> float:
 
 
 def _require_columns(columns: Iterable[str], required: Sequence[str], label: str) -> None:
+    columns = list(columns)
+    # Blank names (trailing commas in spreadsheet exports) are never read, so they
+    # cannot overwrite anything; a repeated real name would let the last copy win.
+    named = [c for c in columns if c]
+    duplicated = sorted({c for c in named if named.count(c) > 1})
+    if duplicated:
+        raise DataError(
+            f"{label}: duplicate column name(s) {', '.join(repr(c) for c in duplicated)}"
+        )
     missing = [c for c in required if c not in set(columns)]
     if missing:
         raise DataError(f"{label}: missing column(s) {', '.join(missing)}")
@@ -104,12 +113,12 @@ def _optional_pandas() -> Any:
     return pd
 
 
-def _read_parquet(path: Path) -> list:
+def _read_parquet(path: Path) -> tuple:
     pd = _optional_pandas()
     if pd is None:
         raise DependencyError(
-            "Parquet input needs pandas and pyarrow (pip install pandas pyarrow); "
-            "use CSV input to stay dependency-free"
+            "Parquet input needs pandas and pyarrow (pip install pandas pyarrow), "
+            "or use CSV input, which needs no extra package"
         )
     try:
         frame = pd.read_parquet(path)
@@ -117,8 +126,12 @@ def _read_parquet(path: Path) -> list:
         raise DependencyError(
             "Parquet input needs a Parquet engine (pip install pyarrow)"
         ) from None
-    frame.columns = [str(c).strip() for c in frame.columns]
-    return frame.astype(object).where(frame.notna(), None).to_dict("records")
+    except (ValueError, TypeError, KeyError) as exc:
+        # pyarrow's ArrowInvalid (e.g. exactly repeated column names) is a ValueError.
+        raise DataError(f"cannot read Parquet file {path.name}: {exc}") from None
+    columns = [str(c).strip() for c in frame.columns]
+    frame.columns = columns
+    return columns, frame
 
 
 def read_table(path: Any, required: Sequence[str], label: str) -> list:
@@ -127,10 +140,9 @@ def read_table(path: Any, required: Sequence[str], label: str) -> list:
     suffix = path.suffix.lower()
     try:
         if suffix in (".parquet", ".pq"):
-            rows = _read_parquet(path)
-            if rows:
-                _require_columns(rows[0].keys(), required, label)
-            return rows
+            columns, frame = _read_parquet(path)
+            _require_columns(columns, required, label)
+            return frame.astype(object).where(frame.notna(), None).to_dict("records")
         with path.open(newline="", encoding="utf-8-sig") as stream:
             reader = csv.DictReader(stream)
             reader.fieldnames = [str(n).strip() for n in (reader.fieldnames or [])]

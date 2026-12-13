@@ -268,3 +268,49 @@ class TestCoverage(unittest.TestCase):
         self.assertEqual(cov[60], 0.75)
         self.assertEqual(cov[10], 1.0)
         self.assertGreaterEqual(be.internal_gap_count(book, CAL[:70]), 5)
+
+
+class TestDuplicateColumns(unittest.TestCase):
+    """A repeated header would let the last column silently win (csv.DictReader)."""
+
+    def _read(self, text, required, label):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "t.csv"
+            path.write_text(text, encoding="utf-8")
+            return be.read_table(path, required, label)
+
+    def test_duplicate_column_is_rejected(self):
+        with self.assertRaisesRegex(be.DataError, "events: duplicate column"):
+            self._read("date,c5,c5\n2025-01-02,1,2\n", ["date", "c5"], "events")
+
+    def test_duplicate_after_whitespace_strip_is_rejected(self):
+        with self.assertRaisesRegex(be.DataError, "duplicate column.*c5"):
+            self._read("date,c5, c5 \n2025-01-02,1,2\n", ["date"], "calendar")
+
+    def test_blank_trailing_header_columns_are_ignored(self):
+        rows = self._read("date,,\n2025-01-02,,\n", ["date"], "calendar")
+        self.assertEqual(rows[0]["date"], "2025-01-02")
+
+    def test_parquet_with_exactly_repeated_columns_is_a_data_error(self):
+        import tempfile
+        from pathlib import Path
+
+        pa = pytest.importorskip("pyarrow")
+        pq = pytest.importorskip("pyarrow.parquet")
+        pytest.importorskip("pandas")
+        table = pa.Table.from_arrays(
+            [pa.array(["2025-01-02"]), pa.array([1.0]), pa.array([2.0])],
+            names=["date", "close", "close"],
+        )
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "bars.parquet"
+            pq.write_table(table, path)
+            with self.assertRaises(be.DataError):
+                be.read_table(path, ["date", "close"], "daily_bars")
+
+    def test_distinct_columns_still_read(self):
+        rows = self._read("date, c5 \n2025-01-02,1\n", ["date", "c5"], "events")
+        self.assertEqual(rows, [{"date": "2025-01-02", "c5": "1"}])

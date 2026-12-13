@@ -47,9 +47,7 @@ def read_reference(path: Path) -> dict:
     out = {}
     with path.open(newline="", encoding="utf-8-sig") as stream:
         reader = csv.DictReader(stream)
-        for col in ("date", "s5_20", "s5_20_n"):
-            if col not in (reader.fieldnames or []):
-                raise be.DataError(f"rates.csv: missing column {col}")
+        be._require_columns(reader.fieldnames or [], ("date", "s5_20", "s5_20_n"), "rates.csv")
         for row in reader:
             rate = be.parse_float(row["s5_20"])
             n = be.parse_float(row["s5_20_n"])
