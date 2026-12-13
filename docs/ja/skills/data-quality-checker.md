@@ -138,10 +138,12 @@ python3 skills/data-quality-checker/scripts/check_data_quality.py \
 
 - `skills/data-quality-checker/references/common_data_errors.md`
 - `skills/data-quality-checker/references/instrument_notation_standard.md`
+- `skills/data-quality-checker/references/research-panel-contract.md`
 
 **スクリプト:**
 
 - `skills/data-quality-checker/scripts/check_data_quality.py`
+- `skills/data-quality-checker/scripts/check_research_panel.py`
 
 ## 日付と曜日の対応形式
 
@@ -156,3 +158,62 @@ Unicodeの十進数字に対応し、`11/10(火)-11/12(水)`や`12/9-12/10(金)`
 明示された数値年を最優先し、年省略時は従来の`--as-of`と6か月超の年越し推定、文書の年、
 ファイル名の年、現在年の順に補います。再現可能な検証には`--as-of`を指定してください。
 日本語の不一致もWARNINGから**ERROR**に統一しますが、指摘は助言であり、CLIは従来どおり終了0です。
+
+## リサーチパネルモード
+
+株式のエッジ探索に入る前に、そのリサーチパネルが検証に耐えるかを確認します。
+`check_research_panel.py` は `research_panel` 1.0 のマニフェストとCSVを読み込み、
+独立して宣言された日付付きの構成銘柄表と観測データを突き合わせ、機械可読なレポートを出力します。
+オフラインで動作し、構造のチェックだけを行います。入力が不完全なら `INSUFFICIENT_DATA` で止まり、
+「エッジなし」と推定することはありません。
+
+```bash
+# Check a panel manifest and write the JSON and markdown reports
+python3 skills/data-quality-checker/scripts/check_research_panel.py \
+  --manifest path/to/manifest.json \
+  --output-dir reports/
+
+# Run the bundled synthetic example (clean panel, expected PASS)
+python3 skills/data-quality-checker/scripts/check_research_panel.py \
+  --manifest skills/data-quality-checker/assets/research_panel_example/clean/manifest.json \
+  --output-dir reports/
+
+# Run the broken variant (expected INSUFFICIENT_DATA, exit code 1)
+python3 skills/data-quality-checker/scripts/check_research_panel.py \
+  --manifest skills/data-quality-checker/assets/research_panel_example/broken/manifest.json \
+  --output-dir reports/
+```
+
+マニフェストには、データの出所、as-of クロック、構成銘柄表と銘柄マスターのファイル、
+取引カレンダー、コーポレートアクションの扱い、評価期間を宣言します。
+レポートは、日付ごとのカバレッジ、欠落銘柄と想定外の銘柄、重複キー、遅延データ、不正な価格、
+未解決の終端結果を報告します。`--min-coverage` などのしきい値も出力に含め、
+入力ファイル全体に対する `input_hash` と、しきい値も含めた `check_hash` を付けます。
+レポートのファイル名の末尾には `check_hash` の先頭 12 文字が入ります。
+しきい値はすべて文字列としてハッシュに入るため、Python 以外の利用側でも再計算できます。
+カレンダーは取引所の独立したカレンダーとし、評価期間の終了日より後に少なくとも 1 営業日分を含めます。
+
+次の 2 つの宣言はゲートを緩めるため、レポート最上位の `gate_flags` に記録します。
+`universe.membership_kind: "fixed_basket"` は `survivorship_unchecked` を付けます。
+`as_of_clock.availability: "assumed_from_decision_rule"` は、availability 列がないときに
+`look_ahead_unchecked` を付けます。この宣言がなく availability 列もない場合は、レポートが
+ブロックされます。`gate_flags` が 1 つでもある PASS または WARN のレポートは、
+ユーザーが明示的に了承しない限り採用しないでください。
+
+しきい値のオプションは、すべてレポートに出力します。
+
+| オプション | 既定値 | 意味 |
+|---|---|---|
+| `--min-annual-turnover` | 0.01 | 長期間で、構成銘柄 1 つあたり年間に必要な除外と上場廃止の数。新規組み入れは数えません。0 にすると検査を止め、ゲートフラグ `survivorship_unchecked` を付けます。 |
+| `--max-missing-sessions-per-security` | 2 | `--min-security-coverage` を下回る銘柄がブロックされるのは、欠落がこの営業日数を超えたときだけです。短い取引停止は通ります。 |
+| `--stop-tolerance-sessions` | 2 | 上場廃止がない銘柄で、最後のバーが期間末より前に止まってよい営業日数。上場廃止日の前には適用しません。 |
+| `--max-tail-gap-securities` | 2 | 同じ末尾欠落を持つ銘柄がこの数を超えると、`tail_gap_cluster` としてブロックします。 |
+
+上場廃止を伴わない構成からの除外は `continues_trading` にします。そうしないと `exit_outcome_invalid` でブロックされます。銘柄の最初の構成期間より前の行は、警告 `pre_inclusion_observations` です。`continues_trading` の除外後の行は、情報 `post_exit_observations` です。構成銘柄だった間に建てたポジションの先行きリターンにだけ使ってください。終了コードは、PASS と WARN が 0、
+INSUFFICIENT_DATA が 1、使い方や入力のエラーが 2 です。
+
+レポートには常に `provider_verification.performed = false` と記録します。
+構成銘柄表が実際の指数の履歴と一致するか、価格がデータ提供元と一致するか、
+上場廃止時のリターンが正確か、といった点はここでは確認しません。
+
+契約の全文は `skills/data-quality-checker/references/research-panel-contract.md` を参照してください。

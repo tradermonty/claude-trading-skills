@@ -125,6 +125,20 @@ errors = validate_provenance(report["data_provenance"])
 assert errors == [], errors  # empty => valid
 ```
 
+## Point-in-time research panels
+
+Provenance states what a skill's output means. A research panel, meaning a
+dated roster plus daily observations used for equity edge research, needs a
+stronger offline contract: historical membership and industry, stable security
+IDs, delistings with terminal outcomes, and corporate-action treatment. The
+versioned `research_panel` input and the `research_panel_check` report are
+defined in
+[`skills/data-quality-checker/references/research-panel-contract.md`](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/data-quality-checker/references/research-panel-contract.md)
+and enforced by `skills/data-quality-checker/scripts/check_research_panel.py`
+(issue #1026). The checker is structural only: it blocks incomplete inputs with
+`INSUFFICIENT_DATA`, never infers "no edge", and records that provider
+verification was not performed.
+
 ## Scope and rollout
 
 Implementation is incremental (see issue #297 acceptance criteria):
