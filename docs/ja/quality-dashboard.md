@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 79 | 63 | 15 | 3 | 76 | 76 | 0 |
+| 80 | 63 | 15 | 3 | 77 | 77 | 0 |
 
 ## テストカバレッジ
 
@@ -39,7 +39,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 36 |
+| オフライン（外部データなし） | 37 |
 
 ## ベータパイプライン
 
@@ -114,6 +114,7 @@ generated: true
 | **Portfolio Manager** (`portfolio-manager`) | 本番 | はい | はい | 97.9% |
 | **Position Sizer** (`position-sizer`) | 本番 | はい | はい | 89.0% |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | 本番 | はい | はい | 92.5% |
+| **Quant Method Selector** (`quant-method-selector`) | その他 (experimental) | はい | はい | not yet measured |
 | **Relative Strength Ranker** (`relative-strength-ranker`) | ベータ | はい | はい | not yet measured |
 | **Residual Edge Analyzer** (`residual-edge-analyzer`) | ベータ | はい | はい | 82.4% |
 | **Scenario Analyzer** (`scenario-analyzer`) | 本番 | いいえ | いいえ | not yet measured |

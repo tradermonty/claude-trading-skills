@@ -1,0 +1,7 @@
+interface:
+  display_name: Quant Method Selector
+  short_description: Choose statistics and ML for robust trading research
+  default_prompt: Use $quant-method-selector to choose statistical and machine learning
+    methods, a simple baseline, and a validation plan for my trading research.
+  icon_small: ./assets/icon.svg
+  icon_large: ./assets/icon.svg

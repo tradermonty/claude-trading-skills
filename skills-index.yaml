@@ -10,6 +10,28 @@ categories:
 - advanced-satellite
 - meta
 skills:
+- id: quant-method-selector
+  display_name: Quant Method Selector
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Select statistical, feature-analysis, machine-learning, and validation methods
+    for trading research, with explicit baselines and implementation handoffs.
+  timeframe: research
+  difficulty: advanced
+  integrations: []
+  inputs:
+  - research_question
+  - strategy_context
+  - data_description
+  - existing_analysis
+  outputs:
+  - method_recommendation
+  - research_plan
+  - validation_review
+  - implementation_handoff
+  workflows: []
 - id: relative-strength-ranker
   display_name: Relative Strength Ranker
   category: swing-opportunity
