@@ -10,6 +10,38 @@ categories:
 - advanced-satellite
 - meta
 skills:
+- id: breakout-breadth-analyzer
+  display_name: Breakout Breadth Analyzer
+  category: market-regime
+  status: experimental
+  operational_role:
+    type: standalone
+    rationale: Computes a market-wide breakout success-rate reading on demand from supplied events, daily bars, or a fetched universe.
+  summary: Measure how often recent US-stock 63-session high breakouts kept a gain after costs five sessions later, pooled over 20 sessions, with point-in-time data checks.
+  timeframe: daily
+  difficulty: advanced
+  integrations:
+  - id: csv_input
+    type: local_file
+    requirement: optional
+    note: Research events CSV, or daily bars plus point-in-time universe snapshots, with a trading calendar
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Deterministic point-in-time aggregation; offline paths need no network or API key
+  - id: fmp
+    type: market_data
+    requirement: optional
+    note: Optional daily update of split-adjusted daily bars using FMP_API_KEY, cached locally
+  inputs:
+  - breakout_events_or_daily_bars
+  - universe_snapshots
+  - trading_calendar
+  outputs:
+  - breakout_success_rate_json
+  - breakout_success_rate_history_csv
+  - breakout_success_rate_report
+  workflows: []
 - id: quant-method-selector
   display_name: Quant Method Selector
   category: strategy-research

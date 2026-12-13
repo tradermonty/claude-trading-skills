@@ -31,6 +31,7 @@ def test_authority_has_exact_supported_consumer_set(generator):
     config = generator.load_config()
     assert config["requirement"] == "pandas-market-calendars==5.2.2"
     assert set(config["consumers"]) == {
+        "breakout-breadth-analyzer",
         "breakout-trade-planner",
         "drawdown-circuit-breaker",
         "earnings-trade-analyzer",
@@ -59,7 +60,7 @@ def test_authority_has_exact_supported_consumer_set(generator):
 def test_targets_cover_runtime_tests_requirements_and_examples(generator):
     rendered = generator.targets(generator.load_config())
     paths = {path.relative_to(REPO_ROOT).as_posix() for path, _ in rendered}
-    assert len(paths) == 40
+    assert len(paths) == 43  # consumers.txt + 3 files per consumer (14 consumers)
     assert "scripts/market_calendar/consumers.txt" in paths
     for skill in generator.load_config()["consumers"]:
         assert f"skills/{skill}/scripts/_market_calendar.py" in paths
