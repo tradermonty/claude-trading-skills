@@ -1,0 +1,38 @@
+{
+  "as_of_clock": {
+    "availability_column": "available_at",
+    "decision_rule": "next_session_open",
+    "decision_time": "09:30",
+    "observation_time": "close",
+    "timezone": "America/New_York"
+  },
+  "calendar_file": "calendar.csv",
+  "contract": "research_panel",
+  "corporate_actions": {
+    "delisting_returns": "included",
+    "price_adjustment": "split_and_dividend_adjusted",
+    "total_return": true
+  },
+  "observations_file": "observations.csv",
+  "period": {
+    "end": "2026-03-31",
+    "start": "2026-01-05"
+  },
+  "schema_version": "1.0",
+  "source": {
+    "dataset": "research-panel-example",
+    "notes": "Fictional securities and prices for documentation and tests only.",
+    "provider": "synthetic-fixture",
+    "retrieved_at": "2026-04-03T12:00:00Z"
+  },
+  "universe": {
+    "allowed_security_types": [
+      "common_stock",
+      "adr",
+      "reit"
+    ],
+    "membership_file": "membership.csv",
+    "name": "Synthetic Example Universe",
+    "security_master_file": "security_master.csv"
+  }
+}

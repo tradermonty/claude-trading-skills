@@ -193,7 +193,7 @@
         "type": "standalone"
       },
       "status": "production",
-      "summary": "Validate data quality in market analysis documents and blog articles before publication.",
+      "summary": "Validate data quality in market analysis documents and blog articles before publication, and check point-in-time equity research panels offline before edge mining.",
       "timeframe": "event-driven"
     },
     {

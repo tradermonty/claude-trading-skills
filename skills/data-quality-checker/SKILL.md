@@ -1,6 +1,6 @@
 ---
 name: data-quality-checker
-description: Validate data quality in market analysis documents and blog articles before publication. Use when checking for price scale inconsistencies (ETF vs futures), instrument notation errors, date/day-of-week mismatches, allocation total errors, and unit mismatches. Supports English and Japanese content. Advisory mode -- flags issues as warnings for human review, not as blockers.
+description: Validate data quality in market analysis documents and blog articles before publication, and check point-in-time equity research panels before edge mining. Use when checking for price scale inconsistencies (ETF vs futures), instrument notation errors, date/day-of-week mismatches, allocation total errors, and unit mismatches. Supports English and Japanese content. Markdown mode is advisory. Research panel mode (check_research_panel.py) compares observations to a dated roster offline and blocks incomplete inputs with INSUFFICIENT_DATA instead of inferring no edge.
 ---
 
 ## Overview
@@ -10,6 +10,11 @@ publication. The checker validates five categories: price scale consistency,
 instrument notation, date/weekday accuracy, allocation totals, and unit usage.
 All findings are advisory -- they flag potential issues for human review rather
 than blocking publication.
+
+The skill has two modes. The markdown checker above is advisory. The
+**research panel mode** (see "Research Panel Mode" below) is an offline,
+structural gate for point-in-time equity research panels: it can block, and it
+never reports "no edge".
 
 ## When to Use
 
@@ -128,15 +133,89 @@ base. Suggest specific corrections for each issue.
 - **[allocations]**: Allocation total: 110.0% (expected ~100%)
 ```
 
+## Research Panel Mode
+
+Use before any equity edge mining, backtest or screen that depends on
+historical membership. A clean current stock list cannot establish who was in
+the universe on a past date, so this mode compares observations to an
+independently declared, dated roster.
+
+### Step 1: Prepare the manifest
+
+Collect a `research_panel` 1.0 manifest and its CSV files: dated roster
+(`membership_file`), security master with delistings and terminal outcomes,
+trading calendar, and the observation panel. Read
+`references/research-panel-contract.md` for the fields. Do not invent missing
+declarations; missing or unknown values block the report.
+
+### Step 2: Run the checker
+
+```bash
+python3 skills/data-quality-checker/scripts/check_research_panel.py \
+  --manifest path/to/manifest.json \
+  --output-dir reports/
+```
+
+Thresholds are options and are echoed in the report:
+`--min-coverage` (default 0.98), `--min-security-coverage` (default 0.95),
+`--max-missing-sessions-per-security` (default 2, so short trading halts pass),
+`--stop-tolerance-sessions` (default 2), `--max-tail-gap-securities` (default 2),
+`--max-examples` (default 20),
+`--min-delisting-period-days` (default 730), `--min-turnover-period-days`
+(default 365) and `--min-annual-turnover` (default 0.01; 0 disables the
+static-roster check and adds the `survivorship_unchecked` gate flag). The calendar must be
+an independent exchange calendar and extend at least one session past
+`period.end`.
+
+Two manifest declarations lower the gate and are reported as gate flags.
+`universe.membership_kind: "fixed_basket"` declares a fixed roster and adds
+`survivorship_unchecked`. `as_of_clock.availability:
+"assumed_from_decision_rule"` attests availability when there is no
+`availability_column` and adds `look_ahead_unchecked`. Without the attestation,
+a missing availability column blocks the report. The bundled synthetic example runs
+offline:
+
+```bash
+python3 skills/data-quality-checker/scripts/check_research_panel.py \
+  --manifest skills/data-quality-checker/assets/research_panel_example/clean/manifest.json \
+  --output-dir reports/
+```
+
+### Step 3: Read the status
+
+- `PASS`: no blocking findings and no warnings. Exit code 0.
+- `WARN`: warnings only, for example a declared exclusion of delisting returns.
+  Exit code 0. State the warnings when handing the panel on.
+- `INSUFFICIENT_DATA`: at least one blocking finding, such as coverage below the
+  threshold, conflicting duplicates, late data, invalid member prices or
+  unresolved terminal outcomes. Exit code 1. Do not run edge mining on the
+  panel and do not describe the result as "no edge".
+- Exit code 2 means a usage or input error, for example an unreadable manifest.
+
+### Step 4: Report honestly
+
+The JSON report (`research_panel_check_<universe>_<period_end>_<check_hash12>.json`) holds the
+status, blocking reasons, per-file SHA-256 hashes, the combined `input_hash`, the `check_hash`,
+findings with capped examples, a per-date coverage table and thresholds. Always
+state that `provider_verification.performed` is false: the roster, prices,
+corporate-action adjustments, delisting returns and symbol mappings were not
+verified against the provider. Downstream skills should gate on `status` and
+`check_hash`, which also covers the thresholds and gate flags. Reject a PASS or
+WARN report that has any `gate_flags` entry unless the user explicitly opts in.
+
 ## Resources
 
 - `scripts/check_data_quality.py` -- Main validation script
+- `scripts/check_research_panel.py` -- Research panel CLI and report builder
+- `scripts/research_panel_io.py`, `scripts/research_panel_checks.py` -- Loading and structural checks
+- `references/research-panel-contract.md` -- Research panel input and report contract
+- `assets/research_panel_example/` -- Synthetic clean and broken panels
 - `references/instrument_notation_standard.md` -- Notation and price scale reference
 - `references/common_data_errors.md` -- Common error patterns and prevention
 
 ## Key Principles
 
-1. **Advisory mode**: All findings are warnings for human review. The script
+1. **Advisory mode** (markdown checker only): All findings are warnings for human review. The script
    always exits with code 0 on successful execution, even when findings are
    present. Exit code 1 is reserved for script failures (file not found, parse
    errors).
