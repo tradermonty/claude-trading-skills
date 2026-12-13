@@ -16,12 +16,16 @@ to each observation **before** checking the files.
 
 Availability applies to the latest of all fields including those extensions.
 Use offset-aware timestamps from 16:00 through the end of the same New York day.
-This conservative cutoff also applies to early closes. Declare benchmark identity,
-units and historical vintages in source notes. Include pre-membership history
-and post-exit prices needed to label the selected names. Missing required inputs
+This excludes next-morning releases accepted by the checker and applies even on early closes. Declare benchmark identity,
+units and historical vintages in source notes. Ignore pre-membership rows.
+Include post-exit prices through the horizon for continues_trading exits.
+Only use those prices to label positions opened from a member cohort. Missing required inputs
 block the whole comparison. The script loads the snapshot into memory.
 
-Supply a trusted PASS or WARN report without skipped checks or gate flags.
+Supply a trusted checker 1.2.0 PASS or WARN report without skipped checks or gate flags.
+A missing_observations warning blocks analysis. Inspect the reported thresholds
+and warning messages, especially no_delistings_over_long_period, for survivorship bias.
+Omitting membership_kind selects point_in_time.
 Record its check_hash separately at approval and pass that exact value. The loader
 compares all five file digests and recomputes the data and threshold hashes.
 The hash identifies the inputs and settings. It cannot authenticate the report,
@@ -31,7 +35,10 @@ establish true historical membership or certify provider prices or timestamps.
 
 Observe 38 consecutive month ends through t from the declared session calendar.
 The following month must be present to recognize each end. Use the roster and
-industry as of t. Exclude recent listings with less than the required history
+industry as of t. Require continuous membership from the first lookback month end
+through t. Industry changes across adjacent sessions preserve membership.
+A gap restarts the lookback. Exclude names delisted by t (delisted_by_decision),
+names with insufficient listing or membership history (short_history)
 and names with effectively zero residual volatility from **all** arms. Require
 at least ten eligible names. The decision month's return is omitted.
 
@@ -48,8 +55,7 @@ For each cohort buy at the next session open and mark at the open H sessions
 later (default 21). A last trading day during the holding period settles at
 that day's close times one plus the numeric terminal return. Hold proceeds in
 zero-yield cash. The return must be incremental to the last adjusted close.
-An exit on the last trading day's open precedes settlement. A missing fill,
-including a delisting before entry, blocks analysis instead of dropping a loser.
+An exit on the last trading day's open precedes settlement. A missing fill for a selected name blocks the full comparison to avoid selection on outcomes.
 
 ## Reading the report
 

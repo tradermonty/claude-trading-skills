@@ -330,6 +330,7 @@ A comprehensive catalog of all 82 Claude Trading Skills organized by category. B
 | CANSLIM Screener | Required | -- | -- |
 | Contrarian Setup Gate | -- | -- | -- |
 | COT Contrarian Detector | Required | -- | -- |
+| Cross-Sectional Edge Miner | -- | -- | -- |
 | Crypto Regime Analyzer | -- | -- | -- |
 | Data Quality Checker | -- | -- | -- |
 | Dividend Growth Pullback Screener | Required | Recommended | -- |
@@ -372,7 +373,6 @@ A comprehensive catalog of all 82 Claude Trading Skills organized by category. B
 | Portfolio Manager | -- | -- | Optional |
 | Position Sizer | -- | -- | -- |
 | Pre-Trade Discipline Gate | -- | -- | -- |
-| Cross-Sectional Edge Miner | -- | -- | -- |
 | Quant Method Selector | -- | -- | -- |
 | Relative Strength Ranker | Optional | -- | -- |
 | Residual Edge Analyzer | -- | -- | -- |

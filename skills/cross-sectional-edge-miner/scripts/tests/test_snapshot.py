@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -78,7 +80,7 @@ def digest(b):
     return hashlib.sha256(b).hexdigest()
 
 
-def mock_report(root):
+def mock_report(root, version="1.2.0"):
     files = {
         role: {"sha256": digest((root / f"{name}.csv").read_bytes())}
         for role, name in zip(
@@ -93,7 +95,7 @@ def mock_report(root):
         "input_hash": key,
         "thresholds": {},
         "gate_flags": [],
-        "checker_version": "test",
+        "checker_version": version,
         "report_schema": "research_panel_check",
         "report_schema_version": "1.0",
     }
@@ -105,7 +107,7 @@ def mock_report(root):
         "schema": "research_panel_check",
         "schema_version": "1.0",
         "thresholds": {},
-        "checker_version": "test",
+        "checker_version": version,
         "blocking_reasons": [],
         "structural_checks": {"checks_skipped": [], "findings": []},
         "gate_flags": [],
@@ -163,6 +165,20 @@ def test_bad_report(tmp_path, patch):
         miner.equity_inputs.load(tmp_path / "manifest.json", path, pin)
 
 
+def test_unknown_checker_with_matching_hash(tmp_path):
+    build(tmp_path)
+    pin = mock_report(tmp_path, version="unknown")
+    with pytest.raises(ValueError, match=r"checker 1\.2\.0"):
+        miner.equity_inputs.load(tmp_path / "manifest.json", tmp_path / "report.json", pin)
+
+
+def test_missing_numpy():
+    result = subprocess.run([sys.executable, "-S", miner.__file__], capture_output=True, text=True)
+    assert result.returncode == 2
+    assert "requirements.txt" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
 def test_common_cohort_and_exit(tmp_path):
     build(tmp_path)
     pin = mock_report(tmp_path)
@@ -196,3 +212,129 @@ def test_invalid_availability_and_duplicates(tmp_path):
         pin = mock_report(tmp_path)
         with pytest.raises(ValueError):
             miner.equity_inputs.load(tmp_path / "manifest.json", tmp_path / "report.json", pin)
+
+
+CHECKER = Path(__file__).resolve().parents[3] / "data-quality-checker"
+CLEAN = CHECKER / "assets/research_panel_example/clean"
+
+
+def checked_run(root, monkeypatch, capsys, expected):
+    manifest = root / "manifest.json"
+    out = root / "reports"
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(CHECKER / "scripts/check_research_panel.py"),
+            "--manifest",
+            str(manifest),
+            "--output-dir",
+            str(out),
+            "--min-coverage",
+            "0.95",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    report_path = next(out.glob("*.json"))
+    report = json.loads(report_path.read_text())
+    assert result.returncode == 0, (result.stderr, report["structural_checks"]["findings"])
+    assert report["status"] in ("PASS", "WARN")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "mine_edges.py",
+            "--manifest",
+            str(manifest),
+            "--report",
+            str(report_path),
+            "--check-hash",
+            report["check_hash"],
+            "--horizon",
+            "6",
+        ],
+    )
+    code = miner.main()
+    streams = capsys.readouterr()
+    assert code == expected, streams.err
+    if expected:
+        assert not streams.out
+        return json.loads(streams.err)["reason"]
+    output = json.loads(streams.out)
+    assert output["checker_version"] == report["checker_version"]
+    assert output["thresholds"] == report["thresholds"]
+    return output["dates"][0]
+
+
+def test_clean_example_needs_longer_history(tmp_path, monkeypatch, capsys):
+    shutil.copytree(CLEAN, tmp_path, dirs_exist_ok=True)
+    path = tmp_path / "observations.csv"
+    header, *rows = path.read_text().splitlines()
+    path.write_text(
+        header + ",market_close,market_cap\n" + "".join(row + ",100,1000\n" for row in rows)
+    )
+    assert "38 observed" in checked_run(tmp_path, monkeypatch, capsys, 1)
+
+
+@pytest.mark.parametrize(
+    "case", ["default", "delist", "gap", "late", "exit", "join", "industry", "reentry"]
+)
+def test_checker_contract(tmp_path, monkeypatch, capsys, case):
+    build(tmp_path)
+    # Expand the example manifest to 55 months and 20 fictional names.
+    manifest = tmp_path / "manifest.json"
+    panel = json.loads((CLEAN / "manifest.json").read_text())
+    panel["period"] = json.loads(manifest.read_text())["period"]
+    manifest.write_text(json.dumps(panel))
+    master = tmp_path / "security_master.csv"
+    (tmp_path / "master.csv").rename(master)
+    path = tmp_path / "observations.csv"
+    rows = (tmp_path / "bars.csv").read_text().splitlines()
+    membership = tmp_path / "membership.csv"
+    decision = "2023-02-23"
+    expected = 0
+    if case in ("delist", "exit"):
+        last = decision if case == "delist" else ""
+        outcome = "bankrupt,-1" if last else ",continues_trading"
+        master.write_text(
+            master.read_text().replace(
+                "ZZ1,common_stock,2010-01-01,,,", f"ZZ1,common_stock,2010-01-01,{last},{outcome}"
+            )
+        )
+        membership.write_text(
+            membership.read_text().replace("S1,2020-01-03,,", f"S1,2020-01-03,{decision},")
+        )
+        cutoff = decision if last else "2023-03-03"
+        rows = [r for r in rows if ",S1," not in r or r[:10] <= cutoff]
+        expected = 0 if last else 1
+    elif case == "gap":
+        rows = [r for r in rows if not r.startswith("2022-02-09,S1,")]
+        expected = 2
+    elif case == "late":
+        rows[1] = rows[1].replace("2020-01-03T22:00:00Z", "2020-01-09T13:00:00Z")
+        expected = 2
+    elif case in ("join", "industry", "reentry"):
+        prefix = {
+            "join": "",
+            "industry": "S1,2020-01-03,2022-01-23,old\n",
+            "reentry": "S1,2020-01-03,2022-01-14,old\n",
+        }[case]
+        membership.write_text(
+            membership.read_text().replace("S1,2020-01-03,,", prefix + "S1,2022-02-03,,")
+        )
+        if case == "join":
+            rows = [
+                r.rsplit(",", 2)[0] + ",999,100" if r.startswith("2020-01-23,S1,") else r
+                for r in rows
+            ]
+    path.write_text("\n".join(rows) + "\n")
+    first = checked_run(tmp_path, monkeypatch, capsys, expected)
+    if expected:
+        assert {"gap": "missing_observations", "late": "same-day", "exit": "post-exit"}[
+            case
+        ] in first
+    else:
+        assert first["date"] == decision
+        assert first["coverage"]["delisted_by_decision"] == int(case == "delist")
+        assert first["coverage"]["short_history"] == int(case in ("join", "reentry"))
+        assert first["eligible"] == (19 if case in ("join", "reentry", "delist") else 20)

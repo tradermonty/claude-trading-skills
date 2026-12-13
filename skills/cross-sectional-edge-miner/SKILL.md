@@ -11,9 +11,15 @@ Measure whether a ranking predicted later stock returns. Use relative-strength-r
 
 Use Python 3.11+ with NumPy and an IANA timezone database. No API key or network is needed.
 Read [methodology and inputs](references/methodology.md) before running. Obtain a trusted
-data-quality-checker research_panel 1.0 report and independently recorded check hash.
+data-quality-checker research_panel 1.0 report from checker 1.2.0 and independently recorded check hash.
 The earlier equity-panel/v1 JSON example is incompatible. If the checker or dated
 data is unavailable, identify the missing input and stop.
+
+The miner requires availability from 16:00 ET through the same day's end.
+This is stricter than the checker, which allows next-morning data. Supply
+complete member bars and enough post-exit prices to measure each holding.
+Review WARN messages, especially a long history with no delistings, before
+interpreting results. A missing_observations warning blocks analysis.
 
 ## Workflow
 
@@ -35,7 +41,7 @@ python3 scripts/mine_edges.py --manifest panel/manifest.json --report panel/chec
 ## Output
 
 JSON on stdout contains per-date cohorts and a summary. Invalid input exits 2
-with a diagnostic on stderr. INSUFFICIENT_DATA leaves predictive power unknown.
+with a diagnostic on stderr. INSUFFICIENT_DATA exits 1 and leaves predictive power unknown.
 Report results in the user's language. Identify unverified provider history,
 overlapping cohorts and unavailable intervals. Never present the diagnostic
 long-short spread as an investable return or these observations as a NAV series.

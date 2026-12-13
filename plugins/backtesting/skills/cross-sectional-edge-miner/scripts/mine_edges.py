@@ -8,8 +8,21 @@ import sys
 from pathlib import Path
 
 import equity_inputs
+
+try:
+    import numpy as np
+except ModuleNotFoundError as exc:
+    if exc.name != "numpy":
+        raise
+    print("Install NumPy with python -m pip install -r requirements.txt", file=sys.stderr)
+    raise SystemExit(2) from None
+
 import equity_stats as stats
-import numpy as np
+
+
+class InsufficientData(ValueError):
+    """The supplied history cannot support a complete comparison."""
+
 
 NAMES = ("momentum", "T06", "T07", "resilience")
 COSTS = (0, 5, 20)
@@ -26,13 +39,13 @@ def features(close, market, ends):
     stock = returns(close[months])
     index = returns(market[months])
     if index.std() < 1e-12:
-        raise ValueError("Constant benchmark")
+        raise InsufficientData("Constant benchmark")
     beta = np.cov(stock, index)[0, 1] / np.var(index, ddof=1)
     residual = (stock - stock.mean() - beta * (index - index.mean()))[-11:]
     daily = returns(close[a : b + 1])
     base = returns(market[a : b + 1])
     if not np.any(base < 0):
-        raise ValueError("No down days")
+        raise InsufficientData("No down days")
     if residual.std(ddof=1) < 1e-12:
         return None
     return (
@@ -45,7 +58,7 @@ def features(close, market, ends):
     )
 
 
-def forward(bars, days, i, horizon, terminal):
+def forward(bars, days, i, horizon, terminal, sid=""):
     end = days[i + 1 + horizon]
     entry = days[i + 1]
     last, payment = terminal
@@ -60,21 +73,28 @@ def forward(bars, days, i, horizon, terminal):
             return bars[last][1] * (1 + payoff) / price - 1
         return bars[end][0] / price - 1
     except KeyError as exc:
-        raise ValueError(f"Missing execution or terminal price {exc}") from exc
+        raise InsufficientData(
+            f"Missing execution or terminal price for {sid} on {exc}. "
+            "Include post-exit bars through the horizon for continues_trading exits."
+        ) from exc
 
 
 def cohort(days, roster, master, bars, market, ends):
     i = ends[-1]
     day = days[i]
     data = {}
-    counts = {"short_history": 0, "zero_residual_vol": 0, "members": 0}
+    counts = {"delisted_by_decision": 0, "short_history": 0, "zero_residual_vol": 0, "members": 0}
     start = ends[-38]
     for r in roster:
         if r["start_date"] > day or (r["end_date"] and r["end_date"] < day):
             continue
         sid = r["security_id"]
         counts["members"] += 1
-        if master[sid]["listing_date"] > days[start]:
+        last = master[sid]["delisting_date"]
+        if last and last <= day:
+            counts["delisted_by_decision"] += 1
+            continue
+        if max(master[sid]["listing_date"], r["member_since"]) > days[start]:
             counts["short_history"] += 1
             continue
         history = bars[sid]
@@ -86,7 +106,7 @@ def cohort(days, roster, master, bars, market, ends):
             continue
         data[sid] = (f, math.log(history[day][2]), r["industry"])
     if len(data) < 10:
-        raise ValueError(f"Fewer than ten eligible names at {day}: {counts}")
+        raise InsufficientData(f"Fewer than ten eligible names at {day}: {counts}")
     ids = sorted(data)
     scores, size, industry = zip(*(data[s] for s in ids))
     matrix = np.array(scores)
@@ -115,6 +135,7 @@ def analyze(panel, horizon=21, trials=3):
                     i,
                     horizon,
                     (master[s]["delisting_date"], master[s]["terminal_outcome"]),
+                    s,
                 )
                 for s in ids
             ]
@@ -151,11 +172,18 @@ def analyze(panel, horizon=21, trials=3):
             }
         )
     if not rows:
-        raise ValueError("Need 38 observed month ends plus a complete forward horizon")
+        raise InsufficientData("Need 38 observed month ends plus a complete forward horizon")
     return {
         "status": "RESEARCH_ONLY",
         "check_hash": report["check_hash"],
         "input_hash": report["inputs"]["input_hash"],
+        "checker_version": report["checker_version"],
+        "thresholds": report["thresholds"],
+        "warnings": [
+            f["message"]
+            for f in report["structural_checks"]["findings"]
+            if f["severity"] == "warning"
+        ],
         "panel_status": report["status"],
         "findings": [f["code"] for f in report["structural_checks"]["findings"]],
         "horizon": horizon,
@@ -181,6 +209,9 @@ def main():
             output = json.dumps(
                 analyze(panel, args.horizon, args.trials), allow_nan=False, sort_keys=True
             )
+    except InsufficientData as exc:
+        print(json.dumps({"status": "INSUFFICIENT_DATA", "reason": str(exc)}), file=sys.stderr)
+        return 1
     except (
         ValueError,
         KeyError,
@@ -192,7 +223,7 @@ def main():
         csv.Error,
         np.linalg.LinAlgError,
     ) as exc:
-        print(json.dumps({"status": "INSUFFICIENT_DATA", "reason": str(exc)}), file=sys.stderr)
+        print(json.dumps({"status": "INVALID_INPUT", "reason": str(exc)}), file=sys.stderr)
         return 2
     print(output)
     return 0

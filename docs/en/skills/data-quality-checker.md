@@ -154,10 +154,12 @@ base. Suggest specific corrections for each issue.
 
 - `skills/data-quality-checker/references/common_data_errors.md`
 - `skills/data-quality-checker/references/instrument_notation_standard.md`
+- `skills/data-quality-checker/references/research-panel-contract.md`
 
 **Scripts:**
 
 - `skills/data-quality-checker/scripts/check_data_quality.py`
+- `skills/data-quality-checker/scripts/check_research_panel.py`
 
 ### Supported weekday checks
 
@@ -177,3 +179,65 @@ inference (including the existing six-month rollover), then document year,
 filename year, or current year. Supply `--as-of` for reproducible checks.
 Every computed mismatch is an advisory **ERROR**, including Japanese forms
 that previously produced WARNING. Findings still leave the CLI exit status 0.
+
+## Research panel mode
+
+Before equity edge mining, check that a research panel can support the study.
+`check_research_panel.py` reads a `research_panel` 1.0 manifest and its CSV
+files, compares the observations to an independently declared, dated roster,
+and writes a machine-readable report. It works offline and uses structural
+checks only. Incomplete inputs end as `INSUFFICIENT_DATA`; the checker never
+infers "no edge".
+
+```bash
+# Check a panel manifest and write the JSON and markdown reports
+python3 skills/data-quality-checker/scripts/check_research_panel.py \
+  --manifest path/to/manifest.json \
+  --output-dir reports/
+
+# Run the bundled synthetic example (clean panel, expected PASS)
+python3 skills/data-quality-checker/scripts/check_research_panel.py \
+  --manifest skills/data-quality-checker/assets/research_panel_example/clean/manifest.json \
+  --output-dir reports/
+
+# Run the broken variant (expected INSUFFICIENT_DATA, exit code 1)
+python3 skills/data-quality-checker/scripts/check_research_panel.py \
+  --manifest skills/data-quality-checker/assets/research_panel_example/broken/manifest.json \
+  --output-dir reports/
+```
+
+The manifest declares the source, the as-of clock, the roster and security
+master files, the trading calendar, corporate-action treatment and the
+evaluation period. The report covers coverage by date, missing and unexpected
+names, duplicate keys, late data, invalid prices and unresolved terminal
+outcomes. It echoes thresholds such as `--min-coverage` and carries an
+`input_hash` over the input files and a `check_hash` that also covers the
+thresholds. Report file names end with the first 12 characters of `check_hash`.
+Every threshold value enters the hash as a string, so non-Python consumers can recompute it.
+The calendar must be an independent exchange calendar and extend at least one
+session past the period end.
+
+Two declarations lower the gate and appear in the top-level `gate_flags` list.
+`universe.membership_kind: "fixed_basket"` adds `survivorship_unchecked`, and
+`as_of_clock.availability: "assumed_from_decision_rule"` adds
+`look_ahead_unchecked` when no availability column exists. Without that
+attestation a missing availability column blocks the report. Reject a PASS or
+WARN report with any gate flag unless you explicitly opt in.
+
+Threshold options, all echoed in the report:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--min-annual-turnover` | 0.01 | Required exits and delistings per member per year on a long period. Entries do not count. 0 disables the check and adds the gate flag `survivorship_unchecked`. |
+| `--max-missing-sessions-per-security` | 2 | A member below `--min-security-coverage` blocks only when it misses more sessions than this, so short halts pass. |
+| `--stop-tolerance-sessions` | 2 | Sessions a last bar may precede the period end with no delisting. Never applied before a delisting date. |
+| `--max-tail-gap-securities` | 2 | Securities sharing such a tail gap before it blocks as `tail_gap_cluster`. |
+
+A membership exit without a delisting must be `continues_trading`, or the report blocks with `exit_outcome_invalid`. Rows before a security's first roster interval are the warning `pre_inclusion_observations`. Rows after a `continues_trading` exit are the info finding `post_exit_observations`; use them only for forward returns of positions formed while the security was a member. Exit code 0 means PASS or WARN, 1 means
+INSUFFICIENT_DATA and 2 means a usage or input error.
+
+The report always states `provider_verification.performed = false`. Whether the
+roster matches the real index history, whether prices match the provider and
+whether delisting returns are accurate are not checked here.
+
+Full contract: `skills/data-quality-checker/references/research-panel-contract.md`.

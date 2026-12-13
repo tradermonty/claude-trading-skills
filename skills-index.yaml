@@ -416,19 +416,23 @@ skills:
   operational_role:
     type: standalone
     rationale: "Runs directly against a document before publication or review."
-  summary: Validate data quality in market analysis documents and blog articles before publication.
+  summary: Validate data quality in market analysis documents and blog articles before publication, and check
+    point-in-time equity research panels offline before edge mining.
   timeframe: event-driven
   difficulty: beginner
   integrations:
   - id: local_calculation
     type: calculation
     requirement: not_required
-    note: Local markdown validation; works offline
+    note: Local markdown validation; works offline; Research panel manifest and CSV structural checks; no network, no
+      provider verification
   inputs:
   - markdown_document
+  - research_panel_manifest
   outputs:
   - quality_report
   - issue_list
+  - research_panel_check_report
   workflows: []
 - id: dividend-growth-pullback-screener
   display_name: Dividend Growth Pullback Screener

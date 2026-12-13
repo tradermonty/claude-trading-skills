@@ -17,6 +17,8 @@ Compare historical US equity rankings on identical monthly cohorts. This experim
 
 Supply a checked research_panel 1.0 snapshot. Each observation also needs contemporaneous market_cap and market_close. Record the checker hash before use. Install NumPy and run with Python 3.11+ from the repository root. Set CHECK_HASH to the recorded value.
 
+Use checker 1.2.0. The miner requires complete member observations available between 16:00 ET and midnight on the observation date. Next-morning data is excluded. It requires continuous membership across the lookback. Review survivorship warnings before interpreting the results.
+
 ```bash
 python3 skills/cross-sectional-edge-miner/scripts/mine_edges.py --manifest panel/manifest.json --report panel/check.json --check-hash "$CHECK_HASH" --horizon 21 --trials 3
 ```

@@ -17,6 +17,8 @@ generated: false
 
 検査済みの research_panel 1.0 を使用します。各行に当時の時価総額 market_cap と市場指数終値 market_close を加えてから検査し、検査時のハッシュを CHECK_HASH に設定してください。Python 3.11 以上と NumPy を使い、リポジトリ直下で実行します。
 
+チェッカー 1.2.0 を使用してください。分析には在籍期間中の欠損がなく、各観測日の米国東部時間16時以降、日付が変わる前に利用可能なデータが必要です。翌朝の公開データは受け付けません。対象は過去の計測期間を通じて在籍していた銘柄に限ります。結果を解釈する前に生存者バイアスの警告を確認してください。
+
 ```bash
 python3 skills/cross-sectional-edge-miner/scripts/mine_edges.py --manifest panel/manifest.json --report panel/check.json --check-hash "$CHECK_HASH" --horizon 21 --trials 3
 ```

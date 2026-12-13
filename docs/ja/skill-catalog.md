@@ -328,6 +328,7 @@ permalink: /ja/skill-catalog/
 | CANSLIM Screener | 必須 | - | - |
 | Contrarian Setup Gate | - | - | - |
 | COT Contrarian Detector | 必須 | - | - |
+| Cross-Sectional Edge Miner | - | - | - |
 | Crypto Regime Analyzer | - | - | - |
 | Data Quality Checker | - | - | - |
 | Dividend Growth Pullback Screener | 必須 | 推奨 | - |
@@ -370,7 +371,6 @@ permalink: /ja/skill-catalog/
 | Portfolio Manager | - | - | 任意 |
 | Position Sizer | - | - | - |
 | Pre-Trade Discipline Gate | - | - | - |
-| Cross-Sectional Edge Miner | - | - | - |
 | Quant Method Selector | - | - | - |
 | Relative Strength Ranker | 任意 | - | - |
 | Residual Edge Analyzer | - | - | - |

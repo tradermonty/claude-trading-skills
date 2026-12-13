@@ -73,6 +73,11 @@ def _finite(value, column: str, line_num: int, required: bool = False) -> Option
 def _parse_sector_rows(text: str, as_of_date: Optional[date]) -> dict[str, list[dict]]:
     """Group the sector rows by worksheet; raise ValueError on the first defect."""
     reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")), strict=True)
+    seen = set()
+    for name in reader.fieldnames or []:
+        if name in seen:
+            raise ValueError(f"duplicate column [{name}]")
+        seen.add(name)
     missing = sorted(set(TIMESERIES_COLUMNS) - set(reader.fieldnames or []))
     if missing:
         raise ValueError(f"missing columns [{','.join(missing)}]")

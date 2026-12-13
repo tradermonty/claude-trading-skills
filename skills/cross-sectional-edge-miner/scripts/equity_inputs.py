@@ -5,6 +5,8 @@ import hashlib
 import io
 import json
 import math
+from bisect import bisect_left, bisect_right
+from collections import defaultdict
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -31,6 +33,10 @@ def verify(report, pin, hashes):
         or any(f["severity"] == "blocking" for f in report["structural_checks"]["findings"])
     ):
         raise ValueError("Incomplete or blocked #1026 report")
+    if report["checker_version"] != "1.2.0":
+        raise ValueError("Require research_panel checker 1.2.0")
+    if any(f["code"] == "missing_observations" for f in report["structural_checks"]["findings"]):
+        raise ValueError("missing_observations: require complete member histories")
     combined = digest("\n".join(sorted(hashes)).encode())
     payload = {
         "checker_version": report["checker_version"],
@@ -61,7 +67,7 @@ def read_files(path, report, pin):
     if (
         manifest["contract"] != "research_panel"
         or manifest["schema_version"] != "1.0"
-        or universe["membership_kind"] != "point_in_time"
+        or universe.get("membership_kind", "point_in_time") != "point_in_time"
         or clock["decision_rule"] != "next_session_open"
         or clock["observation_time"] != "close"
         or clock["timezone"] != "America/New_York"
@@ -105,6 +111,22 @@ def positive(value):
     return x
 
 
+def membership_windows(roster, days):
+    """Join adjacent trading sessions across industry changes, preserving each row."""
+    windows = defaultdict(list)
+    for row in sorted(roster, key=lambda r: r["start_date"]):
+        start = bisect_left(days, row["start_date"])
+        stop = bisect_right(days, row["end_date"] or days[-1])
+        if start >= stop:
+            continue
+        spans = windows[row["security_id"]]
+        if spans and spans[-1][1] == start:
+            start = spans.pop()[0]
+        spans.append((start, stop))
+        row["member_since"] = days[start]
+    return windows
+
+
 def load(path, report_path, pin):
     report = json.loads(report_path.read_bytes(), object_pairs_hook=unique)
     manifest, blobs = read_files(path, report, pin)
@@ -123,27 +145,36 @@ def load(path, report_path, pin):
     master = {r["security_id"]: r for r in records(blobs["security_master_file"])}
     market = {}
     bars = {}
-    calendar = set(days)
+    windows = membership_windows(roster, days)
+    calendar = {d: i for i, d in enumerate(days)}
     for r in records(blobs["observations_file"]):
         day = r["date"]
         if day not in calendar:
             continue
-        stamp = datetime.fromisoformat(r[manifest["as_of_clock"]["availability_column"]])
+        sid = r["security_id"]
+        spans = windows[sid]
+        index = calendar[day]
+        if not spans or index < spans[0][0]:
+            continue
+        active = any(a <= index < b for a, b in spans)
+        value = r[manifest["as_of_clock"]["availability_column"]]
+        stamp = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
         if stamp.tzinfo is None:
             raise ValueError("Timestamp needs UTC offset")
         local = stamp.astimezone(ZoneInfo("America/New_York"))
         if local.date().isoformat() != day or local.hour < 16:
             raise ValueError("Require same-day post-close availability (16:00 ET or later)")
-        benchmark = positive(r["market_close"])
-        if market.setdefault(day, benchmark) != benchmark:
-            raise ValueError("Inconsistent benchmark")
+        if active:
+            benchmark = positive(r["market_close"])
+            if market.setdefault(day, benchmark) != benchmark:
+                raise ValueError("Inconsistent benchmark")
         history = bars.setdefault(r["security_id"], {})
         if day in history:
             raise ValueError("Duplicate observation")
         history[day] = (
             positive(r["open"]),
             positive(r["close"]),
-            positive(r["market_cap"]),
+            positive(r["market_cap"]) if active else None,
             positive(r["volume"]),
         )
     return days, roster, master, bars, [market[d] for d in days], report
