@@ -25,6 +25,7 @@ permalink: /ja/skills/
 |--------|------|-----|
 | [Backtest Expert]({{ '/ja/skills/backtest-expert/' | relative_url }}) ★ | Expert guidance for systematic backtesting of trading strategies | <span class="badge badge-free">API不要</span> |
 | [Breadth Chart Analyst]({{ '/ja/skills/breadth-chart-analyst/' | relative_url }}) | This skill should be used when analyzing market breadth charts, specifically the S&P 500 Breadth Index (200-Day MA... | <span class="badge badge-free">API不要</span> |
+| [Breakout Breadth Analyzer]({{ '/ja/skills/breakout-breadth-analyzer/' | relative_url }}) ★ | Measure how often recent US-stock 63-session high-update breakouts kept a gain five sessions later (the breakout... | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">FMP任意</span> |
 | [Breakout Trade Planner]({{ '/ja/skills/breakout-trade-planner/' | relative_url }}) | Generate Minervini-style breakout trade plans from VCP screener output with worst-case risk calculation, portfolio... | <span class="badge badge-free">API不要</span> |
 | [CANSLIM Screener]({{ '/ja/skills/canslim-screener/' | relative_url }}) ★ | Screen US stocks using William O'Neil's CANSLIM growth stock methodology | <span class="badge badge-api">FMP必須</span> |
 | [Contrarian Setup Gate]({{ '/ja/skills/contrarian-setup-gate/' | relative_url }}) | Synthesize the three Jason Shapiro contrarian-pipeline verdicts (COT crowding, news-reaction failure, weekly... | <span class="badge badge-free">API不要</span> |

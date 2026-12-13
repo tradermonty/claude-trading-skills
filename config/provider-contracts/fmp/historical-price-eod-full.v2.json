@@ -9,6 +9,7 @@
   "recording": "live /stable response; flat list, descending date, no fields removed",
   "owners": [
     "pead-screener",
+    "breakout-breadth-analyzer",
     "earnings-trade-analyzer",
     "ibd-distribution-day-monitor",
     "vcp-screener",

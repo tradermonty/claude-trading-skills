@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 80 | 63 | 15 | 3 | 77 | 77 | 0 |
+| 81 | 63 | 15 | 3 | 78 | 78 | 0 |
 
 ## テストカバレッジ
 
@@ -35,7 +35,7 @@ generated: true
 
 | プロバイダ | 件数 |
 |---|---:|
-| FMP | 33 |
+| FMP | 34 |
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
@@ -67,6 +67,7 @@ generated: true
 |---|---|---|---|---|
 | **Backtest Expert** (`backtest-expert`) | 本番 | はい | はい | 87.4% |
 | **Breadth Chart Analyst** (`breadth-chart-analyst`) | 本番 | はい | はい | 99.2% |
+| **Breakout Breadth Analyzer** (`breakout-breadth-analyzer`) | その他 (experimental) | はい | はい | not yet measured |
 | **Breakout Trade Planner** (`breakout-trade-planner`) | 本番 | はい | はい | 83.2% |
 | **CANSLIM Screener** (`canslim-screener`) | 本番 | はい | はい | 98.9% |
 | **Contrarian Setup Gate** (`contrarian-setup-gate`) | 本番 | はい | はい | 98.2% |

@@ -82,6 +82,7 @@ testpaths = [
     "scripts/tests",
     "skills/backtest-expert/scripts/tests",
     "skills/breadth-chart-analyst/scripts/tests",
+    "skills/breakout-breadth-analyzer/scripts/tests",
     "skills/breakout-trade-planner/scripts/tests",
     "skills/canslim-screener/scripts/tests",
     "skills/contrarian-setup-gate/scripts/tests",

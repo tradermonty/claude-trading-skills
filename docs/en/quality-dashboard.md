@@ -19,7 +19,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 80 | 63 | 15 | 3 | 77 | 77 | 0 |
+| 81 | 63 | 15 | 3 | 78 | 78 | 0 |
 
 ## Test coverage
 
@@ -35,7 +35,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Provider | Count |
 |---|---:|
-| FMP | 33 |
+| FMP | 34 |
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
@@ -67,6 +67,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 |---|---|---|---|---|
 | **Backtest Expert** (`backtest-expert`) | production | yes | yes | 87.4% |
 | **Breadth Chart Analyst** (`breadth-chart-analyst`) | production | yes | yes | 99.2% |
+| **Breakout Breadth Analyzer** (`breakout-breadth-analyzer`) | other (experimental) | yes | yes | not yet measured |
 | **Breakout Trade Planner** (`breakout-trade-planner`) | production | yes | yes | 83.2% |
 | **CANSLIM Screener** (`canslim-screener`) | production | yes | yes | 98.9% |
 | **Contrarian Setup Gate** (`contrarian-setup-gate`) | production | yes | yes | 98.2% |

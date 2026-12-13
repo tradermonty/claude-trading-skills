@@ -41,6 +41,36 @@
       "timeframe": "daily"
     },
     {
+      "category": "market-regime",
+      "difficulty": "advanced",
+      "display_name": "Breakout Breadth Analyzer",
+      "id": "breakout-breadth-analyzer",
+      "integrations": [
+        {
+          "id": "csv_input",
+          "requirement": "optional",
+          "type": "local_file"
+        },
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "fmp",
+          "requirement": "optional",
+          "type": "market_data"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Computes a market-wide breakout success-rate reading on demand from supplied events, daily bars, or a fetched universe.",
+        "type": "standalone"
+      },
+      "status": "experimental",
+      "summary": "Measure how often recent US-stock 63-session high breakouts kept a gain after costs five sessions later, pooled over 20 sessions, with point-in-time data checks.",
+      "timeframe": "daily"
+    },
+    {
       "category": "swing-opportunity",
       "difficulty": "intermediate",
       "display_name": "Breakout Trade Planner",

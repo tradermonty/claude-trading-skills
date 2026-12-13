@@ -289,6 +289,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--summary-url"),
         )
     ],
+    "breakout-breadth-analyzer": [
+        SmokeContract(
+            "skills/breakout-breadth-analyzer/scripts/analyze_breakout_breadth.py",
+            ("--help",),
+            expect_out=("usage:", "--daily-bars"),
+        )
+    ],
     "market-top-detector": [
         SmokeContract(
             "skills/market-top-detector/scripts/market_top_detector.py",
