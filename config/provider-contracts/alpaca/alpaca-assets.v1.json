@@ -6,7 +6,7 @@
   "query": {},
   "contract_version": 1,
   "recorded_on": "2026-12-09",
-  "recording": "NOT a live recording. Shape built from the official Alpaca Trading API documentation (https://docs.alpaca.markets/reference/get-v2-assets-symbol_or_asset_id, read 2026-12-09). All values are fictional. Read by alpaca_inventory_adapter.py get_inventory_status: shortable. The adapter also reads easy_to_borrow, which the current documentation does not list (it documents borrow_status instead), so easy_to_borrow is not contracted; see the Alpaca section of docs/dev/provider-contracts.md.",
+  "recording": "NOT a live recording. Shape built from the official Alpaca Trading API documentation (https://docs.alpaca.markets/reference/get-v2-assets-symbol_or_asset_id, read 2026-12-09). All values are fictional. A read-only paper-account check on 2026-12-11 (AAPL, GME, SPY) returned both the documented borrow_status string and a boolean easy_to_borrow, with shortable a boolean; no response values are stored here. Read by alpaca_inventory_adapter.py get_inventory_status: shortable, plus borrow_status and/or easy_to_borrow (both optional; when both are present they must agree, otherwise the asset is not easy to borrow).",
   "owners": [
     "parabolic-short-trade-planner"
   ],
