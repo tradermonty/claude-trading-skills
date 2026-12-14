@@ -54,10 +54,12 @@
         """Pre/after-market quote.
 
         FMP exposes this as ``stable/aftermarket-quote?symbol=AAPL``. The
-        response shape is ``price`` / ``bid`` / ``ask`` / ``volume`` /
-        ``timestamp`` — ``high`` / ``low`` are NOT guaranteed and the caller
-        must handle ``None`` for those fields explicitly. The returned dict
-        always carries a ``source`` key for the schema.
+        recorded response has ``bidPrice`` / ``askPrice`` / ``volume`` /
+        ``timestamp``. Normalize bid/ask prices to the consumer keys, retaining
+        legacy ``bid`` / ``ask`` as fallbacks when canonical keys are absent.
+        ``price`` / ``high`` / ``low`` may be absent; leave them as ``None``
+        rather than deriving a trade price or range from quotes. The returned
+        dict always carries a ``source`` key for the schema.
 
         Returns ``None`` on failure (no aftermarket data published).
         """
@@ -74,8 +76,8 @@
             return None
         out = {
             "price": row.get("price"),
-            "bid": row.get("bid"),
-            "ask": row.get("ask"),
+            "bid": row.get("bidPrice", row.get("bid")),
+            "ask": row.get("askPrice", row.get("ask")),
             "volume": row.get("volume") or row.get("size"),
             "high": row.get("high"),  # may be None
             "low": row.get("low"),  # may be None

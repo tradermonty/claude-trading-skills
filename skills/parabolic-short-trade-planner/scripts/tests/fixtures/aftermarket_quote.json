@@ -1,0 +1,11 @@
+[
+  {
+    "symbol": "AAPL",
+    "bidSize": 100,
+    "bidPrice": 101.25,
+    "askSize": 200,
+    "askPrice": 101.5,
+    "volume": 1234567,
+    "timestamp": 1767225600000
+  }
+]
