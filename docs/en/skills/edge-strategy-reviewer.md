@@ -69,6 +69,17 @@ python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
 python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
   --drafts-dir reports/edge_strategy_drafts/ \
   --output-dir reports/ --bias-checklist
+
+# Strict export mode: an export-eligible draft with any warning becomes REVISE
+python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
+  --drafts-dir reports/edge_strategy_drafts/ \
+  --output-dir reports/ --strict-export
+
+# Measured evidence for one draft (see SKILL.md for the events.json format).
+# PASS still describes design quality only; empirical readiness is reported separately.
+python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
+  --draft reports/edge_strategy_drafts/draft_xxx.yaml \
+  --output-dir reports/ --evidence events.json --markdown-summary
 ```
 
 ---

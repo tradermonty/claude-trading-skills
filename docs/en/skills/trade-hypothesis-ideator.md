@@ -65,3 +65,15 @@ With these flags, only `ready_for_research` exits successfully. Resolve missing 
 If you also need a ranked card, link the specification using `blueprint_ref`. Pass 2 rechecks the relative path and SHA-256 within `--blueprint-dir` (by default, the folder containing the draft cards) and reports the result separately from the ranking.
 
 **YAML export is limited to eligible `pursue` cards.** If any card links to a blueprint, `--export-strategies` blocks export for the whole batch, even if the check passes. Hand off the JSON specification and its review instead.
+
+## 5. Search stock hypotheses against research history
+
+To check whether a stock hypothesis is new, a variant or already blocked, run the following. Both inputs are fictional examples; replace them with your own records.
+
+```bash
+python3 skills/trade-hypothesis-ideator/scripts/equity_search.py \
+  --catalog skills/trade-hypothesis-ideator/examples/equity_catalog.json \
+  --ledger skills/trade-hypothesis-ideator/examples/equity_ledger.json --horizon 5 --available prices sector volume
+```
+
+Omit filters to see all cards. `--available` lists the data fields you have, `--horizon` is an exact session count, and `--mechanism` takes a family or alias such as `PEAD`. A blocked or rejected family is excluded. See the skill's SKILL.md for the catalog and ledger format.
