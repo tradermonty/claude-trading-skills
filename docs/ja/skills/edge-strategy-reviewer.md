@@ -68,6 +68,17 @@ python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
 python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
   --drafts-dir reports/edge_strategy_drafts/ \
   --output-dir reports/ --bias-checklist
+
+# 厳格エクスポートモード: 警告が1つでもあるエクスポート適格ドラフトは REVISE になる
+python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
+  --drafts-dir reports/edge_strategy_drafts/ \
+  --output-dir reports/ --strict-export
+
+# 1つのドラフトに実測データを渡す。events.json の形式は SKILL.md を参照。
+# PASS は設計品質だけを表し、実測に基づく判定は別に出力される。
+python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
+  --draft reports/edge_strategy_drafts/draft_xxx.yaml \
+  --output-dir reports/ --evidence events.json --markdown-summary
 ```
 
 ---
