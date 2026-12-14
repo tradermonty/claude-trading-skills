@@ -289,6 +289,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--summary-url"),
         )
     ],
+    "cross-sectional-edge-miner": [
+        SmokeContract(
+            "skills/cross-sectional-edge-miner/scripts/mine_edges.py",
+            ("--help",),
+            expect_out=("usage:", "--check-hash", "--trials"),
+        )
+    ],
     "breakout-breadth-analyzer": [
         SmokeContract(
             "skills/breakout-breadth-analyzer/scripts/analyze_breakout_breadth.py",

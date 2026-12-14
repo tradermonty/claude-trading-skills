@@ -32,6 +32,10 @@ matrix:
     requirements:
     - pandas-market-calendars==5.2.2
     reason: Exercise the pinned shared cash-equity calendar contract.
+  cross-sectional-edge-miner:
+    requirements:
+    - numpy>=1.26
+    reason: Compute factor projections and historical rank diagnostics.
   drawdown-circuit-breaker:
     requirements:
     - pandas-market-calendars==5.2.2

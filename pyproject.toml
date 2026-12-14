@@ -87,6 +87,7 @@ testpaths = [
     "skills/canslim-screener/scripts/tests",
     "skills/contrarian-setup-gate/scripts/tests",
     "skills/cot-contrarian-detector/scripts/tests",
+    "skills/cross-sectional-edge-miner/scripts/tests",
     "skills/crypto-regime-analyzer/scripts/tests",
     "skills/data-quality-checker/scripts/tests",
     "skills/dividend-growth-pullback-screener/scripts/tests",

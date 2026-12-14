@@ -42,6 +42,27 @@ skills:
   - breakout_success_rate_history_csv
   - breakout_success_rate_report
   workflows: []
+- id: cross-sectional-edge-miner
+  display_name: Cross-Sectional Edge Miner
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Compare three equity signals with momentum on matched historical cohorts using rank IC, quintiles, next-open returns, costs and overlap-aware intervals.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: csv_input
+    type: local_file
+    requirement: required
+    note: Checked research_panel 1.0 snapshot with market close and market capitalization
+  inputs:
+  - research_panel
+  - research_panel_check
+  - check_hash
+  outputs:
+  - equity_edge_diagnostics
+  workflows: []
 - id: event-edge-miner
   display_name: Event Edge Miner
   category: strategy-research

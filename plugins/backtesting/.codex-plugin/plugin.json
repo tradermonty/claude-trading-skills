@@ -20,6 +20,7 @@
   ],
   "skills": [
     "./skills/backtest-expert",
+    "./skills/cross-sectional-edge-miner",
     "./skills/edge-candidate-agent",
     "./skills/edge-concept-synthesizer",
     "./skills/edge-hint-extractor",
