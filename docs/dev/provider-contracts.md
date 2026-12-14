@@ -1345,7 +1345,8 @@ was dispatched by these local tests.
 `aftermarket-quote.v1.json` records the public AAPL response returned by the
 connected FMP quote tool on 2026-12-08. The tool exposes the response payload,
 not raw HTTP status or subscription tier; this is response-shape evidence, not
-a direct HTTP or freshness check. Only `bidSize` and `askSize` are optional
+a direct HTTP or freshness check. The fixture keeps the recorded field names
+and types; its numeric values are fictional. Only `bidSize` and `askSize` are optional
 observed fields. Required `symbol`, `bidPrice`, `askPrice`, `volume` and
 `timestamp` describe the representative AAPL probe. Numeric fields require
 finite JSON numbers (integers or floats); missing, null, renamed or wrong-type

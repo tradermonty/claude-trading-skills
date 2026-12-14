@@ -1,11 +1,11 @@
 [
   {
     "symbol": "AAPL",
-    "bidSize": 1,
-    "bidPrice": 352.93,
-    "askSize": 50,
-    "askPrice": 353.27,
-    "volume": 38078208,
-    "timestamp": 1796776714000
+    "bidSize": 100,
+    "bidPrice": 101.25,
+    "askSize": 200,
+    "askPrice": 101.5,
+    "volume": 1234567,
+    "timestamp": 1767225600000
   }
 ]
