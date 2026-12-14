@@ -42,6 +42,27 @@ skills:
   - breakout_success_rate_history_csv
   - breakout_success_rate_report
   workflows: []
+- id: event-edge-miner
+  display_name: Event Edge Miner
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Compare earnings surprises and initial price reactions with industry peers across four horizons using pre-release consensus, busy-day splits and delayed entries.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: csv_input
+    type: local_file
+    requirement: required
+    note: Checked research_panel 1.0 snapshot and timestamped earnings events JSON
+  inputs:
+  - research_panel
+  - research_panel_check
+  - earnings_events
+  outputs:
+  - earnings_event_study
+  workflows: []
 - id: quant-method-selector
   display_name: Quant Method Selector
   category: strategy-research
