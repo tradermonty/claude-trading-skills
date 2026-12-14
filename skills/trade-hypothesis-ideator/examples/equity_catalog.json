@@ -1,0 +1,54 @@
+{
+  "families": [
+    {"family": "earnings-drift", "aliases": ["PEAD"]},
+    {"family": "liquidity-reversal", "aliases": ["forced selling"]},
+    {"family": "index-demand", "aliases": ["index addition"]}
+  ],
+  "candidates": [
+    {
+      "family": "earnings-drift",
+      "variant": "surprise-20",
+      "parent": "surprise-10",
+      "signal": "Buy the top quintile of reported earnings surprises at the next open after publication.",
+      "requires": ["prices", "timestamped-surprises", "sector"],
+      "horizon_sessions": 20,
+      "counterparty": "Investors reacting slowly to revised cash flows",
+      "persistence": "Analysts update forecasts on different days.",
+      "resolution": "Revisions converge.",
+      "control": {"rule": "Equal weight same-sector reporters in the middle quintile", "timing": "Same entry open and 20-session exit"},
+      "falsifier": "Nonpositive net excess return over controls in untouched quarters",
+      "ratings": {"evidence": null, "independence": 2, "feasibility": 0, "sample": 2, "costs": 3, "portfolio_contribution": 2},
+      "evidence_source": null
+    },
+    {
+      "family": "forced selling",
+      "variant": "bounce-5",
+      "parent": "bounce-3",
+      "signal": "At the next open buy stocks in the bottom sector return decile with volume above twice the prior 20-day mean.",
+      "requires": ["prices", "volume", "sector"],
+      "horizon_sessions": 5,
+      "counterparty": "Funds meeting redemptions",
+      "persistence": "Limited dealer inventory slows absorption.",
+      "resolution": "Forced sales end.",
+      "control": {"rule": "Equal weight same-sector bottom decile stocks below the volume threshold", "timing": "Next open to open five sessions later"},
+      "falsifier": "No positive net spread in held-out months",
+      "ratings": {"evidence": 1, "independence": 1, "feasibility": 4, "sample": 3, "costs": 1, "portfolio_contribution": 2},
+      "evidence_source": "Fictional five-session pilot B"
+    },
+    {
+      "family": "index-demand",
+      "variant": "addition-5",
+      "parent": null,
+      "signal": "Buy newly announced index additions at the next open if effective in five sessions.",
+      "requires": ["prices", "index-notices", "sector"],
+      "horizon_sessions": 5,
+      "counterparty": "Benchmark trackers",
+      "persistence": "Tracking mandates delay purchases until reconstitution.",
+      "resolution": "The rebalance completes.",
+      "control": {"rule": "Equal weight unchanged members of the same sector", "timing": "Same entry open to open five sessions later"},
+      "falsifier": "Net spread is nonpositive in unseen rebalances",
+      "ratings": {"evidence": 2, "independence": 4, "feasibility": 2, "sample": 1, "costs": 2, "portfolio_contribution": 4},
+      "evidence_source": "Fictional index pilot C"
+    }
+  ]
+}

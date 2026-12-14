@@ -28,6 +28,7 @@
     "./skills/edge-signal-aggregator",
     "./skills/edge-strategy-designer",
     "./skills/edge-strategy-reviewer",
+    "./skills/event-edge-miner",
     "./skills/manifoldbt-backtester",
     "./skills/mt5-robot-tester",
     "./skills/quant-method-selector",

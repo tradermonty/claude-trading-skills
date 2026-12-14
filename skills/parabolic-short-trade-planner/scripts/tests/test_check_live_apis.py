@@ -144,3 +144,49 @@ class TestMissingFmpStillFails:
         rc = cla.main([])
         assert rc == 1
         assert "FAIL setup — FMP_API_KEY" in capsys.readouterr().out
+
+
+def _alpaca_asset_response(body: dict) -> MagicMock:
+    resp = MagicMock()
+    resp.status_code = 200
+    resp.json.return_value = body
+    return resp
+
+
+class TestAlpacaAssetsGate:
+    """Gate 3 follows the inventory adapter: ``shortable`` plus
+    ``borrow_status`` and/or the legacy ``easy_to_borrow`` boolean."""
+
+    @pytest.mark.parametrize(
+        "body, shown",
+        [
+            (
+                {"shortable": True, "borrow_status": "easy_to_borrow"},
+                "shortable=True borrow_status=easy_to_borrow (paper=True)",
+            ),
+            (
+                {"shortable": True, "easy_to_borrow": True},
+                "shortable=True easy_to_borrow=True (paper=True)",
+            ),
+            (
+                {"shortable": True, "borrow_status": "hard_to_borrow", "easy_to_borrow": False},
+                "shortable=True borrow_status=hard_to_borrow easy_to_borrow=False (paper=True)",
+            ),
+        ],
+    )
+    def test_passes_with_either_borrow_key(self, body, shown, capsys):
+        with patch("requests.get", return_value=_alpaca_asset_response(body)):
+            assert cla.check_alpaca_assets_aapl("k", "s", paper=True) is True
+        assert f"PASS alpaca.assets_aapl — {shown}" in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"shortable": True},
+            {"borrow_status": "easy_to_borrow", "easy_to_borrow": True},
+        ],
+    )
+    def test_fails_without_shortable_or_any_borrow_key(self, body, capsys):
+        with patch("requests.get", return_value=_alpaca_asset_response(body)):
+            assert cla.check_alpaca_assets_aapl("k", "s", paper=True) is False
+        assert "FAIL alpaca.assets_aapl" in capsys.readouterr().out

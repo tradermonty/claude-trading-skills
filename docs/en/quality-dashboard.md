@@ -19,7 +19,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 82 | 63 | 15 | 3 | 79 | 79 | 0 |
+| 83 | 63 | 15 | 3 | 80 | 80 | 0 |
 
 ## Test coverage
 
@@ -39,7 +39,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 38 |
+| offline (no external data source) | 39 |
 
 ## Beta pipeline
 
@@ -90,6 +90,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Edge Signal Aggregator** (`edge-signal-aggregator`) | production | yes | yes | 79.3% |
 | **Edge Strategy Designer** (`edge-strategy-designer`) | production | yes | yes | 99.3% |
 | **Edge Strategy Reviewer** (`edge-strategy-reviewer`) | production | yes | yes | 92.0% |
+| **Event Edge Miner** (`event-edge-miner`) | other (experimental) | yes | yes | not yet measured |
 | **Exit Manager** (`exit-manager`) | production | yes | yes | not yet measured |
 | **Exposure Coach** (`exposure-coach`) | production | yes | yes | 86.8% |
 | **Finviz Screener** (`finviz-screener`) | production | yes | yes | 97.7% |

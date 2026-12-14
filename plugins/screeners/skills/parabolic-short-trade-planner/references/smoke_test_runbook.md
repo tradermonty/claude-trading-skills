@@ -64,7 +64,7 @@ Expected output (order may vary):
 PASS fmp.historical_price_eod_full — N bars; Issue #64 shape verified
 PASS fmp.profile — mktCap=...
 WARN fmp.sp500_constituent — HTTP 403 — likely entitlement (skip on Free)
-PASS alpaca.assets_aapl — shortable=True easy_to_borrow=True (paper=True)
+PASS alpaca.assets_aapl — shortable=True borrow_status=easy_to_borrow easy_to_borrow=True (paper=True)
 PASS alpaca.assets_404_graceful — raw HTTP 404 mapped to asset_not_found dict
 Required gates: 4/4 passed (sp500 is optional warning)
 ```

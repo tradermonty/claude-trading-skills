@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 82 | 63 | 15 | 3 | 79 | 79 | 0 |
+| 83 | 63 | 15 | 3 | 80 | 80 | 0 |
 
 ## テストカバレッジ
 
@@ -39,7 +39,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 38 |
+| オフライン（外部データなし） | 39 |
 
 ## ベータパイプライン
 
@@ -90,6 +90,7 @@ generated: true
 | **Edge Signal Aggregator** (`edge-signal-aggregator`) | 本番 | はい | はい | 79.3% |
 | **Edge Strategy Designer** (`edge-strategy-designer`) | 本番 | はい | はい | 99.3% |
 | **Edge Strategy Reviewer** (`edge-strategy-reviewer`) | 本番 | はい | はい | 92.0% |
+| **Event Edge Miner** (`event-edge-miner`) | その他 (experimental) | はい | はい | not yet measured |
 | **Exit Manager** (`exit-manager`) | 本番 | はい | はい | not yet measured |
 | **Exposure Coach** (`exposure-coach`) | 本番 | はい | はい | 86.8% |
 | **Finviz Screener** (`finviz-screener`) | 本番 | はい | はい | 97.7% |
