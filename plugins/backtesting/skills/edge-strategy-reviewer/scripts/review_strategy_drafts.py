@@ -8,6 +8,7 @@ Outputs PASS / REVISE / REJECT verdicts with confidence scores.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -683,8 +684,11 @@ def review_draft(
 
 def load_draft_file(path: Path) -> dict:
     """Load a single draft YAML."""
-    text = path.read_text()
-    data = yaml.safe_load(text)
+    return _parse_draft(path, path.read_bytes())
+
+
+def _parse_draft(path: Path, raw: bytes) -> dict:
+    data = yaml.safe_load(raw.decode("utf-8"))
     if not isinstance(data, dict):
         raise ReviewError(f"Invalid draft format in {path}: expected mapping")
     return data
@@ -771,6 +775,26 @@ def build_markdown_summary(output: dict) -> str:
             r["verdict"], r["verdict"]
         )
         lines.append(f"### {r['draft_id']} — {verdict_icon} (confidence: {r['confidence_score']})")
+        if evidence := r.get("empirical_review"):
+            limits = evidence["thresholds"]
+            shares = "unavailable"
+            if evidence["unique_events"]:
+                shares = f"{evidence['max_date_share']:.1%} / {evidence['max_security_share']:.1%}"
+            lines.extend(
+                [
+                    "**Design verdict above includes a heuristic C3 estimate.**",
+                    "",
+                    f"**Empirical decision:** {evidence['decision']} — {evidence['reason']}",
+                    "",
+                    f"Unique events: {evidence['unique_events']} across {evidence['distinct_dates']} dates. "
+                    f"Complete / expected: {evidence['complete_events']} / {evidence['expected_events']}.",
+                    "",
+                    f"Largest date / security shares: {shares}.",
+                    f"Require full coverage, at least {limits['min_events']} events on "
+                    f"{limits['min_dates']} or more dates and at most {limits['max_share']:.0%} per date or security.",
+                    "",
+                ]
+            )
         if r.get("export_eligible"):
             lines.append("**Export eligible**")
         lines.append("")
@@ -856,6 +880,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             "review is not applied and output matches prior behavior."
         ),
     )
+    parser.add_argument("--evidence", help="Measured event JSON for a single --draft")
     return parser.parse_args(argv)
 
 
@@ -870,6 +895,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.drafts_dir:
+            if args.evidence is not None:
+                raise ReviewError("--evidence requires --draft")
             drafts_dir = Path(args.drafts_dir).resolve()
             if not drafts_dir.is_dir():
                 raise ReviewError(f"Drafts directory not found: {drafts_dir}")
@@ -879,7 +906,8 @@ def main(argv: list[str] | None = None) -> int:
             draft_path = Path(args.draft).resolve()
             if not draft_path.is_file():
                 raise ReviewError(f"Draft file not found: {draft_path}")
-            drafts = [load_draft_file(draft_path)]
+            raw = draft_path.read_bytes()
+            drafts = [_parse_draft(draft_path, raw)]
             source = str(draft_path)
 
         if not drafts:
@@ -901,6 +929,20 @@ def main(argv: list[str] | None = None) -> int:
             bias_by_id = _review_bias_for_all(drafts, reviews, bias_items)
 
         output = build_output(source, len(drafts), reviews, bias_by_id)
+
+        if args.evidence is not None:
+            from empirical_review import review_evidence
+
+            try:
+                empirical = review_evidence(
+                    Path(args.evidence), hashlib.sha256(raw).hexdigest(), reviews[0].verdict
+                )
+            except (OSError, ValueError) as exc:
+                raise ReviewError(f"Invalid evidence: {exc}") from exc
+            output["reviews"][0]["empirical_review"] = empirical
+            print(
+                f"Design (C3 is heuristic): {reviews[0].verdict}. Empirical: {empirical['decision']} — {empirical['reason']}"
+            )
 
         output_dir.mkdir(parents=True, exist_ok=True)
         ext = args.output_format
