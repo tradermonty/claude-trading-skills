@@ -541,3 +541,55 @@ def test_theme_blank_worksheet_is_unavailable(monkeypatch, theme, value):
     text = _corrupt_latest(_series_rows(UPTREND_TS, "sec_energy"), "worksheet", value)
     result, errors = _fetch_theme(monkeypatch, theme, text)
     assert result == {} and "missing worksheet" in errors[0]
+
+
+def _repeat_header(text: str, column: str) -> str:
+    """Duplicate one column, preserving values so other validation cannot mask it."""
+    rows = list(csv.reader(io.StringIO(text)))
+    index = rows[0].index(column)
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\n")
+    for row in rows:
+        writer.writerow([*row, row[index]])
+    return output.getvalue()
+
+
+def test_top_repeated_header_is_unavailable(monkeypatch, capsys, top):
+    text = _repeat_header(_rows_text(_series_rows(BREADTH_DETAIL)), "Date")
+    assert _fetch_top(monkeypatch, top, text) is None
+    assert "duplicate" in capsys.readouterr().err.lower()
+
+
+def test_chart_repeated_header_raises(monkeypatch, chart):
+    text = _repeat_header(_rows_text(_series_rows(BREADTH_DETAIL)), "Date")
+    _patch_urlopen(monkeypatch, chart, text)
+    with pytest.raises(ValueError, match="duplicate"):
+        chart.fetch_breadth_data()
+
+
+def test_chart_repeated_header_with_no_rows_raises(monkeypatch, chart):
+    _patch_urlopen(monkeypatch, chart, "Date,Date\n")
+    with pytest.raises(ValueError, match="duplicate"):
+        chart.fetch_breadth_data()
+
+
+def test_sector_repeated_header_is_unavailable(monkeypatch, sector):
+    text = _repeat_header(_rows_text(_series_rows(UPTREND_TS, "all")), "date")
+    _patch_urlopen(monkeypatch, sector, text)
+    result = sector.check_freshness("https://example.invalid/ts.csv")
+    assert result["date"] is None and result["is_fresh"] is False
+    assert "duplicate" in result["warning"].lower()
+
+
+def test_sector_summary_repeated_header_rejected(monkeypatch, capsys, sector):
+    _patch_urlopen(monkeypatch, sector, "sector,ratio,ratio\nenergy,0.2,0.3\n")
+    with pytest.raises(SystemExit):
+        sector.fetch_csv("https://example.invalid/summary.csv")
+    assert "duplicate" in capsys.readouterr().err.lower()
+
+
+def test_theme_repeated_header_is_unavailable(monkeypatch, theme):
+    text = _repeat_header(_rows_text(_series_rows(UPTREND_TS, "sec_energy")), "worksheet")
+    result, errors = _fetch_theme(monkeypatch, theme, text)
+    assert result == {} and len(errors) == 1
+    assert "duplicate" in errors[0].lower()

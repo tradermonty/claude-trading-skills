@@ -34,11 +34,14 @@ GITHUB_REPO_URL = "https://github.com/tradermonty/claude-trading-skills"
 HAND_WRITTEN = frozenset(
     {
         "backtest-expert",
+        "breakout-breadth-analyzer",
         "canslim-screener",
         "finviz-screener",
         "market-breadth-analyzer",
         "market-news-analyst",
         "position-sizer",
+        "quant-method-selector",
+        "relative-strength-ranker",
         "theme-detector",
         "us-market-bubble-detector",
         "us-stock-analysis",

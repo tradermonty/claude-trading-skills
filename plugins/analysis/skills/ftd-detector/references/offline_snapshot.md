@@ -35,6 +35,9 @@ date,open,high,low,close,volume
   `low` and `volume` on every replayed bar; `open` and `high` are used by some
   checks. Write all six.
 - Optional numeric columns kept as-is: `adjClose`, `change`, `changePercent`, `vwap`.
+- An optional `symbol` column is allowed. If any row names another symbol
+  (BRK-B and BRK.B count as the same), the file is ignored like a JSON file for
+  another symbol. A blank cell counts as the file's own symbol.
 - Rows may be newest-first or oldest-first; the client sorts them.
 - Copy values exactly as the connector returned them. Do not round.
 

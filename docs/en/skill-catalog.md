@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 78 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 81 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -48,6 +48,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 |---|---|---|
 | `backtest-expert` | `workflow_step` | — |
 | `breadth-chart-analyst` | `standalone` | Directly analyzes user-supplied breadth charts without a workflow handoff. |
+| `breakout-breadth-analyzer` | `standalone` | Computes a market-wide breakout success-rate reading on demand from supplied events, daily bars, or a fetched universe. |
 | `breakout-trade-planner` | `workflow_step` | — |
 | `canslim-screener` | `workflow_step` | — |
 | `contrarian-setup-gate` | `workflow_step` | — |
@@ -95,6 +96,8 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | `portfolio-manager` | `workflow_step` | — |
 | `position-sizer` | `workflow_step` | — |
 | `pre-trade-discipline-gate` | `workflow_step` | — |
+| `quant-method-selector` | `research_only` | — |
+| `relative-strength-ranker` | `standalone` | Ranks an explicitly dated complete universe on demand before optional setup screening. |
 | `residual-edge-analyzer` | `research_only` | — |
 | `scenario-analyzer` | `workflow_step` | — |
 | `sector-analyst` | `workflow_step` | — |
@@ -134,6 +137,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 |-------|-------------|-----------------|
 | **[CANSLIM Screener]({{ '/en/skills/canslim-screener/' | relative_url }})** | Full 7-component CANSLIM growth stock scoring (C, A, N, S, L, I, M). Composite 0-100 ratings with bear market protection. Phase 3 implements 100% of O'Neil's methodology | <span class="badge badge-api">FMP Required</span> |
 | **[VCP Screener]({{ '/en/skills/vcp-screener/' | relative_url }})** | Detects Mark Minervini's Volatility Contraction Pattern on the S&P 500 or all US-listed stocks. Adds a broader setup-candidate tier (relaxed VCP, cup with handle, short base), a Focus List to read first, and a Breakouts Today table, with Finviz chart links | <span class="badge badge-api">FMP Required</span> |
+| **[Relative Strength Ranker]({{ '/en/skills/relative-strength-ranker/' | relative_url }})** | Ranks a complete declared US-stock roster using aligned adjusted prices, multi-period returns, and actual 0-100 percentiles. Preserves original ranks after display filters and audits coverage. Offline snapshot calculation with optional FMP acquisition; beta | <span class="badge badge-optional">FMP Optional</span> |
 | **[Stockbee Momentum Burst Screener]({{ '/en/skills/stockbee-momentum-burst-screener/' | relative_url }})** | Stockbee-style short-term momentum burst screening: 4% breakout, dollar breakout, and range-expansion triggers scored 0-100 (A/B/Watch) with setup-quality and risk-distance filters. Candidate generation only — routes survivors to technical-analyst and position-sizer | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">Local JSON Optional</span> |
 | **[Stockbee Exhaustion Hammer Screener]({{ '/en/skills/stockbee-exhaustion-hammer-screener/' | relative_url }})** | Stockbee-style selling-exhaustion hammer screening for liquid stocks with prior momentum, pullback depth, undercut/reclaim behavior, long lower-wick reversal geometry, and risk-distance filters. Candidate generation only | <span class="badge badge-api">FMP Required</span> <span class="badge badge-optional">Local JSON Optional</span> |
 | **[Finviz Screener]({{ '/en/skills/finviz-screener/' | relative_url }})** | Translates natural language (Japanese/English) into FinViz filter URLs. 500+ filter codes across fundamentals, technicals, and descriptives. **Theme cross-screening** (30+ themes × 268 sub-themes) for narrative-based searches like "AI × Logistics" or "Data Centers × Power". Opens results in Chrome | <span class="badge badge-optional">FINVIZ Optional</span> |
@@ -157,6 +161,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | **[Market News Analyst]({{ '/en/skills/market-news-analyst/' | relative_url }})** | Collects and analyzes market-moving news from the past 10 days via WebSearch. Impact scoring: (Price Impact x Breadth) x Forward Significance | <span class="badge badge-free">No API</span> |
 | **Market Environment Analysis** | Comprehensive global macro briefing covering equity indices, FX, commodities, yields, and sentiment with structured reporting templates | <span class="badge badge-free">No API</span> |
 | **[Market Breadth Analyzer]({{ '/en/skills/market-breadth-analyzer/' | relative_url }})** | Quantifies market breadth health using a data-driven 6-component scoring system (0-100) from publicly available CSV data | <span class="badge badge-free">No API</span> |
+| **[Breakout Breadth Analyzer]({{ '/en/skills/breakout-breadth-analyzer/' | relative_url }})** | Measures how often recent US-stock 63-session high breakouts kept a gain after costs five sessions later, pooled over 20 sessions before the open of a chosen day and compared with the previous 20 sessions. Reproduces the research series from an events CSV, or detects events from local daily bars with point-in-time universe snapshots or an FMP daily update. A historical event share, not a probability or a buy signal; experimental | <span class="badge badge-optional">FMP Optional</span> |
 | **Uptrend Analyzer** | Diagnoses breadth health using Uptrend Ratio Dashboard tracking ~2,800 US stocks across 11 sectors. 5-component composite scoring with warning overlays | <span class="badge badge-free">No API</span> |
 | **Macro Regime Detector** | Detects structural macro regime transitions (1-2 year horizon) using 6-component cross-asset ratio analysis (RSP/SPY, yield curve, credit, size factor, sector rotation) | <span class="badge badge-optional">FMP Optional</span> |
 | **[US Market Bubble Detector]({{ '/en/skills/us-market-bubble-detector/' | relative_url }})** | Data-driven bubble risk assessment using Minsky/Kindleberger framework. Two-phase evaluation: quantitative scoring (0-12) + strict qualitative adjustment (0-3). Five risk phases | <span class="badge badge-free">No API</span> |
@@ -236,6 +241,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | **[Edge Signal Aggregator]({{ '/en/skills/edge-signal-aggregator/' | relative_url }})** | Aggregates outputs from edge-candidate-agent, theme-detector, sector-analyst, and institutional-flow-tracker with configurable weighting, deduplication, and contradiction handling into a ranked conviction dashboard | <span class="badge badge-free">No API</span> |
 | **[Signal Postmortem]({{ '/en/skills/signal-postmortem/' | relative_url }})** | Records and analyzes post-trade outcomes for signals generated by edge pipeline and screeners. Classifies outcomes (true positive, false positive, regime mismatch), generates weight feedback for edge-signal-aggregator and skill improvement backlog entries | <span class="badge badge-optional">FMP Optional</span> |
 | **[Residual Edge Analyzer]({{ '/en/skills/residual-edge-analyzer/' | relative_url }})** | Separates a strategy return series into declared baseline exposure and residual edge via OLS attribution with HAC inference, rolling stability, alternate-baseline sensitivity, and regime breakdowns. Answers whether returns contain alpha independent of market, momentum, or sector exposure | <span class="badge badge-free">No API</span> |
+| **[Quant Method Selector]({{ '/en/skills/quant-method-selector/' | relative_url }})** | Chooses statistical tests, feature diagnostics, machine learning, and validation for a trading research question. Returns a simple baseline, a rejected alternative, leakage-aware validation, and a first experiment. Research design only: no data fetching, model training, or backtest engine; experimental | <span class="badge badge-free">No API</span> |
 
 ---
 
@@ -317,6 +323,7 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 |-------|-----|--------------|--------|
 | Backtest Expert | -- | -- | -- |
 | Breadth Chart Analyst | -- | -- | -- |
+| Breakout Breadth Analyzer | Optional | -- | -- |
 | Breakout Trade Planner | -- | -- | -- |
 | CANSLIM Screener | Required | -- | -- |
 | Contrarian Setup Gate | -- | -- | -- |
@@ -363,6 +370,8 @@ A comprehensive catalog of all 78 Claude Trading Skills organized by category. B
 | Portfolio Manager | -- | -- | Optional |
 | Position Sizer | -- | -- | -- |
 | Pre-Trade Discipline Gate | -- | -- | -- |
+| Quant Method Selector | -- | -- | -- |
+| Relative Strength Ranker | Optional | -- | -- |
 | Residual Edge Analyzer | -- | -- | -- |
 | Scenario Analyzer | -- | -- | -- |
 | Sector Analyst | -- | -- | -- |

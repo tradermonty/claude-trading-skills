@@ -41,6 +41,36 @@
       "timeframe": "daily"
     },
     {
+      "category": "market-regime",
+      "difficulty": "advanced",
+      "display_name": "Breakout Breadth Analyzer",
+      "id": "breakout-breadth-analyzer",
+      "integrations": [
+        {
+          "id": "csv_input",
+          "requirement": "optional",
+          "type": "local_file"
+        },
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "fmp",
+          "requirement": "optional",
+          "type": "market_data"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Computes a market-wide breakout success-rate reading on demand from supplied events, daily bars, or a fetched universe.",
+        "type": "standalone"
+      },
+      "status": "experimental",
+      "summary": "Measure how often recent US-stock 63-session high breakouts kept a gain after costs five sessions later, pooled over 20 sessions, with point-in-time data checks.",
+      "timeframe": "daily"
+    },
+    {
       "category": "swing-opportunity",
       "difficulty": "intermediate",
       "display_name": "Breakout Trade Planner",
@@ -163,7 +193,7 @@
         "type": "standalone"
       },
       "status": "production",
-      "summary": "Validate data quality in market analysis documents and blog articles before publication.",
+      "summary": "Validate data quality in market analysis documents and blog articles before publication, and check point-in-time equity research panels offline before edge mining.",
       "timeframe": "event-driven"
     },
     {
@@ -1007,6 +1037,54 @@
       "status": "production",
       "summary": "Offline manual-execution checklist gate that blocks planless, oversized, revenge-risk, market-regime-blocked, or circuit-breaker-blocked entries and journals the result.",
       "timeframe": "event-driven"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Quant Method Selector",
+      "id": "quant-method-selector",
+      "integrations": [],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Select statistical, feature-analysis, machine-learning, and validation methods for trading research, with explicit baselines and implementation handoffs.",
+      "timeframe": "research"
+    },
+    {
+      "category": "swing-opportunity",
+      "difficulty": "intermediate",
+      "display_name": "Relative Strength Ranker",
+      "id": "relative-strength-ranker",
+      "integrations": [
+        {
+          "id": "snapshot_json",
+          "requirement": "required",
+          "type": "local_file"
+        },
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "fmp",
+          "requirement": "optional",
+          "type": "market_data"
+        },
+        {
+          "id": "fmp_mcp",
+          "requirement": "optional",
+          "type": "mcp"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Ranks an explicitly dated complete universe on demand before optional setup screening.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Rank a declared US-stock universe using dated adjusted prices, actual cross-sectional percentiles, and auditable coverage.",
+      "timeframe": "research"
     },
     {
       "category": "strategy-research",

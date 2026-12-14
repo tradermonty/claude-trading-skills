@@ -99,6 +99,34 @@ def test_json_rows_of_another_symbol_are_rejected(tmp_path):
     assert SnapshotClient(tmp_path).get_historical_prices("^IXIC", days=500) is None
 
 
+def write_symbol_csv(path, symbols):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["symbol", *FIELDS])
+        writer.writeheader()
+        for symbol, row in zip(symbols, ROWS):
+            writer.writerow({"symbol": symbol, **row})
+
+
+@pytest.mark.parametrize(
+    "symbols",
+    [
+        pytest.param(["QQQ", "QQQ", "QQQ"], id="other-symbol"),
+        pytest.param(["^GSPC", "QQQ", "^GSPC"], id="mixed-symbols"),
+    ],
+)
+def test_csv_rows_of_another_symbol_are_rejected(tmp_path, symbols):
+    write_symbol_csv(tmp_path / "history" / "^GSPC.csv", symbols)
+    assert SnapshotClient(tmp_path).get_historical_prices("^GSPC", days=500) is None
+
+
+def test_csv_symbol_column_matching_the_request_is_accepted(tmp_path):
+    write_symbol_csv(tmp_path / "history" / "BRK-B.csv", ["BRK.B", "brk-b", ""])
+    data = SnapshotClient(tmp_path).get_historical_prices("BRK-B", days=500)
+    assert [b["close"] for b in data["historical"]] == [10.5, 10.0, 9.8]
+    assert "symbol" not in data["historical"][0]
+
+
 def test_v3_dict_shape_is_accepted(tmp_path):
     write_json(tmp_path / "history" / "QQQ.json", {"symbol": "QQQ", "historical": ROWS})
     data = SnapshotClient(tmp_path).get_historical_prices("QQQ", days=500)

@@ -104,6 +104,54 @@ class TestAlpacaAdapterHTB:
         assert status["shortable"] is False
 
 
+def _alpaca_raw(body: dict) -> MagicMock:
+    resp = MagicMock()
+    resp.status_code = 200
+    resp.json.return_value = {"symbol": "XYZ", "tradable": True, **body}
+    resp.raise_for_status = MagicMock()
+    return resp
+
+
+class TestAlpacaAdapterBorrowFields:
+    """#1009: the live response carries borrow_status and the legacy boolean."""
+
+    @pytest.mark.parametrize(
+        "body, can_open",
+        [
+            # Live paper shape on 2026-12-11: both fields, agreeing.
+            ({"shortable": True, "borrow_status": "easy_to_borrow", "easy_to_borrow": True}, True),
+            # Documented shape only.
+            ({"shortable": True, "borrow_status": "easy_to_borrow"}, True),
+            ({"shortable": True, "borrow_status": "hard_to_borrow"}, False),
+            # Legacy boolean only.
+            ({"shortable": True, "easy_to_borrow": True}, True),
+            # Disagreeing fields fail closed.
+            ({"shortable": True, "borrow_status": "hard_to_borrow", "easy_to_borrow": True}, False),
+            (
+                {"shortable": True, "borrow_status": "easy_to_borrow", "easy_to_borrow": False},
+                False,
+            ),
+            # Neither field, or an unknown value, fails closed.
+            ({"shortable": True}, False),
+            ({"shortable": True, "borrow_status": "unknown"}, False),
+            ({"shortable": True, "easy_to_borrow": "true"}, False),
+        ],
+    )
+    def test_borrow_status_and_legacy_boolean(self, body, can_open):
+        with patch("requests.get", return_value=_alpaca_raw(body)):
+            status = _make_alpaca().get_inventory_status("XYZ")
+        assert status["can_open_new_short"] is can_open
+        assert status["easy_to_borrow"] is can_open
+
+    @pytest.mark.parametrize("value", ["false", "true", 1, None])
+    def test_non_boolean_shortable_is_not_shortable(self, value):
+        body = {"shortable": value, "borrow_status": "easy_to_borrow", "easy_to_borrow": True}
+        with patch("requests.get", return_value=_alpaca_raw(body)):
+            status = _make_alpaca().get_inventory_status("XYZ")
+        assert status["shortable"] is False
+        assert status["can_open_new_short"] is False
+
+
 class TestAlpacaAdapterErrors:
     def test_missing_credentials_raises(self, monkeypatch):
         from alpaca_inventory_adapter import AlpacaInventoryAdapter

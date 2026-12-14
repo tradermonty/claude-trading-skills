@@ -341,6 +341,21 @@ def test_exact_duplicate_dividend_is_deduplicated_but_conflicting_amount_fails()
         screen_snapshot(snapshot(sec))
 
 
+@pytest.mark.parametrize("missing_first", [True, False])
+def test_duplicate_merge_keeps_availability_evidence_regardless_of_order(missing_first):
+    sec = security()
+    known = copy.deepcopy(sec["dividends"]["events"][1])
+    missing = copy.deepcopy(known)
+    del missing["available_date"]
+    pair = [missing, known] if missing_first else [known, missing]
+    sec["dividends"]["events"][1:2] = pair
+    result = screen_snapshot(snapshot(sec))
+    row = candidate(result)
+    assert row["duplicate_removed_count"] == 1
+    assert row["missing_availability_count"] == 0
+    assert result["warnings"] == screen_snapshot(snapshot(security()))["warnings"]
+
+
 def test_ordinary_and_special_on_same_ex_date_are_not_duplicate_conflicts():
     sec = security()
     sec["dividends"]["events"].append(event("2020-12-15", 5.0, label="Special"))

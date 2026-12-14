@@ -262,3 +262,38 @@ def test_retry_that_recovers_clears_an_earlier_probe_failure(monkeypatch, tmp_pa
         return [_summary(shares=5_100_000)]
 
     expect_exit(monkeypatch, tmp_path, provider, capsys, 0, "no_stocks_meeting_criteria")
+
+
+@pytest.mark.parametrize(
+    "bad_row",
+    [None, "AAA", 42, {"symbol": "B", "sector": 42}, {"symbol": 42, "sector": "Energy"}],
+)
+def test_malformed_rows_are_skipped_not_a_crash(monkeypatch, tmp_path, capsys, bad_row):
+    # One malformed screener row must not crash the whole screen.
+    expect_exit(
+        monkeypatch,
+        tmp_path,
+        provider_for([_stock("AAA"), bad_row], _summary()),
+        capsys,
+        0,
+        "no_stocks_in_sector",
+        "--sector",
+        "Energy",
+    )
+
+
+@pytest.mark.parametrize("bad_row", [None, 42, {"symbol": 42, "sector": "Technology"}])
+def test_valid_rows_are_still_screened_next_to_malformed_ones(
+    monkeypatch, tmp_path, capsys, bad_row
+):
+    seen = []
+
+    def provider(self, path, **params):
+        if path == "company-screener":
+            return [_stock("AAA"), bad_row]
+        seen.append(params.get("symbol"))
+        return [_summary()]
+
+    run_cli(monkeypatch, tmp_path, provider, "--sector", "Technology")
+    assert reason_lines(capsys) == []
+    assert set(seen) == {"AAA"}

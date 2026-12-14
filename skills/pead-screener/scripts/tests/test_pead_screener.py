@@ -2372,6 +2372,47 @@ class TestMarketCapUniverseModeA:
         client.get_company_profiles.assert_called_once_with(["AAPL"])
         assert "AAPL" not in universe  # Keep the client's cached map unchanged.
 
+    @pytest.mark.parametrize(
+        "bad_row",
+        [
+            {"marketCap": None},
+            {"marketCap": None, "mktCap": None},
+            {"marketCap": "n/a"},
+            {"marketCap": float("nan")},
+            {"marketCap": float("inf")},
+            {},
+        ],
+    )
+    def test_universe_row_without_usable_cap_is_backfilled(self, bad_row):
+        # Both paths must agree: per-symbol profiles alone yield A and B, so a
+        # bulk row for B whose cap is unusable must not silently drop B.
+        client = MagicMock()
+        client.get_api_stats.return_value = {}
+        client.get_earnings_calendar.return_value = [
+            {"symbol": "A", "date": "2026-12-06"},
+            {"symbol": "B", "date": "2026-12-06"},
+        ]
+        client.get_market_cap_universe.return_value = {"A": {"marketCap": 2e9}, "B": bad_row}
+        client.get_company_profiles.return_value = {"B": {"marketCap": 2e9}}
+
+        candidates, reason = _get_candidates_mode_a(client, self._args(min_market_cap=1e9))
+
+        assert reason is None
+        assert {c["symbol"] for c in candidates} == {"A", "B"}
+        client.get_company_profiles.assert_called_once_with(["B"])
+
+    def test_universe_row_below_floor_is_not_refetched(self):
+        client = MagicMock()
+        client.get_api_stats.return_value = {}
+        client.get_earnings_calendar.return_value = [{"symbol": "A", "date": "2026-12-06"}]
+        client.get_market_cap_universe.return_value = {"A": {"marketCap": 5e8}}
+
+        candidates, reason = _get_candidates_mode_a(client, self._args(min_market_cap=1e9))
+
+        assert candidates == []
+        assert reason == "all_below_market_cap_floor"
+        client.get_company_profiles.assert_not_called()
+
     @pytest.mark.parametrize("earning_cap", [None, {}])
     def test_unrelated_cap_cannot_hide_missing_earnings_cap(self, earning_cap):
         client = MagicMock()
@@ -2381,12 +2422,14 @@ class TestMarketCapUniverseModeA:
             "AAPL": {"marketCap": earning_cap},
             "OTHER": {"marketCap": 3e9},
         }
+        # The unusable bulk row is re-fetched per symbol; the re-fetch fails.
+        client.get_company_profiles.return_value = {}
 
         candidates, reason = _get_candidates_mode_a(client, self._args())
 
         assert candidates == []
         assert reason == "profiles_missing_required_field:marketCap"
-        client.get_company_profiles.assert_not_called()
+        client.get_company_profiles.assert_called_once_with(["AAPL"])
 
     def test_partial_universe_missing_profile_is_not_below_floor(self):
         client = MagicMock()

@@ -24,6 +24,10 @@ coverage:
 allowed_failures: {}
 
 matrix:
+  breakout-breadth-analyzer:
+    requirements:
+    - pandas-market-calendars==5.2.2
+    reason: Exercise the pinned shared cash-equity calendar contract.
   breakout-trade-planner:
     requirements:
     - pandas-market-calendars==5.2.2

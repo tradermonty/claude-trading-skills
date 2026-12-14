@@ -663,6 +663,13 @@ def _coerce_market_cap(value) -> Optional[float]:
     return parsed if math.isfinite(parsed) else None
 
 
+def _has_usable_cap(row) -> bool:
+    """True when ``row`` is a dict holding a usable ``marketCap`` or ``mktCap``."""
+    return isinstance(row, dict) and any(
+        _coerce_market_cap(row.get(key)) is not None for key in ("marketCap", "mktCap")
+    )
+
+
 def profile_market_cap(profile: dict) -> float:
     """Read market cap from an FMP profile dict.
 
@@ -781,7 +788,9 @@ def _get_candidates_mode_a(client: FMPClient, args) -> tuple[list[dict], Optiona
             universe = maybe_universe
 
     profiles = dict(universe or {})
-    missing_symbols = [symbol for symbol in symbols if symbol not in profiles]
+    # A row whose cap is missing/null/non-numeric/non-finite is unresolved, not
+    # below the floor: re-fetch it like an absent symbol.
+    missing_symbols = [symbol for symbol in symbols if not _has_usable_cap(profiles.get(symbol))]
     if missing_symbols:
         print(f"  Fetching profiles for {len(missing_symbols)} unresolved symbols...")
         try:
@@ -802,15 +811,7 @@ def _get_candidates_mode_a(client: FMPClient, args) -> tuple[list[dict], Optiona
     # where actual price data is available for accurate gap calculation)
     grade_map = {e.get("symbol"): e for e in earnings if isinstance(e, dict)}
     candidates = []
-    cap_rows = (profiles.get(s, {}) for s in symbols)
-    any_usable_cap = any(
-        isinstance(row, dict)
-        and (
-            _coerce_market_cap(row.get("marketCap")) is not None
-            or _coerce_market_cap(row.get("mktCap")) is not None
-        )
-        for row in cap_rows
-    )
+    any_usable_cap = any(_has_usable_cap(profiles.get(s)) for s in symbols)
 
     for symbol in symbols:
         earning = grade_map.get(symbol, {})

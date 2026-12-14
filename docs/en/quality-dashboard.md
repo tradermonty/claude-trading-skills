@@ -19,7 +19,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 78 | 63 | 14 | 3 | 75 | 75 | 0 |
+| 81 | 63 | 15 | 3 | 78 | 78 | 0 |
 
 ## Test coverage
 
@@ -35,11 +35,11 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Provider | Count |
 |---|---:|
-| FMP | 32 |
+| FMP | 34 |
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 36 |
+| offline (no external data source) | 37 |
 
 ## Beta pipeline
 
@@ -50,6 +50,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | `fxmacrodata-calendar` | not yet measured |
 | `manifoldbt-backtester` | not yet measured |
 | `mt5-robot-tester` | not yet measured |
+| `relative-strength-ranker` | not yet measured |
 | `residual-edge-analyzer` | not yet measured |
 | `stockbee-20pct-study` | not yet measured |
 | `stockbee-episodic-pivot-analyzer` | not yet measured |
@@ -66,6 +67,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 |---|---|---|---|---|
 | **Backtest Expert** (`backtest-expert`) | production | yes | yes | 87.4% |
 | **Breadth Chart Analyst** (`breadth-chart-analyst`) | production | yes | yes | 99.2% |
+| **Breakout Breadth Analyzer** (`breakout-breadth-analyzer`) | other (experimental) | yes | yes | not yet measured |
 | **Breakout Trade Planner** (`breakout-trade-planner`) | production | yes | yes | 83.2% |
 | **CANSLIM Screener** (`canslim-screener`) | production | yes | yes | 98.9% |
 | **Contrarian Setup Gate** (`contrarian-setup-gate`) | production | yes | yes | 98.2% |
@@ -113,6 +115,8 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Portfolio Manager** (`portfolio-manager`) | production | yes | yes | 97.9% |
 | **Position Sizer** (`position-sizer`) | production | yes | yes | 89.0% |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | production | yes | yes | 92.5% |
+| **Quant Method Selector** (`quant-method-selector`) | other (experimental) | yes | yes | not yet measured |
+| **Relative Strength Ranker** (`relative-strength-ranker`) | beta | yes | yes | not yet measured |
 | **Residual Edge Analyzer** (`residual-edge-analyzer`) | beta | yes | yes | 82.4% |
 | **Scenario Analyzer** (`scenario-analyzer`) | production | no | no | not yet measured |
 | **Sector Analyst** (`sector-analyst`) | production | yes | yes | 81.6% |

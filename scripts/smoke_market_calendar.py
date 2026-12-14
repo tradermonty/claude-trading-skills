@@ -12,6 +12,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CLI_PATHS = {
+    "breakout-breadth-analyzer": "scripts/analyze_breakout_breadth.py",
     "breakout-trade-planner": "scripts/plan_breakout_trades.py",
     "drawdown-circuit-breaker": "scripts/check_circuit_breaker.py",
     "earnings-trade-analyzer": "scripts/analyze_earnings_trades.py",

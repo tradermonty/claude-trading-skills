@@ -1,3 +1,4 @@
+breakout-breadth-analyzer
 breakout-trade-planner
 drawdown-circuit-breaker
 earnings-trade-analyzer

@@ -113,21 +113,26 @@ def test_renamed_or_retyped_field_fails_row_contract(contract):
 # --- parabolic-short-trade-planner: /v2/assets/{symbol} ---------------------
 
 
-def test_assets_legacy_easy_to_borrow_shape_is_openable(monkeypatch):
+def test_assets_live_shape_with_both_borrow_fields_is_openable(monkeypatch):
+    # A live paper response (2026-12-11) carries borrow_status and the legacy boolean.
     raw = copy.deepcopy(ASSETS.response_fixture)
-    raw["easy_to_borrow"] = True  # the boolean the adapter reads (not in current docs)
+    raw["easy_to_borrow"] = True
     status = _adapter(monkeypatch, raw).get_inventory_status("AAA")
     assert status["shortable"] is True and status["can_open_new_short"] is True
 
 
-def test_assets_documented_borrow_status_is_not_read_by_the_adapter(monkeypatch):
-    # Current docs list borrow_status, not easy_to_borrow; the adapter reads only the
-    # latter, so the documented shape fails closed (never openable). Pins the known gap.
+def test_assets_documented_borrow_status_alone_is_openable(monkeypatch):
     raw = copy.deepcopy(ASSETS.response_fixture)
     assert raw["borrow_status"] == "easy_to_borrow" and "easy_to_borrow" not in raw
     status = _adapter(monkeypatch, raw).get_inventory_status("AAA")
-    assert status["shortable"] is True
-    assert status["easy_to_borrow"] is False and status["can_open_new_short"] is False
+    assert status["easy_to_borrow"] is True and status["can_open_new_short"] is True
+
+
+def test_assets_hard_to_borrow_fails_closed(monkeypatch):
+    raw = copy.deepcopy(ASSETS.response_fixture)
+    raw["borrow_status"] = "hard_to_borrow"
+    status = _adapter(monkeypatch, raw).get_inventory_status("AAA")
+    assert status["shortable"] is True and status["can_open_new_short"] is False
 
 
 def test_assets_renamed_shortable_changes_consumer_result(monkeypatch):
