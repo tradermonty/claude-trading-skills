@@ -14,6 +14,7 @@ hypothesis, score or specification check as measured performance.
 
 | Request | Path | Deliver |
 |---|---|---|
+| Search individual stock mechanisms against past research | Equity search | Ranked, unrated and excluded proposals with history |
 | Rank observations or process a structured evidence bundle | Evidence (existing workflow) | 1–5 ranked hypothesis cards |
 | Design a strategy from a goal or combine ideas | Explore or Design | One primary design and up to two alternatives, concrete rules for the first experiment and a control |
 | Hand a design to an implementer or check an existing specification | Handoff | A separate blueprint, inspection results and unresolved items |
@@ -21,6 +22,40 @@ hypothesis, score or specification check as measured performance.
 Keep the ordinary evidence workflow independent of the design catalogs. For a
 mixed request, carry forward the chosen hypothesis, data limits and original
 constraints. Do not invent a trade log or scores to use the design path.
+
+## Equity search
+
+For individual stocks, run from this skill's directory. Both inputs below are
+fictional examples. Replace both with your research records before use.
+
+```bash
+python3 scripts/equity_search.py --catalog examples/equity_catalog.json \
+  --ledger examples/equity_ledger.json --horizon 5 --available prices sector volume
+```
+
+Omit filters to inspect all cards. Supply all required fields in `--available`,
+an exact session count in `--horizon`, or a family or alias in `--mechanism`
+(e.g. `PEAD`). Names ignore case and treat spaces, underscores and hyphens alike.
+
+- Register one family per causal mechanism, including all historical aliases.
+  Keep threshold and horizon changes in that family. Use unique variant IDs
+  across families. Set parent to an earlier ledger variant or null for a root.
+  Describe the signal, counterparty, persistence, resolution, timed control and
+  falsifier. Check control executability and point-in-time data manually.
+- Ledger v1 has one entry per historical variant, parents first. Record seen
+  periods (never reuse as holdout), evidence text or null, and blockers.
+  A blocked or rejected entry or any outstanding blocker excludes the whole
+  family. A tested ID is excluded too. Other proposals in a known family
+  are parameter variants. For families absent from the ledger, only the first
+  card in catalog order counts as new, even when filters hide it. Review aliases
+  manually since the tool cannot detect an unregistered paraphrase.
+- Rate each proposal from 0 (least favorable) to 4 (most favorable) for
+  evidence, independence, feasibility, sample adequacy, cost efficiency and
+  portfolio contribution. Cite a source for numeric evidence. Use null for
+  unknowns. History is shown separately and never supplies missing ratings.
+  Complete proposals sort by descending equal-weight mean then variant ID.
+  Incomplete proposals stay unrated. These priorities are research judgments,
+  never performance estimates. The command reads inputs without updating them.
 
 ## Evidence workflow
 
