@@ -1,0 +1,25 @@
+{
+  "schema": "earnings-events/v1",
+  "source": "Fictional events for the research_panel clean example",
+  "initial_prints_only": true,
+  "eps_on_price_basis": true,
+  "complete_calendar": true,
+  "events": [
+    {
+      "security_id": "SYN0001",
+      "period": "2025-Q4",
+      "released_at": "2026-01-08T16:15:00-05:00",
+      "available_at": "2026-01-08T16:16:00-05:00",
+      "eps": 1.2,
+      "revenue": 102,
+      "consensus": [
+        {
+          "as_of": "2026-01-08T13:00:00-05:00",
+          "available_at": "2026-01-08T13:01:00-05:00",
+          "eps": 1.1,
+          "revenue": 100
+        }
+      ]
+    }
+  ]
+}

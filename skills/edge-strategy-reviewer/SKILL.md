@@ -115,3 +115,47 @@ reviews:
 
 - `references/review_criteria.md` — Detailed scoring rubric for C1-C8
 - `references/overfitting_checklist.md` — Overfitting detection heuristics
+
+## Measured opportunity and edge
+
+PASS and export eligibility describe design quality only. C3 estimates opportunity
+from filter structure. A 1% and a 50% decline can receive identical estimates.
+Without evidence, empirical readiness is unknown and the legacy output is unchanged.
+
+For a single draft, add `--evidence events.json --markdown-summary` to the
+`--draft` command above. Replace the placeholder with the lowercase digest from
+`shasum -a 256 draft.yaml` on the exact file used to collect the observations.
+
+```json
+{
+  "draft_sha256": "<digest>",
+  "expected_events": 1,
+  "observations": [
+    {"security_id": "FIC1", "date": "2020-01-02", "gross_excess_bps": 12,
+     "factor_adjusted_bps": 7, "cost_bps": 3}
+  ]
+}
+```
+
+Supply all signals for one fixed horizon, control and factor model. Count eligible
+security-days before dropping missing outcomes in `expected_events`. Use stable
+ASCII IDs (letters, digits, dot, colon, underscore or hyphen) and past or current
+session dates. IDs are trimmed and case-insensitive. Identical repeats count once.
+Use only the fields shown above. The file digest applies to every row.
+Unknown fields, conflicting repeats, future dates and hash mismatches fail the
+command. Consume reports only after exit code zero. The caller must verify the
+universe, dates, outcome availability and factor model upstream.
+
+Report gross excess over the control and the residual after factor adjustment,
+both before costs. Supply nonnegative round-trip costs in the same basis points.
+Use JSON numbers up to nine decimal places and magnitude 1 billion, or null
+for unknown measurements.
+
+Read `reviews[0].empirical_review` separately from the design verdict. Coverage
+is complete unique events divided by expected events (undefined for zero).
+These provisional screening thresholds require full coverage, at least 30
+events on at least 10 dates and at most 25% of events per date or security.
+The first failed check explains the decision. Event-weighted mean gross excess,
+adjusted excess and adjusted excess less costs must each be positive. Only a
+final design PASS can then reach `ready_for_backtest`. This qualifies a draft
+for further research and makes no claim of statistical significance or live viability.

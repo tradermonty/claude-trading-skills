@@ -302,6 +302,7 @@ portfolio パックには、仮説エクスポート時に必要な `edge-candid
 | **Edge Signal Aggregator** (`edge-signal-aggregator`) | Aggregate and rank signals from multiple edge-finding skills (edge-candidate-agent, theme-detector, sector-analyst, institutional-flow-tracker) into a prioritized conviction dashboard with weighted scoring, deduplication, and contradicti... | `local_calculation` — | standalone | production |
 | **Edge Strategy Designer** (`edge-strategy-designer`) | Convert abstract edge concepts into strategy draft variants and optional exportable ticket YAMLs for edge-candidate-agent export/validation. | `local_calculation` — | internal_component | production |
 | **Edge Strategy Reviewer** (`edge-strategy-reviewer`) | Critically review strategy drafts from edge-strategy-designer for edge plausibility, overfitting risk, sample size adequacy, and execution realism. | `local_calculation` — | internal_component | production |
+| **Event Edge Miner** (`event-edge-miner`) | Compare earnings surprises and initial price reactions with industry peers across four horizons using pre-release consensus, busy-day splits and delayed entries. | `csv_input` **required** | research_only | experimental |
 | **manifoldbt Backtester** (`manifoldbt-backtester`) | Runs a declarative strategy spec over OHLCV bars with the manifoldbt Rust engine and emits the eight inputs backtest-expert scores. | `manifoldbt` **required**, `ohlcv_file` **required** | research_only | beta |
 | **MT5 Robot Tester** (`mt5-robot-tester`) | Batch-test MetaTrader 5 Expert Advisors through a resumable three-round local pipeline, rank results, and retain deterministic parameter and symbol learnings. | `mt5_local_files` **required**, `local_calculation` — | research_only | beta |
 | **Quant Method Selector** (`quant-method-selector`) | Select statistical, feature-analysis, machine-learning, and validation methods for trading research, with explicit baselines and implementation handoffs. | — | research_only | experimental |
@@ -440,7 +441,7 @@ Core + Satellite の主導線は上記の「おすすめの始め方」にまと
 
 **Web検索（任意のバックエンド）:**
 - `websearch` を必要とするスキル（`market-news-analyst` や `market-environment-analysis` など）は、デフォルトで組み込みの WebSearch / WebFetch ツールを使います。そのまま使い続けても動作は変わりません
-- 代わりに、任意のWeb検索用MCPサーバーやCLIをClaudeの環境に追加することもできます。一例が [Firecrawl](https://www.firecrawl.dev/)（[インストール手順](https://docs.firecrawl.dev/mcp-server)）で、金融系のデータソースは [Firecrawl Alexandria](https://alexandria.firecrawl.dev/categories/finance) に掲載されています。別の例として [SpecStream](https://specstream.ai/)（[インストール手順](https://specstream.ai/docs/mcp/claude)）もあります。[SearchApi](https://www.searchapi.io/)（[インストール手順](https://www.searchapi.io/integrations/mcp)）もその一つです
+- 代わりに、任意のWeb検索用MCPサーバーやCLIをClaudeの環境に追加することもできます。一例が [Firecrawl](https://www.firecrawl.dev/)（[インストール手順](https://docs.firecrawl.dev/mcp-server)）で、金融系のデータソースは [Firecrawl Alexandria](https://alexandria.firecrawl.dev/categories/finance) に掲載されています。別の例として [SpecStream](https://specstream.ai/)（[インストール手順](https://specstream.ai/docs/mcp/claude)）もあります。[SearchApi](https://www.searchapi.io/)（[インストール手順](https://www.searchapi.io/integrations/mcp)）もその一つです。[TinyFish](https://www.tinyfish.ai/)（[インストール手順](https://docs.tinyfish.ai/mcp-integration)）も同じように使えます
 - スキルが自動でバックエンドを切り替えることはないため、追加したツールを使うようClaudeに指示してください
 
 ## 参考リンク

@@ -255,6 +255,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Edge Signal Aggregator** | ❌ Not used | ❌ Not used | ❌ Not used | Aggregates signals from edge-finding skills |
 | **Edge Strategy Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Converts edge concepts into strategy drafts |
 | **Edge Strategy Reviewer** | ❌ Not used | ❌ Not used | ❌ Not used | Deterministic scoring on local YAML drafts |
+| **Event Edge Miner** | ❌ Not used | ❌ Not used | ❌ Not used | Checked research_panel 1.0 snapshot and timestamped earnings events JSON |
 | **Exit Manager** | ❌ Not used | ❌ Not used | ❌ Not used | Saved long-position data; no broker execution |
 | **Exposure Coach** | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes signals from other skills; pure calculation |
 | **FTD Detector** | ✅ Required | ❌ Not used | ❌ Not used | Daily QQQ/SPY OHLCV via FMP |
