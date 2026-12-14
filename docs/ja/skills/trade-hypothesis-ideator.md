@@ -65,3 +65,15 @@ python3 skills/trade-hypothesis-ideator/scripts/toolkit.py validate skills/trade
 仮説カードも必要なら `blueprint_ref` で仕様を参照します。Pass 2では `--blueprint-dir`（既定はカードの草案を置いたフォルダ）を基準に相対パスとSHA-256を再検査し、結果を研究の順位と分けて表示します。
 
 **YAMLに変換できるのは条件を満たす `pursue` のカードだけです。** 仕様を参照するカードが1件でもあれば、検査結果にかかわらず `--export-strategies` はその回のYAML出力をすべて止めます。実装担当にはJSON仕様と検査結果を渡してください。
+
+## 5. 株式の仮説を研究記録と照合する
+
+株式の仮説が新しいものか、既存の派生か、すでに止めたものかを確かめるには、次を実行します。入力はどちらも架空の例なので、自分の記録に置き換えてください。
+
+```bash
+python3 skills/trade-hypothesis-ideator/scripts/equity_search.py \
+  --catalog skills/trade-hypothesis-ideator/examples/equity_catalog.json \
+  --ledger skills/trade-hypothesis-ideator/examples/equity_ledger.json --horizon 5 --available prices sector volume
+```
+
+絞り込みを省くと全カードを表示します。`--available` には手元のデータ項目、`--horizon` には正確なセッション数、`--mechanism` には `PEAD` などのファミリー名か別名を指定します。止めた、または却下したファミリーは除外されます。カタログと台帳の形式はスキルの SKILL.md を参照してください。
