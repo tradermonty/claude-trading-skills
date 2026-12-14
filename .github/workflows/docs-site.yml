@@ -41,7 +41,7 @@ jobs:
         run: test -f docs/Gemfile.lock
 
       - name: Set up locked GitHub Pages toolchain
-        uses: ruby/setup-ruby@dded702b094698505298fa97dd589e6cd7f0db38 # v1.347.0
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
           ruby-version: "3.3.9"
           bundler-cache: true
