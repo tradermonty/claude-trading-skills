@@ -68,11 +68,12 @@ If you also need a ranked card, link the specification using `blueprint_ref`. Pa
 
 ## 5. Search stock hypotheses against research history
 
-To check whether a stock hypothesis is new, a variant or already blocked, run from the skill directory. Both inputs are fictional examples; replace them with your own records.
+To check whether a stock hypothesis is new, a variant or already blocked, run the following. Both inputs are fictional examples; replace them with your own records.
 
 ```bash
-python3 scripts/equity_search.py --catalog examples/equity_catalog.json \
-  --ledger examples/equity_ledger.json --horizon 5 --available prices sector volume
+python3 skills/trade-hypothesis-ideator/scripts/equity_search.py \
+  --catalog skills/trade-hypothesis-ideator/examples/equity_catalog.json \
+  --ledger skills/trade-hypothesis-ideator/examples/equity_ledger.json --horizon 5 --available prices sector volume
 ```
 
 Omit filters to see all cards. `--available` lists the data fields you have, `--horizon` is an exact session count, and `--mechanism` takes a family or alias such as `PEAD`. A blocked or rejected family is excluded. See the skill's SKILL.md for the catalog and ledger format.

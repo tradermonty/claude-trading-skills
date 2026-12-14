@@ -68,11 +68,12 @@ python3 skills/trade-hypothesis-ideator/scripts/toolkit.py validate skills/trade
 
 ## 5. 株式の仮説を研究記録と照合する
 
-株式の仮説が新しいものか、既存の派生か、すでに止めたものかを確かめるには、スキルのフォルダで次を実行します。入力はどちらも架空の例なので、自分の記録に置き換えてください。
+株式の仮説が新しいものか、既存の派生か、すでに止めたものかを確かめるには、次を実行します。入力はどちらも架空の例なので、自分の記録に置き換えてください。
 
 ```bash
-python3 scripts/equity_search.py --catalog examples/equity_catalog.json \
-  --ledger examples/equity_ledger.json --horizon 5 --available prices sector volume
+python3 skills/trade-hypothesis-ideator/scripts/equity_search.py \
+  --catalog skills/trade-hypothesis-ideator/examples/equity_catalog.json \
+  --ledger skills/trade-hypothesis-ideator/examples/equity_ledger.json --horizon 5 --available prices sector volume
 ```
 
 絞り込みを省くと全カードを表示します。`--available` には手元のデータ項目、`--horizon` には正確なセッション数、`--mechanism` には `PEAD` などのファミリー名か別名を指定します。止めた、または却下したファミリーは除外されます。カタログと台帳の形式はスキルの SKILL.md を参照してください。
