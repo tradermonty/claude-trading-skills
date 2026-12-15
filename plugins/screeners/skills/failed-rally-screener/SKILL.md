@@ -26,7 +26,7 @@ python scripts/screen_failed_rally.py --fmp --out /path/to/fresh-run
 - Wait for a later weekly low L at least 10% below H. On a subsequent week with a higher low, the weekly close must cross up from below L + 50% × (H − L). Freeze L for this setup. A fresh qualifying cross resets the window. A maximum recovery of 75% since the low week earns `deep_retest`. Recovery is measured using highs after that week. It may be well above recovery at the latest close.
 - In the next six weeks, record the first cross from at or above to below each corresponding 20-period SMA independently. An alert may precede a later deep recovery. Use nonempty `prior_deep_week` on signals to restrict them to earlier, fully confirmed deep retests. To verify, join `weekly_history.csv` with `signals.csv` on symbol and setup, require an earlier completed and released week in `deep_retest`, and use the event's own retracement.
 - CLI thresholds `--gain 30 --ext 20 --drop 10 --recovery 50 --deep 75` use percentage points. `--life 26 --window 6` use whole weeks. Preserve defaults unless a variation is requested. Report every override.
-- On a Friday holiday, the weekly bar is dated with the final trading session and becomes available on Friday. Use `release` for weekly signals and the corresponding Friday for weekly snapshots. Current status records only the active setup. Past alerts survive cancellation.
+- On a Friday holiday, the weekly bar is dated with the final trading session and becomes available on Friday. Use `release` for weekly signals and the corresponding Friday for weekly snapshots. Current status records only the active setup. Past alerts survive cancellation. Events and weekly states start on a name's 140th session; earlier bars only feed the indicators.
 
 ## Report
 

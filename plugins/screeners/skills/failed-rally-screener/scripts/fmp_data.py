@@ -69,6 +69,8 @@ def pull(symbol, begin, end, key):
                 )
             return records
         except HTTPError as e:
+            if e.code == 404:  # unknown or delisted symbol: exclude only this name
+                raise SymbolDataError(f"{symbol}: FMP HTTP 404") from None
             if e.code != 429 and e.code < 500:
                 raise RuntimeError(f"{symbol}: FMP HTTP {e.code}") from None
         except (OSError, HTTPException, ValueError):  # URLError, resets, timeouts

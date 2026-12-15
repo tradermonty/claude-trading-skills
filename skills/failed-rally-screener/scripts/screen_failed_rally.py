@@ -18,6 +18,7 @@ from fmp_data import fetch
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 ET = ZoneInfo("America/New_York")
 OHLC = ["open", "high", "low", "close"]
+MIN_SESSIONS = 140
 STAGES = (
     "deep_retest",
     "rebound",
@@ -89,7 +90,9 @@ def normalize(prices, universe, last):
         raise ValueError(f"Missing the required US close {last}. Check data or set --as-of.")
     for field in OHLC:
         q[field] = pd.to_numeric(q[field], errors="coerce")
-    q["volume"] = pd.to_numeric(q.get("volume", np.nan), errors="coerce")
+    # Volume is informational; invalid or overflowing values become missing.
+    volume = q["volume"].astype(str) if "volume" in q else pd.Series(np.nan, index=q.index)
+    q["volume"] = pd.to_numeric(volume, errors="coerce").replace([np.inf, -np.inf], np.nan)
     return q[["symbol", "date", *OHLC, "volume"]].sort_values(["symbol", "date"])
 
 
@@ -100,8 +103,8 @@ def quality_issue(g, expected):
         return "duplicate session"
     if g.index[-1] != expected[-1]:
         return f"last session {g.index[-1].date()}, expected {expected[-1].date()}"
-    if len(g) < 140:
-        return f"only {len(g)} sessions (minimum 140)"
+    if len(g) < MIN_SESSIONS:
+        return f"only {len(g)} sessions (minimum {MIN_SESSIONS})"
     required = expected[expected >= g.index[0]]
     if not g.index.equals(required):
         return f"{len(required.difference(g.index))} missing, {len(g.index.difference(required))} unexpected session(s)"
@@ -136,11 +139,14 @@ def screen(q, universe, calendar, cutoff, rules):
                 raise ValueError("SPY data error: " + issue)
             rejected.append({"symbol": s, "reason": issue})
             continue
+        # Earlier bars feed the indicators, but a name only becomes screenable on its
+        # MIN_SESSIONS-th session; keep replayed events and states to that date onward.
+        eligible = g.index[MIN_SESSIONS - 1].strftime("%Y-%m-%d")
         g = drop_partial_first_week(g, sessions)
         state, alerts, weeks = scan(s, kind, g, pd.Timestamp(cutoff), rules)
         valid.append(state)
-        events.extend(alerts)
-        history.extend(weeks)
+        events.extend(a for a in alerts if a["release"] >= eligible)
+        history.extend(w for w in weeks if w["asof"] >= eligible)
     if not valid:
         raise ValueError("No eligible symbols: " + str(rejected[:5]))
     return (

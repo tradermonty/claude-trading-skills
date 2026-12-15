@@ -18,14 +18,14 @@ import screen_failed_rally as cli
 from failed_rally import Rules, scan
 
 
-def make_bars():
+def make_bars(start=date(2025, 1, 6)):
     # After 26 quiet weeks, peak 160, then floor 100, then 5/6 retracement.
     # The following Monday crosses the daily MA. Friday confirms the weekly MA.
     calendar = cli.load_calendar(cli.ASSETS / "sessions.csv")
-    days = [d for d in calendar if date(2025, 1, 6) <= d <= date(2025, 10, 31)]
+    days = [d for d in calendar if start <= d <= date(2025, 10, 31)]
     rows = []
     for d in days:
-        week = (d - date(2025, 1, 6)).days // 7
+        week = (d - date(2025, 1, 6)).days // 7  # weeks before 2025 stay quiet
         close, high, low = {
             26: (155, 160, 151),
             27: (110, 120, 100),
@@ -120,7 +120,7 @@ class DetectorTests(unittest.TestCase):
                 adjClose=r.close,
                 volume=100,
             )
-            for d, r in self.g.iterrows()
+            for d, r in make_bars(date(2024, 7, 1)).iterrows()
         ]
         with TemporaryDirectory() as tmp:
             path = Path(tmp)
@@ -137,7 +137,7 @@ class DetectorTests(unittest.TestCase):
                 patch.object(
                     sys,
                     "argv",
-                    common + ["--fmp", "--start-year", "2025", "--out", str(path / "one")],
+                    common + ["--fmp", "--start-year", "2024", "--out", str(path / "one")],
                 ),
             ):
                 cli.main()
@@ -305,6 +305,39 @@ class ReviewFindingTests(unittest.TestCase):
             ):
                 df = fmp_data.fetch({"AAA": "Stock", "BBB": "Stock"}, 2025, date(2025, 12, 31))
             self.assertEqual(set(df.symbol), {"BBB"})
+
+    def test_replay_starts_at_eligibility(self):
+        # 2025-01-06 history reaches 140 sessions on 2025-07-29: the 07-28 daily break and
+        # the 07-25 deep week happened while the name was still unscreenable.
+        g = make_bars().reset_index()
+        g["symbol"] = "TST"
+        cal = cli.load_calendar(cli.ASSETS / "sessions.csv")
+        _, events, weeks, _ = cli.screen(g, {"TST": "Stock"}, cal, date(2025, 10, 31), Rules())
+        self.assertEqual(events.rule.tolist(), ["week"])
+        self.assertEqual(events.release.tolist(), ["2025-08-01"])
+        self.assertGreaterEqual(weeks["asof"].min(), "2025-07-29")
+
+    def test_http_404_excludes_only_that_symbol(self):
+        from urllib.error import HTTPError
+
+        bars = make_bars().iloc[:5]
+        missing = HTTPError("u", 404, "Not Found", None, None)
+        with (
+            patch.object(
+                fmp_data, "urlopen", side_effect=[missing, response(fmp_rows(bars, "BBB"))]
+            ),
+            patch.dict(os.environ, FMP_API_KEY="k"),  # pragma: allowlist secret
+        ):
+            df = fmp_data.fetch({"AAA": "Stock", "BBB": "Stock"}, 2025, date(2025, 12, 31))
+        self.assertEqual(set(df.symbol), {"BBB"})
+
+    def test_overflowing_volume_becomes_missing(self):
+        g = make_bars().reset_index()
+        g["symbol"] = "TST"
+        g["volume"] = pd.Series([10**400] + [100] * (len(g) - 1), dtype=object)
+        q = cli.normalize(g, {"TST": "Stock"}, date(2025, 10, 31))
+        self.assertTrue(pd.isna(q.volume.iloc[0]))
+        self.assertEqual(q.volume.iloc[1], 100)
 
 
 if __name__ == "__main__":

@@ -50,6 +50,6 @@ python3 skills/failed-rally-screener/scripts/screen_failed_rally.py --fmp --out 
 | `signals.csv` | 過熱した銘柄の線割れの履歴。`signal` は足の日付、`release` は判定できる日付。`prior_deep_week` は線割れより前に深い戻りを確認した最初の金曜日 |
 | `status.csv`、`weekly_history.csv`、`alerts.csv` | 過熱していない銘柄も含む、すべての状態と履歴 |
 
-段階はリサーチ用のラベルです。期待リターン、成功確率、空売りの可否、売買の指示は示しません。閾値は少数の過去事例から決めたもので、検証はしていません。
+銘柄が判定の対象になるのは140営業日目からです。それより前の足は指標の計算には使いますが、`alerts.csv`、`signals.csv`、`weekly_history.csv` はその日以降だけを記録します。このため過去の再現でも、当時の実運用で見えたものだけが出ます。FMP が404を返した銘柄は、その銘柄だけを対象外にします。段階はリサーチ用のラベルです。期待リターン、成功確率、空売りの可否、売買の指示は示しません。閾値は少数の過去事例から決めたもので、検証はしていません。
 
 [SKILL.md](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/failed-rally-screener/SKILL.md)
