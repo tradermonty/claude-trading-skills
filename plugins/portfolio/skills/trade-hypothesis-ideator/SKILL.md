@@ -43,7 +43,8 @@ an exact session count in `--horizon`, or a family or alias in `--mechanism`
   Describe the signal, counterparty, persistence, resolution, timed control and
   falsifier. Check control executability and point-in-time data manually.
 - Ledger v1 has one entry per historical variant, parents first. Record seen
-  periods (never reuse as holdout), evidence text or null, and blockers.
+  periods (never reuse as holdout; required for tested entries), evidence text
+  or null, and blockers. Duplicate JSON keys and unknown fields are rejected.
   A blocked or rejected entry or any outstanding blocker excludes the whole
   family. A tested ID is excluded too. Other proposals in a known family
   are parameter variants. For families absent from the ledger, only the first

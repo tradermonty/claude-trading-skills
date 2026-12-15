@@ -118,3 +118,36 @@ def test_same_batch_alias_is_variant_even_when_representative_filtered(inputs):
         ("addition-6", "parameter_variant"),
     ]
     assert search(*inputs, horizon=6)["ranked"] == [rows[1]]
+
+
+def test_cli_rejects_duplicate_keys(tmp_path):
+    ledger = (ROOT / "examples" / "equity_ledger.json").read_text()
+    dup = ledger.replace('"status": "blocked"', '"status": "blocked", "status": "tested"', 1)
+    assert dup != ledger
+    path = tmp_path / "ledger.json"
+    path.write_text(dup)
+    cmd = [sys.executable, "scripts/equity_search.py", "--catalog", "examples/equity_catalog.json"]
+    proc = subprocess.run([*cmd, "--ledger", str(path)], cwd=ROOT, capture_output=True, text=True)
+    assert proc.returncode == 2 and "duplicate key: 'status'" in proc.stderr
+
+
+@pytest.mark.parametrize("where", ["catalog", "family", "card", "control", "ledger", "entry"])
+def test_unknown_field(inputs, where):
+    catalog, ledger = inputs
+    target = {
+        "catalog": catalog,
+        "family": catalog["families"][0],
+        "card": catalog["candidates"][0],
+        "control": catalog["candidates"][0]["control"],
+        "ledger": ledger,
+        "entry": ledger["entries"][0],
+    }[where]
+    target["blocked"] = True
+    with pytest.raises(ValueError, match="unexpected field: 'blocked'"):
+        search(*inputs)
+
+
+def test_tested_entry_needs_seen_periods(inputs):
+    inputs[1]["entries"][1]["seen_periods"] = []
+    with pytest.raises(ValueError, match="seen_periods"):
+        search(*inputs)

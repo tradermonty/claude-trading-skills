@@ -9,6 +9,10 @@ from collections import defaultdict
 from pathlib import Path
 
 AXES = ("evidence", "independence", "feasibility", "sample", "costs", "portfolio_contribution")
+IDENTITY = ("family", "variant", "parent")
+CARD = (*IDENTITY, "signal", "requires", "horizon_sessions", "counterparty", "persistence")
+CARD += ("resolution", "control", "falsifier", "ratings", "evidence_source")
+ENTRY = (*IDENTITY, "seen_periods", "status", "evidence", "blockers")
 
 
 def label(value):
@@ -28,10 +32,31 @@ def require(obj, *keys):
         raise ValueError(f"expected object with {', '.join(keys)}")
 
 
+def exact(obj, *keys):
+    require(obj, *keys)
+    extra = sorted(obj.keys() - set(keys))
+    if extra:
+        raise ValueError(f"unexpected field: {', '.join(map(repr, extra))}")
+
+
+def unique_keys(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
+
+
 def families(catalog):
+    exact(catalog, "families", "candidates")
     names = {}
     for item in rows(catalog, "families"):
-        require(item, "family")
+        exact(item, "family", "aliases")
         primary = label(item["family"])
         for name in [primary, *rows(item, "aliases")]:
             key = label(name)
@@ -49,7 +74,7 @@ def resolve(names, value):
 
 
 def identity(item, names, previous):
-    require(item, "family", "variant", "parent")
+    require(item, *IDENTITY)
     family = resolve(names, item["family"])
     variant = label(item["variant"])
     parent = item["parent"]
@@ -61,18 +86,20 @@ def identity(item, names, previous):
 
 
 def history(ledger, names):
-    require(ledger, "version")
+    exact(ledger, "version", "entries")
     if type(ledger["version"]) is not int or ledger["version"] != 1:
         raise ValueError("expected ledger version 1")
     groups = defaultdict(list)
     previous = {}
     for item in rows(ledger, "entries"):
+        exact(item, *ENTRY)
         family, variant = identity(item, names, previous)
-        require(item, "status", "evidence")
         if variant in previous:
             raise ValueError(f"duplicate history: {variant}")
         if item["status"] not in ("tested", "blocked", "rejected"):
             raise ValueError("invalid history status")
+        if item["status"] == "tested" and not rows(item, "seen_periods"):
+            raise ValueError(f"tested entry needs seen_periods: {variant!r}")
         if item["evidence"] is not None:
             label(item["evidence"])
         for value in rows(item, "blockers") + rows(item, "seen_periods"):
@@ -83,10 +110,10 @@ def history(ledger, names):
 
 
 def validate_card(card):
-    require(card, "control", "horizon_sessions", "ratings", "evidence_source")
+    exact(card, *CARD)
     for key in ("signal", "counterparty", "persistence", "resolution", "falsifier"):
-        label(card.get(key))
-    require(card["control"], "rule", "timing")
+        label(card[key])
+    exact(card["control"], "rule", "timing")
     for key in ("rule", "timing"):
         label(card["control"][key])
     if type(card["horizon_sessions"]) is not int or card["horizon_sessions"] < 1:
@@ -159,8 +186,8 @@ def main():
     args = parser.parse_args()
     try:
         result = search(
-            json.loads(args.catalog.read_text(encoding="utf-8")),
-            json.loads(args.ledger.read_text(encoding="utf-8")),
+            load(args.catalog),
+            load(args.ledger),
             args.mechanism,
             args.available,
             args.horizon,
