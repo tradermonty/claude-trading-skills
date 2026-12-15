@@ -64,7 +64,10 @@ def pull(symbol, begin, end, key):
                         high=_price(r["adjHigh"], symbol),
                         low=_price(r["adjLow"], symbol),
                         close=_price(r["adjClose"], symbol),
-                        volume=r.get("volume"),
+                        # Volume is optional; drop values pandas cannot hold.
+                        volume=v
+                        if type(v := r.get("volume")) in (int, float) and abs(v) < 1e15
+                        else None,
                     )
                 )
             return records

@@ -50,6 +50,6 @@ Thresholds are percentage points and windows are whole weeks. A daily high that 
 | `signals.csv` | Heated breakdown events. `signal` is the bar date and `release` the date the rule is known. `prior_deep_week` is the first Friday a deep retest was confirmed before the break |
 | `status.csv`, `weekly_history.csv`, `alerts.csv` | All states and events, including non-heated controls |
 
-A name becomes screenable on its 140th session. Earlier bars feed the indicators, but `alerts.csv`, `signals.csv` and `weekly_history.csv` start on that date, so a replay shows only what a live run could have seen. An FMP 404 excludes that name only. A stage is a research label. It carries no expected return, probability of success, borrow availability or trade instruction. The thresholds were chosen from a few retrospective cases and are not validated.
+A name becomes screenable on its 140th session. Earlier bars feed the indicators, but `alerts.csv`, `signals.csv` and `weekly_history.csv` start on that date, so a replay shows only what a live run could have seen. An FMP 404 excludes that name only, except SPY, which stops the run. A stage is a research label. It carries no expected return, probability of success, borrow availability or trade instruction. The thresholds were chosen from a few retrospective cases and are not validated.
 
 [SKILL.md](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/failed-rally-screener/SKILL.md)

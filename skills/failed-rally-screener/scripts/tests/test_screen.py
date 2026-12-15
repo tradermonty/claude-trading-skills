@@ -339,6 +339,14 @@ class ReviewFindingTests(unittest.TestCase):
         self.assertTrue(pd.isna(q.volume.iloc[0]))
         self.assertEqual(q.volume.iloc[1], 100)
 
+    def test_overflowing_fmp_volume_becomes_missing(self):
+        rows = fmp_rows(make_bars().iloc[:5])
+        rows[0]["volume"] = 10**400
+        with patch.object(fmp_data, "urlopen", return_value=response(rows)):
+            got = fmp_data.pull("TST", date(2025, 1, 1), date(2025, 12, 31), "k")
+        self.assertIsNone(got[0]["volume"])
+        self.assertEqual(got[1]["volume"], 100)
+
 
 if __name__ == "__main__":
     unittest.main()
