@@ -42,8 +42,8 @@ class Setup:
 
 
 def crosses_below(price, sma, i):
-    tol = EPS * abs(sma[i - 1])
-    return i >= 20 and price[i - 1] >= sma[i - 1] - tol and price[i] < sma[i] - tol
+    prior_tol, tol = EPS * abs(sma[i - 1]), EPS * abs(sma[i])
+    return i >= 20 and price[i - 1] >= sma[i - 1] - prior_tol and price[i] < sma[i] - tol
 
 
 STATUS = (
