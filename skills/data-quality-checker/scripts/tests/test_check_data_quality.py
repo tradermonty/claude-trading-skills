@@ -12,6 +12,7 @@ import sys
 import tempfile
 from datetime import date
 
+import pytest
 from check_data_quality import (
     Finding,
     check_allocations,
@@ -245,6 +246,32 @@ class TestDates:
         findings = check_dates(content, as_of=date(2026, 1, 15))
         date_findings = [f for f in findings if "Dec 25" in f.message]
         assert len(date_findings) == 0
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            "January 15, 2026 (monthly)",
+            "March 18, 2026 (monetary)",
+            "April 10 (monitor)",
+            "May 12, 2026 (saturated)",
+            "Nov 10, 2026 (Wednesdayish)",
+            "Nov 10, 2026 (Frİday)",
+        ],
+    )
+    def test_non_weekday_parenthetical_words_are_ignored(self, content):
+        """Words that merely share a 3-letter prefix with a weekday must not trigger errors."""
+        assert check_dates(content, as_of=date(2026, 4, 15)) == []
+
+    def test_standard_longer_english_weekday_abbreviations(self):
+        """Common 4-5 letter abbreviations (Tues, Weds, Thur, Thurs) still validate."""
+        assert check_dates("January 1, 2026 (Thurs)") == []
+        assert check_dates("January 1, 2026 (Thur)") == []
+        findings = check_dates("January 1, 2026 (Tues)")
+        assert len(findings) == 1
+        assert "Thursday" in findings[0].message
+        findings_no_year = check_dates("Jan 1 (Weds)", as_of=date(2026, 1, 15))
+        assert len(findings_no_year) == 1
+        assert "Thursday" in findings_no_year[0].message
 
 
 # ──────────────────────────────────────────────
