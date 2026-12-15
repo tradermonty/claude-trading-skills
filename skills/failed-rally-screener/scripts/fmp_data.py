@@ -30,6 +30,13 @@ def _is_session_date(value):
     return True
 
 
+def _price(value, symbol):
+    # Reject booleans, strings and out-of-range numbers before pandas coerces them.
+    if type(value) not in (int, float) or not 0 < value < 1e9:
+        raise SymbolDataError(f"{symbol}: nonnumeric or out-of-range FMP price")
+    return float(value)
+
+
 def pull(symbol, begin, end, key):
     params = urlencode({"symbol": symbol, "from": str(begin), "to": str(end), "apikey": key})
     for attempt in range(3):
@@ -53,10 +60,10 @@ def pull(symbol, begin, end, key):
                     dict(
                         symbol=symbol,
                         date=day,
-                        open=r["adjOpen"],
-                        high=r["adjHigh"],
-                        low=r["adjLow"],
-                        close=r["adjClose"],
+                        open=_price(r["adjOpen"], symbol),
+                        high=_price(r["adjHigh"], symbol),
+                        low=_price(r["adjLow"], symbol),
+                        close=_price(r["adjClose"], symbol),
                         volume=r.get("volume"),
                     )
                 )

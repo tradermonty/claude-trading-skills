@@ -289,6 +289,23 @@ class ReviewFindingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.load_calendar(path)
 
+    def test_nonnumeric_fmp_price_excludes_only_that_symbol(self):
+        bars = make_bars().iloc[:5]
+        for bad_value in (True, 10**400):
+            bad = fmp_rows(bars, "AAA")
+            bad[0]["adjLow"] = bad_value
+            with (
+                patch.object(
+                    fmp_data,
+                    "urlopen",
+                    side_effect=[response(bad), response(fmp_rows(bars, "BBB"))],
+                ),
+                patch.object(fmp_data.time, "sleep"),
+                patch.dict(os.environ, FMP_API_KEY="k"),  # pragma: allowlist secret
+            ):
+                df = fmp_data.fetch({"AAA": "Stock", "BBB": "Stock"}, 2025, date(2025, 12, 31))
+            self.assertEqual(set(df.symbol), {"BBB"})
+
 
 if __name__ == "__main__":
     unittest.main()
