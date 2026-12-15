@@ -35,11 +35,16 @@
   "overrides_base": {
     "us-stock-analysis": {
       "SKILL.md": "19678412efc9b050c5b53ead505b57c156a3d705493ae945277e45974b7fab5a",
-      "references/report-template.md": "8b1c7c76bb1b2fbcceb9b6dd472927def8b79ea07b06d11f95f1061f33795f79"
+      "references/report-template.md": "8b1c7c76bb1b2fbcceb9b6dd472927def8b79ea07b06d11f95f1061f33795f79",
+      "references/technical-analysis.md": "b72fd0b987a4ce2b6c17f7869e438d4f1e29ee8ee3cb0a0a3ab05d90489463ac"
+    },
+    "market-news-analyst": {
+      "references/report_template.md": "8803609a7a0bd6e49d798ee77b4d16c674471a53e2ad82bca1c72f94e99fac7b"
     },
     "quant-method-selector": {
       "SKILL.md": "dde036326c936f1a143ec802b112412960fd226a5c1b2a4297c5b7b7cf61fa3a"
     }
   },
-  "content_sha256": "4ad6004703f804e3ba6f8728a952d946b4c81b0aba17e2637e7b7d2665939d4a"
+  "content_sha256": "9c2c46e3a2d5f8b60763897b5bff05408d8c1f1ad17b3f49fdd4af80c93ebd01",
+  "content_version": "0.1.0"
 }

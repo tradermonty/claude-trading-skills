@@ -23,8 +23,7 @@ Statistical models and ML overlap: distinguish their purpose, not their branding
 
 This skill supplies method selection and research specifications. It has no
 bundled data collector, model trainer, statistical calculator, or backtest engine.
-If execution is requested, continue with available tools and verified specialist
-contracts. Report design, execution, and evidence statuses separately. Never
+If the user wants to run the plan, hand it to their own tools. Report design, execution, and evidence statuses separately. Never
 invent results, sample counts, confidence intervals, data access, or compatibility.
 
 ## Choose an output mode
@@ -75,7 +74,7 @@ Classify the task as one or more of:
 Do not turn prediction or a residual regression into proof of causation. Separate
 an economic mechanism, a statistical association, a predictive effect, a simulated
 net trading result, and a live outcome. Preserve existing strategy rules unless
-the user requests a redesign. Route missing hypothesis/rule design upstream.
+the user requests a redesign. If the hypothesis or rules are missing, ask the user to define them first.
 
 ## 2. Diagnose the information actually available
 

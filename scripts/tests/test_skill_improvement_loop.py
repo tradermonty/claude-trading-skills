@@ -114,6 +114,35 @@ def test_discover_skills_ignores_dirs_without_skill_md(loop_module, tmp_path: Pa
     assert "no-skill-md" not in skills
 
 
+def _write_edition(root: Path, text: str) -> None:
+    (root / "directory").mkdir(parents=True, exist_ok=True)
+    (root / "directory" / "edition.json").write_text(text, encoding="utf-8")
+
+
+def test_discover_skills_skips_directory_edition_skills(loop_module, tmp_path: Path):
+    _make_skill(tmp_path, "alpha-skill")
+    _make_skill(tmp_path, "edition-skill")
+    _write_edition(tmp_path, '{"skills": ["edition-skill"]}')
+
+    skills = loop_module.discover_skills(tmp_path)
+    assert skills == ["alpha-skill"]
+
+
+@pytest.mark.parametrize("text", [None, "{not json", '["a"]', '{"skills": "x"}', '{"skills": [1]}'])
+def test_discover_skills_skips_nothing_when_edition_manifest_is_unusable(
+    loop_module, tmp_path: Path, caplog, text
+):
+    _make_skill(tmp_path, "alpha-skill")
+    _make_skill(tmp_path, "edition-skill")
+    if text is not None:
+        _write_edition(tmp_path, text)
+
+    with caplog.at_level("WARNING", logger="skill_improvement"):
+        skills = loop_module.discover_skills(tmp_path)
+    assert skills == ["alpha-skill", "edition-skill"]
+    assert any("edition.json" in record.getMessage() for record in caplog.records)
+
+
 # ── Pick next skill (round-robin) ──
 
 

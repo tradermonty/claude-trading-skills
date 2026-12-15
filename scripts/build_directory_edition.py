@@ -78,7 +78,12 @@ VERSION_RE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 FRONTMATTER_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---", re.DOTALL)
 FRONTMATTER_NAME_RE = re.compile(r"^name:\s*(.+?)\s*$", re.MULTILINE)
-FRONTMATTER_KEY_RE = re.compile(r"^([A-Za-z0-9_-]+):\s*(.*)$")
+FRONTMATTER_KEY_RE = re.compile(r"^(['\"]?)([A-Za-z0-9_-]+)\1\s*:\s*(.*)$")
+# Any frontmatter line that declares hooks or allowed-tools, quoted or spaced.
+FRONTMATTER_FORBIDDEN_KEY_RE = re.compile(
+    r"^\s*['\"]?(hooks|allowed-tools)['\"]?\s*:", re.IGNORECASE
+)
+BOM = "\ufeff"
 
 # Text scan. Tight on purpose: each pattern names something a script-free
 # edition cannot honour. ``requirements.txt`` is skipped only when the text
@@ -117,7 +122,7 @@ TEXT_SCAN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 # Executable content that Markdown itself can carry.
-INJECTION_RE = re.compile(r"(?:^|\s)!`")
+INJECTION_RE = re.compile(r"!`")
 INJECTION_FENCE_RE = re.compile(r"^\s*(?:`{3,}|~{3,})!")
 SVG_ACTIVE_RE = re.compile(r"<script|\bon\w+\s*=", re.IGNORECASE)
 
@@ -203,6 +208,11 @@ def _check_per_skill_maps(data: dict, skills: list[str], errors: list[str]) -> N
         for v in base.values()
     ):
         errors.append("manifest: 'overrides_base' must map skills to {path: sha256}")
+    recorded_version = data.get("content_version")
+    if recorded_version is not None and not (
+        isinstance(recorded_version, str) and VERSION_RE.fullmatch(recorded_version)
+    ):
+        errors.append("manifest: 'content_version' must be strict semver MAJOR.MINOR.PATCH")
     digest = data.get("content_sha256")
     if digest is not None and not (isinstance(digest, str) and SHA256_RE.fullmatch(digest)):
         errors.append("manifest: 'content_sha256' must be a lowercase hex sha256")
@@ -335,7 +345,7 @@ def plugin_readme_text(manifest: dict) -> str:
         "\n"
         "The plugin contains only instructions and reference text. It uses only Claude's "
         "built-in web search and web fetch to read current information, stores no personal "
-        "data, and runs no code. No API key is needed.\n"
+        "data, ships no code and runs nothing itself. No API key is needed.\n"
         "\n"
         "## Example prompts\n"
         "\n"
@@ -379,7 +389,7 @@ def scan_text(path: Path, display: str) -> list[str]:
 
 def parse_frontmatter_keys(text: str) -> dict[str, str]:
     """Top-level YAML frontmatter keys with their raw values (continuations joined)."""
-    match = FRONTMATTER_RE.match(text)
+    match = FRONTMATTER_RE.match(text.removeprefix(BOM))
     if not match:
         return {}
     keys: dict[str, str] = {}
@@ -387,8 +397,8 @@ def parse_frontmatter_keys(text: str) -> dict[str, str]:
     for line in match.group(1).splitlines():
         found = FRONTMATTER_KEY_RE.match(line)
         if found and not line.startswith((" ", "\t")):
-            current = found.group(1).lower()
-            keys[current] = found.group(2)
+            current = found.group(2).lower()
+            keys[current] = found.group(3)
         elif current is not None:
             keys[current] += "\n" + line
     return keys
@@ -400,7 +410,13 @@ def scan_executable_markdown(path: Path, display: str) -> list[str]:
     errors: list[str] = []
     if path.name == "SKILL.md":
         keys = parse_frontmatter_keys(text)
-        if "hooks" in keys:
+        match = FRONTMATTER_RE.match(text.removeprefix(BOM))
+        declared = {
+            found.group(1).lower()
+            for line in (match.group(1).splitlines() if match else [])
+            if (found := FRONTMATTER_FORBIDDEN_KEY_RE.match(line))
+        }
+        if "hooks" in keys or "hooks" in declared:
             errors.append(f"{display}: frontmatter 'hooks' key is not allowed")
         if re.search(r"\bbash\b", keys.get("allowed-tools", ""), re.IGNORECASE):
             errors.append(f"{display}: frontmatter 'allowed-tools' must not include Bash")
@@ -558,7 +574,8 @@ def _is_excluded(relative: str, excluded: list[str]) -> bool:
 
 
 def _skill_name(skill_md: Path) -> str | None:
-    match = FRONTMATTER_RE.match(skill_md.read_text(encoding="utf-8", errors="replace"))
+    text = skill_md.read_text(encoding="utf-8", errors="replace")
+    match = FRONTMATTER_RE.match(text.removeprefix(BOM))
     if not match:
         return None
     name = FRONTMATTER_NAME_RE.search(match.group(1))
@@ -614,7 +631,13 @@ def _apply_overrides(
             errors.append(f"override {label} is also listed in 'exclude'")
             continue
         upstream = skill_dir / relative
-        if upstream.is_file():
+        if not upstream.is_file():
+            if relative in recorded:
+                errors.append(
+                    f"override {label}: upstream renamed or deleted; re-check the override, "
+                    "then remove the override or its overrides_base entry deliberately"
+                )
+        else:
             if recorded.get(relative) != _sha256_file(upstream):
                 errors.append(
                     f"override {label}: upstream file changed or no base is recorded; "
@@ -688,17 +711,26 @@ def _write_generated(manifest: dict, source_root: Path, stage: Path, errors: lis
         shutil.copyfile(logo, plugin_root / "assets" / "logo.png")
 
 
+def _version_tuple(version: str) -> tuple[int, int, int]:
+    major, minor, patch = (int(part) for part in version.split("."))
+    return major, minor, patch
+
+
 def _hash_errors(manifest: dict, plugin_root: Path) -> list[str]:
     recorded = manifest.get("content_sha256")
     actual = compute_content_hash(plugin_root)
+    errors: list[str] = []
+    if recorded is not None and manifest.get("content_version") != manifest["version"]:
+        errors.append(
+            f"manifest: 'content_version' ({manifest.get('content_version')!r}) differs from "
+            f"'version' ({manifest['version']!r}); a bump without a recorded hash is half-done, "
+            "run --update-hash"
+        )
     if recorded == actual:
-        return []
+        return errors
     if recorded is None:
-        return [
-            "manifest has no 'content_sha256'; bump `version` and run --update-hash "
-            f"(computed {actual})"
-        ]
-    return [
+        return errors + [f"manifest has no 'content_sha256'; run --update-hash (computed {actual})"]
+    return errors + [
         "edition content changed since 'content_sha256' was recorded: bump `version` "
         f"and run --update-hash (recorded {recorded}, computed {actual})"
     ]
@@ -773,7 +805,25 @@ def update_hash(manifest_path: Path, *, source_root: Path = PROJECT_ROOT) -> str
         if errors:
             raise EditionError(errors)
         digest = compute_content_hash(stage / "plugins" / manifest["name"])
+    version = manifest["version"]
+    recorded_version = manifest.get("content_version")
+    if recorded_version is not None:
+        if _version_tuple(version) < _version_tuple(recorded_version):
+            raise EditionError(
+                [
+                    f"version {version} must be greater than the recorded content_version "
+                    f"{recorded_version}; a downgrade is refused"
+                ]
+            )
+        if digest != manifest.get("content_sha256") and version == recorded_version:
+            raise EditionError(
+                [
+                    "edition content changed but `version` is still "
+                    f"{version}; bump `version` first, then run --update-hash"
+                ]
+            )
     manifest["content_sha256"] = digest
+    manifest["content_version"] = version
     _write_manifest(manifest_path, manifest)
     return digest
 
@@ -789,13 +839,28 @@ def update_override_base(manifest_path: Path, *, source_root: Path = PROJECT_ROO
         raise EditionError(errors)
     for skill in manifest["skills"]:
         entries: dict[str, str] = {}
+        recorded = manifest.get("overrides_base", {}).get(skill, {})
+        present: set[str] = set()
         for source in _override_files(overrides_root, skill):
             relative = source.relative_to(overrides_root / skill).as_posix()
+            present.add(relative)
             upstream = source_root / "skills" / skill / relative
             if upstream.is_file():
                 entries[relative] = _sha256_file(upstream)
+            elif relative in recorded:
+                errors.append(
+                    f"override {skill}/{relative}: upstream renamed or deleted; re-check the "
+                    "override, then remove the override or its overrides_base entry deliberately"
+                )
+        for relative in sorted(set(recorded) - present):
+            errors.append(
+                f"overrides_base entry {skill}/{relative} is stale (no such override file); "
+                "remove it deliberately"
+            )
         if entries:
             base[skill] = dict(sorted(entries.items()))
+    if errors:
+        raise EditionError(errors)
     if base or "overrides_base" in manifest:
         manifest["overrides_base"] = base
         _write_manifest(manifest_path, manifest)

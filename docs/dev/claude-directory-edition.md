@@ -79,6 +79,10 @@ branch. Two builds from the same sources are byte-identical.
   override, then run `--update-override-base`". Compare the new upstream file with
   the override, port what applies, then run `--update-override-base` and
   `--update-hash`. An entry without an override file is stale and also fails.
+- An override whose recorded upstream file was renamed or deleted fails with
+  "upstream renamed or deleted; re-check the override". `--update-override-base`
+  errors in that case and for a stale entry; it never drops an entry silently. Remove
+  or port the override, or remove the entry, deliberately.
 - Every Markdown link to a relative path must resolve inside the edition copy.
   A link to an excluded or missing file fails, so removing a file also means
   removing the links to it, usually through an override. Fenced code blocks,
@@ -93,11 +97,18 @@ Current overrides and exclusions:
 - `us-stock-analysis`: `SKILL.md` and `references/report-template.md` keep the
   analytical workflow and replace the rating, target price, entry, sizing, exit and
   allocation outputs with bull, base and bear scenarios, a valuation range with
-  assumptions, key risks and what to monitor. The other references stay upstream.
+  assumptions, key risks and what to monitor. `references/technical-analysis.md` changes
+  only the trade-setup wording: the risk/reward step becomes invalidation levels and
+  what to monitor, and the ATR note says it gauges typical price swings. The margin of
+  safety line in `fundamental-analysis.md` stays upstream, because it is a standard
+  valuation concept and does not frame a buy decision. The other references stay upstream.
 - `quant-method-selector`: `references/integration.md` is excluded because it
   points to skills that are not in the edition, and the `SKILL.md` override says
-  that other trading skills are not part of this edition.
-- `market-news-analyst`: no override; it gets the edition notice only.
+  that other trading skills are not part of this edition. The override also removes the
+  routes to other skills and the claim that the plugin continues with tools: a missing
+  hypothesis goes back to the user, and a plan to run goes to the user's own tools.
+- `market-news-analyst`: `references/report_template.md` renames the Market Positioning
+  Insights block to Market Signals, described at the market level.
 
 ### Version policy and content hash
 
@@ -111,8 +122,21 @@ its `version` field, so changing only the version does not change the hash.
 
 Any change to the plugin content, whether from `skills/`, an override, the notice or
 the manifest text, changes the hash. `--validate-only`, `--out` and `--check` then
-fail until you bump `version` and run `--update-hash`, which rewrites only the
-`content_sha256` field and refuses to write if any other validation fails.
+fail until you bump `version` and run `--update-hash`.
+
+`content_version` is the `version` at the time the hash was recorded. The rules:
+
+- `--update-hash` refuses, and writes nothing, when the digest changed and
+  `version` still equals `content_version`. Bump `version` first.
+- It also refuses when `version` is not greater than `content_version`, so a
+  downgrade is rejected. Versions compare numerically, so `0.10.0` is above `0.9.0`.
+- On success it writes `content_sha256` and `content_version` (the current
+  `version`) and nothing else. It still refuses if any other validation fails.
+- `--validate-only`, `--out` and `--check` fail when `content_version` differs from
+  `version`. A bump without `--update-hash` is half-done.
+- A manifest with no `content_version` is treated as a first record, so the first
+  `--update-hash` writes it.
+
 This keeps the version submitted to the directory in step with the content.
 
 ### Validations
@@ -172,3 +196,18 @@ The directory submission tracks the `claude-directory` branch. The branch is
 generated: do not edit it and do not send pull requests to it. The workflow adds
 one commit per change and never force-pushes, so the history accumulates. The
 branch is created as an orphan on the first run.
+
+### Editing an edition skill
+
+The skill self-improvement loop (`scripts/run_skill_improvement_loop.py`) skips every
+skill listed in `directory/edition.json`. An automated pull request that touches such a
+skill fails CI until a person bumps `version` and reviews the overrides. If the
+manifest is missing or unreadable, the loop skips nothing and logs a warning. The skill
+auto-generation pipeline only creates new skills, so it needs no such rule.
+
+When you edit an edition skill by hand:
+
+1. Re-check each override of that skill against the changed upstream file.
+2. Run `--update-override-base` if an override needed no change or was ported.
+3. Bump `version`.
+4. Run `--update-hash`, then `--validate-only`.

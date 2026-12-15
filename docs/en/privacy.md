@@ -120,8 +120,9 @@ source reviewed on 2026-11-14; deployed documentation and provider settings may 
 ## TraderMonty Research plugin (Claude directory edition)
 
 The TraderMonty Research plugin in the Claude directory contains only instructions
-and reference text. It runs no scripts and makes no network calls of its own. It
-stores nothing. Any web searches or page fetches are performed by Claude's
+and reference text. It runs no scripts and makes no network calls of its own. The plugin
+itself stores nothing; if you ask Claude to save a report, it is written to your own
+workspace. Any web searches or page fetches are performed by Claude's
 built-in tools under Anthropic's terms, not by the plugin. The plugin author
 receives no data from your use of the plugin. Its output is AI-generated general
 research and not personalized investment advice.

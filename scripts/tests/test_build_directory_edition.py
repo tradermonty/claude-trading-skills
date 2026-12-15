@@ -71,7 +71,15 @@ def manifest(src: Path) -> Path:
 
 
 def _prepare(manifest: Path, src: Path) -> None:
-    """Record the override bases and the content hash, ignoring planted violations."""
+    """Record the override bases and the content hash, ignoring planted violations.
+
+    The hash is recorded as a first record each time (no earlier hash or version), so
+    tests can change content freely before building.
+    """
+    data = json.loads(manifest.read_text())
+    data.pop("content_sha256", None)
+    data.pop("content_version", None)
+    manifest.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     for update in (bde.update_override_base, bde.update_hash):
         try:
             update(manifest, source_root=src)
@@ -708,7 +716,7 @@ def test_shell_injection_is_also_rejected_in_other_markdown(
         "Wow! `code` is fine here.",
         "hooks: this is body text, not frontmatter",
         "Use an exclamation mark!",
-        "A note about `!` characters",
+        "A note about exclamation marks!",
     ],
 )
 def test_accepts_harmless_exclamation_and_body_hooks(
@@ -762,12 +770,141 @@ def test_validate_only_also_checks_the_hash(manifest: Path, src: Path) -> None:
     assert "--update-hash" in "\n".join(excinfo.value.errors)
 
 
-def test_update_hash_fixes_a_mismatch(manifest: Path, src: Path, tmp_path: Path) -> None:
-    _build(manifest, src, tmp_path / "ok")
+def _set_version(manifest: Path, version: str) -> None:
+    data = json.loads(manifest.read_text())
+    data["version"] = version
+    manifest.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _edit_upstream(src: Path) -> None:
     ref = src / "skills" / SKILL / "references" / "report-template.md"
     ref.write_text(ref.read_text() + "\nA new line.\n")
+
+
+def test_update_hash_fixes_a_mismatch_after_a_bump(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    _build(manifest, src, tmp_path / "ok")
+    _edit_upstream(src)
+    _set_version(manifest, "0.1.1")
     bde.update_hash(manifest, source_root=src)
+    data = json.loads(manifest.read_text())
+    assert data["content_version"] == "0.1.1" == data["version"]
     bde.build_edition(manifest, tmp_path / "out", source_root=src)
+
+
+def test_update_hash_without_a_bump_is_refused_and_writes_nothing(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    """The reviewer's repro: change an upstream file, run --update-hash, no bump."""
+    _build(manifest, src, tmp_path / "ok")
+    before = manifest.read_text()
+    _edit_upstream(src)
+    with pytest.raises(bde.EditionError) as excinfo:
+        bde.update_hash(manifest, source_root=src)
+    text = "\n".join(excinfo.value.errors)
+    assert "bump" in text and "version" in text
+    assert manifest.read_text() == before
+
+
+def test_update_hash_cli_without_a_bump_exits_1(manifest: Path, src: Path, tmp_path: Path) -> None:
+    _build(manifest, src, tmp_path / "ok")
+    _edit_upstream(src)
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--manifest",
+            str(manifest),
+            "--source-root",
+            str(src),
+            "--update-hash",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert "bump" in result.stderr
+
+
+def test_update_hash_refuses_a_downgrade(manifest: Path, src: Path, tmp_path: Path) -> None:
+    _set_version(manifest, "0.2.0")
+    _build(manifest, src, tmp_path / "ok")
+    _edit_upstream(src)
+    _set_version(manifest, "0.1.5")
+    before = manifest.read_text()
+    with pytest.raises(bde.EditionError) as excinfo:
+        bde.update_hash(manifest, source_root=src)
+    assert "greater" in "\n".join(excinfo.value.errors)
+    assert manifest.read_text() == before
+
+
+def test_update_hash_refuses_a_downgrade_even_without_content_changes(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    _set_version(manifest, "0.2.0")
+    _build(manifest, src, tmp_path / "ok")
+    _set_version(manifest, "0.1.9")
+    with pytest.raises(bde.EditionError):
+        bde.update_hash(manifest, source_root=src)
+
+
+def test_version_comparison_is_numeric_not_textual(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    _set_version(manifest, "0.9.0")
+    _build(manifest, src, tmp_path / "ok")
+    _edit_upstream(src)
+    _set_version(manifest, "0.10.0")
+    bde.update_hash(manifest, source_root=src)
+
+
+def test_pure_version_bump_without_content_change_is_accepted(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    _build(manifest, src, tmp_path / "ok")
+    digest = json.loads(manifest.read_text())["content_sha256"]
+    _set_version(manifest, "0.1.1")
+    assert bde.update_hash(manifest, source_root=src) == digest
+    assert json.loads(manifest.read_text())["content_version"] == "0.1.1"
+
+
+def test_validation_fails_when_version_differs_from_content_version(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    _build(manifest, src, tmp_path / "ok")
+    _set_version(manifest, "0.1.1")
+    for call in (
+        lambda: bde.validate_only(manifest, source_root=src),
+        lambda: bde.build_edition(manifest, tmp_path / "out", source_root=src),
+        lambda: bde.check_edition(manifest, tmp_path / "ok", source_root=src),
+    ):
+        with pytest.raises(bde.EditionError) as excinfo:
+            call()
+        text = "\n".join(excinfo.value.errors)
+        assert "content_version" in text and "--update-hash" in text
+
+
+def test_validation_fails_when_content_version_is_missing(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    _build(manifest, src, tmp_path / "ok")
+    data = json.loads(manifest.read_text())
+    del data["content_version"]
+    manifest.write_text(json.dumps(data, indent=2) + "\n")
+    with pytest.raises(bde.EditionError) as excinfo:
+        bde.validate_only(manifest, source_root=src)
+    assert "content_version" in "\n".join(excinfo.value.errors)
+
+
+def test_content_version_must_be_strict_semver(manifest: Path, src: Path, tmp_path: Path) -> None:
+    _build(manifest, src, tmp_path / "ok")
+    data = json.loads(manifest.read_text())
+    data["content_version"] = "0.1"
+    manifest.write_text(json.dumps(data, indent=2) + "\n")
+    with pytest.raises(bde.EditionError) as excinfo:
+        bde.validate_only(manifest, source_root=src)
+    assert "content_version" in "\n".join(excinfo.value.errors)
 
 
 def test_update_hash_rewrites_only_the_hash_field(manifest: Path, src: Path) -> None:
@@ -775,7 +912,7 @@ def test_update_hash_rewrites_only_the_hash_field(manifest: Path, src: Path) -> 
     bde.update_hash(manifest, source_root=src)
     after = json.loads(manifest.read_text())
     assert after.pop("content_sha256")
-    before.pop("content_sha256", None)
+    assert after.pop("content_version") == before["version"]
     assert after == before
     assert list(after) == list(before)
 
@@ -789,9 +926,9 @@ def test_update_hash_refuses_when_validation_fails(manifest: Path, src: Path) ->
 
 def test_hash_ignores_the_version_field(manifest: Path, src: Path, tmp_path: Path) -> None:
     _build(manifest, src, tmp_path / "a")
-    data = json.loads(manifest.read_text())
-    data["version"] = "0.2.0"
-    manifest.write_text(json.dumps(data, indent=2) + "\n")
+    digest = json.loads(manifest.read_text())["content_sha256"]
+    _set_version(manifest, "0.2.0")
+    assert bde.update_hash(manifest, source_root=src) == digest
     bde.build_edition(manifest, tmp_path / "b", source_root=src)
 
 
@@ -1049,7 +1186,8 @@ def test_plugin_readme_covers_the_directory_requirements(
     lowered = readme.lower()
     assert "built-in web search" in lowered and "web fetch" in lowered
     assert "no personal data" in lowered
-    assert "runs no code" in lowered
+    assert "ships no code and runs nothing itself" in lowered
+    assert "runs no code" not in lowered
     assert "## Not investment advice" in readme
     assert "not personalized recommendations to buy, sell, hold or allocate" in lowered
     assert "qualified professional" in lowered
@@ -1424,13 +1562,20 @@ def test_real_edition_has_the_notice_on_every_skill(real_out: Path) -> None:
         "investment recommendation",
         "Stop-loss consideration",
         "Which stock is more attractive",
+        "stop-loss placement",
+        "risk/reward ratio",
+        "Market Positioning Insights",
+        "positioning advice",
     ],
 )
-def test_us_stock_analysis_has_no_personalized_recommendation_outputs(
+def test_no_edition_skill_has_personalized_recommendation_outputs(
     phrase: str, real_out: Path
 ) -> None:
-    for path in (_real_skill(real_out, "us-stock-analysis")).rglob("*.md"):
-        assert phrase not in _before_notice(path.read_text()), f"{phrase!r} in {path.name}"
+    skills_root = real_out / "plugins" / "tradermonty-research" / "skills"
+    files = sorted(skills_root.rglob("*.md"))
+    assert len(files) > 20
+    for path in files:
+        assert phrase not in _before_notice(path.read_text()), f"{phrase!r} in {path}"
 
 
 def test_us_stock_analysis_keeps_the_analytical_workflow(real_out: Path) -> None:
@@ -1515,9 +1660,200 @@ def test_privacy_sections_state_the_required_facts() -> None:
         "only instructions and reference text",
         "runs no scripts",
         "no network calls",
-        "stores nothing",
+        "the plugin itself stores nothing",
+        "your own workspace",
         "built-in tools",
         "anthropic",
         "receives no data",
     ):
         assert needle in lowered, needle
+
+
+# =============================================================================
+# Round 3: scanner bypasses, fail-closed override bases, real overrides.
+# =============================================================================
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        "hooks :\n  Stop: x\n",
+        '"hooks":\n  Stop: x\n',
+        "'hooks':\n  Stop: x\n",
+        '"hooks" :\n  Stop: x\n',
+        "Hooks:\n  Stop: x\n",
+    ],
+)
+def test_rejects_hooks_key_bypasses(block: str, manifest: Path, src: Path, tmp_path: Path) -> None:
+    _insert_frontmatter(src, block)
+    errors = _errors(manifest, src, tmp_path / "out")
+    assert any("SKILL.md" in e and "hooks" in e for e in errors), errors
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        'allowed-tools: "Read, Bash"\n',
+        '"allowed-tools": Bash\n',
+        "'allowed-tools': [Read, Bash]\n",
+        "allowed-tools : Bash(git status:*)\n",
+        '"allowed-tools" :\n  - Read\n  - Bash\n',
+    ],
+)
+def test_rejects_allowed_tools_key_bypasses(
+    block: str, manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    _insert_frontmatter(src, block)
+    errors = _errors(manifest, src, tmp_path / "out")
+    assert any("SKILL.md" in e and "allowed-tools" in e for e in errors), errors
+
+
+def test_allowed_tools_value_does_not_leak_into_the_next_key(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    _insert_frontmatter(src, "allowed-tools: Read\ncomment: runs in bash\n")
+    _build(manifest, src, tmp_path / "out")
+
+
+def test_bom_does_not_hide_frontmatter_keys(manifest: Path, src: Path, tmp_path: Path) -> None:
+    _insert_frontmatter(src, "hooks:\n  Stop: x\n")
+    path = _skill_md(src)
+    path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+    errors = _errors(manifest, src, tmp_path / "out")
+    assert any("SKILL.md" in e and "hooks" in e for e in errors), errors
+
+
+def test_bom_on_a_clean_skill_md_is_accepted(manifest: Path, src: Path, tmp_path: Path) -> None:
+    path = _skill_md(src)
+    path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+    _build(manifest, src, tmp_path / "out")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Today is (!`date`).",
+        "text!`date`",
+        "- item: [!`ls`]",
+    ],
+)
+def test_rejects_shell_injection_anywhere_in_a_line(
+    line: str, manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    ref = src / "skills" / SKILL / "references" / "report-template.md"
+    ref.write_text(f"intro\n{line}\n")
+    errors = _errors(manifest, src, tmp_path / "out")
+    assert any("report-template.md:2" in e and "shell" in e for e in errors), errors
+
+
+# --- fail closed on a missing upstream ------------------------------------------------
+
+
+def _rename_upstream(src: Path) -> None:
+    refs = src / "skills" / SKILL / "references"
+    (refs / "report-template.md").rename(refs / "report-template-v2.md")
+
+
+def test_override_fails_when_its_upstream_was_renamed(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    _override(src, "references/report-template.md", "# Replaced\n")
+    _build(manifest, src, tmp_path / "ok")
+    _rename_upstream(src)
+    with pytest.raises(bde.EditionError) as excinfo:
+        bde.build_edition(manifest, tmp_path / "out", source_root=src)
+    text = "\n".join(excinfo.value.errors)
+    assert "upstream renamed or deleted" in text and "re-check the override" in text
+
+
+def test_update_override_base_errors_when_the_upstream_is_missing(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    _override(src, "references/report-template.md", "# Replaced\n")
+    _build(manifest, src, tmp_path / "ok")
+    before = manifest.read_text()
+    _rename_upstream(src)
+    with pytest.raises(bde.EditionError) as excinfo:
+        bde.update_override_base(manifest, source_root=src)
+    assert "upstream renamed or deleted" in "\n".join(excinfo.value.errors)
+    assert manifest.read_text() == before
+
+
+def test_update_override_base_does_not_drop_an_entry_without_an_override(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    _override(src, "references/report-template.md", "# Replaced\n")
+    _build(manifest, src, tmp_path / "ok")
+    before = manifest.read_text()
+    (src / "directory" / "overrides" / SKILL / "references" / "report-template.md").unlink()
+    with pytest.raises(bde.EditionError) as excinfo:
+        bde.update_override_base(manifest, source_root=src)
+    assert "stale" in "\n".join(excinfo.value.errors)
+    assert manifest.read_text() == before
+
+
+def test_a_new_added_file_needs_no_base(manifest: Path, src: Path, tmp_path: Path) -> None:
+    _override(src, "references/brand-new.md", "# New\n")
+    _build(manifest, src, tmp_path / "ok")
+    assert (
+        "overrides_base" not in json.loads(manifest.read_text())
+        or not json.loads(manifest.read_text())["overrides_base"]
+    )
+
+
+# --- the real overrides ---------------------------------------------------------------------
+
+
+def test_real_technical_analysis_override_changes_only_the_trade_setup_wording(
+    real_out: Path,
+) -> None:
+    upstream = (REAL_ROOT / "skills/us-stock-analysis/references/technical-analysis.md").read_text()
+    built = (
+        _real_skill(real_out, "us-stock-analysis") / "references/technical-analysis.md"
+    ).read_text()
+    changed = [
+        (a, b) for a, b in zip(upstream.splitlines(), built.splitlines(), strict=True) if a != b
+    ]
+    assert len(upstream.splitlines()) == len(built.splitlines())
+    assert [a for a, _ in changed] == [
+        "- Used for stop-loss placement",
+        "8. **Determine risk/reward ratio**",
+    ]
+    assert "typical price swings" in changed[0][1]
+    assert "invalidate" in changed[1][1] and "monitor" in changed[1][1]
+
+
+def test_real_market_news_override_changes_only_the_positioning_block(real_out: Path) -> None:
+    rel = "references/report_template.md"
+    upstream = (REAL_ROOT / "skills/market-news-analyst" / rel).read_text().splitlines()
+    built = (_real_skill(real_out, "market-news-analyst") / rel).read_text().splitlines()
+    assert len(upstream) == len(built)
+    changed = [i for i, (a, b) in enumerate(zip(upstream, built, strict=True)) if a != b]
+    assert changed and max(changed) - min(changed) <= 3
+    text = "\n".join(built)
+    assert "### Market Signals" in text and "Market Positioning Insights" not in text
+    assert "current market positioning" not in text
+
+
+def test_real_quant_override_has_no_dangling_routes_or_execution_claims(real_out: Path) -> None:
+    text = _before_notice((_real_skill(real_out, "quant-method-selector") / "SKILL.md").read_text())
+    assert "Route missing hypothesis/rule design upstream" not in text
+    assert "ask the user to define them first" in text
+    assert "verified specialist" not in text
+    assert "hand it to their own tools" in text
+    assert "continue with available tools" not in text
+
+
+def test_real_overrides_base_is_recorded_for_every_replaced_file() -> None:
+    manifest = json.loads(REAL_MANIFEST.read_text())
+    expected = {
+        "us-stock-analysis": {
+            "SKILL.md",
+            "references/report-template.md",
+            "references/technical-analysis.md",
+        },
+        "market-news-analyst": {"references/report_template.md"},
+        "quant-method-selector": {"SKILL.md"},
+    }
+    assert {skill: set(files) for skill, files in manifest["overrides_base"].items()} == expected
+    assert manifest["content_version"] == manifest["version"]
