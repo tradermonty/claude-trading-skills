@@ -26,6 +26,8 @@ Related references (this runbook links rather than duplicates):
 - `docs/dev/metadata-and-workflow-schema.md` → the `skills-index.yaml` /
   `workflows/*.yaml` schema and validator error codes.
 - `workflows/README.md`, `skillsets/README.md` → manifest schemas.
+- [`claude-directory-edition.md`](claude-directory-edition.md) → the generated,
+  script-free `claude-directory` branch for the Claude plugin directory.
 
 ---
 
