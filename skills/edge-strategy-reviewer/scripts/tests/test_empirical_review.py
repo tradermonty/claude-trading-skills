@@ -110,6 +110,18 @@ def test_accepts_current_us_market_date(tmp_path, panel):
     assess(tmp_path, panel)
 
 
+def test_without_timezone_database(tmp_path, panel, monkeypatch):
+    from zoneinfo import ZoneInfoNotFoundError
+
+    import empirical_review
+
+    def missing(key):
+        raise ZoneInfoNotFoundError(key)
+
+    monkeypatch.setattr(empirical_review, "ZoneInfo", missing)
+    assert assess(tmp_path, panel)["decision"] == "ready_for_backtest"
+
+
 @pytest.mark.parametrize(
     "field,value",
     [

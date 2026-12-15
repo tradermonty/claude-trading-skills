@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from statistics import median
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 MIN_EVENTS = 30
 MIN_DATES = 10
@@ -38,9 +38,17 @@ def _measurement(row, key):
     return value
 
 
+def _market_today():
+    try:
+        zone = ZoneInfo("America/New_York")
+    except ZoneInfoNotFoundError:  # no IANA database (e.g. Windows without tzdata)
+        zone = timezone(timedelta(hours=-5))  # US Eastern standard time
+    return datetime.now(zone).date()
+
+
 def _events(rows):
     events = {}
-    today = datetime.now(ZoneInfo("America/New_York")).date()
+    today = _market_today()
     for row in rows:
         if not isinstance(row, dict):
             raise ValueError("Expected observation object")
