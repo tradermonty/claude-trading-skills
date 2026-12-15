@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 83 | 63 | 15 | 3 | 80 | 80 | 0 |
+| 84 | 63 | 15 | 3 | 81 | 81 | 0 |
 
 ## テストカバレッジ
 
@@ -35,7 +35,7 @@ generated: true
 
 | プロバイダ | 件数 |
 |---|---:|
-| FMP | 34 |
+| FMP | 35 |
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
@@ -93,6 +93,7 @@ generated: true
 | **Event Edge Miner** (`event-edge-miner`) | その他 (experimental) | はい | はい | not yet measured |
 | **Exit Manager** (`exit-manager`) | 本番 | はい | はい | not yet measured |
 | **Exposure Coach** (`exposure-coach`) | 本番 | はい | はい | 86.8% |
+| **Failed Rally Screener** (`failed-rally-screener`) | その他 (experimental) | はい | はい | not yet measured |
 | **Finviz Screener** (`finviz-screener`) | 本番 | はい | はい | 97.7% |
 | **FTD Detector** (`ftd-detector`) | 本番 | はい | はい | 91.6% |
 | **Futures Position Sizer** (`futures-position-sizer`) | 本番 | はい | はい | 93.5% |

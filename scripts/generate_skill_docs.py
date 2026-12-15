@@ -42,6 +42,7 @@ HAND_WRITTEN = frozenset(
         "position-sizer",
         "cross-sectional-edge-miner",
         "event-edge-miner",
+        "failed-rally-screener",
         "quant-method-selector",
         "relative-strength-ranker",
         "theme-detector",

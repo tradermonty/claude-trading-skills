@@ -991,6 +991,29 @@ skills:
   - exposure_decision
   workflows:
   - market-regime-daily
+- id: failed-rally-screener
+  display_name: Failed Rally Screener
+  category: advanced-satellite
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Track US stocks and ETFs after a heated weekly run-up and correction, flag failed rebounds, and record daily and weekly 20-period SMA breakdowns on completed bars.
+  timeframe: weekly
+  difficulty: advanced
+  integrations:
+  - id: csv_input
+    type: local_file
+    requirement: optional
+    note: Adjusted US daily OHLC CSV for offline or historical replay (--prices)
+  - id: fmp
+    type: market_data
+    requirement: optional
+    note: Optional fresh dividend-adjusted daily OHLC via FMP_API_KEY (--fmp); access depends on the FMP plan
+  inputs:
+  - daily_ohlc
+  outputs:
+  - failed_rally_watchlist
+  workflows: []
 - id: finviz-screener
   display_name: Finviz Screener
   category: swing-opportunity

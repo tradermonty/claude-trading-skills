@@ -19,7 +19,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 83 | 63 | 15 | 3 | 80 | 80 | 0 |
+| 84 | 63 | 15 | 3 | 81 | 81 | 0 |
 
 ## Test coverage
 
@@ -35,7 +35,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Provider | Count |
 |---|---:|
-| FMP | 34 |
+| FMP | 35 |
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
@@ -93,6 +93,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Event Edge Miner** (`event-edge-miner`) | other (experimental) | yes | yes | not yet measured |
 | **Exit Manager** (`exit-manager`) | production | yes | yes | not yet measured |
 | **Exposure Coach** (`exposure-coach`) | production | yes | yes | 86.8% |
+| **Failed Rally Screener** (`failed-rally-screener`) | other (experimental) | yes | yes | not yet measured |
 | **Finviz Screener** (`finviz-screener`) | production | yes | yes | 97.7% |
 | **FTD Detector** (`ftd-detector`) | production | yes | yes | 91.6% |
 | **Futures Position Sizer** (`futures-position-sizer`) | production | yes | yes | 93.5% |

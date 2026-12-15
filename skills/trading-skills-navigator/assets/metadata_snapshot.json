@@ -578,6 +578,30 @@
       "timeframe": "daily"
     },
     {
+      "category": "advanced-satellite",
+      "difficulty": "advanced",
+      "display_name": "Failed Rally Screener",
+      "id": "failed-rally-screener",
+      "integrations": [
+        {
+          "id": "csv_input",
+          "requirement": "optional",
+          "type": "local_file"
+        },
+        {
+          "id": "fmp",
+          "requirement": "optional",
+          "type": "market_data"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Track US stocks and ETFs after a heated weekly run-up and correction, flag failed rebounds, and record daily and weekly 20-period SMA breakdowns on completed bars.",
+      "timeframe": "weekly"
+    },
+    {
       "category": "swing-opportunity",
       "difficulty": "beginner",
       "display_name": "Finviz Screener",

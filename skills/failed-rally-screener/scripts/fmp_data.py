@@ -1,0 +1,81 @@
+"""Optional on-demand FMP EOD import. Never log URLs or API keys."""
+
+import json
+import os
+import re
+import sys
+import time
+from datetime import date
+from http.client import HTTPException
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+import pandas as pd
+
+ENDPOINT = "https://financialmodelingprep.com/stable/historical-price-eod/dividend-adjusted"
+
+
+class SymbolDataError(RuntimeError):
+    """Unusable data for one symbol; the scan excludes it and continues."""
+
+
+def pull(symbol, begin, end, key):
+    params = urlencode({"symbol": symbol, "from": str(begin), "to": str(end), "apikey": key})
+    for attempt in range(3):
+        try:
+            with urlopen(ENDPOINT + "?" + params, timeout=35) as response:
+                rows = json.load(response)
+            if not isinstance(rows, list):
+                raise RuntimeError(f"{symbol}: invalid FMP response. Check account access.")
+            records = []
+            for r in rows:
+                if not isinstance(r, dict) or r.get("symbol", symbol) != symbol:
+                    raise SymbolDataError(f"{symbol}: malformed FMP record or wrong symbol")
+                day = r.get("date")
+                if not isinstance(day, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+                    raise SymbolDataError(f"{symbol}: malformed FMP session date")
+                if not str(begin) <= day <= str(end):
+                    raise SymbolDataError(f"{symbol}: FMP returned a session outside the request")
+                records.append(
+                    dict(
+                        symbol=symbol,
+                        date=day,
+                        open=r["adjOpen"],
+                        high=r["adjHigh"],
+                        low=r["adjLow"],
+                        close=r["adjClose"],
+                        volume=r.get("volume"),
+                    )
+                )
+            return records
+        except HTTPError as e:
+            if e.code != 429 and e.code < 500:
+                raise RuntimeError(f"{symbol}: FMP HTTP {e.code}") from None
+        except (URLError, TimeoutError, HTTPException, ValueError):
+            pass
+        except (KeyError, TypeError):
+            raise SymbolDataError(f"{symbol}: expected adjusted FMP OHLC data") from None
+        if attempt < 2:
+            time.sleep(2 ** (attempt + 1))
+    raise RuntimeError(f"{symbol}: FMP unavailable after three attempts")
+
+
+def fetch(universe, start_year, end):
+    key = os.environ.get("FMP_API_KEY")
+    if not key:
+        raise ValueError("Provide FMP_API_KEY in the environment, or use --prices.")
+    records = []
+    for symbol in universe:
+        rows = []
+        try:
+            for y in range(start_year, end.year + 1, 5):
+                rows += pull(symbol, date(y, 1, 1), min(date(y + 4, 12, 31), end), key)
+                time.sleep(0.25)
+        except SymbolDataError as e:
+            print(f"WARNING: {e}; excluded", file=sys.stderr)
+            continue
+        records.extend(rows)
+    if not records:
+        raise ValueError("No prices returned by FMP")
+    return pd.DataFrame.from_records(records)
