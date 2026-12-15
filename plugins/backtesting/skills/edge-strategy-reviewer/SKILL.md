@@ -140,7 +140,7 @@ For a single draft, add `--evidence events.json --markdown-summary` to the
 Supply all signals for one fixed horizon, control and factor model. Count eligible
 security-days before dropping missing outcomes in `expected_events`. Use stable
 ASCII IDs (letters, digits, dot, colon, underscore or hyphen) and past or current
-session dates. A date later than today's US/Eastern date counts as future (fixed UTC-5 when
+session dates. A date later than today's US/Eastern date counts as future (fixed UTC-4 when
 no timezone database is installed). Include
 a current-session event only after its outcome is final. IDs are trimmed and case-insensitive. Identical repeats count once.
 Use only the fields shown above. The file digest applies to every row.

@@ -102,10 +102,9 @@ def test_reports_date_span(tmp_path, panel):
 
 
 def test_accepts_current_us_market_date(tmp_path, panel):
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
+    from empirical_review import _market_today
 
-    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    today = _market_today().isoformat()
     panel["observations"][0]["date"] = today
     assess(tmp_path, panel)
 

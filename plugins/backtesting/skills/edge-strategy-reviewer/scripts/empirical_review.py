@@ -42,7 +42,8 @@ def _market_today():
     try:
         zone = ZoneInfo("America/New_York")
     except ZoneInfoNotFoundError:  # no IANA database (e.g. Windows without tzdata)
-        zone = timezone(timedelta(hours=-5))  # US Eastern standard time
+        # Daylight time never rejects a current Eastern date.
+        zone = timezone(timedelta(hours=-4))
     return datetime.now(zone).date()
 
 
@@ -145,7 +146,7 @@ def review_evidence(path: Path, draft_sha256: str, verdict: str) -> dict:
         return decision("cost_erosion", "Costs consume the remaining factor-adjusted excess.")
     if report["median_net_bps"] <= 0:
         return decision(
-            "outlier_driven", "Median net excess is nonpositive; a few events drive the mean."
+            "outlier_driven", "Median net excess is nonpositive; the typical event does not pay."
         )
     if verdict != "PASS":
         return decision("design_blocked", f"Final design verdict is {verdict}.")
