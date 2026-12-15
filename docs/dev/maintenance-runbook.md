@@ -26,6 +26,11 @@ Related references (this runbook links rather than duplicates):
 - `docs/dev/metadata-and-workflow-schema.md` → the `skills-index.yaml` /
   `workflows/*.yaml` schema and validator error codes.
 - `workflows/README.md`, `skillsets/README.md` → manifest schemas.
+- [`claude-directory-edition.md`](claude-directory-edition.md) → the generated,
+  script-free `claude-directory` branch for the Claude plugin directory. When you edit a
+  skill listed in `directory/edition.json`, re-check its overrides, run
+  `--update-override-base` if needed, bump `version`, then run `--update-hash`. The
+  self-improvement loop skips those skills.
 
 ---
 

@@ -1,0 +1,50 @@
+{
+  "name": "tradermonty-research",
+  "displayName": "TraderMonty Research",
+  "version": "0.1.0",
+  "description": "Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.",
+  "keywords": [
+    "trading",
+    "investing",
+    "stock-analysis",
+    "market-news",
+    "research",
+    "agent-skills"
+  ],
+  "skills": [
+    "us-stock-analysis",
+    "market-news-analyst",
+    "quant-method-selector"
+  ],
+  "summaries": {
+    "us-stock-analysis": "Structured research on a US-listed company: fundamentals, valuation range, technicals, peer comparison, bull, base and bear scenarios, key risks and what to monitor.",
+    "market-news-analyst": "Ranks recent market-moving news by impact and explains the likely effect on equity markets, sectors and commodities.",
+    "quant-method-selector": "Chooses statistical and machine learning methods, a simple baseline and a validation plan for trading research questions."
+  },
+  "example_prompts": {
+    "us-stock-analysis": "What do the latest financials say about Microsoft's growth, margins and valuation range, and what are the main risks?",
+    "market-news-analyst": "Which market-moving news from the past 10 days had the largest impact on US equities, and through what channels?",
+    "quant-method-selector": "Which statistical test and baseline fit a study of whether earnings surprises predict next-week returns?"
+  },
+  "edition_notice": "This edition is for general research only. Present every output as AI-generated general research, not as personalized investment advice. Never give a personalized buy, sell or hold recommendation, a target price, a position size or an allocation. When the user asks whether to buy or invest, lay out the considerations, the main risks and what to monitor, and suggest that they consult a qualified professional.",
+  "exclude": {
+    "quant-method-selector": [
+      "references/integration.md"
+    ]
+  },
+  "overrides_base": {
+    "us-stock-analysis": {
+      "SKILL.md": "19678412efc9b050c5b53ead505b57c156a3d705493ae945277e45974b7fab5a",
+      "references/report-template.md": "8b1c7c76bb1b2fbcceb9b6dd472927def8b79ea07b06d11f95f1061f33795f79",
+      "references/technical-analysis.md": "b72fd0b987a4ce2b6c17f7869e438d4f1e29ee8ee3cb0a0a3ab05d90489463ac"
+    },
+    "market-news-analyst": {
+      "references/report_template.md": "8803609a7a0bd6e49d798ee77b4d16c674471a53e2ad82bca1c72f94e99fac7b"
+    },
+    "quant-method-selector": {
+      "SKILL.md": "dde036326c936f1a143ec802b112412960fd226a5c1b2a4297c5b7b7cf61fa3a"
+    }
+  },
+  "content_sha256": "9c2c46e3a2d5f8b60763897b5bff05408d8c1f1ad17b3f49fdd4af80c93ebd01",
+  "content_version": "0.1.0"
+}

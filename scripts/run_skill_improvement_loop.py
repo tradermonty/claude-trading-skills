@@ -222,14 +222,40 @@ def save_state(project_root: Path, state: dict) -> None:
 # ── Skill selection ──
 
 
+EDITION_MANIFEST = Path("directory") / "edition.json"
+
+
+def load_edition_skills(project_root: Path) -> set[str]:
+    """Skills listed in directory/edition.json; empty (with a warning) if unusable.
+
+    An automated PR that touches these skills always fails CI until a human bumps the
+    edition version and re-checks the overrides, so the loop leaves them alone.
+    """
+    path = project_root / EDITION_MANIFEST
+    try:
+        skills = json.loads(path.read_text(encoding="utf-8"))["skills"]
+        if not isinstance(skills, list) or not all(isinstance(s, str) for s in skills):
+            raise ValueError("'skills' must be a list of strings")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        logger.warning("Cannot read %s (%s); not skipping any edition skill.", path.name, exc)
+        return set()
+    return set(skills)
+
+
 def discover_skills(project_root: Path) -> list[str]:
-    """Return sorted skill names, excluding the reviewer itself."""
+    """Return sorted skill names, excluding the reviewer and the directory-edition skills."""
     skills_dir = project_root / "skills"
     if not skills_dir.is_dir():
         return []
+    edition_skills = load_edition_skills(project_root)
     names = []
     for child in sorted(skills_dir.iterdir()):
-        if child.is_dir() and (child / "SKILL.md").exists() and child.name != SELF_SKILL_NAME:
+        if (
+            child.is_dir()
+            and (child / "SKILL.md").exists()
+            and child.name != SELF_SKILL_NAME
+            and child.name not in edition_skills
+        ):
             names.append(child.name)
     return names
 
