@@ -547,7 +547,7 @@ def test_generated_metadata_fields(manifest: Path, src: Path, tmp_path: Path) ->
         "privacyPolicyUrl",
     ]
     assert plugin["displayName"] == "Test Edition"
-    assert plugin["icon"] == "./assets/logo.png"
+    assert plugin["icon"] == "./.claude-plugin/icon.png"
     assert plugin["supportUrl"] == "https://github.com/tradermonty/claude-trading-skills/issues"
     assert plugin["documentationUrl"] == "https://tradermonty.github.io/claude-trading-skills/"
     assert plugin["privacyPolicyUrl"].startswith(
@@ -559,7 +559,8 @@ def test_generated_metadata_fields(manifest: Path, src: Path, tmp_path: Path) ->
     assert plugin["repository"] == "https://github.com/tradermonty/claude-trading-skills"
     assert plugin["author"] == {"name": "tradermonty"}
     assert (plugin_root / "skills" / SKILL / "SKILL.md").is_file()
-    assert (plugin_root / "assets" / "logo.png").is_file()
+    assert (plugin_root / ".claude-plugin" / "icon.png").is_file()
+    assert not (plugin_root / "assets").exists()
 
 
 def test_plugin_json_matches_existing_plugin_field_shape(
@@ -582,7 +583,9 @@ def test_logo_is_optional(manifest: Path, src: Path, tmp_path: Path) -> None:
     (src / "assets" / "logo.png").unlink()
     out = tmp_path / "out"
     _build(manifest, src, out)
-    assert not (out / "plugins" / "test-edition" / "assets").exists()
+    plugin_root = out / "plugins" / "test-edition"
+    assert not (plugin_root / ".claude-plugin" / "icon.png").exists()
+    assert "icon" not in json.loads((plugin_root / ".claude-plugin" / "plugin.json").read_text())
 
 
 def test_readme_states_the_three_facts(manifest: Path, src: Path, tmp_path: Path) -> None:

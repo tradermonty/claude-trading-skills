@@ -1,7 +1,7 @@
 {
   "name": "tradermonty-research",
   "displayName": "TraderMonty Research",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.",
   "keywords": [
     "trading",
@@ -45,6 +45,6 @@
       "SKILL.md": "dde036326c936f1a143ec802b112412960fd226a5c1b2a4297c5b7b7cf61fa3a"
     }
   },
-  "content_sha256": "9c2c46e3a2d5f8b60763897b5bff05408d8c1f1ad17b3f49fdd4af80c93ebd01",
-  "content_version": "0.1.0"
+  "content_sha256": "1c2be9b6f53ccc76f0935d50e556de0e297816f73f89c21ecf5de1e7ebe05b95",
+  "content_version": "0.1.1"
 }
