@@ -60,7 +60,14 @@ def test_unknown_distinct_from_zero(inputs, axis):
 
 @pytest.mark.parametrize(
     "field",
-    ["counterparty", "persistence", "resolution", "control", "falsifier", "evidence_source"],
+    [
+        "counterparty",
+        "persistence",
+        "resolution",
+        "control",
+        "falsifier",
+        "evidence_source",
+    ],
 )
 def test_required(inputs, field):
     inputs[0]["candidates"][2][field] = " "
@@ -103,7 +110,9 @@ def test_cli():
     ]
 
     def run(horizon):
-        return json.loads(subprocess.check_output([*cmd, "--horizon", horizon], cwd=ROOT))
+        return json.loads(
+            subprocess.check_output([*cmd, "--horizon", horizon], cwd=ROOT)
+        )
 
     assert [r["variant"] for r in run("5")["ranked"]] == ["bounce-5"]
     assert not run("3")["ranked"]
@@ -111,10 +120,61 @@ def test_cli():
 
 def test_same_batch_alias_is_variant_even_when_representative_filtered(inputs):
     cards = inputs[0]["candidates"]
-    cards.append(dict(cards[-1], family="index addition", variant="addition-6", horizon_sessions=6))
+    cards.append(
+        dict(
+            cards[-1], family="index addition", variant="addition-6", horizon_sessions=6
+        )
+    )
     rows = search(*inputs, mechanism="index-demand")["ranked"]
     assert [(row["variant"], row["novelty"]) for row in rows] == [
         ("addition-5", "new_mechanism"),
         ("addition-6", "parameter_variant"),
     ]
     assert search(*inputs, horizon=6)["ranked"] == [rows[1]]
+
+
+def test_duplicate_json_keys_rejected(tmp_path):
+    """A repeated key must fail loudly, not silently keep the last value."""
+    catalog_src = (ROOT / "examples" / "equity_catalog.json").read_text()
+    ledger_src = (ROOT / "examples" / "equity_ledger.json").read_text()
+    dup_ledger = ledger_src.replace(
+        '"status": "blocked"', '"status": "blocked", "status": "tested"', 1
+    )
+    assert dup_ledger != ledger_src
+    catalog_path = tmp_path / "catalog.json"
+    ledger_path = tmp_path / "ledger.json"
+    catalog_path.write_text(catalog_src)
+    ledger_path.write_text(dup_ledger)
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "scripts/equity_search.py",
+            "--catalog",
+            str(catalog_path),
+            "--ledger",
+            str(ledger_path),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode != 0
+    assert "duplicate" in (proc.stderr + proc.stdout).lower()
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda catalog, ledger: ledger["entries"][0].update(blocked=True),
+        lambda catalog, ledger: catalog["candidates"][0].update(lookahead=True),
+        lambda catalog, ledger: catalog["candidates"][0]["control"].update(
+            uses_close=True
+        ),
+        lambda catalog, ledger: catalog["families"][0].update(bogus=True),
+    ],
+)
+def test_unknown_fields_rejected(inputs, mutate):
+    mutate(*inputs)
+    with pytest.raises(ValueError, match="unexpected"):
+        search(*inputs)
