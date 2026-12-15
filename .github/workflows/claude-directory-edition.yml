@@ -21,8 +21,9 @@ permissions:
 jobs:
   publish:
     name: Build and publish directory edition
-    # workflow_dispatch can run from any ref; only main may publish.
-    if: github.ref == 'refs/heads/main'
+    # Only the upstream repository may publish, never a fork; workflow_dispatch can run
+    # from any ref, but only main publishes.
+    if: github.repository == 'tradermonty/claude-trading-skills' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

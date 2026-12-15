@@ -29,8 +29,11 @@ fi
 
 work=$(mktemp -d)
 wt="$work/publish"
+# A throwaway local branch carries the commit; the source branches are never touched.
+tmp_branch="edition-publish-$$"
 cleanup() {
   git worktree remove --force "$wt" >/dev/null 2>&1 || true
+  git branch -D "$tmp_branch" >/dev/null 2>&1 || true
   rm -rf "$work"
   git worktree prune >/dev/null 2>&1 || true
 }
@@ -42,11 +45,11 @@ status=$?
 set -e
 
 if [ "$status" -eq 0 ]; then
-  git fetch --no-tags --depth=1 "$remote" "+refs/heads/$branch:refs/remotes/$remote/$branch"
-  git worktree add -B "$branch" "$wt" "refs/remotes/$remote/$branch"
+  git fetch --no-tags --depth=1 "$remote" "refs/heads/$branch"
+  git worktree add -b "$tmp_branch" "$wt" FETCH_HEAD
 elif [ "$status" -eq 2 ]; then
   echo "Branch $branch does not exist on $remote; creating it as an orphan"
-  git worktree add --orphan -b "$branch" "$wt"
+  git worktree add --orphan -b "$tmp_branch" "$wt"
 else
   echo "Error: could not query $remote for branch $branch (git ls-remote exit $status)" >&2
   exit 1

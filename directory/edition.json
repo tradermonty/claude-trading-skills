@@ -15,5 +15,31 @@
     "us-stock-analysis",
     "market-news-analyst",
     "quant-method-selector"
-  ]
+  ],
+  "summaries": {
+    "us-stock-analysis": "Structured research on a US-listed company: fundamentals, valuation range, technicals, peer comparison, bull, base and bear scenarios, key risks and what to monitor.",
+    "market-news-analyst": "Ranks recent market-moving news by impact and explains the likely effect on equity markets, sectors and commodities.",
+    "quant-method-selector": "Chooses statistical and machine learning methods, a simple baseline and a validation plan for trading research questions."
+  },
+  "example_prompts": {
+    "us-stock-analysis": "What do the latest financials say about Microsoft's growth, margins and valuation range, and what are the main risks?",
+    "market-news-analyst": "Which market-moving news from the past 10 days had the largest impact on US equities, and through what channels?",
+    "quant-method-selector": "Which statistical test and baseline fit a study of whether earnings surprises predict next-week returns?"
+  },
+  "edition_notice": "This edition is for general research only. Present every output as AI-generated general research, not as personalized investment advice. Never give a personalized buy, sell or hold recommendation, a target price, a position size or an allocation. When the user asks whether to buy or invest, lay out the considerations, the main risks and what to monitor, and suggest that they consult a qualified professional.",
+  "exclude": {
+    "quant-method-selector": [
+      "references/integration.md"
+    ]
+  },
+  "overrides_base": {
+    "us-stock-analysis": {
+      "SKILL.md": "19678412efc9b050c5b53ead505b57c156a3d705493ae945277e45974b7fab5a",
+      "references/report-template.md": "8b1c7c76bb1b2fbcceb9b6dd472927def8b79ea07b06d11f95f1061f33795f79"
+    },
+    "quant-method-selector": {
+      "SKILL.md": "dde036326c936f1a143ec802b112412960fd226a5c1b2a4297c5b7b7cf61fa3a"
+    }
+  },
+  "content_sha256": "4ad6004703f804e3ba6f8728a952d946b4c81b0aba17e2637e7b7d2665939d4a"
 }
