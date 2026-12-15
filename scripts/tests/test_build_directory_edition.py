@@ -560,7 +560,10 @@ def test_generated_metadata_fields(manifest: Path, src: Path, tmp_path: Path) ->
     assert plugin["author"] == {"name": "tradermonty"}
     assert (plugin_root / "skills" / SKILL / "SKILL.md").is_file()
     assert (plugin_root / ".claude-plugin" / "icon.png").is_file()
-    assert not (plugin_root / "assets").exists()
+    # The portal listing still points at the first submission path.
+    assert (plugin_root / "assets" / "logo.png").read_bytes() == (
+        src / "assets" / "logo.png"
+    ).read_bytes()
 
 
 def test_plugin_json_matches_existing_plugin_field_shape(
@@ -585,6 +588,7 @@ def test_logo_is_optional(manifest: Path, src: Path, tmp_path: Path) -> None:
     _build(manifest, src, out)
     plugin_root = out / "plugins" / "test-edition"
     assert not (plugin_root / ".claude-plugin" / "icon.png").exists()
+    assert not (plugin_root / "assets").exists()
     assert "icon" not in json.loads((plugin_root / ".claude-plugin" / "plugin.json").read_text())
 
 
@@ -1617,9 +1621,16 @@ def test_quant_method_selector_drops_the_integration_reference(real_out: Path) -
 
 
 def test_market_news_analyst_is_upstream_plus_the_notice(real_out: Path) -> None:
+    # The override only shortens the frontmatter description; the body is upstream.
     upstream = (REAL_ROOT / "skills" / "market-news-analyst" / "SKILL.md").read_text()
     built = (_real_skill(real_out, "market-news-analyst") / "SKILL.md").read_text()
-    assert _before_notice(built).rstrip() == upstream.rstrip()
+    up_lines = upstream.rstrip().split("\n")
+    built_lines = _before_notice(built).rstrip().split("\n")
+    assert up_lines[2].startswith("description: This skill should be used")
+    description = built_lines[2]
+    assert description.startswith("description: Ranks recent market-moving news by impact")
+    assert len(description) < len(up_lines[2])
+    assert built_lines[:2] + built_lines[3:] == up_lines[:2] + up_lines[3:]
 
 
 def test_real_plugin_readme_and_example_prompts(real_out: Path) -> None:
@@ -1855,7 +1866,7 @@ def test_real_overrides_base_is_recorded_for_every_replaced_file() -> None:
             "references/report-template.md",
             "references/technical-analysis.md",
         },
-        "market-news-analyst": {"references/report_template.md"},
+        "market-news-analyst": {"SKILL.md", "references/report_template.md"},
         "quant-method-selector": {"SKILL.md"},
     }
     assert {skill: set(files) for skill, files in manifest["overrides_base"].items()} == expected
