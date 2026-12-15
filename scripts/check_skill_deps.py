@@ -254,6 +254,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--drafts-dir"),
         )
     ],
+    "failed-rally-screener": [
+        SmokeContract(
+            "skills/failed-rally-screener/scripts/screen_failed_rally.py",
+            ("--help",),
+            expect_out=("usage:", "--prices"),
+        )
+    ],
     "ftd-detector": [
         SmokeContract(
             "skills/ftd-detector/scripts/ftd_detector.py",

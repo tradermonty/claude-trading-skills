@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全83個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全84個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -74,6 +74,7 @@ permalink: /ja/skill-catalog/
 | `event-edge-miner` | `research_only` | — |
 | `exit-manager` | `standalone` | Evaluates user-supplied long positions without broker execution or workflow handoffs. |
 | `exposure-coach` | `workflow_step` | — |
+| `failed-rally-screener` | `research_only` | — |
 | `finviz-screener` | `standalone` | Builds a screener URL directly from a user's standalone screening request. |
 | `ftd-detector` | `standalone` | Runs an independent follow-through-day assessment when requested. |
 | `futures-position-sizer` | `workflow_step` | — |
@@ -142,6 +143,7 @@ permalink: /ja/skill-catalog/
 | **[Relative Strength Ranker]({{ '/ja/skills/relative-strength-ranker/' | relative_url }})** | 明示した米国株リスト全体を、営業日を揃えた調整済み価格と複数期間リターンで順位付け。実際の0〜100パーセンタイル、表示フィルター後も保持する元の順位、取得範囲の監査を提供。保存済みスナップショットで計算でき、FMP取得は任意。Beta | <span class="badge badge-optional">FMP任意</span> |
 | **Stockbee Momentum Burst Screener** | Stockbee型の短期モメンタムバースト候補をスクリーニング。4%ブレイクアウト、ドルブレイクアウト、レンジ拡大トリガーをセットアップ品質・リスク幅で0-100点（A/B/Watch）評価。候補生成専用で technical-analyst / position-sizer に接続 | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">ローカルJSON任意</span> |
 | **[Stockbee Exhaustion Hammer Screener]({{ '/ja/skills/stockbee-exhaustion-hammer-screener/' | relative_url }})** | Stockbee型の売り枯れハンマー候補をスクリーニング。流動性、直前モメンタム、押し目の深さ、undercut/reclaim、長い下ヒゲ、終値位置、ストップまでのリスクを評価する候補生成専用スキル | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">ローカルJSON任意</span> |
+| **[Failed Rally Screener]({{ '/ja/skills/failed-rally-screener/' | relative_url }})** | 週足で過熱上昇した米国株・ETFを調整後から追跡し、戻りの失敗と、確定足での20日線・20週線割れを記録する。リサーチ用の監視リストで、建玉計算や発注はしない。実験的 | <span class="badge badge-optional">FMP任意</span> |
 | **Finviz Screener** | 自然言語（日本語/英語）でFinVizスクリーニング条件を構築。500以上のフィルターコードに対応し、Chromeで結果を表示。**テーマクロス検索**（30以上のテーマ × 268サブテーマ）で「AI × 物流」「データセンター × 電力」等のナラティブベース検索が可能 | <span class="badge badge-optional">FINVIZ任意</span> |
 | **Value Dividend Screener** | 高配当バリュー株をスクリーニング。P/E、P/B、配当利回り、3年成長トレンドで多段階フィルタリング | <span class="badge badge-api">FMP必須</span> <span class="badge badge-optional">FINVIZ推奨</span> |
 | **[US Undervalued Growth Screener]({{ '/ja/skills/us-undervalued-growth-screener/' | relative_url }})** | Claude Code向け米国中小型GARPスクリーナー。FMP直接取得パイプラインとローカルキャッシュ、FY1予想正規化、流動性検証、フォワード同一基準バリュエーション、SBC調整FCF、公開前監査、自己完結型エビデンスバンドル | <span class="badge badge-optional">FMP推奨</span> |
@@ -350,6 +352,7 @@ permalink: /ja/skill-catalog/
 | Edge Strategy Designer | - | - | - |
 | Edge Strategy Reviewer | - | - | - |
 | Exposure Coach | - | - | - |
+| Failed Rally Screener | 任意 | - | - |
 | Finviz Screener | - | 任意 | - |
 | FTD Detector | 必須 | - | - |
 | Futures Position Sizer | - | - | - |
