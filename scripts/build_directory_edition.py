@@ -712,6 +712,10 @@ def _write_generated(manifest: dict, source_root: Path, stage: Path, errors: lis
     if logo.is_file():
         # The directory listing reads the icon from .claude-plugin/icon.png.
         shutil.copyfile(logo, plugin_root / ".claude-plugin" / "icon.png")
+        # The portal's listing kept the first submission's icon path,
+        # ./assets/logo.png, so ship the logo there as well.
+        (plugin_root / "assets").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(logo, plugin_root / "assets" / "logo.png")
 
 
 def _version_tuple(version: str) -> tuple[int, int, int]:
