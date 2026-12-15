@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
+# Tolerance so a price exactly at a threshold is not rejected by float error.
 EPS = 1e-9
 
 
@@ -94,7 +95,7 @@ def _snapshot(b, i, j, peak, floor, setup, correction, anchor):
     stage = "correction" if correction else "peak_watch"
     if setup:
         depth = (setup.top - wl[active_floor]) / (wh[peak] - wl[active_floor])
-        stage = "deep_retest" if depth >= rules.deep / 100 else "rebound"
+        stage = "deep_retest" if depth >= rules.deep / 100 - EPS else "rebound"
         if setup.day or setup.week:
             stage = (
                 "both_fired"
@@ -191,10 +192,9 @@ def scan(symbol, kind, series, cutoff, rules=Rules()):
             floor = correction = setup = None
             top = 0.0
             gain, ext = wh[j] / wc[j - 26] - 1, wh[j] / wm[j] - 1
-            # Tolerance keeps a ratio exactly at a threshold from failing on float error.
             heat = bool(gain >= rules.gain / 100 - EPS and ext >= rules.ext / 100 - EPS)
         elif peak is not None:
-            limit = (1 - rules.drop / 100) * wh[peak]
+            limit = (1 - rules.drop / 100 + EPS) * wh[peak]
             if floor is None or wl[j] < wl[floor]:
                 floor, top = j, 0.0
             else:
@@ -206,7 +206,7 @@ def scan(symbol, kind, series, cutoff, rules=Rules()):
                     else low + (wh[peak] - low) * rules.recovery / 100
                 )
                 # A qualifying recross starts a new setup; freeze that setup's low.
-                if low <= limit and wl[j] > low and wc[j - 1] < level <= wc[j]:
+                if low <= limit and wl[j] > low and wc[j - 1] < level - EPS * wh[peak] <= wc[j]:
                     setup = Setup(j, floor, top)
             if correction is None and wl[floor] <= limit:
                 correction = day[i]

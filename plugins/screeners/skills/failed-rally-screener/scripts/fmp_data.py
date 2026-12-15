@@ -20,6 +20,16 @@ class SymbolDataError(RuntimeError):
     """Unusable data for one symbol; the scan excludes it and continues."""
 
 
+def _is_session_date(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
 def pull(symbol, begin, end, key):
     params = urlencode({"symbol": symbol, "from": str(begin), "to": str(end), "apikey": key})
     for attempt in range(3):
@@ -33,7 +43,7 @@ def pull(symbol, begin, end, key):
                 if not isinstance(r, dict) or r.get("symbol", symbol) != symbol:
                     raise SymbolDataError(f"{symbol}: malformed FMP record or wrong symbol")
                 day = r.get("date")
-                if not isinstance(day, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+                if not _is_session_date(day):
                     raise SymbolDataError(f"{symbol}: malformed FMP session date")
                 if not str(begin) <= day <= str(end):
                     raise SymbolDataError(f"{symbol}: FMP returned a session outside the request")

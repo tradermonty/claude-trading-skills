@@ -241,6 +241,27 @@ class ReviewFindingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.load_calendar(path)
 
+    def test_exact_ten_percent_correction_counts(self):
+        g = make_bars() * 0.02
+        g.loc["2025-07-07":"2025-07-11", "high"] = 3.30
+        g.loc["2025-07-14":"2025-07-18", ["open", "high", "low", "close"]] = (3.0, 3.05, 2.97, 3.0)
+        state = scan("TST", "Stock", g, pd.Timestamp("2025-07-18"), Rules())[0]
+        self.assertEqual(state["stage"], "correction")
+
+    def test_impossible_fmp_date_excludes_only_that_symbol(self):
+        bars = make_bars().iloc[:5]
+        bad = fmp_rows(bars, "AAA")
+        bad[0]["date"] = "2025-02-30"
+        with (
+            patch.object(
+                fmp_data, "urlopen", side_effect=[response(bad), response(fmp_rows(bars, "BBB"))]
+            ),
+            patch.object(fmp_data.time, "sleep"),
+            patch.dict(os.environ, FMP_API_KEY="k"),  # pragma: allowlist secret
+        ):
+            df = fmp_data.fetch({"AAA": "Stock", "BBB": "Stock"}, 2025, date(2025, 12, 31))
+        self.assertEqual(set(df.symbol), {"BBB"})
+
 
 if __name__ == "__main__":
     unittest.main()
