@@ -140,7 +140,8 @@ For a single draft, add `--evidence events.json --markdown-summary` to the
 Supply all signals for one fixed horizon, control and factor model. Count eligible
 security-days before dropping missing outcomes in `expected_events`. Use stable
 ASCII IDs (letters, digits, dot, colon, underscore or hyphen) and past or current
-session dates. IDs are trimmed and case-insensitive. Identical repeats count once.
+session dates no later than the current UTC calendar date. Submit only finalized
+outcomes, including for current-day rows. IDs are trimmed and case-insensitive. Identical repeats count once.
 Use only the fields shown above. The file digest applies to every row.
 Unknown fields, conflicting repeats, future dates and hash mismatches fail the
 command. Consume reports only after exit code zero. The caller must verify the
@@ -155,7 +156,10 @@ Read `reviews[0].empirical_review` separately from the design verdict. Coverage
 is complete unique events divided by expected events (undefined for zero).
 These provisional screening thresholds require full coverage, at least 30
 events on at least 10 dates and at most 25% of events per date or security.
-The first failed check explains the decision. Event-weighted mean gross excess,
-adjusted excess and adjusted excess less costs must each be positive. Only a
+The report includes the first and last observed dates and the elapsed calendar
+days between them. An empty panel has no date span. The first failed check explains
+the decision. Event-weighted mean gross excess,
+adjusted excess and adjusted excess less costs must each be positive. The median
+of per-event factor-adjusted excess after costs must also be positive. Only a
 final design PASS can then reach `ready_for_backtest`. This qualifies a draft
 for further research and makes no claim of statistical significance or live viability.

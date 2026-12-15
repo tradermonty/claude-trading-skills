@@ -81,6 +81,8 @@ python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
   --output-dir reports/ --evidence events.json --markdown-summary
 ```
 
+観測日は現在のUTC暦日までとし、結果が確定した観測のみを渡してください。実測レポートには観測の初日・最終日とその間の経過暦日数が表示されます。バックテスト準備可の判定には、既存の平均値や件数などの条件に加え、イベントごとのファクター調整後・コスト控除後の超過リターンの中央値が正であることが必要です。
+
 ---
 
 ## 5. ワークフロー

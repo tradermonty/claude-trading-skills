@@ -8,6 +8,7 @@ from collections import Counter
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
+from statistics import median
 
 MIN_EVENTS = 30
 MIN_DATES = 10
@@ -80,6 +81,11 @@ def review_evidence(path: Path, draft_sha256: str, verdict: str) -> dict:
     if n > expected:
         raise ValueError("More unique events than expected_events")
     dates = Counter(day for _, day in events)
+    first_date = min(dates, default=None)
+    last_date = max(dates, default=None)
+    date_span_days = (
+        (date.fromisoformat(last_date) - date.fromisoformat(first_date)).days if dates else None
+    )
     securities = Counter(security for security, _ in events)
     complete = [values for values in events.values() if None not in values]
     report = {
@@ -94,6 +100,9 @@ def review_evidence(path: Path, draft_sha256: str, verdict: str) -> dict:
         "unique_events": n,
         "duplicate_rows": len(rows) - n,
         "distinct_dates": len(dates),
+        "first_date": first_date,
+        "last_date": last_date,
+        "date_span_days": date_span_days,
         "complete_events": len(complete),
         "coverage": len(complete) / expected if expected else None,
         "max_date_share": max(dates.values()) / n if n else None,
@@ -116,10 +125,12 @@ def review_evidence(path: Path, draft_sha256: str, verdict: str) -> dict:
         return decision("concentration", f"One date or security exceeds {MAX_SHARE:.0%} of events.")
 
     gross, adjusted, costs = map(sum, zip(*complete))
+    median_net = median(adjusted_bps - cost for _, adjusted_bps, cost in complete)
     report.update(
         mean_gross_excess_bps=float(gross / n),
         mean_factor_adjusted_bps=float(adjusted / n),
         mean_net_bps=float((adjusted - costs) / n),
+        median_net_bps=float(median_net),
     )
     if gross <= 0:
         return decision("no_predictive_edge", "Mean gross excess is nonpositive.")
@@ -127,9 +138,13 @@ def review_evidence(path: Path, draft_sha256: str, verdict: str) -> dict:
         return decision("factor_exposure", "Factor adjustment removes the positive mean excess.")
     if adjusted <= costs:
         return decision("cost_erosion", "Costs consume the remaining factor-adjusted excess.")
+    if median_net <= 0:
+        return decision(
+            "nonpositive_median_net", "Median factor-adjusted excess after costs is nonpositive."
+        )
     if verdict != "PASS":
         return decision("design_blocked", f"Final design verdict is {verdict}.")
     return decision(
         "ready_for_backtest",
-        "Design passed with complete, dispersed events and positive gross, adjusted and net means.",
+        "Design passed with complete, dispersed events and positive gross, adjusted and net means and a positive net median.",
     )

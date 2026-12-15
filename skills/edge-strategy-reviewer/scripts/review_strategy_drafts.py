@@ -795,6 +795,16 @@ def build_markdown_summary(output: dict) -> str:
                     "",
                 ]
             )
+            if evidence["first_date"] is not None:
+                lines.append(
+                    f"Observed dates: {evidence['first_date']} to {evidence['last_date']} "
+                    f"({evidence['date_span_days']} elapsed calendar days)."
+                )
+            if "median_net_bps" in evidence:
+                lines.append(
+                    f"Median factor-adjusted excess after costs: {evidence['median_net_bps']} bps."
+                )
+            lines.append("")
         if r.get("export_eligible"):
             lines.append("**Export eligible**")
         lines.append("")

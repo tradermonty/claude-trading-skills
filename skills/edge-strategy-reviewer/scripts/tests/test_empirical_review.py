@@ -50,6 +50,20 @@ def test_decisions(tmp_path, panel, field, value, decision):
     assert result["decision"] == decision and result["reason"]
 
 
+@pytest.mark.parametrize("net_bps", [-10, 0])
+def test_outlier_cannot_establish_readiness(tmp_path, panel, net_bps):
+    rows = panel["observations"]
+    for row in rows:
+        row.update(gross_excess_bps=net_bps, factor_adjusted_bps=net_bps + 2)
+    rows[0].update(gross_excess_bps=1_000_000, factor_adjusted_bps=1_000_000)
+    result = assess(tmp_path, panel)
+    assert result["mean_gross_excess_bps"] > 0
+    assert result["mean_factor_adjusted_bps"] > 0
+    assert result["mean_net_bps"] > 0
+    assert result["median_net_bps"] == net_bps
+    assert result["decision"] == "nonpositive_median_net"
+
+
 def test_coverage(tmp_path, panel):
     rows = panel["observations"]
     rows.pop()
@@ -69,7 +83,10 @@ def test_dates_and_clusters(tmp_path, panel):
     rows = panel["observations"]
     for row in rows:
         row["date"] = "2020-01-01"
-    assert assess(tmp_path, panel)["decision"] == "insufficient_events"
+    result = assess(tmp_path, panel)
+    assert result["decision"] == "insufficient_events"
+    assert result["first_date"] == result["last_date"] == "2020-01-01"
+    assert result["date_span_days"] == 0
     for i, row in enumerate(rows[:10]):
         row["date"] = f"2020-02-{i + 1:02}"
     assert assess(tmp_path, panel)["decision"] == "concentration"
@@ -134,7 +151,16 @@ def test_cli(tmp_path, panel, well_formed_breakout_draft, no_volume_filter_draft
     assert review == legacy
     assert result["decision"] == ("design_blocked" if flag else "ready_for_backtest")
     assert result["mean_net_bps"] == 4
-    assert result["decision"] in (tmp_path / "review_summary.md").read_text()
+    assert result["median_net_bps"] == 4
+    assert (result["first_date"], result["last_date"], result["date_span_days"]) == (
+        "2020-01-01",
+        "2020-01-10",
+        9,
+    )
+    summary = (tmp_path / "review_summary.md").read_text()
+    assert result["decision"] in summary
+    assert "2020-01-01 to 2020-01-10 (9 elapsed calendar days)" in summary
+    assert "Median factor-adjusted excess after costs: 4.0 bps" in summary
     draft.write_text(draft.read_text() + "\n")
     assert rsd.main(args) == 1
     assert rsd.main(["--drafts-dir", str(tmp_path), "--evidence", str(evidence)]) == 1

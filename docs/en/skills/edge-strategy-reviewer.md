@@ -82,6 +82,8 @@ python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
   --output-dir reports/ --evidence events.json --markdown-summary
 ```
 
+Use finalized outcomes dated no later than the current UTC calendar date. The empirical report shows the first and last observation dates and the elapsed calendar days between them. Readiness requires a positive median per-event factor-adjusted excess after costs in addition to positive means and the other evidence checks.
+
 ---
 
 ## 5. Workflow
