@@ -1,0 +1,44 @@
+name: Claude directory edition
+
+# Generates the script-free edition (see docs/dev/claude-directory-edition.md)
+# and publishes it to the claude-directory branch. The branch is generated:
+# nothing is edited there by hand, and history accumulates (no force-push).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Serialize runs so two pushes cannot race on the branch. Do not cancel an
+# in-flight publish.
+concurrency:
+  group: claude-directory-edition
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build and publish directory edition
+    # Only the upstream repository may publish, never a fork; workflow_dispatch can run
+    # from any ref, but only main publishes.
+    if: github.repository == 'tradermonty/claude-trading-skills' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Build directory edition
+        run: python3 scripts/build_directory_edition.py --out "$RUNNER_TEMP/edition"
+
+      - name: Publish to claude-directory
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: bash scripts/publish_directory_edition.sh "$RUNNER_TEMP/edition" "$SOURCE_SHA"
