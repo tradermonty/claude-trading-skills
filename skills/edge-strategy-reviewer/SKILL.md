@@ -140,7 +140,9 @@ For a single draft, add `--evidence events.json --markdown-summary` to the
 Supply all signals for one fixed horizon, control and factor model. Count eligible
 security-days before dropping missing outcomes in `expected_events`. Use stable
 ASCII IDs (letters, digits, dot, colon, underscore or hyphen) and past or current
-session dates. IDs are trimmed and case-insensitive. Identical repeats count once.
+session dates. A date later than today's US/Eastern date counts as future (fixed UTC-4 when
+no timezone database is installed). Include
+a current-session event only after its outcome is final. IDs are trimmed and case-insensitive. Identical repeats count once.
 Use only the fields shown above. The file digest applies to every row.
 Unknown fields, conflicting repeats, future dates and hash mismatches fail the
 command. Consume reports only after exit code zero. The caller must verify the
@@ -156,6 +158,10 @@ is complete unique events divided by expected events (undefined for zero).
 These provisional screening thresholds require full coverage, at least 30
 events on at least 10 dates and at most 25% of events per date or security.
 The first failed check explains the decision. Event-weighted mean gross excess,
-adjusted excess and adjusted excess less costs must each be positive. Only a
+adjusted excess and adjusted excess less costs must each be positive. The
+median per-event net excess must also be positive (`outlier_driven`
+otherwise). This stops a few large events from lifting a panel whose typical
+event loses; it does not prove the mean is free of outliers. The report shows the first date, last date and
+date span for judging temporal clustering. Only a
 final design PASS can then reach `ready_for_backtest`. This qualifies a draft
 for further research and makes no claim of statistical significance or live viability.
