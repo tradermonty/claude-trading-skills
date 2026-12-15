@@ -84,6 +84,32 @@ def test_dates_and_clusters(tmp_path, panel):
     assert assess(tmp_path, panel)["decision"] == "ready_for_backtest"
 
 
+def test_one_outlier_cannot_reach_ready(tmp_path, panel):
+    for row in panel["observations"]:
+        row.update(gross_excess_bps=-10, factor_adjusted_bps=-10, cost_bps=0)
+    panel["observations"][0].update(gross_excess_bps=10**6, factor_adjusted_bps=10**6)
+    result = assess(tmp_path, panel)
+    assert result["mean_net_bps"] > 0
+    assert result["median_net_bps"] == -10
+    assert result["decision"] == "outlier_driven"
+
+
+def test_reports_date_span(tmp_path, panel):
+    result = assess(tmp_path, panel)
+    assert (result["first_date"], result["last_date"]) == ("2020-01-01", "2020-01-10")
+    assert result["date_span_days"] == 9
+    assert result["median_net_bps"] == 4
+
+
+def test_accepts_current_us_market_date(tmp_path, panel):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    panel["observations"][0]["date"] = today
+    assess(tmp_path, panel)
+
+
 @pytest.mark.parametrize(
     "field,value",
     [

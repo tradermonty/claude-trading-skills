@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
+from statistics import median
+from zoneinfo import ZoneInfo
 
 MIN_EVENTS = 30
 MIN_DATES = 10
@@ -38,7 +40,7 @@ def _measurement(row, key):
 
 def _events(rows):
     events = {}
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(ZoneInfo("America/New_York")).date()
     for row in rows:
         if not isinstance(row, dict):
             raise ValueError("Expected observation object")
@@ -98,6 +100,11 @@ def review_evidence(path: Path, draft_sha256: str, verdict: str) -> dict:
         "coverage": len(complete) / expected if expected else None,
         "max_date_share": max(dates.values()) / n if n else None,
         "max_security_share": max(securities.values()) / n if n else None,
+        "first_date": min(dates) if n else None,
+        "last_date": max(dates) if n else None,
+        "date_span_days": (
+            (date.fromisoformat(max(dates)) - date.fromisoformat(min(dates))).days if n else None
+        ),
     }
 
     def decision(code, reason):
@@ -120,6 +127,7 @@ def review_evidence(path: Path, draft_sha256: str, verdict: str) -> dict:
         mean_gross_excess_bps=float(gross / n),
         mean_factor_adjusted_bps=float(adjusted / n),
         mean_net_bps=float((adjusted - costs) / n),
+        median_net_bps=float(median(adj - cost for _, adj, cost in complete)),
     )
     if gross <= 0:
         return decision("no_predictive_edge", "Mean gross excess is nonpositive.")
@@ -127,9 +135,13 @@ def review_evidence(path: Path, draft_sha256: str, verdict: str) -> dict:
         return decision("factor_exposure", "Factor adjustment removes the positive mean excess.")
     if adjusted <= costs:
         return decision("cost_erosion", "Costs consume the remaining factor-adjusted excess.")
+    if report["median_net_bps"] <= 0:
+        return decision(
+            "outlier_driven", "Median net excess is nonpositive; a few events drive the mean."
+        )
     if verdict != "PASS":
         return decision("design_blocked", f"Final design verdict is {verdict}.")
     return decision(
         "ready_for_backtest",
-        "Design passed with complete, dispersed events and positive gross, adjusted and net means.",
+        "Design passed with complete, dispersed events and positive gross, adjusted and net means and median net.",
     )
