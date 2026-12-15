@@ -1858,6 +1858,30 @@ def test_real_quant_override_has_no_dangling_routes_or_execution_claims(real_out
     assert "continue with available tools" not in text
 
 
+def test_real_scenario_override_runs_both_passes_without_agents(real_out: Path) -> None:
+    skill = _real_skill(real_out, "scenario-analyzer")
+    text = _before_notice((skill / "SKILL.md").read_text())
+    # The upstream skill delegates to repo-level agents; the edition runs both passes itself.
+    assert "scenario-analyst" not in text
+    assert "strategy-reviewer" not in text
+    assert "Task tool" not in text
+    assert "#### Pass A: Primary Scenario Analysis" in text
+    assert "#### Pass B: Critical Review" in text
+    for name in (
+        "headline_event_patterns.md",
+        "sector_sensitivity_matrix.md",
+        "scenario_playbooks.md",
+    ):
+        assert f"references/{name}" in text
+        assert (skill / "references" / name).is_file()
+    # No recommendation framing from the upstream report.
+    assert "### Research, Not Advice" in text
+    assert "not personalized investment advice" in text
+    assert "Never invent sources" in " ".join(text.split())
+    for phrase in ("Recommended Actions", "Final Investment Judgment", "Stocks Expected to"):
+        assert phrase not in text
+
+
 def test_real_overrides_base_is_recorded_for_every_replaced_file() -> None:
     manifest = json.loads(REAL_MANIFEST.read_text())
     expected = {
@@ -1867,6 +1891,7 @@ def test_real_overrides_base_is_recorded_for_every_replaced_file() -> None:
             "references/technical-analysis.md",
         },
         "market-news-analyst": {"SKILL.md", "references/report_template.md"},
+        "scenario-analyzer": {"SKILL.md"},
         "quant-method-selector": {"SKILL.md"},
     }
     assert {skill: set(files) for skill, files in manifest["overrides_base"].items()} == expected

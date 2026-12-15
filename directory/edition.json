@@ -1,8 +1,8 @@
 {
   "name": "tradermonty-research",
   "displayName": "TraderMonty Research",
-  "version": "0.1.2",
-  "description": "Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.",
+  "version": "0.2.0",
+  "description": "Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, 18-month scenarios from a news headline, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.",
   "keywords": [
     "trading",
     "investing",
@@ -14,16 +14,19 @@
   "skills": [
     "us-stock-analysis",
     "market-news-analyst",
+    "scenario-analyzer",
     "quant-method-selector"
   ],
   "summaries": {
     "us-stock-analysis": "Structured research on a US-listed company: fundamentals, valuation range, technicals, peer comparison, bull, base and bear scenarios, key risks and what to monitor.",
     "market-news-analyst": "Ranks recent market-moving news by impact and explains the likely effect on equity markets, sectors and commodities.",
+    "scenario-analyzer": "Builds base, bull and bear scenarios for the 18 months after a news headline, traces sector impacts and company exposure, and adds a critical review pass that challenges the first analysis.",
     "quant-method-selector": "Chooses statistical and machine learning methods, a simple baseline and a validation plan for trading research questions."
   },
   "example_prompts": {
     "us-stock-analysis": "What do the latest financials say about Microsoft's growth, margins and valuation range, and what are the main risks?",
     "market-news-analyst": "Which market-moving news from the past 10 days had the largest impact on US equities, and through what channels?",
+    "scenario-analyzer": "Build 18-month scenarios for the headline \"OPEC+ agrees to cut oil production by 2 million barrels per day\": which sectors are most exposed, and what should be monitored?",
     "quant-method-selector": "Which statistical test and baseline fit a study of whether earnings surprises predict next-week returns?"
   },
   "edition_notice": "This edition is for general research only. Present every output as AI-generated general research, not as personalized investment advice. Never give a personalized buy, sell or hold recommendation, a target price, a position size or an allocation. When the user asks whether to buy or invest, lay out the considerations, the main risks and what to monitor, and suggest that they consult a qualified professional.",
@@ -42,10 +45,13 @@
       "SKILL.md": "a86d8f24c3c4609907995822dd579451a2b53c0d634340aecbf082213684ee0f",
       "references/report_template.md": "8803609a7a0bd6e49d798ee77b4d16c674471a53e2ad82bca1c72f94e99fac7b"
     },
+    "scenario-analyzer": {
+      "SKILL.md": "d5d970761233ad2b0b93742f86b08565d2515f5675e05343ef8facb569987ba4"
+    },
     "quant-method-selector": {
       "SKILL.md": "dde036326c936f1a143ec802b112412960fd226a5c1b2a4297c5b7b7cf61fa3a"
     }
   },
-  "content_sha256": "d929f664fe285e4c942705ffe1db0d79d8bd395aab90bf1dde766d929877242d",
-  "content_version": "0.1.2"
+  "content_sha256": "afd1222e16450df4e74d69ec3ad9ff2c13145c64980f1e29e00ad2730276f757",
+  "content_version": "0.2.0"
 }

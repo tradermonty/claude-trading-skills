@@ -103,6 +103,14 @@ Current overrides and exclusions:
   what to monitor, and the ATR note says it gauges typical price swings. The margin of
   safety line in `fundamental-analysis.md` stays upstream, because it is a standard
   valuation concept and does not frame a buy decision. The other references stay upstream.
+- `scenario-analyzer`: the upstream `SKILL.md` hands the analysis and the review to two
+  repo-level agents through the Task tool, which the edition cannot bundle. The
+  `SKILL.md` override runs both as passes in one conversation: a primary scenario
+  analysis, then a critical review pass that challenges the first. It also replaces
+  the recommended-stocks lists and the final investment judgment with
+  companies most exposed in each direction, what changed after the review, key risks
+  and what to monitor, and presents the report in the conversation, saving a file only
+  when asked. The references stay upstream.
 - `quant-method-selector`: `references/integration.md` is excluded because it
   points to skills that are not in the edition, and the `SKILL.md` override says
   that other trading skills are not part of this edition. The override also removes the
@@ -186,9 +194,6 @@ right for the full edition. Otherwise leave the skill out of the edition.
 
 ## Future candidates
 
-- `scenario-analyzer`: depends on the repo-level agents in `agents/` through the
-  Task tool, so it fails the scan. It becomes a candidate once those agents are
-  bundled inside the skill.
 - Skills that use the official FMP connector instead of Python scripts.
 
 ## Submission
