@@ -1,5 +1,7 @@
 """Post-parabolic failed-rally detector. Input is one validated EOD series."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from math import isfinite
 from types import SimpleNamespace

@@ -12,7 +12,7 @@ Build a dated watchlist. Keep watch candidates and observed breakdowns separate.
 1. Use Python 3.10+ and install the packages listed in `requirements.txt` in a local environment. Resolve paths relative to this skill's folder. Use a fresh output directory in the user's workspace.
 2. Prefer a supplied daily CSV. It needs `symbol,date,open,high,low,close` with optional `volume`. Use consistently adjusted US regular-session OHLC on New York dates, at least 140 consecutive sessions per symbol, preferably 2–3 years. A custom universe has columns `symbol,kind` with kind `Stock` or `ETF`. The bundled 45 ETFs and 30 stocks are an illustrative, fixed list.
 3. If the user requests a fresh scan and a local FMP key is available, use `--fmp`. The script reads `FMP_API_KEY` from the environment. Never print a key, put it in command arguments or copy it to the dashboard. If data is unavailable, explain exactly which input is needed.
-4. For a historical date, pass `--as-of YYYY-MM-DD`. Omit it for the latest completed US session. A cutoff during an active trading day is rejected. Check the calendar coverage, rejected names and dates in `summary.json` and `excluded.csv` before interpreting a result.
+4. For a historical date, pass `--as-of YYYY-MM-DD`. Omit it to use today's New York date, or the previous day while today's session is open; the closing bar is the last session on or before that cutoff, so a Friday holiday still releases its shortened week. A cutoff during an active trading day is rejected. Check the calendar coverage, rejected names and dates in `summary.json` and `excluded.csv` before interpreting a result.
 
 ```bash
 python -m pip install -r requirements.txt

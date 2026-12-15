@@ -37,7 +37,7 @@ def load_calendar(path):
         or not dates.is_unique
         or not dates.is_monotonic_increasing
         or (dates.day_of_week > 4).any()
-        or not df.close_et.str.fullmatch(r"[0-2][0-9]:[0-5][0-9]").all()
+        or not df.close_et.fillna("").str.fullmatch(r"[0-2][0-9]:[0-5][0-9]").all()
     ):
         raise ValueError("Expected ascending, unique weekday sessions with HH:MM close_et")
     return dict(zip(dates.date, map(time.fromisoformat, df.close_et)))

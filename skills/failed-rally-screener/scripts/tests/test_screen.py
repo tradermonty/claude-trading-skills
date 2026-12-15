@@ -262,6 +262,33 @@ class ReviewFindingTests(unittest.TestCase):
             df = fmp_data.fetch({"AAA": "Stock", "BBB": "Stock"}, 2025, date(2025, 12, 31))
         self.assertEqual(set(df.symbol), {"BBB"})
 
+    def test_connection_reset_is_retried(self):
+        rows = fmp_rows(make_bars().iloc[:5])
+        with (
+            patch.object(fmp_data, "urlopen", side_effect=[ConnectionResetError(), response(rows)]),
+            patch.object(fmp_data.time, "sleep"),
+        ):
+            got = fmp_data.pull("TST", date(2025, 1, 1), date(2025, 12, 31), "k")
+        self.assertEqual(len(got), 5)
+
+    def test_fmp_error_object_excludes_only_that_symbol(self):
+        bars = make_bars().iloc[:5]
+        error = BytesIO(b'{"Error Message": "No historical data"}')
+        with (
+            patch.object(fmp_data, "urlopen", side_effect=[error, response(fmp_rows(bars, "BBB"))]),
+            patch.object(fmp_data.time, "sleep"),
+            patch.dict(os.environ, FMP_API_KEY="k"),  # pragma: allowlist secret
+        ):
+            df = fmp_data.fetch({"AAA": "Stock", "BBB": "Stock"}, 2025, date(2025, 12, 31))
+        self.assertEqual(set(df.symbol), {"BBB"})
+
+    def test_calendar_rejects_blank_close(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sessions.csv"
+            path.write_text("date,close_et\n2026-07-01,16:00\n2026-07-02,\n")
+            with self.assertRaises(ValueError):
+                cli.load_calendar(path)
+
 
 if __name__ == "__main__":
     unittest.main()

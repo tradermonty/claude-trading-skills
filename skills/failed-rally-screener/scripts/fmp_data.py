@@ -7,7 +7,7 @@ import sys
 import time
 from datetime import date
 from http.client import HTTPException
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
@@ -37,7 +37,9 @@ def pull(symbol, begin, end, key):
             with urlopen(ENDPOINT + "?" + params, timeout=35) as response:
                 rows = json.load(response)
             if not isinstance(rows, list):
-                raise RuntimeError(f"{symbol}: invalid FMP response. Check account access.")
+                raise SymbolDataError(
+                    f"{symbol}: no FMP price list. Check symbol and account access."
+                )
             records = []
             for r in rows:
                 if not isinstance(r, dict) or r.get("symbol", symbol) != symbol:
@@ -62,7 +64,7 @@ def pull(symbol, begin, end, key):
         except HTTPError as e:
             if e.code != 429 and e.code < 500:
                 raise RuntimeError(f"{symbol}: FMP HTTP {e.code}") from None
-        except (URLError, TimeoutError, HTTPException, ValueError):
+        except (OSError, HTTPException, ValueError):  # URLError, resets, timeouts
             pass
         except (KeyError, TypeError):
             raise SymbolDataError(f"{symbol}: expected adjusted FMP OHLC data") from None
