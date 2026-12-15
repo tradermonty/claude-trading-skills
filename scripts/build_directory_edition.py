@@ -251,6 +251,9 @@ def _json_text(data: dict) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
+ICON_PATH = "./.claude-plugin/icon.png"
+
+
 def plugin_json(manifest: dict, *, has_icon: bool = True) -> dict:
     data = {
         "name": manifest["name"],
@@ -264,7 +267,7 @@ def plugin_json(manifest: dict, *, has_icon: bool = True) -> dict:
         "displayName": manifest["displayName"],
     }
     if has_icon:
-        data["icon"] = "./assets/logo.png"
+        data["icon"] = ICON_PATH
     data["supportUrl"] = SUPPORT_URL
     data["documentationUrl"] = HOMEPAGE
     data["privacyPolicyUrl"] = PRIVACY_URL
@@ -707,8 +710,8 @@ def _write_generated(manifest: dict, source_root: Path, stage: Path, errors: lis
     else:
         errors.append("LICENSE is missing from the repository root")
     if logo.is_file():
-        (plugin_root / "assets").mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(logo, plugin_root / "assets" / "logo.png")
+        # The directory listing reads the icon from .claude-plugin/icon.png.
+        shutil.copyfile(logo, plugin_root / ".claude-plugin" / "icon.png")
 
 
 def _version_tuple(version: str) -> tuple[int, int, int]:

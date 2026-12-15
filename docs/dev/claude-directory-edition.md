@@ -21,7 +21,7 @@ and a generated edition on the `claude-directory` branch.
 |---|---|---|
 | Manifest | `directory/edition.json` | Plugin name, display name, version, description, keywords, the list of skills, one summary and one example prompt per skill, the edition notice, per-skill `exclude` lists, `overrides_base` and `content_sha256`. JSON only, so the builder stays stdlib-only. |
 | Overrides | `directory/overrides/<skill>/...` | Files that replace or add files in the edition copy of a skill. |
-| Builder | `scripts/build_directory_edition.py` | Copies the listed skills, applies exclusions and overrides, appends the edition notice, writes `plugin.json`, `marketplace.json` and both READMEs, copies `LICENSE` and the logo, then validates the result. |
+| Builder | `scripts/build_directory_edition.py` | Copies the listed skills, applies exclusions and overrides, appends the edition notice, writes `plugin.json`, `marketplace.json` and both READMEs, copies `LICENSE` and the logo to `.claude-plugin/icon.png`, where the directory listing reads it, then validates the result. |
 | Publisher | `scripts/publish_directory_edition.sh` | Replaces the content of the `claude-directory` branch with a built tree and pushes one commit. |
 | Workflow | `.github/workflows/claude-directory-edition.yml` | On push to `main` and on manual dispatch: build, then publish. |
 | CI gate | `Claude directory edition validation` step in `.github/workflows/ci.yml` | Runs `--validate-only`, so a pull request that breaks the edition fails before merge. |
@@ -33,7 +33,7 @@ Output tree, which is the root of the `claude-directory` branch:
 plugins/<name>/.claude-plugin/plugin.json
 plugins/<name>/README.md
 plugins/<name>/skills/<skill>/...
-plugins/<name>/assets/logo.png
+plugins/<name>/.claude-plugin/icon.png
 README.md
 LICENSE
 ```
