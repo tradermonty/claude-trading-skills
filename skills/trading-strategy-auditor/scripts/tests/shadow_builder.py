@@ -5,6 +5,7 @@ Every ingredient can be switched off so tests can show which one gates the dispo
 
 from __future__ import annotations
 
+import math
 import random
 
 import auditor_stats as st
@@ -12,6 +13,15 @@ import evidence_builder as eb
 import fixture_builder as fb
 
 P = 252
+
+
+def _normal(rng, mu, sigma):
+    """Approximately normal draw built only from rng.random(), + and *.
+
+    random.gauss calls libm log/cos, whose last bit differs across platforms, so
+    the committed example inputs would not regenerate byte-identically on CI.
+    """
+    return mu + sigma * (math.fsum(rng.random() for _ in range(12)) - 6.0)
 
 
 def _nav(returns, start=100.0):
@@ -34,8 +44,8 @@ def make_returns(seed=3, edge=0.0006, noise=0.002, n=None):
     dates = fb.weekdays()
     n = len(dates) - 1 if n is None else n
     rng = random.Random(seed)
-    bench = [rng.gauss(0.0003, 0.008) for _ in range(n)]
-    strategy_r = [b + edge + rng.gauss(0.0, noise) for b in bench]
+    bench = [_normal(rng, 0.0003, 0.008) for _ in range(n)]
+    strategy_r = [b + edge + _normal(rng, 0.0, noise) for b in bench]
     control = [0.9 * b for b in bench]
     return dates, strategy_r, bench, control
 
@@ -150,7 +160,7 @@ def timing_case(root, seed=21):
     n = len(dates) - 1
     rng = random.Random(seed)
     crash = range(100, 135)
-    bench = [rng.gauss(0.0006, 0.007) - (0.008 if i in crash else 0.0) for i in range(n)]
+    bench = [_normal(rng, 0.0006, 0.007) - (0.008 if i in crash else 0.0) for i in range(n)]
     control = [0.7 * b for b in bench]
     strategy_r = [(0.62 if i in crash else 0.7) * b for i, b in enumerate(bench)]
     claim = fb.base_claim(

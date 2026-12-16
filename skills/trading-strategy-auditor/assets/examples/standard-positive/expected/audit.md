@@ -5,7 +5,7 @@
 _research only; not approval to trade_ (trade_authorization: NOT\_AUTHORIZED)
 
 - Requested mode: standard\_audit; achieved mode: standard\_audit
-- Manifest: manifest.json sha256 8712a7866c37
+- Manifest: manifest.json sha256 994bee55a421
 - Auditor version: 1.0.0
 - Strategy: Synthetic Timing Demo 1.0.0
 
@@ -78,13 +78,13 @@ None.
 
 | Id | Role | Status | Declared sha256 | Reasons |
 |---|---|---|---|---|
-| art-strategy | series\_csv | verified | 1572733f77ff |  |
-| art-benchmark | series\_csv | verified | be709f34f826 |  |
-| art-control | series\_csv | verified | 6b9994318bea |  |
+| art-strategy | series\_csv | verified | b619ddd55c11 |  |
+| art-benchmark | series\_csv | verified | 145ee507c230 |  |
+| art-control | series\_csv | verified | 87a82819b81e |  |
 | ledger | trial\_ledger | verified | 30f59cf30ed3 |  |
 | per | perturbation\_evidence | verified | 4f7212cb6edc |  |
-| sen | sensitivity\_evidence | verified | 2a8d079ac8e7 |  |
-| be | upstream\_report | verified | 208d0fef53ef |  |
+| sen | sensitivity\_evidence | verified | 65404ad39abd |  |
+| be | upstream\_report | verified | f121b89c731c |  |
 | res | upstream\_report | verified | 803b03149cf2 |  |
 
 ## Next actions

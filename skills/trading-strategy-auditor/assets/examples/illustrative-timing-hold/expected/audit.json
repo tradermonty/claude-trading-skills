@@ -8,8 +8,8 @@
       "producer_version": null,
       "reasons": [],
       "role": "series_csv",
-      "sha256_actual": "760cbbd7f3d13d60006530554878826c15396d72f32e9e7cba9e0740c715bd89",
-      "sha256_declared": "760cbbd7f3d13d60006530554878826c15396d72f32e9e7cba9e0740c715bd89",
+      "sha256_actual": "cc4767a873f80221ff96b76ff53297cc4eb2cbe6572a41bbc49e76690ad15195",
+      "sha256_declared": "cc4767a873f80221ff96b76ff53297cc4eb2cbe6572a41bbc49e76690ad15195",
       "status": "verified"
     },
     {
@@ -19,8 +19,8 @@
       "producer_version": null,
       "reasons": [],
       "role": "series_csv",
-      "sha256_actual": "40d53d13ef3b526ca082072b8887b9a90f1c078be61a79060ee59f8e14c7a179",
-      "sha256_declared": "40d53d13ef3b526ca082072b8887b9a90f1c078be61a79060ee59f8e14c7a179",
+      "sha256_actual": "faa944ea3ca9c1b671ed6268425468a03631c6277edc22b25fba2904de62912d",
+      "sha256_declared": "faa944ea3ca9c1b671ed6268425468a03631c6277edc22b25fba2904de62912d",
       "status": "verified"
     },
     {
@@ -30,8 +30,8 @@
       "producer_version": null,
       "reasons": [],
       "role": "series_csv",
-      "sha256_actual": "9a429f95fc46da8d3ad3d7c0fb3dada06f4fa7df3d0e1a92ab4a25e8a4d4a80c",
-      "sha256_declared": "9a429f95fc46da8d3ad3d7c0fb3dada06f4fa7df3d0e1a92ab4a25e8a4d4a80c",
+      "sha256_actual": "20c9c3a2c8f24fce241b56283c2b16585e2fd2af94ce695c000e1dadc5ddac04",
+      "sha256_declared": "20c9c3a2c8f24fce241b56283c2b16585e2fd2af94ce695c000e1dadc5ddac04",
       "status": "verified"
     }
   ],
@@ -117,7 +117,7 @@
       "artifact_refs": [
         {
           "artifact_id": "art-strategy",
-          "sha256": "760cbbd7f3d13d60006530554878826c15396d72f32e9e7cba9e0740c715bd89"
+          "sha256": "cc4767a873f80221ff96b76ff53297cc4eb2cbe6572a41bbc49e76690ad15195"
         }
       ],
       "criterion": {
@@ -139,13 +139,13 @@
         "metrics_recomputed": {
           "cagr": null,
           "end_date": "2024-12-31",
-          "max_drawdown": 0.1802290516,
+          "max_drawdown": 0.1575874266,
           "peak_date": "2024-05-21",
           "recovery_date": null,
           "return_count": 260,
           "start_anchor": "2024-01-02",
-          "total_return": -0.0667230073,
-          "trough_date": "2024-07-17"
+          "total_return": -0.0504353782,
+          "trough_date": "2024-08-22"
         },
         "strategy_series_verified": {
           "returns": 260,
@@ -184,13 +184,13 @@
           "observed": {
             "cagr": null,
             "end_date": "2024-12-31",
-            "max_drawdown": 0.1802290516,
+            "max_drawdown": 0.1575874266,
             "peak_date": "2024-05-21",
             "recovery_date": null,
             "return_count": 260,
             "start_anchor": "2024-01-02",
-            "total_return": -0.0667230073,
-            "trough_date": "2024-07-17"
+            "total_return": -0.0504353782,
+            "trough_date": "2024-08-22"
           },
           "reason": "CAGR not tested: period_under_one_year",
           "status": "PASS"
@@ -353,7 +353,7 @@
       "artifact_refs": [
         {
           "artifact_id": "art-strategy",
-          "sha256": "760cbbd7f3d13d60006530554878826c15396d72f32e9e7cba9e0740c715bd89"
+          "sha256": "cc4767a873f80221ff96b76ff53297cc4eb2cbe6572a41bbc49e76690ad15195"
         }
       ],
       "criterion": {
@@ -442,7 +442,7 @@
       "artifact_refs": [
         {
           "artifact_id": "art-strategy",
-          "sha256": "760cbbd7f3d13d60006530554878826c15396d72f32e9e7cba9e0740c715bd89"
+          "sha256": "cc4767a873f80221ff96b76ff53297cc4eb2cbe6572a41bbc49e76690ad15195"
         }
       ],
       "criterion": {
@@ -459,7 +459,7 @@
       "notes": [],
       "observed": {
         "goal_measure": {
-          "net_annualized_excess": 0.0563266629
+          "net_annualized_excess": 0.0485247017
         },
         "paired_inputs": {
           "aligned_days": 260,
@@ -477,26 +477,26 @@
             {
               "block_length": 4,
               "dropped": 0,
-              "lower": 0.0252669933,
-              "upper": 0.1255583206
+              "lower": 0.0205050759,
+              "upper": 0.1195941924
             },
             {
               "block_length": 7,
               "dropped": 0,
-              "lower": 0.0238400716,
-              "upper": 0.1423088414
+              "lower": 0.0221893956,
+              "upper": 0.1323905198
             },
             {
               "block_length": 14,
               "dropped": 0,
-              "lower": 0.0215014066,
-              "upper": 0.1504366242
+              "lower": 0.0175887368,
+              "upper": 0.1426735019
             }
           ],
           "metric": "max_drawdown",
           "minimum_worthwhile_improvement": 0.01,
           "outcome": "supported",
-          "point_estimate": 0.0912086356,
+          "point_estimate": 0.0832146896,
           "resamples": 500,
           "seed": 20261066
         }
@@ -531,26 +531,26 @@
               {
                 "block_length": 4,
                 "dropped": 0,
-                "lower": 0.0252669933,
-                "upper": 0.1255583206
+                "lower": 0.0205050759,
+                "upper": 0.1195941924
               },
               {
                 "block_length": 7,
                 "dropped": 0,
-                "lower": 0.0238400716,
-                "upper": 0.1423088414
+                "lower": 0.0221893956,
+                "upper": 0.1323905198
               },
               {
                 "block_length": 14,
                 "dropped": 0,
-                "lower": 0.0215014066,
-                "upper": 0.1504366242
+                "lower": 0.0175887368,
+                "upper": 0.1426735019
               }
             ],
             "metric": "max_drawdown",
             "minimum_worthwhile_improvement": 0.01,
             "outcome": "supported",
-            "point_estimate": 0.0912086356,
+            "point_estimate": 0.0832146896,
             "resamples": 500,
             "seed": 20261066
           },
@@ -563,7 +563,7 @@
           "evidence_origin": "independently_calculated",
           "id": "goal_measure",
           "observed": {
-            "net_annualized_excess": 0.0563266629
+            "net_annualized_excess": 0.0485247017
           },
           "reason": "",
           "status": "PASS"
@@ -642,8 +642,8 @@
       "observed": {
         "concentration": {
           "limit": 0.5,
-          "top5_days_share": 0.6082286773,
-          "top_month_share": 0.9045370494
+          "top5_days_share": 0.6544857146,
+          "top_month_share": 1.2144806583
         }
       },
       "probes": [
@@ -663,8 +663,8 @@
           "id": "concentration",
           "observed": {
             "limit": 0.5,
-            "top5_days_share": 0.6082286773,
-            "top_month_share": 0.9045370494
+            "top5_days_share": 0.6544857146,
+            "top_month_share": 1.2144806583
           },
           "reason": "the excess is concentrated in a few days or one month",
           "status": "WARN"
@@ -718,20 +718,20 @@
               {
                 "block_length": 4,
                 "dropped": 0,
-                "lower": 0.001142835,
-                "upper": 0.0299735104
+                "lower": 0.0008394777,
+                "upper": 0.0297519585
               },
               {
                 "block_length": 7,
                 "dropped": 0,
-                "lower": 3.02663e-05,
-                "upper": 0.0346723088
+                "lower": 0.0,
+                "upper": 0.0337275177
               },
               {
                 "block_length": 14,
                 "dropped": 0,
-                "lower": -0.0,
-                "upper": 0.0359256193
+                "lower": 0.0,
+                "upper": 0.0350569488
               }
             ],
             "outcome": "inconclusive"
@@ -751,20 +751,20 @@
                 {
                   "block_length": 4,
                   "dropped": 0,
-                  "lower": 0.001142835,
-                  "upper": 0.0299735104
+                  "lower": 0.0008394777,
+                  "upper": 0.0297519585
                 },
                 {
                   "block_length": 7,
                   "dropped": 0,
-                  "lower": 3.02663e-05,
-                  "upper": 0.0346723088
+                  "lower": 0.0,
+                  "upper": 0.0337275177
                 },
                 {
                   "block_length": 14,
                   "dropped": 0,
-                  "lower": -0.0,
-                  "upper": 0.0359256193
+                  "lower": 0.0,
+                  "upper": 0.0350569488
                 }
               ],
               "outcome": "inconclusive"
@@ -804,7 +804,7 @@
       "artifact_refs": [
         {
           "artifact_id": "art-strategy",
-          "sha256": "760cbbd7f3d13d60006530554878826c15396d72f32e9e7cba9e0740c715bd89"
+          "sha256": "cc4767a873f80221ff96b76ff53297cc4eb2cbe6572a41bbc49e76690ad15195"
         }
       ],
       "criterion": {},
@@ -982,7 +982,7 @@
   },
   "manifest": {
     "name": "manifest.json",
-    "sha256": "81d08477b693f95771c7012ae795e94cee8c96c09f1b42841108611522756b8e"
+    "sha256": "901e1458b49d806c5ead2cd9968fac1f6d5158953c565724de12595a819dbeeb"
   },
   "manifest_errors": [],
   "manifest_unknown_fields": [],
@@ -1073,19 +1073,19 @@
       "artifact_id": "art-strategy",
       "ignored_columns": [],
       "metrics": {
-        "annualized_return": -0.0647379516,
+        "annualized_return": -0.0489221252,
         "cagr": null,
         "calendar_days": 364,
         "end_date": "2024-12-31",
-        "max_drawdown": 0.1802290516,
+        "max_drawdown": 0.1575874266,
         "peak_date": "2024-05-21",
         "periods_per_year": 252,
         "recovery_date": null,
         "return_count": 260,
-        "sharpe": -0.7494306748,
+        "sharpe": -0.6036848439,
         "start_anchor": "2024-01-02",
-        "total_return": -0.0667230073,
-        "trough_date": "2024-07-17"
+        "total_return": -0.0504353782,
+        "trough_date": "2024-08-22"
       },
       "notes": [],
       "probes": [
@@ -1163,19 +1163,19 @@
       "artifact_id": "art-benchmark",
       "ignored_columns": [],
       "metrics": {
-        "annualized_return": -0.1210646145,
+        "annualized_return": -0.0974468268,
         "cagr": null,
         "calendar_days": 364,
         "end_date": "2024-12-31",
-        "max_drawdown": 0.2714376872,
+        "max_drawdown": 0.2408021162,
         "peak_date": "2024-05-21",
         "periods_per_year": 252,
         "recovery_date": null,
         "return_count": 260,
-        "sharpe": -0.977151665,
+        "sharpe": -0.8388277583,
         "start_anchor": "2024-01-02",
-        "total_return": -0.1246579237,
-        "trough_date": "2024-07-17"
+        "total_return": -0.1003797235,
+        "trough_date": "2024-08-22"
       },
       "notes": [],
       "probes": [
@@ -1253,19 +1253,19 @@
       "artifact_id": "art-control",
       "ignored_columns": [],
       "metrics": {
-        "annualized_return": -0.0848869833,
+        "annualized_return": -0.0679726873,
         "cagr": null,
         "calendar_days": 364,
         "end_date": "2024-12-31",
-        "max_drawdown": 0.1984443637,
+        "max_drawdown": 0.174991478,
         "peak_date": "2024-05-21",
         "periods_per_year": 252,
         "recovery_date": null,
         "return_count": 260,
-        "sharpe": -0.977151665,
+        "sharpe": -0.8388277583,
         "start_anchor": "2024-01-02",
-        "total_return": -0.087460424,
-        "trough_date": "2024-07-17"
+        "total_return": -0.0700531665,
+        "trough_date": "2024-08-22"
       },
       "notes": [],
       "probes": [

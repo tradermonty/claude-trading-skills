@@ -9,7 +9,7 @@
       "scope": {
         "run_id": "run-unit-001"
       },
-      "sha256": "760cbbd7f3d13d60006530554878826c15396d72f32e9e7cba9e0740c715bd89"
+      "sha256": "cc4767a873f80221ff96b76ff53297cc4eb2cbe6572a41bbc49e76690ad15195"
     },
     {
       "id": "art-benchmark",
@@ -20,7 +20,7 @@
       "scope": {
         "run_id": "run-unit-001"
       },
-      "sha256": "40d53d13ef3b526ca082072b8887b9a90f1c078be61a79060ee59f8e14c7a179"
+      "sha256": "faa944ea3ca9c1b671ed6268425468a03631c6277edc22b25fba2904de62912d"
     },
     {
       "id": "art-control",
@@ -31,7 +31,7 @@
       "scope": {
         "run_id": "run-unit-001"
       },
-      "sha256": "9a429f95fc46da8d3ad3d7c0fb3dada06f4fa7df3d0e1a92ab4a25e8a4d4a80c"
+      "sha256": "20c9c3a2c8f24fce241b56283c2b16585e2fd2af94ce695c000e1dadc5ddac04"
     }
   ],
   "as_of": "2025-01-15",

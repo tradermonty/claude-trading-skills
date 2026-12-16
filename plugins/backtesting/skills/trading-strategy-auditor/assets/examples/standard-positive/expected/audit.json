@@ -8,8 +8,8 @@
       "producer_version": null,
       "reasons": [],
       "role": "series_csv",
-      "sha256_actual": "1572733f77ff2824d96e8d0cd5588efc3b2cde848298774d011a2402f0c08899",
-      "sha256_declared": "1572733f77ff2824d96e8d0cd5588efc3b2cde848298774d011a2402f0c08899",
+      "sha256_actual": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac",
+      "sha256_declared": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac",
       "status": "verified"
     },
     {
@@ -19,8 +19,8 @@
       "producer_version": null,
       "reasons": [],
       "role": "series_csv",
-      "sha256_actual": "be709f34f826c2682b460ddbd19ec04c814ada34e5b72d92900ca9f71587ec25",
-      "sha256_declared": "be709f34f826c2682b460ddbd19ec04c814ada34e5b72d92900ca9f71587ec25",
+      "sha256_actual": "145ee507c23072e003ebe02efd6ac56e4f9f2d3af03e4378fe4d9e032a3e5064",
+      "sha256_declared": "145ee507c23072e003ebe02efd6ac56e4f9f2d3af03e4378fe4d9e032a3e5064",
       "status": "verified"
     },
     {
@@ -30,8 +30,8 @@
       "producer_version": null,
       "reasons": [],
       "role": "series_csv",
-      "sha256_actual": "6b9994318bea2b15fd4341a4d96e69e6be8a82ef6645fcde94ee4b7a69fdd0be",
-      "sha256_declared": "6b9994318bea2b15fd4341a4d96e69e6be8a82ef6645fcde94ee4b7a69fdd0be",
+      "sha256_actual": "87a82819b81ea512e8b6ba4f1aad18509833602b45a99315c920e931b9542d95",
+      "sha256_declared": "87a82819b81ea512e8b6ba4f1aad18509833602b45a99315c920e931b9542d95",
       "status": "verified"
     },
     {
@@ -63,8 +63,8 @@
       "producer_version": null,
       "reasons": [],
       "role": "sensitivity_evidence",
-      "sha256_actual": "2a8d079ac8e775cd07f4b6810229b3bb7740da23896020ff0bbadf43e3e48999",
-      "sha256_declared": "2a8d079ac8e775cd07f4b6810229b3bb7740da23896020ff0bbadf43e3e48999",
+      "sha256_actual": "65404ad39abdd76159b6745f7ba28f4a30b1a4eef0b0c03476a8f8465d6ac027",
+      "sha256_declared": "65404ad39abdd76159b6745f7ba28f4a30b1a4eef0b0c03476a8f8465d6ac027",
       "status": "verified"
     },
     {
@@ -74,8 +74,8 @@
       "producer_version": null,
       "reasons": [],
       "role": "upstream_report",
-      "sha256_actual": "208d0fef53efc175f1bc228943420baf08607838c1bdc7144a9c8da6027097e3",
-      "sha256_declared": "208d0fef53efc175f1bc228943420baf08607838c1bdc7144a9c8da6027097e3",
+      "sha256_actual": "f121b89c731caa76e02df7308f31dbafc1d3a265fd746f3f8c2ddabea2b9ee32",
+      "sha256_declared": "f121b89c731caa76e02df7308f31dbafc1d3a265fd746f3f8c2ddabea2b9ee32",
       "status": "verified"
     },
     {
@@ -99,7 +99,7 @@
       "artifact_refs": [
         {
           "artifact_id": "art-strategy",
-          "sha256": "1572733f77ff2824d96e8d0cd5588efc3b2cde848298774d011a2402f0c08899"
+          "sha256": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac"
         }
       ],
       "criterion": {
@@ -126,13 +126,13 @@
         "metrics_recomputed": {
           "cagr": null,
           "end_date": "2024-12-31",
-          "max_drawdown": 0.157332626,
-          "peak_date": "2024-01-19",
-          "recovery_date": null,
+          "max_drawdown": 0.0732131463,
+          "peak_date": "2024-03-11",
+          "recovery_date": "2024-05-08",
           "return_count": 260,
           "start_anchor": "2024-01-02",
-          "total_return": 0.0201706674,
-          "trough_date": "2024-07-23"
+          "total_return": 0.2060324013,
+          "trough_date": "2024-03-18"
         },
         "strategy_series_verified": {
           "returns": 260,
@@ -146,7 +146,7 @@
           }
         ],
         "upstream_inputs_consistency": {
-          "recomputed_max_drawdown": 0.157332626,
+          "recomputed_max_drawdown": 0.0732131463,
           "upstream_values": 1
         }
       },
@@ -182,13 +182,13 @@
           "observed": {
             "cagr": null,
             "end_date": "2024-12-31",
-            "max_drawdown": 0.157332626,
-            "peak_date": "2024-01-19",
-            "recovery_date": null,
+            "max_drawdown": 0.0732131463,
+            "peak_date": "2024-03-11",
+            "recovery_date": "2024-05-08",
             "return_count": 260,
             "start_anchor": "2024-01-02",
-            "total_return": 0.0201706674,
-            "trough_date": "2024-07-23"
+            "total_return": 0.2060324013,
+            "trough_date": "2024-03-18"
           },
           "reason": "CAGR not tested: period_under_one_year",
           "status": "PASS"
@@ -223,7 +223,7 @@
           "evidence_origin": "independently_calculated",
           "id": "upstream_inputs_consistency",
           "observed": {
-            "recomputed_max_drawdown": 0.157332626,
+            "recomputed_max_drawdown": 0.0732131463,
             "upstream_values": 1
           },
           "reason": "",
@@ -425,7 +425,7 @@
       "artifact_refs": [
         {
           "artifact_id": "art-strategy",
-          "sha256": "1572733f77ff2824d96e8d0cd5588efc3b2cde848298774d011a2402f0c08899"
+          "sha256": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac"
         }
       ],
       "criterion": {
@@ -440,7 +440,7 @@
       "notes": [],
       "observed": {
         "cost_stress": {
-          "break_even_bps": 107.7810616266,
+          "break_even_bps": 88.5634252513,
           "minimum_bps": 10.0,
           "note": "bisection on [0, 1000] bps, 40 iterations"
         }
@@ -470,7 +470,7 @@
           "evidence_origin": "independently_calculated",
           "id": "cost_stress",
           "observed": {
-            "break_even_bps": 107.7810616266,
+            "break_even_bps": 88.5634252513,
             "minimum_bps": 10.0,
             "note": "bisection on [0, 1000] bps, 40 iterations"
           },
@@ -526,7 +526,7 @@
       "artifact_refs": [
         {
           "artifact_id": "art-strategy",
-          "sha256": "1572733f77ff2824d96e8d0cd5588efc3b2cde848298774d011a2402f0c08899"
+          "sha256": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac"
         }
       ],
       "criterion": {
@@ -543,7 +543,7 @@
       "notes": [],
       "observed": {
         "goal_measure": {
-          "net_annualized_excess": 0.1294953938
+          "net_annualized_excess": 0.1265561886
         },
         "paired_inputs": {
           "aligned_days": 260,
@@ -560,26 +560,26 @@
             {
               "block_length": 4,
               "dropped": 0,
-              "lower": 0.0657238964,
-              "upper": 0.1989314924
+              "lower": 0.0607727517,
+              "upper": 0.1975625249
             },
             {
               "block_length": 7,
               "dropped": 0,
-              "lower": 0.0715690425,
-              "upper": 0.194906821
+              "lower": 0.060291024,
+              "upper": 0.2051178489
             },
             {
               "block_length": 14,
               "dropped": 0,
-              "lower": 0.0814541814,
-              "upper": 0.1801192956
+              "lower": 0.065181452,
+              "upper": 0.2031609959
             }
           ],
           "metric": "cagr",
           "minimum_worthwhile_improvement": 0.01,
           "outcome": "supported",
-          "point_estimate": 0.1294953938,
+          "point_estimate": 0.1265561886,
           "resamples": 500,
           "seed": 20261066
         }
@@ -613,26 +613,26 @@
               {
                 "block_length": 4,
                 "dropped": 0,
-                "lower": 0.0657238964,
-                "upper": 0.1989314924
+                "lower": 0.0607727517,
+                "upper": 0.1975625249
               },
               {
                 "block_length": 7,
                 "dropped": 0,
-                "lower": 0.0715690425,
-                "upper": 0.194906821
+                "lower": 0.060291024,
+                "upper": 0.2051178489
               },
               {
                 "block_length": 14,
                 "dropped": 0,
-                "lower": 0.0814541814,
-                "upper": 0.1801192956
+                "lower": 0.065181452,
+                "upper": 0.2031609959
               }
             ],
             "metric": "cagr",
             "minimum_worthwhile_improvement": 0.01,
             "outcome": "supported",
-            "point_estimate": 0.1294953938,
+            "point_estimate": 0.1265561886,
             "resamples": 500,
             "seed": 20261066
           },
@@ -645,7 +645,7 @@
           "evidence_origin": "independently_calculated",
           "id": "goal_measure",
           "observed": {
-            "net_annualized_excess": 0.1294953938
+            "net_annualized_excess": 0.1265561886
           },
           "reason": "",
           "status": "PASS"
@@ -675,12 +675,12 @@
       "notes": [],
       "observed": {
         "deflated_sharpe": {
-          "dsr": 0.4312731221,
-          "kurtosis": 3.1676188752,
+          "dsr": 0.8594480496,
+          "kurtosis": 3.6273456493,
           "min_dsr": null,
           "returns": 260,
-          "sharpe_per_period": 0.0135656382,
-          "skewness": 0.0106846597,
+          "sharpe_per_period": 0.0915306959,
+          "skewness": -0.0161580606,
           "sr0": 0.0243234069,
           "trials_basis": "raw trial count (conservative: overstates independent trials)",
           "trials_used": 6
@@ -725,12 +725,12 @@
           "evidence_origin": "independently_calculated",
           "id": "deflated_sharpe",
           "observed": {
-            "dsr": 0.4312731221,
-            "kurtosis": 3.1676188752,
+            "dsr": 0.8594480496,
+            "kurtosis": 3.6273456493,
             "min_dsr": null,
             "returns": 260,
-            "sharpe_per_period": 0.0135656382,
-            "skewness": 0.0106846597,
+            "sharpe_per_period": 0.0915306959,
+            "skewness": -0.0161580606,
             "sr0": 0.0243234069,
             "trials_basis": "raw trial count (conservative: overstates independent trials)",
             "trials_used": 6
@@ -767,14 +767,14 @@
       "observed": {
         "concentration": {
           "limit": 0.5,
-          "top5_days_share": 0.1657975332,
-          "top_month_share": 0.1670602797
+          "top5_days_share": 0.2118159743,
+          "top_month_share": 0.2035972182
         },
         "sensitivity_variants": [
           {
-            "base_improvement": 0.1294953938,
-            "max_improvement": 0.1424449332,
-            "min_improvement": 0.0906467757,
+            "base_improvement": 0.1265561886,
+            "max_improvement": 0.1392118075,
+            "min_improvement": 0.088589332,
             "predeclared_grid": true,
             "share_meeting_minimum": 1.0,
             "sign_flip": false,
@@ -790,9 +790,9 @@
           "id": "sensitivity_variants",
           "observed": [
             {
-              "base_improvement": 0.1294953938,
-              "max_improvement": 0.1424449332,
-              "min_improvement": 0.0906467757,
+              "base_improvement": 0.1265561886,
+              "max_improvement": 0.1392118075,
+              "min_improvement": 0.088589332,
               "predeclared_grid": true,
               "share_meeting_minimum": 1.0,
               "sign_flip": false,
@@ -809,8 +809,8 @@
           "id": "concentration",
           "observed": {
             "limit": 0.5,
-            "top5_days_share": 0.1657975332,
-            "top_month_share": 0.1670602797
+            "top5_days_share": 0.2118159743,
+            "top_month_share": 0.2035972182
           },
           "reason": "",
           "status": "PASS"
@@ -866,20 +866,20 @@
               {
                 "block_length": 4,
                 "dropped": 0,
-                "lower": 0.0508986975,
-                "upper": 0.2040833193
+                "lower": 0.0598994742,
+                "upper": 0.2237500705
               },
               {
                 "block_length": 7,
                 "dropped": 0,
-                "lower": 0.0573606207,
-                "upper": 0.1939248081
+                "lower": 0.0552937818,
+                "upper": 0.2354791392
               },
               {
                 "block_length": 14,
                 "dropped": 0,
-                "lower": 0.0594611138,
-                "upper": 0.1827563368
+                "lower": 0.0637218991,
+                "upper": 0.2249486542
               }
             ],
             "outcome": "supported"
@@ -906,20 +906,20 @@
                 {
                   "block_length": 4,
                   "dropped": 0,
-                  "lower": 0.0508986975,
-                  "upper": 0.2040833193
+                  "lower": 0.0598994742,
+                  "upper": 0.2237500705
                 },
                 {
                   "block_length": 7,
                   "dropped": 0,
-                  "lower": 0.0573606207,
-                  "upper": 0.1939248081
+                  "lower": 0.0552937818,
+                  "upper": 0.2354791392
                 },
                 {
                   "block_length": 14,
                   "dropped": 0,
-                  "lower": 0.0594611138,
-                  "upper": 0.1827563368
+                  "lower": 0.0637218991,
+                  "upper": 0.2249486542
                 }
               ],
               "outcome": "supported"
@@ -965,7 +965,7 @@
       "artifact_refs": [
         {
           "artifact_id": "art-strategy",
-          "sha256": "1572733f77ff2824d96e8d0cd5588efc3b2cde848298774d011a2402f0c08899"
+          "sha256": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac"
         }
       ],
       "criterion": {
@@ -983,16 +983,16 @@
       ],
       "observed": {
         "stress_windows": {
-          "largest_window_share": 0.1306638459,
-          "outside_annualized_difference": 0.1300687882,
+          "largest_window_share": 0.1192025931,
+          "outside_annualized_difference": 0.1291578462,
           "window_count": 1,
           "windows": [
             {
               "days": 21,
-              "difference": 0.0172123115,
-              "other_return": -0.0678603685,
-              "share_of_total_excess": 0.1306638459,
-              "strategy_return": -0.050648057,
+              "difference": 0.0129227599,
+              "other_return": -0.0531619171,
+              "share_of_total_excess": 0.1192025931,
+              "strategy_return": -0.0402391571,
               "window": "w1"
             }
           ]
@@ -1005,16 +1005,16 @@
           "evidence_origin": "independently_calculated",
           "id": "stress_windows",
           "observed": {
-            "largest_window_share": 0.1306638459,
-            "outside_annualized_difference": 0.1300687882,
+            "largest_window_share": 0.1192025931,
+            "outside_annualized_difference": 0.1291578462,
             "window_count": 1,
             "windows": [
               {
                 "days": 21,
-                "difference": 0.0172123115,
-                "other_return": -0.0678603685,
-                "share_of_total_excess": 0.1306638459,
-                "strategy_return": -0.050648057,
+                "difference": 0.0129227599,
+                "other_return": -0.0531619171,
+                "share_of_total_excess": 0.1192025931,
+                "strategy_return": -0.0402391571,
                 "window": "w1"
               }
             ]
@@ -1184,7 +1184,7 @@
   },
   "manifest": {
     "name": "manifest.json",
-    "sha256": "8712a7866c371651d9dfd596d6f0252b0bc8b3dc7c832db0ba05b89dddfd462c"
+    "sha256": "994bee55a4215dc0c85d929d784502196975df121a55fdffa41254775c753531"
   },
   "manifest_errors": [],
   "manifest_unknown_fields": [],
@@ -1207,19 +1207,19 @@
       "artifact_id": "art-strategy",
       "ignored_columns": [],
       "metrics": {
-        "annualized_return": 0.0195440063,
+        "annualized_return": 0.1991006064,
         "cagr": null,
         "calendar_days": 364,
         "end_date": "2024-12-31",
-        "max_drawdown": 0.157332626,
-        "peak_date": "2024-01-19",
+        "max_drawdown": 0.0732131463,
+        "peak_date": "2024-03-11",
         "periods_per_year": 252,
-        "recovery_date": null,
+        "recovery_date": "2024-05-08",
         "return_count": 260,
-        "sharpe": 0.2153478305,
+        "sharpe": 1.4530047519,
         "start_anchor": "2024-01-02",
-        "total_return": 0.0201706674,
-        "trough_date": "2024-07-23"
+        "total_return": 0.2060324013,
+        "trough_date": "2024-03-18"
       },
       "notes": [],
       "probes": [
@@ -1297,19 +1297,19 @@
       "artifact_id": "art-benchmark",
       "ignored_columns": [],
       "metrics": {
-        "annualized_return": -0.1099513875,
+        "annualized_return": 0.0725444178,
         "cagr": null,
         "calendar_days": 364,
         "end_date": "2024-12-31",
-        "max_drawdown": 0.2081019812,
-        "peak_date": "2024-01-19",
+        "max_drawdown": 0.1053902342,
+        "peak_date": "2024-03-07",
         "periods_per_year": 252,
-        "recovery_date": null,
+        "recovery_date": "2024-08-29",
         "return_count": 260,
-        "sharpe": -0.8518577028,
+        "sharpe": 0.6179569365,
         "start_anchor": "2024-01-02",
-        "total_return": -0.1132364893,
-        "trough_date": "2024-07-23"
+        "total_return": 0.074931653,
+        "trough_date": "2024-07-24"
       },
       "notes": [],
       "probes": [
@@ -1387,19 +1387,19 @@
       "artifact_id": "art-control",
       "ignored_columns": [],
       "metrics": {
-        "annualized_return": -0.0988659393,
+        "annualized_return": 0.0658201778,
         "cagr": null,
         "calendar_days": 364,
         "end_date": "2024-12-31",
-        "max_drawdown": 0.1890593129,
-        "peak_date": "2024-01-19",
+        "max_drawdown": 0.0950672536,
+        "peak_date": "2024-03-07",
         "periods_per_year": 252,
-        "recovery_date": null,
+        "recovery_date": "2024-08-29",
         "return_count": 260,
-        "sharpe": -0.8518577028,
+        "sharpe": 0.6179569365,
         "start_anchor": "2024-01-02",
-        "total_return": -0.1018390928,
-        "trough_date": "2024-07-23"
+        "total_return": 0.0679791966,
+        "trough_date": "2024-07-24"
       },
       "notes": [],
       "probes": [

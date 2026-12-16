@@ -1,5 +1,5 @@
 {
- "base_improvement": 0.1294953938124367,
+ "base_improvement": 0.12655618861258344,
  "comparator_series_id": "benchmark",
  "execution": {
   "kind": "same_code_replay",
@@ -16,25 +16,25 @@
  "variants": [
   {
    "description": "synthetic variant",
-   "improvement": 0.11654585443119302,
+   "improvement": 0.1139005697513251,
    "kind": "start_date",
    "variant_id": "v0"
   },
   {
    "description": "synthetic variant",
-   "improvement": 0.14244493319368037,
+   "improvement": 0.1392118074738418,
    "kind": "adjacent_parameter",
    "variant_id": "v1"
   },
   {
    "description": "synthetic variant",
-   "improvement": 0.10359631504994936,
+   "improvement": 0.10124495089006676,
    "kind": "execution_delay",
    "variant_id": "v2"
   },
   {
    "description": "synthetic variant",
-   "improvement": 0.09064677566870567,
+   "improvement": 0.0885893320288084,
    "kind": "ablation",
    "variant_id": "v3"
   }

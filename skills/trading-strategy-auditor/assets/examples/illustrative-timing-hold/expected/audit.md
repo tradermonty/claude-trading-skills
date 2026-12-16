@@ -5,7 +5,7 @@
 _research only; not approval to trade_ (trade_authorization: NOT\_AUTHORIZED)
 
 - Requested mode: standard\_audit; achieved mode: standard\_audit
-- Manifest: manifest.json sha256 81d08477b693
+- Manifest: manifest.json sha256 901e1458b49d
 - Auditor version: 1.0.0
 - Strategy: Demo Timing Model 1.0.0
 
@@ -88,9 +88,9 @@ No series supplied.
 
 | Id | Role | Status | Declared sha256 | Reasons |
 |---|---|---|---|---|
-| art-strategy | series\_csv | verified | 760cbbd7f3d1 |  |
-| art-benchmark | series\_csv | verified | 40d53d13ef3b |  |
-| art-control | series\_csv | verified | 9a429f95fc46 |  |
+| art-strategy | series\_csv | verified | cc4767a873f8 |  |
+| art-benchmark | series\_csv | verified | faa944ea3ca9 |  |
+| art-control | series\_csv | verified | 20c9c3a2c8f2 |  |
 
 ## Next actions
 
