@@ -278,3 +278,50 @@ def test_weekend_release_is_separate():
     result = m.study(panel, [e])
     assert result["events"][0]["release_timing"] == "non_session"
     assert not {"before_open", "after_close"} & {r["group"] for r in result["summary"]}
+
+
+def test_weekend_delisting_settles_at_last_session(tmp_path):
+    """Issue #1068: a non-session delisting date must not abort the run."""
+    import json
+    import shutil
+    import subprocess
+
+    checker = Path(__file__).resolve().parents[3] / "data-quality-checker"
+    root = tmp_path / "snapshot"
+    shutil.copytree(checker / "assets/research_panel_example/clean", root)
+    master = root / "security_master.csv"
+    # 2026-03-07 is a Saturday; the last session on or before it is 2026-03-06.
+    master.write_text(master.read_text().replace("2026-03-03,acquired", "2026-03-07,acquired"))
+    cal = root / "calendar.csv"
+    days = cal.read_text().splitlines()[1:]
+    offset = {True: "-04:00", False: "-05:00"}
+    cal.write_text(
+        "date,close_at\n" + "".join(f"{d},{d}T16:00:00{offset[d >= '2026-03-08']}\n" for d in days)
+    )
+    manifest = root / "manifest.json"
+    subprocess.run(
+        [
+            sys.executable,
+            str(checker / "scripts/check_research_panel.py"),
+            "--manifest",
+            str(manifest),
+            "--output-dir",
+            str(root),
+        ],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    )
+    report = next(root.glob("research_panel_check*.json"))
+    panel, _ = p.load(manifest, report, json.loads(report.read_text())["check_hash"])
+    assert panel.terminal["SYN0009"] == (panel.days.index("2026-03-06"), 0.08)
+
+
+def test_invalid_input_status(tmp_path, monkeypatch, capsys):
+    import json
+
+    missing = str(tmp_path / "missing.json")
+    argv = ["mine_events.py", "--manifest", missing, "--report", missing]
+    monkeypatch.setattr(sys, "argv", argv + ["--events", missing, "--check-hash", "x"])
+    assert m.main() == 2
+    assert json.loads(capsys.readouterr().err)["status"] == "INVALID_INPUT"

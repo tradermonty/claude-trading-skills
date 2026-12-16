@@ -83,6 +83,7 @@ returns over 1, 5, 20 and 60 sessions. A zero-volume or missing required fill
 on either side invalidates that window. Never drop a failed peer and reweight.
 Settle delistings before exit at final close times one plus incremental terminal
 return, then zero-yield cash. A last-day open exit precedes settlement.
+A delisting date that is not a session settles at the last session on or before it.
 Subtract peer gross return from stock return after charging 0, 5 or 20 bp
 per side via (1+r)(1−c)/(1+c)−1. This deliberately leaves peers cost-free.
 Returns are decimals. These are independent hypothetical cohorts, not NAV.

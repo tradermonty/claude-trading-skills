@@ -261,7 +261,7 @@ def main():
         csv.Error,
         OSError,
     ) as exc:
-        print(json.dumps({"status": "INSUFFICIENT_DATA", "reason": str(exc)}), file=sys.stderr)
+        print(json.dumps({"status": "INVALID_INPUT", "reason": str(exc)}), file=sys.stderr)
         return 2
 
 
