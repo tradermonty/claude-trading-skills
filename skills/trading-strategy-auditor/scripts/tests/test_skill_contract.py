@@ -13,7 +13,13 @@ import pytest
 SKILL = Path(__file__).resolve().parents[2]
 REPO = SKILL.parents[1]
 EXAMPLES = SKILL / "assets" / "examples"
-EXAMPLE_NAMES = ("quick-review", "standard-hold", "stopping-rule-archive")
+EXAMPLE_NAMES = (
+    "quick-review",
+    "standard-hold",
+    "stopping-rule-archive",
+    "illustrative-timing-hold",
+    "standard-positive",
+)
 
 
 def test_layout_files_exist():
@@ -47,7 +53,8 @@ def test_skill_md_frontmatter():
 def test_skill_md_states_limits_plainly():
     text = (SKILL / "SKILL.md").read_text()
     assert "Most real runs end `INSUFFICIENT_EVIDENCE` or `HOLD`" in text
-    assert "`SHADOW_REVIEW_CANDIDATE` is not reachable in this version" in text
+    assert "paper observation only" in text and "never trading authorization" in text
+    assert "not implemented in auditor" not in text
     assert "strategy-research-pipeline" in text
 
 
@@ -104,6 +111,8 @@ def test_example_dispositions():
         "quick-review": "INSUFFICIENT_EVIDENCE",
         "standard-hold": "HOLD",
         "stopping-rule-archive": "ARCHIVE",
+        "illustrative-timing-hold": "HOLD",
+        "standard-positive": "SHADOW_REVIEW_CANDIDATE",
     }
     for name, want in expect.items():
         data = json.loads((EXAMPLES / name / "expected" / "audit.json").read_text())

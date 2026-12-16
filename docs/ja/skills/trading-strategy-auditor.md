@@ -33,11 +33,13 @@ generated: false
 
 バックテストの後に「このテストは実際に何を立証したか、次に何をすべきか」を判定します。再現性、データと約定の健全性、追加的な効果、ポートフォリオへの寄与を別々に答え、他ツールの品質スコアや `DEPLOY` 判定がブロッカーを上書きすることはありません。
 
-**このバージョン（1.0.0-pr1）の制約。** 実際の実行の多くは `INSUFFICIENT_EVIDENCE` か `HOLD` で終わります。全ファイルをそろえた標準監査でも、未実装のチェックが残るため `HOLD` になります。`SHADOW_REVIEW_CANDIDATE` には到達できず、達成モードは `standard_audit` が上限です。
+**このバージョン（1.0.0）の制約。** 実際の実行の多くは `INSUFFICIENT_EVIDENCE` か `HOLD` で終わります。`SHADOW_REVIEW_CANDIDATE` に到達できるのは証拠がそろった場合だけです。検証済みの戦略系列と比較対象、完全な試行台帳、摂動と感度の証拠、上回った同一エクスポージャーの対照、十分に狭いペア区間が必要です。ストレス期間が必要なのは、目的がヘッジ、リバウンド、リスク抑制の場合か、`required_checks` に A9 を含める場合だけです。意味するのは、将来向けのペーパー観察に限って人が見直してよい、ということだけです。取引の承認ではなく、レポートには引き続き `NOT_AUTHORIZED` と出ます。
 
-実装済み: マニフェストと成果物の結び付け、日次系列の検証、累積リターン・CAGR・最大ドローダウン・シャープレシオの再計算、報告値と再計算値の比較、約定の妥当性と取引件数の突合、宣言された売買時刻、トータルリターンの扱い、ストレス期間とポートフォリオ対の数値、`risk_limit_breached` の停止ルール、目的別の入力チェック。
+供給された系列から計算するもの: 指標、ブロック長感度つきの定常ブートストラップによるペア区間、損益分岐コスト、集中度、エクスポージャー一致の対照との比較、ストレス期間、ポートフォリオの数値、試行数が分かる場合の Deflated Sharpe。`max_drawdown` の区間は歪みありと表示し、改善の否定や ARCHIVE の根拠にはしません。
 
-後続バージョンで追加し、現在は `NOT_TESTED` として報告するもの: ペア・ブートストラップ区間、Deflated Sharpe と試行台帳の取り込み、摂動・再実行・感度証拠の取り込み、5 つの上流アダプタ、エクスポージャー一致の対照、集中度とコストのストレス。これらのファイルはハッシュ検証のみ行い、`hash_checked_unprocessed` として一覧に出します。
+取り込むだけで再計算しないもの: 試行台帳、摂動・再実行・感度の証拠、および `backtest-expert`、`manifoldbt-backtester`、`data-quality-checker` の研究パネル、`residual-edge-analyzer`、`edge-strategy-reviewer`（JSON のみ）、定量リサーチ計画のレポート。取り込んだ値は `imported` と表示し、そのファイルが示す入力にだけ当てはまります。ハッシュはどのファイルを読んだかを示すだけで、中身の正しさは保証しません。形式が不正、不一致、または古いファイルは隔離され、クラッシュしません。
+
+取り込みスキーマがないため `NOT_TESTED` のままのもの: タイムスタンプの追跡、価格の入手可否、キャパシティ、借株、資金調達。`full_audit` に到達するのは、凍結ルール、環境、コード、データ、シード、再計算した再実行、摂動がすべて列挙され結び付いている場合だけです。
 
 ## 2. 前提条件
 
@@ -67,11 +69,13 @@ python3 skills/trading-strategy-auditor/scripts/audit.py \
 
 ## 5. 使用例
 
-`assets/examples/` に 3 つの例があります。いずれも合成データの入力と、CLI が出力した期待結果を含みます。
+`assets/examples/` に 5 つの例があります。いずれも合成データの入力と、CLI が出力した期待結果を含みます。
 
 - `quick-review`: 要約とスクリーンショットのみ。`quick_review_only` により `INSUFFICIENT_EVIDENCE` で終わります。
-- `standard-hold`: 合成系列による標準監査の全工程。後続チェックが未実装のため `HOLD` で終わります。
+- `standard-hold`: 合成系列による標準監査の全工程。試行履歴、摂動、感度、対照が未提出のため `HOLD` で終わります。
 - `stopping-rule-archive`: 検証済みの証拠で、事前宣言したドローダウン上限を超過します。`ARCHIVE` で終わります。
+- `illustrative-timing-hold`: フルエクスポージャーのベンチマークと 70% の対照に対するタイミング戦略。ベンチマークには明確に勝ちますが対照と区別できず、`HOLD` で終わります。
+- `standard-positive`: 証拠がそろった合成例。`SHADOW_REVIEW_CANDIDATE` で終わります。ペーパー観察のための人による見直しを意味するだけです。
 
 Python を使わないクイックレビューは `references/quick-review.md` に従います。
 
@@ -88,7 +92,7 @@ Python を使わないクイックレビューは `references/quick-review.md` �
 
 ## 8. 他のスキルとの組み合わせ
 
-`strategy-research-pipeline` ワークフローのステップ 4 の後に、任意で実行します。ワークフロー定義は変更していないため、単独で呼び出します。入力は `backtest-expert`、`manifoldbt-backtester`、`residual-edge-analyzer`、または日次系列を出力する任意のツールから得られます。これらのレポート用アダプタは次のリリースで追加します。再設計が必要な理由がある HOLD または ARCHIVE では、次のアクションに `strategy-pivot-designer` を挙げます。
+`strategy-research-pipeline` ワークフローのステップ 4 の後に、任意で実行します。ワークフロー定義は変更していないため、単独で呼び出します。入力は `backtest-expert`、`manifoldbt-backtester`、`residual-edge-analyzer`、または日次系列を出力する任意のツールから得られます。各ツールのレポートはアダプタで取り込めます。詳細は `references/upstream-adapters.md` を参照してください。再設計が必要な理由がある HOLD または ARCHIVE では、次のアクションに `strategy-pivot-designer` を挙げます。
 
 ## 9. トラブルシューティング
 
@@ -99,7 +103,8 @@ Python を使わないクイックレビューは `references/quick-review.md` �
 | `artifact_quarantined:scope_mismatch` | 成果物の適用範囲が主張（実行 ID、期間、単位）と一致していません。そろえてください。 |
 | `series_probe_failed:<probe>` | CSV が日次系列スキーマに違反しています。`references/daily-series-schema.md` を参照してください。 |
 | `reproduction_unresolved` | 報告値に規約がないか、再計算値と異なります。規約キーを宣言してください。 |
-| 多数の `*_not_tested` ブロッカー | このバージョンでは想定どおりです。後続リリースで取り込む証拠の一覧を示しています。 |
+| 多数の `*_not_tested` ブロッカー | 証拠が提出されていません。ブロッカーに、そのチェックを可能にするファイルの種類が示されます。 |
+| `artifact_quarantined:binding_mismatch` または `stale_panel_hash` | 上流ファイルが実行や固定したハッシュと一致しません。この実行から再生成してください。 |
 
 ## 10. リファレンス
 

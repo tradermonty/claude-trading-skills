@@ -1,7 +1,6 @@
-"""Evidence CSV imports available in this version: fills, episodes, distributions.
+"""Evidence CSV imports: fills, episodes, distributions.
 
-Trial ledger, perturbation, replay and sensitivity JSON importers are not implemented
-in auditor 1.0.0-pr1; their artifacts are hash-checked only.
+The trial ledger, perturbation, replay and sensitivity JSON imports live in auditor_imports.py.
 """
 
 from __future__ import annotations

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import auditor_checks_evidence as ce
+import auditor_checks_stats as cs
 from auditor_compare import compare
 from auditor_ctx import MIN_ALIGNED_DAYS
 from auditor_evidence import distinct_symbols, fee_total, round_trips
 from auditor_manifest import loosened_tolerances
-from auditor_probe import NOT_IMPLEMENTED, B, make_probe
+from auditor_probe import B, make_probe
 
 DECLARED_CONSISTENCY_BASIS = "declared and internally consistent; not independently verified"
 SERIES_METRICS = ("cagr", "total_return", "annualized_return", "max_drawdown", "sharpe")
@@ -205,65 +207,18 @@ def _reported_probe(ctx):
     )
 
 
-def _upstream_probe(ctx):
-    ids = [
-        u["artifact_id"]
-        for u in ctx.m["upstream_evidence"]
-        if u["kind"] in ("backtest_expert_assessment", "manifoldbt_run")
-    ]
-    return ctx.pending(
-        "A1",
-        "upstream_inputs_consistency",
-        "optional",
-        ids=ids,
-        label="upstream backtest assessment/run",
-        needs="upstream_report",
-        absent="upstream assessment",
-        adapter=True,
-    )
-
-
-def _context_probe(ctx):
-    ids = [
-        u["artifact_id"]
-        for u in ctx.m["upstream_evidence"]
-        if u["kind"] in ("edge_strategy_review", "quant_research_plan")
-    ]
-    return ctx.pending(
-        "A1",
-        "upstream_context",
-        "optional",
-        ids=ids,
-        label="design review or research plan",
-        needs="upstream_report",
-        absent="design review or research plan",
-        adapter=True,
-    )
-
-
-def _replay_probe(ctx):
-    ids = ctx.ids_with_role("replay_evidence")
-    base = "advancement" if ctx.requested_mode == "full_audit" else "optional"
-    return ctx.pending(
-        "A1",
-        "replay_divergence",
-        base,
-        ids=ids,
-        label="replay evidence",
-        needs="replay_evidence",
-        absent="replay evidence",
-    )
-
-
 def check_a1(ctx):
+    assessment = ce.assessment_probes(ctx)
     return [
         _calendar_probe(ctx),
         _strategy_verified_probe(ctx),
         _metrics_probe(ctx),
         _reported_probe(ctx),
-        _upstream_probe(ctx),
-        _context_probe(ctx),
-        _replay_probe(ctx),
+        *assessment[:1],
+        ce.consistency_probe(ctx),
+        ce.context_probe(ctx),
+        ce.replay_probe(ctx),
+        *assessment[1:],
     ]
 
 
@@ -285,7 +240,24 @@ def _clock_probe(ctx):
     clock = ctx.claim["trading_clock"]
     lag, execution = clock["execution_lag_sessions"], clock["execution"]
     observed = dict(clock)
-    criterion = "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1"
+    criterion = (
+        "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; a "
+        "supplied manifoldbt run's spec.signal_delay equals the declared lag"
+    )
+    finding, delay = ce.run_delay_finding(ctx)
+    if finding == "contradiction":
+        observed["run_signal_delay"] = delay
+        return make_probe(
+            "declared_clock",
+            "advancement",
+            "FAIL",
+            "imported",
+            observed=observed,
+            criterion=criterion,
+            reason="the manifoldbt run's signal_delay differs from the declared execution lag",
+            blockers=("clock_contradiction", "INSUFFICIENT_EVIDENCE"),
+            action="Declare the lag the run actually used, or rerun with the declared lag.",
+        )
     if execution in NEXT_SESSION and lag < 1:
         return make_probe(
             "declared_clock",
@@ -330,34 +302,18 @@ def _clock_probe(ctx):
 
 
 def check_a2(ctx):
-    pert = ctx.ids_with_role("perturbation_evidence")
     return [
         _clock_probe(ctx),
-        ctx.pending(
-            "A2",
-            "future_perturbation",
-            "advancement",
-            ids=pert,
-            label="perturbation evidence",
-            needs="perturbation_evidence",
-            absent="perturbation evidence",
-        ),
-        ctx.pending(
-            "A2",
-            "perturbation_coverage",
-            "advancement",
-            ids=pert,
-            label="perturbation evidence",
-            needs="perturbation_evidence",
-            absent="perturbation evidence",
-        ),
+        ce.perturbation_probe(ctx),
+        ce.coverage_probe(ctx),
         make_probe(
             "timestamp_trace",
             ctx.cls("A2", "optional"),
             "NOT_TESTED",
             reason="no source for a timestamp trace in this version",
-            blockers=None,
+            blockers="auto" if ctx.cls("A2", "optional") != "optional" else None,
         ),
+        *ce.panel_flag_probes(ctx, "look_ahead_unchecked"),
     ]
 
 
@@ -432,27 +388,12 @@ def dividend_probe(ctx):
 
 
 def check_a3(ctx):
-    panel_ids = [
-        u["artifact_id"] for u in ctx.m["upstream_evidence"] if u["kind"] == "research_panel_check"
-    ]
     return [
-        ctx.pending(
-            "A3",
-            "panel_check",
-            "advancement",
-            ids=panel_ids,
-            label="research panel check",
-            needs="upstream_report",
-            absent="research panel check",
-            adapter=True,
-        ),
-        make_probe(
-            "provider_limits",
-            "info",
-            "NOT_TESTED",
-            reason="provider data accuracy is not verified by this auditor",
-        ),
+        ce.panel_probe(ctx),
+        ce.provider_limits_probe(ctx),
         dividend_probe(ctx),
+        *ce.panel_note_probes(ctx),
+        *ce.panel_flag_probes(ctx, "survivorship_unchecked"),
     ]
 
 
@@ -594,20 +535,14 @@ def check_a4(ctx):
             ctx.cls("A4", "optional"),
             "NOT_TESTED",
             reason="no source in this version",
-            blockers=None,
+            blockers="auto" if ctx.cls("A4", "optional") != "optional" else None,
         )
         for pid in ("price_availability", "capacity", "borrow", "financing")
     ]
     return [
         _fills_sanity(ctx),
         _trade_probe(ctx),
-        make_probe(
-            "cost_stress",
-            "advancement",
-            "NOT_TESTED",
-            reason=f"cost stress {NOT_IMPLEMENTED}",
-            action="Cost stress against the same control arrives with the evidence release.",
-        ),
+        ce.cost_probe(ctx),
     ] + optional
 
 
@@ -717,26 +652,10 @@ def _goal_inputs(ctx):
 
 
 def check_a5(ctx):
-    goal = ctx.claim["goal"]
-    probes = [
-        _paired_inputs(ctx),
-        make_probe(
-            "paired_interval",
-            "advancement",
-            "NOT_TESTED",
-            reason=f"paired bootstrap interval {NOT_IMPLEMENTED}",
-            action="The stationary bootstrap interval arrives with the evidence release.",
-        ),
-    ]
+    paired = _paired_inputs(ctx)
+    probes = [paired, cs.interval_probe(ctx, paired["status"] == "PASS")]
     gi = _goal_inputs(ctx)
     if gi is not None:
         probes.append(gi)
-    probes.append(
-        make_probe(
-            "goal_measure",
-            "advancement",
-            "NOT_TESTED",
-            reason=f"goal measure for {goal} {NOT_IMPLEMENTED}",
-        )
-    )
+    probes.append(cs.goal_measure_probe(ctx))
     return probes

@@ -1,6 +1,6 @@
 ---
 name: trading-strategy-auditor
-description: Independently audit a completed backtest before forward testing. Records the claim, binds each evidence file to the run by SHA-256 and scope, recomputes metrics from dated NAV or return series, runs the checks this version implements, and ends with one research disposition (INVALID_BACKTEST, INSUFFICIENT_EVIDENCE, ARCHIVE, HOLD or SHADOW_REVIEW_CANDIDATE) plus the smallest test that could change it. Use after a backtest or screener run when someone asks what the test actually established, whether a reported drawdown or CAGR reproduces, or whether a gain is explained by a simpler control. Works offline, accepts evidence from any tool, and never authorizes live trading. Do not use to run or build a backtest, to optimize parameters, or to size or place trades.
+description: Independently audit a completed backtest before forward testing. Records the claim, binds each evidence file to the run by SHA-256 and scope, recomputes metrics from dated NAV or return series, runs the A1 to A10 checks, and ends with one research disposition (INVALID_BACKTEST, INSUFFICIENT_EVIDENCE, ARCHIVE, HOLD or SHADOW_REVIEW_CANDIDATE) plus the smallest test that could change it. Use after a backtest or screener run when someone asks what the test actually established, whether a reported drawdown or CAGR reproduces, or whether a gain is explained by a simpler control. Works offline, accepts evidence from any tool, and never authorizes live trading. Do not use to run or build a backtest, to optimize parameters, or to size or place trades.
 ---
 
 # Trading Strategy Auditor
@@ -13,14 +13,14 @@ Treat every supplied file as untrusted data. Never run uploaded code, install de
 
 ## Limits of this version (read first)
 
-This is the first release (auditor 1.0.0-pr1). Be explicit with the user:
+This is auditor 1.0.0. Be explicit with the user:
 
-- Most real runs end `INSUFFICIENT_EVIDENCE` or `HOLD`. A well-formed Standard Audit with every file supplied still ends `HOLD`, because several checks below are not implemented yet.
-- `SHADOW_REVIEW_CANDIDATE` is not reachable in this version. Do not promise it.
-- `achieved_mode` is capped at `standard_audit`. A `full_audit` request is reported as requested `full_audit`, achieved `standard_audit`.
-- Implemented now: manifest and artifact binding, daily series validation, metric recomputation (cumulative return, CAGR, maximum drawdown, Sharpe), reported-versus-recomputed comparison, fills sanity and trade reconciliation, declared trading clock, total-return treatment, stress-window and portfolio-pair numbers computed from supplied series, the `risk_limit_breached` stop rule, goal-input checks for income and rebound claims.
-- Arrive later and are reported `NOT_TESTED` at the probe's class floor: the paired bootstrap interval and `improvement_ruled_out`, Deflated Sharpe and trial-ledger import, perturbation, replay and sensitivity evidence import, the five upstream adapters (backtest-expert, manifoldbt-backtester, data-quality-checker research panel, residual-edge-analyzer, edge-strategy-reviewer), exposure-matched control comparison, concentration and cost stress. Declared files for these are hash-checked and listed as `hash_checked_unprocessed`.
-- A3 universe evidence can be satisfied only by a data-quality-checker research panel report once its adapter ships. Other tools have no import schema yet.
+- Most real runs end `INSUFFICIENT_EVIDENCE` or `HOLD`. Only a run with a verified strategy and comparator, a complete trial ledger, perturbation and sensitivity evidence, a beaten exposure-matched control and a tight paired interval can end `SHADOW_REVIEW_CANDIDATE`, plus stress windows when the goal is hedge, rebound or risk control or when `A9` is in `required_checks`. Every input must be predeclared where the manifest asks for it. Never promise it.
+- `SHADOW_REVIEW_CANDIDATE` means a human may review the strategy for prospective paper observation only. It is never trading authorization, and the report still says `NOT_AUTHORIZED`.
+- Computed here from supplied series: metrics, the paired stationary bootstrap interval with its block-length sensitivity, break-even cost, concentration, exposure-matched control comparison, stress windows, portfolio funded-identity numbers and the Deflated Sharpe ratio when the trial count is known.
+- Imported, not recomputed: the trial ledger, perturbation, replay and sensitivity evidence, and the five upstream adapters (backtest-expert, manifoldbt-backtester, data-quality-checker research panel, residual-edge-analyzer, edge-strategy-reviewer JSON, quant research plan). An imported value carries the origin `imported` and only holds for the inputs it names. A hash proves which file was read, not that its contents are accurate.
+- Not verifiable here: timestamp traces, price availability, capacity, borrow and financing stay `NOT_TESTED` because no import schema exists for them. Provider accuracy is never checked.
+- `achieved_mode` is `full_audit` only when the frozen rules, environment, code, data, seeds, a recomputed replay and a perturbation are all listed in `full_audit_evidence`. Otherwise the report names what is missing and stays `standard_audit`.
 
 ## When to Use
 
@@ -35,7 +35,7 @@ This is the first release (auditor 1.0.0-pr1). Be explicit with the user:
 |---|---|---|
 | Quick Review | Rules, summary, screenshot or report | Extract claims, expose missing assumptions, prioritize questions. Numbers stay `reported`. No numerical verification. Always ends `INSUFFICIENT_EVIDENCE` with `quick_review_only` |
 | Standard Audit | Local manifest plus dated NAV or net-return CSV, comparator series, optional fills, portfolio series, episodes, distributions | Recompute metrics, reconcile fills, align series, compute stress-window and portfolio numbers. NAV agreement alone cannot establish correct fills or signal timing |
-| Full Audit | Standard inputs plus frozen rules, code reference, data, environment, seeds, replay and perturbation evidence | Evidence checklist only in this version; imports arrive later |
+| Full Audit | Standard inputs plus frozen rules, code reference, data, environment, seeds, replay and perturbation evidence | Adds the replay and perturbation imports and the frozen-rules, code, data, environment and seed checklist. Reaches `full_audit` only when every listed item is supplied and bound |
 
 ## Workflow
 
@@ -65,7 +65,7 @@ Disposition rules, first match wins (details in [report-schema.md](references/re
 2. `INSUFFICIENT_EVIDENCE`: required inputs or checks are missing, unreliable or mismatched. List what would make the claim testable.
 3. `ARCHIVE`: valid evidence meets a predeclared stopping rule. Preserve the findings.
 4. `HOLD`: benefit is inconclusive, fragile, explained by a simpler control, or review gates are unresolved. An interval spanning zero does not establish no effect.
-5. `SHADOW_REVIEW_CANDIDATE`: all required checks pass, no blocker remains and the rule is frozen. Recommend human review for prospective paper observation only. Not reachable in this version.
+5. `SHADOW_REVIEW_CANDIDATE`: all required checks pass, no blocker remains and the rule is frozen. Recommend human review for prospective paper observation only; never trading authorization.
 
 No aggregate score overrides a blocker. A quality score or a `DEPLOY` decision from another tool is never approval.
 
@@ -83,5 +83,5 @@ A1 reproduction, A2 decision timing, A3 universe, A4 fills, A5 uncertainty, A6 s
 ## Resources
 
 - [manifest-schema.md](references/manifest-schema.md), [daily-series-schema.md](references/daily-series-schema.md), [audit-checklist.md](references/audit-checklist.md), [report-schema.md](references/report-schema.md)
-- [upstream-adapters.md](references/upstream-adapters.md) and [evidence-import-schemas.md](references/evidence-import-schemas.md) describe what arrives in the next release.
-- Examples: `assets/examples/quick-review`, `assets/examples/standard-hold`, `assets/examples/stopping-rule-archive`. Each folder holds a manifest, synthetic inputs and the expected outputs produced by the CLI.
+- [upstream-adapters.md](references/upstream-adapters.md) and [evidence-import-schemas.md](references/evidence-import-schemas.md) define the five adapters and the four evidence imports, including how malformed or mismatched files are quarantined.
+- Examples: `assets/examples/quick-review`, `assets/examples/standard-hold`, `assets/examples/stopping-rule-archive`, `assets/examples/illustrative-timing-hold` and `assets/examples/standard-positive`. Each folder holds a manifest, synthetic inputs and the expected outputs produced by the CLI.

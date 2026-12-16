@@ -1,0 +1,243 @@
+{
+  "artifacts": [
+    {
+      "id": "art-strategy",
+      "path": "strategy.csv",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "series_csv",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "1572733f77ff2824d96e8d0cd5588efc3b2cde848298774d011a2402f0c08899"
+    },
+    {
+      "id": "art-benchmark",
+      "path": "benchmark.csv",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "series_csv",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "be709f34f826c2682b460ddbd19ec04c814ada34e5b72d92900ca9f71587ec25"
+    },
+    {
+      "id": "art-control",
+      "path": "control.csv",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "series_csv",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "6b9994318bea2b15fd4341a4d96e69e6be8a82ef6645fcde94ee4b7a69fdd0be"
+    },
+    {
+      "id": "ledger",
+      "path": "ledger.json",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "trial_ledger",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "30f59cf30ed3be101e70e4cb05c96b6d5c23437dbf81fd9754dd96ea17fb166c"
+    },
+    {
+      "id": "per",
+      "path": "per.json",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "perturbation_evidence",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "4f7212cb6edcf25b790f36afb262464484cfbbbc1b738aa9304a05b4491c796d"
+    },
+    {
+      "id": "sen",
+      "path": "sen.json",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "sensitivity_evidence",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "2a8d079ac8e775cd07f4b6810229b3bb7740da23896020ff0bbadf43e3e48999"
+    },
+    {
+      "id": "be",
+      "path": "be.json",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "upstream_report",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "208d0fef53efc175f1bc228943420baf08607838c1bdc7144a9c8da6027097e3"
+    },
+    {
+      "id": "res",
+      "path": "res.json",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "upstream_report",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "803b03149cf2ccedab755f9e9548f9581b0cd56623d3f40165c7500900472d76"
+    }
+  ],
+  "as_of": "2025-01-15",
+  "calendar": {
+    "holidays": [],
+    "kind": "weekdays"
+  },
+  "claim": {
+    "benchmark": "Synthetic Index",
+    "claim_scope": "standalone",
+    "comparator_series_id": "benchmark",
+    "costs": {
+      "basis": "net",
+      "commission_bps": 1,
+      "description": "fees included in net NAV",
+      "slippage_bps": 2
+    },
+    "decision_criteria": {
+      "min_worthwhile_improvement": 0.01,
+      "resamples": 500,
+      "stop_rules": []
+    },
+    "decision_inputs": [
+      "close_price"
+    ],
+    "goal": "return",
+    "has_ml_component": false,
+    "period": {
+      "end": "2024-12-31",
+      "start": "2024-01-02"
+    },
+    "primary_metric": {
+      "direction": "higher_is_better",
+      "name": "cagr"
+    },
+    "provenance": {
+      "comparator_series_id": {
+        "fixed_before_testing": true
+      },
+      "min_worthwhile_improvement": {
+        "fixed_before_testing": true
+      },
+      "primary_metric": {
+        "fixed_before_testing": true
+      },
+      "risk_limits": {
+        "fixed_before_testing": true
+      },
+      "sensitivity_grid": {
+        "fixed_before_testing": true
+      },
+      "stop_rules": {
+        "fixed_before_testing": true
+      },
+      "stress_windows": {
+        "fixed_before_testing": true
+      }
+    },
+    "reported_metrics": [],
+    "required_checks": [],
+    "risk_limits": {
+      "max_drawdown": null
+    },
+    "rule_frozen": true,
+    "selection_adjusted": false,
+    "strategy": {
+      "name": "Synthetic Timing Demo",
+      "version": "1.0.0"
+    },
+    "ticket_id": null,
+    "trading_clock": {
+      "decision_time": "close",
+      "execution": "next_session_open",
+      "execution_lag_sessions": 1,
+      "observation_time": "close",
+      "timezone": "America/New_York"
+    },
+    "units": {
+      "currency": "USD",
+      "return_unit": "decimal"
+    },
+    "universe": {
+      "justification": "synthetic single instrument for tests",
+      "kind": "single_instrument",
+      "name": "SYNTH"
+    }
+  },
+  "distributions": null,
+  "episodes": null,
+  "fills": null,
+  "full_audit_evidence": null,
+  "requested_mode": "standard_audit",
+  "run_id": "run-unit-001",
+  "schema": "trading_strategy_audit_manifest",
+  "schema_version": "1.0",
+  "series": [
+    {
+      "artifact_id": "art-strategy",
+      "basis": "net",
+      "currency": "USD",
+      "flow_treatment": "none",
+      "id": "strategy",
+      "role": "strategy",
+      "total_return": true,
+      "value_column": "nav"
+    },
+    {
+      "artifact_id": "art-benchmark",
+      "basis": "net",
+      "currency": "USD",
+      "flow_treatment": "none",
+      "id": "benchmark",
+      "role": "benchmark",
+      "total_return": true,
+      "value_column": "nav"
+    },
+    {
+      "artifact_id": "art-control",
+      "basis": "net",
+      "currency": "USD",
+      "fitted_with_hindsight": false,
+      "flow_treatment": "none",
+      "id": "control",
+      "role": "exposure_matched_control",
+      "total_return": true,
+      "value_column": "nav"
+    }
+  ],
+  "stress_windows": [
+    {
+      "end": "2024-03-29",
+      "id": "w1",
+      "label": "synthetic stress",
+      "start": "2024-03-01"
+    }
+  ],
+  "trial_history": {
+    "artifact_id": "ledger"
+  },
+  "upstream_evidence": [
+    {
+      "accepted_gate_flags": [],
+      "artifact_id": "be",
+      "expected": {},
+      "kind": "backtest_expert_assessment"
+    },
+    {
+      "accepted_gate_flags": [],
+      "artifact_id": "res",
+      "expected": {},
+      "kind": "residual_edge_report"
+    }
+  ]
+}

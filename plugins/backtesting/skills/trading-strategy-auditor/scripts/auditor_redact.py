@@ -9,6 +9,17 @@ MAX_STRING = 2000
 MARKER = "[REDACTED]"
 TRUNCATED = "...[truncated]"
 
+# An authorization key followed by its scheme and credential, however short
+# ("Authorization: Basic dXNlcjpwYXNz"). Handled before _SCHEME and _KEYWORD, which would
+# stop at the scheme word.
+_AUTH = re.compile(
+    r"(?i)\bauthorization\b\s*[:=]?\s*(?:(?:basic|bearer|token|digest|negotiate)\s+)?\S+"
+)
+# A credential scheme followed by its value ("Bearer abc123"). Handled before _KEYWORD, which
+# would otherwise take the scheme word itself as the value and leave the token in place.
+_SCHEME = re.compile(
+    r"(?i)\b(?:bearer|token)\s+[A-Za-z0-9._~+/=-]{6,}|\bbasic\s+(?:(?=[A-Za-z0-9+/=]*\d)[A-Za-z0-9+/=]{8,}|[A-Za-z0-9+/=]{16,})"
+)
 _KEYWORD = re.compile(
     r"(?i)\b(api[_-]?key|apikey|secret|token|password|passwd|authorization|bearer|access[_-]?key)\b"
     r"\s*[:=]?\s*\S+"
@@ -47,6 +58,20 @@ EXEMPT_KEYS = frozenset(
         "tool",
         "auditor_version",
         "artifact_role",
+        # Upstream hashes and allowlisted enums (type-checked before the allowlist) echoed by PR 2.
+        "check_hash",
+        "input_hash",
+        "draft_sha256",
+        "identity",
+        "outcome",
+        "decision",
+        "verdict",
+        "readiness",
+        "evidence_status",
+        "eligibility",
+        "replay_kind",
+        "perturbation_method",
+        "execution_kind",
     }
 )
 # String values under these keys are user-chosen identifiers; keep rows distinguishable.
@@ -78,6 +103,8 @@ def redact(text: str):
     out = text
     for pattern, repl in (
         (_EMAIL, MARKER),
+        (_AUTH, MARKER),
+        (_SCHEME, MARKER),
         (_KEYWORD, MARKER),
         (_QUERY, r"\1" + MARKER),
         (_ACCOUNT, MARKER),

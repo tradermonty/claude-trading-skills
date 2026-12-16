@@ -161,8 +161,8 @@ def _md_scope_lines(report):
         if scope:
             lines.append(
                 f"- {md_escape(check['id'])} {md_escape(probe['id'])} tested inputs: "
-                f"{md_escape(_compact(scope.get('tested_inputs')))}; untested inputs: "
-                f"{md_escape(_compact(scope.get('untested_inputs')))}"
+                f"{md_escape(_compact(scope.get('tested_inputs')) or 'none')}; untested inputs: "
+                f"{md_escape(_compact(scope.get('untested_inputs')) or 'none')}"
             )
     return [""] + lines if lines else []
 
@@ -245,8 +245,8 @@ def _html_checks(report):
             if scope:
                 rows.append(
                     f'<tr data-probe-id="{h(probe["id"])}"><td colspan="6">tested inputs: '
-                    f"{h(_compact(scope.get('tested_inputs')))}; untested inputs: "
-                    f"{h(_compact(scope.get('untested_inputs')))}</td></tr>"
+                    f"{h(_compact(scope.get('tested_inputs')) or 'none')}; untested inputs: "
+                    f"{h(_compact(scope.get('untested_inputs')) or 'none')}</td></tr>"
                 )
     return rows + ["</table>"]
 

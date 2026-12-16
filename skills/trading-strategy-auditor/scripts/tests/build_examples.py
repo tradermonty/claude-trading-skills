@@ -19,6 +19,7 @@ sys.path.insert(0, str(HERE.parent))
 import audit  # noqa: E402
 import auditor_pipeline as audit_pipeline  # noqa: E402
 import fixture_builder as fb  # noqa: E402
+import shadow_builder as sb  # noqa: E402
 
 EXAMPLES = HERE.parent.parent / "assets" / "examples"
 # A 1x1 transparent PNG used as a stand-in for a result screenshot.
@@ -102,10 +103,25 @@ def build_stopping_rule_archive(dest: Path):
     return fb.standard_case(dest, claim_over=claim)
 
 
+def build_standard_positive(dest: Path):
+    """Complete synthetic evidence: the only case that reaches SHADOW_REVIEW_CANDIDATE."""
+    over = {
+        "strategy": {"name": "Synthetic Timing Demo", "version": "1.0.0"},
+    }
+    return sb.shadow_case(dest, claim_over=over)
+
+
+def build_illustrative_timing_hold(dest: Path):
+    """The issue's illustration: a timing model against full equity and a 70% control."""
+    return sb.timing_case(dest)
+
+
 BUILDERS = {
     "quick-review": build_quick_review,
     "standard-hold": build_standard_hold,
     "stopping-rule-archive": build_stopping_rule_archive,
+    "illustrative-timing-hold": build_illustrative_timing_hold,
+    "standard-positive": build_standard_positive,
 }
 
 

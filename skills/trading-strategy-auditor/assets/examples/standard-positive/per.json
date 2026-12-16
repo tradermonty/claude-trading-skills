@@ -1,0 +1,35 @@
+{
+ "comparison_window": {
+  "end": "2024-06-14",
+  "start": "2024-01-02"
+ },
+ "cutoff_date": "2024-07-01",
+ "execution": {
+  "kind": "same_code_replay",
+  "runner": "test-runner",
+  "runner_version": "1.0",
+  "seed": 7
+ },
+ "execution_lag_sessions": 1,
+ "perturbation_method": "shuffle_future_rows",
+ "perturbed_inputs": [
+  "close_price"
+ ],
+ "result": {
+  "decisions_changed": 0,
+  "first_changed_date": null,
+  "max_abs_nav_rel_diff": 0.0,
+  "max_abs_weight_diff": 0.0,
+  "nav_changed": 0,
+  "weights_changed": 0
+ },
+ "run_id": "run-unit-001",
+ "schema": "strategy_perturbation_evidence",
+ "schema_version": "1.0",
+ "strategy_version": "1.0.0",
+ "tolerance": {
+  "nav_rel": 1e-09,
+  "weight_abs": 1e-09
+ },
+ "untested_inputs": []
+}

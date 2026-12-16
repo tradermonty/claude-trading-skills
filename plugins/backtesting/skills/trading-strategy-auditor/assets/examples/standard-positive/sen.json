@@ -1,0 +1,42 @@
+{
+ "base_improvement": 0.1294953938124367,
+ "comparator_series_id": "benchmark",
+ "execution": {
+  "kind": "same_code_replay",
+  "runner": "test-runner",
+  "runner_version": "1.0",
+  "seed": 7
+ },
+ "predeclared_grid": true,
+ "primary_metric": "cagr",
+ "run_id": "run-unit-001",
+ "schema": "strategy_sensitivity_evidence",
+ "schema_version": "1.0",
+ "strategy_version": "1.0.0",
+ "variants": [
+  {
+   "description": "synthetic variant",
+   "improvement": 0.11654585443119302,
+   "kind": "start_date",
+   "variant_id": "v0"
+  },
+  {
+   "description": "synthetic variant",
+   "improvement": 0.14244493319368037,
+   "kind": "adjacent_parameter",
+   "variant_id": "v1"
+  },
+  {
+   "description": "synthetic variant",
+   "improvement": 0.10359631504994936,
+   "kind": "execution_delay",
+   "variant_id": "v2"
+  },
+  {
+   "description": "synthetic variant",
+   "improvement": 0.09064677566870567,
+   "kind": "ablation",
+   "variant_id": "v3"
+  }
+ ]
+}

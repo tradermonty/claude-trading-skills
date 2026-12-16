@@ -19,7 +19,7 @@
 | `series_validation` | per-series probes and metrics, plus pair `alignment` probes |
 | `stop_rules` | each rule with `met`, `predeclared`, `note` |
 | `missing_evidence` | one row per NOT_TESTED testability or advancement probe |
-| `stopping_guidance` | text when holdout reuse or repeated tuning is found (null in this version) |
+| `stopping_guidance` | text when holdout reuse or repeated tuning is found, otherwise null |
 | `redactions` | count of redacted substrings |
 | `trade_authorization` | always `NOT_AUTHORIZED` |
 
@@ -31,14 +31,14 @@ Status values: `PASS`, `WARN`, `FAIL`, `NOT_TESTED`, and `NOT_APPLICABLE` at che
 2. `INSUFFICIENT_EVIDENCE`: any INSUFFICIENT floor blocker (testability failures, quarantined artifacts, `quick_review_only`, unresolved reproduction, `manifest_invalid`).
 3. `ARCHIVE`: a predeclared stop rule is met from verified evidence. Rule 2 runs first, so every testability item must be met, including a verified aligned comparator with at least 126 return days.
 4. `HOLD`: any HOLD floor blocker, `rule_frozen` false (`rule_not_frozen`), or a retrospective `primary_metric`, `min_worthwhile_improvement` or `comparator_series_id` (`criteria_retrospective`). A met stop rule that is not predeclared gives `stop_rule_met_retrospective`.
-5. `SHADOW_REVIEW_CANDIDATE`: no blocker at all and no FAIL or NOT_TESTED testability or advancement probe in any applicable check. Not reachable in this version.
+5. `SHADOW_REVIEW_CANDIDATE`: no blocker at all and no FAIL or NOT_TESTED testability or advancement probe in any applicable check. Reachable only with complete evidence (see SKILL.md). It means human review for paper observation only, never trading authorization.
 6. Fallback: HOLD with blocker `disposition_fallback`. Tests prove it never fires for the defined classes.
 
 `blocking_reasons` always lists every blocker. No score is an input: disposition is invariant to `quality_score` and `DEPLOY` from any tool.
 
-## Blocker codes seen in this version
+## Blocker codes
 
-`manifest_invalid`, `quick_review_only`, `rule_not_frozen`, `criteria_retrospective`, `stop_rule_met_retrospective`, `artifact_quarantined:<reason>`, `series_probe_failed:<probe>`, `alignment_failed`, `sample_below_minimum`, `reproduction_contradiction`, `reproduction_unresolved`, `impossible_fill`, `same_bar_execution_declared`, `clock_unspecified`, `total_return_undeclared`, `total_return_mismatch`, `funded_identity_mismatch`, `clock_contradiction`, `stress_windows_retrospective`, `single_crisis_dependence`, `adapter_not_implemented`, `importer_not_implemented`, `<probe>_not_tested`, `disposition_fallback`.
+`manifest_invalid`, `quick_review_only`, `rule_not_frozen`, `criteria_retrospective`, `stop_rule_met_retrospective`, `artifact_quarantined:<reason>`, `series_probe_failed:<probe>`, `alignment_failed`, `sample_below_minimum`, `reproduction_contradiction`, `reproduction_unresolved`, `impossible_fill`, `same_bar_execution_declared`, `clock_unspecified`, `total_return_undeclared`, `total_return_mismatch`, `funded_identity_mismatch`, `clock_contradiction`, `stress_windows_retrospective`, `single_crisis_dependence`, `interval_inconclusive`, `improvement_ruled_out`, `improvement_unlikely_indicative`, `no_positive_excess`, `cost_stress_fragile`, `holdout_reused`, `dsr_below_minimum`, `sensitivity_fragile`, `sensitivity_base_mismatch`, `sensitivity_grid_retrospective`, `excess_concentrated`, `explained_by_simpler_control`, `future_information_changed_decisions`, `perturbation_inputs_untested`, `perturbation_inputs_undeclared`, `perturbation_tolerance_too_loose`, `stale_panel_hash`, `panel_identity_unpinned`, `panel_insufficient_data`, `panel_checks_skipped`, `unapproved_gate_flag:<flag>`, `upstream_blocker:<producer>:<reason>`, `upstream_not_evaluable:<reason>`, `upstream_binding_doubt`, `upstream_design_review_not_passed`, `residual_review_required`, `incremental_not_established`, `<probe>_not_tested`, `disposition_fallback`.
 
 ## Output safety
 

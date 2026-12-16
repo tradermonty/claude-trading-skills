@@ -170,3 +170,117 @@ def test_na_check_probes_are_ignored():
     }
     result, _ = disp.decide([], [not_applicable_check("A10", "t", "reason")], dctx)
     assert result == "SHADOW_REVIEW_CANDIDATE"
+
+
+# ---------------------------------------------------------------------------
+# PR 2 probes: every new probe id, in each outcome its class allows
+# ---------------------------------------------------------------------------
+
+NEW_PROBE_IDS = (
+    ("A1", "replay_divergence", "optional"),
+    ("A1", "upstream_assessment", "optional"),
+    ("A2", "future_perturbation", "advancement"),
+    ("A2", "perturbation_coverage", "advancement"),
+    ("A3", "panel_check", "advancement"),
+    ("A4", "cost_stress", "advancement"),
+    ("A5", "paired_interval", "advancement"),
+    ("A5", "goal_measure", "advancement"),
+    ("A6", "trial_count", "testability"),
+    ("A6", "holdout_reuse", "advancement"),
+    ("A6", "deflated_sharpe", "optional"),
+    ("A7", "sensitivity_variants", "advancement"),
+    ("A7", "concentration", "advancement"),
+    ("A8", "exposure_matched_control", "advancement"),
+    ("A10", "incremental", "advancement"),
+)
+OUTCOMES = ("pass", "not_tested", "warn", "fail_hold", "fail_invalid", "fail_insufficient")
+
+
+def _new_probe(pid, cls, outcome):
+    if outcome == "pass":
+        return make_probe(pid, cls, "PASS", "independently_calculated")
+    if outcome == "not_tested":
+        return make_probe(pid, cls, "NOT_TESTED", reason="no evidence")
+    if outcome == "warn":
+        return make_probe(pid, cls, "WARN", "imported", reason="weak")
+    floor = {
+        "fail_hold": "HOLD",
+        "fail_invalid": "INVALID_BACKTEST",
+        "fail_insufficient": "INSUFFICIENT_EVIDENCE",
+    }[outcome]
+    return make_probe(
+        pid, cls, "FAIL", "imported", reason="bad", blockers=B(f"{pid}_x", floor, always=True)
+    )
+
+
+def _expected_new(cls, outcome):
+    if outcome == "pass":
+        return "SHADOW_REVIEW_CANDIDATE"
+    if outcome == "fail_invalid":
+        return "INVALID_BACKTEST"
+    if outcome == "fail_insufficient":
+        return "INSUFFICIENT_EVIDENCE"
+    if outcome == "fail_hold":
+        return "HOLD"
+    # not tested or weak: the class floor decides; optional probes without a blocker never gate
+    if cls == "testability":
+        return "INSUFFICIENT_EVIDENCE"
+    if cls == "advancement":
+        return "HOLD"
+    return "SHADOW_REVIEW_CANDIDATE"
+
+
+def _dctx(mode, stops=()):
+    return {
+        "achieved_mode": mode,
+        "rule_frozen": True,
+        "criteria_retrospective": [],
+        "stop_rules": list(stops),
+    }
+
+
+@pytest.mark.parametrize("check_id,pid,cls", NEW_PROBE_IDS)
+@pytest.mark.parametrize("outcome", OUTCOMES)
+@pytest.mark.parametrize("mode", ("standard_audit", "full_audit"))
+def test_new_probes_give_exactly_one_disposition(check_id, pid, cls, outcome, mode):
+    record, blockers, _ = build_check(check_id, "t", [_new_probe(pid, cls, outcome)])
+    dctx = _dctx(mode)
+    result, listed = disp.decide(blockers + disp.global_blockers(dctx), [record], dctx)
+    assert result == _expected_new(cls, outcome)
+    assert "disposition_fallback" not in [b["code"] for b in listed]
+
+
+def test_all_new_probes_passing_reaches_shadow_in_full_audit():
+    records, blockers = [], []
+    for check_id, pid, cls in NEW_PROBE_IDS:
+        record, found, _ = build_check(check_id, "t", [_new_probe(pid, cls, "pass")])
+        records.append(record)
+        blockers += found
+    dctx = _dctx("full_audit")
+    result, listed = disp.decide(blockers + disp.global_blockers(dctx), records, dctx)
+    assert result == "SHADOW_REVIEW_CANDIDATE" and listed == []
+
+
+@pytest.mark.parametrize("stop", STOP)
+def test_improvement_ruled_out_stop_rule_rows(stop):
+    probe = make_probe(
+        "paired_interval",
+        "advancement",
+        "WARN",
+        "independently_calculated",
+        reason="low",
+        blockers=B("improvement_ruled_out", "HOLD", always=True),
+    )
+    record, blockers, _ = build_check("A5", "t", [probe])
+    stops = [
+        {
+            "kind": "improvement_ruled_out",
+            "met": stop != "not_met",
+            "predeclared": stop == "met_predeclared",
+            "note": "",
+        }
+    ]
+    dctx = _dctx("standard_audit", stops)
+    result, listed = disp.decide(blockers + disp.global_blockers(dctx), [record], dctx)
+    assert result == ("ARCHIVE" if stop == "met_predeclared" else "HOLD")
+    assert "disposition_fallback" not in [b["code"] for b in listed]
