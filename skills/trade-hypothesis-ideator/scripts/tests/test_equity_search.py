@@ -110,9 +110,7 @@ def test_cli():
     ]
 
     def run(horizon):
-        return json.loads(
-            subprocess.check_output([*cmd, "--horizon", horizon], cwd=ROOT)
-        )
+        return json.loads(subprocess.check_output([*cmd, "--horizon", horizon], cwd=ROOT))
 
     assert [r["variant"] for r in run("5")["ranked"]] == ["bounce-5"]
     assert not run("3")["ranked"]
@@ -120,11 +118,7 @@ def test_cli():
 
 def test_same_batch_alias_is_variant_even_when_representative_filtered(inputs):
     cards = inputs[0]["candidates"]
-    cards.append(
-        dict(
-            cards[-1], family="index addition", variant="addition-6", horizon_sessions=6
-        )
-    )
+    cards.append(dict(cards[-1], family="index addition", variant="addition-6", horizon_sessions=6))
     rows = search(*inputs, mechanism="index-demand")["ranked"]
     assert [(row["variant"], row["novelty"]) for row in rows] == [
         ("addition-5", "new_mechanism"),
@@ -168,10 +162,10 @@ def test_duplicate_json_keys_rejected(tmp_path):
     [
         lambda catalog, ledger: ledger["entries"][0].update(blocked=True),
         lambda catalog, ledger: catalog["candidates"][0].update(lookahead=True),
-        lambda catalog, ledger: catalog["candidates"][0]["control"].update(
-            uses_close=True
-        ),
+        lambda catalog, ledger: catalog["candidates"][0]["control"].update(uses_close=True),
         lambda catalog, ledger: catalog["families"][0].update(bogus=True),
+        lambda catalog, ledger: catalog.update(bogus=True),
+        lambda catalog, ledger: ledger.update(blocked_entries=[]),
     ],
 )
 def test_unknown_fields_rejected(inputs, mutate):

@@ -86,6 +86,7 @@ def require(obj, *keys):
 
 
 def families(catalog):
+    allow_only(catalog, "families", "candidates")
     names = {}
     for item in rows(catalog, "families"):
         require(item, "family")
@@ -120,6 +121,7 @@ def identity(item, names, previous):
 
 def history(ledger, names):
     require(ledger, "version")
+    allow_only(ledger, "version", "entries")
     if type(ledger["version"]) is not int or ledger["version"] != 1:
         raise ValueError("expected ledger version 1")
     groups = defaultdict(list)
@@ -194,11 +196,7 @@ def search(catalog, ledger, mechanism=None, available=None, horizon=None):
 
         prior = groups[family]
         blocked = any(item["status"] != "tested" or item["blockers"] for item in prior)
-        novelty = (
-            "parameter_variant"
-            if prior or variant != representative
-            else "new_mechanism"
-        )
+        novelty = "parameter_variant" if prior or variant != representative else "new_mechanism"
         if variant in previous:
             novelty = "already_seen"
         result = dict(card, family=family, history=prior, novelty=novelty, score=None)
