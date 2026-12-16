@@ -8,7 +8,7 @@ from auditor_evidence import distinct_symbols, fee_total, round_trips
 from auditor_manifest import loosened_tolerances
 from auditor_probe import NOT_IMPLEMENTED, B, make_probe
 
-PASS_BASIS = "declared and internally consistent; not independently verified"
+DECLARED_CONSISTENCY_BASIS = "declared and internally consistent; not independently verified"
 SERIES_METRICS = ("cagr", "total_return", "annualized_return", "max_drawdown", "sharpe")
 
 
@@ -307,7 +307,7 @@ def _clock_probe(ctx):
             "reported",
             observed=observed,
             criterion=criterion,
-            pass_basis=PASS_BASIS,
+            pass_basis=DECLARED_CONSISTENCY_BASIS,
         )
     if execution == "other":
         code, why = "clock_unspecified", "execution is declared as other; the clock is unspecified"
@@ -427,7 +427,7 @@ def dividend_probe(ctx):
         "reported",
         observed=observed,
         criterion=criterion,
-        pass_basis=PASS_BASIS,
+        pass_basis=DECLARED_CONSISTENCY_BASIS,
     )
 
 

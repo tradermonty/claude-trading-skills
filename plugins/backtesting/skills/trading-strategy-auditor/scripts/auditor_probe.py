@@ -11,7 +11,7 @@ AUTO = "auto"
 GATING = ("testability", "advancement")
 CLASS_FLOOR = {"testability": "INSUFFICIENT_EVIDENCE", "advancement": "HOLD"}
 FLOOR_RANK = {"HOLD": 1, "INSUFFICIENT_EVIDENCE": 2, "INVALID_BACKTEST": 3}
-STATUS_RANK = {"PASS": 0, "WARN": 1, "NOT_TESTED": 2, "FAIL": 3}
+STATUS_RANK = {"PASS": 0, "WARN": 1, "NOT_TESTED": 2, "FAIL": 3}  # nosec B105 - status labels, not a password
 
 # always: keep the blocker even on an optional probe that is not FAIL.
 B = namedtuple(
