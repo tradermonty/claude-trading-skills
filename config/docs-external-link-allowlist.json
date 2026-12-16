@@ -12,6 +12,26 @@
       "expires_on": "2027-06-30"
     },
     {
+      "url": "https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full",
+      "statuses": [
+        403
+      ],
+      "reason": "Same FMP host as the developer/docs entry; HEAD/GET 403 to automated clients in the 2026-12-14 scheduled run and a recheck on 2026-12-15. Linked from the relative-strength-ranker guides. Bot-blocked and unverifiable, not proof of link health. Revisit before expiry.",
+      "owner": "tradermonty",
+      "issue": "https://github.com/tradermonty/claude-trading-skills/issues/660",
+      "expires_on": "2027-06-30"
+    },
+    {
+      "url": "https://site.financialmodelingprep.com/faqs?code=chart",
+      "statuses": [
+        403
+      ],
+      "reason": "Same FMP host as the developer/docs entry; HEAD/GET 403 to automated clients in the 2026-12-14 scheduled run and a recheck on 2026-12-15. Linked from the relative-strength-ranker guides. Bot-blocked and unverifiable, not proof of link health. Revisit before expiry.",
+      "owner": "tradermonty",
+      "issue": "https://github.com/tradermonty/claude-trading-skills/issues/660",
+      "expires_on": "2027-06-30"
+    },
+    {
       "url": "https://uptrend-dashboard.streamlit.app",
       "reason": "Streamlit Community Cloud redirects automated clients through its auth flow until the redirect limit is hit (scheduled runs 2026-11-30 and 2026-12-07); the app opened in a browser on 2026-12-09. Unverifiable by the checker, not proof of link health. Revisit before expiry.",
       "owner": "tradermonty",
