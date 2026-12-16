@@ -64,7 +64,7 @@ Select a preview to open the full-size SVG; on a phone, zoom after opening.
 | Item | Required | Description |
 |------|----------|-------------|
 | Claude Account | Yes | Claude Web account with Skills access, or a separately eligible Claude Code account |
-| Python 3.11.5+ | Yes | Required for the shared repository environment. Standalone packaged skills may retain Python 3.9 support. Most skills use Python-based data fetching |
+| Python 3.11.5+ | For script-based skills | Not needed for the TraderMonty Research web plugin. Required for the shared repository environment. Standalone packaged skills may retain Python 3.9 support. Most skills use Python-based data fetching |
 | FMP API Key | Optional | Financial Modeling Prep API. Required by screening skills (free tier available) |
 | FINVIZ Elite | Optional | Speeds up dividend screeners 70-80% and improves Theme Detector coverage |
 | Alpaca Account | Optional | Required only for Portfolio Manager skill (free paper trading available) |
@@ -73,7 +73,43 @@ Select a preview to open the full-size SVG; on a phone, zoom after opening.
 
 ## Installation
 
-### Claude Web App
+To try a few skills with no setup, start with the TraderMonty Research plugin in the Claude web app. For the full set of skills, install the Claude Code plugins.
+
+### Claude Code plugin (recommended)
+
+Add this repository as a plugin marketplace, then install the packs you want. Type these in Claude Code:
+
+```text
+/plugin marketplace add tradermonty/claude-trading-skills
+/plugin install trading-skills-analysis@claude-trading-skills
+/plugin install trading-skills-screeners@claude-trading-skills
+/reload-plugins
+```
+
+From a terminal, the same commands are `claude plugin marketplace add ...` and `claude plugin install ...`.
+
+| Plugin | What it contains |
+|---|---|
+| `trading-skills-analysis` | Market regime, breadth, news and chart analysis |
+| `trading-skills-screeners` | Equity screeners and candidate discovery |
+| `trading-skills-backtesting` | Backtests, edge research and strategy design |
+| `trading-skills-portfolio` | Portfolio, position sizing, journaling and dividend operations |
+
+> Skills that run Python scripts still need their Python dependencies and, for some, an API key. Each skill lists its dependencies in `skills/<skill-name>/requirements.txt` in this repository. See [API key setup](#api-key-setup) below. The command examples on this page that start with `python3 skills/...` run from a clone of this repository.
+{: .note }
+
+### Claude web app: TraderMonty Research plugin (try it in the browser)
+
+TraderMonty Research is a small edition of these skills, listed in Claude's plugin directory. It needs no Python and no API key, and uses Claude's web search. It currently has three skills: single-stock analysis (`us-stock-analysis`), ranking of market-moving news (`market-news-analyst`) and choosing statistical methods for trading research (`quant-method-selector`).
+
+1. Sign in to [claude.ai](https://claude.ai) and open **Customize > Plugins**.
+2. Search for `TraderMonty` and open **TraderMonty Research**. You can also open the [plugin page](https://claude.ai/customize/plugins/id/e1541e8f-0710-4566-945e-448eb1ae5f72%40anthropic-plugin-directory) directly.
+3. Click **Add**. The button changes to **Added**.
+4. Click **Try in chat**, or start a new chat, and ask, for example, "Analyze AAPL" or "What moved the markets this week?"
+
+The other skills in this repository are not in this edition yet. To use them in the web app, upload them one at a time as described in the next section.
+
+### Claude web app: upload individual skills
 
 1. Download the `.skill` file (ZIP format) for the skill you want from the [`skill-packages/`](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages) directory.
 2. For an individual account, open **Settings > Capabilities** and enable **Code execution and file creation**. Team and Enterprise users may need an organization owner to enable Skills.
@@ -83,7 +119,7 @@ Select a preview to open the full-size SVG; on a phone, zoom after opening.
 > See Anthropic's [current Skills help](https://support.claude.com/en/articles/12512180-use-skills-in-claude) for account-specific setup and troubleshooting.
 {: .note }
 
-### Claude Code (Desktop / CLI)
+### Claude Code: copy individual skills from a clone
 
 ```bash
 # 1. Clone the repository
@@ -187,7 +223,7 @@ export ALPACA_PAPER="true"  # set to "false" for live trading
 
 ## Your First Skill -- FinViz Screener
 
-FinViz Screener is the easiest skill to try because it requires **no API key**. You describe screening criteria in natural language, and Claude builds a FinViz filter URL and opens the results in Chrome.
+FinViz Screener is the easiest skill to try because it requires **no API key**. It is in the `trading-skills-screeners` plugin. You describe screening criteria in natural language, and Claude builds a FinViz filter URL and opens the results in Chrome.
 
 ### Example Prompt
 
@@ -224,6 +260,7 @@ Find stocks with EPS growth > 25% and price above SMA200
 |-------|-----|
 | `name` field in SKILL.md does not match the folder name | Verify that `name` in the YAML frontmatter exactly matches the skill folder name |
 | Skill folder placed in the wrong directory | Confirm the folder is inside Claude Code's Skills directory |
+| Plugin installed but its skills do not appear | Run `/plugin` to check that the plugin is installed and enabled, then run `/reload-plugins` |
 | Top-level skills directory created after this session started | Restart Claude Code once. Changes inside an existing skills directory are detected automatically |
 
 ### API Key Errors

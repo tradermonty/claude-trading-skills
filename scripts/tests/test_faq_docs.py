@@ -93,6 +93,15 @@ def web_install_section(text: str) -> str:
         flags=re.DOTALL | re.MULTILINE,
     )
     if not match:
+        # getting-started puts the plugin paths first, so its skill-upload
+        # section has its own heading.
+        match = re.search(
+            r"^### (?:Claude web app: upload individual skills"
+            r"|Claude Web App で個別のスキルをアップロードする)\n(.*?)(?=^### |\Z)",
+            text,
+            flags=re.DOTALL | re.MULTILINE,
+        )
+    if not match:
         match = re.search(
             r"^### Claudeウェブアプリで使う場合\n(.*?)(?=^### |\Z)",
             text,
