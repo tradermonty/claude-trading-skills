@@ -155,6 +155,7 @@ testpaths = [
     "skills/trade-performance-coach/scripts/tests",
     "skills/trader-memory-core/scripts/tests",
     "skills/trading-skills-navigator/scripts/tests",
+    "skills/trading-strategy-auditor/scripts/tests",
     "skills/uptrend-analyzer/scripts/tests",
     "skills/us-market-bubble-detector/scripts/tests",
     "skills/us-stock-analysis/scripts/tests",

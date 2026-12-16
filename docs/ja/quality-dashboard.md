@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 84 | 63 | 15 | 3 | 81 | 81 | 0 |
+| 85 | 63 | 16 | 3 | 82 | 82 | 0 |
 
 ## テストカバレッジ
 
@@ -39,7 +39,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 39 |
+| オフライン（外部データなし） | 40 |
 
 ## ベータパイプライン
 
@@ -58,6 +58,7 @@ generated: true
 | `stockbee-momentum-burst-screener` | not yet measured |
 | `stockbee-setup-fluency-trainer` | not yet measured |
 | `trade-performance-coach` | not yet measured |
+| `trading-strategy-auditor` | not yet measured |
 | `us-undervalued-growth-screener` | not yet measured |
 | `vcp-intraday-entry` | not yet measured |
 
@@ -140,6 +141,7 @@ generated: true
 | **Trade Performance Coach** (`trade-performance-coach`) | ベータ | はい | はい | 96.2% |
 | **Trader Memory Core** (`trader-memory-core`) | 本番 | はい | はい | 89.0% |
 | **Trading Skills Navigator** (`trading-skills-navigator`) | 本番 | はい | はい | 86.1% |
+| **Trading Strategy Auditor** (`trading-strategy-auditor`) | ベータ | はい | はい | not yet measured |
 | **Uptrend Analyzer** (`uptrend-analyzer`) | 本番 | はい | はい | 93.9% |
 | **US Market Bubble Detector** (`us-market-bubble-detector`) | 本番 | はい | はい | 96.2% |
 | **US Stock Analysis** (`us-stock-analysis`) | 本番 | いいえ | いいえ | not yet measured |
