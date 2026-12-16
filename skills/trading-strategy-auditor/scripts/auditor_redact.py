@@ -1,0 +1,131 @@
+"""Output redaction: secrets, account-like numbers, e-mail addresses, long strings."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+
+MAX_STRING = 2000
+MARKER = "[REDACTED]"
+TRUNCATED = "...[truncated]"
+
+_KEYWORD = re.compile(
+    r"(?i)\b(api[_-]?key|apikey|secret|token|password|passwd|authorization|bearer|access[_-]?key)\b"
+    r"\s*[:=]?\s*\S+"
+)
+_QUERY = re.compile(r"(?i)([?&](?:apikey|api_key|token|key|secret)=)[^&\s]+")
+_DIGITS = re.compile(r"(?<![0-9])\d{8,}(?![0-9])")
+_ACCOUNT = re.compile(r"(?<![A-Za-z0-9])[A-Z]{2,4}-?\d{6,}(?![0-9])")
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+# Keys whose string values are hashes or allowlisted enums produced by the auditor.
+EXEMPT_KEYS = frozenset(
+    {
+        "sha256",
+        "sha256_declared",
+        "sha256_actual",
+        "schema",
+        "schema_version",
+        "requested_mode",
+        "achieved_mode",
+        "disposition",
+        "status",
+        "class",
+        "applicability",
+        "severity",
+        "floor",
+        "disposition_floor",
+        "code",
+        "check_id",
+        "probe_id",
+        "origin",
+        "evidence_origin",
+        "trade_authorization",
+        "kind",
+        "role",
+        "tool",
+        "auditor_version",
+        "artifact_role",
+    }
+)
+# String values under these keys are user-chosen identifiers; keep rows distinguishable.
+SUFFIX_KEYS = frozenset(
+    {
+        "id",
+        "run_id",
+        "ticket_id",
+        "path",
+        "name",
+        "version",
+        "artifact_id",
+        "series_id",
+        "producer",
+        "producer_version",
+        "comparator_series_id",
+        "series",
+        "pair",
+        "comparator",
+        "window",
+        "source_artifact",
+    }
+)
+
+
+def redact(text: str):
+    """Return (clean_text, replacement_count)."""
+    count = 0
+    out = text
+    for pattern, repl in (
+        (_EMAIL, MARKER),
+        (_KEYWORD, MARKER),
+        (_QUERY, r"\1" + MARKER),
+        (_ACCOUNT, MARKER),
+        (_DIGITS, MARKER),
+    ):
+        out, n = pattern.subn(repl, out)
+        count += n
+    if len(out) > MAX_STRING:
+        out = out[:MAX_STRING] + TRUNCATED
+        count += 1
+    return out, count
+
+
+def _clean_string(value: str, key):
+    if key in EXEMPT_KEYS or _DATE.fullmatch(value):
+        return value, 0
+    out, n = redact(value)
+    if n and key in SUFFIX_KEYS:
+        out += "~" + hashlib.sha256(value.encode("utf-8")).hexdigest()[:8]
+    return out, n
+
+
+def redact_report(obj):
+    """Return (redacted copy, total replacements). Dict keys are fixed names."""
+    total = 0
+
+    def walk_key(key):
+        """Dict keys can echo user ids (series ids); redact them like SUFFIX_KEYS values."""
+        nonlocal total
+        if not isinstance(key, str) or _DATE.fullmatch(key):
+            return key
+        out, n = redact(key)
+        if n:
+            total += n
+            out += "~" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:8]
+        return out
+
+    def walk(node, key):
+        nonlocal total
+        if isinstance(node, str):
+            out, n = _clean_string(node, key)
+            total += n
+            return out
+        if isinstance(node, dict):
+            return {walk_key(k): walk(v, k) for k, v in node.items()}
+        if isinstance(node, list):
+            return [walk(v, key) for v in node]
+        return node
+
+    clean = walk(obj, None)
+    return clean, total

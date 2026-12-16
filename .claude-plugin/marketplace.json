@@ -44,7 +44,7 @@
       "name": "trading-skills-backtesting",
       "displayName": "Trading Backtesting",
       "source": "./plugins/backtesting",
-      "description": "Backtest, edge research, and strategy design skills. Part of Claude Trading Skills (14 skills referenced from skills/).",
+      "description": "Backtest, edge research, and strategy design skills. Part of Claude Trading Skills (16 skills referenced from skills/).",
       "category": "productivity",
       "keywords": [
         "trading",
