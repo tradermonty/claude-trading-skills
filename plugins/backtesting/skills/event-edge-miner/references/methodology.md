@@ -43,6 +43,20 @@ moves. Require actuals and both closes available strictly before the following
 open. An incomplete feed or unavailable releases can bias busy-day comparisons.
 No late event is rescued by delaying the fill.
 
+Each classified event carries release_timing based on released_at in New York.
+The exchange calendar determines the session and its actual close, including
+short sessions. A release before the session open is before_open. A release
+at or after that session’s close is after_close. A release on a date without
+a session is non_session. A release exactly at the open is intraday.
+Availability affects eligibility only. For example, Friday evening and Monday
+premarket can share Monday’s reaction close and still belong to separate groups.
+
+Compare summary groups before_open and after_close at the same delay, horizon
+and cost. Use beat/muted/before_open and beat/muted/after_close to hold surprise
+direction and reaction type fixed. Groups appear only for observed events.
+Check n_dates, n_events and exclusions. These descriptive splits share controls
+and dates. Their individual intervals do not test the difference between groups.
+
 Surprise equals first EPS minus prior consensus EPS divided by the previous
 close. The initial return compares reaction close to previous close. Absolute
 moves below 1% are muted. Other nonzero surprises are aligned or contrary by

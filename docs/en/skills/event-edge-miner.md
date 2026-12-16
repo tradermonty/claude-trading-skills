@@ -23,4 +23,6 @@ python3 skills/event-edge-miner/scripts/mine_events.py --manifest panel/manifest
 
 The study starts at the open after the initial reaction close. Inspect one extra day of delay and cost stresses. Compare 1, 5, 20 and 60 sessions. Review missing forecasts, missing fills, overlapping events and eligible date counts before interpreting the intervals.
 
+Compare `before_open` and `after_close` at the same horizon, entry delay and cost. The event field `release_timing` uses the New York publication time. Releases on non-trading dates form the separate `non_session` group.
+
 [Methodology](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/event-edge-miner/references/methodology.md) · [JSON](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/event-edge-miner/assets/events.json)
