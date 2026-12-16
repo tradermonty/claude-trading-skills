@@ -8,7 +8,64 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-AXES = ("evidence", "independence", "feasibility", "sample", "costs", "portfolio_contribution")
+AXES = (
+    "evidence",
+    "independence",
+    "feasibility",
+    "sample",
+    "costs",
+    "portfolio_contribution",
+)
+
+FAMILY_KEYS = ("family", "aliases")
+ENTRY_KEYS = (
+    "family",
+    "variant",
+    "parent",
+    "seen_periods",
+    "status",
+    "evidence",
+    "blockers",
+)
+CARD_KEYS = (
+    "family",
+    "variant",
+    "parent",
+    "signal",
+    "requires",
+    "horizon_sessions",
+    "counterparty",
+    "persistence",
+    "resolution",
+    "control",
+    "falsifier",
+    "ratings",
+    "evidence_source",
+)
+CONTROL_KEYS = ("rule", "timing")
+
+
+def allow_only(obj, *keys):
+    """Reject any field not explicitly allowed on *obj*."""
+    if not isinstance(obj, dict):
+        raise ValueError("expected object")
+    extra = sorted(set(obj) - set(keys))
+    if extra:
+        raise ValueError(f"unexpected field(s): {', '.join(extra)}")
+
+
+def strict_load(text):
+    """Parse JSON, rejecting duplicate object keys instead of keeping the last."""
+
+    def no_duplicates(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"duplicate JSON key: {key}")
+            obj[key] = value
+        return obj
+
+    return json.loads(text, object_pairs_hook=no_duplicates)
 
 
 def label(value):
@@ -29,9 +86,11 @@ def require(obj, *keys):
 
 
 def families(catalog):
+    allow_only(catalog, "families", "candidates")
     names = {}
     for item in rows(catalog, "families"):
         require(item, "family")
+        allow_only(item, *FAMILY_KEYS)
         primary = label(item["family"])
         for name in [primary, *rows(item, "aliases")]:
             key = label(name)
@@ -62,11 +121,13 @@ def identity(item, names, previous):
 
 def history(ledger, names):
     require(ledger, "version")
+    allow_only(ledger, "version", "entries")
     if type(ledger["version"]) is not int or ledger["version"] != 1:
         raise ValueError("expected ledger version 1")
     groups = defaultdict(list)
     previous = {}
     for item in rows(ledger, "entries"):
+        allow_only(item, *ENTRY_KEYS)
         family, variant = identity(item, names, previous)
         require(item, "status", "evidence")
         if variant in previous:
@@ -84,9 +145,11 @@ def history(ledger, names):
 
 def validate_card(card):
     require(card, "control", "horizon_sessions", "ratings", "evidence_source")
+    allow_only(card, *CARD_KEYS)
     for key in ("signal", "counterparty", "persistence", "resolution", "falsifier"):
         label(card.get(key))
     require(card["control"], "rule", "timing")
+    allow_only(card["control"], *CONTROL_KEYS)
     for key in ("rule", "timing"):
         label(card["control"][key])
     if type(card["horizon_sessions"]) is not int or card["horizon_sessions"] < 1:
@@ -159,8 +222,8 @@ def main():
     args = parser.parse_args()
     try:
         result = search(
-            json.loads(args.catalog.read_text(encoding="utf-8")),
-            json.loads(args.ledger.read_text(encoding="utf-8")),
+            strict_load(args.catalog.read_text(encoding="utf-8")),
+            strict_load(args.ledger.read_text(encoding="utf-8")),
             args.mechanism,
             args.available,
             args.horizon,
