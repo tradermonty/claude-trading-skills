@@ -23,4 +23,6 @@ python3 skills/event-edge-miner/scripts/mine_events.py --manifest panel/manifest
 
 発表後最初の引けで初動を判定し、翌寄りから1・5・20・60営業日の収益差を集計します。さらに1営業日遅らせた場合や費用を増やした場合も確認します。予想・約定価格の欠落、期間の重複、観測日数を確認してから区間を解釈してください。
 
+各決算の `release_timing` はニューヨーク時間の発表時刻で判定します。保有期間・約定の遅延・費用をそろえて寄り前（`before_open`）と引け後（`after_close`）を比較します。休場日（`non_session`）の発表は別に集計します。
+
 [Methodology](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/event-edge-miner/references/methodology.md) · [JSON](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/event-edge-miner/assets/events.json)
