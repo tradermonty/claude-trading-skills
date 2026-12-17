@@ -1951,6 +1951,72 @@ def test_review_inclusive_loss_limits(tmp_path, account, cents, as_of, rule, off
 
 
 @pytest.mark.parametrize(
+    "second_leg,expected",
+    [
+        ("-49.99999999999998", "TRADING_ALLOWED"),
+        ("-49.99999999999999", "HALTED"),
+        ("-50.00000000000000", "HALTED"),
+    ],
+)
+def test_ledger_preserves_decimal_tokens_at_the_limit(tmp_path, second_leg, expected):
+    # Writing Python floats with safe_dump would already lose the deciding digits.
+    (tmp_path / "th_loss.yaml").write_text(
+        f"""thesis_id: th_loss
+ticker: TEST
+status: PARTIALLY_CLOSED
+entry: {{actual_price: 100.0, actual_date: '2026-07-01'}}
+position: {{shares_remaining: 1.0}}
+status_history:
+  - {{status: PARTIALLY_CLOSED, at: '2026-07-02T10:00:00-04:00', realized_pnl: -150.00000000000001}}
+  - {{status: PARTIALLY_CLOSED, at: '2026-07-02T11:00:00-04:00', realized_pnl: {second_leg}}}
+""",
+        encoding="utf-8",
+    )
+    result = evaluate_state(tmp_path, account_size=10_000)
+    assert result["data_quality"] == "OK"
+    assert result["recommendation"] == expected
+    assert [r["rule"] for r in result["triggered_rules"]] == (
+        ["max_daily_loss"] if expected == "HALTED" else []
+    )
+
+
+def test_legacy_outcome_keeps_decimal_precision_without_retyping_other_fields(tmp_path):
+    path = write_thesis(tmp_path, "th_loss", pnl_dollars=-200.0)
+    source = path.read_text(encoding="utf-8").replace(
+        "pnl_dollars: -200.0", "pnl_dollars: -199.99999999999999999"
+    )
+    path.write_text(source, encoding="utf-8")
+    theses, quality, _ = load_theses(tmp_path)
+    assert quality == "OK"
+    assert isinstance(theses[0]["outcome"]["pnl_pct"], float)
+    result = evaluate_state(tmp_path, account_size=10_000)
+    assert result["recommendation"] == "TRADING_ALLOWED"
+    assert result["metrics"]["consecutive_losses"] == 1
+    assert "199.99999999999999999" in result["rationale"]
+    assert "199.99999999999999999" in generate_markdown_report(result)
+
+
+@pytest.mark.parametrize("source", ["account", "percentage", "config"])
+def test_threshold_inputs_keep_decimal_precision_until_comparison(tmp_path, source):
+    write_thesis(tmp_path, "th_loss", pnl_dollars=-200.0)
+    # Each exact threshold is just above $200. All would round to $200 in binary.
+    account = "10000.0000000000001" if source == "account" else "10000"
+    args = ["--account-size", account, "--state-dir", str(tmp_path), "--as-of", "2026-07-02"]
+    if source == "percentage":
+        args += ["--max-daily-loss-pct", "2.0000000000000001"]
+    if source == "config":
+        config = tmp_path / "config.json"
+        config.write_text('{"max_daily_loss_pct": 2.0000000000000001}', encoding="utf-8")
+        args += ["--config", str(config)]
+    out = tmp_path / "reports"
+    assert main([*args, "--output-dir", str(out)]) == 0
+    payload = json.loads(next(out.glob("*.json")).read_text(encoding="utf-8"))
+    assert payload["recommendation"] == "TRADING_ALLOWED"
+    expected = "200.000000000000002" if source == "account" else "200.00000000000001"
+    assert expected in payload["rationale"]
+
+
+@pytest.mark.parametrize(
     "last_leg,total,expected",
     [
         (-0.142, -200.142, "TRADING_ALLOWED"),

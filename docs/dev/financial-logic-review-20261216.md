@@ -22,7 +22,7 @@ python -m pytest -q scripts/tests/test_production_verification_baseline.py
 
 The original review recorded four expected failures. The fixes for #1088 and
 #1089 remove those markers. Run the following command to check the same
-boundaries. The two full suites now pass with 176 sizing tests and 123
+boundaries. The two full suites now pass with 186 sizing tests and 130
 loss-control tests, including checks for fractional cents and share floors.
 
 ```sh
@@ -44,6 +44,11 @@ For 0.50006 and $100,000 this permits $6. The original calculation reused
 0.01% from the display and risked $10 at a $1 stop distance. The regression
 now checks the full 0.006% budget and six whole shares at $1 risk each.
 Fractional shares are floored at the requested precision before applying caps.
+The CLI retains input digits beyond float precision. At a win rate of
+`0.50000999999999999`, the budget is just below $1. It permits zero whole
+shares or 0.9999 shares at four decimal places. The numeric budget display
+rounds to cents. The original precision-sensitive inputs are recorded in
+`exact_input_decimals` for replay.
 
 ## Futures sizing
 
@@ -99,4 +104,6 @@ One cent less correctly allows and one cent more correctly halts in each
 case. At equality the original binary products put the limits just above
 the cent amounts. All three now return HALTED. Comparisons use the exact
 decimal representations of parsed inputs, retaining sub-cent ledger entries
-and thresholds without cent rounding.
+and thresholds without cent rounding. For a $10,000 account, two realized
+losses of $150.00000000000001 and $49.99999999999999 total exactly $200.
+The YAML loader preserves both amounts and the daily rule halts new risk.
