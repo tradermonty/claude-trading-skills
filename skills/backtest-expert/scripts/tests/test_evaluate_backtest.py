@@ -401,13 +401,18 @@ class TestOutputJsonStructure:
         )
         required_keys = {
             "total_score",
+            "quality_score",
+            "decision",
+            "blocking_reasons",
             "verdict",
             "dimensions",
             "red_flags",
             "profit_factor",
+            "profit_factor_status",
             "expectancy",
+            "inputs",
         }
-        assert required_keys.issubset(result.keys())
+        assert required_keys == result.keys()
 
     def test_dimensions_structure(self, evaluator_module):
         """Each dimension must have name, score, max_score."""
@@ -886,43 +891,57 @@ class TestDecisionGates:
         assert json.loads(json_path.read_text(), parse_constant=lambda value: pytest.fail(value))
         assert "Overflow" in markdown_path.read_text()
 
-    def test_markdown_and_cli_show_gated_decision(self, evaluator_module, tmp_path):
-        result = evaluator_module.evaluate(
-            **self.inputs(win_rate=40, avg_win_pct=1, avg_loss_pct=1)
-        )
-        report = evaluator_module.to_markdown(result)
-        assert "Decision: REJECT" in report
-        assert "negative_expectancy" in report
-        assert "Verdict: Deploy" not in report
-
-        script = Path(evaluator_module.__file__)
+    @pytest.mark.parametrize(
+        ("args", "score", "decision", "verdict", "blockers"),
+        [
+            pytest.param(
+                "--total-trades 150 --win-rate 62 --avg-win-pct 1.8 --avg-loss-pct 1.2 "
+                "--max-drawdown-pct 15 --years-tested 8 --num-parameters 3 --slippage-tested",
+                81,
+                "DEPLOY",
+                "Deploy",
+                [],
+                id="published",
+            ),
+            pytest.param(
+                "--total-trades 200 --win-rate 40 --avg-win-pct 1 --avg-loss-pct 1 "
+                "--max-drawdown-pct 10 --years-tested 10 --num-parameters 4 --slippage-tested",
+                72,
+                "REJECT",
+                "Abandon",
+                ["negative_expectancy"],
+                id="high-score-blocked",
+            ),
+        ],
+    )
+    def test_markdown_and_cli_show_research_decision(
+        self, evaluator_module, tmp_path, args, score, decision, verdict, blockers
+    ):
         command = [
             sys.executable,
-            str(script),
-            "--total-trades",
-            "200",
-            "--win-rate",
-            "40",
-            "--avg-win-pct",
-            "1",
-            "--avg-loss-pct",
-            "1",
-            "--max-drawdown-pct",
-            "10",
-            "--years-tested",
-            "10",
-            "--num-parameters",
-            "4",
-            "--slippage-tested",
+            evaluator_module.__file__,
+            *args.split(),
             "--output-dir",
             str(tmp_path),
         ]
-        completed = subprocess.run(command, capture_output=True, text=True, check=False)
-        assert completed.returncode == 0
-        assert "Decision: REJECT" in completed.stdout
-        written = list(tmp_path.glob("backtest_eval_*.json"))
-        assert len(written) == 1
-        assert json.loads(written[0].read_text())["decision"] == "REJECT"
+        completed = subprocess.run(command, capture_output=True, text=True, check=True)
+        (written,) = tmp_path.glob("backtest_eval_*.json")
+        result = json.loads(written.read_text(encoding="utf-8"))
+        assert result["quality_score"] == result["total_score"] == score
+        assert result["decision"] == decision
+        assert result["verdict"] == verdict
+        assert result["blocking_reasons"] == blockers
+
+        for text in (completed.stdout, written.with_suffix(".md").read_text(encoding="utf-8")):
+            decision_line = next(
+                line for line in text.splitlines() if f"Decision: {decision}" in line
+            )
+            assert "research only" in decision_line.lower()
+            assert "does not authorize live trading" in text
+            assert "Independent review and paper validation" in text
+            assert all(reason in text for reason in blockers)
+            if blockers:
+                assert "Deploy" not in text
 
     def test_invalid_cli_writes_no_report(self, evaluator_module, tmp_path):
         completed = subprocess.run(
