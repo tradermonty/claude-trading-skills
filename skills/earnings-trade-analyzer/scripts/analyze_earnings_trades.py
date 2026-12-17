@@ -579,7 +579,10 @@ def main():
         composite = analysis["composite"]
         gap_pct = analysis["gap"]["gap_pct"]
         # The gap calculator returns a warning and a placeholder 0 for missing sessions.
-        any_evaluated = any_evaluated or args.min_gap <= 0 or not analysis["gap"].get("warning")
+        if analysis["gap"].get("warning"):
+            print(f" SKIP ({analysis['gap']['warning']})", file=sys.stderr)
+            continue
+        any_evaluated = True
 
         # Apply min gap filter
         if abs(gap_pct) < args.min_gap:

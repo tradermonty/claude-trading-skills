@@ -217,6 +217,8 @@ def test_cli_filtered_universe_exits_without_report_artifacts(cli, capsys):
         (4, 1, "small", "all_below_market_cap_floor"),
         (5, 1, "flat", None),
         (7, 2, "flat_then_fallback", None),
+        (7, 2, "default_then_fallback", "history_budget_exhausted"),
+        (7, 2, "default_mixed", None),
         (7, 2, "amc_then_fallback", "history_budget_exhausted"),
         (6, 2, "short", "history_budget_exhausted"),
     ],
@@ -229,9 +231,13 @@ def test_history_budget_boundary(monkeypatch, tmp_path, capsys, budget, count, s
         endpoint = url.split("/stable/")[-1]
         calls.append(endpoint)
         if endpoint == "earnings-calendar":
-            timing = "amc" if scenario == "amc_then_fallback" else "bmo"
+            timing = "amc" if scenario in ("amc_then_fallback", "default_then_fallback") else "bmo"
             body = [
-                {"symbol": f"TST{i}", "date": "2026-10-02", "time": timing}
+                {
+                    "symbol": f"TST{i}",
+                    "date": "2026-10-02",
+                    "time": "amc" if scenario == "default_mixed" and i == 0 else timing,
+                }
                 for i in range(count)
                 if params["from"] == "2026-10-02"
             ]
@@ -251,6 +257,8 @@ def test_history_budget_boundary(monkeypatch, tmp_path, capsys, budget, count, s
     monkeypatch.setattr(requests.Session, "get", get)
     monkeypatch.setattr(analyzer.FMPClient, "RATE_LIMIT_DELAY", 0)
     argv = ["analyzer", "--api-key", "offline", "--as-of", "2026-10-02", "--min-gap", "3"]
+    if scenario.startswith("default"):
+        argv = argv[:-2]
     if budget is not None:
         argv.extend(["--max-api-calls", str(budget)])
     monkeypatch.setattr(sys, "argv", [*argv, "--output-dir", str(tmp_path)])
@@ -263,6 +271,8 @@ def test_history_budget_boundary(monkeypatch, tmp_path, capsys, budget, count, s
     else:
         analyzer.main()
         report = json.loads(next(tmp_path.glob("*.json")).read_text())
+        if scenario == "default_mixed":
+            assert [r["symbol"] for r in report["results"]] == ["TST1"]
         assert report["metadata"]["api_stats"]["budget_remaining"] == 0
         assert len(report["results"]) == (0 if scenario.startswith("flat") else 1)
         assert next(tmp_path.glob("*.md")).is_file()
