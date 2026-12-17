@@ -17,7 +17,7 @@ Systematic approach to backtesting trading strategies based on professional meth
 
 Use this skill when:
 - Developing or validating systematic trading strategies
-- Evaluating whether a trading idea is robust enough for live implementation
+- Evaluating whether a trading idea merits further research and paper validation
 - Troubleshooting why a backtest might be misleading
 - Learning proper backtesting methodology
 - Avoiding common pitfalls (curve-fitting, look-ahead bias, survivorship bias)
@@ -109,10 +109,9 @@ This is where 80% of testing time should be spent.
 - Is sample size sufficient for statistical confidence?
 - Are results realistic, not "too good to be true"?
 
-**Decision criteria**:
-- ✅ **Deploy**: Survives all stress tests with acceptable performance
-- 🔄 **Refine**: Core logic sound but needs parameter adjustment
-- ❌ **Abandon**: Fails stress tests or relies on fragile assumptions
+**Research only.** With no blocking reasons, the score yields `DEPLOY` (70–100), `REFINE` (40–69) or `ABANDON` (0–39). Even `DEPLOY` only identifies a candidate for independent human review and paper validation. Both remain necessary before risking capital. The score never authorizes live trading.
+
+In `strategy-research-pipeline` step 4, first link every metric to a separate backtest of the final ticket's strategy, universe, period and costs. If any required evidence is missing, unlinked or uncertain, including whether slippage was actually tested, **HOLD without running the evaluator**. Independently check point-in-time data, survivorship bias and out-of-sample results. Unresolved checks mean HOLD.
 
 Use the evaluation script for a structured, quantitative assessment:
 
@@ -130,6 +129,15 @@ python3 skills/backtest-expert/scripts/evaluate_backtest.py \
 ```
 
 The script scores across 5 dimensions (Sample Size, Expectancy, Risk Management, Robustness, Execution Realism). Treat the machine-readable `decision` and `blocking_reasons` as authoritative. The 0–100 `quality_score` is diagnostic: even a high score cannot override non-positive expectancy (except that fewer than 30 trades yields `NOT_EVALUABLE` first), a 50% or greater drawdown, a stricter user-supplied drawdown limit, insufficient trades, missing slippage/friction validation, a test period shorter than five years, or results that look too good (win rate above 90% with max drawdown below 5%, reason `too_good`, which needs a look-ahead and data audit before adoption). `verdict` remains a conservative Deploy/Refine/Abandon compatibility field that is never better than the score-based verdict. Use `--max-acceptable-drawdown-pct` to set a personal limit below the hard 50% ceiling; equality with the personal limit is allowed. Invalid inputs exit with status 1 and no report.
+
+### Optional independent audit after pipeline step 4
+
+The example scores **81/100** with `decision: DEPLOY` and no blockers. It cannot establish whether the strategy beats a simpler control. For an independent check, optionally use `trading-strategy-auditor` separately after step 4. Preserve the evaluator's `decision` and all `blocking_reasons`. An audit cannot clear them or authorize a trade.
+
+- **Quick Review** with only a summary JSON (including `manifoldbt-backtester`'s `--json-out` or `backtest_eval_*.json`) records reported figures, performs no numerical verification and ends `INSUFFICIENT_EVIDENCE`.
+- **Standard Audit** for numerical verification starts with the auditor's [manifest template](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/trading-strategy-auditor/assets/manifest-template.json). Supply daily `date,nav` or `date,net_return` CSVs for the strategy and a suitable comparator on the same dates. Use an exposure-matched control to test added value. Identify it in `claim.comparator_series_id`. Record commissions and slippage already deducted in `claim.costs`. Bind each artifact by relative path, SHA-256, producer/version and scope (run ID, strategy version, ticket, period, universe, units, cost basis and benchmark). Link each series by `artifact_id` and the evaluation JSON via `upstream_evidence` with kind `backtest_expert_assessment`.
+
+Set `claim.provenance` entries to `fixed_before_testing: true` only for predeclared choices. Later or undocumented choices are retrospective. Attach a trial ledger if available. Flag unknown trial history as unknown and leave `trial_history` null. Parameter count cannot establish how many variants were tried.
 
 ## Key Testing Principles
 
