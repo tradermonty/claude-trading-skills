@@ -40,7 +40,8 @@ Scenarios should satisfy:
 
 ### Base Case Template
 
-```markdown
+Template begins on the next line and ends at the line "End of template".
+
 ### Base Case (XX% probability)
 
 **Summary**:
@@ -83,11 +84,13 @@ Scenarios should satisfy:
 **Invalidation signals**:
 - [Sign this scenario is breaking down 1]
 - [Sign this scenario is breaking down 2]
-```
+
+End of template
 
 ### Bull Case Template
 
-```markdown
+Template begins on the next line and ends at the line "End of template".
+
 ### Bull Case (XX% probability)
 
 **Summary**:
@@ -125,11 +128,13 @@ Scenarios should satisfy:
 **Conditions that raise this scenario's probability**:
 - [Condition 1]
 - [Condition 2]
-```
+
+End of template
 
 ### Bear Case Template
 
-```markdown
+Template begins on the next line and ends at the line "End of template".
+
 ### Bear Case (XX% probability)
 
 **Summary**:
@@ -171,7 +176,8 @@ Scenarios should satisfy:
 **Risk-mitigating factors**:
 - [Factor that may mitigate this scenario 1]
 - [Factor that may mitigate this scenario 2]
-```
+
+End of template
 
 ---
 

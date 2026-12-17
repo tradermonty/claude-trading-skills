@@ -41,20 +41,20 @@ that prevents a useful next step. Do not access account data to select methods.
 
 ## Read the relevant references
 
-- Read [selection-workflow.md](references/selection-workflow.md) when selecting
+- Read `references/selection-workflow.md` when selecting
   methods or diagnosing why a previous choice was unsuitable.
-- Read relevant headings of [method-cards.md](references/method-cards.md) after
+- Read relevant headings of `references/method-cards.md` after
   identifying the question. Cards are conditional guidance, not profitability
   claims. Use text search to avoid loading irrelevant families.
-- Read [validation-protocol.md](references/validation-protocol.md) before
+- Read `references/validation-protocol.md` before
   recommending an experiment or assessing empirical evidence.
-- Read [worked-examples.md](references/worked-examples.md) for stock ranking,
+- Read `references/worked-examples.md` for stock ranking,
   news reactions, sparse trades, or regime-filter requests.
 - Other trading skills are not part of this edition. Return the plan only; do not invoke
   or hand off to another skill.
-- Read [plan-contract.md](references/plan-contract.md) and the
-  [plan template](assets/research-plan-template.json) for a structured handoff.
-- Use [sources.md](references/sources.md) for primary support and scope limits.
+- Read `references/plan-contract.md` and the plan template
+  `assets/research-plan-template.json` for a structured handoff.
+- Use `references/sources.md` for primary support and scope limits.
   Check current official API documentation before generating executable code.
 
 ## 1. Specify the decision and the quantity to learn

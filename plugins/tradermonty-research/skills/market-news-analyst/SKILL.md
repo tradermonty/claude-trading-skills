@@ -72,7 +72,7 @@ Execute parallel WebSearch queries covering different news categories:
 - Target: Large corporate events beyond mega-caps
 
 **Recommended News Sources (Priority Order):**
-1. Official sources: FederalReserve.gov, SEC.gov (EDGAR), Treasury.gov, BLS.gov
+1. Official sources: Federal Reserve, SEC (EDGAR), Treasury, Bureau of Labor Statistics
 2. Tier 1 financial news: Bloomberg, Reuters, Wall Street Journal, Financial Times
 3. Specialized: CNBC (real-time), MarketWatch (summaries), S&P Global Platts (commodities)
 
@@ -138,7 +138,6 @@ For each news item, evaluate across three dimensions: Read `references/impact_as
 
 **Impact Score Calculation:**
 
-```
 Impact Score = (Price Impact Score × Breadth Multiplier) + Forward-Looking Modifier
 
 Price Impact Score:
@@ -147,7 +146,6 @@ Price Impact Score:
 - Moderate: 4 points
 - Minor: 2 points
 - Negligible: 1 point
-```
 
 Read `references/impact_assessment_framework.md` (section "Step 3 detail: Example Calculations") for worked impact score examples (FOMC, NVIDIA earnings, geopolitical flare-up, single stock).
 

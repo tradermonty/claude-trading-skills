@@ -5,12 +5,12 @@
 ### Central Banks and Government Agencies
 
 **Federal Reserve:**
-- FederalReserve.gov - FOMC statements, meeting minutes, economic projections
+- Federal Reserve publications - FOMC statements, meeting minutes, economic projections
 - Federal Reserve Economic Data (FRED) - St. Louis Fed database
 - Fed Chair speeches and testimonies
 
 **U.S. Treasury:**
-- Treasury.gov - Debt auctions, policy announcements
+- Treasury publications - Debt auctions, policy announcements
 - Treasury International Capital (TIC) data
 
 **Bureau of Labor Statistics (BLS):**
@@ -29,22 +29,22 @@
 - Durable goods orders
 
 **European Central Bank (ECB):**
-- ECB.europa.eu - Policy decisions, press conferences
+- ECB publications - Policy decisions, press conferences
 
 **Bank of Japan (BOJ):**
-- BOJ.or.jp - YCC policy, intervention signals
+- BOJ publications - YCC policy, intervention signals
 
 **People's Bank of China (PBOC):**
-- English.pbc.gov.cn - LPR, RRR decisions
+- PBOC publications - LPR, RRR decisions
 
 **International Organizations:**
-- International Monetary Fund (IMF.org)
+- International Monetary Fund (IMF)
 - World Bank
 - Bank for International Settlements (BIS)
 
 ### Securities and Exchange Commission (SEC)
 
-- SEC.gov/edgar - Corporate filings
+- SEC EDGAR - Corporate filings
 - 10-K/10-Q reports
 - 8-K material events
 - Form 4 insider trading
@@ -54,7 +54,7 @@
 
 ### Bloomberg
 
-**Bloomberg.com / Bloomberg Terminal:**
+**Bloomberg / Bloomberg Terminal:**
 - Real-time market data
 - Breaking news (high speed)
 - Economic calendar
@@ -74,7 +74,7 @@
 
 ### Reuters
 
-**Reuters.com:**
+**Reuters:**
 - Wire service speed
 - Global bureaus
 - Political and economic coverage
@@ -91,7 +91,7 @@
 
 ### Wall Street Journal (WSJ)
 
-**WSJ.com:**
+**WSJ:**
 - In-depth analysis
 - Corporate investigations
 - Markets section excellent
@@ -110,7 +110,7 @@
 
 ### Financial Times (FT)
 
-**FT.com:**
+**FT:**
 - European market focus
 - Global economics
 - Central bank coverage
@@ -128,7 +128,7 @@
 
 ### CNBC
 
-**CNBC.com:**
+**CNBC:**
 - Real-time market updates
 - CEO interviews
 - Trader perspectives
@@ -146,7 +146,7 @@
 
 ### MarketWatch
 
-**MarketWatch.com:**
+**MarketWatch:**
 - Retail investor focus
 - Market summaries
 - Economic calendar
@@ -160,7 +160,7 @@
 
 ### Barron's
 
-**Barrons.com:**
+**Barron's:**
 - Weekend edition analysis
 - Stock picks and pans
 - Macro themes
@@ -185,7 +185,7 @@
 - Oil & gas industry news
 - Upstream/downstream coverage
 
-**Mining.com:**
+**Mining news publication (Mining):**
 - Metals and mining news
 - Production data
 - M&A coverage
@@ -218,7 +218,7 @@
 
 ### Emerging Markets
 
-**Emerging Markets.com:**
+**Emerging Markets (EM news publication):**
 - EM debt and equity
 - Currency analysis
 - Political risk
@@ -315,12 +315,12 @@
 - Impact ratings
 - Consensus estimates
 
-**Investing.com:**
+**Investing (economic calendar publication):**
 - Global economic calendar
 - Real-time data
 - Multi-asset coverage
 
-**TradingEconomics.com:**
+**Trading Economics:**
 - Historical economic data
 - Forecasts
 - Country-specific
@@ -408,7 +408,7 @@
 3. Bloomberg commodity coverage
 
 **Supplementary:**
-- Mining.com (metals)
+- Mining news publication (metals)
 - AgWeb (agriculture)
 - Rigzone (energy)
 
