@@ -824,6 +824,21 @@ def _base_result(
     return result
 
 
+def _explain_floor(result: dict[str, Any], budget: float, risk: float, count: int) -> None:
+    """Compare displayed cents to the actual floor without affecting sizing."""
+    shown_risk = Fraction(str(result["risk_per_contract_usd"]))
+    shown_budget = Fraction(str(result["risk_budget_usd"]))
+    if shown_risk and shown_budget // shown_risk == count:
+        return
+    result["floor_details"] = {
+        "reason": "Rounded dollar amounts cannot reproduce the pre-cap count. "
+        "The calculation floors the ratio of the unrounded binary values.",
+        "risk_budget_usd": budget,
+        "risk_per_contract_usd": risk,
+        "contracts_before_cap": count,
+    }
+
+
 def size_futures_position(
     *,
     symbol: str,
@@ -1001,6 +1016,7 @@ def size_futures_position(
 
     cap = max_contracts if max_contracts and max_contracts > 0 else None
     pre_cap_contracts = compute_contracts(risk_budget, risk_per_contract, None)
+    _explain_floor(result, risk_budget, risk_per_contract, pre_cap_contracts)
     contracts = min(pre_cap_contracts, cap) if cap is not None else pre_cap_contracts
     result["contracts"] = contracts
     result["max_contracts_cap_applied"] = cap is not None and contracts < pre_cap_contracts

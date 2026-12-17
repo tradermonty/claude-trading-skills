@@ -83,4 +83,4 @@ The dual-axis reviewer displays these declarations in a separate non-scoring sec
 treat index metadata as independently verified fact and does not add verification values or gaps to
 the auto, LLM, or final score.
 
-See the [2026-12-16 financial logic review](financial-logic-review-20261216.md) for regression checks on #1088 and #1089 and the outstanding futures finding #1090.
+See the [2026-12-16 financial logic review](financial-logic-review-20261216.md) for regression checks on #1088, #1089 and #1090.
