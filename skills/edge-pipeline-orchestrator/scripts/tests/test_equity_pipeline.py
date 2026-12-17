@@ -166,3 +166,20 @@ def test_resume_preserves_population_and_prior_observations(bundle, tmp_path):
     assert not list(tmp_path.rglob("strategy.yaml"))
     rows[0]["cost_bps"] = 5
     assert ep.record(bundle, tmp_path, resume=True)["status"] == "eligible"
+
+
+def test_resume_repairs_null_and_absent_measurements_only(bundle, tmp_path):
+    rows = bundle["evidence"]["observations"]
+    row = rows[0]
+    cost = row.pop("cost_bps")
+    adjusted = row["factor_adjusted_bps"]
+    row["factor_adjusted_bps"] = None
+    assert ep.record(bundle, tmp_path)["status"] == "blocked"
+    row["cost_bps"] = cost
+    assert ep.record(bundle, tmp_path, resume=True)["status"] == "blocked"
+    row["factor_adjusted_bps"] = adjusted
+    row["cost_bps"] = cost + 1
+    assert ep.record(bundle, tmp_path, resume=True)["resume_conflict"]
+    row["cost_bps"] = cost
+    rows.reverse()
+    assert ep.record(bundle, tmp_path, resume=True)["status"] == "eligible"

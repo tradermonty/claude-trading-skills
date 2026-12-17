@@ -202,16 +202,33 @@ def process(bundle, stage, result):
 
 def _check_resume(previous, bundle):
     """Only missing evidence may be supplied for an existing trial."""
-    from collections import Counter
+    from collections import defaultdict
 
     old = previous.get("evidence") or {}
     new = bundle.get("evidence") or {}
     if "expected_events" in old and old["expected_events"] != new.get("expected_events"):
         raise ValueError("Changed event population requires a new trial")
-    if Counter(map(encode, old.get("observations", []))) - Counter(
-        map(encode, new.get("observations", []))
-    ):
-        raise ValueError("Changed prior observations require a new trial")
+
+    # The reviewer deduplicates by security and date. Require consistent
+    # duplicates so one copy cannot mask a rewrite of another.
+    def events(evidence):
+        grouped = defaultdict(list)
+        for row in evidence.get("observations", []):
+            grouped[(row["security_id"], row["date"])].append(row)
+        return grouped
+
+    updated = events(new)
+    measurements = {"gross_excess_bps", "factor_adjusted_bps", "cost_bps"}
+    for key, prior in events(old).items():
+        rows = updated.get(key, [])
+        if len(rows) < len(prior) or any(encode(row) != encode(rows[0]) for row in rows):
+            raise ValueError("Changed prior observations require a new trial")
+        for row in prior:
+            for field, value in row.items():
+                if field in measurements and value is None:
+                    continue
+                if field not in rows[0] or encode(rows[0][field]) != encode(value):
+                    raise ValueError("Changed prior observations require a new trial")
     if "ledger" in previous and previous["ledger"] != bundle.get("ledger"):
         raise ValueError("Changed prior ledger requires a new trial")
 
