@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 import unittest
 from datetime import date, datetime
@@ -215,6 +216,25 @@ class ReviewFindingTests(unittest.TestCase):
             df = fmp_data.fetch({"AAA": "Stock", "BBB": "Stock"}, 2025, date(2025, 12, 31))
         self.assertEqual(set(df.symbol), {"BBB"})
 
+    def test_cli_exit_codes(self):
+        with TemporaryDirectory() as tmp:
+            cmd = [
+                sys.executable,
+                cli.__file__,
+                "--prices",
+                str(Path(tmp) / "missing.csv"),
+                "--out",
+                tmp,
+            ]
+            for flags, expected in [([], 1), (["-S"], 2)]:
+                result = subprocess.run(
+                    [cmd[0], *flags, *cmd[1:]], text=True, capture_output=True, timeout=30
+                )
+                self.assertEqual(result.returncode, expected, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                if expected == 2:
+                    self.assertIn("requirements.txt", result.stderr)
+
     def test_malformed_date_never_echoes_key(self):
         key = "secret-test-value"  # pragma: allowlist secret
         rows = fmp_rows(make_bars().iloc[:5])
@@ -229,9 +249,8 @@ class ReviewFindingTests(unittest.TestCase):
                 patch.dict(os.environ, FMP_API_KEY=key),
                 patch.object(sys, "argv", argv),
                 patch.object(sys, "stderr", new=StringIO()) as err,
-                self.assertRaises(SystemExit),
             ):
-                cli.main()
+                self.assertEqual(cli.main(), 1)
         self.assertNotIn(key, err.getvalue())
 
     def test_calendar_rejects_offset_times(self):

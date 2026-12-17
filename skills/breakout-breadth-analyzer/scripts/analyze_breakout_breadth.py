@@ -228,7 +228,7 @@ def scoped_fetch_reasons(loaded: src.Loaded, position: int) -> list:
     lo = position - INFLUENCE_SPAN
     reasons = []
     for reason, sessions in loaded.fetch_incomplete:
-        if sessions is None or any(lo <= index_of.get(d, -1) < position for d in sessions):
+        if sessions is None or any(lo <= index_of[d] < position for d in sessions if d in index_of):
             reasons.append(reason)
     return reasons
 
@@ -410,21 +410,24 @@ def main(argv: list | None = None) -> int:
         mode = validate_args(args)
         doc = compute(args, mode)
         paths = write_outputs(doc, Path(args.output_dir))
-    except (UsageError, be.DataError, br.RateError) as exc:
+    except UsageError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2
-    except (be.DependencyError, sc.CalendarUnavailableError) as exc:
+    except (be.DependencyError, sc.CalendarDependencyMissingError) as exc:
         hint = (
             "" if "requirements.txt" in str(exc) else ". See requirements.txt in the skill folder"
         )
         print(f"Error: {exc}{hint}", file=sys.stderr)
         return 2
+    except (be.DataError, br.RateError, sc.CalendarUnavailableError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
     except fb.FetchError as exc:
         print(f"Error: data acquisition failed: {exc}", file=sys.stderr)
-        return 2
+        return 1
     except OSError as exc:
         print(f"Error: file operation failed: {exc.strerror}", file=sys.stderr)
-        return 2
+        return 1
     print("\n".join(rep.headline(doc)))
     for warning in dict.fromkeys(doc["warnings"]):
         print(f"WARNING: {warning}")

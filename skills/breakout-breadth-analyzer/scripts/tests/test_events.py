@@ -233,8 +233,10 @@ class TestIncrementalAndOrder(unittest.TestCase):
             )
 
     def test_missing_columns_are_reported(self):
+        with pytest.raises(be.DataError, match="missing column.*security_id"):
+            be.load_universe([{"snapshot_date": "2024-01-01"}])
         with pytest.raises(be.DataError):
-            be.load_universe([{"snapshot_date": "2024-01-01"}][:0])  # empty universe
+            be.load_universe([])
         with pytest.raises(be.DataError):
             be.parse_date("not-a-date")
 
