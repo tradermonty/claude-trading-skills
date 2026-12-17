@@ -98,7 +98,7 @@ class TestResearchPath(unittest.TestCase):
                 doc["universe"]["name"], "Research point-in-time universe (events as supplied)"
             )
             self.assertEqual(doc["series"], "s5_20")
-            self.assertIn("20 / 30", out.replace("Wins / valid events: ", "") + " 20 / 30")
+            self.assertIn("20 / 30", out)
             self.assertEqual(out.splitlines()[1].split()[0:2], ["As", "of"])
             files = {p.suffix for p in Path(f"{tmp}/o").iterdir()}
             self.assertEqual(files, {".json", ".md", ".csv"})
@@ -207,7 +207,7 @@ class TestResearchPath(unittest.TestCase):
                     f"{tmp}/o",
                 ]
             )
-            self.assertEqual(code, 2)
+            self.assertEqual(code, 1)
             self.assertIn("nearest sessions", err)
             self.assertIn(friday.isoformat(), err)
             self.assertEqual(out, "")
@@ -247,7 +247,7 @@ class TestResearchPath(unittest.TestCase):
                     f"{tmp}/o",
                 ]
             )
-            self.assertEqual(code, 2)
+            self.assertEqual(code, 1)
             self.assertIn("conflicting duplicate", err)
 
 
@@ -279,7 +279,7 @@ class TestUsage(unittest.TestCase):
 
     def test_missing_file_is_a_clean_error(self):
         code, _, err = run(["--events", "/nonexistent/ev.csv", "--calendar", "/nonexistent/c.csv"])
-        self.assertEqual(code, 2)
+        self.assertEqual(code, 1)
         self.assertTrue(err.startswith("Error:"))
 
 
@@ -355,7 +355,7 @@ class TestDailyBarsPath(unittest.TestCase):
                 f"{tmp}/o",
             ]
             code, _, err = run(argv)
-            self.assertEqual(code, 2)
+            self.assertEqual(code, 1)
             self.assertIn("two symbols", err)
 
     def test_parquet_needs_optional_pandas_and_fails_cleanly_without_it(self):
@@ -502,7 +502,7 @@ class TestFmpPath(unittest.TestCase):
                     f"{tmp}/o",
                 ]
             )
-            self.assertEqual(code, 2)
+            self.assertEqual(code, 1)
             self.assertIn("FMP_API_KEY", err)
 
     def test_snapshot_file_universe_is_point_in_time_and_not_flagged(self):
