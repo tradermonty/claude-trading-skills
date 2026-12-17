@@ -1136,3 +1136,80 @@ def test_kelly_cli_reports_small_percentages(tmp_path, monkeypatch, capsys, shar
         assert payload["final_risk_dollars"] == 6
     else:
         assert payload["recommended_risk_budget"] == 6
+
+
+@pytest.mark.parametrize(
+    "flag,value",
+    [
+        ("--win-rate", "0.50000999999999999"),
+        ("--avg-win", "0.99999999999999999"),
+        ("--avg-loss", "1.0000000000000001"),
+        ("--account-size", "99999.999999999999"),
+        ("--entry", "100.000000000000001"),
+        ("--stop", "98.999999999999999"),
+        ("--max-position-pct", "0.099999999999999999999999999999999"),
+        ("--max-sector-pct", "0.099999999999999999999999999999999"),
+    ],
+)
+def test_kelly_cli_does_not_round_up_to_a_whole_share(flag, value, tmp_path, monkeypatch, capsys):
+    # The base case affords exactly one share. Each override puts either the
+    # risk budget or the position cap just below that boundary.
+    args = {
+        "--account-size": "100000",
+        "--entry": "100",
+        "--stop": "99",
+        "--win-rate": "0.50001",
+        "--avg-win": "1",
+        "--avg-loss": "1",
+        "--output-dir": str(tmp_path),
+        flag: value,
+    }
+    monkeypatch.setattr(sys, "argv", ["position_sizer.py", *(f"{k}={v}" for k, v in args.items())])
+    main()
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    assert report["final_recommended_shares"] == 0
+    assert report["exact_input_decimals"] == {flag[2:].replace("-", "_"): value}
+    assert "Final: 0 shares" in capsys.readouterr().out
+    markdown = next(tmp_path.glob("*.md")).read_text()
+    assert "**Shares:** 0" in markdown
+    assert value in markdown
+
+
+@pytest.mark.parametrize(
+    "rate,extra,key,expected",
+    [
+        # Just above a half-cent tie. Losing the last digit rounds to $1.00.
+        ("0.50001005000000001", [], "recommended_risk_budget", 1.01),
+        (
+            "0.50000999999999999",
+            ["--entry", "1", "--fractional"],
+            "final_recommended_shares",
+            0.9999,
+        ),
+    ],
+)
+def test_kelly_cli_precise_budget_and_fractional_floor(
+    rate, extra, key, expected, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "position_sizer.py",
+            "--account-size",
+            "100000",
+            "--win-rate",
+            rate,
+            "--avg-win",
+            "1",
+            "--avg-loss",
+            "1",
+            "--output-dir",
+            str(tmp_path),
+            *extra,
+        ],
+    )
+    main()
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    assert report[key] == expected
+    assert report["exact_input_decimals"]["win_rate"] == rate

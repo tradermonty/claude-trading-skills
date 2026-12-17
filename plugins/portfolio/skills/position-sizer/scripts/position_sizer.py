@@ -14,7 +14,7 @@ import os
 import sys
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal, localcontext
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from fractions import Fraction
 
 CENT = Decimal("0.01")
@@ -22,19 +22,19 @@ CENT = Decimal("0.01")
 
 @dataclass
 class SizingParameters:
-    account_size: float
-    entry_price: float | None = None
-    stop_price: float | None = None
+    account_size: float | Decimal
+    entry_price: float | Decimal | None = None
+    stop_price: float | Decimal | None = None
     risk_pct: float | None = None
     atr: float | None = None
     atr_multiplier: float = 2.0
-    win_rate: float | None = None
-    avg_win: float | None = None
-    avg_loss: float | None = None
-    max_position_pct: float | None = None
-    max_sector_pct: float | None = None
+    win_rate: float | Decimal | None = None
+    avg_win: float | Decimal | None = None
+    avg_loss: float | Decimal | None = None
+    max_position_pct: float | Decimal | None = None
+    max_sector_pct: float | Decimal | None = None
     sector: str | None = None
-    current_sector_exposure: float = 0.0
+    current_sector_exposure: float | Decimal = 0.0
     fractional_shares: bool = False
     share_precision: int = 4
 
@@ -69,7 +69,7 @@ def validate_parameters(params: SizingParameters) -> None:
     if params.stop_price is not None and params.stop_price <= 0:
         raise ValueError("stop_price must be positive (and below entry_price) for long trades")
     if params.stop_price is not None and params.entry_price is not None:
-        if params.stop_price >= params.entry_price:
+        if to_decimal(params.stop_price) >= to_decimal(params.entry_price):
             raise ValueError("stop_price must be below entry_price for long trades")
     if params.risk_pct is not None and params.risk_pct <= 0:
         raise ValueError("risk_pct must be positive")
@@ -89,7 +89,7 @@ def validate_parameters(params: SizingParameters) -> None:
         raise ValueError("share_precision must be between 0 and 8")
 
 
-def to_decimal(value: int | float) -> Decimal:
+def to_decimal(value: int | float | Decimal) -> Decimal:
     """Convert a user-facing numeric input without adding binary float noise."""
     return Decimal(str(value))
 
@@ -184,6 +184,20 @@ def calculate_kelly(params: SizingParameters) -> dict:
     return _kelly_report(_half_kelly_fraction(params))
 
 
+def _cap_shares(
+    params: SizingParameters, limit: float | Decimal, current: float | Decimal = 0
+) -> int | float:
+    """Apply the same exact floor to a Kelly portfolio cap as to its risk budget."""
+    assert params.entry_price is not None
+    if params.win_rate is not None:
+        remaining = Fraction(str(limit)) - Fraction(str(current))
+        dollars = Fraction(str(params.account_size)) * remaining / 100
+        return floor_share_quantity(dollars / Fraction(str(params.entry_price)), params)
+    remaining_pct = to_decimal(limit) - to_decimal(current)
+    remaining_dollars = remaining_pct / Decimal(100) * to_decimal(params.account_size)
+    return floor_share_quantity(remaining_dollars / to_decimal(params.entry_price), params)
+
+
 def apply_constraints(
     shares: int | float, params: SizingParameters
 ) -> tuple[int | float, list[dict], str | None]:
@@ -197,13 +211,7 @@ def apply_constraints(
     binding: str | None = None
 
     if params.max_position_pct is not None and params.entry_price:
-        max_by_pos = floor_share_quantity(
-            to_decimal(params.account_size)
-            * to_decimal(params.max_position_pct)
-            / Decimal(100)
-            / to_decimal(params.entry_price),
-            params,
-        )
+        max_by_pos = _cap_shares(params, params.max_position_pct)
         constraints.append(
             {
                 "type": "max_position_pct",
@@ -215,13 +223,8 @@ def apply_constraints(
         candidates.append(max_by_pos)
 
     if params.max_sector_pct is not None and params.entry_price:
-        remaining_pct = to_decimal(params.max_sector_pct) - to_decimal(
-            params.current_sector_exposure
-        )
-        remaining_dollars = remaining_pct / Decimal(100) * to_decimal(params.account_size)
         max_by_sector = max(
-            0,
-            floor_share_quantity(remaining_dollars / to_decimal(params.entry_price), params),
+            0, _cap_shares(params, params.max_sector_pct, params.current_sector_exposure)
         )
         constraints.append(
             {
@@ -321,7 +324,7 @@ def calculate_position(params: SizingParameters) -> dict:
     final_shares, constraints, binding = apply_constraints(risk_shares, params)
     result["constraints_applied"] = constraints
     result["final_recommended_shares"] = final_shares
-    result["final_position_value"] = round(final_shares * params.entry_price, 2)
+    result["final_position_value"] = round(final_shares * float(params.entry_price), 2)
 
     # Report the risk at the selected stop. Keep small Kelly percentages visible.
     stop_price = result["parameters"].get("stop_price")
@@ -354,6 +357,8 @@ def generate_markdown_report(result: dict) -> str:
     ]
     for k, v in result.get("parameters", {}).items():
         lines.append(f"- **{k}:** {v}")
+    for key, value in result.get("exact_input_decimals", {}).items():
+        lines.append(f"- **Exact --{key.replace('_', '-')}:** {value}")
     lines.append("")
 
     if result["mode"] == "budget":
@@ -416,6 +421,20 @@ def finite_float(value: str) -> float:
     return number
 
 
+def _kelly_input(value: str) -> float | Decimal:
+    """Preserve input digits that float parsing would discard before sizing."""
+    number = finite_float(value)
+    try:
+        exact = Decimal(value)
+    except InvalidOperation:
+        raise argparse.ArgumentTypeError(f"invalid decimal value: {value!r}") from None
+    if number == 0 and exact:
+        raise argparse.ArgumentTypeError(f"{value!r} is too small to represent")
+    # Keep ordinary arguments in their usual numeric type. For example,
+    # 0.50000999999999999 would otherwise become 0.50001 and buy an extra share.
+    return number if Decimal(str(number)) == exact else exact
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser for CLI usage."""
     parser = argparse.ArgumentParser(
@@ -423,12 +442,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--account-size",
-        type=finite_float,
+        type=_kelly_input,
         required=True,
         help="Total account value in dollars",
     )
-    parser.add_argument("--entry", type=finite_float, help="Entry price per share")
-    parser.add_argument("--stop", type=finite_float, help="Stop-loss price per share")
+    parser.add_argument("--entry", type=_kelly_input, help="Entry price per share")
+    parser.add_argument("--stop", type=_kelly_input, help="Stop-loss price per share")
     parser.add_argument(
         "--risk-pct",
         type=finite_float,
@@ -443,33 +462,33 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--win-rate",
-        type=finite_float,
+        type=_kelly_input,
         help="Historical win rate, between 0 and 1 (exclusive), for Kelly criterion",
     )
     parser.add_argument(
         "--avg-win",
-        type=finite_float,
+        type=_kelly_input,
         help="Average win amount for Kelly criterion",
     )
     parser.add_argument(
         "--avg-loss",
-        type=finite_float,
+        type=_kelly_input,
         help="Average loss amount for Kelly criterion",
     )
     parser.add_argument(
         "--max-position-pct",
-        type=finite_float,
+        type=_kelly_input,
         help="Maximum single position as %% of account",
     )
     parser.add_argument(
         "--max-sector-pct",
-        type=finite_float,
+        type=_kelly_input,
         help="Maximum sector exposure as %% of account",
     )
     parser.add_argument("--sector", type=str, help="Sector name for concentration check")
     parser.add_argument(
         "--current-sector-exposure",
-        type=finite_float,
+        type=_kelly_input,
         default=0.0,
         help="Current sector exposure as %% of account",
     )
@@ -514,6 +533,12 @@ def main() -> None:
     else:
         parser.error("Must specify either --risk-pct or --win-rate mode")
 
+    # Keep the pre-existing float semantics of fixed-fractional and ATR runs.
+    if args.win_rate is None:
+        for name, value in vars(args).items():
+            if isinstance(value, Decimal):
+                setattr(args, name, float(value))
+
     params = SizingParameters(
         account_size=args.account_size,
         entry_price=args.entry,
@@ -538,13 +563,21 @@ def main() -> None:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
 
+    # Preserve the original decimal values for replay while keeping existing
+    # JSON number fields numeric for downstream consumers.
+    precise_inputs = {
+        key: str(value) for key, value in vars(args).items() if isinstance(value, Decimal)
+    }
+    if precise_inputs:
+        result["exact_input_decimals"] = precise_inputs
+
     # Output
     os.makedirs(args.output_dir, exist_ok=True)
     timestamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
 
     json_path = os.path.join(args.output_dir, f"position_sizer_{timestamp}.json")
     with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(result, f, indent=2)
+        json.dump(result, f, indent=2, default=float)
     print(f"JSON report: {json_path}")
 
     md_report = generate_markdown_report(result)
