@@ -1486,6 +1486,30 @@
       "timeframe": "research"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Strategy Portfolio Analyzer",
+      "id": "strategy-portfolio-analyzer",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "beta",
+      "summary": "Compare explicit fully funded long-only allocations of one capital across strategies with cash and passive controls, redundancy from returns and holdings, risk contributions and a crisis-benefit versus normal-drag split; never optimizes weights or authorizes trading.",
+      "timeframe": "research"
+    },
+    {
       "category": "trade-planning",
       "difficulty": "intermediate",
       "display_name": "Technical Analyst",

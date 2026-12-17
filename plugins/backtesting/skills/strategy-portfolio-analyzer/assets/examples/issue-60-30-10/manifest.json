@@ -1,0 +1,269 @@
+{
+  "schema": "strategy_portfolio_analysis_manifest",
+  "schema_version": "1.0",
+  "analysis_id": "example-60-30-10",
+  "as_of": "2024-05-06",
+  "currency": "USD",
+  "initial_capital": 100.0,
+  "window": {
+    "start": "2024-01-01",
+    "end": "2024-05-06"
+  },
+  "alignment": {
+    "mode": "strict"
+  },
+  "calendar": {
+    "kind": "weekdays",
+    "holidays": []
+  },
+  "strategies": [
+    {
+      "id": "equity",
+      "name": "Synthetic equity",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/equity.csv",
+      "sha256": "bf845f084ac1b28de62e3216c9e5059c21dc87b973ff0428dd00269ebcf16787",
+      "value_column": "net_return",
+      "flow_treatment": "none",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 100.0,
+      "start_date": "2024-01-01",
+      "exposure": {
+        "embedded_leverage": "unknown",
+        "shorts": "unknown"
+      }
+    },
+    {
+      "id": "div",
+      "name": "Synthetic div",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/div.csv",
+      "sha256": "703827bc926668b3aaf9b462e3e2f01c02e987fd3cb445b69112c0f36a6a49d6",
+      "value_column": "net_return",
+      "flow_treatment": "none",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 100.0,
+      "start_date": "2024-01-01",
+      "exposure": {
+        "embedded_leverage": "unknown",
+        "shorts": "unknown"
+      }
+    },
+    {
+      "id": "cand",
+      "name": "Synthetic cand",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/cand.csv",
+      "sha256": "c801d50309281dce33631e6d1d94ba4345389f6c1aa4a7668313852f47eb74e7",
+      "value_column": "net_return",
+      "flow_treatment": "none",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 100.0,
+      "start_date": "2024-01-01",
+      "exposure": {
+        "embedded_leverage": "unknown",
+        "shorts": "unknown"
+      }
+    },
+    {
+      "id": "spy",
+      "name": "Synthetic spy",
+      "version": "v1",
+      "run_id": null,
+      "role": "passive_control",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/spy.csv",
+      "sha256": "97e0d94870d1584bc5a99c67166d712aa7ffc7f9c827da690a56ce94223292e4",
+      "value_column": "net_return",
+      "flow_treatment": "none",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 100.0,
+      "start_date": "2024-01-01",
+      "exposure": {
+        "embedded_leverage": "unknown",
+        "shorts": "unknown"
+      }
+    }
+  ],
+  "cash": {
+    "mode": "declared_zero",
+    "note": "declared zero yield for the uninvested sleeve"
+  },
+  "passive_control": {
+    "strategy_id": "spy"
+  },
+  "rebalance": {
+    "policy": "calendar",
+    "frequency": "month_end"
+  },
+  "costs": {
+    "incremental_turnover_bps": {
+      "default": 5.0,
+      "by_strategy": {
+        "cand": 15.0
+      }
+    },
+    "turnover_convention": "sum_abs_traded_notional",
+    "initial_funding": "from_parent",
+    "internal_strategy_costs": "included_in_net_returns"
+  },
+  "scenarios": [
+    {
+      "id": "base",
+      "label": "Base allocation",
+      "kind": "base",
+      "weights": {
+        "equity": 0.6,
+        "div": 0.3,
+        "cand": 0.0,
+        "spy": 0.0,
+        "cash": 0.1
+      },
+      "selection": "predeclared"
+    },
+    {
+      "id": "funded",
+      "label": "Funded funded",
+      "kind": "funded_candidate",
+      "parent": "base",
+      "candidate": "cand",
+      "moves": [
+        {
+          "from": "equity",
+          "to": "cand",
+          "weight": 0.1
+        }
+      ],
+      "selection": "predeclared",
+      "rationale": "Fund the candidate from the equity sleeve."
+    },
+    {
+      "id": "trim-div",
+      "label": "Trim the diversifier after seeing results",
+      "kind": "user_alternative",
+      "parent": "base",
+      "moves": [
+        {
+          "from": "div",
+          "to": "cash",
+          "weight": 0.15
+        }
+      ],
+      "selection": "chosen_after_outcomes"
+    }
+  ],
+  "leave_one_out": {
+    "funding_rule": "pro_rata",
+    "selection": "predeclared"
+  },
+  "grids": [
+    {
+      "id": "cg",
+      "parent": "base",
+      "to": "cand",
+      "from": [
+        "equity"
+      ],
+      "split": "pro_rata",
+      "amounts": [
+        0.05,
+        0.1,
+        0.15
+      ],
+      "selection": "predeclared"
+    }
+  ],
+  "selection": null,
+  "holdings": [
+    {
+      "strategy_id": "equity",
+      "as_of": "2024-01-01",
+      "path": "holdings/equity.csv",
+      "sha256": "b332ca067dea587c83dc4ba0b762a8d02b29cc2b710b485b7b196af8d3ab0883"
+    },
+    {
+      "strategy_id": "cand",
+      "as_of": "2024-01-01",
+      "path": "holdings/cand.csv",
+      "sha256": "e2571901bfad05b3cae3e924e2b6267577268b9f44e5510bef0e841e76ac98ef"
+    }
+  ],
+  "sector_exposures": [],
+  "stress_windows": [
+    {
+      "id": "synthetic-drawdown",
+      "label": "Synthetic equity drawdown",
+      "start": "2024-02-27",
+      "end": "2024-03-11"
+    }
+  ],
+  "risk_limits": {
+    "max_drawdown": 0.05,
+    "max_volatility": null,
+    "max_single_weight": 0.55,
+    "max_risk_share": null
+  },
+  "provenance": {
+    "scenarios": {
+      "fixed_before_outcomes": true,
+      "note": "written before the run"
+    },
+    "grids": {
+      "fixed_before_outcomes": true,
+      "note": "written before the run"
+    },
+    "leave_one_out": {
+      "fixed_before_outcomes": true,
+      "note": "written before the run"
+    },
+    "stress_windows": {
+      "fixed_before_outcomes": true,
+      "note": "written before the run"
+    },
+    "risk_limits": {
+      "fixed_before_outcomes": true,
+      "note": "written before the run"
+    }
+  }
+}

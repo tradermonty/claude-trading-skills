@@ -1,0 +1,136 @@
+---
+layout: default
+title: "Strategy Portfolio Analyzer"
+grand_parent: English
+parent: Skill Guides
+nav_order: 107
+lang_peer: /ja/skills/strategy-portfolio-analyzer/
+permalink: /en/skills/strategy-portfolio-analyzer/
+generated: false
+---
+
+# Strategy Portfolio Analyzer
+{: .no_toc }
+
+Compare explicit, fully funded, long-only allocations of one starting capital across several strategies. The analyzer answers what changes when a candidate is funded from an existing portfolio, which risks are already owned, and whether holding more cash would do the same. It keeps every scenario, losers included, and never recommends an allocation.
+{: .fs-6 .fw-300 }
+
+<span class="badge badge-free">No API</span>
+
+[Download Skill Package (.skill)](https://github.com/tradermonty/claude-trading-skills/raw/main/skill-packages/strategy-portfolio-analyzer.skill){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[View Source on GitHub](https://github.com/tradermonty/claude-trading-skills/tree/main/skills/strategy-portfolio-analyzer){: .btn .fs-5 .mb-4 .mb-md-0 }
+
+<details open markdown="block">
+  <summary>Table of Contents</summary>
+  {: .text-delta }
+- TOC
+{:toc}
+</details>
+
+---
+
+## 1. Overview
+
+A high standalone Sharpe ratio or a low average correlation does not tell you what a new strategy does to a portfolio you already hold. The useful question is a comparison: the same capital, the same dates, the same rebalance and cost conventions, with and without the candidate, and against simply holding more cash or a passive control.
+
+The analyzer builds the base portfolio, each candidate funded from named sources, a same-capital cash alternative and passive alternative for every funded scenario, leave-one-out controls and a fixed grid of amounts. It then reports redundancy from returns and, separately, from holdings; risk contributions; signed metric differences; a crisis-benefit versus normal-period-drag split; and risk-limit breaches.
+
+All numbers are descriptive. There is no uncertainty interval, no significance test and no research disposition: those belong to `trading-strategy-auditor`. The analyzer never optimizes weights and never gives trade instructions.
+
+**Limits of this version (first increment).** Available now: `validate` and `analyze` with JSON, Markdown and CSV output. Still to come: the A10 pair export for the auditor and the event export for `strategy-research-journal`. Long-only and fully funded only; shorts, leverage, optimizers and band rebalancing are out of scope.
+
+## 2. Prerequisites
+
+- Python 3.9 or later. The CLI uses only the standard library.
+- No API key and no network access.
+- Net NAV or net return CSVs for every strategy, bound to the manifest by SHA-256.
+
+## 3. Quick Start
+
+Validate and analyze the shipped example: a 60/30/10 portfolio, a candidate funded from the equity sleeve, a grid and a synthetic drawdown window.
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py validate \
+  --manifest skills/strategy-portfolio-analyzer/assets/examples/issue-60-30-10/manifest.json
+```
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze \
+  --manifest skills/strategy-portfolio-analyzer/assets/examples/issue-60-30-10/manifest.json \
+  --output-dir reports/
+```
+
+The command prints the output folder, `reports/strategy_portfolio_analysis_<12 hex>/`. Open `analysis.md` first.
+
+## 4. How It Works
+
+1. **Load and validate.** The manifest and every series are checked strictly. Anything unusable is rejected with exit code 2 and nothing is written.
+2. **Expand scenarios.** User scenarios, grid cells, then generated controls (cash and passive alternatives, leave-one-out). Weights come from declared moves, never from inference.
+3. **Simulate.** Each scenario starts at the anchor with the same capital, drifts with each sleeve's net returns, rebalances on the declared calendar and pays incremental turnover costs once. Every date is reconciled.
+4. **Compare.** Metrics, signed differences, redundancy, risk contributions, stress split and limit checks are computed for every scenario.
+5. **Write.** JSON, Markdown and CSV are staged and then renamed into place.
+
+A hand check: 50/50 in A (+10%, then -10%) and B (flat) ends at 99.50 buy-and-hold and 99.75 with a daily reset. A 10 bps daily fee gives 99.74525, with a single cost entry of 0.005.
+
+## 5. Usage Examples
+
+Write your own manifest from the template, then validate:
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py validate \
+  --manifest path/to/manifest.json
+```
+
+Skip the per-date audit trail for a very large run, or add private holdings detail:
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze \
+  --manifest path/to/manifest.json --output-dir reports/ --audit-trail never
+```
+
+## 6. Understanding the Output
+
+- `analysis.md`: the lead summary covers predeclared scenarios only, in this order: what changed, what overlaps, cash and passive comparison, crisis benefit and normal-period drag, limit breaches, missing evidence.
+- `analysis.json`: the full report, sorted keys, floats rounded to 10 decimals.
+- `scenarios/<id>_nav.csv`: net NAV, net return, NAV before incremental costs, cost and turnover per date.
+- `audit_trail/<id>_weights.csv`: weights, trades, costs per date and phase.
+- Correlation and overlap matrices as CSV.
+
+Signed differences read `to` minus `from`: drawdown 20% to 15% is -5 percentage points, labeled lower drawdown. Unknown overlap is never zero overlap. A stress split with too few observations is unverified.
+
+## 7. Tips & Best Practices
+
+- State the cash assumption. A funded candidate without one is rejected.
+- Record whether each scenario was set before seeing outcomes. Hindsight scenarios stay in every table, marked diagnostic.
+- Supply holdings snapshots dated on or before the anchor. Otherwise overlap stays unknown.
+- Keep a candidate that is a near clone of a funding source in mind: it earns no diversification credit.
+- Treat the analysis as a description. Do not present any scenario as the best choice.
+
+## 8. Combining with Other Skills
+
+- `trading-strategy-auditor`: significance and disposition of the series that go into the manifest. The A10 pair export arrives in a follow-up change.
+- `strategy-research-journal`: record every measured allocation. The event export arrives in a follow-up change.
+- `volatility-target-sizer` and `position-sizer`: sizing inside a sleeve, not allocation across sleeves.
+- `portfolio-manager`: brokerage holdings review, a different question.
+
+## 9. Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| exit 2, `sha256_mismatch` | A CSV changed after the manifest was written. Recompute the hash. |
+| exit 2, `window_mismatch` | Series cover different dates. Fix the data, or request `common_window` explicitly with a reason. |
+| exit 2, `cash_assumption_missing` | Add a `cash` object, for example `declared_zero`. |
+| exit 2, `weights_sum_invalid` | Base weights must sum to 1 and name every strategy. |
+| exit 1, `reconciliation_failed` | A defect, not a data problem. Report it with the manifest. |
+| Overlap shows `unknown` | A holdings snapshot is missing, after the anchor, or contains shorts or leverage. |
+
+## 10. Reference
+
+- CLI: `portfolio_analyzer.py validate|analyze --manifest PATH [--output-dir DIR] [--audit-trail auto|always|never] [--holdings-detail] [--generated-at TEXT]`
+- Exit codes: 0 success; 1 write, reconciliation or internal error; 2 usage error or rejected input.
+- References: `manifest-schema.md`, `series-and-alignment.md`, `portfolio-math.md`, `analysis-metrics.md`, `report-schema.md` under `skills/strategy-portfolio-analyzer/references/`.
+- Template: `skills/strategy-portfolio-analyzer/assets/manifest-template.json`.

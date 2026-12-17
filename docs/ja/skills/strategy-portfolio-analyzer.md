@@ -1,0 +1,136 @@
+---
+layout: default
+title: "Strategy Portfolio Analyzer"
+grand_parent: 日本語
+parent: スキルガイド
+nav_order: 107
+lang_peer: /en/skills/strategy-portfolio-analyzer/
+permalink: /ja/skills/strategy-portfolio-analyzer/
+generated: false
+---
+
+# Strategy Portfolio Analyzer
+{: .no_toc }
+
+同じ初期資金を複数の戦略に配分する、明示的で全額投資のロングオンリー配分を比較します。候補戦略を既存ポートフォリオから資金調達したときに何が変わるか、すでに持っているリスクは何か、現金を増やすだけでも同じ結果になるかに答えます。全シナリオを敗者も含めて残し、配分の推奨は行いません。
+{: .fs-6 .fw-300 }
+
+<span class="badge badge-free">API不要</span>
+
+[スキルパッケージをダウンロード (.skill)](https://github.com/tradermonty/claude-trading-skills/raw/main/skill-packages/strategy-portfolio-analyzer.skill){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[GitHubでソースを見る](https://github.com/tradermonty/claude-trading-skills/tree/main/skills/strategy-portfolio-analyzer){: .btn .fs-5 .mb-4 .mb-md-0 }
+
+<details open markdown="block">
+  <summary>目次</summary>
+  {: .text-delta }
+- TOC
+{:toc}
+</details>
+
+---
+
+## 1. 概要
+
+単独の高いシャープレシオや低い平均相関では、新しい戦略が既存のポートフォリオに何をもたらすかは分かりません。必要なのは比較です。同じ資金、同じ日付、同じリバランスとコストの前提で、候補ありとなしを並べ、さらに現金を増やした場合やパッシブ対照とも比べます。
+
+このスキルは、ベース配分、指定した資金源から調達した候補、各シナリオと同額の現金代替とパッシブ代替、1戦略ずつ外した対照、金額の固定グリッドを作ります。そのうえで、リターンに基づく冗長性と保有銘柄に基づく冗長性を別々に示し、リスク寄与、符号付きの指標差、危機時の効果と平常時の負担の分離、リスク上限の超過を報告します。
+
+数値はすべて記述的なものです。不確実性の区間、有意性検定、リサーチ上の処分は含みません。それらは `trading-strategy-auditor` の役割です。重みの最適化も売買指示も行いません。
+
+**このバージョンの制限（初回の増分）。** 現在使えるのは `validate` と `analyze` で、出力は JSON、Markdown、CSV です。監査向けの A10 ペア出力と `strategy-research-journal` 向けのイベント出力は後続の変更で追加します。ロングオンリーかつ全額投資のみで、ショート、レバレッジ、最適化、バンド型リバランスは対象外です。
+
+## 2. 前提条件
+
+- Python 3.9 以上。CLI は標準ライブラリのみを使います。
+- API キーもネットワークも不要です。
+- 各戦略の純 NAV または純リターンの CSV。マニフェストに SHA-256 で結びつけます。
+
+## 3. クイックスタート
+
+同梱の例を検証して分析します。60/30/10 のポートフォリオ、エクイティ枠から調達した候補、グリッド、合成のドローダウン期間を含みます。
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py validate \
+  --manifest skills/strategy-portfolio-analyzer/assets/examples/issue-60-30-10/manifest.json
+```
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze \
+  --manifest skills/strategy-portfolio-analyzer/assets/examples/issue-60-30-10/manifest.json \
+  --output-dir reports/
+```
+
+出力フォルダ `reports/strategy_portfolio_analysis_<12桁の16進>/` が表示されます。最初に `analysis.md` を開いてください。
+
+## 4. 動作の仕組み
+
+1. **読み込みと検証。** マニフェストと全系列を厳密に検査します。使えない入力は終了コード 2 で拒否し、何も書き出しません。
+2. **シナリオの展開。** ユーザーのシナリオ、グリッドのセル、生成される対照の順です。重みは宣言された移動から導き、推測はしません。
+3. **シミュレーション。** 各シナリオは同じ資金でアンカー日から始まり、各枠の純リターンでドリフトし、宣言したカレンダーでリバランスし、増分の回転コストを1回だけ支払います。毎日付で整合を確認します。
+4. **比較。** 全シナリオについて、指標、符号付きの差、冗長性、リスク寄与、ストレス分割、上限チェックを計算します。
+5. **書き出し。** JSON、Markdown、CSV をステージング領域に書いてから所定の場所へ移します。
+
+手計算の例として、A（+10%、次に -10%）と B（変動なし）に50対50で投資すると、バイアンドホールドでは99.50、日次リセットでは99.75になります。日次で10bpsの手数料を払うと99.74525で、コストの記録は0.005の1件だけです。
+
+## 5. 使用例
+
+テンプレートから自分のマニフェストを作り、検証します。
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py validate \
+  --manifest path/to/manifest.json
+```
+
+非常に大きな実行では日次の監査証跡を省略できます。
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze \
+  --manifest path/to/manifest.json --output-dir reports/ --audit-trail never
+```
+
+## 6. 出力の読み方
+
+- `analysis.md`: 冒頭の要約は事前に宣言したシナリオだけを対象にし、次の順に並びます。何が変わったか、何が重なるか、現金とパッシブとの比較、危機時の効果と平常時の負担、上限の超過、不足している証拠。
+- `analysis.json`: 完全なレポート。キーは整列され、浮動小数は小数10桁に丸めます。
+- `scenarios/<id>_nav.csv`: 日付ごとの純 NAV、純リターン、増分コスト控除前の NAV、コスト、回転率。
+- `audit_trail/<id>_weights.csv`: 日付と局面ごとの重み、取引、コスト。
+- 相関行列と重なりの行列は CSV で出力します。
+
+符号付きの差は `to` から `from` を引いた値です。ドローダウンが20%から15%になれば -5 パーセントポイントで、ドローダウンが小さいと表示します。保有銘柄の重なりが不明なときは、重なりゼロとは扱いません。観測が少なすぎるストレス分割は未検証とします。
+
+## 7. ヒントとベストプラクティス
+
+- 現金の前提を明記します。ないまま候補に資金を振ると拒否されます。
+- 各シナリオを結果を見る前に決めたか後かを記録します。後知恵のシナリオも全表に残り、診断用と表示されます。
+- アンカー日以前の日付の保有銘柄スナップショットを用意します。なければ重なりは不明のままです。
+- 資金源とほぼ同じ動きの候補は分散の効果を認められません。
+- 結果は記述として扱い、どのシナリオも最良の選択として示さないでください。
+
+## 8. 他のスキルとの組み合わせ
+
+- `trading-strategy-auditor`: マニフェストに入れる系列の有意性と処分。A10 ペア出力は後続の変更で追加します。
+- `strategy-research-journal`: 測定した配分をすべて記録します。イベント出力は後続の変更で追加します。
+- `volatility-target-sizer` と `position-sizer`: 枠の内側のサイジングであり、枠をまたぐ配分ではありません。
+- `portfolio-manager`: 証券口座の保有確認で、別の問いです。
+
+## 9. トラブルシューティング
+
+| 症状 | 原因と対処 |
+|---|---|
+| 終了コード 2、`sha256_mismatch` | マニフェストを書いた後に CSV が変わりました。ハッシュを再計算します。 |
+| 終了コード 2、`window_mismatch` | 系列の日付範囲が一致しません。データを直すか、理由を添えて `common_window` を明示します。 |
+| 終了コード 2、`cash_assumption_missing` | `declared_zero` などの `cash` を追加します。 |
+| 終了コード 2、`weights_sum_invalid` | ベースの重みは合計1で、全戦略を含める必要があります。 |
+| 終了コード 1、`reconciliation_failed` | データではなく不具合です。マニフェストを添えて報告してください。 |
+| 重なりが `unknown` | 保有銘柄のスナップショットがない、アンカー日より後、またはショートやレバレッジを含みます。 |
+
+## 10. リファレンス
+
+- CLI: `portfolio_analyzer.py validate|analyze --manifest PATH [--output-dir DIR] [--audit-trail auto|always|never] [--holdings-detail] [--generated-at TEXT]`
+- 終了コード: 0 は成功、1 は書き込み、整合、内部エラー、2 は使い方の誤りまたは拒否された入力。
+- 参照資料: `skills/strategy-portfolio-analyzer/references/` の `manifest-schema.md`、`series-and-alignment.md`、`portfolio-math.md`、`analysis-metrics.md`、`report-schema.md`。
+- テンプレート: `skills/strategy-portfolio-analyzer/assets/manifest-template.json`。

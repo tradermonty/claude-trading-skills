@@ -19,7 +19,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 85 | 63 | 16 | 3 | 82 | 82 | 0 |
+| 86 | 63 | 17 | 3 | 83 | 83 | 0 |
 
 ## Test coverage
 
@@ -39,7 +39,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 40 |
+| offline (no external data source) | 41 |
 
 ## Beta pipeline
 
@@ -57,6 +57,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | `stockbee-exhaustion-hammer-screener` | not yet measured |
 | `stockbee-momentum-burst-screener` | not yet measured |
 | `stockbee-setup-fluency-trainer` | not yet measured |
+| `strategy-portfolio-analyzer` | not yet measured |
 | `trade-performance-coach` | not yet measured |
 | `trading-strategy-auditor` | not yet measured |
 | `us-undervalued-growth-screener` | not yet measured |
@@ -135,6 +136,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | beta | yes | yes | 86.5% |
 | **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | beta | yes | yes | 90.0% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | production | yes | yes | 95.9% |
+| **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | beta | yes | yes | not yet measured |
 | **Technical Analyst** (`technical-analyst`) | production | yes | yes | 79.9% |
 | **Theme Detector** (`theme-detector`) | production | yes | yes | 89.0% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | production | yes | yes | 73.6% |
