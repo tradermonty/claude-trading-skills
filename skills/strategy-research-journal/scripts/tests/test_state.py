@@ -369,3 +369,11 @@ def test_same_second_revision_is_not_predeclared(tmp_path):
     assert diff["to"]["predeclaration"] == "after_results"
     ho = next(h for h in fam(snap(str(path)))["holdouts"] if h["holdout_id"] == "ho-2022")
     assert any(f["code"] == "holdout_used_for_redesign" for f in ho["findings"])
+
+
+def test_merge_repeated_open_ended_periods():
+    from journal_holdout import merge_periods
+
+    last = {"start": "9999-12-31", "end": "9999-12-31"}
+    prior = {"start": "2020-01-01", "end": "9999-12-30"}
+    assert merge_periods([last, prior, last]) == [{"start": prior["start"], "end": last["end"]}]

@@ -6,7 +6,7 @@ Missing history never yields ``fresh``. A scored run or a view without a period 
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 from journal_counts import SCORING, family_scope
 from journal_io import int_total
@@ -29,7 +29,7 @@ def merge_periods(periods):
     items = sorted((p["start"], p["end"]) for p in periods)
     out = []
     for start, end in items:
-        if out and _d(start) <= _d(out[-1][1]) + timedelta(days=1):
+        if out and (_d(start) - _d(out[-1][1])).days <= 1:
             if end > out[-1][1]:
                 out[-1] = (out[-1][0], end)
         else:
