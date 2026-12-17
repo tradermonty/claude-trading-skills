@@ -21,7 +21,7 @@ and a generated edition on the `claude-directory` branch.
 |---|---|---|
 | Manifest | `directory/edition.json` | Plugin name, display name, version, description, keywords, the list of skills, one summary and one example prompt per skill, the edition notice, per-skill `exclude` lists, `overrides_base` and `content_sha256`. JSON only, so the builder stays stdlib-only. |
 | Overrides | `directory/overrides/<skill>/...` | Files that replace or add files in the edition copy of a skill. |
-| Builder | `scripts/build_directory_edition.py` | Copies the listed skills, applies exclusions and overrides, appends the edition notice, writes `plugin.json`, `marketplace.json` and both READMEs, copies `LICENSE` and the logo to `.claude-plugin/icon.png`, where the directory listing reads it, and to `assets/logo.png`, the icon path the portal kept from the first submission, then validates the result. |
+| Builder | `scripts/build_directory_edition.py` | Copies the listed skills, applies exclusions and overrides, appends the edition notice, writes `plugin.json`, `marketplace.json` and both READMEs, copies `LICENSE` and the logo to `.claude-plugin/icon.png`, where the directory listing reads it, then validates the result. It ships no other copy of the logo: the directory refuses an update that adds, removes or changes any image or font relative to the live version. |
 | Publisher | `scripts/publish_directory_edition.sh` | Replaces the content of the `claude-directory` branch with a built tree and pushes one commit. |
 | Workflow | `.github/workflows/claude-directory-edition.yml` | On push to `main` and on manual dispatch: build, then publish. |
 | CI gate | `Claude directory edition validation` step in `.github/workflows/ci.yml` | Runs `--validate-only`, so a pull request that breaks the edition fails before merge. |
@@ -34,7 +34,6 @@ plugins/<name>/.claude-plugin/plugin.json
 plugins/<name>/README.md
 plugins/<name>/skills/<skill>/...
 plugins/<name>/.claude-plugin/icon.png
-plugins/<name>/assets/logo.png
 README.md
 LICENSE
 ```
@@ -103,6 +102,14 @@ Current overrides and exclusions:
   what to monitor, and the ATR note says it gauges typical price swings. The margin of
   safety line in `fundamental-analysis.md` stays upstream, because it is a standard
   valuation concept and does not frame a buy decision. The other references stay upstream.
+- `scenario-analyzer`: the upstream `SKILL.md` hands the analysis and the review to two
+  repo-level agents through the Task tool, which the edition cannot bundle. The
+  `SKILL.md` override runs both as passes in one conversation: a primary scenario
+  analysis, then a critical review pass that challenges the first. It also replaces
+  the recommended-stocks lists and the final investment judgment with
+  companies most exposed in each direction, what changed after the review, key risks
+  and what to monitor, and presents the report in the conversation, saving a file only
+  when asked. The references stay upstream.
 - `quant-method-selector`: `references/integration.md` is excluded because it
   points to skills that are not in the edition, and the `SKILL.md` override says
   that other trading skills are not part of this edition. The override also removes the
@@ -186,9 +193,6 @@ right for the full edition. Otherwise leave the skill out of the edition.
 
 ## Future candidates
 
-- `scenario-analyzer`: depends on the repo-level agents in `agents/` through the
-  Task tool, so it fails the scan. It becomes a candidate once those agents are
-  bundled inside the skill.
 - Skills that use the official FMP connector instead of Python scripts.
 
 ## Submission
