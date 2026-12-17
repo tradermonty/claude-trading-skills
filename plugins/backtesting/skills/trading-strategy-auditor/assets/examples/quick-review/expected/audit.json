@@ -76,7 +76,7 @@
       "check_id": "A2",
       "code": "future_perturbation_not_tested",
       "floor": "HOLD",
-      "message": "no perturbation evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "message": "no perturbation evidence supplied",
       "probe_id": "future_perturbation"
     },
     {
@@ -85,7 +85,7 @@
       "check_id": "A2",
       "code": "perturbation_coverage_not_tested",
       "floor": "HOLD",
-      "message": "no perturbation evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "message": "no perturbation evidence supplied",
       "probe_id": "perturbation_coverage"
     },
     {
@@ -103,7 +103,7 @@
       "check_id": "A4",
       "code": "cost_stress_not_tested",
       "floor": "HOLD",
-      "message": "cost stress not implemented in auditor 1.0.0-pr1",
+      "message": "strategy and comparator series are not verified and aligned",
       "probe_id": "cost_stress"
     },
     {
@@ -112,7 +112,7 @@
       "check_id": "A5",
       "code": "goal_measure_not_tested",
       "floor": "HOLD",
-      "message": "goal measure for return not implemented in auditor 1.0.0-pr1",
+      "message": "inputs for the return goal measure are missing or not verified",
       "probe_id": "goal_measure"
     },
     {
@@ -121,7 +121,7 @@
       "check_id": "A5",
       "code": "paired_interval_not_tested",
       "floor": "HOLD",
-      "message": "paired bootstrap interval not implemented in auditor 1.0.0-pr1",
+      "message": "paired inputs are not verified, so no interval was computed",
       "probe_id": "paired_interval"
     },
     {
@@ -130,7 +130,7 @@
       "check_id": "A6",
       "code": "holdout_reuse_not_tested",
       "floor": "HOLD",
-      "message": "no trial ledger with holdout history supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "message": "no trial ledger with a holdout history supplied",
       "probe_id": "holdout_reuse"
     },
     {
@@ -139,7 +139,7 @@
       "check_id": "A6",
       "code": "trial_count_not_tested",
       "floor": "HOLD",
-      "message": "no trial ledger supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "message": "no trial ledger supplied; trials are unknown",
       "probe_id": "trial_count"
     },
     {
@@ -148,7 +148,7 @@
       "check_id": "A7",
       "code": "concentration_not_tested",
       "floor": "HOLD",
-      "message": "concentration of paired excess not implemented in auditor 1.0.0-pr1",
+      "message": "strategy and comparator series are not verified and aligned",
       "probe_id": "concentration"
     },
     {
@@ -157,7 +157,7 @@
       "check_id": "A7",
       "code": "sensitivity_variants_not_tested",
       "floor": "HOLD",
-      "message": "no sensitivity evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "message": "no sensitivity evidence supplied",
       "probe_id": "sensitivity_variants"
     },
     {
@@ -166,7 +166,7 @@
       "check_id": "A8",
       "code": "exposure_matched_control_not_tested",
       "floor": "HOLD",
-      "message": "comparison with an exposure-matched control not implemented in auditor 1.0.0-pr1",
+      "message": "no exposure_matched_control series supplied",
       "probe_id": "exposure_matched_control"
     }
   ],
@@ -226,7 +226,7 @@
           "evidence_origin": null,
           "id": "upstream_inputs_consistency",
           "observed": null,
-          "reason": "no upstream assessment supplied; its importer is not implemented in auditor 1.0.0-pr1",
+          "reason": "no upstream assessment or run, or the strategy series is not verified",
           "status": "NOT_TESTED"
         },
         {
@@ -235,7 +235,7 @@
           "evidence_origin": null,
           "id": "upstream_context",
           "observed": null,
-          "reason": "no design review or research plan supplied; its importer is not implemented in auditor 1.0.0-pr1",
+          "reason": "no design review or research plan supplied",
           "status": "NOT_TESTED"
         },
         {
@@ -244,7 +244,7 @@
           "evidence_origin": null,
           "id": "replay_divergence",
           "observed": null,
-          "reason": "no replay evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+          "reason": "no replay evidence supplied",
           "status": "NOT_TESTED"
         }
       ],
@@ -259,14 +259,14 @@
       "applicability_reason": "",
       "artifact_refs": [],
       "criterion": {
-        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1"
+        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag"
       },
       "disposition_floor": "HOLD",
       "evidence_origin": [
         "reported"
       ],
       "id": "A2",
-      "next_action": "",
+      "next_action": "Supply perturbation evidence: rerun with only future rows changed.",
       "notes": [],
       "observed": {
         "declared_clock": {
@@ -280,7 +280,7 @@
       "probes": [
         {
           "class": "advancement",
-          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1",
+          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
           "evidence_origin": "reported",
           "id": "declared_clock",
           "observed": {
@@ -300,7 +300,7 @@
           "evidence_origin": null,
           "id": "future_perturbation",
           "observed": null,
-          "reason": "no perturbation evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+          "reason": "no perturbation evidence supplied",
           "status": "NOT_TESTED"
         },
         {
@@ -309,7 +309,7 @@
           "evidence_origin": null,
           "id": "perturbation_coverage",
           "observed": null,
-          "reason": "no perturbation evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+          "reason": "no perturbation evidence supplied",
           "status": "NOT_TESTED"
         },
         {
@@ -322,7 +322,7 @@
           "status": "NOT_TESTED"
         }
       ],
-      "reason": "no perturbation evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "reason": "no perturbation evidence supplied",
       "severity": "blocker",
       "status": "NOT_TESTED",
       "title": "Was the decision possible then?"
@@ -362,11 +362,13 @@
       "applicability": "applicable",
       "applicability_reason": "",
       "artifact_refs": [],
-      "criterion": {},
+      "criterion": {
+        "cost_stress": "break-even extra one-way cost c* (bps per unit turnover) where the primary improvement reaches zero, bisection on [0, 1000] bps, 40 iterations; PASS if c* >= 10 bps"
+      },
       "disposition_floor": "HOLD",
       "evidence_origin": [],
       "id": "A4",
-      "next_action": "Cost stress against the same control arrives with the evidence release.",
+      "next_action": "Supply verified, aligned strategy and comparator series.",
       "notes": [],
       "observed": {},
       "probes": [
@@ -390,11 +392,11 @@
         },
         {
           "class": "advancement",
-          "criterion": "",
+          "criterion": "break-even extra one-way cost c* (bps per unit turnover) where the primary improvement reaches zero, bisection on [0, 1000] bps, 40 iterations; PASS if c* >= 10 bps",
           "evidence_origin": null,
           "id": "cost_stress",
           "observed": null,
-          "reason": "cost stress not implemented in auditor 1.0.0-pr1",
+          "reason": "strategy and comparator series are not verified and aligned",
           "status": "NOT_TESTED"
         },
         {
@@ -434,7 +436,7 @@
           "status": "NOT_TESTED"
         }
       ],
-      "reason": "cost stress not implemented in auditor 1.0.0-pr1",
+      "reason": "strategy and comparator series are not verified and aligned",
       "severity": "blocker",
       "status": "NOT_TESTED",
       "title": "Could orders have filled?"
@@ -445,7 +447,8 @@
       "applicability_reason": "",
       "artifact_refs": [],
       "criterion": {
-        "paired_inputs": "declared comparator verified and aligned; at least 126 aligned return days"
+        "paired_inputs": "declared comparator verified and aligned; at least 126 aligned return days",
+        "paired_interval": "stationary bootstrap (Politis-Romano), same indices for both series, circular wrap; PASS when the lower bound exceeds the minimum worthwhile improvement for every block length"
       },
       "disposition_floor": "INSUFFICIENT_EVIDENCE",
       "evidence_origin": [],
@@ -465,11 +468,11 @@
         },
         {
           "class": "advancement",
-          "criterion": "",
+          "criterion": "stationary bootstrap (Politis-Romano), same indices for both series, circular wrap; PASS when the lower bound exceeds the minimum worthwhile improvement for every block length",
           "evidence_origin": null,
           "id": "paired_interval",
           "observed": null,
-          "reason": "paired bootstrap interval not implemented in auditor 1.0.0-pr1",
+          "reason": "paired inputs are not verified, so no interval was computed",
           "status": "NOT_TESTED"
         },
         {
@@ -478,7 +481,7 @@
           "evidence_origin": null,
           "id": "goal_measure",
           "observed": null,
-          "reason": "goal measure for return not implemented in auditor 1.0.0-pr1",
+          "reason": "inputs for the return goal measure are missing or not verified",
           "status": "NOT_TESTED"
         }
       ],
@@ -492,11 +495,13 @@
       "applicability": "applicable",
       "applicability_reason": "",
       "artifact_refs": [],
-      "criterion": {},
+      "criterion": {
+        "deflated_sharpe": "Bailey and Lopez de Prado Deflated Sharpe: complete ledger, 2 <= effective trials <= raw count, finite trial Sharpes, at least 30 returns; annualized trial Sharpes divided by sqrt(periods_per_year)"
+      },
       "disposition_floor": "HOLD",
       "evidence_origin": [],
       "id": "A6",
-      "next_action": "",
+      "next_action": "Supply a complete trial ledger (every trial tried).",
       "notes": [],
       "observed": {},
       "probes": [
@@ -506,7 +511,7 @@
           "evidence_origin": null,
           "id": "trial_count",
           "observed": null,
-          "reason": "no trial ledger supplied; its importer is not implemented in auditor 1.0.0-pr1",
+          "reason": "no trial ledger supplied; trials are unknown",
           "status": "NOT_TESTED"
         },
         {
@@ -515,20 +520,20 @@
           "evidence_origin": null,
           "id": "holdout_reuse",
           "observed": null,
-          "reason": "no trial ledger with holdout history supplied; its importer is not implemented in auditor 1.0.0-pr1",
+          "reason": "no trial ledger with a holdout history supplied",
           "status": "NOT_TESTED"
         },
         {
           "class": "optional",
-          "criterion": "",
+          "criterion": "Bailey and Lopez de Prado Deflated Sharpe: complete ledger, 2 <= effective trials <= raw count, finite trial Sharpes, at least 30 returns; annualized trial Sharpes divided by sqrt(periods_per_year)",
           "evidence_origin": null,
           "id": "deflated_sharpe",
           "observed": null,
-          "reason": "no complete trial ledger for Deflated Sharpe supplied; its importer is not implemented in auditor 1.0.0-pr1",
+          "reason": "Deflated Sharpe not tested: a complete trial ledger is needed",
           "status": "NOT_TESTED"
         }
       ],
-      "reason": "no trial ledger supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "reason": "no trial ledger supplied; trials are unknown",
       "severity": "blocker",
       "status": "NOT_TESTED",
       "title": "How much was searched?"
@@ -538,13 +543,15 @@
       "applicability": "applicable",
       "applicability_reason": "",
       "artifact_refs": [],
-      "criterion": {},
+      "criterion": {
+        "concentration": "share of total paired excess from the top 5 days and the top calendar month, each at most 0.5"
+      },
       "disposition_floor": "HOLD",
       "evidence_origin": [],
       "id": "A7",
-      "next_action": "",
+      "next_action": "Supply sensitivity evidence on a predeclared grid.",
       "notes": [
-        "residual_sensitivity: residual-edge sensitivity echo not implemented in auditor 1.0.0-pr1"
+        "residual_sensitivity: no residual-edge model variants supplied"
       ],
       "observed": {},
       "probes": [
@@ -554,16 +561,16 @@
           "evidence_origin": null,
           "id": "sensitivity_variants",
           "observed": null,
-          "reason": "no sensitivity evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+          "reason": "no sensitivity evidence supplied",
           "status": "NOT_TESTED"
         },
         {
           "class": "advancement",
-          "criterion": "",
+          "criterion": "share of total paired excess from the top 5 days and the top calendar month, each at most 0.5",
           "evidence_origin": null,
           "id": "concentration",
           "observed": null,
-          "reason": "concentration of paired excess not implemented in auditor 1.0.0-pr1",
+          "reason": "strategy and comparator series are not verified and aligned",
           "status": "NOT_TESTED"
         },
         {
@@ -572,7 +579,7 @@
           "evidence_origin": null,
           "id": "ml_ablation",
           "observed": null,
-          "reason": "no ablation evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+          "reason": "no ablation variant supplied",
           "status": "NOT_TESTED"
         },
         {
@@ -581,11 +588,11 @@
           "evidence_origin": null,
           "id": "residual_sensitivity",
           "observed": null,
-          "reason": "residual-edge sensitivity echo not implemented in auditor 1.0.0-pr1",
+          "reason": "no residual-edge model variants supplied",
           "status": "NOT_TESTED"
         }
       ],
-      "reason": "no sensitivity evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "reason": "no sensitivity evidence supplied",
       "severity": "blocker",
       "status": "NOT_TESTED",
       "title": "Does it survive small changes?"
@@ -595,23 +602,25 @@
       "applicability": "applicable",
       "applicability_reason": "",
       "artifact_refs": [],
-      "criterion": {},
+      "criterion": {
+        "exposure_matched_control": "paired improvement over a non-hindsight exposure-matched control, A5 bootstrap, lower bound above the minimum"
+      },
       "disposition_floor": "HOLD",
       "evidence_origin": [],
       "id": "A8",
-      "next_action": "Supply an exposure_matched_control series; the paired comparison arrives with the evidence release.",
+      "next_action": "Supply an exposure-matched control series without hindsight fitting.",
       "notes": [
-        "hindsight_controls: diagnostic comparison with hindsight controls not implemented in auditor 1.0.0-pr1"
+        "hindsight_controls: no hindsight control supplied"
       ],
       "observed": {},
       "probes": [
         {
           "class": "advancement",
-          "criterion": "",
+          "criterion": "paired improvement over a non-hindsight exposure-matched control, A5 bootstrap, lower bound above the minimum",
           "evidence_origin": null,
           "id": "exposure_matched_control",
           "observed": null,
-          "reason": "comparison with an exposure-matched control not implemented in auditor 1.0.0-pr1",
+          "reason": "no exposure_matched_control series supplied",
           "status": "NOT_TESTED"
         },
         {
@@ -620,7 +629,7 @@
           "evidence_origin": null,
           "id": "hindsight_controls",
           "observed": null,
-          "reason": "diagnostic comparison with hindsight controls not implemented in auditor 1.0.0-pr1",
+          "reason": "no hindsight control supplied",
           "status": "NOT_TESTED"
         },
         {
@@ -629,11 +638,11 @@
           "evidence_origin": null,
           "id": "factor_tilts",
           "observed": null,
-          "reason": "no residual-edge report supplied; its importer is not implemented in auditor 1.0.0-pr1",
+          "reason": "no residual-edge report supplied",
           "status": "NOT_TESTED"
         }
       ],
-      "reason": "comparison with an exposure-matched control not implemented in auditor 1.0.0-pr1",
+      "reason": "no exposure_matched_control series supplied",
       "severity": "blocker",
       "status": "NOT_TESTED",
       "title": "What explains the gain?"
@@ -649,7 +658,7 @@
       "id": "A9",
       "next_action": "",
       "notes": [
-        "residual_regimes: regime echo not implemented in auditor 1.0.0-pr1"
+        "residual_regimes: no residual-edge regime analysis supplied"
       ],
       "observed": {},
       "probes": [
@@ -668,7 +677,7 @@
           "evidence_origin": null,
           "id": "residual_regimes",
           "observed": null,
-          "reason": "regime echo not implemented in auditor 1.0.0-pr1",
+          "reason": "no residual-edge regime analysis supplied",
           "status": "NOT_TESTED"
         }
       ],
@@ -710,7 +719,7 @@
       "confidence_level": 0.95,
       "min_dsr": null,
       "min_worthwhile_improvement": 0.01,
-      "resamples": 2000,
+      "resamples": 500,
       "seed": 20261066,
       "stop_rules": []
     },
@@ -822,12 +831,12 @@
   },
   "disposition": "INSUFFICIENT_EVIDENCE",
   "generated_by": {
-    "auditor_version": "1.0.0-pr1",
+    "auditor_version": "1.0.0",
     "tool": "audit.py"
   },
   "manifest": {
     "name": "manifest.json",
-    "sha256": "ebfdd615e5b568756c1d19c6a4e0d48c6f4a8a54bd9277ba10a052e0723de9da"
+    "sha256": "3d4477d6432b3d3c82074af6fa6b6ca753b71365ea128f2cab5c2efcd7002c9f"
   },
   "manifest_errors": [],
   "manifest_unknown_fields": [],
@@ -864,28 +873,28 @@
       "artifact_role": "perturbation_evidence",
       "check_id": "A2",
       "class": "advancement",
-      "description": "no perturbation evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "description": "no perturbation evidence supplied",
       "probe_id": "future_perturbation"
     },
     {
       "artifact_role": "perturbation_evidence",
       "check_id": "A2",
       "class": "advancement",
-      "description": "no perturbation evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "description": "no perturbation evidence supplied",
       "probe_id": "perturbation_coverage"
     },
     {
-      "artifact_role": null,
+      "artifact_role": "series_csv",
       "check_id": "A4",
       "class": "advancement",
-      "description": "cost stress not implemented in auditor 1.0.0-pr1",
+      "description": "strategy and comparator series are not verified and aligned",
       "probe_id": "cost_stress"
     },
     {
-      "artifact_role": null,
+      "artifact_role": "series_csv",
       "check_id": "A5",
       "class": "advancement",
-      "description": "goal measure for return not implemented in auditor 1.0.0-pr1",
+      "description": "inputs for the return goal measure are missing or not verified",
       "probe_id": "goal_measure"
     },
     {
@@ -896,45 +905,45 @@
       "probe_id": "paired_inputs"
     },
     {
-      "artifact_role": null,
+      "artifact_role": "series_csv",
       "check_id": "A5",
       "class": "advancement",
-      "description": "paired bootstrap interval not implemented in auditor 1.0.0-pr1",
+      "description": "paired inputs are not verified, so no interval was computed",
       "probe_id": "paired_interval"
     },
     {
       "artifact_role": "trial_ledger",
       "check_id": "A6",
       "class": "advancement",
-      "description": "no trial ledger with holdout history supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "description": "no trial ledger with a holdout history supplied",
       "probe_id": "holdout_reuse"
     },
     {
       "artifact_role": "trial_ledger",
       "check_id": "A6",
       "class": "advancement",
-      "description": "no trial ledger supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "description": "no trial ledger supplied; trials are unknown",
       "probe_id": "trial_count"
     },
     {
-      "artifact_role": null,
+      "artifact_role": "series_csv",
       "check_id": "A7",
       "class": "advancement",
-      "description": "concentration of paired excess not implemented in auditor 1.0.0-pr1",
+      "description": "strategy and comparator series are not verified and aligned",
       "probe_id": "concentration"
     },
     {
       "artifact_role": "sensitivity_evidence",
       "check_id": "A7",
       "class": "advancement",
-      "description": "no sensitivity evidence supplied; its importer is not implemented in auditor 1.0.0-pr1",
+      "description": "no sensitivity evidence supplied",
       "probe_id": "sensitivity_variants"
     },
     {
       "artifact_role": "series_csv",
       "check_id": "A8",
       "class": "advancement",
-      "description": "comparison with an exposure-matched control not implemented in auditor 1.0.0-pr1",
+      "description": "no exposure_matched_control series supplied",
       "probe_id": "exposure_matched_control"
     }
   ],

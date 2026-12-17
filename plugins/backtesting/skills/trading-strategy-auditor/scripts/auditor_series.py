@@ -404,13 +404,19 @@ def truncate(points, start, end):
     }
 
 
-def coverage_probe(window, calendar, end, start=None):
+def coverage_probe(window, calendar, end, start=None, as_of=None):
     if calendar is None:
         return _probe("coverage", "NOT_TESTED", "no calendar declared")
     if window is None:
         return _probe("coverage", "FAIL", "no row on or before the claim period start")
     if not window["dates"]:
         return _probe("coverage", "FAIL", "no returns inside the claim period")
+    if as_of is not None and as_of < end:
+        return _probe(
+            "coverage",
+            "FAIL",
+            "the evidence cut-off (as_of) is before the claim period end; rows after as_of are not used",
+        )
     problem = calendar.cover_problem(start, end) if start is not None else None
     if problem:
         return _probe(
@@ -444,6 +450,15 @@ def product(values):
 
 def mean(values):
     return math.fsum(values) / len(values)
+
+
+ZERO_VOL_ABS = 1e-15
+ZERO_VOL_REL = 1e-12
+
+
+def zero_volatility(sd, mean_value):
+    """True when a sample stdev is numerical noise: equal returns give sd 0 up to rounding."""
+    return sd <= ZERO_VOL_ABS or sd <= ZERO_VOL_REL * abs(mean_value)
 
 
 def sample_stdev(values):
@@ -506,7 +521,7 @@ def compute_metrics(window, periods_per_year):
     ann = _finite_or_none(lambda: product([1.0 + r for r in rets]) ** (periods_per_year / n) - 1.0)
     sd = _finite_or_none(lambda: sample_stdev(rets))
     sharpe = None
-    if sd not in (None, 0.0):
+    if sd is not None and not zero_volatility(sd, mean(rets)):
         sharpe = _finite_or_none(lambda: mean(rets) / sd * math.sqrt(periods_per_year))
     out = {
         "start_anchor": window["anchor_date"].isoformat(),

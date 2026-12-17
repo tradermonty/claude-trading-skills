@@ -9,15 +9,15 @@ The manifest is UTF-8 JSON (a BOM is tolerated). Duplicate keys, `NaN`, `Infinit
 | `schema`, `schema_version` | `trading_strategy_audit_manifest`, `1.0` |
 | `run_id` | `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`. Display only, never a filename |
 | `requested_mode` | `quick_review`, `standard_audit` or `full_audit` |
-| `as_of` | `YYYY-MM-DD`, the evidence cut-off |
+| `as_of` | `YYYY-MM-DD`, the evidence cut-off. Series rows, fills, distributions and episodes after it are never used. `claim.period.end` after `as_of` is an input inconsistency: blocking reason `as_of_before_period_end`, INSUFFICIENT_EVIDENCE |
 | `claim` | object, below |
 | `calendar` | `{"kind": "weekdays", "holidays": [date]}`, `{"kind": "all_days"}` or `{"kind": "sessions_artifact", "artifact_id": id}` (CSV with header `date`). Optional `explained_gaps: [{date, reason}]`. Null or missing calendar leaves gap and coverage probes `NOT_TESTED` |
 | `artifacts` | array of evidence files |
 | `series` | array of daily series |
 | `stress_windows` | `[{id, label, start, end}]`, non-overlapping |
 | `trial_history`, `fills`, `episodes`, `distributions` | null or `{"artifact_id": id}` |
-| `upstream_evidence` | `[{artifact_id, kind, expected, accepted_gate_flags}]`. Hash-checked only in this version |
-| `full_audit_evidence` | null or an object listing artifact ids. Hash-checked only in this version |
+| `upstream_evidence` | `[{artifact_id, kind, expected, accepted_gate_flags}]`. `kind` is one of `backtest_expert_assessment`, `manifoldbt_run`, `research_panel_check`, `residual_edge_report`, `edge_strategy_review`, `quant_research_plan`. `expected` pins the producer's identity (`check_hash` or `input_hash` for a panel, `draft_id` and `draft_artifact_id` for a design review). `accepted_gate_flags` counts only when `claim.provenance.accepted_gate_flags.fixed_before_testing` is true. See [upstream-adapters.md](upstream-adapters.md) |
+| `full_audit_evidence` | null or an object: `frozen_rules_artifact`, `code_artifact`, `code_ref` (`{repo, commit}`), `environment_artifact`, `data_artifacts`, `seeds`, and the id lists `replay`, `perturbation`, `sensitivity`. An id listed under `replay`, `perturbation` or `sensitivity` must also be an artifact with the matching role. A full audit is reached only when every item is present and bound. See [audit-checklist.md](audit-checklist.md) |
 
 ## `claim`
 
@@ -44,7 +44,7 @@ The manifest is UTF-8 JSON (a BOM is tolerated). Duplicate keys, `NaN`, `Infinit
 | `reported_metrics` | list of reported figures, below |
 | `provenance` | claim field name to `{fixed_before_testing, source_artifact, note}`. Keys must be claim field names (for example `primary_metric`, `tolerances`, `stress_windows`); any other key is a manifest error and is never echoed |
 
-`stop_rules` kinds: `risk_limit_breached` (implemented) and `improvement_ruled_out` (declared, evaluated in the next release).
+`stop_rules` kinds: `risk_limit_breached` (max drawdown above the limit by more than 1e-12) and `improvement_ruled_out`. `improvement_ruled_out` is met only when the whole paired interval at every block length lies below `min_worthwhile_improvement` and the metric is not `max_drawdown`. It archives only when `stop_rules`, `primary_metric`, `min_worthwhile_improvement` and `comparator_series_id` are all predeclared. The `sensitivity_grid` provenance key marks a predeclared sensitivity grid.
 
 Predeclared versus retrospective: a field is predeclared only when `provenance[field].fixed_before_testing` is true. The auditor cannot verify when it was fixed, so the label says `predeclared (declared only)` or `predeclared (artifact-hashed, timing not verified)`. A retrospective `primary_metric`, `min_worthwhile_improvement` or `comparator_series_id` blocks with HOLD (`criteria_retrospective`). So does any tolerance set looser (larger) than its default unless `provenance.tolerances.fixed_before_testing` is true. The effective tolerances are echoed in the A1 criterion. A stop rule counts as predeclared only when `stop_rules` and its inputs (`risk_limits`) are predeclared.
 
@@ -55,7 +55,7 @@ Predeclared versus retrospective: a field is predeclared only when `provenance[f
  "convention": {"basis": "nav_peak_to_trough", "peak_includes_anchor": true}}
 ```
 
-Metrics: `cagr`, `total_return`, `annualized_return`, `max_drawdown`, `sharpe`, `trade_count`, `total_costs`. Every convention key is required; `{}`, null or a missing key is `convention_undeclared`.
+Metrics: `cagr`, `total_return`, `annualized_return`, `max_drawdown`, `sharpe`, `trade_count`, `total_costs`. Every convention key is required and only the keys in the table are used; any other key, or a value that is not a short string, number or boolean, is dropped without being echoed (the report shows `convention_fields_dropped`), that metric is `NOT_TESTED` (`convention_mismatch: unknown or invalid convention fields`) and the audit continues; `{}`, null or a missing key is `convention_undeclared`.
 
 | Metric | Required convention |
 |---|---|
@@ -77,7 +77,7 @@ Roles: `series_csv`, `calendar_csv`, `fills_csv`, `episodes_csv`, `distributions
 
 Failure reasons: `path_invalid`, `symlink_rejected`, `not_regular_file`, `too_large`, `unreadable`, `sha256_mismatch`, `scope_mismatch`, `parse_error`, `schema_invalid`, `manifest_invalid`. Any quarantined artifact is an INSUFFICIENT_EVIDENCE blocker; fix the file or remove it from the manifest. A hash establishes identity, not data accuracy.
 
-Artifact status in the report: `verified` (hash-checked, scope-bound and parsed by this version), `hash_checked_unprocessed` (hashed only), `quarantined`.
+Artifact status in the report: `verified` (hash-checked, scope-bound and parsed), `hash_checked_unprocessed` (hashed only, a role the audit does not read), `quarantined`. A quarantined upstream file lists its own reasons as untrusted text, capped in length.
 
 ## `series`
 

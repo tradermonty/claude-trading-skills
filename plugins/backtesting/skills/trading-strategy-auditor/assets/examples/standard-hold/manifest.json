@@ -40,6 +40,7 @@
     },
     "decision_criteria": {
       "min_worthwhile_improvement": 0.01,
+      "resamples": 500,
       "stop_rules": []
     },
     "decision_inputs": [
@@ -83,16 +84,6 @@
         },
         "decimals": 4,
         "metric": "total_return",
-        "source_artifact": "art-strategy",
-        "value": 0.4089
-      },
-      {
-        "convention": {
-          "day_count": "act_365_25",
-          "period": "claim_period"
-        },
-        "decimals": 4,
-        "metric": "cagr",
         "source_artifact": "art-strategy",
         "value": 0.4089
       },

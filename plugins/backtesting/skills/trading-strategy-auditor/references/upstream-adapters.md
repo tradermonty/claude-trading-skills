@@ -1,6 +1,8 @@
-# Upstream Adapters (next release)
+# Upstream Adapters
 
-This version hash-checks any file declared under `upstream_evidence`, lists it as `hash_checked_unprocessed`, and records the probe as `NOT_TESTED` with the reason "adapter not implemented in auditor 1.0.0-pr1" and the blocker `adapter_not_implemented` (floor HOLD). Nothing below is read yet. This page records the contract the adapters will follow so that you can prepare files now.
+Declare each producer file under `upstream_evidence` with its `kind`, an `expected` pin and an optional `accepted_gate_flags` list. The auditor hash-checks the file, parses it with a strict JSON loader (duplicate keys, `NaN`, `Infinity` and out-of-range numbers are parse errors), type-checks every enum before comparing it with an allowlist, and echoes only the listed fields.
+
+An adapter never crashes the run. A missing, non-UTF-8, malformed, wrongly shaped, wrongly typed, hash-mismatched or scope-mismatched file is quarantined with a reason (`parse_error`, `schema_invalid`, `unsupported_format`, `binding_mismatch`, `scope_mismatch`) and a blocker. The producer's own reasons, when readable, are listed on the artifact as untrusted text. The imported value holds only for what the file names; nothing here proves the upstream numbers are correct.
 
 Rules for every adapter: validate every enum with `isinstance(value, str)` and an allowlist; an unknown value quarantines the artifact with `schema_invalid` and never maps to a passing state; echo only the listed fields.
 

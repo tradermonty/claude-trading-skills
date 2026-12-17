@@ -228,7 +228,7 @@ def test_total_budget_cap(tmp_path):
     assert reason == "too_large"
 
 
-def test_unprocessed_upstream_garbage_never_crashes(tmp_path):
+def test_upstream_garbage_is_quarantined_and_never_crashes(tmp_path):
     case = fb.standard_case(tmp_path / "c")
     junk = [
         b"\xff\xfe",
@@ -251,8 +251,9 @@ def test_unprocessed_upstream_garbage_never_crashes(tmp_path):
     assert code == 0
     for i in range(len(junk)):
         art = next(a for a in report["artifacts"] if a["id"] == f"up{i}")
-        assert art["status"] == "hash_checked_unprocessed"
-    assert "adapter_not_implemented" in fb.blocker_codes(report)
+        assert art["status"] == "quarantined"
+        assert art["reasons"][0] in ("parse_error", "schema_invalid", "unsupported_format")
+    assert report["disposition"] == "INSUFFICIENT_EVIDENCE"
 
 
 # ---------------------------------------------------------------------------

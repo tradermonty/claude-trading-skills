@@ -1,0 +1,82 @@
+{
+ "effective_trials": null,
+ "effective_trials_method": null,
+ "history_completeness": "complete",
+ "holdout": {
+  "access_count": 1,
+  "period": {
+   "end": "2023-06-30",
+   "start": "2023-01-02"
+  },
+  "reused": false
+ },
+ "periods_per_year": null,
+ "run_id": "run-unit-001",
+ "schema": "strategy_trial_ledger",
+ "schema_version": "1.0",
+ "selection_rule": "highest in-sample sharpe",
+ "sharpe_unit": "per_period",
+ "strategy_version": "1.0.0",
+ "trials": [
+  {
+   "date": "2023-12-01",
+   "discarded_reason": "lower sharpe",
+   "params": {
+    "lookback": 10
+   },
+   "selected": false,
+   "sharpe": 0.02,
+   "trial_id": "t0"
+  },
+  {
+   "date": "2023-12-01",
+   "discarded_reason": "lower sharpe",
+   "params": {
+    "lookback": 11
+   },
+   "selected": false,
+   "sharpe": 0.03,
+   "trial_id": "t1"
+  },
+  {
+   "date": "2023-12-01",
+   "discarded_reason": "lower sharpe",
+   "params": {
+    "lookback": 12
+   },
+   "selected": false,
+   "sharpe": 0.04,
+   "trial_id": "t2"
+  },
+  {
+   "date": "2023-12-01",
+   "discarded_reason": "lower sharpe",
+   "params": {
+    "lookback": 13
+   },
+   "selected": false,
+   "sharpe": 0.05,
+   "trial_id": "t3"
+  },
+  {
+   "date": "2023-12-01",
+   "discarded_reason": "lower sharpe",
+   "params": {
+    "lookback": 14
+   },
+   "selected": false,
+   "sharpe": 0.06,
+   "trial_id": "t4"
+  },
+  {
+   "date": "2023-12-01",
+   "discarded_reason": null,
+   "params": {
+    "lookback": 15
+   },
+   "selected": true,
+   "sharpe": 0.07,
+   "trial_id": "t5"
+  }
+ ]
+}

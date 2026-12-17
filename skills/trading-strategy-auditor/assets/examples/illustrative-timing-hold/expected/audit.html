@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Trading Strategy Audit run-unit-001</title>
+<style>body{font-family:system-ui,sans-serif;margin:2rem;max-width:68rem;color:#1a1a1a}table{border-collapse:collapse;width:100%;margin:.5rem 0 1.5rem}th,td{border:1px solid #bbb;padding:.3rem .5rem;text-align:left;vertical-align:top;font-size:.9rem}th{background:#f0f0f0}.disp{font-size:1.4rem;font-weight:bold}.FAIL{color:#a40000}.WARN{color:#8a5a00}.NOT_TESTED{color:#555}.PASS{color:#1b6e1b}</style></head><body>
+<h1>Trading Strategy Audit: run-unit-001</h1>
+<p class="disp" data-disposition="HOLD">Disposition: HOLD</p>
+<p><em>research only; not approval to trade</em> (trade_authorization: NOT_AUTHORIZED)</p>
+<p>Requested mode: standard_audit; achieved mode: standard_audit. Manifest manifest.json sha256 901e1458b49d. Auditor version 1.0.0.</p>
+<p>Strategy: Demo Timing Model 1.0.0</p>
+<h2>Blocking reasons</h2>
+<table><tr><th>Floor</th><th>Code</th><th>Check</th><th>Message</th></tr>
+<tr data-blocker-code="future_perturbation_not_tested" data-floor="HOLD"><td>HOLD</td><td>future_perturbation_not_tested</td><td>A2 / future_perturbation</td><td>no perturbation evidence supplied</td></tr>
+<tr data-blocker-code="perturbation_coverage_not_tested" data-floor="HOLD"><td>HOLD</td><td>perturbation_coverage_not_tested</td><td>A2 / perturbation_coverage</td><td>no perturbation evidence supplied</td></tr>
+<tr data-blocker-code="cost_stress_not_tested" data-floor="HOLD"><td>HOLD</td><td>cost_stress_not_tested</td><td>A4 / cost_stress</td><td>a non-negative turnover column is needed on both the strategy and the comparator</td></tr>
+<tr data-blocker-code="holdout_reuse_not_tested" data-floor="HOLD"><td>HOLD</td><td>holdout_reuse_not_tested</td><td>A6 / holdout_reuse</td><td>no trial ledger with a holdout history supplied</td></tr>
+<tr data-blocker-code="trial_count_not_tested" data-floor="HOLD"><td>HOLD</td><td>trial_count_not_tested</td><td>A6 / trial_count</td><td>no trial ledger supplied; trials are unknown</td></tr>
+<tr data-blocker-code="excess_concentrated" data-floor="HOLD"><td>HOLD</td><td>excess_concentrated</td><td>A7 / concentration</td><td>the excess is concentrated in a few days or one month</td></tr>
+<tr data-blocker-code="sensitivity_variants_not_tested" data-floor="HOLD"><td>HOLD</td><td>sensitivity_variants_not_tested</td><td>A7 / sensitivity_variants</td><td>no sensitivity evidence supplied</td></tr>
+<tr data-blocker-code="explained_by_simpler_control" data-floor="HOLD"><td>HOLD</td><td>explained_by_simpler_control</td><td>A8 / exposure_matched_control</td><td>the gain is not shown to exceed what the simpler exposure-matched control gives</td></tr>
+</table>
+<h2>Checks</h2>
+<table><tr><th>Check</th><th>Probe</th><th>Class</th><th>Status</th><th>Origin</th><th>Reason</th></tr>
+<tr data-check-id="A1" data-status="PASS"><td><b>A1</b> Does it reproduce?</td><td></td><td>applicable</td><td class="PASS">PASS</td><td>independently_calculated</td><td>all required probes passed</td></tr>
+<tr data-check-id="A1" data-probe-id="calendar_declared" data-status="PASS"><td>A1</td><td>calendar_declared</td><td>testability</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A1" data-probe-id="strategy_series_verified" data-status="PASS"><td>A1</td><td>strategy_series_verified</td><td>testability</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A1" data-probe-id="metrics_recomputed" data-status="PASS"><td>A1</td><td>metrics_recomputed</td><td>testability</td><td class="PASS">PASS</td><td>independently_calculated</td><td>CAGR not tested: period_under_one_year</td></tr>
+<tr data-check-id="A1" data-probe-id="reported_vs_recomputed" data-status="NOT_TESTED"><td>A1</td><td>reported_vs_recomputed</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no reported series metric to compare</td></tr>
+<tr data-check-id="A1" data-probe-id="upstream_inputs_consistency" data-status="NOT_TESTED"><td>A1</td><td>upstream_inputs_consistency</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no upstream assessment or run, or the strategy series is not verified</td></tr>
+<tr data-check-id="A1" data-probe-id="upstream_context" data-status="NOT_TESTED"><td>A1</td><td>upstream_context</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no design review or research plan supplied</td></tr>
+<tr data-check-id="A1" data-probe-id="replay_divergence" data-status="NOT_TESTED"><td>A1</td><td>replay_divergence</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no replay evidence supplied</td></tr>
+<tr data-check-id="A2" data-status="NOT_TESTED"><td><b>A2</b> Was the decision possible then?</td><td></td><td>applicable</td><td class="NOT_TESTED">NOT_TESTED</td><td>reported</td><td>no perturbation evidence supplied</td></tr>
+<tr data-check-id="A2" data-probe-id="declared_clock" data-status="PASS"><td>A2</td><td>declared_clock</td><td>advancement</td><td class="PASS">PASS</td><td>reported</td><td>declared and internally consistent; not independently verified</td></tr>
+<tr data-check-id="A2" data-probe-id="future_perturbation" data-status="NOT_TESTED"><td>A2</td><td>future_perturbation</td><td>advancement</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no perturbation evidence supplied</td></tr>
+<tr data-check-id="A2" data-probe-id="perturbation_coverage" data-status="NOT_TESTED"><td>A2</td><td>perturbation_coverage</td><td>advancement</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no perturbation evidence supplied</td></tr>
+<tr data-check-id="A2" data-probe-id="timestamp_trace" data-status="NOT_TESTED"><td>A2</td><td>timestamp_trace</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no source for a timestamp trace in this version</td></tr>
+<tr data-check-id="A3" data-status="NOT_APPLICABLE"><td><b>A3</b> Was the universe knowable?</td><td></td><td>not_applicable</td><td class="NOT_APPLICABLE">NOT_APPLICABLE</td><td></td><td>single instrument universe with a stated justification</td></tr>
+<tr data-check-id="A3" data-probe-id="dividend_treatment" data-status="PASS"><td>A3</td><td>dividend_treatment</td><td>advancement</td><td class="PASS">PASS</td><td>reported</td><td>declared and internally consistent; not independently verified</td></tr>
+<tr data-check-id="A4" data-status="NOT_TESTED"><td><b>A4</b> Could orders have filled?</td><td></td><td>applicable</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>a non-negative turnover column is needed on both the strategy and the comparator</td></tr>
+<tr data-check-id="A4" data-probe-id="fills_sanity" data-status="NOT_TESTED"><td>A4</td><td>fills_sanity</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no usable fills supplied</td></tr>
+<tr data-check-id="A4" data-probe-id="trade_reconciliation" data-status="NOT_TESTED"><td>A4</td><td>trade_reconciliation</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no fills and no trade-level claim</td></tr>
+<tr data-check-id="A4" data-probe-id="cost_stress" data-status="NOT_TESTED"><td>A4</td><td>cost_stress</td><td>advancement</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>a non-negative turnover column is needed on both the strategy and the comparator</td></tr>
+<tr data-check-id="A4" data-probe-id="price_availability" data-status="NOT_TESTED"><td>A4</td><td>price_availability</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no source in this version</td></tr>
+<tr data-check-id="A4" data-probe-id="capacity" data-status="NOT_TESTED"><td>A4</td><td>capacity</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no source in this version</td></tr>
+<tr data-check-id="A4" data-probe-id="borrow" data-status="NOT_TESTED"><td>A4</td><td>borrow</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no source in this version</td></tr>
+<tr data-check-id="A4" data-probe-id="financing" data-status="NOT_TESTED"><td>A4</td><td>financing</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no source in this version</td></tr>
+<tr data-check-id="A5" data-status="PASS"><td><b>A5</b> How uncertain is the benefit?</td><td></td><td>applicable</td><td class="PASS">PASS</td><td>independently_calculated</td><td>all required probes passed</td></tr>
+<tr data-check-id="A5" data-probe-id="paired_inputs" data-status="PASS"><td>A5</td><td>paired_inputs</td><td>testability</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A5" data-probe-id="paired_interval" data-status="PASS"><td>A5</td><td>paired_interval</td><td>advancement</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A5" data-probe-id="goal_measure" data-status="PASS"><td>A5</td><td>goal_measure</td><td>advancement</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A6" data-status="NOT_TESTED"><td><b>A6</b> How much was searched?</td><td></td><td>applicable</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no trial ledger supplied; trials are unknown</td></tr>
+<tr data-check-id="A6" data-probe-id="trial_count" data-status="NOT_TESTED"><td>A6</td><td>trial_count</td><td>advancement</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no trial ledger supplied; trials are unknown</td></tr>
+<tr data-check-id="A6" data-probe-id="holdout_reuse" data-status="NOT_TESTED"><td>A6</td><td>holdout_reuse</td><td>advancement</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no trial ledger with a holdout history supplied</td></tr>
+<tr data-check-id="A6" data-probe-id="deflated_sharpe" data-status="NOT_TESTED"><td>A6</td><td>deflated_sharpe</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>Deflated Sharpe not tested: a complete trial ledger is needed</td></tr>
+<tr data-check-id="A7" data-status="NOT_TESTED"><td><b>A7</b> Does it survive small changes?</td><td></td><td>applicable</td><td class="NOT_TESTED">NOT_TESTED</td><td>independently_calculated</td><td>no sensitivity evidence supplied</td></tr>
+<tr data-check-id="A7" data-probe-id="sensitivity_variants" data-status="NOT_TESTED"><td>A7</td><td>sensitivity_variants</td><td>advancement</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no sensitivity evidence supplied</td></tr>
+<tr data-check-id="A7" data-probe-id="concentration" data-status="WARN"><td>A7</td><td>concentration</td><td>advancement</td><td class="WARN">WARN</td><td>independently_calculated</td><td>the excess is concentrated in a few days or one month</td></tr>
+<tr data-check-id="A7" data-probe-id="ml_ablation" data-status="NOT_TESTED"><td>A7</td><td>ml_ablation</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no ablation variant supplied</td></tr>
+<tr data-check-id="A7" data-probe-id="residual_sensitivity" data-status="NOT_TESTED"><td>A7</td><td>residual_sensitivity</td><td>info</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no residual-edge model variants supplied</td></tr>
+<tr data-check-id="A8" data-status="WARN"><td><b>A8</b> What explains the gain?</td><td></td><td>applicable</td><td class="WARN">WARN</td><td>independently_calculated</td><td>the gain is not shown to exceed what the simpler exposure-matched control gives</td></tr>
+<tr data-check-id="A8" data-probe-id="exposure_matched_control" data-status="WARN"><td>A8</td><td>exposure_matched_control</td><td>advancement</td><td class="WARN">WARN</td><td>independently_calculated</td><td>the gain is not shown to exceed what the simpler exposure-matched control gives</td></tr>
+<tr data-check-id="A8" data-probe-id="hindsight_controls" data-status="NOT_TESTED"><td>A8</td><td>hindsight_controls</td><td>info</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no hindsight control supplied</td></tr>
+<tr data-check-id="A8" data-probe-id="factor_tilts" data-status="NOT_TESTED"><td>A8</td><td>factor_tilts</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no residual-edge report supplied</td></tr>
+<tr data-check-id="A9" data-status="NOT_TESTED"><td><b>A9</b> When does it work?</td><td></td><td>applicable</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no stress windows declared</td></tr>
+<tr data-check-id="A9" data-probe-id="stress_windows" data-status="NOT_TESTED"><td>A9</td><td>stress_windows</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no stress windows declared</td></tr>
+<tr data-check-id="A9" data-probe-id="residual_regimes" data-status="NOT_TESTED"><td>A9</td><td>residual_regimes</td><td>info</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no residual-edge regime analysis supplied</td></tr>
+<tr data-check-id="A10" data-status="NOT_APPLICABLE"><td><b>A10</b> Does it improve the portfolio?</td><td></td><td>not_applicable</td><td class="NOT_APPLICABLE">NOT_APPLICABLE</td><td></td><td>standalone research claim; portfolio contribution out of scope</td></tr>
+</table>
+<h2>Series validation</h2><ul>
+<li>All 3 supplied series passed validation.</li>
+</ul>
+<h2>Missing evidence</h2>
+<ul>
+<li data-check-id="A2" data-probe-id="future_perturbation">A2 future_perturbation (advancement): perturbation_evidence. no perturbation evidence supplied</li>
+<li data-check-id="A2" data-probe-id="perturbation_coverage">A2 perturbation_coverage (advancement): perturbation_evidence. no perturbation evidence supplied</li>
+<li data-check-id="A4" data-probe-id="cost_stress">A4 cost_stress (advancement): series_csv. a non-negative turnover column is needed on both the strategy and the comparator</li>
+<li data-check-id="A6" data-probe-id="holdout_reuse">A6 holdout_reuse (advancement): trial_ledger. no trial ledger with a holdout history supplied</li>
+<li data-check-id="A6" data-probe-id="trial_count">A6 trial_count (advancement): trial_ledger. no trial ledger supplied; trials are unknown</li>
+<li data-check-id="A7" data-probe-id="sensitivity_variants">A7 sensitivity_variants (advancement): sensitivity_evidence. no sensitivity evidence supplied</li>
+</ul>
+<h2>Artifacts</h2>
+<table><tr><th>Id</th><th>Role</th><th>Status</th><th>Declared sha256</th><th>Reasons</th></tr>
+<tr data-artifact-id="art-strategy" data-status="verified"><td>art-strategy</td><td>series_csv</td><td>verified</td><td>cc4767a873f8</td><td></td></tr>
+<tr data-artifact-id="art-benchmark" data-status="verified"><td>art-benchmark</td><td>series_csv</td><td>verified</td><td>faa944ea3ca9</td><td></td></tr>
+<tr data-artifact-id="art-control" data-status="verified"><td>art-control</td><td>series_csv</td><td>verified</td><td>20c9c3a2c8f2</td><td></td></tr>
+</table>
+<h2>Next actions</h2><ul>
+<li>supply_evidence: future_perturbation: supply perturbation_evidence. no perturbation evidence supplied</li>
+<li>supply_evidence: perturbation_coverage: supply perturbation_evidence. no perturbation evidence supplied</li>
+<li>supply_evidence: cost_stress: supply series_csv. a non-negative turnover column is needed on both the strategy and the comparator</li>
+<li>supply_evidence: holdout_reuse: supply trial_ledger. no trial ledger with a holdout history supplied</li>
+<li>supply_evidence: trial_count: supply trial_ledger. no trial ledger supplied; trials are unknown</li>
+<li>supply_evidence: sensitivity_variants: supply sensitivity_evidence. no sensitivity evidence supplied</li>
+</ul>
+<p>research only; not approval to trade.</p>
+</body></html>

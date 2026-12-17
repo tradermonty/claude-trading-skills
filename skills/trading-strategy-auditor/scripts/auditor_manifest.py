@@ -149,8 +149,11 @@ PROVENANCE_FIELDS = frozenset(
         "stop_rules",
         "stress_windows",
         "accepted_gate_flags",
+        "sensitivity_grid",
     }
 )
+COMMIT_RE = re.compile(r"[0-9A-Za-z]{7,64}")
+REPO_RE = re.compile(r"[A-Za-z0-9._/:@+-]{1,200}")
 RUN_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 TICKET_RE = re.compile(r"[A-Za-z0-9._:-]{1,128}")
 ID_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
@@ -411,6 +414,45 @@ def _str_list(c, claim, key, allowed=None, maxlen=200):
     return out
 
 
+# Convention fields the auditor compares, per metric. Any other field is rejected so
+# free text can never ride along into the report.
+CONVENTION_FIELDS = {
+    "total_return": ("basis", "period"),
+    "cagr": ("day_count", "period"),
+    "annualized_return": ("periods_per_year", "compounding"),
+    "sharpe": ("periods_per_year", "risk_free", "stdev"),
+    "max_drawdown": ("basis", "peak_includes_anchor"),
+    "trade_count": ("unit",),
+    "total_costs": ("currency", "includes"),
+}
+CONVENTION_VALUE_MAX = 64
+
+
+def _convention(c, path, metric, conv):
+    """Return (kept, dropped): the metric's own fields with short scalar values, and a count.
+
+    A field that is not defined for the metric, or whose value is not a short string, number or
+    boolean, is dropped and counted; its name and value are never kept or echoed. The metric is
+    then not compared (see ``auditor_compare.compare``), and the rest of the audit continues.
+    """
+    if conv is None:
+        return None, 0
+    if not isinstance(conv, dict):
+        c.err(f"{path}.convention", "must be an object or null")
+        return None, 0
+    allowed = CONVENTION_FIELDS.get(metric, ())
+    clean, dropped = {}, 0
+    for key, value in conv.items():
+        scalar = isinstance(value, (bool, int, float)) or (
+            isinstance(value, str) and len(value) <= CONVENTION_VALUE_MAX
+        )
+        if key in allowed and scalar:
+            clean[key] = value
+        else:
+            dropped += 1
+    return clean, dropped
+
+
 def _reported_metrics(c, claim):
     items = claim.get("reported_metrics", [])
     if not isinstance(items, list):
@@ -426,20 +468,18 @@ def _reported_metrics(c, claim):
         value = c.number(it, "value", path)
         dec = c.number(it, "decimals", path, required=False, lo=0, hi=6, integer=True)
         src = c.string(it, "source_artifact", path, required=False, regex=ID_RE)
-        conv = it.get("convention")
-        if conv is not None and not isinstance(conv, dict):
-            c.err(f"{path}.convention", "must be an object or null")
-            conv = None
+        conv, dropped = _convention(c, path, metric, it.get("convention"))
         if metric is not None and value is not None:
-            out.append(
-                {
-                    "metric": metric,
-                    "value": value,
-                    "decimals": dec,
-                    "source_artifact": src,
-                    "convention": conv,
-                }
-            )
+            entry = {
+                "metric": metric,
+                "value": value,
+                "decimals": dec,
+                "source_artifact": src,
+                "convention": conv,
+            }
+            if dropped:
+                entry["convention_fields_dropped"] = dropped
+            out.append(entry)
     return out
 
 
@@ -708,6 +748,38 @@ def _ref(c, raw, key):
     return None
 
 
+def _expected_pins(c, ent, path):
+    """The ``expected`` pins of one upstream entry; anything unusable is a manifest error."""
+    raw = ent.get("expected")
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        c.err(f"{path}.expected", "must be an object")
+        return {}
+    out = {}
+    for key in ("check_hash", "input_hash"):
+        if raw.get(key) is None:
+            continue
+        v = raw[key]
+        if isinstance(v, str) and HEX64_RE.fullmatch(v):
+            out[key] = v
+        else:
+            c.err(f"{path}.expected.{key}", "must be 64 lowercase hex characters")
+    draft = raw.get("draft_id")
+    if draft is not None:
+        if isinstance(draft, str) and draft.strip() and len(draft) <= 200:
+            out["draft_id"] = draft
+        else:
+            c.err(f"{path}.expected.draft_id", "must be a non-empty string")
+    ref = raw.get("draft_artifact_id")
+    if ref is not None:
+        if isinstance(ref, str) and ID_RE.fullmatch(ref):
+            out["draft_artifact_id"] = ref
+        else:
+            c.err(f"{path}.expected.draft_artifact_id", "must be an artifact id")
+    return out
+
+
 def _upstream(c, raw):
     if not isinstance(raw, list):
         c.err("upstream_evidence", "must be a list")
@@ -724,9 +796,46 @@ def _upstream(c, raw):
         if not isinstance(flags, list) or not all(isinstance(f, str) for f in flags):
             c.err(f"{path}.accepted_gate_flags", "must be a list of strings")
             flags = []
+        expected = _expected_pins(c, ent, path)
         if aid and kind:
-            out.append({"artifact_id": aid, "kind": kind, "accepted_gate_flags": flags})
+            out.append(
+                {
+                    "artifact_id": aid,
+                    "kind": kind,
+                    "accepted_gate_flags": flags,
+                    "expected": expected,
+                }
+            )
     return out
+
+
+FULL_SINGLE = (
+    ("frozen_rules_artifact", "frozen_rules"),
+    ("code_artifact", "code_snapshot"),
+    ("environment_artifact", "environment_record"),
+)
+FULL_LISTS = (
+    ("data_artifacts", None),
+    ("replay", "replay_evidence"),
+    ("perturbation", "perturbation_evidence"),
+    ("sensitivity", "sensitivity_evidence"),
+)
+
+
+def _code_ref(c, raw):
+    if raw is None:
+        return None
+    ok = (
+        isinstance(raw, dict)
+        and isinstance(raw.get("repo"), str)
+        and REPO_RE.fullmatch(raw["repo"])
+        and isinstance(raw.get("commit"), str)
+        and COMMIT_RE.fullmatch(raw["commit"])
+    )
+    if not ok:
+        c.err("full_audit_evidence.code_ref", "must hold a repo and a commit hash")
+        return None
+    return {"repo": raw["repo"], "commit": raw["commit"]}
 
 
 def _full_audit(c, raw):
@@ -735,31 +844,42 @@ def _full_audit(c, raw):
     if not isinstance(raw, dict):
         c.err("full_audit_evidence", "must be an object or null")
         return None
-    ids = []
-    for key in ("frozen_rules_artifact", "code_artifact", "environment_artifact"):
+    out = {"artifact_ids": [], "required_roles": []}
+    for key, role in FULL_SINGLE:
         v = raw.get(key)
-        if v is not None:
-            if isinstance(v, str) and ID_RE.fullmatch(v):
-                ids.append(v)
-            else:
-                c.err(f"full_audit_evidence.{key}", "must be an artifact id or null")
-    for key in ("data_artifacts", "replay", "perturbation", "sensitivity"):
+        out[key] = None
+        if v is None:
+            continue
+        if isinstance(v, str) and ID_RE.fullmatch(v):
+            out[key] = v
+            out["artifact_ids"].append(v)
+            out["required_roles"].append((v, role))
+        else:
+            c.err(f"full_audit_evidence.{key}", "must be an artifact id or null")
+    for key, role in FULL_LISTS:
         v = raw.get(key, [])
+        out[key] = []
         if not isinstance(v, list):
             c.err(f"full_audit_evidence.{key}", "must be a list of artifact ids")
             continue
         for item in v:
             if isinstance(item, str) and ID_RE.fullmatch(item):
-                ids.append(item)
+                out[key].append(item)
+                out["artifact_ids"].append(item)
+                if role:
+                    out["required_roles"].append((item, role))
             else:
                 c.err(f"full_audit_evidence.{key}", "must be a list of artifact ids")
     seeds = raw.get("seeds", [])
-    if not (
-        isinstance(seeds, list)
-        and all(isinstance(s, int) and not isinstance(s, bool) for s in seeds)
+    if isinstance(seeds, list) and all(
+        isinstance(s, int) and not isinstance(s, bool) for s in seeds
     ):
+        out["seeds"] = list(seeds)
+    else:
         c.err("full_audit_evidence.seeds", "must be a list of integers")
-    return {"artifact_ids": ids}
+        out["seeds"] = []
+    out["code_ref"] = _code_ref(c, raw.get("code_ref"))
+    return out
 
 
 def _cross_refs(c, m):
@@ -785,6 +905,10 @@ def _cross_refs(c, m):
     for u in m["upstream_evidence"]:
         if u["artifact_id"] not in ids:
             c.err("upstream_evidence", "artifact_id is not declared in artifacts")
+        ref = u["expected"].get("draft_artifact_id")
+        if ref is not None and ref not in ids:
+            c.err("upstream_evidence", "expected.draft_artifact_id is not declared in artifacts")
+    _full_audit_refs(c, m, ids)
     claim = m["claim"]
     if claim:
         cmp_id = claim.get("comparator_series_id")
@@ -795,6 +919,19 @@ def _cross_refs(c, m):
         for rm in claim["reported_metrics"]:
             if rm["source_artifact"] and rm["source_artifact"] not in ids:
                 c.err("claim.reported_metrics", "source_artifact is not declared in artifacts")
+
+
+def _full_audit_refs(c, m, ids):
+    full = m["full_audit_evidence"]
+    if not full:
+        return
+    for aid in full["artifact_ids"]:
+        if aid not in ids:
+            c.err("full_audit_evidence", "an artifact id is not declared in artifacts")
+    for aid, want in full["required_roles"]:
+        art = ids.get(aid)
+        if art is not None and art["role"] != want:
+            c.err("full_audit_evidence", f"artifact {aid} must have role {want}")
 
 
 def validate_manifest(obj):

@@ -4,9 +4,9 @@
 
 - Fills CSV, episodes CSV and distributions CSV: see [daily-series-schema.md](daily-series-schema.md).
 
-## Declared but not parsed yet (next release)
+## JSON evidence imports
 
-These JSON files are hash-checked and listed as `hash_checked_unprocessed`. Each will require `schema`, `schema_version`, a `run_id` and `strategy_version` equal to the manifest's, and finite numbers.
+Each file is hash-checked, parsed with a strict JSON loader and bound to the run. It must carry `schema`, `schema_version`, and a `run_id` and `strategy_version` equal to the manifest's. Numbers must be finite, not booleans, and integers stay below 10**12. Perturbation evidence is also rejected when a measured difference exceeds its own tolerance while no change is counted, when an input is both perturbed and untested, or when the comparison window lies entirely outside the claim period. A file that fails any rule is quarantined, its artifact lists the reason, and the probe stays `NOT_TESTED` with an INSUFFICIENT_EVIDENCE blocker.
 
 | Schema | Purpose and main fields |
 |---|---|

@@ -1,0 +1,42 @@
+{
+ "analysis_type": "returns_based_residual_edge",
+ "data": {
+  "end_date": "2024-12-31",
+  "observation_count": 260,
+  "start_date": "2024-01-03"
+ },
+ "models": [
+  {
+   "diagnostic_status": "RESIDUAL_EDGE",
+   "name": "capm"
+  },
+  {
+   "diagnostic_status": "BASELINE_EXPLAINED",
+   "name": "ff3"
+  }
+ ],
+ "regime_analysis": {
+  "vol": [
+   {
+    "evidence_status": "ADEQUATE",
+    "label": "high",
+    "observation_count": 80
+   }
+  ]
+ },
+ "schema_version": "1.0",
+ "verdict": {
+  "decision_eligibility": "ELIGIBLE",
+  "reasons": [
+   "synthetic reason"
+  ],
+  "status": "RESIDUAL_EDGE",
+  "trade_authorization": "NOT_AUTHORIZED"
+ },
+ "warnings": [
+  {
+   "id": "SMALL_SAMPLE",
+   "severity": "low"
+  }
+ ]
+}

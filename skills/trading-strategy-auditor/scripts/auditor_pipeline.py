@@ -9,6 +9,7 @@ import auditor_checks as ch
 import auditor_checks_more as ch2
 import auditor_disposition as disp
 import auditor_evidence as ev
+import auditor_import_step as step
 import auditor_series as sres
 from auditor_ctx import Ctx, SeriesRes
 from auditor_io import (
@@ -21,7 +22,6 @@ from auditor_io import (
 )
 from auditor_manifest import loosened_tolerances, validate_manifest
 from auditor_probe import (
-    NOT_IMPLEMENTED,
     blocker_record,
     build_check,
     make_probe,
@@ -29,7 +29,7 @@ from auditor_probe import (
     public_probe,
 )
 
-AUDITOR_VERSION = "1.0.0-pr1"
+AUDITOR_VERSION = "1.0.0"
 REPORT_SCHEMA = "trading_strategy_audit_report"
 REPORT_VERSION = "1.0"
 
@@ -47,11 +47,7 @@ CHECK_TITLES = {
 }
 READ_ROLES = ("series_csv", "calendar_csv", "fills_csv", "episodes_csv", "distributions_csv")
 UNPROCESSED_REASON = {
-    "upstream_report": f"upstream adapter {NOT_IMPLEMENTED}; hash-checked only",
-    "replay_evidence": f"replay importer {NOT_IMPLEMENTED}; hash-checked only",
-    "perturbation_evidence": f"perturbation importer {NOT_IMPLEMENTED}; hash-checked only",
-    "sensitivity_evidence": f"sensitivity importer {NOT_IMPLEMENTED}; hash-checked only",
-    "trial_ledger": f"trial ledger importer {NOT_IMPLEMENTED}; hash-checked only",
+    "upstream_report": "no upstream_evidence entry names this artifact; hash-checked only",
 }
 DEFAULT_UNPROCESSED = "hash-checked only; content not read by this version"
 MAX_UPSTREAM_REASONS = 20
@@ -178,16 +174,25 @@ def _process_artifacts(ctx, base_dir):
         res = _read_artifact(art, ctx.claim if ctx.valid else None, m["run_id"], base_dir, budget)
         ctx.artifacts[art["id"]] = res
         if res["status"] == "quarantined":
-            if art["role"] == "upstream_report" and res["data"]:
-                echo = _upstream_reasons(res["data"])
-                if echo:
-                    res["unverified_upstream_reasons"] = echo
             continue
         if art["role"] in READ_ROLES and art["id"] in used:
             res["status"] = "verified"
         else:
             res["status"] = "hash_checked_unprocessed"
             res["reasons"] = [UNPROCESSED_REASON.get(art["role"], DEFAULT_UNPROCESSED)]
+
+
+def _echo_upstream_reasons(ctx):
+    """Reasons from a quarantined upstream file, echoed as untrusted text."""
+    named = step.upstream_ids(ctx)
+    for art in ctx.m["artifacts"]:
+        res = ctx.artifacts.get(art["id"])
+        if res is None or res["status"] != "quarantined" or not res["data"]:
+            continue
+        if art["role"] == "upstream_report" or art["id"] in named:
+            echo = _upstream_reasons(res["data"])
+            if echo:
+                res["unverified_upstream_reasons"] = echo
 
 
 def _setup_calendar(ctx):
@@ -246,8 +251,17 @@ def _build_window(ctx, sr):
     if points is None or not sres.points_finite(points):
         _fail_finite(sr)
         return
-    sr.window = sres.truncate(points, period["start"], period["end"])
-    cov = sres.coverage_probe(sr.window, ctx.cal, period["end"], period["start"])
+    cutoff = _cutoff_end(ctx)
+    sr.window = sres.truncate(points, period["start"], cutoff)
+    if sr.window is not None:
+        sr.window["rows_after_as_of"] = len(
+            [1 for d, _v, _t in sr.rows if cutoff < d <= period["end"]]
+        )
+        by_date = {d: tv for d, _v, tv in sr.rows}
+        sr.window["turnover"] = [by_date.get(d) for d in sr.window["dates"]]
+    cov = sres.coverage_probe(
+        sr.window, ctx.cal, period["end"], period["start"], as_of=ctx.m["as_of"]
+    )
     sr.probes = [cov if p["id"] == "coverage" else p for p in sr.probes]
     ready = sr.window is not None and sr.window["dates"] and not sr.own_failures and sr.covered
     if ready:
@@ -262,6 +276,29 @@ def _build_window(ctx, sr):
         ):
             _fail_finite(sr)
             sr.metrics = None
+
+
+def _cutoff_end(ctx):
+    """Last date any evidence may use: the claim period end, or the as_of cut-off if earlier."""
+    return ctx.cutoff_end
+
+
+def _as_of_blockers(ctx):
+    as_of = ctx.m["as_of"]
+    if as_of is None or as_of >= ctx.claim["period"]["end"]:
+        return []
+    return [
+        {
+            "code": "as_of_before_period_end",
+            "check_id": None,
+            "probe_id": None,
+            "floor": "INSUFFICIENT_EVIDENCE",
+            "message": "the evidence cut-off (as_of) is before the claim period end; "
+            "rows after as_of are excluded and the claim period cannot be covered",
+            "artifact_id": None,
+            "affected": ["as_of", "claim.period.end"],
+        }
+    ]
 
 
 def _fail_finite(sr):
@@ -337,16 +374,67 @@ def _process_evidence_csv(ctx):
         if err:
             _quarantine(res, "schema_invalid")
             continue
-        setattr(ctx, attr, value)
+        _keep_in_window(ctx, key, attr, value)
+
+
+def _keep_in_window(ctx, key, attr, value):
+    """Use only observations inside the claim period and on or before the as_of cut-off."""
+    start, end = ctx.claim["period"]["start"], _cutoff_end(ctx)
+    if key == "fills":
+        ctx.fills_all = value
+        kept = [f for f in value if start <= f.date <= end]
+        ctx.fills_excluded = len(value) - len(kept)
+        ctx.fills = kept
+        return
+    if key == "episodes":
+        kept = [(a, b) for a, b in value if start <= a and b <= end]
+    else:
+        kept = [(d, v) for d, v in value if start <= d <= end]
+    ctx.rows_excluded[key] = len(value) - len(kept)
+    setattr(ctx, attr, kept)
+
+
+def _full_gaps(ctx):
+    """What is still missing for a Full Audit; empty when the plan's conditions hold."""
+    full = ctx.m["full_audit_evidence"]
+    if not full:
+        return ["no full_audit_evidence block is declared"]
+
+    def ok(art_id):
+        res = ctx.artifacts.get(art_id) if art_id else None
+        return res is not None and res["status"] != "quarantined"
+
+    gaps = []
+    for key, label in (
+        ("frozen_rules_artifact", "a verified frozen rules artifact"),
+        ("environment_artifact", "a verified environment record"),
+    ):
+        if not ok(full[key]):
+            gaps.append(label)
+    if not (ok(full["code_artifact"]) or full["code_ref"]):
+        gaps.append("a verified code artifact or a code_ref")
+    if not any(ok(a) for a in full["data_artifacts"]):
+        gaps.append("at least one verified data artifact")
+    if not full["seeds"]:
+        gaps.append("at least one seed")
+    if not any(
+        r["id"] in full["replay"] and r["recomputed"] is not None for r in ctx.imports.replay
+    ):
+        gaps.append("a verified replay with a recomputed divergence")
+    if not any(r["id"] in full["perturbation"] for r in ctx.imports.perturbation):
+        gaps.append("a verified perturbation evidence file")
+    return gaps
 
 
 def _mode(ctx):
     if ctx.requested_mode == "quick_review":
         return "quick_review"
     s = ctx.strategy
-    if s is not None and s.usable:
-        return "standard_audit"
-    return "quick_review"
+    if s is None or not s.usable:
+        return "quick_review"
+    if ctx.requested_mode == "full_audit" and not _full_gaps(ctx):
+        return "full_audit"
+    return "standard_audit"
 
 
 def _evaluate_checks(ctx):
@@ -470,6 +558,9 @@ def _series_blockers(ctx):
     return out
 
 
+RISK_LIMIT_TOLERANCE = 1e-12  # absolute; equal to the limit up to float error is not a breach
+
+
 def _stop_rules(ctx):
     claim = ctx.claim
     prov = claim["provenance"]
@@ -483,12 +574,31 @@ def _stop_rules(ctx):
         if kind == "risk_limit_breached":
             limit = claim["risk_limits"]["max_drawdown"]
             s = ctx.strategy
-            met = bool(s and s.usable and limit is not None and s.metrics["max_drawdown"] > limit)
+            met = bool(
+                s
+                and s.usable
+                and limit is not None
+                and s.metrics["max_drawdown"] > limit + RISK_LIMIT_TOLERANCE
+            )
             pre = fixed("stop_rules") and fixed("risk_limits")
-            note = "" if limit is not None else "no risk_limits.max_drawdown declared"
+            note = (
+                f"breached only when the max drawdown exceeds the limit by more than {RISK_LIMIT_TOLERANCE}"
+                if limit is not None
+                else "no risk_limits.max_drawdown declared"
+            )
         else:
-            met, pre = False, fixed("stop_rules")
-            note = f"improvement_ruled_out is {NOT_IMPLEMENTED}"
+            met = ctx.improvement_ruled_out
+            pre = (
+                fixed("stop_rules")
+                and fixed("primary_metric")
+                and fixed("min_worthwhile_improvement")
+                and fixed("comparator_series_id")
+            )
+            note = (
+                "the paired interval upper bound is below the minimum for every block length"
+                if met
+                else ""
+            )
         out.append({"kind": kind, "met": met, "predeclared": pre, "note": note})
     return out
 
@@ -592,6 +702,8 @@ def _artifact_report(ctx):
                 "reasons",
             )
         }
+        if res.get("hint"):
+            row["hint"] = res["hint"]
         if res["scope_mismatch_keys"]:
             row["scope_mismatch_keys"] = res["scope_mismatch_keys"]
         if "unverified_upstream_reasons" in res:
@@ -641,6 +753,8 @@ def run_audit(manifest_path, generated_at=None):
         _process_series(ctx)
         _process_evidence_csv(ctx)
         pair_entries = _pair_entries(ctx)
+        step.process_imports(ctx)
+    _echo_upstream_reasons(ctx)
     ctx.achieved_mode = _mode(ctx) if ctx.valid else "quick_review"
     return _assemble(ctx, raw, manifest_path, pair_entries, generated_at)
 
@@ -650,6 +764,7 @@ def _assemble(ctx, raw, manifest_path, pair_entries, generated_at):
     if ctx.valid:
         checks, blockers, missing = _evaluate_checks(ctx)
         blockers += _series_blockers(ctx)
+        blockers += _as_of_blockers(ctx)
         stops = _stop_rules(ctx)
         rule_frozen = ctx.claim["rule_frozen"]
         retro = _criteria_retrospective(ctx)
@@ -663,7 +778,7 @@ def _assemble(ctx, raw, manifest_path, pair_entries, generated_at):
         "rule_frozen": rule_frozen,
         "criteria_retrospective": retro,
         "stop_rules": stops,
-        "stopping_guidance": None,
+        "stopping_guidance": ctx.stopping_guidance,
     }
     blockers += disp.global_blockers(dctx)
     disposition, blockers = disp.decide(blockers, checks, dctx)
@@ -689,7 +804,7 @@ def _assemble(ctx, raw, manifest_path, pair_entries, generated_at):
         "series_validation": _series_report(ctx, pair_entries),
         "stop_rules": stops,
         "missing_evidence": missing,
-        "stopping_guidance": None,
+        "stopping_guidance": ctx.stopping_guidance,
         "redactions": 0,
         "trade_authorization": "NOT_AUTHORIZED",
     }
@@ -704,9 +819,9 @@ def _generated_by(generated_at):
 
 def _mode_notes(ctx):
     notes = []
-    if ctx.requested_mode == "full_audit":
+    if ctx.requested_mode == "full_audit" and ctx.valid and ctx.achieved_mode == "standard_audit":
         notes.append(
-            "full audit importers are not implemented in this version; achieved mode is capped at standard_audit"
+            "full audit was requested but not reached; missing: " + "; ".join(_full_gaps(ctx))
         )
     if ctx.achieved_mode == "quick_review" and ctx.requested_mode != "quick_review":
         notes.append("the strategy series is not verified, so the requested mode was not reached")

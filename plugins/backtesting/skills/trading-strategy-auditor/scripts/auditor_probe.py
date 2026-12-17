@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from collections import namedtuple
 
-VERSION_TAG = "auditor 1.0.0-pr1"
-NOT_IMPLEMENTED = "not implemented in " + VERSION_TAG
 AUTO = "auto"
 
 GATING = ("testability", "advancement")

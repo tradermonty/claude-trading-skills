@@ -33,8 +33,14 @@ def nav_path(dates, seed, mu=0.0004, sigma=0.008, start_nav=100.0):
     return navs
 
 
-def nav_csv(dates, navs, header="date,nav"):
-    lines = [header] + [f"{d.isoformat()},{n!r}" for d, n in zip(dates, navs)]
+def nav_csv(dates, navs, header="date,nav", turnover=None):
+    if turnover is not None:
+        header = header + ",turnover"
+        lines = [header] + [
+            f"{d.isoformat()},{n!r},{t!r}" for d, n, t in zip(dates, navs, turnover)
+        ]
+    else:
+        lines = [header] + [f"{d.isoformat()},{n!r}" for d, n in zip(dates, navs)]
     return "\n".join(lines) + "\n"
 
 
@@ -82,7 +88,11 @@ def base_claim(**over):
         "has_ml_component": False,
         "selection_adjusted": False,
         "rule_frozen": True,
-        "decision_criteria": {"min_worthwhile_improvement": 0.01, "stop_rules": []},
+        "decision_criteria": {
+            "min_worthwhile_improvement": 0.01,
+            "resamples": 500,
+            "stop_rules": [],
+        },
         "required_checks": [],
         "reported_metrics": [],
         "provenance": {
@@ -140,10 +150,10 @@ class Case:
         self.manifest["artifacts"].append(entry)
         return entry
 
-    def add_series(self, sid, role, dates, navs, **kw):
+    def add_series(self, sid, role, dates, navs, turnover=None, **kw):
         art_id = f"art-{sid}"
         self.manifest["series"] = [x for x in self.manifest["series"] if x["id"] != sid]
-        self.add_file(art_id, "series_csv", f"{sid}.csv", nav_csv(dates, navs))
+        self.add_file(art_id, "series_csv", f"{sid}.csv", nav_csv(dates, navs, turnover=turnover))
         meta = {
             "id": sid,
             "artifact_id": art_id,

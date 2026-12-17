@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import math
 
-from auditor_probe import NOT_IMPLEMENTED, B, make_probe
+import auditor_checks_stats as cs
+from auditor_probe import B, make_probe
 from auditor_series import compound, mean, product, window_returns
 
 GOAL_A9_ADVANCEMENT = ("hedge", "rebound", "risk_control")
@@ -24,39 +25,7 @@ def a10_not_applicable(ctx):
 
 
 def check_a6(ctx):
-    ledger = ctx.ids_with_role("trial_ledger")
-    cls = "testability" if ctx.claim["selection_adjusted"] else "advancement"
-    min_dsr = ctx.claim["decision_criteria"]["min_dsr"]
-    probes = [
-        ctx.pending(
-            "A6",
-            "trial_count",
-            cls,
-            ids=ledger,
-            label="trial ledger",
-            needs="trial_ledger",
-            absent="trial ledger",
-        ),
-        ctx.pending(
-            "A6",
-            "holdout_reuse",
-            "advancement",
-            ids=ledger,
-            label="trial ledger",
-            needs="trial_ledger",
-            absent="trial ledger with holdout history",
-        ),
-        ctx.pending(
-            "A6",
-            "deflated_sharpe",
-            "advancement" if min_dsr is not None else "optional",
-            ids=[],
-            label="Deflated Sharpe",
-            needs="trial_ledger",
-            absent="complete trial ledger for Deflated Sharpe",
-        ),
-    ]
-    return probes
+    return [cs.trial_count_probe(ctx), cs.holdout_probe(ctx), cs.dsr_probe(ctx)]
 
 
 # ---------------------------------------------------------------------------
@@ -65,71 +34,19 @@ def check_a6(ctx):
 
 
 def check_a7(ctx):
-    sens = ctx.ids_with_role("sensitivity_evidence")
-    ml_cls = "advancement" if ctx.claim["has_ml_component"] else "optional"
     return [
-        ctx.pending(
-            "A7",
-            "sensitivity_variants",
-            "advancement",
-            ids=sens,
-            label="sensitivity evidence",
-            needs="sensitivity_evidence",
-            absent="sensitivity evidence",
-        ),
-        make_probe(
-            "concentration",
-            "advancement",
-            "NOT_TESTED",
-            reason=f"concentration of paired excess {NOT_IMPLEMENTED}",
-        ),
-        ctx.pending(
-            "A7",
-            "ml_ablation",
-            ml_cls,
-            ids=sens,
-            label="sensitivity evidence",
-            needs="sensitivity_evidence",
-            absent="ablation evidence",
-        ),
-        make_probe(
-            "residual_sensitivity",
-            "info",
-            "NOT_TESTED",
-            reason=f"residual-edge sensitivity echo {NOT_IMPLEMENTED}",
-        ),
+        cs.sensitivity_probe(ctx),
+        cs.concentration_probe(ctx),
+        cs.ablation_probe(ctx),
+        cs.residual_sensitivity_probe(ctx),
     ]
 
 
 def check_a8(ctx):
-    residual = [
-        u["artifact_id"] for u in ctx.m["upstream_evidence"] if u["kind"] == "residual_edge_report"
-    ]
     return [
-        make_probe(
-            "exposure_matched_control",
-            "advancement",
-            "NOT_TESTED",
-            reason=f"comparison with an exposure-matched control {NOT_IMPLEMENTED}",
-            needs="series_csv",
-            action="Supply an exposure_matched_control series; the paired comparison arrives with the evidence release.",
-        ),
-        make_probe(
-            "hindsight_controls",
-            "info",
-            "NOT_TESTED",
-            reason=f"diagnostic comparison with hindsight controls {NOT_IMPLEMENTED}",
-        ),
-        ctx.pending(
-            "A8",
-            "factor_tilts",
-            "optional",
-            ids=residual,
-            label="residual-edge report",
-            needs="upstream_report",
-            absent="residual-edge report",
-            adapter=True,
-        ),
+        cs.control_probe(ctx),
+        cs.hindsight_probe(ctx),
+        cs.tilts_probe(ctx),
     ]
 
 
@@ -178,9 +95,31 @@ def stress_numbers(ctx, strat_v, other, windows, p):
     return {
         "windows": rows,
         "window_count": len(windows),
+        "normal_days": len(out),
         "outside_annualized_difference": outside,
         "largest_window_share": max(shares) if shares else None,
     }
+
+
+MIN_STRESS_DAYS = 5
+
+
+def stress_problem(nums):
+    """Why the stress comparison cannot be made, or None when both samples are usable."""
+    if nums is None:
+        return None
+    short = len([1 for r in nums["windows"] if r["days"] < MIN_STRESS_DAYS])
+    if short:
+        return (
+            f"{short} of {nums['window_count']} stress windows have fewer than {MIN_STRESS_DAYS} "
+            "observed sessions in the series"
+        )
+    if nums["normal_days"] < MIN_STRESS_DAYS or nums["outside_annualized_difference"] is None:
+        return (
+            f"fewer than {MIN_STRESS_DAYS} sessions fall outside the stress windows, "
+            "so there is no normal-period sample"
+        )
+    return None
 
 
 def check_a9(ctx):
@@ -199,9 +138,7 @@ def check_a9(ctx):
                 blockers="auto" if cls != "optional" else None,
                 action="Declare stress windows before testing.",
             ),
-            make_probe(
-                "residual_regimes", "info", "NOT_TESTED", reason=f"regime echo {NOT_IMPLEMENTED}"
-            ),
+            cs.regimes_probe(ctx),
         ]
     nums = stress_numbers(ctx, ctx.strategy, ctx.comparator, windows, ctx.P)
     if nums is None:
@@ -218,6 +155,25 @@ def check_a9(ctx):
         limit = ctx.tol["single_window_share_max"]
         share = nums["largest_window_share"]
         retro = not _predeclared(ctx, "stress_windows")
+        problem = stress_problem(nums)
+        if problem:
+            floor = "INSUFFICIENT_EVIDENCE" if goal == "hedge" else "HOLD"
+            return [
+                make_probe(
+                    "stress_windows",
+                    cls,
+                    "NOT_TESTED",
+                    "independently_calculated",
+                    observed=nums,
+                    criterion=crit + f" (limit {limit}); each window and the normal period need "
+                    f"at least {MIN_STRESS_DAYS} observed sessions",
+                    reason=problem,
+                    blockers=[B("stress_window_unobserved", floor, problem, (), None, True)],
+                    needs="series_csv",
+                    action="Declare stress windows that the series observes, with normal sessions left over.",
+                ),
+                cs.regimes_probe(ctx),
+            ]
         if share is not None and share > limit:
             status, why, code = "WARN", "single_crisis_dependence", "single_crisis_dependence"
         elif retro:
@@ -241,9 +197,7 @@ def check_a9(ctx):
         )
     return [
         probe,
-        make_probe(
-            "residual_regimes", "info", "NOT_TESTED", reason=f"regime echo {NOT_IMPLEMENTED}"
-        ),
+        cs.regimes_probe(ctx),
     ]
 
 
@@ -261,7 +215,10 @@ def portfolio_pair(ctx):
 
 
 def _identity_probe(ctx, base, with_c):
-    crit = "base and with-candidate portfolios aligned with the same capital, currency, rebalance and cost model"
+    crit = (
+        "base and with-candidate portfolios aligned, with the same declared initial capital, currency, "
+        "rebalance and cost model; each must be declared on both series, never inferred from NAV levels"
+    )
     if base is None or with_c is None:
         return make_probe(
             "funded_identity",
@@ -282,17 +239,33 @@ def _identity_probe(ctx, base, with_c):
             criterion=crit,
             needs="series_csv",
         )
-    diffs = []
+    diffs, undeclared = [], []
     if base.meta["currency"] != with_c.meta["currency"]:
         diffs.append("currency")
-    for key in ("rebalance", "cost_model"):
-        if base.meta[key] != with_c.meta[key]:
+    for key in ("rebalance", "cost_model", "initial_capital"):
+        a, b = base.meta[key], with_c.meta[key]
+        if a is None or b is None:
+            undeclared.append(key)
+        elif key == "initial_capital":
+            if abs(a / b - 1.0) > 1e-9:
+                diffs.append(key)
+        elif a != b:
             diffs.append(key)
-    if abs(base.window["nav0"] / with_c.window["nav0"] - 1.0) > 1e-9:
-        diffs.append("initial_capital")
     ok, dates = ctx.pairs[(base.id, with_c.id)]
     if not ok:
         diffs.append("alignment")
+    if not diffs and undeclared:
+        return make_probe(
+            "funded_identity",
+            "testability",
+            "NOT_TESTED",
+            "independently_calculated",
+            observed={"not_declared": undeclared},
+            criterion=crit,
+            reason="not declared on both portfolios: " + ", ".join(undeclared),
+            needs="series_csv",
+            action="Declare initial_capital, rebalance and cost_model on both portfolio series.",
+        )
     if diffs:
         return make_probe(
             "funded_identity",
@@ -341,22 +314,75 @@ def _incremental_numbers(base, with_c, p):
     }
 
 
+def _incremental_probe(ctx, base, with_c, ready):
+    crit = (
+        "incremental annualized return of the portfolio with the candidate over the base, "
+        "stationary bootstrap as in A5, lower bound above the minimum worthwhile improvement"
+    )
+    if not ready:
+        return make_probe(
+            "incremental",
+            "advancement",
+            "NOT_TESTED",
+            criterion=crit,
+            reason="the funded base and with-candidate portfolios are not verified",
+            needs="series_csv",
+            action="Supply both portfolios with identical capital, currency, rebalance and costs.",
+        )
+    numbers = _incremental_numbers(base, with_c, ctx.P)
+    rec = cs.incremental_interval(ctx, base, with_c)
+    if rec is None:
+        return make_probe(
+            "incremental",
+            "advancement",
+            "NOT_TESTED",
+            "independently_calculated",
+            observed=numbers,
+            criterion=crit,
+            reason="fewer than 126 aligned return days; no interval was computed",
+            needs="series_csv",
+        )
+    numbers.update(
+        {
+            "interval_metric": "annualized_return",
+            "intervals": rec["result"]["lengths"],
+            "base_block_length": rec["result"]["l0"],
+            "outcome": rec["outcome"],
+        }
+    )
+    if rec["outcome"] == "supported":
+        return make_probe(
+            "incremental",
+            "advancement",
+            "PASS",
+            "independently_calculated",
+            observed=numbers,
+            criterion=crit,
+        )
+    why = {
+        "ruled_out": "the incremental interval lies below the minimum worthwhile improvement",
+        "inconclusive": "the incremental interval spans the minimum worthwhile improvement",
+        "undefined": "the incremental statistic is undefined",
+    }[rec["outcome"]]
+    return make_probe(
+        "incremental",
+        "advancement",
+        "WARN" if rec["outcome"] != "undefined" else "NOT_TESTED",
+        "independently_calculated",
+        observed=numbers,
+        criterion=crit,
+        reason=why,
+        blockers=("incremental_not_established", "HOLD"),
+        action="Show a portfolio-level improvement that survives resampling.",
+    )
+
+
 def check_a10(ctx):
     base, with_c = portfolio_pair(ctx)
     ident = _identity_probe(ctx, base, with_c)
     probes = [ident]
     ready = ident["status"] == "PASS"
-    probes.append(
-        make_probe(
-            "incremental",
-            "advancement",
-            "NOT_TESTED",
-            "independently_calculated" if ready else None,
-            observed=_incremental_numbers(base, with_c, ctx.P) if ready else None,
-            reason=f"bootstrap interval of the incremental return {NOT_IMPLEMENTED}; point estimates shown",
-            action="The incremental interval arrives with the evidence release.",
-        )
-    )
+    probes.append(_incremental_probe(ctx, base, with_c, ready))
     if ctx.claim["goal"] == "hedge":
         probes.append(_hedge_split(ctx, base, with_c, ready))
     return probes
@@ -384,6 +410,21 @@ def _hedge_split(ctx, base, with_c, ready):
             reason="portfolios not aligned",
             criterion=crit,
             needs="series_csv",
+        )
+    problem = stress_problem(nums)
+    if problem:
+        return make_probe(
+            "hedge_split",
+            "testability",
+            "NOT_TESTED",
+            "independently_calculated",
+            observed={"stress_windows": nums["windows"], "normal_days": nums["normal_days"]},
+            criterion=crit
+            + f"; each window and the normal period need at least {MIN_STRESS_DAYS} sessions",
+            reason=problem,
+            blockers=[B("stress_window_unobserved", "INSUFFICIENT_EVIDENCE", problem)],
+            needs="series_csv",
+            action="Declare stress windows that the portfolios observe, with normal sessions left over.",
         )
     observed = {
         "window_benefit": [

@@ -116,7 +116,9 @@ def render_markdown(report):
             )
     out += _md_scope_lines(report)
     out += ["", "## Series validation", ""]
-    out += [f"- {md_escape(line)}" for line in _series_lines(report)] or ["No series supplied."]
+    out += [f"- {md_escape(line)}" for line in _series_lines(report)] or [
+        _series_empty_text(report)
+    ]
     out += ["", "## Missing evidence", ""]
     if report["missing_evidence"]:
         for item in report["missing_evidence"]:
@@ -161,8 +163,8 @@ def _md_scope_lines(report):
         if scope:
             lines.append(
                 f"- {md_escape(check['id'])} {md_escape(probe['id'])} tested inputs: "
-                f"{md_escape(_compact(scope.get('tested_inputs')))}; untested inputs: "
-                f"{md_escape(_compact(scope.get('untested_inputs')))}"
+                f"{md_escape(_compact(scope.get('tested_inputs')) or 'none')}; untested inputs: "
+                f"{md_escape(_compact(scope.get('untested_inputs')) or 'none')}"
             )
     return [""] + lines if lines else []
 
@@ -193,7 +195,7 @@ def render_html(report):
     parts += ["<h2>Checks</h2>"] + _html_checks(report)
     parts += ["<h2>Series validation</h2><ul>"]
     parts += [f"<li>{h(line)}</li>" for line in _series_lines(report)] or [
-        "<li>No series supplied.</li>"
+        f"<li>{h(_series_empty_text(report))}</li>"
     ]
     parts += ["</ul>", "<h2>Missing evidence</h2>"] + _html_missing(report)
     parts += ["<h2>Artifacts</h2>"] + _html_artifacts(report)
@@ -245,8 +247,8 @@ def _html_checks(report):
             if scope:
                 rows.append(
                     f'<tr data-probe-id="{h(probe["id"])}"><td colspan="6">tested inputs: '
-                    f"{h(_compact(scope.get('tested_inputs')))}; untested inputs: "
-                    f"{h(_compact(scope.get('untested_inputs')))}</td></tr>"
+                    f"{h(_compact(scope.get('tested_inputs')) or 'none')}; untested inputs: "
+                    f"{h(_compact(scope.get('untested_inputs')) or 'none')}</td></tr>"
                 )
     return rows + ["</table>"]
 
@@ -293,6 +295,14 @@ def _html_upstream(report):
 def _strategy_text(report):
     strategy = (report["claims"] or {}).get("strategy") or {}
     return f"{strategy.get('name', 'unknown')} {strategy.get('version', '')}".strip()
+
+
+def _series_empty_text(report):
+    """Nothing to list: either no series came in, or every supplied series passed."""
+    count = len([e for e in report["series_validation"] if e.get("series")])
+    if count == 0:
+        return "No series supplied."
+    return f"All {count} supplied series passed validation."
 
 
 def _series_lines(report):

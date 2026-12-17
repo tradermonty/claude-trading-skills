@@ -1,5 +1,6 @@
 """Acceptance rows from issue #1066 that this version can satisfy (rows 1, 2, 7 part, 8)."""
 
+import evidence_builder as eb
 import fixture_builder as fb
 import pytest
 
@@ -428,11 +429,11 @@ def test_well_formed_standard_run_ends_hold_not_insufficient(tmp_path):
     assert not [b for b in report["blocking_reasons"] if b["floor"] != "HOLD"]
 
 
-def test_shadow_candidate_not_reachable_in_this_version(tmp_path):
+def test_full_audit_requested_without_its_evidence_stays_standard(tmp_path):
     case = fb.standard_case(tmp_path / "c", mode="full_audit")
     report, _ = _run(case, tmp_path)
     assert report["requested_mode"] == "full_audit" and report["achieved_mode"] == "standard_audit"
-    assert any("not implemented" in n for n in report["mode_notes"])
+    assert any("missing" in n for n in report["mode_notes"])
     assert report["disposition"] != "SHADOW_REVIEW_CANDIDATE"
 
 
@@ -445,9 +446,21 @@ def test_rule_not_frozen_and_retrospective_criteria_hold(tmp_path):
 
 
 def test_disposition_invariant_to_upstream_score_and_deploy(tmp_path):
-    def run_with(body, name):
+    base = fb.standard_case(tmp_path / "probe")
+    report, _ = _run(base, tmp_path, "out-probe")
+    mdd_pct = (
+        next(
+            s["metrics"]["max_drawdown"]
+            for s in report["series_validation"]
+            if s.get("series") == "strategy"
+        )
+        * 100.0
+    )
+
+    def run_with(decision, score, name):
         case = fb.standard_case(tmp_path / name)
-        case.add_file("be", "upstream_report", "be.json", body)
+        doc = eb.backtest_expert_doc(decision, (), mdd_pct=mdd_pct, quality_score=score)
+        case.add_file("be", "upstream_report", "be.json", eb.dumps(doc))
         case.manifest["upstream_evidence"] = [
             {
                 "artifact_id": "be",
@@ -456,14 +469,15 @@ def test_disposition_invariant_to_upstream_score_and_deploy(tmp_path):
                 "accepted_gate_flags": [],
             }
         ]
-        report, _ = _run(case, tmp_path, "out-" + name)
-        return report
+        return _run(case, tmp_path, "out-" + name)[0]
 
-    low = run_with('{"decision": "REFINE", "quality_score": 12}', "low")
-    high = run_with('{"decision": "DEPLOY", "quality_score": 99}', "high")
+    low = run_with("REFINE", 12, "low")
+    high = run_with("DEPLOY", 99, "high")
     assert low["disposition"] == high["disposition"] == "HOLD"
-    assert fb.blocker_codes(low) == fb.blocker_codes(high)
-    assert "adapter_not_implemented" in fb.blocker_codes(high)
+    assert fb.blocker_codes(low) == fb.blocker_codes(high) == fb.blocker_codes(report)
+    note = fb.probe_of(high, "A1", "upstream_score_only")
+    assert "not approval" in note["reason"] and note["class"] == "info"
+    assert fb.probe_of(high, "A1", "upstream_assessment")["observed"][0]["decision"] == "DEPLOY"
 
 
 def test_info_notes_do_not_degrade_status(tmp_path):
@@ -550,6 +564,7 @@ def _hedge_case(tmp_path, with_base=True):
             fb.nav_path(dates, 21),
             rebalance="monthly",
             cost_model="bps10",
+            initial_capital=100000.0,
         )
     case.add_series(
         "withc",
@@ -558,6 +573,7 @@ def _hedge_case(tmp_path, with_base=True):
         fb.nav_path(dates, 22),
         rebalance="monthly",
         cost_model="bps10",
+        initial_capital=100000.0,
     )
     case.manifest["stress_windows"] = [
         {"id": "w1", "label": "Spring drawdown", "start": "2024-03-01", "end": "2024-04-15"}
@@ -573,7 +589,8 @@ def test_hedge_funded_stress_benefit_and_drag_computed(tmp_path):
     assert split["observed"]["window_benefit"][0]["window"] == "w1"
     assert split["observed"]["normal_period_annualized_drag"] is not None
     inc = fb.probe_of(report, "A10", "incremental")
-    assert inc["status"] == "NOT_TESTED" and "return_correlation" in inc["observed"]
+    assert inc["status"] in ("PASS", "WARN") and "return_correlation" in inc["observed"]
+    assert inc["observed"]["intervals"]
 
 
 def test_hedge_without_base_portfolio_unverified(tmp_path):

@@ -1,7 +1,6 @@
-"""Evidence CSV imports available in this version: fills, episodes, distributions.
+"""Evidence CSV imports: fills, episodes, distributions.
 
-Trial ledger, perturbation, replay and sensitivity JSON importers are not implemented
-in auditor 1.0.0-pr1; their artifacts are hash-checked only.
+The trial ledger, perturbation, replay and sensitivity JSON imports live in auditor_imports.py.
 """
 
 from __future__ import annotations
@@ -96,6 +95,41 @@ def round_trips(fills):
                 book.pop(0)
                 closed += 1
     return closed
+
+
+def round_trip_attribution(fills, start, end):
+    """Return (closed_in_period, ambiguous) for FIFO round trips closed in [start, end].
+
+    Fills before ``start`` only rebuild the positions carried into the period; fills after
+    ``end`` are ignored. A closing fill in the period with more quantity than any opening fill
+    on record makes the attribution ambiguous.
+    """
+    books = {}
+    closed = 0
+    ambiguous = False
+    for f in sorted(fills, key=_fill_key):
+        if f.date > end:
+            break
+        if f.quantity is None or f.quantity <= 0:
+            continue
+        opening = f.side in ("buy", "short")
+        direction = "long" if f.side in ("buy", "sell") else "short"
+        book = books.setdefault((f.symbol, direction), [])
+        if opening:
+            book.append(f.quantity)
+            continue
+        remaining = f.quantity
+        while remaining > 1e-12 and book:
+            take = min(book[0], remaining)
+            book[0] -= take
+            remaining -= take
+            if book[0] <= 1e-12:
+                book.pop(0)
+                if f.date >= start:
+                    closed += 1
+        if remaining > 1e-12 and f.date >= start:
+            ambiguous = True
+    return closed, ambiguous
 
 
 def fee_total(fills):

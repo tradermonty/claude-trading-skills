@@ -1,0 +1,1512 @@
+{
+  "achieved_mode": "standard_audit",
+  "artifacts": [
+    {
+      "id": "art-strategy",
+      "path": "strategy.csv",
+      "producer": "unit-test",
+      "producer_version": null,
+      "reasons": [],
+      "role": "series_csv",
+      "sha256_actual": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac",
+      "sha256_declared": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac",
+      "status": "verified"
+    },
+    {
+      "id": "art-benchmark",
+      "path": "benchmark.csv",
+      "producer": "unit-test",
+      "producer_version": null,
+      "reasons": [],
+      "role": "series_csv",
+      "sha256_actual": "145ee507c23072e003ebe02efd6ac56e4f9f2d3af03e4378fe4d9e032a3e5064",
+      "sha256_declared": "145ee507c23072e003ebe02efd6ac56e4f9f2d3af03e4378fe4d9e032a3e5064",
+      "status": "verified"
+    },
+    {
+      "id": "art-control",
+      "path": "control.csv",
+      "producer": "unit-test",
+      "producer_version": null,
+      "reasons": [],
+      "role": "series_csv",
+      "sha256_actual": "87a82819b81ea512e8b6ba4f1aad18509833602b45a99315c920e931b9542d95",
+      "sha256_declared": "87a82819b81ea512e8b6ba4f1aad18509833602b45a99315c920e931b9542d95",
+      "status": "verified"
+    },
+    {
+      "id": "ledger",
+      "path": "ledger.json",
+      "producer": "unit-test",
+      "producer_version": null,
+      "reasons": [],
+      "role": "trial_ledger",
+      "sha256_actual": "30f59cf30ed3be101e70e4cb05c96b6d5c23437dbf81fd9754dd96ea17fb166c",
+      "sha256_declared": "30f59cf30ed3be101e70e4cb05c96b6d5c23437dbf81fd9754dd96ea17fb166c",
+      "status": "verified"
+    },
+    {
+      "id": "per",
+      "path": "per.json",
+      "producer": "unit-test",
+      "producer_version": null,
+      "reasons": [],
+      "role": "perturbation_evidence",
+      "sha256_actual": "4f7212cb6edcf25b790f36afb262464484cfbbbc1b738aa9304a05b4491c796d",
+      "sha256_declared": "4f7212cb6edcf25b790f36afb262464484cfbbbc1b738aa9304a05b4491c796d",
+      "status": "verified"
+    },
+    {
+      "id": "sen",
+      "path": "sen.json",
+      "producer": "unit-test",
+      "producer_version": null,
+      "reasons": [],
+      "role": "sensitivity_evidence",
+      "sha256_actual": "65404ad39abdd76159b6745f7ba28f4a30b1a4eef0b0c03476a8f8465d6ac027",
+      "sha256_declared": "65404ad39abdd76159b6745f7ba28f4a30b1a4eef0b0c03476a8f8465d6ac027",
+      "status": "verified"
+    },
+    {
+      "id": "be",
+      "path": "be.json",
+      "producer": "unit-test",
+      "producer_version": null,
+      "reasons": [],
+      "role": "upstream_report",
+      "sha256_actual": "f121b89c731caa76e02df7308f31dbafc1d3a265fd746f3f8c2ddabea2b9ee32",
+      "sha256_declared": "f121b89c731caa76e02df7308f31dbafc1d3a265fd746f3f8c2ddabea2b9ee32",
+      "status": "verified"
+    },
+    {
+      "id": "res",
+      "path": "res.json",
+      "producer": "unit-test",
+      "producer_version": null,
+      "reasons": [],
+      "role": "upstream_report",
+      "sha256_actual": "803b03149cf2ccedab755f9e9548f9581b0cd56623d3f40165c7500900472d76",
+      "sha256_declared": "803b03149cf2ccedab755f9e9548f9581b0cd56623d3f40165c7500900472d76",
+      "status": "verified"
+    }
+  ],
+  "blocking_reasons": [],
+  "checks": [
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [
+        {
+          "artifact_id": "art-strategy",
+          "sha256": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac"
+        }
+      ],
+      "criterion": {
+        "calendar_declared": "a trading calendar is declared and readable",
+        "metrics_recomputed": "total return = NAV_T/NAV_0 - 1; CAGR = (NAV_T/NAV_0)^(365.25/D) - 1 with D in calendar days (NOT_TESTED under 365 days); max drawdown = max(1 - NAV_t/peak_t), peak includes NAV_0",
+        "strategy_series_verified": "hash and scope verified; no series probe failed; covers the claim period",
+        "upstream_assessment": "backtest-expert decision and blocking reasons are preserved verbatim; NOT_EVALUABLE reasons block at INSUFFICIENT_EVIDENCE, the others at HOLD",
+        "upstream_inputs_consistency": "upstream inputs.max_drawdown_pct / 100 equals the recomputed max drawdown within 0.0001"
+      },
+      "disposition_floor": null,
+      "evidence_origin": [
+        "imported",
+        "independently_calculated"
+      ],
+      "id": "A1",
+      "next_action": "",
+      "notes": [
+        "upstream_score_only: the upstream quality_score, verdict and any DEPLOY decision are scores, not approval; they never change this audit's status"
+      ],
+      "observed": {
+        "calendar_declared": {
+          "kind": "weekdays"
+        },
+        "metrics_recomputed": {
+          "cagr": null,
+          "end_date": "2024-12-31",
+          "max_drawdown": 0.0732131463,
+          "peak_date": "2024-03-11",
+          "recovery_date": "2024-05-08",
+          "return_count": 260,
+          "rows_excluded_after_as_of": 0,
+          "start_anchor": "2024-01-02",
+          "total_return": 0.2060324013,
+          "trough_date": "2024-03-18"
+        },
+        "strategy_series_verified": {
+          "returns": 260,
+          "series": "strategy"
+        },
+        "upstream_assessment": [
+          {
+            "blocking_reasons": [],
+            "decision": "REFINE",
+            "label": "from an upstream file, not trusted"
+          }
+        ],
+        "upstream_inputs_consistency": {
+          "recomputed_max_drawdown": 0.0732131463,
+          "upstream_values": 1
+        }
+      },
+      "probes": [
+        {
+          "class": "testability",
+          "criterion": "a trading calendar is declared and readable",
+          "evidence_origin": "independently_calculated",
+          "id": "calendar_declared",
+          "observed": {
+            "kind": "weekdays"
+          },
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "testability",
+          "criterion": "hash and scope verified; no series probe failed; covers the claim period",
+          "evidence_origin": "independently_calculated",
+          "id": "strategy_series_verified",
+          "observed": {
+            "returns": 260,
+            "series": "strategy"
+          },
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "testability",
+          "criterion": "total return = NAV_T/NAV_0 - 1; CAGR = (NAV_T/NAV_0)^(365.25/D) - 1 with D in calendar days (NOT_TESTED under 365 days); max drawdown = max(1 - NAV_t/peak_t), peak includes NAV_0",
+          "evidence_origin": "independently_calculated",
+          "id": "metrics_recomputed",
+          "observed": {
+            "cagr": null,
+            "end_date": "2024-12-31",
+            "max_drawdown": 0.0732131463,
+            "peak_date": "2024-03-11",
+            "recovery_date": "2024-05-08",
+            "return_count": 260,
+            "rows_excluded_after_as_of": 0,
+            "start_anchor": "2024-01-02",
+            "total_return": 0.2060324013,
+            "trough_date": "2024-03-18"
+          },
+          "reason": "CAGR not tested: period_under_one_year",
+          "status": "PASS"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "reported_vs_recomputed",
+          "observed": null,
+          "reason": "no reported series metric to compare",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "backtest-expert decision and blocking reasons are preserved verbatim; NOT_EVALUABLE reasons block at INSUFFICIENT_EVIDENCE, the others at HOLD",
+          "evidence_origin": "imported",
+          "id": "upstream_assessment",
+          "observed": [
+            {
+              "blocking_reasons": [],
+              "decision": "REFINE",
+              "label": "from an upstream file, not trusted"
+            }
+          ],
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "optional",
+          "criterion": "upstream inputs.max_drawdown_pct / 100 equals the recomputed max drawdown within 0.0001",
+          "evidence_origin": "independently_calculated",
+          "id": "upstream_inputs_consistency",
+          "observed": {
+            "recomputed_max_drawdown": 0.0732131463,
+            "upstream_values": 1
+          },
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "upstream_context",
+          "observed": null,
+          "reason": "no design review or research plan supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "replay_divergence",
+          "observed": null,
+          "reason": "no replay evidence supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "info",
+          "criterion": "",
+          "evidence_origin": "imported",
+          "id": "upstream_score_only",
+          "observed": null,
+          "reason": "the upstream quality_score, verdict and any DEPLOY decision are scores, not approval; they never change this audit's status",
+          "status": "PASS"
+        }
+      ],
+      "reason": "all required probes passed",
+      "severity": "info",
+      "status": "PASS",
+      "title": "Does it reproduce?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {
+        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
+        "future_perturbation": "no decision, weight or NAV changes inside the comparison window; producer tolerance at most 1e-06 for weight_abs and nav_rel",
+        "perturbation_coverage": "every claim.decision_inputs entry is among the perturbed inputs"
+      },
+      "disposition_floor": null,
+      "evidence_origin": [
+        "imported",
+        "reported"
+      ],
+      "id": "A2",
+      "next_action": "",
+      "notes": [],
+      "observed": {
+        "declared_clock": {
+          "decision_time": "close",
+          "execution": "next_session_open",
+          "execution_lag_sessions": 1,
+          "observation_time": "close",
+          "timezone": "America/New_York"
+        },
+        "future_perturbation": [
+          {
+            "changed_counts": {
+              "decisions_changed": 0,
+              "nav_changed": 0,
+              "weights_changed": 0
+            },
+            "execution_kind": "same_code_replay",
+            "method": "shuffle_future_rows",
+            "tolerance": {
+              "nav_rel": 1e-09,
+              "weight_abs": 1e-09
+            }
+          }
+        ],
+        "perturbation_coverage": {
+          "tested_inputs": [
+            "close_price"
+          ]
+        }
+      },
+      "probes": [
+        {
+          "class": "advancement",
+          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
+          "evidence_origin": "reported",
+          "id": "declared_clock",
+          "observed": {
+            "decision_time": "close",
+            "execution": "next_session_open",
+            "execution_lag_sessions": 1,
+            "observation_time": "close",
+            "timezone": "America/New_York"
+          },
+          "pass_basis": "declared and internally consistent; not independently verified",
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "advancement",
+          "criterion": "no decision, weight or NAV changes inside the comparison window; producer tolerance at most 1e-06 for weight_abs and nav_rel",
+          "evidence_origin": "imported",
+          "id": "future_perturbation",
+          "observed": [
+            {
+              "changed_counts": {
+                "decisions_changed": 0,
+                "nav_changed": 0,
+                "weights_changed": 0
+              },
+              "execution_kind": "same_code_replay",
+              "method": "shuffle_future_rows",
+              "tolerance": {
+                "nav_rel": 1e-09,
+                "weight_abs": 1e-09
+              }
+            }
+          ],
+          "reason": "",
+          "scope": {
+            "tested_inputs": [
+              "close_price"
+            ],
+            "untested_inputs": []
+          },
+          "status": "PASS"
+        },
+        {
+          "class": "advancement",
+          "criterion": "every claim.decision_inputs entry is among the perturbed inputs",
+          "evidence_origin": "imported",
+          "id": "perturbation_coverage",
+          "observed": {
+            "tested_inputs": [
+              "close_price"
+            ]
+          },
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "timestamp_trace",
+          "observed": null,
+          "reason": "no source for a timestamp trace in this version",
+          "status": "NOT_TESTED"
+        }
+      ],
+      "reason": "all required probes passed",
+      "severity": "none",
+      "status": "PASS",
+      "title": "Was the decision possible then?"
+    },
+    {
+      "advancement_required": false,
+      "applicability": "not_applicable",
+      "applicability_reason": "single instrument universe with a stated justification",
+      "artifact_refs": [],
+      "criterion": {},
+      "disposition_floor": null,
+      "evidence_origin": [],
+      "id": "A3",
+      "next_action": "",
+      "notes": [],
+      "observed": {},
+      "probes": [
+        {
+          "class": "advancement",
+          "criterion": "total_return declared on the strategy and every compared series, all equal",
+          "evidence_origin": "reported",
+          "id": "dividend_treatment",
+          "observed": {
+            "total_return_declared": {
+              "benchmark": true,
+              "control": true,
+              "strategy": true
+            }
+          },
+          "pass_basis": "declared and internally consistent; not independently verified",
+          "reason": "",
+          "status": "PASS"
+        }
+      ],
+      "reason": "single instrument universe with a stated justification",
+      "severity": "none",
+      "status": "NOT_APPLICABLE",
+      "title": "Was the universe knowable?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [
+        {
+          "artifact_id": "art-strategy",
+          "sha256": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac"
+        }
+      ],
+      "criterion": {
+        "cost_stress": "break-even extra one-way cost c* (bps per unit turnover) where the primary improvement reaches zero, bisection on [0, 1000] bps, 40 iterations; PASS if c* >= 10 bps"
+      },
+      "disposition_floor": null,
+      "evidence_origin": [
+        "independently_calculated"
+      ],
+      "id": "A4",
+      "next_action": "",
+      "notes": [],
+      "observed": {
+        "cost_stress": {
+          "break_even_bps": 88.5634252513,
+          "minimum_bps": 10.0,
+          "note": "bisection on [0, 1000] bps, 40 iterations"
+        }
+      },
+      "probes": [
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "fills_sanity",
+          "observed": null,
+          "reason": "no usable fills supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "trade_reconciliation",
+          "observed": null,
+          "reason": "no fills and no trade-level claim",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "advancement",
+          "criterion": "break-even extra one-way cost c* (bps per unit turnover) where the primary improvement reaches zero, bisection on [0, 1000] bps, 40 iterations; PASS if c* >= 10 bps",
+          "evidence_origin": "independently_calculated",
+          "id": "cost_stress",
+          "observed": {
+            "break_even_bps": 88.5634252513,
+            "minimum_bps": 10.0,
+            "note": "bisection on [0, 1000] bps, 40 iterations"
+          },
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "price_availability",
+          "observed": null,
+          "reason": "no source in this version",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "capacity",
+          "observed": null,
+          "reason": "no source in this version",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "borrow",
+          "observed": null,
+          "reason": "no source in this version",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "financing",
+          "observed": null,
+          "reason": "no source in this version",
+          "status": "NOT_TESTED"
+        }
+      ],
+      "reason": "all required probes passed",
+      "severity": "none",
+      "status": "PASS",
+      "title": "Could orders have filled?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [
+        {
+          "artifact_id": "art-strategy",
+          "sha256": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac"
+        }
+      ],
+      "criterion": {
+        "goal_measure": "goal measure for return, recomputed from the verified files",
+        "paired_inputs": "declared comparator verified and aligned; at least 126 aligned return days",
+        "paired_interval": "stationary bootstrap (Politis-Romano), same indices for both series, circular wrap; PASS when the lower bound exceeds the minimum worthwhile improvement for every block length"
+      },
+      "disposition_floor": null,
+      "evidence_origin": [
+        "independently_calculated"
+      ],
+      "id": "A5",
+      "next_action": "",
+      "notes": [],
+      "observed": {
+        "goal_measure": {
+          "net_annualized_excess": 0.1265561886
+        },
+        "paired_inputs": {
+          "aligned_days": 260,
+          "comparator": "benchmark"
+        },
+        "paired_interval": {
+          "aligned_days": 260,
+          "approx_independent_blocks": 37.14,
+          "base_block_length": 7,
+          "block_length_rule": "L0 = ceil(n ** (1/3)), a rule of thumb and not an optimum",
+          "confidence_level": 0.95,
+          "direction": "higher_is_better",
+          "intervals": [
+            {
+              "block_length": 4,
+              "dropped": 0,
+              "lower": 0.0607727517,
+              "upper": 0.1975625249
+            },
+            {
+              "block_length": 7,
+              "dropped": 0,
+              "lower": 0.060291024,
+              "upper": 0.2051178489
+            },
+            {
+              "block_length": 14,
+              "dropped": 0,
+              "lower": 0.065181452,
+              "upper": 0.2031609959
+            }
+          ],
+          "metric": "cagr",
+          "minimum_worthwhile_improvement": 0.01,
+          "outcome": "supported",
+          "point_estimate": 0.1265561886,
+          "resamples": 500,
+          "seed": 20261066
+        }
+      },
+      "probes": [
+        {
+          "class": "testability",
+          "criterion": "declared comparator verified and aligned; at least 126 aligned return days",
+          "evidence_origin": "independently_calculated",
+          "id": "paired_inputs",
+          "observed": {
+            "aligned_days": 260,
+            "comparator": "benchmark"
+          },
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "advancement",
+          "criterion": "stationary bootstrap (Politis-Romano), same indices for both series, circular wrap; PASS when the lower bound exceeds the minimum worthwhile improvement for every block length",
+          "evidence_origin": "independently_calculated",
+          "id": "paired_interval",
+          "observed": {
+            "aligned_days": 260,
+            "approx_independent_blocks": 37.14,
+            "base_block_length": 7,
+            "block_length_rule": "L0 = ceil(n ** (1/3)), a rule of thumb and not an optimum",
+            "confidence_level": 0.95,
+            "direction": "higher_is_better",
+            "intervals": [
+              {
+                "block_length": 4,
+                "dropped": 0,
+                "lower": 0.0607727517,
+                "upper": 0.1975625249
+              },
+              {
+                "block_length": 7,
+                "dropped": 0,
+                "lower": 0.060291024,
+                "upper": 0.2051178489
+              },
+              {
+                "block_length": 14,
+                "dropped": 0,
+                "lower": 0.065181452,
+                "upper": 0.2031609959
+              }
+            ],
+            "metric": "cagr",
+            "minimum_worthwhile_improvement": 0.01,
+            "outcome": "supported",
+            "point_estimate": 0.1265561886,
+            "resamples": 500,
+            "seed": 20261066
+          },
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "advancement",
+          "criterion": "goal measure for return, recomputed from the verified files",
+          "evidence_origin": "independently_calculated",
+          "id": "goal_measure",
+          "observed": {
+            "net_annualized_excess": 0.1265561886
+          },
+          "reason": "",
+          "status": "PASS"
+        }
+      ],
+      "reason": "all required probes passed",
+      "severity": "none",
+      "status": "PASS",
+      "title": "How uncertain is the benefit?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {
+        "deflated_sharpe": "Bailey and Lopez de Prado Deflated Sharpe: complete ledger, 2 <= effective trials <= raw count, finite trial Sharpes, at least 30 returns; annualized trial Sharpes divided by sqrt(periods_per_year)",
+        "trial_count": "history_completeness is complete (exact), a count is reported"
+      },
+      "disposition_floor": null,
+      "evidence_origin": [
+        "imported",
+        "independently_calculated"
+      ],
+      "id": "A6",
+      "next_action": "",
+      "notes": [],
+      "observed": {
+        "deflated_sharpe": {
+          "dsr": 0.8594480496,
+          "kurtosis": 3.6273456493,
+          "min_dsr": null,
+          "returns": 260,
+          "sharpe_per_period": 0.0915306959,
+          "skewness": -0.0161580606,
+          "sr0": 0.0243234069,
+          "trials_basis": "raw trial count (conservative: overstates independent trials)",
+          "trials_used": 6
+        },
+        "holdout_reuse": {
+          "access_count": 1,
+          "reused": false
+        },
+        "trial_count": {
+          "history_completeness": "complete",
+          "raw_trial_count": 6
+        }
+      },
+      "probes": [
+        {
+          "class": "advancement",
+          "criterion": "history_completeness is complete (exact), a count is reported",
+          "evidence_origin": "imported",
+          "id": "trial_count",
+          "observed": {
+            "history_completeness": "complete",
+            "raw_trial_count": 6
+          },
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "advancement",
+          "criterion": "",
+          "evidence_origin": "imported",
+          "id": "holdout_reuse",
+          "observed": {
+            "access_count": 1,
+            "reused": false
+          },
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "optional",
+          "criterion": "Bailey and Lopez de Prado Deflated Sharpe: complete ledger, 2 <= effective trials <= raw count, finite trial Sharpes, at least 30 returns; annualized trial Sharpes divided by sqrt(periods_per_year)",
+          "evidence_origin": "independently_calculated",
+          "id": "deflated_sharpe",
+          "observed": {
+            "dsr": 0.8594480496,
+            "kurtosis": 3.6273456493,
+            "min_dsr": null,
+            "returns": 260,
+            "sharpe_per_period": 0.0915306959,
+            "skewness": -0.0161580606,
+            "sr0": 0.0243234069,
+            "trials_basis": "raw trial count (conservative: overstates independent trials)",
+            "trials_used": 6
+          },
+          "reason": "no min_dsr declared; the value is reported only",
+          "status": "PASS"
+        }
+      ],
+      "reason": "all required probes passed",
+      "severity": "none",
+      "status": "PASS",
+      "title": "How much was searched?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {
+        "concentration": "share of total paired excess from the top 5 days and the top calendar month, each at most 0.5",
+        "ml_ablation": "a sensitivity variant of kind ablation is present; the auditor does not judge it",
+        "sensitivity_variants": "min, max and share of variants meeting the minimum improvement (at least 0.8); the grid must be predeclared; base_improvement equals the A5 point estimate within the metric tolerance; no new winner is picked"
+      },
+      "disposition_floor": null,
+      "evidence_origin": [
+        "imported",
+        "independently_calculated"
+      ],
+      "id": "A7",
+      "next_action": "",
+      "notes": [
+        "residual_sensitivity: residual-edge model variants (from an upstream file, not trusted): ff3: BASELINE_EXPLAINED"
+      ],
+      "observed": {
+        "concentration": {
+          "limit": 0.5,
+          "top5_days_share": 0.2118159743,
+          "top_month_share": 0.2035972182
+        },
+        "sensitivity_variants": [
+          {
+            "base_improvement": 0.1265561886,
+            "max_improvement": 0.1392118075,
+            "min_improvement": 0.088589332,
+            "predeclared_grid": true,
+            "share_meeting_minimum": 1.0,
+            "sign_flip": false,
+            "variants": 4
+          }
+        ]
+      },
+      "probes": [
+        {
+          "class": "advancement",
+          "criterion": "min, max and share of variants meeting the minimum improvement (at least 0.8); the grid must be predeclared; base_improvement equals the A5 point estimate within the metric tolerance; no new winner is picked",
+          "evidence_origin": "imported",
+          "id": "sensitivity_variants",
+          "observed": [
+            {
+              "base_improvement": 0.1265561886,
+              "max_improvement": 0.1392118075,
+              "min_improvement": 0.088589332,
+              "predeclared_grid": true,
+              "share_meeting_minimum": 1.0,
+              "sign_flip": false,
+              "variants": 4
+            }
+          ],
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "advancement",
+          "criterion": "share of total paired excess from the top 5 days and the top calendar month, each at most 0.5",
+          "evidence_origin": "independently_calculated",
+          "id": "concentration",
+          "observed": {
+            "limit": 0.5,
+            "top5_days_share": 0.2118159743,
+            "top_month_share": 0.2035972182
+          },
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "optional",
+          "criterion": "a sensitivity variant of kind ablation is present; the auditor does not judge it",
+          "evidence_origin": "imported",
+          "id": "ml_ablation",
+          "observed": null,
+          "reason": "an ablation variant was supplied; its result is shown in sensitivity_variants",
+          "status": "PASS"
+        },
+        {
+          "class": "info",
+          "criterion": "",
+          "evidence_origin": "imported",
+          "id": "residual_sensitivity",
+          "observed": null,
+          "reason": "residual-edge model variants (from an upstream file, not trusted): ff3: BASELINE_EXPLAINED",
+          "status": "PASS"
+        }
+      ],
+      "reason": "all required probes passed",
+      "severity": "info",
+      "status": "PASS",
+      "title": "Does it survive small changes?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {
+        "exposure_matched_control": "paired improvement over a non-hindsight exposure-matched control, A5 bootstrap, lower bound above the minimum",
+        "factor_tilts": "return dates bound to the verified strategy; RESIDUAL_EDGE with ELIGIBLE passes; REVIEW_REQUIRED always holds"
+      },
+      "disposition_floor": null,
+      "evidence_origin": [
+        "imported",
+        "independently_calculated"
+      ],
+      "id": "A8",
+      "next_action": "",
+      "notes": [
+        "hindsight_controls: no hindsight control supplied"
+      ],
+      "observed": {
+        "exposure_matched_control": [
+          {
+            "control": "control",
+            "intervals": [
+              {
+                "block_length": 4,
+                "dropped": 0,
+                "lower": 0.0598994742,
+                "upper": 0.2237500705
+              },
+              {
+                "block_length": 7,
+                "dropped": 0,
+                "lower": 0.0552937818,
+                "upper": 0.2354791392
+              },
+              {
+                "block_length": 14,
+                "dropped": 0,
+                "lower": 0.0637218991,
+                "upper": 0.2249486542
+              }
+            ],
+            "outcome": "supported"
+          }
+        ],
+        "factor_tilts": [
+          {
+            "eligibility": "ELIGIBLE",
+            "label": "from an upstream file, not trusted",
+            "status": "RESIDUAL_EDGE"
+          }
+        ]
+      },
+      "probes": [
+        {
+          "class": "advancement",
+          "criterion": "paired improvement over a non-hindsight exposure-matched control, A5 bootstrap, lower bound above the minimum",
+          "evidence_origin": "independently_calculated",
+          "id": "exposure_matched_control",
+          "observed": [
+            {
+              "control": "control",
+              "intervals": [
+                {
+                  "block_length": 4,
+                  "dropped": 0,
+                  "lower": 0.0598994742,
+                  "upper": 0.2237500705
+                },
+                {
+                  "block_length": 7,
+                  "dropped": 0,
+                  "lower": 0.0552937818,
+                  "upper": 0.2354791392
+                },
+                {
+                  "block_length": 14,
+                  "dropped": 0,
+                  "lower": 0.0637218991,
+                  "upper": 0.2249486542
+                }
+              ],
+              "outcome": "supported"
+            }
+          ],
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "info",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "hindsight_controls",
+          "observed": null,
+          "reason": "no hindsight control supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "return dates bound to the verified strategy; RESIDUAL_EDGE with ELIGIBLE passes; REVIEW_REQUIRED always holds",
+          "evidence_origin": "imported",
+          "id": "factor_tilts",
+          "observed": [
+            {
+              "eligibility": "ELIGIBLE",
+              "label": "from an upstream file, not trusted",
+              "status": "RESIDUAL_EDGE"
+            }
+          ],
+          "reason": "",
+          "status": "PASS"
+        }
+      ],
+      "reason": "all required probes passed",
+      "severity": "info",
+      "status": "PASS",
+      "title": "What explains the gain?"
+    },
+    {
+      "advancement_required": false,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [
+        {
+          "artifact_id": "art-strategy",
+          "sha256": "b619ddd55c11ec6f9805f96c87c6a8ec361239b299e05c82f54f128e3c169bac"
+        }
+      ],
+      "criterion": {
+        "stress_windows": "predeclared windows; no single window above the share limit of total excess (limit 0.5)"
+      },
+      "disposition_floor": null,
+      "evidence_origin": [
+        "imported",
+        "independently_calculated"
+      ],
+      "id": "A9",
+      "next_action": "",
+      "notes": [
+        "residual_regimes: residual-edge regimes (from an upstream file, not trusted): vol=high n=80 ADEQUATE"
+      ],
+      "observed": {
+        "stress_windows": {
+          "largest_window_share": 0.1192025931,
+          "normal_days": 239,
+          "outside_annualized_difference": 0.1291578462,
+          "window_count": 1,
+          "windows": [
+            {
+              "days": 21,
+              "difference": 0.0129227599,
+              "other_return": -0.0531619171,
+              "share_of_total_excess": 0.1192025931,
+              "strategy_return": -0.0402391571,
+              "window": "w1"
+            }
+          ]
+        }
+      },
+      "probes": [
+        {
+          "class": "optional",
+          "criterion": "predeclared windows; no single window above the share limit of total excess (limit 0.5)",
+          "evidence_origin": "independently_calculated",
+          "id": "stress_windows",
+          "observed": {
+            "largest_window_share": 0.1192025931,
+            "normal_days": 239,
+            "outside_annualized_difference": 0.1291578462,
+            "window_count": 1,
+            "windows": [
+              {
+                "days": 21,
+                "difference": 0.0129227599,
+                "other_return": -0.0531619171,
+                "share_of_total_excess": 0.1192025931,
+                "strategy_return": -0.0402391571,
+                "window": "w1"
+              }
+            ]
+          },
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "info",
+          "criterion": "",
+          "evidence_origin": "imported",
+          "id": "residual_regimes",
+          "observed": null,
+          "reason": "residual-edge regimes (from an upstream file, not trusted): vol=high n=80 ADEQUATE",
+          "status": "PASS"
+        }
+      ],
+      "reason": "all required probes passed",
+      "severity": "info",
+      "status": "PASS",
+      "title": "When does it work?"
+    },
+    {
+      "advancement_required": false,
+      "applicability": "not_applicable",
+      "applicability_reason": "standalone research claim; portfolio contribution out of scope",
+      "artifact_refs": [],
+      "criterion": {},
+      "disposition_floor": null,
+      "evidence_origin": [],
+      "id": "A10",
+      "next_action": "",
+      "notes": [],
+      "observed": {},
+      "probes": [],
+      "reason": "standalone research claim; portfolio contribution out of scope",
+      "severity": "none",
+      "status": "NOT_APPLICABLE",
+      "title": "Does it improve the portfolio?"
+    }
+  ],
+  "claims": {
+    "benchmark": "Synthetic Index",
+    "claim_scope": "standalone",
+    "comparator_series_id": "benchmark",
+    "costs": {
+      "basis": "net",
+      "commission_bps": 1,
+      "description": "fees included in net NAV",
+      "slippage_bps": 2
+    },
+    "decision_criteria": {
+      "confidence_level": 0.95,
+      "min_dsr": null,
+      "min_worthwhile_improvement": 0.01,
+      "resamples": 500,
+      "seed": 20261066,
+      "stop_rules": []
+    },
+    "decision_inputs": [
+      "close_price"
+    ],
+    "goal": "return",
+    "has_ml_component": false,
+    "period": {
+      "end": "2024-12-31",
+      "start": "2024-01-02"
+    },
+    "primary_metric": {
+      "direction": "higher_is_better",
+      "name": "cagr"
+    },
+    "provenance": {
+      "comparator_series_id": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      },
+      "min_worthwhile_improvement": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      },
+      "primary_metric": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      },
+      "risk_limits": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      },
+      "sensitivity_grid": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      },
+      "stop_rules": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      },
+      "stress_windows": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      }
+    },
+    "provenance_labels": {
+      "accepted_gate_flags": "retrospective",
+      "comparator_series_id": "predeclared (declared only)",
+      "min_worthwhile_improvement": "predeclared (declared only)",
+      "primary_metric": "predeclared (declared only)",
+      "risk_limits": "predeclared (declared only)",
+      "sensitivity_grid": "predeclared (declared only)",
+      "stop_rules": "predeclared (declared only)",
+      "stress_windows": "predeclared (declared only)"
+    },
+    "reported_metrics": [],
+    "required_checks": [],
+    "risk_limits": {
+      "max_drawdown": null
+    },
+    "rule_frozen": true,
+    "selection_adjusted": false,
+    "strategy": {
+      "name": "Synthetic Timing Demo",
+      "version": "1.0.0"
+    },
+    "ticket_id": null,
+    "tolerances": {
+      "concentration_max": 0.5,
+      "cost_stress_min_bps": 10.0,
+      "costs_rel": 0.005,
+      "fragility_share_min": 0.8,
+      "material_abs_pct": 0.01,
+      "material_abs_ratio": 0.1,
+      "material_costs_rel": 0.05,
+      "material_count_rel": 0.02,
+      "metric_abs": 0.0005,
+      "ratio_abs": 0.005,
+      "single_window_share_max": 0.5
+    },
+    "trading_clock": {
+      "decision_time": "close",
+      "execution": "next_session_open",
+      "execution_lag_sessions": 1,
+      "observation_time": "close",
+      "timezone": "America/New_York"
+    },
+    "units": {
+      "currency": "USD",
+      "return_unit": "decimal"
+    },
+    "universe": {
+      "justification": "synthetic single instrument for tests",
+      "kind": "single_instrument",
+      "name": "SYNTH"
+    },
+    "valid": true
+  },
+  "disposition": "SHADOW_REVIEW_CANDIDATE",
+  "generated_by": {
+    "auditor_version": "1.0.0",
+    "tool": "audit.py"
+  },
+  "manifest": {
+    "name": "manifest.json",
+    "sha256": "994bee55a4215dc0c85d929d784502196975df121a55fdffa41254775c753531"
+  },
+  "manifest_errors": [],
+  "manifest_unknown_fields": [],
+  "missing_evidence": [],
+  "mode_notes": [],
+  "next_actions": [
+    {
+      "action": "human_review",
+      "check_id": null,
+      "detail": "Recommend human review for prospective paper observation only. This is not approval to trade."
+    }
+  ],
+  "redactions": 0,
+  "requested_mode": "standard_audit",
+  "run_id": "run-unit-001",
+  "schema": "trading_strategy_audit_report",
+  "schema_version": "1.0",
+  "series_validation": [
+    {
+      "artifact_id": "art-strategy",
+      "ignored_columns": [],
+      "metrics": {
+        "annualized_return": 0.1991006064,
+        "cagr": null,
+        "calendar_days": 364,
+        "end_date": "2024-12-31",
+        "max_drawdown": 0.0732131463,
+        "peak_date": "2024-03-11",
+        "periods_per_year": 252,
+        "recovery_date": "2024-05-08",
+        "return_count": 260,
+        "sharpe": 1.4530047519,
+        "start_anchor": "2024-01-02",
+        "total_return": 0.2060324013,
+        "trough_date": "2024-03-18"
+      },
+      "notes": [],
+      "probes": [
+        {
+          "id": "columns",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "date_format",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "order",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "duplicates",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "finite",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "gaps",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "off_calendar",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "coverage",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "initial_capital",
+          "observed": null,
+          "reason": "not needed for nav series",
+          "status": "PASS"
+        },
+        {
+          "id": "flows",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "basis",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        }
+      ],
+      "role": "strategy",
+      "series": "strategy"
+    },
+    {
+      "artifact_id": "art-benchmark",
+      "ignored_columns": [],
+      "metrics": {
+        "annualized_return": 0.0725444178,
+        "cagr": null,
+        "calendar_days": 364,
+        "end_date": "2024-12-31",
+        "max_drawdown": 0.1053902342,
+        "peak_date": "2024-03-07",
+        "periods_per_year": 252,
+        "recovery_date": "2024-08-29",
+        "return_count": 260,
+        "sharpe": 0.6179569365,
+        "start_anchor": "2024-01-02",
+        "total_return": 0.074931653,
+        "trough_date": "2024-07-24"
+      },
+      "notes": [],
+      "probes": [
+        {
+          "id": "columns",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "date_format",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "order",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "duplicates",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "finite",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "gaps",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "off_calendar",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "coverage",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "initial_capital",
+          "observed": null,
+          "reason": "not needed for nav series",
+          "status": "PASS"
+        },
+        {
+          "id": "flows",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "basis",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        }
+      ],
+      "role": "benchmark",
+      "series": "benchmark"
+    },
+    {
+      "artifact_id": "art-control",
+      "ignored_columns": [],
+      "metrics": {
+        "annualized_return": 0.0658201778,
+        "cagr": null,
+        "calendar_days": 364,
+        "end_date": "2024-12-31",
+        "max_drawdown": 0.0950672536,
+        "peak_date": "2024-03-07",
+        "periods_per_year": 252,
+        "recovery_date": "2024-08-29",
+        "return_count": 260,
+        "sharpe": 0.6179569365,
+        "start_anchor": "2024-01-02",
+        "total_return": 0.0679791966,
+        "trough_date": "2024-07-24"
+      },
+      "notes": [],
+      "probes": [
+        {
+          "id": "columns",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "date_format",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "order",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "duplicates",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "finite",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "gaps",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "off_calendar",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "coverage",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "initial_capital",
+          "observed": null,
+          "reason": "not needed for nav series",
+          "status": "PASS"
+        },
+        {
+          "id": "flows",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "id": "basis",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        }
+      ],
+      "role": "exposure_matched_control",
+      "series": "control"
+    },
+    {
+      "pair": [
+        "strategy",
+        "benchmark"
+      ],
+      "probes": [
+        {
+          "id": "alignment",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        }
+      ]
+    },
+    {
+      "pair": [
+        "strategy",
+        "control"
+      ],
+      "probes": [
+        {
+          "id": "alignment",
+          "observed": null,
+          "reason": "",
+          "status": "PASS"
+        }
+      ]
+    }
+  ],
+  "stop_rules": [],
+  "stopping_guidance": null,
+  "trade_authorization": "NOT_AUTHORIZED"
+}

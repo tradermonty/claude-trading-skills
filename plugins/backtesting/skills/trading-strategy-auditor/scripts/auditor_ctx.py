@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from auditor_probe import CLASS_FLOOR, GATING, NOT_IMPLEMENTED, B, make_probe
-
 MIN_ALIGNED_DAYS = 126
 
 
@@ -75,10 +73,23 @@ class Ctx:
         self.comparator = None
         self.pairs = {}
         self.fills = None
+        self.fills_all = None
+        self.fills_excluded = 0
+        self.rows_excluded = {}
         self.episodes = None
         self.distributions = None
+        self.imports = None
+        self.cache = {}
+        self.stopping_guidance = None
+        self.improvement_ruled_out = False
         self.requested_mode = manifest["requested_mode"]
         self.achieved_mode = "quick_review"
+
+    @property
+    def cutoff_end(self):
+        """Last date evidence may use: the claim period end, or the as_of cut-off if earlier."""
+        end, as_of = self.claim["period"]["end"], self.m.get("as_of")
+        return min(end, as_of) if as_of is not None else end
 
     @property
     def P(self):
@@ -97,36 +108,6 @@ class Ctx:
 
     def ids_with_role(self, *roles):
         return sorted(a["id"] for a in self.m["artifacts"] if a["role"] in roles)
-
-    def pending(self, cid, pid, base_cls, *, ids, label, needs, absent, action="", adapter=False):
-        """A probe that depends on an importer not shipped in this version."""
-        cls = self.cls(cid, base_cls)
-        floor = CLASS_FLOOR[cls] if cls in GATING else "HOLD"
-        if ids:
-            what = "adapter" if adapter else "importer"
-            reason = f"{label} {what} {NOT_IMPLEMENTED}; artifact hash-checked only"
-            blockers = [
-                B(
-                    "adapter_not_implemented" if adapter else "importer_not_implemented",
-                    floor,
-                    reason,
-                    (),
-                    i,
-                    True,
-                )
-                for i in ids
-            ]
-            return make_probe(
-                pid, cls, "NOT_TESTED", reason=reason, blockers=blockers, action=action
-            )
-        return make_probe(
-            pid,
-            cls,
-            "NOT_TESTED",
-            reason=f"no {absent} supplied; its importer is {NOT_IMPLEMENTED}",
-            needs=needs,
-            action=action,
-        )
 
     def aligned(self, a, b):
         """Aligned daily return lists for two usable series, or None."""

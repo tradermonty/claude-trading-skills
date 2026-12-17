@@ -2454,11 +2454,13 @@ skills:
   - id: csv_input
     type: local_file
     requirement: required
-    note: Dated NAV or net-return CSV series, optional fills, episodes and distributions CSV; JSON manifest with SHA-256 bindings
+    note: Dated NAV or net-return CSV series, optional fills, episodes and distributions CSV, optional trial ledger, perturbation, replay and sensitivity JSON, and optional upstream reports from backtest-expert, manifoldbt-backtester, data-quality-checker, residual-edge-analyzer and edge-strategy-reviewer; JSON manifest with SHA-256 bindings
   inputs:
   - audit_manifest
   - daily_series_csv
   - optional_fills_csv
+  - optional_evidence_json
+  - optional_upstream_reports
   outputs:
   - strategy_audit_report
   - research_disposition
