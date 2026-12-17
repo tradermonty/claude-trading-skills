@@ -149,3 +149,20 @@ def test_local_contract_dispatch_map():
         assert {k: v for k, v in DISPATCH_BLOCK_BY_ENTRY_FAMILY.items() if v} == ep.DISPATCH
     finally:
         sys.path.pop(0)
+
+
+def test_resume_preserves_population_and_prior_observations(bundle, tmp_path):
+    evidence = bundle["evidence"]
+    evidence["expected_events"] = 31
+    assert ep.record(bundle, tmp_path)["status"] == "blocked"
+    evidence["expected_events"] = 30
+    for _ in range(2):
+        assert ep.record(bundle, tmp_path, resume=True)["status"] == "blocked"
+    evidence["expected_events"] = 31
+    rows = evidence["observations"]
+    rows.append(dict(rows[-1], security_id="S30", date="2020-01-31"))
+    rows[0]["cost_bps"] = 1
+    assert ep.record(bundle, tmp_path, resume=True)["status"] == "blocked"
+    assert not list(tmp_path.rglob("strategy.yaml"))
+    rows[0]["cost_bps"] = 5
+    assert ep.record(bundle, tmp_path, resume=True)["status"] == "eligible"

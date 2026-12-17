@@ -200,6 +200,22 @@ def process(bundle, stage, result):
         meta.write_bytes(encode(payload))
 
 
+def _check_resume(previous, bundle):
+    """Only missing evidence may be supplied for an existing trial."""
+    from collections import Counter
+
+    old = previous.get("evidence") or {}
+    new = bundle.get("evidence") or {}
+    if "expected_events" in old and old["expected_events"] != new.get("expected_events"):
+        raise ValueError("Changed event population requires a new trial")
+    if Counter(map(encode, old.get("observations", []))) - Counter(
+        map(encode, new.get("observations", []))
+    ):
+        raise ValueError("Changed prior observations require a new trial")
+    if "ledger" in previous and previous["ledger"] != bundle.get("ledger"):
+        raise ValueError("Changed prior ledger requires a new trial")
+
+
 def record(bundle, root, resume=False):
     """Publish one self-contained attempt atomically. Never replace prior outcomes."""
     root.mkdir(parents=True, exist_ok=True)
@@ -225,13 +241,24 @@ def record(bundle, root, resume=False):
                 previous = [
                     json.loads((p / "result.json").read_text(encoding="utf-8")) for p in prior
                 ]
-                last = next(x for x in reversed(previous) if x["status"] != "duplicate")
+                index = next(
+                    i
+                    for i in reversed(range(len(previous)))
+                    if previous[i]["status"] != "duplicate"
+                    and not previous[i].get("resume_conflict")
+                )
+                last = previous[index]
                 if (
                     not resume
                     or last["status"] != "blocked"
                     or last.get("draft_sha256") != digest(encode(draft))
                 ):
                     result["status"] = "duplicate"
+                else:
+                    # A failed resume must never become the next baseline.
+                    result["resume_conflict"] = True
+                    _check_resume(json.loads((prior[index] / "bundle.json").read_bytes()), bundle)
+                    del result["resume_conflict"]
             elif resume:
                 raise ValueError("No previous attempt to resume")
             if result["status"] != "duplicate":
