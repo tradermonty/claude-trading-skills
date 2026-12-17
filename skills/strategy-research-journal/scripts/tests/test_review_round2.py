@@ -321,3 +321,18 @@ def test_nit_append_to_an_empty_log_is_a_store_error(tmp_path):
     assert proc.returncode == 1 and b"journal_not_initialized" in proc.stderr
     proc = rf.cli(tmp_path, "validate")
     assert proc.returncode == 1 and b"journal_not_initialized" in proc.stderr
+
+
+def test_corrected_view_resolves_moved_holdout_at_each_version(tmp_path):
+    path = tmp_path / "log"
+    rf.make(path, jf.ten_variant())
+    moved = {"start": "2030-01-01", "end": "2030-12-31"}
+    rf.add(path, holdout_correction(moved))
+    view = next(e for e in jf.ten_variant() if e["event_id"] == "ev-view-v1")
+    rf.add(path, corrected(view, "fix-v1"))
+    rf.add(path, new_holdout(moved))
+    assert holdouts(path)["ho-new"]["freshness"] == "used"
+    assert rf.family(rf.snap(path))["seen_periods"]["periods"] == [
+        {"start": "2015-01-01", "end": "2023-12-31"},
+        moved,
+    ]

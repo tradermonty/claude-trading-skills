@@ -64,7 +64,7 @@ def view_records(state):
 
     Holdout protection is monotonic in the log: a period that was seen stays seen after the
     view is corrected or retracted. A view named only by ``holdout_id`` is resolved at view
-    time, from the holdout version in effect when the view was first recorded. ``current`` is
+    time, from the holdout version in effect when each view version was recorded. ``current`` is
     true only for the effective latest version.
     """
     out = []
@@ -78,7 +78,7 @@ def view_records(state):
             if not period and p.get("holdout_id"):
                 ho = state.ents.get(p["holdout_id"])
                 if ho is not None and ho["kind"] == "holdout":
-                    period = holdout_period_at(ho, ent["seq"])
+                    period = holdout_period_at(ho, ver["seq"])
             out.append(
                 {
                     "id": ent["id"],
