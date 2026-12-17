@@ -4,8 +4,8 @@ Schema version **1.0**, alongside [data provenance](data-provenance-contract.md)
 Source: issue #711. Shared implementation: `scripts/evaluation_coverage.py`;
 identical standalone copies ship in VCP Screener, Exposure Coach,
 Downtrend Duration Analyzer, Stockbee Momentum Burst Screener,
-Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer and
-Uptrend Analyzer.
+Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer,
+Uptrend Analyzer, CANSLIM Screener and Dividend Growth Pullback Screener.
 
 ```json
 {
@@ -167,6 +167,38 @@ price), and no ranked stock while some stock had RS price gaps (#796).
 Otherwise both reports are written. Markdown prints evaluated / total beside
 **Stocks Analyzed** and says incomplete results are undetermined, explicitly
 warning that ranked rows may retain fallback scores.
+
+## Eighth producer: dividend growth pullback screening
+
+The universe is the requested symbols: the FINVIZ pre-screen symbols, or the
+FMP company-screener candidates after `--max-candidates`. Rows without a symbol
+name no member. A symbol is evaluated when a threshold rejected it on usable
+data (the decisions the zero-result reason already counts), or when it qualified
+with revenue and EPS growth measured: four annual income statements whose latest
+and three-years-earlier `revenue` and `eps` are numbers. A CAGR the screen
+cannot compute from reported nonpositive values is still a measurement.
+
+Each other symbol gets the reason recorded where its analysis stopped. A failed
+fetch is `rate_limited` (the client's rate-limit stop), `provider_error` (HTTP
+or transport failure, or a symbol the endpoint breaker skipped), `plan_gated`
+(the plan-restriction wording the screener already recognizes, such as HTTP
+402), `invalid_data` (malformed JSON or an unusable response shape) or
+`missing_data` (no rows). A FINVIZ symbol without a usable quote takes its quote
+fetch's reason. A missing price is `missing_data` and a nonpositive or
+non-finite one is `invalid_data`; malformed dividend payments and unusable
+closes for RSI are `invalid_data`; fewer than 20 price rows or fewer than four
+income statements are `insufficient_history`; a financial-health check with no
+measured failure takes the balance-sheet fetch's reason, else `missing_data`.
+When the rate limit stops the run, the current symbol and every later one are
+`rate_limited`.
+
+A qualified row without measured growth keeps its rank and score, as before, and
+its `evaluation_unavailable` maps `revenue_eps_growth` to the reason; it is not
+evaluated. JSON carries the block at the top level; Markdown prints evaluated /
+total under the qualified count, and so does the closing console summary. An
+empty report that is not `complete` says the result is **undetermined** rather
+than "No Stocks Qualified". The plan-restricted runs that already exit 1 without
+a report are unchanged, and `ZERO_RESULT_REASON` codes and exit codes are too.
 
 ## Consumers and replay
 

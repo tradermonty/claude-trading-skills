@@ -206,3 +206,7 @@ label/frequency に特別配当・補足配当・一時配当・追加配当と�
 ### データ欠損と結果が0件の場合
 
 対象となる通常配当の金額が欠損・null・不正値の場合は、CAGR基準の不合格ではなく評価未完了とします。有効な空の配当履歴は不合格として扱います。負債比率や流動比率が計算できないだけでは評価未完了とし、`health_excluded` に集計しません。実測値による財務基準の不合格は引き続き除外します。未評価の候補を含む0件の結果では、標準エラーに `ZERO_RESULT_REASON=incomplete_evaluation` を出力し、終了コード1を返します。全候補が実測値に基づく不合格なら終了コード0です。候補が残る場合の順位付けは維持します。
+
+### 評価カバレッジ
+
+JSONはトップレベルに `evaluation_coverage` を出力します。対象はリクエストした銘柄（FINVIZの銘柄、または `--max-candidates` 適用後のFMPスクリーナー候補）です。使用可能なデータで基準により不合格となった銘柄、または4期分の年次損益計算書から売上高とEPSの成長率を測定して合格した銘柄を評価済みとします。それ以外の銘柄は `rate_limited`、`plan_gated`、`provider_error`、`missing_data`、`invalid_data`、`insufficient_history`、`analysis_failed` のいずれか1つに集計します。成長率を測定できなかった合格銘柄は順位を維持し、JSONの `evaluation_unavailable` に理由を記録します。Markdownとコンソールの要約には評価済み数 / 総数を表示し、未完了の0件レポートは結果を「判定不能（undetermined）」と表示します。
