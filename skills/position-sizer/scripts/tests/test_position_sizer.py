@@ -1005,3 +1005,36 @@ class TestOutput:
             cwd=str(Path(__file__).resolve().parents[4]),
         )
         assert result.returncode != 0
+
+
+@pytest.mark.parametrize("fractional,shares,risk", [(False, 33, 99), (True, 33.33, 99.99)])
+def test_review_three_dollar_stop(fractional, shares, risk):
+    # $100 buys 33 whole or 3333 hundredths of a share at $3 risk/share.
+    result = calculate_position(
+        SizingParameters(
+            account_size=10_000,
+            entry_price=100,
+            stop_price=97,
+            risk_pct=1,
+            fractional_shares=fractional,
+            share_precision=2,
+        )
+    )
+    assert result["final_recommended_shares"] == shares
+    assert result["final_risk_dollars"] == risk
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="#1089 rounded Kelly percentage")
+def test_review_small_positive_kelly():
+    # At even odds half Kelly = p - 1/2 = 6/100000, with $1 at risk per share.
+    result = calculate_position(
+        SizingParameters(
+            account_size=100_000,
+            entry_price=100,
+            stop_price=99,
+            win_rate=0.50006,
+            avg_win=1,
+            avg_loss=1,
+        )
+    )
+    assert (result["final_recommended_shares"], result["final_risk_dollars"]) == (6, 6)
