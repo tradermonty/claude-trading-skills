@@ -3,7 +3,7 @@
 import copy
 
 import pytest
-from helpers import assign_session_dates, make_bar, make_rally_history
+from helpers import align_session_dates, assign_session_dates, make_bar, make_rally_history
 from post_ftd_monitor import assess_post_ftd_health
 from rally_tracker import analyze_single_index, get_market_state
 
@@ -67,8 +67,7 @@ def test_old_failed_event_never_overwrites_other_index_new_rally(failed_key, act
     failed, _, day1, _ = make_rally_history(rally_days=8, ftd_day=5, ftd_gain_pct=2.1)
     failed.append(make_bar(failed[day1]["low"] - 1))
     active, _, _, _ = make_rally_history(rally_days=active_days, ftd_day=None)
-    assign_session_dates(failed)
-    assign_session_dates(active)
+    align_session_dates(failed, active)
     sp, nq = (failed, active) if failed_key == "sp500" else (active, failed)
     state = get_market_state(sp[::-1], nq[::-1])
     assert state["combined_state"] == expected

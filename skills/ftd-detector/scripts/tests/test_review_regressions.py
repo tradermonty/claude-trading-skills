@@ -4,7 +4,7 @@ import copy
 
 import pytest
 import rally_tracker as tracker
-from helpers import make_bar, make_rally_history
+from helpers import align_session_dates, make_bar, make_rally_history
 from post_ftd_monitor import assess_post_ftd_health
 
 
@@ -41,6 +41,7 @@ def test_mixed_health_uses_the_valid_event_consistently(failed_key):
     good, _, day1, _ = histories()
     failed = copy.deepcopy(good)
     failed.append(make_bar(failed[day1]["low"] - 1))
+    align_session_dates(failed, good)
     sp, nq = (failed, good) if failed_key == "sp500" else (good, failed)
     state = tracker.get_market_state(sp[::-1], nq[::-1])
     result = assess_post_ftd_health(state, sp, nq)
