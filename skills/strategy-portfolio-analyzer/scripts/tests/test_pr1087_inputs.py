@@ -444,9 +444,9 @@ def zero_tolerance_workspace(tmp_path):
 def test_r10_pro_rata_residual_lands_in_the_last_move_so_zero_tolerance_works(tmp_path):
     ws = zero_tolerance_workspace(tmp_path)
     an = analysis(ws)
-    loos = [s for s in an.model.scenarios if s["kind"] == "leave_one_out"]
-    assert len(loos) == 3
-    for sc in loos:
+    loo_rows = [s for s in an.model.scenarios if s["kind"] == "leave_one_out"]
+    assert len(loo_rows) == 3
+    for sc in loo_rows:
         assert sc["weights"][sc["removed"]] == 0.0
         assert sum(sc["weights"].values()) == pytest.approx(1.0, abs=1e-15)
         assert sum(m["weight"] for m in sc["moves"]) == pytest.approx(

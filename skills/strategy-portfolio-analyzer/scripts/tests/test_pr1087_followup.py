@@ -273,9 +273,9 @@ def test_sec_no_output_text_derives_from_the_secret():
 
 def test_sec_a_report_uses_one_registry_and_references_still_resolve(tmp_path):
     ws = F.issue_workspace(tmp_path, count=12)
-    secret = "leak@example.org"
-    ws.manifest["strategies"][0]["version"] = secret
-    ws.manifest["strategies"][1]["version"] = secret
+    marker = "leak@example.org"
+    ws.manifest["strategies"][0]["version"] = marker
+    ws.manifest["strategies"][1]["version"] = marker
     ws.manifest["strategies"][2]["version"] = "other@example.org"
     an = analysis(ws)
     versions = [s["version"] for s in an.report["strategies"][:3]]
