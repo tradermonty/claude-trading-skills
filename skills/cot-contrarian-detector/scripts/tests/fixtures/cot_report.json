@@ -1,0 +1,44 @@
+[
+  {
+    "symbol": "ES",
+    "date": "2026-12-01 00:00:00",
+    "name": "S&P 500 E-Mini (ES)",
+    "sector": "INDICES",
+    "contractUnits": "($50 X S&P 500 INDEX)",
+    "openInterestAll": 2093279,
+    "noncommPositionsLongAll": 284238,
+    "noncommPositionsShortAll": 325648,
+    "pctOfOiNoncommLongAll": 13.6,
+    "pctOfOiNoncommShortAll": 15.6,
+    "tradersNoncommLongAll": 70,
+    "tradersNoncommShortAll": 56
+  },
+  {
+    "symbol": "ES",
+    "date": "2026-11-24 00:00:00",
+    "name": "S&P 500 E-Mini (ES)",
+    "sector": "INDICES",
+    "contractUnits": "($50 X S&P 500 INDEX)",
+    "openInterestAll": 2177354,
+    "noncommPositionsLongAll": 290984,
+    "noncommPositionsShortAll": 343230,
+    "pctOfOiNoncommLongAll": 13.4,
+    "pctOfOiNoncommShortAll": 15.8,
+    "tradersNoncommLongAll": 72,
+    "tradersNoncommShortAll": 59
+  },
+  {
+    "symbol": "ES",
+    "date": "2026-11-17 00:00:00",
+    "name": "S&P 500 E-Mini (ES)",
+    "sector": "INDICES",
+    "contractUnits": "($50 X S&P 500 INDEX)",
+    "openInterestAll": 2096958,
+    "noncommPositionsLongAll": 241667,
+    "noncommPositionsShortAll": 335633,
+    "pctOfOiNoncommLongAll": 11.5,
+    "pctOfOiNoncommShortAll": 16,
+    "tradersNoncommLongAll": 75,
+    "tradersNoncommShortAll": 61
+  }
+]

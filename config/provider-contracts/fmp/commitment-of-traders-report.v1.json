@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "provider": "fmp",
+  "endpoint": "commitment-of-traders-report",
+  "path": "/stable/commitment-of-traders-report",
+  "query": {
+    "symbol": "ES",
+    "from": "2026-09-01",
+    "to": "2026-12-01"
+  },
+  "contract_version": 1,
+  "recorded_on": "2026-12-16",
+  "recording": "Live HTTP 200 /stable/commitment-of-traders-report response recorded by direct HTTP with the project FMP_API_KEY on 2026-12-16 for symbol=ES, from=2026-09-01, to=2026-12-01: 13 weekly rows (2026-09-08 through 2026-12-01). The fixture keeps the three newest rows, trimmed to the 11 fields the consumer reads plus symbol as identity; values are the recorded public CFTC figures. Request credentials are not recorded. Each recorded row had 128 fields; the other 116 are not read by any consumer.",
+  "owners": [
+    "cot-contrarian-detector"
+  ],
+  "tier_notes": "The FMP index lists this endpoint as Premium+. HTTP 200 was observed on 2026-12-16 with the recording key, which proves access for that key and symbol only; the plan tier of that key was not checked, so the Premium+ requirement is neither confirmed nor refuted. HTTP 402/403 remains an acquisition failure. The canary probes a fixed 13-week window and does not probe the 156-week lookback depth. The date field is a datetime string such as 2026-12-01 00:00:00; HTTP denials and empty responses are reported as anomalies, never as a successful skip.",
+  "required_fields": {
+    "symbol": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "date": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "name": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "sector": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "contractUnits": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "openInterestAll": {
+      "types": [
+        "int"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "noncommPositionsLongAll": {
+      "types": [
+        "int"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "noncommPositionsShortAll": {
+      "types": [
+        "int"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "pctOfOiNoncommLongAll": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "pctOfOiNoncommShortAll": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "tradersNoncommLongAll": {
+      "types": [
+        "int"
+      ],
+      "nullable": false,
+      "finite": true
+    },
+    "tradersNoncommShortAll": {
+      "types": [
+        "int"
+      ],
+      "nullable": false,
+      "finite": true
+    }
+  },
+  "optional_fields": [],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "ES is the representative COT probe over a fixed populated window; an empty response is reported as an anomaly, not evidence of a quiet market."
+  },
+  "fixture": [
+    {
+      "symbol": "ES",
+      "date": "2026-12-01 00:00:00",
+      "name": "S&P 500 E-Mini (ES)",
+      "sector": "INDICES",
+      "contractUnits": "($50 X S&P 500 INDEX)",
+      "openInterestAll": 2093279,
+      "noncommPositionsLongAll": 284238,
+      "noncommPositionsShortAll": 325648,
+      "pctOfOiNoncommLongAll": 13.6,
+      "pctOfOiNoncommShortAll": 15.6,
+      "tradersNoncommLongAll": 70,
+      "tradersNoncommShortAll": 56
+    },
+    {
+      "symbol": "ES",
+      "date": "2026-11-24 00:00:00",
+      "name": "S&P 500 E-Mini (ES)",
+      "sector": "INDICES",
+      "contractUnits": "($50 X S&P 500 INDEX)",
+      "openInterestAll": 2177354,
+      "noncommPositionsLongAll": 290984,
+      "noncommPositionsShortAll": 343230,
+      "pctOfOiNoncommLongAll": 13.4,
+      "pctOfOiNoncommShortAll": 15.8,
+      "tradersNoncommLongAll": 72,
+      "tradersNoncommShortAll": 59
+    },
+    {
+      "symbol": "ES",
+      "date": "2026-11-17 00:00:00",
+      "name": "S&P 500 E-Mini (ES)",
+      "sector": "INDICES",
+      "contractUnits": "($50 X S&P 500 INDEX)",
+      "openInterestAll": 2096958,
+      "noncommPositionsLongAll": 241667,
+      "noncommPositionsShortAll": 335633,
+      "pctOfOiNoncommLongAll": 11.5,
+      "pctOfOiNoncommShortAll": 16,
+      "tradersNoncommLongAll": 75,
+      "tradersNoncommShortAll": 61
+    }
+  ]
+}

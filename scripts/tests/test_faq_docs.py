@@ -93,6 +93,15 @@ def web_install_section(text: str) -> str:
         flags=re.DOTALL | re.MULTILINE,
     )
     if not match:
+        # getting-started puts the plugin paths first, so its skill-upload
+        # section has its own heading.
+        match = re.search(
+            r"^### (?:Claude web app: upload individual skills"
+            r"|Claude Web App で個別のスキルをアップロードする)\n(.*?)(?=^### |\Z)",
+            text,
+            flags=re.DOTALL | re.MULTILINE,
+        )
+    if not match:
         match = re.search(
             r"^### Claudeウェブアプリで使う場合\n(.*?)(?=^### |\Z)",
             text,
@@ -155,6 +164,18 @@ def test_existing_entry_points_describe_current_web_skills_access() -> None:
         assert "Code execution" in section
         assert "Settings > Skills" not in section
         assert "Settings → Skills" not in section
+
+
+def test_web_download_step_offers_a_single_archive_without_a_release() -> None:
+    repo = "https://github.com/tradermonty/claude-trading-skills"
+    for path in (README_EN, README_JA, GETTING_STARTED_EN, GETTING_STARTED_JA):
+        section = web_install_section(read(path))
+        first_step = section.split("\n2. ", 1)[0]
+        assert f"]({repo}/tree/main/skill-packages)" in first_step, path
+        assert "Download raw file" in first_step, path
+        assert f"]({repo}/releases/latest)" in first_step, path
+        assert "SHA256SUMS" in first_step, path
+        assert "Code > Download ZIP" in section, path
 
 
 def test_existing_entry_points_do_not_require_a_paid_plan_for_web_skills() -> None:

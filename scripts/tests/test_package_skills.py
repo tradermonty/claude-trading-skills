@@ -268,3 +268,28 @@ def test_corrupt_compressed_member_reports_drift(tmp_path: Path, capsys) -> None
     assert not check_skill(skill, output)
     diagnostic = capsys.readouterr().out
     assert "Unreadable archive member: 'demo-skill/SKILL.md'" in diagnostic
+
+
+def test_archive_rejects_local_files_even_when_present_in_source(tmp_path: Path) -> None:
+    skill = tmp_path / "demo"
+    (skill / "assets").mkdir(parents=True)
+    output = tmp_path / "out"
+    public = ["SKILL.md", ".env.example", "assets/.env.template", ".coveragerc", ".editorconfig"]
+    local = [
+        ".env",
+        ".envrc",
+        ".coverage",
+        "assets/.env.local",
+        "assets/.coverage.host.42",
+        ".ENV.production",
+    ]
+    for name in public + local:
+        (skill / name).write_text("fixture")
+    archive = package_skill(skill, output)
+    with ZipFile(archive) as z:
+        assert set(z.namelist()) == {f"demo/{name}" for name in public}
+    assert check_skill(skill, output)
+    with ZipFile(archive, "a") as z:
+        z.writestr("demo/.env", "fixture")
+    assert not check_skill(skill, output)
+    assert all((skill / name).read_text() == "fixture" for name in local)

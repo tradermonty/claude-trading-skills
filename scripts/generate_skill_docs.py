@@ -46,6 +46,7 @@ HAND_WRITTEN = frozenset(
         "quant-method-selector",
         "relative-strength-ranker",
         "theme-detector",
+        "trading-strategy-auditor",
         "us-market-bubble-detector",
         "us-stock-analysis",
         "vcp-screener",

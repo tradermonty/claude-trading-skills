@@ -1,0 +1,114 @@
+{
+  "artifacts": [
+    {
+      "id": "shot",
+      "path": "result.png",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "screenshot",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "497790947d4666760ce38f3c00e852c71fdb66cae849bae8e9ede352719e1581"
+    }
+  ],
+  "as_of": "2025-01-15",
+  "calendar": null,
+  "claim": {
+    "benchmark": "Synthetic Index",
+    "claim_scope": "standalone",
+    "comparator_series_id": "benchmark",
+    "costs": {
+      "basis": "net",
+      "commission_bps": 1,
+      "description": "fees included in net NAV",
+      "slippage_bps": 2
+    },
+    "decision_criteria": {
+      "min_worthwhile_improvement": 0.01,
+      "resamples": 500,
+      "stop_rules": []
+    },
+    "decision_inputs": [
+      "close_price"
+    ],
+    "goal": "return",
+    "has_ml_component": false,
+    "period": {
+      "end": "2024-12-31",
+      "start": "2024-01-02"
+    },
+    "primary_metric": {
+      "direction": "higher_is_better",
+      "name": "cagr"
+    },
+    "provenance": {
+      "comparator_series_id": {
+        "fixed_before_testing": true
+      },
+      "min_worthwhile_improvement": {
+        "fixed_before_testing": true
+      },
+      "primary_metric": {
+        "fixed_before_testing": true
+      },
+      "risk_limits": {
+        "fixed_before_testing": true
+      },
+      "stop_rules": {
+        "fixed_before_testing": true
+      },
+      "stress_windows": {
+        "fixed_before_testing": true
+      }
+    },
+    "reported_metrics": [
+      {
+        "convention": null,
+        "decimals": 2,
+        "metric": "cagr",
+        "source_artifact": "shot",
+        "value": 0.85
+      }
+    ],
+    "required_checks": [],
+    "risk_limits": {
+      "max_drawdown": null
+    },
+    "rule_frozen": true,
+    "selection_adjusted": false,
+    "strategy": {
+      "name": "Synthetic Timing Demo",
+      "version": "1.0.0"
+    },
+    "ticket_id": null,
+    "trading_clock": {
+      "decision_time": "close",
+      "execution": "next_session_open",
+      "execution_lag_sessions": 1,
+      "observation_time": "close",
+      "timezone": "America/New_York"
+    },
+    "units": {
+      "currency": "USD",
+      "return_unit": "decimal"
+    },
+    "universe": {
+      "justification": "synthetic single instrument for tests",
+      "kind": "single_instrument",
+      "name": "SYNTH-ETF"
+    }
+  },
+  "distributions": null,
+  "episodes": null,
+  "fills": null,
+  "full_audit_evidence": null,
+  "requested_mode": "quick_review",
+  "run_id": "run-unit-001",
+  "schema": "trading_strategy_audit_manifest",
+  "schema_version": "1.0",
+  "series": [],
+  "stress_windows": [],
+  "trial_history": null,
+  "upstream_evidence": []
+}

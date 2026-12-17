@@ -60,7 +60,14 @@ def test_unknown_distinct_from_zero(inputs, axis):
 
 @pytest.mark.parametrize(
     "field",
-    ["counterparty", "persistence", "resolution", "control", "falsifier", "evidence_source"],
+    [
+        "counterparty",
+        "persistence",
+        "resolution",
+        "control",
+        "falsifier",
+        "evidence_source",
+    ],
 )
 def test_required(inputs, field):
     inputs[0]["candidates"][2][field] = " "
@@ -118,3 +125,50 @@ def test_same_batch_alias_is_variant_even_when_representative_filtered(inputs):
         ("addition-6", "parameter_variant"),
     ]
     assert search(*inputs, horizon=6)["ranked"] == [rows[1]]
+
+
+def test_duplicate_json_keys_rejected(tmp_path):
+    """A repeated key must fail loudly, not silently keep the last value."""
+    catalog_src = (ROOT / "examples" / "equity_catalog.json").read_text()
+    ledger_src = (ROOT / "examples" / "equity_ledger.json").read_text()
+    dup_ledger = ledger_src.replace(
+        '"status": "blocked"', '"status": "blocked", "status": "tested"', 1
+    )
+    assert dup_ledger != ledger_src
+    catalog_path = tmp_path / "catalog.json"
+    ledger_path = tmp_path / "ledger.json"
+    catalog_path.write_text(catalog_src)
+    ledger_path.write_text(dup_ledger)
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "scripts/equity_search.py",
+            "--catalog",
+            str(catalog_path),
+            "--ledger",
+            str(ledger_path),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode != 0
+    assert "duplicate" in (proc.stderr + proc.stdout).lower()
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda catalog, ledger: ledger["entries"][0].update(blocked=True),
+        lambda catalog, ledger: catalog["candidates"][0].update(lookahead=True),
+        lambda catalog, ledger: catalog["candidates"][0]["control"].update(uses_close=True),
+        lambda catalog, ledger: catalog["families"][0].update(bogus=True),
+        lambda catalog, ledger: catalog.update(bogus=True),
+        lambda catalog, ledger: ledger.update(blocked_entries=[]),
+    ],
+)
+def test_unknown_fields_rejected(inputs, mutate):
+    mutate(*inputs)
+    with pytest.raises(ValueError, match="unexpected"):
+        search(*inputs)

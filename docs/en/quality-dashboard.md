@@ -19,7 +19,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 84 | 63 | 15 | 3 | 81 | 81 | 0 |
+| 85 | 63 | 16 | 3 | 82 | 82 | 0 |
 
 ## Test coverage
 
@@ -39,7 +39,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 39 |
+| offline (no external data source) | 40 |
 
 ## Beta pipeline
 
@@ -58,6 +58,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | `stockbee-momentum-burst-screener` | not yet measured |
 | `stockbee-setup-fluency-trainer` | not yet measured |
 | `trade-performance-coach` | not yet measured |
+| `trading-strategy-auditor` | not yet measured |
 | `us-undervalued-growth-screener` | not yet measured |
 | `vcp-intraday-entry` | not yet measured |
 
@@ -140,6 +141,7 @@ Snapshot as of: `2026-11-17T15:35:54Z`
 | **Trade Performance Coach** (`trade-performance-coach`) | beta | yes | yes | 96.2% |
 | **Trader Memory Core** (`trader-memory-core`) | production | yes | yes | 89.0% |
 | **Trading Skills Navigator** (`trading-skills-navigator`) | production | yes | yes | 86.1% |
+| **Trading Strategy Auditor** (`trading-strategy-auditor`) | beta | yes | yes | not yet measured |
 | **Uptrend Analyzer** (`uptrend-analyzer`) | production | yes | yes | 93.9% |
 | **US Market Bubble Detector** (`us-market-bubble-detector`) | production | yes | yes | 96.2% |
 | **US Stock Analysis** (`us-stock-analysis`) | production | no | no | not yet measured |

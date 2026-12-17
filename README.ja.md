@@ -122,9 +122,10 @@ FMP / FINVIZ / Alpaca の有料サブスクをまだ持っていない場合は�
 更新時は [変更履歴](CHANGELOG.md) と [リリース互換性・移行ポリシー](docs/dev/release-compatibility.md) を確認してください。
 
 ### Claudeウェブアプリで使う場合
-1. [最新のGitHub Release](https://github.com/tradermonty/claude-trading-skills/releases/latest)から利用したいスキルの`.skill`アセットと`SHA256SUMS`をダウンロードし、[リリースポリシー](docs/dev/release-compatibility.md)に従ってハッシュを確認します。Releasesページが空の場合は、下記のソースフォルダの導入方法を使うか、`scripts/package_skills.py`でローカルパッケージを生成してください。
+1. [GitHub Releases](https://github.com/tradermonty/claude-trading-skills/releases/latest) が空の場合は、[スキル一覧](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages)で使いたいファイル（例 `position-sizer.skill`）を開き、**Download raw file** を押します。`main` は開発版です。複数のファイルを組み合わせる場合は同じコミットから取得してください。
+   タグ付きのリリースがある場合はそちらを優先し、同じタグの `.skill` と `SHA256SUMS` を取得して[ハッシュを確認](docs/dev/release-compatibility.md)します。他のコミットのファイルにこのチェックサムは使えません。
 2. 個人アカウントでは**Settings > Capabilities**を開き、**Code execution and file creation**を有効にします。Team/Enterpriseでは組織オーナーによる有効化が必要な場合があります。
-3. **Customize > Skills**でZIPをアップロードし、一覧への表示を確認して、必要に応じて有効化します（Anthropicの[最新のSkillsヘルプ](https://support.claude.com/en/articles/12512180-use-skills-in-claude)も参照）。
+3. **Customize > Skills**でダウンロードした `.skill` ファイルをアップロードし、一覧への表示を確認して、必要に応じて有効化します（Anthropicの[最新のSkillsヘルプ](https://support.claude.com/en/articles/12512180-use-skills-in-claude)も参照）。
 
 > 注意: GitHubの**Code > Download ZIP**で得られるリポジトリ全体のZIPは、スキルやプラグインのパッケージではなく、アップロードには使えません。スキルごとの`.skill`ファイルをアップロードするか、[エージェント向けスキルマーケットプレイスの導入](#エージェント向けスキルマーケットプレイスの導入)の手順でテーマ別プラグインを導入してください。
 
@@ -312,6 +313,7 @@ portfolio パックには、仮説エクスポート時に必要な `edge-candid
 | **Stanley Druckenmiller Investment** (`stanley-druckenmiller-investment`) | Druckenmiller Strategy Synthesizer - Integrates 8 upstream skill outputs (Market Breadth, Uptrend Analysis, Market Top, Macro Regime, FTD Detector, VCP Screener, Theme Detector, CANSLIM Screener) into a unified conviction score (0-100),... | `local_calculation` — | workflow_step | production |
 | **Stockbee 20% Study** (`stockbee-20pct-study`) | Build a daily Stockbee-style +20%/-20% mover event study, classify catalysts and setup context, update forward outcomes, and export evidence-backed edge hints without treating movers as buy/sell signals. | `fmp` **required**, `prices_json` optional, `news_events_json` optional, `websearch` optional, `local_calculation` — | workflow_step | beta |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | Detect backtest iteration stagnation and generate structurally different strategy pivot proposals when parameter tuning reaches a local optimum. | `local_calculation` — | research_only | production |
+| **Trading Strategy Auditor** (`trading-strategy-auditor`) | Audit a completed backtest by binding evidence files to the run, recomputing metrics from dated series, and ending with one research disposition; never authorizes live trading. | `local_calculation` —, `csv_input` **required** | research_only | beta |
 
 ### アドバンスト・サテライト（Advanced Satellite）
 

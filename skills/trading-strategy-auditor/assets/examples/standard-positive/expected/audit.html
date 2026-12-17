@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Trading Strategy Audit run-unit-001</title>
+<style>body{font-family:system-ui,sans-serif;margin:2rem;max-width:68rem;color:#1a1a1a}table{border-collapse:collapse;width:100%;margin:.5rem 0 1.5rem}th,td{border:1px solid #bbb;padding:.3rem .5rem;text-align:left;vertical-align:top;font-size:.9rem}th{background:#f0f0f0}.disp{font-size:1.4rem;font-weight:bold}.FAIL{color:#a40000}.WARN{color:#8a5a00}.NOT_TESTED{color:#555}.PASS{color:#1b6e1b}</style></head><body>
+<h1>Trading Strategy Audit: run-unit-001</h1>
+<p class="disp" data-disposition="SHADOW_REVIEW_CANDIDATE">Disposition: SHADOW_REVIEW_CANDIDATE</p>
+<p><em>research only; not approval to trade</em> (trade_authorization: NOT_AUTHORIZED)</p>
+<p>Requested mode: standard_audit; achieved mode: standard_audit. Manifest manifest.json sha256 994bee55a421. Auditor version 1.0.0.</p>
+<p>Strategy: Synthetic Timing Demo 1.0.0</p>
+<h2>Blocking reasons</h2>
+<p>None.</p>
+<h2>Checks</h2>
+<table><tr><th>Check</th><th>Probe</th><th>Class</th><th>Status</th><th>Origin</th><th>Reason</th></tr>
+<tr data-check-id="A1" data-status="PASS"><td><b>A1</b> Does it reproduce?</td><td></td><td>applicable</td><td class="PASS">PASS</td><td>imported, independently_calculated</td><td>all required probes passed</td></tr>
+<tr data-check-id="A1" data-probe-id="calendar_declared" data-status="PASS"><td>A1</td><td>calendar_declared</td><td>testability</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A1" data-probe-id="strategy_series_verified" data-status="PASS"><td>A1</td><td>strategy_series_verified</td><td>testability</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A1" data-probe-id="metrics_recomputed" data-status="PASS"><td>A1</td><td>metrics_recomputed</td><td>testability</td><td class="PASS">PASS</td><td>independently_calculated</td><td>CAGR not tested: period_under_one_year</td></tr>
+<tr data-check-id="A1" data-probe-id="reported_vs_recomputed" data-status="NOT_TESTED"><td>A1</td><td>reported_vs_recomputed</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no reported series metric to compare</td></tr>
+<tr data-check-id="A1" data-probe-id="upstream_assessment" data-status="PASS"><td>A1</td><td>upstream_assessment</td><td>optional</td><td class="PASS">PASS</td><td>imported</td><td></td></tr>
+<tr data-check-id="A1" data-probe-id="upstream_inputs_consistency" data-status="PASS"><td>A1</td><td>upstream_inputs_consistency</td><td>optional</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A1" data-probe-id="upstream_context" data-status="NOT_TESTED"><td>A1</td><td>upstream_context</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no design review or research plan supplied</td></tr>
+<tr data-check-id="A1" data-probe-id="replay_divergence" data-status="NOT_TESTED"><td>A1</td><td>replay_divergence</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no replay evidence supplied</td></tr>
+<tr data-check-id="A1" data-probe-id="upstream_score_only" data-status="PASS"><td>A1</td><td>upstream_score_only</td><td>info</td><td class="PASS">PASS</td><td>imported</td><td>the upstream quality_score, verdict and any DEPLOY decision are scores, not approval; they never change this audit&#x27;s status</td></tr>
+<tr data-check-id="A2" data-status="PASS"><td><b>A2</b> Was the decision possible then?</td><td></td><td>applicable</td><td class="PASS">PASS</td><td>imported, reported</td><td>all required probes passed</td></tr>
+<tr data-check-id="A2" data-probe-id="declared_clock" data-status="PASS"><td>A2</td><td>declared_clock</td><td>advancement</td><td class="PASS">PASS</td><td>reported</td><td>declared and internally consistent; not independently verified</td></tr>
+<tr data-check-id="A2" data-probe-id="future_perturbation" data-status="PASS"><td>A2</td><td>future_perturbation</td><td>advancement</td><td class="PASS">PASS</td><td>imported</td><td></td></tr>
+<tr data-probe-id="future_perturbation"><td colspan="6">tested inputs: [&quot;close_price&quot;]; untested inputs: none</td></tr>
+<tr data-check-id="A2" data-probe-id="perturbation_coverage" data-status="PASS"><td>A2</td><td>perturbation_coverage</td><td>advancement</td><td class="PASS">PASS</td><td>imported</td><td></td></tr>
+<tr data-check-id="A2" data-probe-id="timestamp_trace" data-status="NOT_TESTED"><td>A2</td><td>timestamp_trace</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no source for a timestamp trace in this version</td></tr>
+<tr data-check-id="A3" data-status="NOT_APPLICABLE"><td><b>A3</b> Was the universe knowable?</td><td></td><td>not_applicable</td><td class="NOT_APPLICABLE">NOT_APPLICABLE</td><td></td><td>single instrument universe with a stated justification</td></tr>
+<tr data-check-id="A3" data-probe-id="dividend_treatment" data-status="PASS"><td>A3</td><td>dividend_treatment</td><td>advancement</td><td class="PASS">PASS</td><td>reported</td><td>declared and internally consistent; not independently verified</td></tr>
+<tr data-check-id="A4" data-status="PASS"><td><b>A4</b> Could orders have filled?</td><td></td><td>applicable</td><td class="PASS">PASS</td><td>independently_calculated</td><td>all required probes passed</td></tr>
+<tr data-check-id="A4" data-probe-id="fills_sanity" data-status="NOT_TESTED"><td>A4</td><td>fills_sanity</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no usable fills supplied</td></tr>
+<tr data-check-id="A4" data-probe-id="trade_reconciliation" data-status="NOT_TESTED"><td>A4</td><td>trade_reconciliation</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no fills and no trade-level claim</td></tr>
+<tr data-check-id="A4" data-probe-id="cost_stress" data-status="PASS"><td>A4</td><td>cost_stress</td><td>advancement</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A4" data-probe-id="price_availability" data-status="NOT_TESTED"><td>A4</td><td>price_availability</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no source in this version</td></tr>
+<tr data-check-id="A4" data-probe-id="capacity" data-status="NOT_TESTED"><td>A4</td><td>capacity</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no source in this version</td></tr>
+<tr data-check-id="A4" data-probe-id="borrow" data-status="NOT_TESTED"><td>A4</td><td>borrow</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no source in this version</td></tr>
+<tr data-check-id="A4" data-probe-id="financing" data-status="NOT_TESTED"><td>A4</td><td>financing</td><td>optional</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no source in this version</td></tr>
+<tr data-check-id="A5" data-status="PASS"><td><b>A5</b> How uncertain is the benefit?</td><td></td><td>applicable</td><td class="PASS">PASS</td><td>independently_calculated</td><td>all required probes passed</td></tr>
+<tr data-check-id="A5" data-probe-id="paired_inputs" data-status="PASS"><td>A5</td><td>paired_inputs</td><td>testability</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A5" data-probe-id="paired_interval" data-status="PASS"><td>A5</td><td>paired_interval</td><td>advancement</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A5" data-probe-id="goal_measure" data-status="PASS"><td>A5</td><td>goal_measure</td><td>advancement</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A6" data-status="PASS"><td><b>A6</b> How much was searched?</td><td></td><td>applicable</td><td class="PASS">PASS</td><td>imported, independently_calculated</td><td>all required probes passed</td></tr>
+<tr data-check-id="A6" data-probe-id="trial_count" data-status="PASS"><td>A6</td><td>trial_count</td><td>advancement</td><td class="PASS">PASS</td><td>imported</td><td></td></tr>
+<tr data-check-id="A6" data-probe-id="holdout_reuse" data-status="PASS"><td>A6</td><td>holdout_reuse</td><td>advancement</td><td class="PASS">PASS</td><td>imported</td><td></td></tr>
+<tr data-check-id="A6" data-probe-id="deflated_sharpe" data-status="PASS"><td>A6</td><td>deflated_sharpe</td><td>optional</td><td class="PASS">PASS</td><td>independently_calculated</td><td>no min_dsr declared; the value is reported only</td></tr>
+<tr data-check-id="A7" data-status="PASS"><td><b>A7</b> Does it survive small changes?</td><td></td><td>applicable</td><td class="PASS">PASS</td><td>imported, independently_calculated</td><td>all required probes passed</td></tr>
+<tr data-check-id="A7" data-probe-id="sensitivity_variants" data-status="PASS"><td>A7</td><td>sensitivity_variants</td><td>advancement</td><td class="PASS">PASS</td><td>imported</td><td></td></tr>
+<tr data-check-id="A7" data-probe-id="concentration" data-status="PASS"><td>A7</td><td>concentration</td><td>advancement</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A7" data-probe-id="ml_ablation" data-status="PASS"><td>A7</td><td>ml_ablation</td><td>optional</td><td class="PASS">PASS</td><td>imported</td><td>an ablation variant was supplied; its result is shown in sensitivity_variants</td></tr>
+<tr data-check-id="A7" data-probe-id="residual_sensitivity" data-status="PASS"><td>A7</td><td>residual_sensitivity</td><td>info</td><td class="PASS">PASS</td><td>imported</td><td>residual-edge model variants (from an upstream file, not trusted): ff3: BASELINE_EXPLAINED</td></tr>
+<tr data-check-id="A8" data-status="PASS"><td><b>A8</b> What explains the gain?</td><td></td><td>applicable</td><td class="PASS">PASS</td><td>imported, independently_calculated</td><td>all required probes passed</td></tr>
+<tr data-check-id="A8" data-probe-id="exposure_matched_control" data-status="PASS"><td>A8</td><td>exposure_matched_control</td><td>advancement</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A8" data-probe-id="hindsight_controls" data-status="NOT_TESTED"><td>A8</td><td>hindsight_controls</td><td>info</td><td class="NOT_TESTED">NOT_TESTED</td><td></td><td>no hindsight control supplied</td></tr>
+<tr data-check-id="A8" data-probe-id="factor_tilts" data-status="PASS"><td>A8</td><td>factor_tilts</td><td>optional</td><td class="PASS">PASS</td><td>imported</td><td></td></tr>
+<tr data-check-id="A9" data-status="PASS"><td><b>A9</b> When does it work?</td><td></td><td>applicable</td><td class="PASS">PASS</td><td>imported, independently_calculated</td><td>all required probes passed</td></tr>
+<tr data-check-id="A9" data-probe-id="stress_windows" data-status="PASS"><td>A9</td><td>stress_windows</td><td>optional</td><td class="PASS">PASS</td><td>independently_calculated</td><td></td></tr>
+<tr data-check-id="A9" data-probe-id="residual_regimes" data-status="PASS"><td>A9</td><td>residual_regimes</td><td>info</td><td class="PASS">PASS</td><td>imported</td><td>residual-edge regimes (from an upstream file, not trusted): vol=high n=80 ADEQUATE</td></tr>
+<tr data-check-id="A10" data-status="NOT_APPLICABLE"><td><b>A10</b> Does it improve the portfolio?</td><td></td><td>not_applicable</td><td class="NOT_APPLICABLE">NOT_APPLICABLE</td><td></td><td>standalone research claim; portfolio contribution out of scope</td></tr>
+</table>
+<h2>Series validation</h2><ul>
+<li>All 3 supplied series passed validation.</li>
+</ul>
+<h2>Missing evidence</h2>
+<p>None.</p>
+<h2>Artifacts</h2>
+<table><tr><th>Id</th><th>Role</th><th>Status</th><th>Declared sha256</th><th>Reasons</th></tr>
+<tr data-artifact-id="art-strategy" data-status="verified"><td>art-strategy</td><td>series_csv</td><td>verified</td><td>b619ddd55c11</td><td></td></tr>
+<tr data-artifact-id="art-benchmark" data-status="verified"><td>art-benchmark</td><td>series_csv</td><td>verified</td><td>145ee507c230</td><td></td></tr>
+<tr data-artifact-id="art-control" data-status="verified"><td>art-control</td><td>series_csv</td><td>verified</td><td>87a82819b81e</td><td></td></tr>
+<tr data-artifact-id="ledger" data-status="verified"><td>ledger</td><td>trial_ledger</td><td>verified</td><td>30f59cf30ed3</td><td></td></tr>
+<tr data-artifact-id="per" data-status="verified"><td>per</td><td>perturbation_evidence</td><td>verified</td><td>4f7212cb6edc</td><td></td></tr>
+<tr data-artifact-id="sen" data-status="verified"><td>sen</td><td>sensitivity_evidence</td><td>verified</td><td>65404ad39abd</td><td></td></tr>
+<tr data-artifact-id="be" data-status="verified"><td>be</td><td>upstream_report</td><td>verified</td><td>f121b89c731c</td><td></td></tr>
+<tr data-artifact-id="res" data-status="verified"><td>res</td><td>upstream_report</td><td>verified</td><td>803b03149cf2</td><td></td></tr>
+</table>
+<h2>Next actions</h2><ul>
+<li>human_review: Recommend human review for prospective paper observation only. This is not approval to trade.</li>
+</ul>
+<p>research only; not approval to trade.</p>
+</body></html>

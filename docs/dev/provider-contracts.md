@@ -36,6 +36,8 @@ config/provider-contracts/
     income-statement.v2.json
     ratios.v2.json
     economic-calendar.v2.json
+    aftermarket-quote.v1.json
+    commitment-of-traders-report.v1.json
   trader-monty/
     market-breadth-data.v1.json
     market-breadth-summary.v1.json
@@ -978,21 +980,23 @@ endpoints, and are excluded.
 | `sp500-constituent` (v3 alias: `sp500_constituent`) | ✅ `sp500-constituent.v1.json` | vcp-screener, parabolic-short-trade-planner call `get_sp500_constituents`; pead-screener/earnings-trade-analyzer/ibd-distribution-day-monitor vendor the compat rename but do not call it | covered |
 | `income-statement` | ✅ `income-statement.v2.json` | canslim-screener, dividend-growth-pullback-screener, value-dividend-screener — ad-hoc consumers (their own inline FMP fetch layer) | — |
 | `ratios` | ✅ `ratios.v2.json` | value-dividend-screener — ad-hoc consumer | — |
-| `profile-bulk` | ❌ | parabolic-short-trade-planner | slice 2 |
+| `profile-bulk` | ⛔ plan-gated, see "Plan-gated FMP endpoints (#967)" | parabolic-short-trade-planner (`get_profile_bulk`, no caller in `skills/*/scripts`) | no contract until a plan serves it |
 | `aftermarket-quote` | ✅ `aftermarket-quote.v1.json` | parabolic-short-trade-planner (client method; not wired into pre-market planning) | — |
-| `institutional-ownership/symbol-positions-summary` | ❌ | canslim-screener | slice 2 |
-| `etf/holdings` | ❌ | theme-detector | slice 2 |
+| `institutional-ownership/symbol-positions-summary` | ⛔ plan-gated, see "Plan-gated FMP endpoints (#967)" | canslim-screener, institutional-flow-tracker | no contract until a plan serves it |
+| `etf/holdings` | ⛔ plan-gated, see "Plan-gated FMP endpoints (#967)" | theme-detector | no contract until a plan serves it |
 | `economic-calendar` | ✅ | economic-calendar-fetcher | recorded contract + consumer validation; #332 economic-calendar slice |
 | `historical-price-eod/light` | ✅ | news-reaction-failure-analyzer | recorded SPY window; finite price contract |
-| `commitment-of-traders-report` | ❌ | cot-contrarian-detector | slice 2 |
+| `commitment-of-traders-report` | ✅ `commitment-of-traders-report.v1.json` | cot-contrarian-detector (`get_report`; the market list `commitment-of-traders-list` is a separate endpoint with no contract) | recorded 2026-12-16, fixed ES window |
 
-This table defines slice 2's completion criteria: every row marked ❌ needs its own
-contract file before slice 2 can close. `company-screener` (✅ as of slice 2a)
+This table defines slice 2's completion criteria: every row needs either its own
+contract file (✅) or a recorded plan-gating decision (⛔). No row may stay ❌;
+`scripts/tests/test_fmp_endpoint_inventory.py` enforces this. `company-screener` (✅ as of slice 2a)
 also carries the field-usage inventory across its ten ad-hoc consumers, and the
 headings above now name the two remaining deferred pieces for that endpoint:
-consumer zero-result reason codes (slice 2b) and the remaining ❌ rows (each its
-own endpoint contract; several need dynamic-date or weekly-report recording
-windows for the canary query, e.g. `economic-calendar` / `commitment-of-traders-report`).
+consumer zero-result reason codes (slice 2b) and the former ❌ rows. Those are now
+either contracted (`commitment-of-traders-report`, recorded over a fixed historical
+window like `economic-calendar`) or recorded as plan-gated (see the section at the
+end of the Issue #967 notes).
 
 ## All-null detection follow-up (#332)
 
@@ -1056,7 +1060,7 @@ was bypassed. Binance has no recorded real response and no scheduled canary,
 by decision, not by omission.
 
 - Providers still without contracts: none of the providers listed in #966. Binance (offline-only, see "Binance funding contract"), Alpaca (offline-only, see "Alpaca contracts"), yfinance and FXMacroData (see "yfinance download contracts" and "FXMacroData calendar contract") are covered. CoinGecko coverage includes the three endpoints consumed by crypto-regime-analyzer: coins/markets, global and bitcoin market_chart. Other providers and cross-asset/operational acceptance remain separate.
-- Every `/stable` endpoint above marked ❌ in the "Covered in slice 1" column.
+- The three plan-gated `/stable` endpoints above (⛔); they need a plan that serves them before a real contract can be recorded.
 - Fixing the `earnings-calendar` `time` gap (#352) — only documented here.
 - Promoting the canary to fail-closed.
 - `skills-index.yaml` schema changes.
@@ -1371,13 +1375,39 @@ any network request. The weekly workflow and its configured API key are
 unchanged. Direct entitlement has not been verified locally; HTTP denials and
 empty responses are reported as anomalies, never counted as successful skips.
 
-Issue #967 remains open: `profile-bulk`,
-`institutional-ownership/symbol-positions-summary`, `etf/holdings` and
-`commitment-of-traders-report` still need recorded contracts, consumer tests
-and canary coverage or explicit plan-gating decisions. The local environment
-has no `FMP_API_KEY`, and the connected FMP tools do not expose these four
-endpoints. Their fixtures must be recorded using an authorized access path;
-synthetic examples must not be described as real provider recordings.
+Issue #967 is completed by the following two changes, recorded 2026-12-16.
+
+`commitment-of-traders-report` has a recorded contract,
+`config/provider-contracts/fmp/commitment-of-traders-report.v1.json`. It was recorded
+by a direct HTTP call with `FMP_API_KEY`: HTTP 200, 13 weekly rows for `symbol=ES`,
+`from=2026-09-01`, `to=2026-12-01`. The twelve required fields are the eleven fields
+`cot-contrarian-detector` reads from report rows, plus `symbol` as the row's identity.
+The fixture is the three newest rows, trimmed to those fields. The consumer test is
+`skills/cot-contrarian-detector/scripts/tests/test_cot_report_contract.py` and the
+root test is `scripts/tests/test_cot_report_provider_contract.py`. The canary
+discovers the contract on its own: one GET per endpoint, and the default FMP budget
+grows from 12 to 13 requests. The same key returned the data, but its plan tier was
+not checked, so the index's Premium+ note is neither confirmed nor refuted. The market
+list endpoint `commitment-of-traders-list` is not covered by any contract.
+
+### Plan-gated FMP endpoints (#967)
+
+Three endpoints could not be recorded because the available key is refused. On
+2026-12-16 each returned HTTP 402 "Restricted Endpoint ... not available under your
+current subscription" for the query shown. No contract, fixture or canary probe is
+added for them, because a synthetic fixture would pass as a recording. Their inventory
+rows are marked ⛔, and `scripts/tests/test_fmp_endpoint_inventory.py` fails if any
+row is ❌ or if a ⛔ endpoint gains a contract file without the row being updated.
+
+| Endpoint | Query probed | Consumer behaviour when refused |
+|---|---|---|
+| `profile-bulk` | `part=0` | `get_profile_bulk` returns `None` on a non-list or empty answer (`skills/parabolic-short-trade-planner/scripts/fmp_client.py:594`). Nothing under `skills/*/scripts` calls it, so a refusal changes no report. |
+| `institutional-ownership/symbol-positions-summary` | `symbol=AAPL&year=2025&quarter=3` | canslim-screener's client sets `_last_error = "plan_gated"` on HTTP 402 (`skills/canslim-screener/scripts/fmp_client.py:276`) and tries four quarters, so a refused key spends four calls per stock. It then tries the v3 holder list, whose failure overwrites `_last_error`, so the recorded reason is not necessarily `plan_gated`, and returns `None`. The I component continues with the Finviz fallback (`skills/canslim-screener/scripts/calculators/institutional_calculator.py:98-106`), and `screen_canslim.py:406-413` records the reason as unavailable for I when no ownership percentage is found. institutional-flow-tracker reads the same endpoint (`skills/institutional-flow-tracker/scripts/track_institutional_flow.py:143`). A refused summary fetch counts the stock as failed, so the run exits 1 with `incomplete_evaluation` (`track_institutional_flow.py:93-94`). |
+| `etf/holdings` | `symbol=SPY` | theme-detector's `fetch_theme_data` returns `None`. `_fetch_etf_holdings` logs a warning, records an FMP failure and returns an empty list (`skills/theme-detector/scripts/representative_stock_selector.py:563-565`). After three consecutive failures the FMP source is disabled (`:31`, `:755`), and the selector falls back to `static_stocks` (`:389-391`). |
+
+To replace a ⛔ row with a real contract, the key must be on a plan that serves the
+endpoint. Record the live response, add the contract, consumer test and root test as
+for `commitment-of-traders-report`, and change the row to ✅.
 
 ## Binance funding contract (Issue #966)
 

@@ -59,6 +59,7 @@ def test_expected_contracts_are_present():
     assert set(FMP_CONTRACTS) == {
         "company-screener",
         "aftermarket-quote",
+        "commitment-of-traders-report",
         "sp500-constituent",
         "profile",
         "quote",
@@ -653,6 +654,8 @@ def test_module_imports_with_requests_blocked():
 def _stub_fetch_ok(path, query):
     if path == "/stable/aftermarket-quote":
         return 200, copy.deepcopy(CONTRACTS["aftermarket-quote"].fixture)
+    if path == "/stable/commitment-of-traders-report":
+        return 200, copy.deepcopy(CONTRACTS["commitment-of-traders-report"].fixture)
     if path == "/stable/historical-price-eod/light":
         return 200, copy.deepcopy(CONTRACTS["historical-price-eod-light"].fixture)
     if path == "/stable/sp500-constituent":
@@ -692,6 +695,7 @@ def test_canary_success_writes_report_and_never_leaks_the_key(tmp_path, monkeypa
     report = json.loads(report_path.read_text(encoding="utf-8"))
     assert set(report["contracts"]) == {
         "aftermarket-quote",
+        "commitment-of-traders-report",
         "company-screener",
         "sp500-constituent",
         "profile",

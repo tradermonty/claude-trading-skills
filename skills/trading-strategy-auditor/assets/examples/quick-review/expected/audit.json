@@ -1,0 +1,992 @@
+{
+  "achieved_mode": "quick_review",
+  "artifacts": [
+    {
+      "id": "shot",
+      "path": "result.png",
+      "producer": "unit-test",
+      "producer_version": null,
+      "reasons": [
+        "hash-checked only; content not read by this version"
+      ],
+      "role": "screenshot",
+      "sha256_actual": "497790947d4666760ce38f3c00e852c71fdb66cae849bae8e9ede352719e1581",
+      "sha256_declared": "497790947d4666760ce38f3c00e852c71fdb66cae849bae8e9ede352719e1581",
+      "status": "hash_checked_unprocessed"
+    }
+  ],
+  "blocking_reasons": [
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A1",
+      "code": "calendar_declared_not_tested",
+      "floor": "INSUFFICIENT_EVIDENCE",
+      "message": "no calendar declared; gap and coverage probes cannot run",
+      "probe_id": "calendar_declared"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A1",
+      "code": "metrics_recomputed_not_tested",
+      "floor": "INSUFFICIENT_EVIDENCE",
+      "message": "strategy series not verified",
+      "probe_id": "metrics_recomputed"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A1",
+      "code": "reported_vs_recomputed_not_tested",
+      "floor": "INSUFFICIENT_EVIDENCE",
+      "message": "strategy series not verified; reported metrics stay reported-only",
+      "probe_id": "reported_vs_recomputed"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A1",
+      "code": "strategy_series_verified_not_tested",
+      "floor": "INSUFFICIENT_EVIDENCE",
+      "message": "no strategy series supplied",
+      "probe_id": "strategy_series_verified"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A5",
+      "code": "paired_inputs_not_tested",
+      "floor": "INSUFFICIENT_EVIDENCE",
+      "message": "declared comparator series not supplied",
+      "probe_id": "paired_inputs"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": null,
+      "code": "quick_review_only",
+      "floor": "INSUFFICIENT_EVIDENCE",
+      "message": "Quick Review alone cannot advance a strategy; supply the listed evidence files.",
+      "probe_id": null
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A2",
+      "code": "future_perturbation_not_tested",
+      "floor": "HOLD",
+      "message": "no perturbation evidence supplied",
+      "probe_id": "future_perturbation"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A2",
+      "code": "perturbation_coverage_not_tested",
+      "floor": "HOLD",
+      "message": "no perturbation evidence supplied",
+      "probe_id": "perturbation_coverage"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A3",
+      "code": "dividend_treatment_not_tested",
+      "floor": "HOLD",
+      "message": "no strategy series supplied; total_return treatment cannot be compared",
+      "probe_id": "dividend_treatment"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A4",
+      "code": "cost_stress_not_tested",
+      "floor": "HOLD",
+      "message": "strategy and comparator series are not verified and aligned",
+      "probe_id": "cost_stress"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A5",
+      "code": "goal_measure_not_tested",
+      "floor": "HOLD",
+      "message": "inputs for the return goal measure are missing or not verified",
+      "probe_id": "goal_measure"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A5",
+      "code": "paired_interval_not_tested",
+      "floor": "HOLD",
+      "message": "paired inputs are not verified, so no interval was computed",
+      "probe_id": "paired_interval"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A6",
+      "code": "holdout_reuse_not_tested",
+      "floor": "HOLD",
+      "message": "no trial ledger with a holdout history supplied",
+      "probe_id": "holdout_reuse"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A6",
+      "code": "trial_count_not_tested",
+      "floor": "HOLD",
+      "message": "no trial ledger supplied; trials are unknown",
+      "probe_id": "trial_count"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A7",
+      "code": "concentration_not_tested",
+      "floor": "HOLD",
+      "message": "strategy and comparator series are not verified and aligned",
+      "probe_id": "concentration"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A7",
+      "code": "sensitivity_variants_not_tested",
+      "floor": "HOLD",
+      "message": "no sensitivity evidence supplied",
+      "probe_id": "sensitivity_variants"
+    },
+    {
+      "affected": [],
+      "artifact_id": null,
+      "check_id": "A8",
+      "code": "exposure_matched_control_not_tested",
+      "floor": "HOLD",
+      "message": "no exposure_matched_control series supplied",
+      "probe_id": "exposure_matched_control"
+    }
+  ],
+  "checks": [
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {},
+      "disposition_floor": "INSUFFICIENT_EVIDENCE",
+      "evidence_origin": [],
+      "id": "A1",
+      "next_action": "Declare a calendar (weekdays, all_days or a sessions CSV).",
+      "notes": [],
+      "observed": {},
+      "probes": [
+        {
+          "class": "testability",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "calendar_declared",
+          "observed": null,
+          "reason": "no calendar declared; gap and coverage probes cannot run",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "testability",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "strategy_series_verified",
+          "observed": null,
+          "reason": "no strategy series supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "testability",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "metrics_recomputed",
+          "observed": null,
+          "reason": "strategy series not verified",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "testability",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "reported_vs_recomputed",
+          "observed": null,
+          "reason": "strategy series not verified; reported metrics stay reported-only",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "upstream_inputs_consistency",
+          "observed": null,
+          "reason": "no upstream assessment or run, or the strategy series is not verified",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "upstream_context",
+          "observed": null,
+          "reason": "no design review or research plan supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "replay_divergence",
+          "observed": null,
+          "reason": "no replay evidence supplied",
+          "status": "NOT_TESTED"
+        }
+      ],
+      "reason": "no calendar declared; gap and coverage probes cannot run",
+      "severity": "blocker",
+      "status": "NOT_TESTED",
+      "title": "Does it reproduce?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {
+        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag"
+      },
+      "disposition_floor": "HOLD",
+      "evidence_origin": [
+        "reported"
+      ],
+      "id": "A2",
+      "next_action": "Supply perturbation evidence: rerun with only future rows changed.",
+      "notes": [],
+      "observed": {
+        "declared_clock": {
+          "decision_time": "close",
+          "execution": "next_session_open",
+          "execution_lag_sessions": 1,
+          "observation_time": "close",
+          "timezone": "America/New_York"
+        }
+      },
+      "probes": [
+        {
+          "class": "advancement",
+          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
+          "evidence_origin": "reported",
+          "id": "declared_clock",
+          "observed": {
+            "decision_time": "close",
+            "execution": "next_session_open",
+            "execution_lag_sessions": 1,
+            "observation_time": "close",
+            "timezone": "America/New_York"
+          },
+          "pass_basis": "declared and internally consistent; not independently verified",
+          "reason": "",
+          "status": "PASS"
+        },
+        {
+          "class": "advancement",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "future_perturbation",
+          "observed": null,
+          "reason": "no perturbation evidence supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "advancement",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "perturbation_coverage",
+          "observed": null,
+          "reason": "no perturbation evidence supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "timestamp_trace",
+          "observed": null,
+          "reason": "no source for a timestamp trace in this version",
+          "status": "NOT_TESTED"
+        }
+      ],
+      "reason": "no perturbation evidence supplied",
+      "severity": "blocker",
+      "status": "NOT_TESTED",
+      "title": "Was the decision possible then?"
+    },
+    {
+      "advancement_required": false,
+      "applicability": "not_applicable",
+      "applicability_reason": "single instrument universe with a stated justification",
+      "artifact_refs": [],
+      "criterion": {},
+      "disposition_floor": null,
+      "evidence_origin": [],
+      "id": "A3",
+      "next_action": "",
+      "notes": [],
+      "observed": {},
+      "probes": [
+        {
+          "class": "advancement",
+          "criterion": "total_return declared on the strategy and every compared series, all equal",
+          "evidence_origin": null,
+          "id": "dividend_treatment",
+          "observed": {
+            "total_return_declared": {}
+          },
+          "reason": "no strategy series supplied; total_return treatment cannot be compared",
+          "status": "NOT_TESTED"
+        }
+      ],
+      "reason": "single instrument universe with a stated justification",
+      "severity": "none",
+      "status": "NOT_APPLICABLE",
+      "title": "Was the universe knowable?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {
+        "cost_stress": "break-even extra one-way cost c* (bps per unit turnover) where the primary improvement reaches zero, bisection on [0, 1000] bps, 40 iterations; PASS if c* >= 10 bps"
+      },
+      "disposition_floor": "HOLD",
+      "evidence_origin": [],
+      "id": "A4",
+      "next_action": "Supply verified, aligned strategy and comparator series.",
+      "notes": [],
+      "observed": {},
+      "probes": [
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "fills_sanity",
+          "observed": null,
+          "reason": "no usable fills supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "trade_reconciliation",
+          "observed": null,
+          "reason": "no fills and no trade-level claim",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "advancement",
+          "criterion": "break-even extra one-way cost c* (bps per unit turnover) where the primary improvement reaches zero, bisection on [0, 1000] bps, 40 iterations; PASS if c* >= 10 bps",
+          "evidence_origin": null,
+          "id": "cost_stress",
+          "observed": null,
+          "reason": "strategy and comparator series are not verified and aligned",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "price_availability",
+          "observed": null,
+          "reason": "no source in this version",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "capacity",
+          "observed": null,
+          "reason": "no source in this version",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "borrow",
+          "observed": null,
+          "reason": "no source in this version",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "financing",
+          "observed": null,
+          "reason": "no source in this version",
+          "status": "NOT_TESTED"
+        }
+      ],
+      "reason": "strategy and comparator series are not verified and aligned",
+      "severity": "blocker",
+      "status": "NOT_TESTED",
+      "title": "Could orders have filled?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {
+        "paired_inputs": "declared comparator verified and aligned; at least 126 aligned return days",
+        "paired_interval": "stationary bootstrap (Politis-Romano), same indices for both series, circular wrap; PASS when the lower bound exceeds the minimum worthwhile improvement for every block length"
+      },
+      "disposition_floor": "INSUFFICIENT_EVIDENCE",
+      "evidence_origin": [],
+      "id": "A5",
+      "next_action": "Declare comparator_series_id and supply that series CSV.",
+      "notes": [],
+      "observed": {},
+      "probes": [
+        {
+          "class": "testability",
+          "criterion": "declared comparator verified and aligned; at least 126 aligned return days",
+          "evidence_origin": null,
+          "id": "paired_inputs",
+          "observed": null,
+          "reason": "declared comparator series not supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "advancement",
+          "criterion": "stationary bootstrap (Politis-Romano), same indices for both series, circular wrap; PASS when the lower bound exceeds the minimum worthwhile improvement for every block length",
+          "evidence_origin": null,
+          "id": "paired_interval",
+          "observed": null,
+          "reason": "paired inputs are not verified, so no interval was computed",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "advancement",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "goal_measure",
+          "observed": null,
+          "reason": "inputs for the return goal measure are missing or not verified",
+          "status": "NOT_TESTED"
+        }
+      ],
+      "reason": "declared comparator series not supplied",
+      "severity": "blocker",
+      "status": "NOT_TESTED",
+      "title": "How uncertain is the benefit?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {
+        "deflated_sharpe": "Bailey and Lopez de Prado Deflated Sharpe: complete ledger, 2 <= effective trials <= raw count, finite trial Sharpes, at least 30 returns; annualized trial Sharpes divided by sqrt(periods_per_year)"
+      },
+      "disposition_floor": "HOLD",
+      "evidence_origin": [],
+      "id": "A6",
+      "next_action": "Supply a complete trial ledger (every trial tried).",
+      "notes": [],
+      "observed": {},
+      "probes": [
+        {
+          "class": "advancement",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "trial_count",
+          "observed": null,
+          "reason": "no trial ledger supplied; trials are unknown",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "advancement",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "holdout_reuse",
+          "observed": null,
+          "reason": "no trial ledger with a holdout history supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "Bailey and Lopez de Prado Deflated Sharpe: complete ledger, 2 <= effective trials <= raw count, finite trial Sharpes, at least 30 returns; annualized trial Sharpes divided by sqrt(periods_per_year)",
+          "evidence_origin": null,
+          "id": "deflated_sharpe",
+          "observed": null,
+          "reason": "Deflated Sharpe not tested: a complete trial ledger is needed",
+          "status": "NOT_TESTED"
+        }
+      ],
+      "reason": "no trial ledger supplied; trials are unknown",
+      "severity": "blocker",
+      "status": "NOT_TESTED",
+      "title": "How much was searched?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {
+        "concentration": "share of total paired excess from the top 5 days and the top calendar month, each at most 0.5"
+      },
+      "disposition_floor": "HOLD",
+      "evidence_origin": [],
+      "id": "A7",
+      "next_action": "Supply sensitivity evidence on a predeclared grid.",
+      "notes": [
+        "residual_sensitivity: no residual-edge model variants supplied"
+      ],
+      "observed": {},
+      "probes": [
+        {
+          "class": "advancement",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "sensitivity_variants",
+          "observed": null,
+          "reason": "no sensitivity evidence supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "advancement",
+          "criterion": "share of total paired excess from the top 5 days and the top calendar month, each at most 0.5",
+          "evidence_origin": null,
+          "id": "concentration",
+          "observed": null,
+          "reason": "strategy and comparator series are not verified and aligned",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "ml_ablation",
+          "observed": null,
+          "reason": "no ablation variant supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "info",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "residual_sensitivity",
+          "observed": null,
+          "reason": "no residual-edge model variants supplied",
+          "status": "NOT_TESTED"
+        }
+      ],
+      "reason": "no sensitivity evidence supplied",
+      "severity": "blocker",
+      "status": "NOT_TESTED",
+      "title": "Does it survive small changes?"
+    },
+    {
+      "advancement_required": true,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {
+        "exposure_matched_control": "paired improvement over a non-hindsight exposure-matched control, A5 bootstrap, lower bound above the minimum"
+      },
+      "disposition_floor": "HOLD",
+      "evidence_origin": [],
+      "id": "A8",
+      "next_action": "Supply an exposure-matched control series without hindsight fitting.",
+      "notes": [
+        "hindsight_controls: no hindsight control supplied"
+      ],
+      "observed": {},
+      "probes": [
+        {
+          "class": "advancement",
+          "criterion": "paired improvement over a non-hindsight exposure-matched control, A5 bootstrap, lower bound above the minimum",
+          "evidence_origin": null,
+          "id": "exposure_matched_control",
+          "observed": null,
+          "reason": "no exposure_matched_control series supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "info",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "hindsight_controls",
+          "observed": null,
+          "reason": "no hindsight control supplied",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "factor_tilts",
+          "observed": null,
+          "reason": "no residual-edge report supplied",
+          "status": "NOT_TESTED"
+        }
+      ],
+      "reason": "no exposure_matched_control series supplied",
+      "severity": "blocker",
+      "status": "NOT_TESTED",
+      "title": "What explains the gain?"
+    },
+    {
+      "advancement_required": false,
+      "applicability": "applicable",
+      "applicability_reason": "",
+      "artifact_refs": [],
+      "criterion": {},
+      "disposition_floor": null,
+      "evidence_origin": [],
+      "id": "A9",
+      "next_action": "",
+      "notes": [
+        "residual_regimes: no residual-edge regime analysis supplied"
+      ],
+      "observed": {},
+      "probes": [
+        {
+          "class": "optional",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "stress_windows",
+          "observed": null,
+          "reason": "no stress windows declared",
+          "status": "NOT_TESTED"
+        },
+        {
+          "class": "info",
+          "criterion": "",
+          "evidence_origin": null,
+          "id": "residual_regimes",
+          "observed": null,
+          "reason": "no residual-edge regime analysis supplied",
+          "status": "NOT_TESTED"
+        }
+      ],
+      "reason": "no stress windows declared",
+      "severity": "warning",
+      "status": "NOT_TESTED",
+      "title": "When does it work?"
+    },
+    {
+      "advancement_required": false,
+      "applicability": "not_applicable",
+      "applicability_reason": "standalone research claim; portfolio contribution out of scope",
+      "artifact_refs": [],
+      "criterion": {},
+      "disposition_floor": null,
+      "evidence_origin": [],
+      "id": "A10",
+      "next_action": "",
+      "notes": [],
+      "observed": {},
+      "probes": [],
+      "reason": "standalone research claim; portfolio contribution out of scope",
+      "severity": "none",
+      "status": "NOT_APPLICABLE",
+      "title": "Does it improve the portfolio?"
+    }
+  ],
+  "claims": {
+    "benchmark": "Synthetic Index",
+    "claim_scope": "standalone",
+    "comparator_series_id": "benchmark",
+    "costs": {
+      "basis": "net",
+      "commission_bps": 1,
+      "description": "fees included in net NAV",
+      "slippage_bps": 2
+    },
+    "decision_criteria": {
+      "confidence_level": 0.95,
+      "min_dsr": null,
+      "min_worthwhile_improvement": 0.01,
+      "resamples": 500,
+      "seed": 20261066,
+      "stop_rules": []
+    },
+    "decision_inputs": [
+      "close_price"
+    ],
+    "goal": "return",
+    "has_ml_component": false,
+    "period": {
+      "end": "2024-12-31",
+      "start": "2024-01-02"
+    },
+    "primary_metric": {
+      "direction": "higher_is_better",
+      "name": "cagr"
+    },
+    "provenance": {
+      "comparator_series_id": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      },
+      "min_worthwhile_improvement": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      },
+      "primary_metric": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      },
+      "risk_limits": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      },
+      "stop_rules": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      },
+      "stress_windows": {
+        "fixed_before_testing": true,
+        "note": null,
+        "source_artifact": null
+      }
+    },
+    "provenance_labels": {
+      "accepted_gate_flags": "retrospective",
+      "comparator_series_id": "predeclared (declared only)",
+      "min_worthwhile_improvement": "predeclared (declared only)",
+      "primary_metric": "predeclared (declared only)",
+      "risk_limits": "predeclared (declared only)",
+      "stop_rules": "predeclared (declared only)",
+      "stress_windows": "predeclared (declared only)"
+    },
+    "reported_metrics": [
+      {
+        "convention": null,
+        "decimals": 2,
+        "evidence_origin": "reported",
+        "metric": "cagr",
+        "source_artifact": "shot",
+        "value": 0.85
+      }
+    ],
+    "required_checks": [],
+    "risk_limits": {
+      "max_drawdown": null
+    },
+    "rule_frozen": true,
+    "selection_adjusted": false,
+    "strategy": {
+      "name": "Synthetic Timing Demo",
+      "version": "1.0.0"
+    },
+    "ticket_id": null,
+    "tolerances": {
+      "concentration_max": 0.5,
+      "cost_stress_min_bps": 10.0,
+      "costs_rel": 0.005,
+      "fragility_share_min": 0.8,
+      "material_abs_pct": 0.01,
+      "material_abs_ratio": 0.1,
+      "material_costs_rel": 0.05,
+      "material_count_rel": 0.02,
+      "metric_abs": 0.0005,
+      "ratio_abs": 0.005,
+      "single_window_share_max": 0.5
+    },
+    "trading_clock": {
+      "decision_time": "close",
+      "execution": "next_session_open",
+      "execution_lag_sessions": 1,
+      "observation_time": "close",
+      "timezone": "America/New_York"
+    },
+    "units": {
+      "currency": "USD",
+      "return_unit": "decimal"
+    },
+    "universe": {
+      "justification": "synthetic single instrument for tests",
+      "kind": "single_instrument",
+      "name": "SYNTH-ETF"
+    },
+    "valid": true
+  },
+  "disposition": "INSUFFICIENT_EVIDENCE",
+  "generated_by": {
+    "auditor_version": "1.0.0",
+    "tool": "audit.py"
+  },
+  "manifest": {
+    "name": "manifest.json",
+    "sha256": "3d4477d6432b3d3c82074af6fa6b6ca753b71365ea128f2cab5c2efcd7002c9f"
+  },
+  "manifest_errors": [],
+  "manifest_unknown_fields": [],
+  "missing_evidence": [
+    {
+      "artifact_role": "calendar_csv",
+      "check_id": "A1",
+      "class": "testability",
+      "description": "no calendar declared; gap and coverage probes cannot run",
+      "probe_id": "calendar_declared"
+    },
+    {
+      "artifact_role": "series_csv",
+      "check_id": "A1",
+      "class": "testability",
+      "description": "strategy series not verified",
+      "probe_id": "metrics_recomputed"
+    },
+    {
+      "artifact_role": "series_csv",
+      "check_id": "A1",
+      "class": "testability",
+      "description": "strategy series not verified; reported metrics stay reported-only",
+      "probe_id": "reported_vs_recomputed"
+    },
+    {
+      "artifact_role": "series_csv",
+      "check_id": "A1",
+      "class": "testability",
+      "description": "no strategy series supplied",
+      "probe_id": "strategy_series_verified"
+    },
+    {
+      "artifact_role": "perturbation_evidence",
+      "check_id": "A2",
+      "class": "advancement",
+      "description": "no perturbation evidence supplied",
+      "probe_id": "future_perturbation"
+    },
+    {
+      "artifact_role": "perturbation_evidence",
+      "check_id": "A2",
+      "class": "advancement",
+      "description": "no perturbation evidence supplied",
+      "probe_id": "perturbation_coverage"
+    },
+    {
+      "artifact_role": "series_csv",
+      "check_id": "A4",
+      "class": "advancement",
+      "description": "strategy and comparator series are not verified and aligned",
+      "probe_id": "cost_stress"
+    },
+    {
+      "artifact_role": "series_csv",
+      "check_id": "A5",
+      "class": "advancement",
+      "description": "inputs for the return goal measure are missing or not verified",
+      "probe_id": "goal_measure"
+    },
+    {
+      "artifact_role": "series_csv",
+      "check_id": "A5",
+      "class": "testability",
+      "description": "declared comparator series not supplied",
+      "probe_id": "paired_inputs"
+    },
+    {
+      "artifact_role": "series_csv",
+      "check_id": "A5",
+      "class": "advancement",
+      "description": "paired inputs are not verified, so no interval was computed",
+      "probe_id": "paired_interval"
+    },
+    {
+      "artifact_role": "trial_ledger",
+      "check_id": "A6",
+      "class": "advancement",
+      "description": "no trial ledger with a holdout history supplied",
+      "probe_id": "holdout_reuse"
+    },
+    {
+      "artifact_role": "trial_ledger",
+      "check_id": "A6",
+      "class": "advancement",
+      "description": "no trial ledger supplied; trials are unknown",
+      "probe_id": "trial_count"
+    },
+    {
+      "artifact_role": "series_csv",
+      "check_id": "A7",
+      "class": "advancement",
+      "description": "strategy and comparator series are not verified and aligned",
+      "probe_id": "concentration"
+    },
+    {
+      "artifact_role": "sensitivity_evidence",
+      "check_id": "A7",
+      "class": "advancement",
+      "description": "no sensitivity evidence supplied",
+      "probe_id": "sensitivity_variants"
+    },
+    {
+      "artifact_role": "series_csv",
+      "check_id": "A8",
+      "class": "advancement",
+      "description": "no exposure_matched_control series supplied",
+      "probe_id": "exposure_matched_control"
+    }
+  ],
+  "mode_notes": [],
+  "next_actions": [
+    {
+      "action": "supply_evidence",
+      "check_id": "A1",
+      "detail": "calendar_declared: supply calendar_csv. no calendar declared; gap and coverage probes cannot run"
+    },
+    {
+      "action": "supply_evidence",
+      "check_id": "A1",
+      "detail": "metrics_recomputed: supply series_csv. strategy series not verified"
+    },
+    {
+      "action": "supply_evidence",
+      "check_id": "A1",
+      "detail": "reported_vs_recomputed: supply series_csv. strategy series not verified; reported metrics stay reported-only"
+    },
+    {
+      "action": "supply_evidence",
+      "check_id": "A1",
+      "detail": "strategy_series_verified: supply series_csv. no strategy series supplied"
+    },
+    {
+      "action": "supply_evidence",
+      "check_id": "A5",
+      "detail": "paired_inputs: supply series_csv. declared comparator series not supplied"
+    },
+    {
+      "action": "resolve_blocker",
+      "check_id": null,
+      "detail": "Quick Review alone cannot advance a strategy; supply the listed evidence files."
+    }
+  ],
+  "redactions": 0,
+  "requested_mode": "quick_review",
+  "run_id": "run-unit-001",
+  "schema": "trading_strategy_audit_report",
+  "schema_version": "1.0",
+  "series_validation": [],
+  "stop_rules": [],
+  "stopping_guidance": null,
+  "trade_authorization": "NOT_AUTHORIZED"
+}

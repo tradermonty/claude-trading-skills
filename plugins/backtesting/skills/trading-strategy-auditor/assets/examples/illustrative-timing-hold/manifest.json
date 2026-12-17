@@ -1,0 +1,163 @@
+{
+  "artifacts": [
+    {
+      "id": "art-strategy",
+      "path": "strategy.csv",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "series_csv",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "cc4767a873f80221ff96b76ff53297cc4eb2cbe6572a41bbc49e76690ad15195"
+    },
+    {
+      "id": "art-benchmark",
+      "path": "benchmark.csv",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "series_csv",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "faa944ea3ca9c1b671ed6268425468a03631c6277edc22b25fba2904de62912d"
+    },
+    {
+      "id": "art-control",
+      "path": "control.csv",
+      "producer": "unit-test",
+      "producer_version": null,
+      "role": "series_csv",
+      "scope": {
+        "run_id": "run-unit-001"
+      },
+      "sha256": "20c9c3a2c8f24fce241b56283c2b16585e2fd2af94ce695c000e1dadc5ddac04"
+    }
+  ],
+  "as_of": "2025-01-15",
+  "calendar": {
+    "holidays": [],
+    "kind": "weekdays"
+  },
+  "claim": {
+    "benchmark": "Synthetic Index",
+    "claim_scope": "standalone",
+    "comparator_series_id": "benchmark",
+    "costs": {
+      "basis": "net",
+      "commission_bps": 1,
+      "description": "fees included in net NAV",
+      "slippage_bps": 2
+    },
+    "decision_criteria": {
+      "min_worthwhile_improvement": 0.01,
+      "resamples": 500,
+      "stop_rules": []
+    },
+    "decision_inputs": [
+      "close_price"
+    ],
+    "goal": "return",
+    "has_ml_component": false,
+    "period": {
+      "end": "2024-12-31",
+      "start": "2024-01-02"
+    },
+    "primary_metric": {
+      "direction": "lower_is_better",
+      "name": "max_drawdown"
+    },
+    "provenance": {
+      "comparator_series_id": {
+        "fixed_before_testing": true
+      },
+      "min_worthwhile_improvement": {
+        "fixed_before_testing": true
+      },
+      "primary_metric": {
+        "fixed_before_testing": true
+      },
+      "risk_limits": {
+        "fixed_before_testing": true
+      },
+      "stop_rules": {
+        "fixed_before_testing": true
+      },
+      "stress_windows": {
+        "fixed_before_testing": true
+      }
+    },
+    "reported_metrics": [],
+    "required_checks": [],
+    "risk_limits": {
+      "max_drawdown": null
+    },
+    "rule_frozen": true,
+    "selection_adjusted": false,
+    "strategy": {
+      "name": "Demo Timing Model",
+      "version": "1.0.0"
+    },
+    "ticket_id": null,
+    "trading_clock": {
+      "decision_time": "close",
+      "execution": "next_session_open",
+      "execution_lag_sessions": 1,
+      "observation_time": "close",
+      "timezone": "America/New_York"
+    },
+    "units": {
+      "currency": "USD",
+      "return_unit": "decimal"
+    },
+    "universe": {
+      "justification": "synthetic single instrument for tests",
+      "kind": "single_instrument",
+      "name": "SYNTH"
+    }
+  },
+  "distributions": null,
+  "episodes": null,
+  "fills": null,
+  "full_audit_evidence": null,
+  "requested_mode": "standard_audit",
+  "run_id": "run-unit-001",
+  "schema": "trading_strategy_audit_manifest",
+  "schema_version": "1.0",
+  "series": [
+    {
+      "artifact_id": "art-strategy",
+      "basis": "net",
+      "currency": "USD",
+      "flow_treatment": "none",
+      "id": "strategy",
+      "role": "strategy",
+      "total_return": true,
+      "value_column": "nav"
+    },
+    {
+      "artifact_id": "art-benchmark",
+      "basis": "net",
+      "currency": "USD",
+      "flow_treatment": "none",
+      "id": "benchmark",
+      "role": "benchmark",
+      "total_return": true,
+      "value_column": "nav"
+    },
+    {
+      "artifact_id": "art-control",
+      "basis": "net",
+      "currency": "USD",
+      "fitted_with_hindsight": false,
+      "flow_treatment": "none",
+      "id": "control",
+      "role": "exposure_matched_control",
+      "total_return": true,
+      "value_column": "nav"
+    }
+  ],
+  "stress_windows": [],
+  "trial_history": null,
+  "upstream_evidence": []
+}

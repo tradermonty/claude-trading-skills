@@ -1,0 +1,93 @@
+{
+  "schema": "trading_strategy_audit_manifest",
+  "schema_version": "1.0",
+  "run_id": "replace-with-run-id",
+  "requested_mode": "standard_audit",
+  "as_of": "2026-01-15",
+  "claim": {
+    "strategy": {"name": "Replace With Strategy Name", "version": "1.0.0"},
+    "ticket_id": null,
+    "goal": "return",
+    "claim_scope": "standalone",
+    "primary_metric": {"name": "cagr", "direction": "higher_is_better"},
+    "comparator_series_id": "benchmark",
+    "benchmark": "Replace With Benchmark Name",
+    "units": {"return_unit": "decimal", "currency": "USD"},
+    "period": {"start": "2024-01-02", "end": "2024-12-31"},
+    "universe": {"kind": "single_instrument", "name": "SYMBOL", "justification": "Why one instrument is enough"},
+    "trading_clock": {
+      "timezone": "America/New_York",
+      "observation_time": "close",
+      "decision_time": "close",
+      "execution": "next_session_open",
+      "execution_lag_sessions": 1
+    },
+    "costs": {"basis": "net", "description": "Commission and slippage already deducted", "commission_bps": 1, "slippage_bps": 2},
+    "risk_limits": {"max_drawdown": null},
+    "decision_inputs": ["close_price"],
+    "has_ml_component": false,
+    "selection_adjusted": false,
+    "rule_frozen": true,
+    "decision_criteria": {"min_worthwhile_improvement": 0.01, "stop_rules": []},
+    "required_checks": [],
+    "reported_metrics": [],
+    "provenance": {
+      "primary_metric": {"fixed_before_testing": true},
+      "min_worthwhile_improvement": {"fixed_before_testing": true},
+      "comparator_series_id": {"fixed_before_testing": true},
+      "stop_rules": {"fixed_before_testing": true},
+      "risk_limits": {"fixed_before_testing": true},
+      "stress_windows": {"fixed_before_testing": true}
+    }
+  },
+  "calendar": {"kind": "weekdays", "holidays": []},
+  "artifacts": [
+    {
+      "id": "art-strategy",
+      "path": "strategy.csv",
+      "sha256": "replace-with-64-lowercase-hex-sha256",
+      "producer": "your-tool",
+      "producer_version": null,
+      "role": "series_csv",
+      "scope": {"run_id": "replace-with-run-id"}
+    },
+    {
+      "id": "art-benchmark",
+      "path": "benchmark.csv",
+      "sha256": "replace-with-64-lowercase-hex-sha256",
+      "producer": "your-tool",
+      "producer_version": null,
+      "role": "series_csv",
+      "scope": {"run_id": "replace-with-run-id"}
+    }
+  ],
+  "series": [
+    {
+      "id": "strategy",
+      "artifact_id": "art-strategy",
+      "role": "strategy",
+      "value_column": "nav",
+      "currency": "USD",
+      "flow_treatment": "none",
+      "basis": "net",
+      "total_return": true
+    },
+    {
+      "id": "benchmark",
+      "artifact_id": "art-benchmark",
+      "role": "benchmark",
+      "value_column": "nav",
+      "currency": "USD",
+      "flow_treatment": "none",
+      "basis": "net",
+      "total_return": true
+    }
+  ],
+  "stress_windows": [],
+  "trial_history": null,
+  "fills": null,
+  "episodes": null,
+  "distributions": null,
+  "upstream_evidence": [],
+  "full_audit_evidence": null
+}

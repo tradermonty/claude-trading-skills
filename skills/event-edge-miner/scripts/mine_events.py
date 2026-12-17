@@ -37,6 +37,16 @@ def consensus(event):
     return known[max(known)] if known else None
 
 
+def release_timing(panel, i, released):
+    """The first close strictly after release is at i. Intraday rows are excluded."""
+    local_day = released.astimezone(p.NY).date().isoformat()
+    if local_day == panel.days[i]:
+        return "before_open"
+    if local_day == panel.days[i - 1]:
+        return "after_close"
+    return "non_session"
+
+
 def classify(panel, i, event):
     sid = event["security_id"]
     forecast = consensus(event)
@@ -143,7 +153,8 @@ def study(panel, events):
         cutoff = quantile(prior, 0.9) if i >= 253 and prior else None
         busy_cut = quantile([counts[d] for d in range(i - 252, i)], 0.8) if i >= 253 else None
         for event in sorted(batch, key=lambda e: e["security_id"]):
-            if panel.open_at(i) <= p.instant(event["released_at"]) < panel.closes[i]:
+            released = p.instant(event["released_at"])
+            if panel.open_at(i) <= released < panel.closes[i]:
                 excluded["intraday"] += 1
                 continue
             row = classify(panel, i, event)
@@ -163,6 +174,7 @@ def study(panel, events):
             e01 = surprise > 0 and surprise >= cutoff if cutoff is not None else None
             busy = (counts[i] - 1 >= max(1, busy_cut)) if busy_cut is not None else None
             row.update(
+                release_timing=release_timing(panel, i, released),
                 controls=peers,
                 industry=industry,
                 other_reports=counts[i] - 1,
@@ -249,7 +261,7 @@ def main():
         csv.Error,
         OSError,
     ) as exc:
-        print(json.dumps({"status": "INSUFFICIENT_DATA", "reason": str(exc)}), file=sys.stderr)
+        print(json.dumps({"status": "INVALID_INPUT", "reason": str(exc)}), file=sys.stderr)
         return 2
 
 

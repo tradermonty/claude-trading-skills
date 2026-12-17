@@ -64,7 +64,7 @@ Claude Trading Skillsのインストール方法、APIキーの設定、最初�
 | 項目 | 必須/任意 | 説明 |
 |------|-----------|------|
 | Claudeアカウント | 必須 | Skillsを利用できるClaude Webアカウント、または別途利用条件を満たすClaude Codeアカウント |
-| Python 3.11.5+ | 必須 | 共有リポジトリ環境のスクリプト実行用。単体パッケージスキルは Python 3.9 をサポートする場合があります。多くのスキルが Python ヘルパーを使用 |
+| Python 3.11.5+ | スクリプトを使うスキルで必須 | Web App の TraderMonty Research プラグインでは不要。共有リポジトリ環境のスクリプト実行用。単体パッケージスキルは Python 3.9 をサポートする場合があります。多くのスキルが Python ヘルパーを使用 |
 | FMP APIキー | 任意 | Financial Modeling Prep API。一部スキルで必須（無料ティアあり） |
 | FINVIZ Elite | 任意 | 配当スクリーナーの高速化、Theme Detectorの精度向上に推奨 |
 | Alpacaアカウント | 任意 | Portfolio Managerスキルで保有データ取得に必要 |
@@ -73,17 +73,56 @@ Claude Trading Skillsのインストール方法、APIキーの設定、最初�
 
 ## インストール方法
 
-### Claude Web Appで使う場合
+設定なしでいくつかのスキルを試すなら、Claude Web App の TraderMonty Research プラグインから始めてください。すべてのスキルを使うなら、Claude Code のプラグインを入れます。
 
-1. `skill-packages/` ディレクトリから使いたいスキルの `.skill` ファイル（ZIP形式）をダウンロードします。
+### Claude Code のプラグインとして入れる（おすすめ）
+
+このリポジトリをプラグインのマーケットプレイスとして追加し、使いたいパックを入れます。Claude Code の中で次のように入力します。
+
+```text
+/plugin marketplace add tradermonty/claude-trading-skills
+/plugin install trading-skills-analysis@claude-trading-skills
+/plugin install trading-skills-screeners@claude-trading-skills
+/reload-plugins
+```
+
+ターミナルから実行する場合は、`claude plugin marketplace add ...` と `claude plugin install ...` を使います。
+
+| プラグイン | 内容 |
+|---|---|
+| `trading-skills-analysis` | 相場環境、ブレッドス、ニュース、チャートの分析 |
+| `trading-skills-screeners` | 銘柄スクリーナーと候補の発見 |
+| `trading-skills-backtesting` | バックテスト、エッジの研究、戦略の設計 |
+| `trading-skills-portfolio` | ポートフォリオ、ポジションサイズ、トレード記録、配当の運用 |
+
+> Python のスクリプトを使うスキルは、プラグインとして入れても Python の依存パッケージが必要です。API キーが要るスキルもあります。依存パッケージは、このリポジトリの `skills/<スキル名>/requirements.txt` に書いてあります。下の「APIキーの設定」の節も確認してください。このページの `python3 skills/...` で始まるコマンド例は、リポジトリをクローンした場所で実行します。
+{: .note }
+
+### Claude Web App で試す: TraderMonty Research プラグイン
+
+TraderMonty Research は、このリポジトリのスキルの一部を Claude のプラグインディレクトリに載せた版です。Python も API キーも不要で、Claude の Web 検索を使って動きます。今入っているスキルは、個別銘柄の分析（`us-stock-analysis`）、相場を動かしたニュースの順位付け（`market-news-analyst`）、トレード研究の統計手法の選び方（`quant-method-selector`）の3つです。
+
+1. [claude.ai](https://claude.ai) にサインインし、**Customize > Plugins** を開きます。
+2. `TraderMonty` で検索し、**TraderMonty Research** を開きます。[プラグインのページ](https://claude.ai/customize/plugins/id/e1541e8f-0710-4566-945e-448eb1ae5f72%40anthropic-plugin-directory)を直接開いてもかまいません。
+3. **Add** を押します。ボタンが **Added** に変わります。
+4. **Try in chat** を押すか新しいチャットを始め、「AAPL を分析して」や「今週の相場を動かしたニュースは？」のように頼みます。
+
+このリポジトリのほかのスキルは、まだこの版に入っていません。Web App でほかのスキルを使うには、次の節の方法で1つずつアップロードします。
+
+### Claude Web App で個別のスキルをアップロードする
+
+1. [GitHub Releases](https://github.com/tradermonty/claude-trading-skills/releases/latest) が空の場合は、[スキル一覧](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages)で使いたいファイル（例 `position-sizer.skill`）を開き、**Download raw file** を押します。`main` は開発版です。複数のファイルを組み合わせる場合は同じコミットから取得してください。
+   タグ付きのリリースがある場合はそちらを優先し、同じタグの `.skill` と `SHA256SUMS` を取得して[ハッシュを確認](https://github.com/tradermonty/claude-trading-skills/blob/main/docs/dev/release-compatibility.md)します。他のコミットのファイルにこのチェックサムは使えません。
 2. 個人アカウントでは **Settings > Capabilities** を開き、**Code execution and file creation** を有効にします。Team/Enterpriseでは組織オーナーによるSkillsの有効化が必要な場合があります。
 3. **Customize > Skills** を開き、ダウンロードした `.skill` ファイルをアップロードします。
 4. スキルが Customize > Skills に表示されることを確認し、必要に応じて有効化します。
 
+GitHub の **Code > Download ZIP** はリポジトリ全体を保存するため、アップロードには使えません。
+
 > アカウント別の設定とトラブルシューティングは、Anthropicの[最新のSkillsヘルプ](https://support.claude.com/en/articles/12512180-use-skills-in-claude)を参照してください。
 {: .note }
 
-### Claude Code（デスクトップ / CLI）で使う場合
+### Claude Code でリポジトリから個別のスキルをコピーする
 
 ```bash
 # 1. リポジトリをクローン
@@ -187,7 +226,7 @@ export ALPACA_PAPER="true"  # ペーパートレードの場合
 
 ## 最初のスキルを試す - FinViz Screener
 
-FinViz ScreenerはAPIキー不要で最も手軽に試せるスキルです。自然言語でスクリーニング条件を伝えるだけで、FinVizのフィルター付きURLを生成してChromeで開きます。
+FinViz ScreenerはAPIキー不要で最も手軽に試せるスキルです。`trading-skills-screeners` プラグインに入っています。自然言語でスクリーニング条件を伝えるだけで、FinVizのフィルター付きURLを生成してChromeで開きます。
 
 ### 使用例
 
@@ -224,6 +263,7 @@ EPS成長率25%以上で、SMA200の上にある銘柄を探して
 |------|------|
 | SKILL.md の `name` フィールドがフォルダ名と不一致 | `name` がフォルダ名と完全一致しているか確認 |
 | スキルフォルダの配置場所が間違っている | Claude Code の Skills ディレクトリに正しくコピーされているか確認 |
+| プラグインを入れたのにスキルが表示されない | `/plugin` でプラグインが入っていて有効か確認し、`/reload-plugins` を実行する |
 | セッション開始後に最上位skillsディレクトリを新規作成した | Claude Codeを1度再起動する。既存skillsディレクトリ内の変更は自動検出される |
 
 ### APIキーエラー

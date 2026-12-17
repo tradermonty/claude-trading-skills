@@ -143,6 +143,11 @@ def load(path, report_path, pin):
             raise ValueError("Missing month in calendar")
     roster = list(records(blobs["membership_file"]))
     master = {r["security_id"]: r for r in records(blobs["security_master_file"])}
+    for r in master.values():
+        # A non-session delisting date settles at the last session on or before it.
+        last = r["delisting_date"]
+        if last and days[0] <= last <= days[-1]:
+            r["delisting_date"] = days[bisect_right(days, last) - 1]
     market = {}
     bars = {}
     windows = membership_windows(roster, days)

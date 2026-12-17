@@ -9,8 +9,8 @@ import event_panel as p
 import mine_events as m
 
 
-def fixture():
-    days = [(date(2023, 1, 1) + timedelta(days=i)).isoformat() for i in range(330)]
+def fixture(omit=()):
+    days = [(date(2023, 1, 1) + timedelta(days=i)).isoformat() for i in range(330) if i not in omit]
     closes = [p.instant(d + "T16:00:00-05:00") for d in days]
     bars = {
         (i, s): (100.0, 100.0, c + timedelta(minutes=5))
@@ -232,3 +232,96 @@ def test_date_weights_and_nulls():
     assert summary["net"]["0"]["mean"] == pytest.approx(0.05)
     assert result["coverage"]["missing_revenue_pairs"] == 1
     assert summary["net"]["0"]["interval95"] is None
+
+
+def test_release_groups_isolate_same_reaction_day():
+    panel = fixture()
+    prior = event(panel, 253, "A", hour=16)
+    prior["available_at"] = panel.days[254] + "T07:30:00-04:00"
+    opening = event(panel, 254, "B")
+    for sid, price in (("A", 110), ("B", 90)):
+        panel.bars[256, sid] = (price, price, panel.closes[256])
+    result = m.study(panel, [opening, prior])
+    assert [(r["index"], r["release_timing"]) for r in result["events"]] == [
+        (254, "after_close"),
+        (254, "before_open"),
+    ]
+    cells = {(c["group"], c["delay"], c["horizon"]): c for c in result["summary"]}
+    for group, expected in [("before_open", -0.1), ("after_close", 0.1)]:
+        for delay in (0, 1):
+            for h in (1, 5, 20, 60):
+                assert cells[group, delay, h]["n_events"] == 1
+        assert cells[group, 0, 1]["net"]["0"]["mean"] == pytest.approx(expected)
+        assert cells["beat/muted/" + group, 0, 1]["net"]["0"]["mean"] == pytest.approx(expected)
+    assert cells["all", 0, 1]["n_events"] == 2
+    assert cells["all", 0, 1]["net"]["0"]["mean"] == pytest.approx(0)
+
+
+def test_release_timing_uses_exchange_date_and_short_close():
+    panel = fixture()
+    panel.closes[253] = p.instant(panel.days[253] + "T13:00:00-04:00")
+    for release in (panel.days[253] + "T13:00:00-04:00", panel.days[254] + "T01:00:00Z"):
+        e = event(panel, 253)
+        e.update(released_at=release, available_at=release)
+        assert m.study(panel, [e])["events"][0]["release_timing"] == "after_close"
+    e = event(panel, 254)
+    e.update(
+        released_at=panel.days[254] + "T13:30:00Z", available_at=panel.days[254] + "T13:31:00Z"
+    )
+    assert m.study(panel, [e])["excluded"] == {"intraday": 1}
+
+
+def test_weekend_release_is_separate():
+    panel = fixture(omit=(6, 7))  # January 7–8, 2023
+    e = event(panel, 6)
+    e.update(released_at="2023-01-08T16:00:00Z", available_at="2023-01-08T16:01:00Z")
+    result = m.study(panel, [e])
+    assert result["events"][0]["release_timing"] == "non_session"
+    assert not {"before_open", "after_close"} & {r["group"] for r in result["summary"]}
+
+
+def test_weekend_delisting_settles_at_last_session(tmp_path):
+    """Issue #1068: a non-session delisting date must not abort the run."""
+    import json
+    import shutil
+    import subprocess
+
+    checker = Path(__file__).resolve().parents[3] / "data-quality-checker"
+    root = tmp_path / "snapshot"
+    shutil.copytree(checker / "assets/research_panel_example/clean", root)
+    master = root / "security_master.csv"
+    # 2026-03-07 is a Saturday; the last session on or before it is 2026-03-06.
+    master.write_text(master.read_text().replace("2026-03-03,acquired", "2026-03-07,acquired"))
+    cal = root / "calendar.csv"
+    days = cal.read_text().splitlines()[1:]
+    offset = {True: "-04:00", False: "-05:00"}
+    cal.write_text(
+        "date,close_at\n" + "".join(f"{d},{d}T16:00:00{offset[d >= '2026-03-08']}\n" for d in days)
+    )
+    manifest = root / "manifest.json"
+    subprocess.run(
+        [
+            sys.executable,
+            str(checker / "scripts/check_research_panel.py"),
+            "--manifest",
+            str(manifest),
+            "--output-dir",
+            str(root),
+        ],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    )
+    report = next(root.glob("research_panel_check*.json"))
+    panel, _ = p.load(manifest, report, json.loads(report.read_text())["check_hash"])
+    assert panel.terminal["SYN0009"] == (panel.days.index("2026-03-06"), 0.08)
+
+
+def test_invalid_input_status(tmp_path, monkeypatch, capsys):
+    import json
+
+    missing = str(tmp_path / "missing.json")
+    argv = ["mine_events.py", "--manifest", missing, "--report", missing]
+    monkeypatch.setattr(sys, "argv", argv + ["--events", missing, "--check-hash", "x"])
+    assert m.main() == 2
+    assert json.loads(capsys.readouterr().err)["status"] == "INVALID_INPUT"

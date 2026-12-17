@@ -765,6 +765,8 @@ def terminal_outcome_kind(value: str) -> str | None:
         return None
     if text in RESOLVED_TERMINAL_CODES:
         return "code"
+    if "_" in text:
+        return None
     try:
         number = Decimal(text)
     except InvalidOperation:

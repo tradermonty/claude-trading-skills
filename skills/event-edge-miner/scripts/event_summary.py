@@ -24,7 +24,10 @@ def interval(series, horizon):
 
 def groups(row):
     yield "all"
-    yield row["direction"] + "/" + row["reaction"]
+    reaction = row["direction"] + "/" + row["reaction"]
+    yield reaction
+    yield row["release_timing"]
+    yield reaction + "/" + row["release_timing"]
     if row["busy"] is not None:
         density = "busy" if row["busy"] else "ordinary"
         yield density

@@ -36,5 +36,7 @@ Report event exclusions, missing revenue, unclassified warm-up periods, date
 counts and censored windows before interpreting any averages. Compare E01
 against its industry peers, E02 against E01 with known revenue and E03 against
 ordinary E01 dates. Inspect muted and contrary reactions separately. Compare
-the one-session delay and cost stresses. Keep exploratory findings and
+pre-market (before_open) and after-hours (after_close) groups at equal horizons
+and costs. Keep non_session releases separate. Compare the one-session delay
+and cost stresses. Keep exploratory findings and
 independent validation separate. Answer in the user's language.

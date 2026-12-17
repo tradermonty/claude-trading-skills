@@ -842,11 +842,18 @@ def test_committed_fmp_exception_is_exact_scoped_and_expiring(tmp_path):
     entries = json.loads((ROOT / "config/docs-external-link-allowlist.json").read_text())["entries"]
     by_url = {entry["url"]: entry for entry in entries}
     # Pin the committed set so a new exception needs a deliberate test change.
-    assert set(by_url) == {FMP_DOCS, "https://uptrend-dashboard.streamlit.app"}
+    fmp_urls = {
+        FMP_DOCS,
+        FMP_DOCS + "/stable/historical-price-eod-full",
+        "https://site.financialmodelingprep.com/faqs?code=chart",
+    }
+    assert set(by_url) == fmp_urls | {"https://uptrend-dashboard.streamlit.app"}
+    for url in fmp_urls:
+        fmp = by_url[url]
+        assert fmp["statuses"] == [403]
+        assert fmp["owner"] == "tradermonty"
+        assert fmp["expires_on"] == "2027-06-30"
     fmp = by_url[FMP_DOCS]
-    assert fmp["statuses"] == [403]
-    assert fmp["owner"] == "tradermonty"
-    assert fmp["expires_on"] == "2027-06-30"
     errors, report, _, _ = scoped_run(tmp_path, [_response(403), _response(403)], entries=[fmp])
     assert errors == []
     assert report["summary"]["unverifiable"] == 1

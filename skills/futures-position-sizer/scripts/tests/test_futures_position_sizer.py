@@ -1248,3 +1248,58 @@ def test_json_report_has_no_nan_or_infinity_tokens(tmp_path, monkeypatch):
     assert "NaN" not in raw_text
     assert "Infinity" not in raw_text
     json.loads(raw_text)  # must be strictly valid JSON
+
+
+@pytest.mark.parametrize(
+    "account,cap,count,diagnostic",
+    [
+        ("10000", "0", 9, True),  # $10.000000000005... per contract
+        ("10000", "3", 3, True),  # cap follows the raw floor
+        ("9999", "0", 9, False),  # $99.99 is genuinely short
+        ("999.99", "0", 0, True),  # $9.9999 displays as $10
+        ("999", "0", 0, False),
+    ],
+)
+def test_cl_decimal_tick_floor_reports(
+    tmp_path, monkeypatch, capsys, account, cap, count, diagnostic
+):
+    _argv(
+        [
+            "--symbol",
+            "CL",
+            "--direction",
+            "LONG",
+            "--entry",
+            "70.01",
+            "--stop",
+            "70.00",
+            "--account-size",
+            account,
+            "--risk-pct",
+            "1",
+            "--max-contracts",
+            cap,
+            "--as-of",
+            "2026-07-17",
+            "--output-dir",
+            str(tmp_path),
+            "--format",
+            "both",
+        ],
+        monkeypatch,
+    )
+    assert cli.main() == 0
+    report = json.loads((tmp_path / "futures_position_size_CL_2026-07-17.json").read_text())
+    text = capsys.readouterr().out
+    assert report["contracts"] == count
+    assert report["sizing_status"] == ("SIZED" if count else "NO_TRADE")
+    assert report["max_contracts_cap_applied"] == (cap == "3")
+    assert ("floor_details" in report) == diagnostic
+    assert ("Unrounded" in text) == diagnostic
+    if diagnostic:
+        details = report["floor_details"]
+        assert details["contracts_before_cap"] == (9 if count else 0)
+        assert details["risk_per_contract_usd"] > 10
+        assert details["risk_budget_usd"] == (100 if count else 9.9999)
+        assert str(details["risk_per_contract_usd"]) in text
+        assert details["reason"] in text

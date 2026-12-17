@@ -2436,6 +2436,35 @@ skills:
   - skillset_recommendation
   - setup_path
   workflows: []
+- id: trading-strategy-auditor
+  display_name: Trading Strategy Auditor
+  category: strategy-research
+  status: beta
+  operational_role:
+    type: research_only
+  summary: Audit a completed backtest by binding evidence files to the run, recomputing metrics from
+    dated series, and ending with one research disposition; never authorizes live trading.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Standard-library CLI that recomputes metrics from local files; works offline
+  - id: csv_input
+    type: local_file
+    requirement: required
+    note: Dated NAV or net-return CSV series, optional fills, episodes and distributions CSV, optional trial ledger, perturbation, replay and sensitivity JSON, and optional upstream reports from backtest-expert, manifoldbt-backtester, data-quality-checker, residual-edge-analyzer and edge-strategy-reviewer; JSON manifest with SHA-256 bindings
+  inputs:
+  - audit_manifest
+  - daily_series_csv
+  - optional_fills_csv
+  - optional_evidence_json
+  - optional_upstream_reports
+  outputs:
+  - strategy_audit_report
+  - research_disposition
+  workflows: []
 - id: uptrend-analyzer
   display_name: Uptrend Analyzer
   category: market-regime

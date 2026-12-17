@@ -1,0 +1,18 @@
+{
+ "blocking_reasons": [],
+ "decision": "REFINE",
+ "inputs": {
+  "avg_loss_pct": 1.0,
+  "avg_win_pct": 1.5,
+  "max_acceptable_drawdown_pct": 20.0,
+  "max_drawdown_pct": 7.321314634669052,
+  "num_parameters": 3,
+  "slippage_tested": true,
+  "total_trades": 120,
+  "win_rate": 55.0,
+  "years_tested": 8.0
+ },
+ "quality_score": 71,
+ "red_flags": [],
+ "verdict": "Refine"
+}
