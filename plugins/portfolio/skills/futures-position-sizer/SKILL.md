@@ -61,6 +61,8 @@ python3 skills/futures-position-sizer/scripts/futures_position_sizer.py \
 | `SIZED` | `contracts` >= 1; `total_risk_usd`/`risk_pct_of_account` are the actual risk taken |
 | `NO_TRADE` | Never a crash -- always carries `no_trade_reason`. See the reason glossary below |
 
+When the displayed dollar amounts cannot reproduce the count before the contract cap, check `floor_details` in JSON or the unrounded values in the text report. For example, CL at 70.01 with a stop at 70.00 gives $10.000000000005116 per contract in binary floating-point arithmetic. With a $100 budget, the calculator floors the ratio to 9 even though the displayed cost is $10.00.
+
 A `NO_TRADE` result from `risk_below_one_contract` still reports the full risk math (risk per contract, risk budget, stop distance) -- the account simply cannot afford one contract at this risk percentage and stop distance. Consider a smaller contract (e.g. a micro), deliberately reassess the risk percentage within your existing risk policy, or skip the trade. Keep the stop at the setup-defined invalidation level: widening it increases risk per contract and makes affordability worse; do not tighten it merely to fit the budget.
 
 For a smaller contract, use its own symbol and verified specifications; if it is outside the core table, supply `--multiplier`, `--tick-size`, and `--contract-currency` together (plus `--fx-rate` for non-USD quotes). Do not lower an existing symbol's multiplier to simulate a micro. In mode B, use a `READY_FOR_PLAN` gate for that same smaller-contract symbol; do not relabel the original gate to bypass the symbol check.

@@ -121,7 +121,7 @@ def parse_date(text: Any) -> date | None:
 
 def parse_number(text: Any) -> tuple[float | None, str | None]:
     """Return (value, None) or (None, reason) with reason not_numeric/not_finite."""
-    if not isinstance(text, str) or not text.strip():
+    if not isinstance(text, str) or "_" in text:
         return None, "not_numeric"
     try:
         value = float(text.strip())
@@ -499,15 +499,26 @@ def _date_issue(role: str, record: dict, column: str) -> dict:
 def _parse_calendar(loaded: LoadedFile, findings: FindingSet) -> list[date] | None:
     if loaded.records is None:
         return None
-    days, bad = set(), []
+    first_lines: dict[date, int] = {}
+    bad, duplicates = [], []
     for rec in loaded.records:
         parsed = parse_date(rec["date"])
         if parsed is None:
             bad.append(_date_issue(loaded.role, rec, "date"))
+        elif parsed in first_lines:
+            duplicates.append(
+                {
+                    "role": loaded.role,
+                    "date": parsed.isoformat(),
+                    "first_line": first_lines[parsed],
+                    "line": rec["_line"],
+                }
+            )
         else:
-            days.add(parsed)
+            first_lines[parsed] = rec["_line"]
     findings.add("invalid_date", "blocking", "Value is not a valid YYYY-MM-DD date", bad)
-    return sorted(days)
+    findings.add("duplicate_calendar_date", "blocking", "Calendar date is repeated", duplicates)
+    return sorted(first_lines)
 
 
 def _parse_roster(loaded: LoadedFile, findings: FindingSet) -> dict[str, list[Interval]] | None:

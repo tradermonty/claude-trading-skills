@@ -17,6 +17,8 @@ import sys
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal, localcontext
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -50,29 +52,29 @@ LEDGER_EVENT_FIELDS = {"shares_sold", "quantity_sold", "price", "proceeds"}
 
 @dataclass(frozen=True)
 class CircuitConfig:
-    max_daily_loss_pct: float = 2.0
+    max_daily_loss_pct: float | Decimal = 2.0
     losing_streak_n: int = 2
     cooldown_hours: float = 24.0
-    weekly_drawdown_pct: float = 5.0
-    monthly_drawdown_pct: float = 8.0
+    weekly_drawdown_pct: float | Decimal = 5.0
+    monthly_drawdown_pct: float | Decimal = 8.0
 
 
 @dataclass(frozen=True)
 class LedgerEntry:
-    realized_pnl: float
+    realized_pnl: float | Decimal
     at: datetime
 
 
 @dataclass(frozen=True)
 class TerminalResult:
-    pnl: float
+    pnl: float | Decimal
     event_key: str
     event_at: datetime | None
     thesis_id: str
     ticker: str
 
 
-def _positive_finite_float(value: Any, *, name: str) -> float:
+def _positive_finite_decimal(value: Any, *, name: str) -> Decimal:
     """Parse a positive finite risk input or raise a user-facing error."""
     if isinstance(value, bool):
         raise ValueError(f"{name} must be a number, not a boolean")
@@ -84,17 +86,23 @@ def _positive_finite_float(value: Any, *, name: str) -> float:
         raise ValueError(f"{name} must be finite")
     if parsed <= 0:
         raise ValueError(f"{name} must be positive")
-    return parsed
+    # The float check bounds the supported range, not the input precision.
+    return Decimal(str(value))
 
 
-def _finite_number(value: Any, *, name: str) -> float:
+def _finite_number(value: Any, *, name: str) -> float | Decimal:
     """Parse an already-typed finite P&L number without bool/string coercion."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
         raise ValueError(f"{name} must be an int or float")
     try:
         if not math.isfinite(value):
             raise ValueError(f"{name} must be finite; non-finite values are not allowed")
-        return float(value)
+        if isinstance(value, Decimal):
+            if not value:
+                return 0
+            if not float(value):
+                raise ValueError(f"{name} is too small to represent")
+        return value
     except OverflowError as exc:
         raise ValueError(f"{name} must be finite; non-finite values are not allowed") from exc
 
@@ -108,9 +116,9 @@ def _positive_int(value: Any, *, name: str) -> int:
     return value
 
 
-def _positive_finite_arg(value: str) -> float:
+def _positive_finite_arg(value: str) -> Decimal:
     try:
-        return _positive_finite_float(value, name="value")
+        return _positive_finite_decimal(value, name="value")
     except ValueError as exc:
         raise argparse.ArgumentTypeError(str(exc)) from exc
 
@@ -154,12 +162,35 @@ def _validate_open_thesis_fields(data: dict, *, status: str) -> None:
             raise ValueError(f"{status} thesis requires position")
 
 
-def _loss_threshold(account_size: float, percentage: float, *, name: str) -> float:
-    """Compute a finite positive dollar threshold without multiply-first overflow."""
-    threshold = account_size * (percentage / 100.0)
-    if not math.isfinite(threshold) or threshold <= 0:
+def _exact_amount(value: float | Decimal) -> Fraction:
+    """Use source decimals directly and the decimal spelling of Python floats."""
+    return Fraction(str(value)) if isinstance(value, float) else Fraction(value)
+
+
+def _loss_threshold(
+    account_size: float | Decimal, percentage: float | Decimal, *, name: str
+) -> Fraction:
+    """Preserve sub-cent limits and reject non-reportable dollar thresholds."""
+    # Keep the existing float range checks, but never compare P&L to the
+    # binary product (e.g. 10007 * 0.02 lands just above 200.14).
+    probe = float(account_size) * (float(percentage) / 100.0)
+    if not math.isfinite(probe) or probe <= 0:
         raise ValueError(f"{name} derived threshold must be positive and finite")
-    return threshold
+    return _exact_amount(account_size) * _exact_amount(percentage) / 100
+
+
+def _format_amount(amount: float | Decimal | Fraction) -> str:
+    """Keep extra digits when two decimal places would hide a boundary."""
+    value = float(amount)
+    if isinstance(amount, Fraction) and _exact_amount(value) != amount:
+        # These fractions come from decimal inputs. The denominator contains
+        # only factors of two and five, so its bit length bounds decimal places.
+        with localcontext() as context:
+            context.prec = amount.numerator.bit_length() + amount.denominator.bit_length()
+            return str(Decimal(amount.numerator) / Decimal(amount.denominator))
+    if isinstance(amount, Decimal) and Decimal(str(value)) != amount:
+        return str(amount)
+    return f"{value:.2f}" if round(value, 2) == value else str(value)
 
 
 def _parse_datetime(
@@ -209,7 +240,7 @@ def _load_config_file(path: Path | None) -> dict[str, Any]:
     if path is None:
         return {}
     with path.open(encoding="utf-8") as f:
-        data = json.load(f)
+        data = json.load(f, parse_float=Decimal)
     if not isinstance(data, dict):
         raise ValueError("--config must be a JSON object")
     allowed_keys = set(asdict(CircuitConfig()))
@@ -231,24 +262,48 @@ def build_config(args: argparse.Namespace) -> CircuitConfig:
     }
     raw.update({key: value for key, value in cli_overrides.items() if value is not None})
     config = CircuitConfig(
-        max_daily_loss_pct=_positive_finite_float(
+        max_daily_loss_pct=_positive_finite_decimal(
             raw["max_daily_loss_pct"], name="max_daily_loss_pct"
         ),
         losing_streak_n=_positive_int(raw["losing_streak_n"], name="losing_streak_n"),
-        cooldown_hours=_positive_finite_float(raw["cooldown_hours"], name="cooldown_hours"),
-        weekly_drawdown_pct=_positive_finite_float(
+        cooldown_hours=float(
+            _positive_finite_decimal(raw["cooldown_hours"], name="cooldown_hours")
+        ),
+        weekly_drawdown_pct=_positive_finite_decimal(
             raw["weekly_drawdown_pct"], name="weekly_drawdown_pct"
         ),
-        monthly_drawdown_pct=_positive_finite_float(
+        monthly_drawdown_pct=_positive_finite_decimal(
             raw["monthly_drawdown_pct"], name="monthly_drawdown_pct"
         ),
     )
     return config
 
 
+class _ThesisSafeLoader(yaml.SafeLoader):
+    """Retain the original decimal scalars for P&L without changing other fields."""
+
+    def construct_mapping(self, node, deep=False):
+        data = super().construct_mapping(node, deep=deep)
+        # Use the same last-key-wins handling as SafeLoader, including YAML merges.
+        amounts = {
+            key.value: value
+            for key, value in node.value
+            if key.value in ("realized_pnl", "pnl_dollars")
+        }
+        for key, scalar in amounts.items():
+            value = data.get(key)
+            if isinstance(value, float) and math.isfinite(value):
+                data[key] = Decimal(scalar.value)
+        return data
+
+
 def _load_thesis_file(path: Path) -> dict:
     with path.open(encoding="utf-8") as f:
-        data = yaml.safe_load(f)
+        loader = _ThesisSafeLoader(f)
+        try:
+            data = loader.get_single_data()
+        finally:
+            loader.dispose()
     if not isinstance(data, dict):
         raise ValueError("thesis file must contain a YAML object")
     status = data.get("status")
@@ -294,15 +349,15 @@ def _load_thesis_file(path: Path) -> dict:
     return data
 
 
-def _finite_sum(values: Iterable[float]) -> float | None:
-    """Return an accurately summed finite total, or None on overflow."""
+def _finite_sum(values: Iterable[float | Decimal]) -> Fraction | None:
+    """Sum the decimal values of all legs without rounding before the gate."""
     try:
-        total = math.fsum(values)
+        total = sum((_exact_amount(value) for value in values), Fraction())
+        if not math.isfinite(total):
+            return None
     except OverflowError:
         return None
-    if not math.isfinite(total):
-        return None
-    return round(total, 2)
+    return total
 
 
 def load_theses(state_dir: Path) -> tuple[list[dict], str, list[str]]:
@@ -401,18 +456,18 @@ def _iter_ledger_entries(theses: Iterable[dict]) -> tuple[list[LedgerEntry], lis
             if outcome_pnl is None:
                 continue
             try:
-                outcome_pnl_float = _finite_number(outcome_pnl, name="outcome.pnl_dollars")
+                outcome_amount = _finite_number(outcome_pnl, name="outcome.pnl_dollars")
             except (TypeError, ValueError, OverflowError) as exc:
                 warnings.append(f"Skipped outcome.pnl_dollars for {source}: {exc}")
                 continue
 
             if thesis_entries:
                 assert ledger_total is not None
-                if abs(ledger_total - outcome_pnl_float) >= 0.01:
+                if abs(ledger_total - _exact_amount(outcome_amount)) >= Fraction(1, 100):
                     warnings.append(
                         "Ledger/outcome P&L mismatch for "
-                        f"{thesis.get('thesis_id')}: ledger={ledger_total:.2f}, "
-                        f"outcome={outcome_pnl_float:.2f}; using ledger entries"
+                        f"{thesis.get('thesis_id')}: ledger={_format_amount(ledger_total)}, "
+                        f"outcome={_format_amount(outcome_amount)}; using ledger entries"
                     )
                 continue
 
@@ -430,10 +485,10 @@ def _iter_ledger_entries(theses: Iterable[dict]) -> tuple[list[LedgerEntry], lis
                     f"{thesis.get('thesis_id')}: no valid terminal date"
                 )
                 continue
-            entries.append(LedgerEntry(realized_pnl=outcome_pnl_float, at=event_at))
+            entries.append(LedgerEntry(realized_pnl=outcome_amount, at=event_at))
             warnings.append(
                 "Inferred missing realized_pnl from outcome.pnl_dollars for "
-                f"{thesis.get('thesis_id')}: {outcome_pnl_float:.2f}"
+                f"{thesis.get('thesis_id')}: {_format_amount(outcome_amount)}"
             )
     return entries, warnings
 
@@ -501,7 +556,7 @@ def _sum_realized_between(
     start_date: date,
     end_date: date,
     as_of: datetime,
-) -> tuple[float, str | None]:
+) -> tuple[Fraction, str | None]:
     as_of_et = as_of.astimezone(ET)
     total = _finite_sum(
         entry.realized_pnl
@@ -509,7 +564,7 @@ def _sum_realized_between(
         if entry.at <= as_of_et and start_date <= entry.at.date() <= end_date
     )
     if total is None:
-        return 0.0, "aggregate is non-finite"
+        return Fraction(), "aggregate is non-finite"
     return total, None
 
 
@@ -558,7 +613,7 @@ def _consecutive_losses(results: list[TerminalResult]) -> tuple[int, datetime | 
 
 def evaluate_circuit_breaker(
     theses: list[dict],
-    account_size: float,
+    account_size: float | Decimal,
     as_of: datetime,
     config: CircuitConfig,
     initial_quality: str = "OK",
@@ -616,13 +671,13 @@ def evaluate_circuit_breaker(
         triggered_rules.append(
             {
                 "rule": "max_daily_loss",
-                "threshold": round(daily_threshold, 2),
-                "observed": realized_today,
+                "threshold": float(daily_threshold),
+                "observed": float(realized_today),
                 "active_until": active_until.isoformat(),
                 "severity": "HALTED",
                 "detail": (
-                    f"Realized P&L today is {realized_today:.2f}, breaching the "
-                    f"{config.max_daily_loss_pct:.2f}% daily loss limit."
+                    f"Realized P&L today is {_format_amount(realized_today)}, breaching the "
+                    f"{_format_amount(config.max_daily_loss_pct)}% daily loss limit."
                 ),
             }
         )
@@ -655,13 +710,13 @@ def evaluate_circuit_breaker(
         triggered_rules.append(
             {
                 "rule": "weekly_drawdown_halt",
-                "threshold": round(weekly_threshold, 2),
-                "observed": realized_wtd,
+                "threshold": float(weekly_threshold),
+                "observed": float(realized_wtd),
                 "active_until": active_until.isoformat(),
                 "severity": "HALTED",
                 "detail": (
-                    f"Week-to-date realized P&L is {realized_wtd:.2f}, breaching the "
-                    f"{config.weekly_drawdown_pct:.2f}% weekly loss limit."
+                    f"Week-to-date realized P&L is {_format_amount(realized_wtd)}, breaching the "
+                    f"{_format_amount(config.weekly_drawdown_pct)}% weekly loss limit."
                 ),
             }
         )
@@ -674,13 +729,13 @@ def evaluate_circuit_breaker(
         triggered_rules.append(
             {
                 "rule": "monthly_drawdown_halt",
-                "threshold": round(monthly_threshold, 2),
-                "observed": realized_mtd,
+                "threshold": float(monthly_threshold),
+                "observed": float(realized_mtd),
                 "active_until": active_until.isoformat(),
                 "severity": "HALTED",
                 "detail": (
-                    f"Month-to-date realized P&L is {realized_mtd:.2f}, breaching the "
-                    f"{config.monthly_drawdown_pct:.2f}% monthly loss limit."
+                    f"Month-to-date realized P&L is {_format_amount(realized_mtd)}, breaching the "
+                    f"{_format_amount(config.monthly_drawdown_pct)}% monthly loss limit."
                 ),
             }
         )
@@ -718,6 +773,19 @@ def evaluate_circuit_breaker(
     else:
         rationale = "Realized losses breached one or more drawdown limits. Halt new entries and focus on review."
 
+    # JSON numeric fields retain their existing types. Explain any apparent
+    # equality caused by converting a higher-precision comparison to floats.
+    for period, loss, limit in (
+        ("Daily", -realized_today, daily_threshold),
+        ("Weekly", -realized_wtd, weekly_threshold),
+        ("Monthly", -realized_mtd, monthly_threshold),
+    ):
+        if loss != limit and float(loss) == float(limit):
+            rationale += (
+                f" {period} loss was {_format_amount(loss)} against a limit of "
+                f"{_format_amount(limit)} before display rounding."
+            )
+
     return {
         "schema_version": "1.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -725,15 +793,18 @@ def evaluate_circuit_breaker(
         "recommendation": recommendation,
         "triggered_rules": triggered_rules,
         "metrics": {
-            "realized_pnl_today": realized_today,
-            "realized_pnl_wtd": realized_wtd,
-            "realized_pnl_mtd": realized_mtd,
+            "realized_pnl_today": float(realized_today),
+            "realized_pnl_wtd": float(realized_wtd),
+            "realized_pnl_mtd": float(realized_mtd),
             "consecutive_losses": consecutive_losses,
             "last_loss_exit_at": _iso_or_none(last_loss_exit_at),
             "theses_scanned": len(theses),
         },
-        "account_size": account_size,
-        "config": asdict(config),
+        "account_size": float(account_size),
+        "config": {
+            key: float(value) if isinstance(value, Decimal) else value
+            for key, value in asdict(config).items()
+        },
         "data_quality": quality,
         "warnings": warnings,
         "rationale": rationale,
@@ -752,9 +823,9 @@ def generate_markdown_report(result: dict) -> str:
         "",
         "| Metric | Value |",
         "|--------|-------|",
-        f"| Realized P&L today | {metrics['realized_pnl_today']:.2f} |",
-        f"| Realized P&L WTD | {metrics['realized_pnl_wtd']:.2f} |",
-        f"| Realized P&L MTD | {metrics['realized_pnl_mtd']:.2f} |",
+        f"| Realized P&L today | {_format_amount(metrics['realized_pnl_today'])} |",
+        f"| Realized P&L WTD | {_format_amount(metrics['realized_pnl_wtd'])} |",
+        f"| Realized P&L MTD | {_format_amount(metrics['realized_pnl_mtd'])} |",
         f"| Consecutive losses | {metrics['consecutive_losses']} |",
         f"| Last loss exit | {metrics['last_loss_exit_at'] or 'None'} |",
         f"| Theses scanned | {metrics['theses_scanned']} |",

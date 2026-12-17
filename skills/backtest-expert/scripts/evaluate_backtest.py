@@ -503,6 +503,11 @@ def evaluate(
 # Output writers
 # ---------------------------------------------------------------------------
 
+RESEARCH_NOTICE = (
+    "This decision does not authorize live trading. "
+    "Independent review and paper validation are required before risking capital."
+)
+
 
 def to_markdown(result: dict) -> str:
     """Render evaluation result as markdown report."""
@@ -511,7 +516,9 @@ def to_markdown(result: dict) -> str:
         "",
         f"**Generated**: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         "",
-        f"## Decision: {result['decision']}",
+        f"## Decision: {result['decision']} (research only)",
+        "",
+        RESEARCH_NOTICE,
         "",
         f"**Quality Score: {result['quality_score']} / 100**",
         f"**Legacy Verdict: {result['verdict']}**",
@@ -658,8 +665,9 @@ def main() -> int:
 
     print(
         f"Quality score: {result['quality_score']}/100 — Decision: {result['decision']}"
-        f" (legacy verdict: {result['verdict']})"
+        f" (legacy verdict: {result['verdict']}) — research only"
     )
+    print(RESEARCH_NOTICE)
     if result["blocking_reasons"]:
         print(f"Blocking reasons: {', '.join(result['blocking_reasons'])}")
     if result["red_flags"]:
