@@ -81,6 +81,11 @@ def _run(output, budget, scenario, *extra, seed=1):
     )
 
 
+def _zero_result_reasons(stderr):
+    prefix = "ZERO_RESULT_REASON="
+    return [line.removeprefix(prefix) for line in stderr.splitlines() if line.startswith(prefix)]
+
+
 @pytest.mark.parametrize(
     "budget,scenario,reason",
     [
@@ -97,9 +102,7 @@ def test_history_budget_boundary(tmp_path, budget, scenario, reason):
     run = _run(tmp_path, budget, scenario)
     assert run.returncode == (1 if reason and scenario != "small" else 0), run.stderr
     assert f"CALLS={budget or 200}" in run.stdout.splitlines()
-    assert [line for line in run.stderr.splitlines() if "ZERO_RESULT_REASON=" in line] == (
-        [f"ZERO_RESULT_REASON={reason}"] if reason else []
-    )
+    assert _zero_result_reasons(run.stderr) == ([reason] if reason else [])
     if reason:
         assert not list(tmp_path.iterdir())
     else:
@@ -171,7 +174,7 @@ def test_mode_b_keeps_input_order_and_timing_semantics(tmp_path, budget):
     run = _run(output, budget, "normal", "--candidates-json", str(source))
     if not budget:
         assert run.returncode == 1
-        assert "ZERO_RESULT_REASON=history_budget_exhausted" in run.stderr.splitlines()
+        assert _zero_result_reasons(run.stderr) == ["history_budget_exhausted"]
         assert not output.exists()
         return
     assert run.returncode == 0, run.stderr
