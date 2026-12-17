@@ -121,6 +121,51 @@ TEXT_SCAN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("reference to an agent that is not bundled (agents/)", re.compile(r"(?<![\w-])agents/")),
 )
 
+# Directory text policy. The Claude plugin directory refuses a text change in a plugin
+# that carries code blocks, install or download words, package manager names, variables,
+# web addresses or links that are not plain text. The skill text of the edition therefore
+# holds none of these. ``plugin.json`` and the READMEs are generated outside the skills
+# tree and keep their support, privacy and homepage addresses.
+DIRECTORY_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("web address (http://, https:// or www.)", re.compile(r"https?://|\bwww\.", re.IGNORECASE)),
+    (
+        "domain name; use the organisation name instead",
+        re.compile(
+            r"\b[\w-]+\.(?:com|org|gov|io|net|edu|ai|int|co\.uk|or\.jp|eu|co|jp|uk|cn)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    ("markdown link; use plain text", re.compile(r"\[[^\]]*\]\([^)]*\)|\[[^\]]+\]\[[^\]]*\]")),
+    ("markdown link reference definition; use plain text", re.compile(r"^\s{0,3}\[[^\]]+\]:\s*\S")),
+    ("code fence (``` or ~~~); use plain text", re.compile(r"^[\s>]*(?:`{3,}|~{3,})")),
+    ("variable such as $NAME or ${...}", re.compile(r"\$(?:[A-Za-z_]\w*|\{)")),
+    ("HTML character code such as &#39;", re.compile(r"&#(?:\d+|[xX][0-9a-fA-F]+);")),
+    (
+        "install, download or package manager word",
+        re.compile(
+            r"\b(?:install(?:s|ed|ing|ation)?|download(?:s|ed|ing)?"
+            r"|npm|npx|pip3?|yarn|pnpm|curl|wget|brew)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "agent, settings or dependency file name",
+        re.compile(
+            r"\b(?:CLAUDE|AGENTS)\.md\b|\brequirements\.txt\b|\bsettings\.json\b|(?<!\w)\.env\b"
+        ),
+    ),
+    (
+        "hook name",
+        re.compile(
+            r"\b(?:SessionStart|PreToolUse|PostToolUse|UserPromptSubmit|SubagentStop|PreCompact)\b"
+        ),
+    ),
+    ("command line option flag such as --name", re.compile(r"(?:^|\s)--[a-z]")),
+    ("browser script object (window. or document.)", re.compile(r"\b(?:window|document)\.\w")),
+    ("subagent word", re.compile(r"sub-?agent", re.IGNORECASE)),
+    ("HTML tag (<script or <a )", re.compile(r"<script|<a\s", re.IGNORECASE)),
+)
+
 # Executable content that Markdown itself can carry.
 INJECTION_RE = re.compile(r"!`")
 INJECTION_FENCE_RE = re.compile(r"^\s*(?:`{3,}|~{3,})!")
@@ -390,6 +435,25 @@ def scan_text(path: Path, display: str) -> list[str]:
     return [f"{display}:{n}: {label}" for n, label in scan_text_lines(text.splitlines())]
 
 
+def scan_directory_text_lines(lines: list[str]) -> list[tuple[int, str]]:
+    """Return ``(line number, label)`` for each line that breaks the directory text policy."""
+    hits: list[tuple[int, str]] = []
+    for number, line in enumerate(lines, start=1):
+        for label, pattern in DIRECTORY_TEXT_PATTERNS:
+            if pattern.search(line):
+                hits.append((number, label))
+    return hits
+
+
+def scan_directory_text(path: Path, display: str) -> list[str]:
+    """Return ``display:line: message`` for each directory text policy violation."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return [
+        f"{display}:{n}: directory text policy: {label}"
+        for n, label in scan_directory_text_lines(text.splitlines())
+    ]
+
+
 def parse_frontmatter_keys(text: str) -> dict[str, str]:
     """Top-level YAML frontmatter keys with their raw values (continuations joined)."""
     match = FRONTMATTER_RE.match(text.removeprefix(BOM))
@@ -524,6 +588,7 @@ def validate_skill_text(root: Path, plugin_name: str, skills: list[str]) -> list
             suffix = path.suffix.lower()
             if suffix in TEXT_EXTENSIONS:
                 errors.extend(scan_text(path, display))
+                errors.extend(scan_directory_text(path, display))
             if suffix == ".md":
                 errors.extend(scan_executable_markdown(path, display))
                 errors.extend(scan_links(path, skill_root, display))
