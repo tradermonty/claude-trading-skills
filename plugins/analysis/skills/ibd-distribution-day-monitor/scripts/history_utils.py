@@ -9,6 +9,10 @@ as_of_index.
 from __future__ import annotations
 
 
+class AsOfNotFoundError(ValueError):
+    """The requested session is absent from this symbol's history."""
+
+
 def prepare_effective_history(
     history: list[dict],
     as_of: str | None,
@@ -32,7 +36,7 @@ def prepare_effective_history(
     Raises:
         ValueError: If history is empty or as_of is not found.
     """
-    if not history:
+    if not history and as_of is None:
         raise ValueError("history is empty; cannot prepare effective_history")
 
     audit: dict = {"as_of_resolved": None, "sessions_available": 0, "audit_flags": []}
@@ -49,7 +53,7 @@ def prepare_effective_history(
             None,
         )
         if idx is None:
-            raise ValueError(f"as_of {as_of} not found in loaded history")
+            raise AsOfNotFoundError(f"as_of {as_of} not found in loaded history")
         effective = history[idx:]
         audit["as_of_resolved"] = as_of
 

@@ -62,9 +62,13 @@ def render_markdown(payload: dict) -> str:
     lines: list[str] = []
     lines.append("# IBD Distribution Day Monitor Report")
     lines.append("")
-    lines.append(f"- **As of:** {state.get('as_of', 'N/A')}")
+    lines.append(f"- **As of:** {state.get('as_of') or 'N/A'}")
     lines.append(f"- **Overall Risk Level:** **{state.get('overall_risk_level', 'N/A')}**")
-    lines.append(f"- **Primary Signal Symbol:** {state.get('primary_signal_symbol', 'N/A')}")
+    lines.append(f"- **Primary Signal Symbol:** {state.get('primary_signal_symbol') or 'N/A'}")
+    if audit.get("lagging_symbols"):
+        dates = ", ".join(f"{symbol} {day}" for symbol, day in audit["session_dates"].items())
+        lines.append(f"- **Session date mismatch:** {dates}")
+        lines.append(f"- **Lagging symbols:** {', '.join(audit['lagging_symbols'])}")
     lines.append(f"- **Generated At:** {state.get('generated_at', 'N/A')}")
     lines.append("")
 

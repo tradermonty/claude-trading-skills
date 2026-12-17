@@ -51,6 +51,8 @@ def assess_lifecycle(history, ftd_idx, rally_low=None):
 
 def select_ftd_source(market_state):
     """Prefer a still-valid event; use a failed event only if neither is valid."""
+    if market_state.get("session_mismatch"):
+        return None
     # A failed event must not displace an active rally, a confirmed FTD or a resumed
     # uptrend elsewhere.
     active = any(

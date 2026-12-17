@@ -35,7 +35,13 @@ def _load(monkeypatch, skill: str, module: str, local_deps: tuple[str, ...] = ()
 
 @pytest.fixture
 def ftd_monitor(monkeypatch):
-    return _load(monkeypatch, "ftd-detector", "post_ftd_monitor", ("_price_bars", "ftd_lifecycle"))
+    # The distribution monitor has a different session_sequence for newest-first bars.
+    return _load(
+        monkeypatch,
+        "ftd-detector",
+        "post_ftd_monitor",
+        ("_price_bars", "ftd_lifecycle", "session_sequence", "_market_calendar"),
+    )
 
 
 @pytest.fixture
