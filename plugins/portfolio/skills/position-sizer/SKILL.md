@@ -181,7 +181,7 @@ Generated automatically alongside the JSON report. Contains:
 - Constraints analysis (if any)
 - Final recommendation with shares, value, and risk
 
-Reports are saved to `reports/` with filenames `position_sizer_YYYY-MM-DD_HHMMSS.json` and `.md`.
+Reports are saved to `reports/` with filenames `position_sizer_YYYY-MM-DD_HHMMSS_<run-id>.json` and `.md`. Discover reports with `position_sizer_*.json` and match Markdown by the entire stem. Each run has a unique ID, even within one second. A write error exits 1.
 
 ## Resources
 
