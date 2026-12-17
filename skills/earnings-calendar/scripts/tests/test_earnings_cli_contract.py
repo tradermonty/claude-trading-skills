@@ -3,6 +3,7 @@
 import json
 import sys
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import fetch_earnings_fmp as fetcher
 import generate_report as reporter
@@ -116,7 +117,7 @@ def test_fetch_to_report_pipeline(monkeypatch, tmp_path, capsys):
         {"symbol": "EARLY", "date": "2026-09-07", "time": "bmo"},
         {"symbol": "SMALL", "date": "2026-09-07"},
         {"symbol": "FOREIGN", "date": "2026-09-07"},
-        {"symbol": "UNAVAILABLE", "date": "2026-09-07"},
+        {"symbol": "SMALL", "date": "2026-09-08"},  # Same profile, two dates.
     ]
     profiles = {
         "LATE": {"symbol": "LATE", "marketCap": 12e9, "exchange": "NASDAQ"},
@@ -144,8 +145,6 @@ def test_fetch_to_report_pipeline(monkeypatch, tmp_path, capsys):
         symbol = params["symbol"]
         assert set(params) == {"symbol"}
         seen.append(symbol)
-        if symbol == "UNAVAILABLE":
-            raise requests.Timeout("fixture timeout")
         self._last_error = None
         return [profiles[symbol]]
 
@@ -155,13 +154,13 @@ def test_fetch_to_report_pipeline(monkeypatch, tmp_path, capsys):
     fetcher.main()
     captured = capsys.readouterr()
     payload = json.loads(captured.out)
-    assert sorted(seen) == ["EARLY", "FOREIGN", "LATE", "SMALL", "UNAVAILABLE"]
+    assert sorted(seen) == ["EARLY", "FOREIGN", "LATE", "SMALL"]
     assert [row["symbol"] for row in payload] == ["EARLY", "LATE"]
     assert [row["timing"] for row in payload] == ["BMO", "AMC"]
     assert [row["marketCapFormatted"] for row in payload] == ["$3.0B", "$12.0B"]
     assert payload[1]["epsEstimated"] == 1.25
     assert payload[0]["epsEstimated"] is None
-    assert "Failed to fetch profile for UNAVAILABLE" in captured.err
+    assert "ZERO_RESULT_REASON=" not in captured.err
     assert "Final dataset: 2 companies" in captured.err
     assert "fixture-key" not in captured.err
 
@@ -179,7 +178,86 @@ def test_fetch_to_report_pipeline(monkeypatch, tmp_path, capsys):
     assert "**Mid Cap ($2B-$10B)**: 1" in report
     assert "| EARLY | EARLY | $3.0B | N/A | N/A | N/A |" in report
     assert "| LATE | LATE | $12.0B | N/A | $1.25 | N/A |" in report
-    assert "SMALL" not in report and "FOREIGN" not in report and "UNAVAILABLE" not in report
+    assert "SMALL" not in report and "FOREIGN" not in report
+
+
+def test_timeout_with_a_passing_symbol_withholds_output(monkeypatch, capsys):
+    rows = [{"symbol": sym, "date": "2026-09-07"} for sym in ("OK", "UNAVAILABLE")]
+    profile = {"symbol": "OK", "marketCap": 5e9, "exchange": "NYSE"}
+    patch_rate_get(monkeypatch, [rows, [], [], [], [], [profile], requests.Timeout("timeout")])
+    fetch_args(monkeypatch, "fixture-key")
+    with pytest.raises(SystemExit) as error:
+        fetcher.main()
+    captured = capsys.readouterr()
+    assert error.value.code == 1
+    assert captured.out == ""
+    assert "Failed to fetch profile for UNAVAILABLE" in captured.err
+    expected = "ZERO_RESULT_REASON=incomplete_profile_evaluation"  # pragma: allowlist secret
+    assert expected in captured.err
+
+
+@pytest.mark.parametrize(
+    "budget,expected_calls,reason",
+    [
+        (251, 251, None),
+        (250, 252, "incomplete_profile_evaluation"),
+        (7, 9, "no_profiles_returned"),
+    ],
+)
+def test_weekly_profile_budget(monkeypatch, tmp_path, capsys, budget, expected_calls, reason):
+    """Exercise the real retry and rate-limit latch with a simulated request budget (#1095)."""
+    calls = []
+    rows = [{"symbol": f"TEST{i}", "date": "2026-12-14"} for i in range(244)]
+
+    def get(self, url, *, params, timeout):
+        calls.append(params)
+        if url.endswith("/earnings-calendar"):
+            data = rows if params["from"] == "2026-12-14" else []
+        elif len(calls) > budget:
+            return SimpleNamespace(status_code=429)
+        else:
+            data = [{"symbol": params["symbol"], "marketCap": 5e9, "exchange": "NASDAQ"}]
+        return SimpleNamespace(status_code=200, json=lambda: data)
+
+    monkeypatch.setattr(requests.Session, "get", get)
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    monkeypatch.setattr(sys, "argv", ["fetch_earnings_fmp.py", "2026-12-14", "2026-12-20", "k"])
+    if reason:
+        with pytest.raises(SystemExit) as error:
+            fetcher.main()
+        assert error.value.code == 1
+    else:
+        fetcher.main()
+    captured = capsys.readouterr()
+    assert len(calls) == expected_calls
+    assert [c["from"] for c in calls[:7]] == [f"2026-12-{day}" for day in range(14, 21)]
+    if reason:
+        assert calls[-1] == calls[-2]  # Retry the same refused profile once.
+        assert f"ZERO_RESULT_REASON={reason}" in captured.err
+        assert "Complete!" not in captured.err
+        assert "Final dataset" not in captured.err
+
+    # Simulate an unguarded caller passing redirected stdout straight to the report CLI.
+    source = tmp_path / "earnings.json"
+    source.write_text(captured.out, encoding="utf-8")
+    output = tmp_path / "calendar.md"
+    monkeypatch.setattr(sys, "argv", ["generate_report.py", str(source), str(output)])
+    if reason == "incomplete_profile_evaluation":
+        assert captured.out == ""
+        assert "1/244 symbols could not be evaluated" in captured.err
+        with pytest.raises(SystemExit) as error:
+            reporter.main()
+        assert error.value.code == 1
+        assert not output.exists()
+    elif reason == "no_profiles_returned":
+        assert json.loads(captured.out) == []
+        assert "244/244 symbols could not be evaluated" in captured.err
+        reporter.main()
+        assert "No earnings data available" in output.read_text(encoding="utf-8")
+    else:
+        assert len(json.loads(captured.out)) == 244
+        reporter.main()
+        assert "**Total Companies**: 244" in output.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("has_earnings", [False, True])

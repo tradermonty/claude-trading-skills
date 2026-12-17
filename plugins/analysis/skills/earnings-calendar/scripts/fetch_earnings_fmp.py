@@ -66,7 +66,7 @@ def _usable_market_cap(profile) -> Optional[float]:
 
 
 def _classify_symbol(profile, min_cap: float, us_only: bool, us_exchanges) -> str:
-    """Decision for one symbol: a rejecting filter, or why it could not be evaluated."""
+    """Identify a pass, a measured rejection or a reason the symbol could not be evaluated."""
     if not isinstance(profile, dict) or not profile:
         return "no_profile"
     cap = _usable_market_cap(profile)
@@ -77,33 +77,26 @@ def _classify_symbol(profile, min_cap: float, us_only: bool, us_exchanges) -> st
     if not us_only:
         return "passed"
     exchange = profile.get("exchange")
-    if not isinstance(exchange, str):
+    if not isinstance(exchange, str) or not exchange.strip():
         return "no_exchange"
     return "passed" if exchange in us_exchanges else "non_us"
 
 
-def explain_empty_filter(earnings, profiles, min_cap, us_only, us_exchanges) -> str:
-    """Reason code for a run whose market-cap/exchange filter left zero rows.
-
-    Inverse accounting: a symbol counts as evaluated only if a named criterion rejected it
-    on usable data. Any symbol that could not be evaluated (no profile, no usable
-    marketCap, missing exchange) makes the run a data failure (exit 1), never a quiet day.
-    """
-    symbols = {e.get("symbol") for e in earnings if isinstance(e, dict) and e.get("symbol")}
-    if not symbols:
+def _no_output_reason(decisions: dict[str, str]) -> Optional[str]:
+    """Return None only when at least one symbol passed and every symbol was evaluated."""
+    outcomes = set(decisions.values())
+    if not outcomes:
         return "no_earnings_rows"
-    decisions = {
-        s: _classify_symbol(profiles.get(s), min_cap, us_only, us_exchanges) for s in symbols
-    }
-    unevaluated = {d for d in decisions.values() if d in _UNEVALUATED_CODES}
+    unevaluated = outcomes.intersection(_UNEVALUATED_CODES)
     if unevaluated:
-        if len(unevaluated) == 1 and all(d in unevaluated for d in decisions.values()):
+        if len(outcomes) == 1:
             return _UNEVALUATED_CODES[next(iter(unevaluated))]
         return "incomplete_profile_evaluation"
-    rejected = set(decisions.values())
-    if rejected == {"below_cap"}:
+    if "passed" in outcomes:
+        return None
+    if outcomes == {"below_cap"}:
         return "all_below_market_cap_floor"
-    if rejected == {"non_us"}:
+    if outcomes == {"non_us"}:
         return "all_non_us_exchange"
     return "mixed_filters_rejected_all"
 
@@ -150,7 +143,7 @@ class FMPEarningsCalendar:
                 )
             elif "HTTP 429" in error or "rate limit" in error.lower():
                 print("❌ ERROR: Rate limit exceeded", file=sys.stderr)
-                print("Free tier: 250 calls/day. Consider upgrading.", file=sys.stderr)
+                print("Check your plan's remaining quota before retrying.", file=sys.stderr)
             else:
                 print(f"❌ ERROR: Unexpected error: {error}", file=sys.stderr)
             return None
@@ -207,58 +200,37 @@ class FMPEarningsCalendar:
         return profiles
 
     def filter_by_market_cap(self, earnings: list[dict], profiles: dict[str, dict]) -> list[dict]:
-        """
-        Filter earnings by minimum market cap and enrich with company data
+        """Return the matching rows for callers that only need the filter."""
+        filtered, _ = self.evaluate_profiles(earnings, profiles)
+        return filtered
 
-        Args:
-            earnings: List of earnings announcements
-            profiles: Dictionary of company profiles
-
-        Returns:
-            Filtered and enriched list of earnings
-        """
+    def evaluate_profiles(
+        self, earnings: list[dict], profiles: dict[str, dict]
+    ) -> tuple[list[dict], dict[str, str]]:
+        """Keep each matching announcement, with one filter decision per distinct symbol."""
         filtered = []
+        decisions = {}
 
         for earning in earnings:
             symbol = earning.get("symbol")
             if not symbol:
                 continue
+            if symbol not in decisions:
+                decisions[symbol] = _classify_symbol(
+                    profiles.get(symbol), self.MIN_MARKET_CAP, self.us_only, self.US_EXCHANGES
+                )
+            if decisions[symbol] != "passed":
+                continue
 
-            profile = profiles.get(symbol)
+            profile = profiles[symbol]
+            earning["marketCap"] = profile["marketCap"]
+            earning["companyName"] = profile.get("companyName", symbol)
+            earning["sector"] = profile.get("sector", "N/A")
+            earning["industry"] = profile.get("industry", "N/A")
+            earning["exchange"] = profile.get("exchange", "N/A")
+            filtered.append(earning)
 
-            # Filter by market cap and exchange
-            if profile:
-                market_cap = _usable_market_cap(profile)
-                if market_cap is None or market_cap < self.MIN_MARKET_CAP:
-                    continue
-
-                exchange = profile.get("exchange", "N/A")
-
-                # Filter by US exchanges if us_only is True
-                if self.us_only and exchange not in self.US_EXCHANGES:
-                    continue
-
-                # Enrich with profile data
-                earning["marketCap"] = market_cap
-                earning["companyName"] = profile.get("companyName", symbol)
-                earning["sector"] = profile.get("sector", "N/A")
-                earning["industry"] = profile.get("industry", "N/A")
-                earning["exchange"] = exchange
-
-                filtered.append(earning)
-
-        if self.us_only:
-            print(
-                f"✓ Filtered to {len(filtered)} US mid-cap+ companies (>${self.MIN_MARKET_CAP / 1e9:.0f}B)",
-                file=sys.stderr,
-            )
-        else:
-            print(
-                f"✓ Filtered to {len(filtered)} mid-cap+ companies (>${self.MIN_MARKET_CAP / 1e9:.0f}B)",
-                file=sys.stderr,
-            )
-
-        return filtered
+        return filtered, decisions
 
     def normalize_timing(self, time_value: Optional[str]) -> str:
         """
@@ -487,21 +459,30 @@ def main():
     # Step 2: Fetch company profiles
     print("", file=sys.stderr)
     print("Step 2: Fetching company profiles...", file=sys.stderr)
-    symbols = list(set([e.get("symbol") for e in earnings if e.get("symbol")]))
+    symbols = list(dict.fromkeys(e["symbol"] for e in earnings if e.get("symbol")))
     profiles = client.fetch_company_profiles(symbols)
 
     # Step 3: Filter by market cap
     print("", file=sys.stderr)
     print("Step 3: Filtering by market cap...", file=sys.stderr)
-    filtered_earnings = client.filter_by_market_cap(earnings, profiles)
-
-    if len(filtered_earnings) == 0:
-        print("⚠️  Warning: No companies with market cap >$2B found", file=sys.stderr)
-        print(json.dumps([], indent=2))
-        reason = explain_empty_filter(
-            earnings, profiles, client.MIN_MARKET_CAP, client.us_only, client.US_EXCHANGES
-        )
+    filtered_earnings, decisions = client.evaluate_profiles(earnings, profiles)
+    reason = _no_output_reason(decisions)
+    if reason:
+        missing = sum(d in _UNEVALUATED_CODES for d in decisions.values())
+        if missing:
+            print(
+                f"⚠️  Warning: {missing}/{len(decisions)} symbols could not be evaluated. "
+                "Do not generate a report. Check profile access and retry the full range.",
+                file=sys.stderr,
+            )
+        else:
+            print("⚠️  Warning: No companies matched the filters", file=sys.stderr)
+        # Preserve the empty-result contract (#969). Never publish a partial list (#1095).
+        if not filtered_earnings:
+            print(json.dumps([], indent=2))
         sys.exit(_emit_zero_result(reason))
+
+    print(f"✓ Filtered to {len(filtered_earnings)} US mid-cap+ companies", file=sys.stderr)
 
     # Step 4: Process earnings data
     print("", file=sys.stderr)

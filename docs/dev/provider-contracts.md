@@ -588,15 +588,17 @@ Before this change `scan --fmp-universe` exited 0 in every empty case above and
 printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 
 **earnings-calendar** (`fetch_earnings_fmp.py`, `_ZERO_RESULT_REASONS`,
-`explain_empty_filter`). The reason line is printed after the (empty) `[]` JSON is
-written to stdout. The run is decided per earnings symbol: a symbol counts as evaluated
-only if the market-cap floor or the US-exchange filter rejected it on usable data (a
-finite numeric `marketCap`; a string `exchange` unless `us_only` is off). A symbol
-whose profile never came back, lacks a usable `marketCap`, or (after clearing the cap
-floor) lacks `exchange` is not evaluated. Before this change `filter_by_market_cap`
-dropped those rows silently, so a profile outage ended with `[]` and exit 0. A profile
-with a null or non-numeric `marketCap` is now skipped the same way a missing one always
-was, instead of raising `TypeError`. Non-empty runs are unchanged. First match wins:
+`_no_output_reason`). Each distinct symbol needs a finite numeric `marketCap`.
+Symbols below $2B are excluded even if their exchange is missing. At or above the
+floor, US-only filtering also requires a nonblank string `exchange`. Both passing
+and rejected symbols count as evaluated.
+
+If any symbol remains unevaluated, the fetcher exits 1 and reports the count on
+stderr. When some rows would pass, it withholds the partial list and leaves stdout
+empty (#1095). A failed calendar fetch also leaves stdout empty. When no rows
+pass after a successful calendar fetch, the existing `[]` output and reason codes
+remain in effect (#969). Generate reports only on exit 0. A complete non-empty
+run still emits a JSON list without a reason line.
 
 | Code | Condition | Exit |
 |---|---|---|
@@ -605,8 +607,8 @@ was, instead of raising `TypeError`. Non-empty runs are unchanged. First match w
 | `no_earnings_rows` | rows came back but none carries a `symbol` | 0 |
 | `no_profiles_returned` | every earnings symbol is missing its profile | 1 |
 | `profiles_missing_required_field:marketCap` | every symbol has a profile but none has a usable `marketCap` | 1 |
-| `profiles_missing_required_field:exchange` | every symbol clears the cap floor on usable data but none has a string `exchange` | 1 |
-| `incomplete_profile_evaluation` | some symbols were rejected on usable data and others were not evaluated, or the unevaluated symbols fail for different reasons | 1 |
+| `profiles_missing_required_field:exchange` | every symbol clears the cap floor on usable data but none has a nonblank string `exchange` | 1 |
+| `incomplete_profile_evaluation` | some symbols passed or were rejected on usable data and others were not evaluated, or the unevaluated symbols fail for different reasons | 1 |
 | `all_below_market_cap_floor` | every symbol was evaluated and rejected by the $2B floor | 0 |
 | `all_non_us_exchange` | every symbol cleared the floor and was rejected by the US-exchange filter | 0 |
 | `mixed_filters_rejected_all` | every symbol was evaluated and rejected, by a mix of both filters | 0 |
