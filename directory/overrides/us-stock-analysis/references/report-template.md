@@ -165,7 +165,7 @@ Compare key metrics against 3-5 direct competitors
 - Always include timeframe context
 - Show trends (arrows, YoY%)
 - Cite sources for all data
-- Use consistent formatting (e.g., $B for billions)
+- Use consistent formatting (e.g., USD 1.2B for billions)
 
 **Writing Style:**
 - Be direct and concise

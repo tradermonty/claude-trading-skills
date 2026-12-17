@@ -85,8 +85,9 @@ branch. Two builds from the same sources are byte-identical.
   or port the override, or remove the entry, deliberately.
 - Every Markdown link to a relative path must resolve inside the edition copy.
   A link to an excluded or missing file fails, so removing a file also means
-  removing the links to it, usually through an override. Fenced code blocks,
-  `http(s):` links and `#fragment` links are ignored.
+  removing the links to it, usually through an override. This check itself ignores
+  fenced code blocks, `http(s):` links and `#fragment` links, but the directory text
+  policy under Validations rejects all links and fences in skill text.
 - The builder appends a short "Edition notice" section to every `SKILL.md`, after
   any override. The text is `edition_notice` in the manifest. It tells Claude to
   present outputs as AI-generated general research and never to give personalized
@@ -116,7 +117,22 @@ Current overrides and exclusions:
   routes to other skills and the claim that the plugin continues with tools: a missing
   hypothesis goes back to the user, and a plan to run goes to the user's own tools.
 - `market-news-analyst`: `references/report_template.md` renames the Market Positioning
-  Insights block to Market Signals, described at the market level.
+  Insights block to Market Signals, described at the market level. The `SKILL.md`
+  override shortens the frontmatter description so that it leads with what the skill
+  does, names organisations instead of domains, and states the impact score formula as
+  plain text instead of a fenced block. `references/trusted_news_sources.md` names
+  organisations instead of domains.
+- Directory text policy overrides: `quant-method-selector` (`SKILL.md`,
+  `references/method-cards.md`, `references/sources.md`) drops every web address and
+  markdown link, keeping author, year and title as plain text, and points to its own
+  files with backticked paths. `scenario-analyzer` (`SKILL.md`,
+  `references/scenario_playbooks.md`) has no fenced blocks: the report and scenario
+  templates sit between a "Template begins" line and an "End of template" line, short
+  lists become bullets, and the workflow diagram is an indented block.
+  `us-stock-analysis` writes "USD 1.2B for billions" instead of a dollar sign form, and its
+  `SKILL.md` says only that there are no executable scripts, without a file name.
+  The `method-cards.md` label "Stop/misuse" is "Misuse limits".
+  Keep these in step with upstream through `--update-override-base`.
 
 ### Version policy and content hash
 
@@ -172,6 +188,30 @@ Each one fails the build. Nothing is only a warning.
   start of a line or after whitespace, and a fenced block that opens with three
   backticks and `!` all fail, in every copied Markdown file.
 - An SVG that contains `<script` or an `on*=` event attribute fails.
+- Directory text policy. The Claude plugin directory refused edition 0.2.1 with "Text
+  changed in a plugin with commands": a plugin that has code blocks, install or download
+  words, package manager names, settings or credentials file names, variables such as
+  `$TOKEN` or web addresses may not change its text, and links must be plain
+  `[text](target)`. Rather than rely on a plugin that carries those, every `.md`, `.txt`,
+  `.json`, `.yaml` and `.yml` file under the plugin's `skills/` tree is scanned
+  (`DIRECTORY_TEXT_PATTERNS`) and each hit is printed as `path:line` with the reason.
+  Rejected: `http://`, `https://` and `www.`; domain-like names ending in com, org, gov,
+  io, net, edu, ai, int, co.uk, or.jp, eu, co, jp, uk or cn (file names such as `SKILL.md`
+  and abbreviations such as "e.g." and "U.S." are fine); markdown inline, reference and
+  definition links; code fence lines opened with three backticks or three tildes; `$NAME`
+  and `${...}`; HTML character codes such as `&#39;`; the file names `CLAUDE.md`,
+  `AGENTS.md`, `requirements.txt`, `settings.json` and `.env`; the hook names
+  SessionStart, PreToolUse, PostToolUse, UserPromptSubmit, SubagentStop and PreCompact;
+  option flags such as `--name` after whitespace or at the start of a line (horizontal
+  rules and table separators are fine); `window.` and `document.` followed by a name;
+  `subagent` and `sub-agent`; the HTML tags `<script` and `<a `; and the whole words
+  install, installed, installing, installation, installs, download, downloads,
+  downloaded, downloading, npm, npx, pip, pip3, yarn, pnpm, curl, wget and brew in any
+  letter case. Use plain organisation names, backticked relative paths and plain or
+  indented text instead. `plugin.json` and the READMEs are generated outside the skills
+  tree and keep their support, privacy and homepage addresses. SVG files are outside this
+  policy: the edition ships the unchanged live image assets, and the directory refuses
+  any change to them.
 
 ## Adding a skill
 
