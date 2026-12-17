@@ -37,7 +37,8 @@ Observe 38 consecutive month ends through t from the declared session calendar.
 The following month must be present to recognize each end. Use the roster and
 industry as of t. Require continuous membership from the first lookback month end
 through t. Industry changes across adjacent sessions preserve membership.
-A gap restarts the lookback. Exclude names delisted by t (delisted_by_decision),
+A gap restarts the lookback. A delisting date that is not a session moves to the
+last session on or before it. Exclude names delisted by t (delisted_by_decision),
 names with insufficient listing or membership history (short_history)
 and names with effectively zero residual volatility from **all** arms. Require
 at least ten eligible names. The decision month's return is omitted.
