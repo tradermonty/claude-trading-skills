@@ -38,7 +38,7 @@ from journal_model import (
     WRITER_FIELDS,
     normalize_event,
 )
-from journal_rules import check_event
+from journal_rules import check_event, dependent_violations
 from journal_state import State, fold
 
 LOG_NAME = "events.jsonl"
@@ -291,14 +291,28 @@ def read_raw(directory):
     return raw
 
 
+def require_initialized(journal):
+    """A stored log must start with ``journal_initialized``; an empty or headless log is lost data."""
+    if not journal.events or journal.events[0].get("type") != "journal_initialized":
+        raise StoreError(
+            "journal_not_initialized", "the log has no journal_initialized first line (empty log?)"
+        )
+    return journal
+
+
 def read_journal(directory, lock=True):
-    """Verified read under a shared lock (lock-free for read-only directories)."""
+    """Verified read under a shared lock (lock-free for read-only directories).
+
+    Readers require the initialized first line. ``init`` (which creates the log) and
+    ``repair`` (which reads raw bytes) do not go through here, and an as-of view before the
+    first record is still built from a journal that has its first line.
+    """
     if not os.path.isdir(directory):
         raise StoreError("journal_missing", "journal directory does not exist")
     if lock:
         with journal_lock(directory, exclusive=False):
-            return verify_log(read_raw(directory))
-    return verify_log(read_raw(directory))
+            return require_initialized(verify_log(read_raw(directory)))
+    return require_initialized(verify_log(read_raw(directory)))
 
 
 # ---------------------------------------------------------------------------
@@ -332,14 +346,47 @@ def _scored_count(state, fam_id):
     return total
 
 
-def _enrich(state):
+def _enrich(state, pinned=None):
+    """Writer-side fill of ``base_trial_count`` when the caller left it out.
+
+    ``pinned`` replays the value stored with an earlier copy of the same event, so a
+    re-import compares the content the caller supplied, not the count as of today.
+    """
+
     def hook(etype, payload):
         if etype == "effective_trials_estimated" and payload.get("base_trial_count") is None:
+            if pinned is not None:
+                payload["base_trial_count"] = pinned
+                return
             fam = payload.get("family_id")
             if isinstance(fam, str) and state.get(fam, "family"):
                 payload["base_trial_count"] = _scored_count(state, fam)
 
     return hook
+
+
+def _stored_payload(state, event_id):
+    rec = state.events[event_id]
+    ent = state.ents.get(rec["entity"])
+    for version in ent["versions"] if ent else ():
+        if version["event_id"] == event_id:
+            return version["payload"]
+    return {}
+
+
+def _same_as_stored(state, core, raw, known, *, capture, now):
+    """True when ``core`` repeats the stored event, ignoring a recomputed ``base_trial_count``."""
+    if known["content_sha256"] == core["content_sha256"]:
+        return True
+    if core["type"] != "effective_trials_estimated":
+        return False
+    pinned = _stored_payload(state, core["event_id"]).get("base_trial_count")
+    if pinned is None:
+        return False
+    again = normalize_event(raw, capture=capture, recorded_at=now, enrich=_enrich(state, pinned))
+    return (
+        again["event_id"] == core["event_id"] and again["content_sha256"] == known["content_sha256"]
+    )
 
 
 def _batch_id(events, first_seq):
@@ -381,7 +428,7 @@ def build_batch(state, raw_events, *, capture, now, evidence_root=None, allow_in
         core = normalize_event(raw, capture=capture, recorded_at=now, enrich=_enrich(state))
         known = state.events.get(core["event_id"])
         if known is not None:
-            if known["content_sha256"] == core["content_sha256"]:
+            if _same_as_stored(state, core, raw, known, capture=capture, now=now):
                 skipped += 1
                 continue
             raise Rejected(
@@ -419,7 +466,7 @@ def write_events(
     if not os.path.isdir(directory):
         raise StoreError("journal_missing", "journal directory does not exist")
     with journal_lock(directory, exclusive=True, timeout=lock_timeout):
-        journal = verify_log(read_raw(directory))
+        journal = require_initialized(verify_log(read_raw(directory)))
         now = clock()
         state = _prepare(journal, now)
         new, skipped = build_batch(
@@ -462,6 +509,10 @@ def init_journal(directory, journal_id, title, actor=None, clock=system_clock):
     fd = os.open(os.path.join(directory, LOCK_NAME), os.O_RDWR | os.O_CREAT, 0o600)
     os.close(fd)
     with journal_lock(directory, exclusive=True):
+        # Recheck under the lock: another writer may have initialized and appended while
+        # this one waited. Committed bytes are never replaced.
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            raise Rejected("journal_exists", "refusing to overwrite a non-empty log")
         _, lines = _finish_lines(new, ZERO_HASH, 1)
         atomic_replace(path, b"".join(lines))
     return {"journal_id": journal_id, "event_id": new[0]["event_id"], "seq": 1}
@@ -499,6 +550,12 @@ def validate_journal(directory):
         except Rejected as exc:
             violations.append({"seq": ev["seq"], "event_id": ev["event_id"], "code": exc.code})
         state.commit(ev)
+    # Corrections can break what earlier events relied on: judge the final corrected state too.
+    for code, ident in sorted(dependent_violations(state)):
+        ent = state.ents[ident]
+        violations.append(
+            {"seq": ent["seq"], "event_id": ent["event_id"], "code": code, "final_state": True}
+        )
     return {
         "events": len(journal.events),
         "torn_tail": journal.torn,

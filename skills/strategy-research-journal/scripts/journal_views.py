@@ -23,6 +23,7 @@ from journal_counts import (
     run_effective,
     seen_state,
     unclassified_variations,
+    variation_payload,
 )
 from journal_holdout import family_holdouts, family_views, hypothesis_seen, merge_periods
 from journal_io import ZERO_HASH, Rejected, parse_as_of, pretty_bytes
@@ -398,7 +399,7 @@ def _family_view(state, fam):
 def _rejection_summary(state, scope_family):
     items = []
     for rej in effective_rejections(state):
-        if scope_family and state.family_of(rej["payload"]["target_ids"][0]) != scope_family:
+        if scope_family and scope_family not in state.families_of(rej["id"]):
             continue
         items.append(_rejection_view(state, rej))
     by_category, legacy = {}, 0
@@ -415,6 +416,7 @@ def _rejection_summary(state, scope_family):
 
 def _blockers(state, families):
     out = []
+    scope = {fam["family_id"] for fam in families}
     for fam in families:
         fid = fam["family_id"]
         if fam["counts"]["budget"]["exhausted"]:
@@ -447,6 +449,8 @@ def _blockers(state, families):
                     )
                 )
     for ent in state.of_kind("block"):
+        if ent["payload"]["family_id"] not in scope:
+            continue
         if not any(u["payload"]["block_id"] == ent["id"] for u in state.of_kind("unblock")):
             out.append(
                 _blocker(
@@ -459,7 +463,7 @@ def _blockers(state, families):
             )
     for rej in effective_rejections(state):
         p = rej["payload"]
-        if p["scope"] in ("hypothesis", "family"):
+        if p["scope"] in ("hypothesis", "family") and scope & state.families_of(rej["id"]):
             out.append(_blocker(p["scope"] + "_rejected", p["scope"], rej["id"], p["category"]))
     return out
 
@@ -653,10 +657,17 @@ def _first(items):
 
 def next_question(view, families, findings, blockers):
     state = view.state
+    scope = {f["family_id"] for f in families}
+
+    def in_scope(ident):
+        related = state.families_of(ident)
+        return not related or bool(related & scope)
+
     open_q = [
         q
         for q in state.of_kind("question")
-        if not any(r["payload"]["question_id"] == q["id"] for r in state.of_kind("resolution"))
+        if in_scope(q["id"])
+        and not any(r["payload"]["question_id"] == q["id"] for r in state.of_kind("resolution"))
     ]
     contaminated = [
         f
@@ -665,7 +676,9 @@ def next_question(view, families, findings, blockers):
     ]
     undecided = [f for f in families if _undecided(f["counts"]["undecided_scored_trials"])]
     legacy = [
-        r for r in effective_rejections(state) if r["payload"]["category"] == "legacy_unrecorded"
+        r
+        for r in effective_rejections(state)
+        if r["payload"]["category"] == "legacy_unrecorded" and in_scope(r["id"])
     ]
     candidates = {
         "integrity": "torn_tail" if view.journal.torn else None,
@@ -733,7 +746,7 @@ def _timeline(view, family_id):
     for ev in view.events[: view.last_seq]:
         rec = state.events[ev["event_id"]]
         entity = rec["entity"]
-        if family_id and state.family_of(entity or "") != family_id:
+        if family_id and family_id not in state.families_of(entity or ""):
             continue
         out.append(
             {
@@ -763,7 +776,7 @@ def _corrections(view, family_id):
         if ev["supersedes"] is None:
             continue
         rec = state.events[ev["event_id"]]
-        if family_id and state.family_of(rec["entity"] or "") != family_id:
+        if family_id and family_id not in state.families_of(rec["entity"] or ""):
             continue
         out.append(
             {
@@ -830,8 +843,8 @@ def snapshot_json_bytes(snapshot) -> bytes:
 # ---------------------------------------------------------------------------
 
 
-def _context_matches(trial, data_period, data_fingerprint):
-    p = trial["payload"]
+def _context_matches(state, trial, data_period, data_fingerprint):
+    p = variation_payload(state, trial)  # a period fixed by the first scored run counts
     if data_period is not None and p.get("data_period") != data_period:
         return False
     return not (
@@ -860,7 +873,8 @@ def _tried(view, params, family, data_period, data_fingerprint):
             "rejection_category": (tv["rejection"] or {}).get("category"),
             "seed": trial["payload"].get("seed"),
         }
-        (exact if _context_matches(trial, data_period, data_fingerprint) else other).append(row)
+        matched = _context_matches(state, trial, data_period, data_fingerprint)
+        (exact if matched else other).append(row)
     return {
         "params_sha256": digest,
         "matches": {"exact": exact, "same_params_other_context": other},
@@ -887,8 +901,9 @@ def run_query(
     state = view.state
     out = view.header(QUERY_SCHEMA)
     fam_scope = state.resolve(family, "family") if family else None
-    if family and fam_scope is None and tried_params is None and not rejected:
+    if family and fam_scope is None:
         raise Rejected("reference_unresolved", "family does not resolve")
+    raw_params = None
     if tried_params is not None:
         out["query"] = "tried_params"
         out.update(_tried(view, tried_params, fam_scope, data_period, data_fingerprint))
@@ -916,9 +931,16 @@ def run_query(
         ]
     elif trial:
         out["query"] = "trial"
+        if fam_scope and state.get(trial, "trial") and state.family_of_trial(trial) != fam_scope:
+            raise Rejected("family_mismatch", "trial belongs to another family")
         out.update(_trial_query(view, trial, include_params))
+        # Look the trial up by the ID the caller gave, before display redaction rewrites it.
+        raw_params = state.ents[trial]["payload"]["params"]
     elif hypothesis:
         out["query"] = "hypothesis"
+        hid = state.resolve(hypothesis, "hypothesis")
+        if fam_scope and hid and state.family_of_hypothesis(hid) != fam_scope:
+            raise Rejected("family_mismatch", "hypothesis belongs to another family")
         out.update(_hypothesis_query(view, hypothesis))
     elif family:
         out["query"] = "family"
@@ -927,9 +949,7 @@ def run_query(
         raise Rejected("query_missing", "choose one query mode")
     clean, _ = redact_report(out)
     if include_params and "trial" in clean and trial:
-        clean["trial"]["params"] = redact_values(
-            state.ents[clean["trial"]["trial_id"]]["payload"]["params"]
-        )
+        clean["trial"]["params"] = redact_values(raw_params)
     return clean
 
 

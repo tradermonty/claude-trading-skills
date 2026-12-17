@@ -288,7 +288,10 @@ def read_input_file(path: str):
     if path == "-":
         import sys
 
-        return sys.stdin.buffer.read(MAX_FILE_BYTES + 1)[:MAX_FILE_BYTES]
+        data = sys.stdin.buffer.read(MAX_FILE_BYTES + 1)
+        if len(data) > MAX_FILE_BYTES:
+            raise Rejected("input_unreadable", "too_large")
+        return data
     reason, data = read_regular_fd(path, MAX_FILE_BYTES, follow_symlinks=True)
     if reason is not None:
         raise Rejected("input_unreadable", reason)

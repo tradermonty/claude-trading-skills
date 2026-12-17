@@ -20,19 +20,22 @@ Each scored grid cell is its own `trial_registered` plus `run_recorded`. Metrics
 
 ## Runs on an existing trial
 
-A trial's declared `data_period` and `data_fingerprint` are binding. When the trial declares none, the first scored run that names one binds later runs. A contemporaneous run that differs is rejected (`run_differs_from_trial`): register a new trial with a `variation_kind`. A retrospective run with a null period inherits the trial's declared value, otherwise its period is unknown. The first scored run of a trial is free. Any later `scored` or `invalid_after_score` run must name `replay_of_run_id` (`second_score_without_replay`).
+A trial's declared `data_period` and `data_fingerprint` are binding. When the trial declares none, the first scored run that names one binds later runs and counts as the trial's own value everywhere else too: the variation checks below and the `--tried-params` match. A contemporaneous run that differs is rejected (`run_differs_from_trial`): register a new trial with a `variation_kind`. A retrospective run with a null period inherits the trial's declared value, otherwise its period is unknown. The first scored run of a trial is free. Any later `scored` or `invalid_after_score` run must name `replay_of_run_id` (`second_score_without_replay`).
 
 A replay is **identical** only when both runs have non-null equal code fingerprint, data fingerprint and data period, and exactly equal metrics and Sharpe. Anything else is `not_verified`, with a `replay_mismatch` finding when a compared value differs. A replay stays a run of the same trial: the ten-variant example has 11 attempted runs and 10 trials.
 
 ## Seed, dataset, rule and period changes
 
+- A period or data fingerprint a trial leaves open is fixed by its first scored run and counts as the trial's own in these checks. A derived trial that also leaves it open is compared at selection time. An open period on a trial with no scored run (no run, or only `failed_pre_score`) is unknown, not a difference.
 - A trial with `derived_from_trial_id` whose `seed`, `data_fingerprint`, `rule_fingerprint` or `data_period` differs from its source needs a `variation_kind`: `parameter`, `seed_robustness`, `seed_selection`, `dataset_change`, `rule_change`, `period_change` or `portfolio_weight`. Otherwise it is rejected (`unclassified_variation`).
 - A contemporaneous `selection_made` is rejected when trials in the family share `params_sha256` but differ in seed, data, rule or period without a `variation_kind`. A retrospective capture of a legacy selection is recorded and reported as the finding `unclassified_variation_in_selection`.
 - A selected `seed_selection` or `period_change` trial raises `selection_on_nuisance_dimension`.
 
 ## Partial history
 
-Completeness comes from the latest effective `history_scope_declared` of the family. No declaration means `unknown`. A retrospective run dated on or after `covers_since`, or undated and recorded after a `complete` declaration, downgrades it to `partial` with the finding `completeness_contradicted`.
+Completeness comes from the latest effective `history_scope_declared` of the family. No declaration means `unknown`. A retrospective run dated on or after `covers_since`, or undated and recorded after a `complete` declaration (by `seq`, not by the one-second `recorded_at`), downgrades it to `partial` with the finding `completeness_contradicted`.
+
+Runs that arrive in the **same import batch** as the `complete` declaration are covered by it, whatever their order inside the batch: the batch states the history it contains. Only a later batch can contradict it.
 
 When completeness is not `complete`, **every count** is reported as `{"observed_lower_bound": n, "total": "unknown"}` and `budget.remaining` is `null` with the reason `history_incomplete`. A bare total never appears.
 

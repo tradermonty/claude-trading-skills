@@ -1,6 +1,6 @@
 # Event Schema (`strategy_research_journal_event` 1.0)
 
-The journal is a local append-only JSONL log, `events.jsonl`, inside the directory named by `--journal`. Line 1 is `journal_initialized`. Every line is one canonical JSON object. Readers refuse any other `schema_version`.
+The journal is a local append-only JSONL log, `events.jsonl`, inside the directory named by `--journal`. Line 1 is `journal_initialized`; a stored log that is empty or does not start with it is refused by every reader (`journal_not_initialized`, exit code 1 like any store or integrity error, for reads and for `append` alike), while `init` and `repair` work on the raw file. Every line is one canonical JSON object. Readers refuse any other `schema_version`.
 
 ## Envelope
 
@@ -9,7 +9,7 @@ The journal is a local append-only JSONL log, `events.jsonl`, inside the directo
 | `schema`, `schema_version` | `strategy_research_journal_event`, `1.0` |
 | `seq` | writer-assigned, contiguous from 1 |
 | `batch` | writer-assigned `{id, index, size}`; one `append` is a batch of size 1 |
-| `event_id` | caller-chosen or `ev-` plus 24 hex characters of `content_sha256` |
+| `event_id` | caller-chosen or `ev-` plus 24 hex characters of `content_sha256`. A writer-filled `base_trial_count` is left out of that hash |
 | `type` | one of the types below |
 | `recorded_at` | writer-assigned UTC `YYYY-MM-DDTHH:MM:SSZ`, never decreasing |
 | `occurred_at` | `YYYY-MM-DD` or a UTC datetime, never later than `recorded_at`. `append` defaults it to `recorded_at`. `import` leaves an omitted value `null`, which means unknown |
@@ -28,6 +28,7 @@ Writer fields in an input file are dropped and reassigned. An input `content_sha
 - Entity IDs and `event_id`: `^[a-z0-9][a-z0-9_-]{0,63}$`.
 - `run_id` uses the manifest rule `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`, for example `BT-2026.05:r3`.
 - Uniqueness is checked across every entity kind on a normalized key: case-folded, with runs of space, underscore and hyphen collapsed to one hyphen. `t_01` and `t-01` conflict, and so do `BT-2026.05:r3` and `bt-2026.05:r3`.
+- Types without an ID field of their own (`alias_added`, `history_scope_declared`, `family_unblocked`, `question_resolved`) are keyed by their `event_id`. That key goes through the same uniqueness check, so such an event cannot reuse an existing entity ID (`id_conflict`).
 - Display names and aliases are free text of 1-120 characters, unique on the same key. IDs are never reused or renamed. A new name is an `alias_added` event, so renaming cannot reset history.
 
 ## Types
@@ -45,7 +46,7 @@ Writer fields in an input file are dropped and reassigned. An input `content_sha
 | `holdout_declared` | `holdout_id*`, `family_id*`, `hypothesis_id`, `role*` (`holdout` or `validation`), `period*`, `data_fingerprint` |
 | `trial_registered` | `trial_id*`, `revision_id*`, `params*`, `origin*`, `derived_from_trial_id`, `variation_kind`, `rule_fingerprint`, `seed`, `data_fingerprint`, `data_period`, `batch_label` |
 | `run_recorded` | `run_id*`, `trial_id*`, `status*` (`scored`, `failed_pre_score`, `invalid_after_score`), `metrics`, `sharpe`, `strategy_version`, `ticket_id`, `code_fingerprint`, `data_fingerprint`, `data_period`, `replay_of_run_id`, `failure_note`, `evidence` |
-| `holdout_viewed` | `view_id*`, `holdout_id`, `period`, `purpose*`, `run_id`, `hypothesis_id*`. Every view counts and is never deduplicated by content |
+| `holdout_viewed` | `view_id*`, `holdout_id`, `period`, `purpose*`, `run_id`, `hypothesis_id*`. Every view counts and is never deduplicated by content. A `period` disjoint from the named holdout is rejected (`view_period_outside_holdout`) |
 | `selection_made` | `selection_id*`, `family_id*`, `hypothesis_id*`, `selected_trial_id*`, `selected_run_id*`, `selection_rule*`, `candidate_trial_ids*`, `rationale` |
 | `variant_rejected` | `rejection_id*`, `scope*` (`variant`, `hypothesis`, `family`), `target_ids*`, `category*`, `reason`, `evidence_event_ids`, `reopen_criteria` |
 | `reopened` | `reopen_id*`, `rejection_id*`, `criteria_met*`, `evidence_event_ids` |
@@ -76,3 +77,7 @@ Line 256 KiB. Log 64 MiB or 200,000 events. Batch 12,000 events. Text 1,000 char
 ## Corrections
 
 An event with `supersedes` must have the same type (or be `event_retracted`), keep the same entity ID and supersede the latest version of the chain. The original line stays in the log. An as-of snapshot recorded before the correction shows the original values and reasons. Retracting an entity that other effective events still reference is refused with `retraction_has_dependents`.
+
+First-version and first-run conditions are judged at the position of the event being corrected: correcting the first revision or the first scored run after later ones exist is allowed, and a later replay never demotes the first run. A correction that would leave an existing selection, block, view or holdout pointing across families, or leave a selected run unscored, is refused with `correction_breaks_dependent`, so an invalid selection never stays silently valid. The same final-state check refuses a correction that would leave a later scored run of a trial without `replay_of_run_id`, give a hypothesis two root revisions, or create an unclassified variation among the trials a contemporaneous selection could see. `validate` evaluates these invariants on the final corrected state as well, and lists them with `final_state: true`.
+
+Importing the same batch again is a no-op even when `base_trial_count` was left out and filled by the writer: the stored value is kept and compared. A different `value` or an explicitly different `base_trial_count` is still `conflicting_event_id`.

@@ -58,7 +58,7 @@ Rules to apply while recording:
 - A verified identical rerun is another run of the same trial: name `replay_of_run_id`. A changed seed, dataset, rule or period used to choose a winner is a new trial with an explicit `variation_kind`.
 - A revision stores the full before and after content, the reason, the triggering events and the affected trials. Say whether the change touched the economic hypothesis, the objective, the evaluation protocol, the data or the search.
 - Every rejection needs a category, a reason and at least one reopen criterion. See [rejection-taxonomy.md](references/rejection-taxonomy.md). Preserve a missing legacy reason as `legacy_unrecorded`; never invent one.
-- Record every holdout view with `holdout_viewed`, including repeat views and views made for redesign. See [holdout-protection.md](references/holdout-protection.md).
+- Record every holdout view with `holdout_viewed`, including repeat views and views made for redesign. Before pivoting into a new family, declare its history scope with `holdout_access_completeness` `complete`, or every holdout in the lineage stays `unknown`. Corrections and retractions never make a seen period unseen. See [holdout-protection.md](references/holdout-protection.md).
 - Correct a mistake with a superseding event and a reason. The original stays in the log and in earlier snapshots.
 
 ### 3. Read the history

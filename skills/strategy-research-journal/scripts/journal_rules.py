@@ -5,10 +5,11 @@ Every violation raises ``Rejected`` (exit code 2). A budget overrun is never a v
 
 from __future__ import annotations
 
+from journal_counts import SCORING, first_scored_value, unclassified_variations, variation_payload
+from journal_holdout import intersect
 from journal_io import Rejected
 from journal_model import ID_FIELD, norm_id
-
-SCORING = ("scored", "invalid_after_score")
+from journal_state import parent_links, pivot_edges
 
 
 class Ctx:
@@ -82,10 +83,15 @@ def _check_revision(c):
     p = c.p
     c.new_id(p["revision_id"])
     c.need(p["hypothesis_id"], ("hypothesis",), "hypothesis_id")
+    # "First revision" is judged at the position of the event being corrected: a correction
+    # of r1 after r2 exists is still a correction of the first revision.
+    origin = c.state.ents[c.replacing]["seq"] if c.replacing else None
     own = [
         r
         for r in c.state.of_kind("revision")
-        if r["payload"]["hypothesis_id"] == p["hypothesis_id"] and r["id"] != c.replacing
+        if r["payload"]["hypothesis_id"] == p["hypothesis_id"]
+        and r["id"] != c.replacing
+        and (origin is None or r["seq"] < origin)
     ]
     parent = p.get("parent_revision_id")
     if parent:
@@ -121,6 +127,7 @@ def _check_holdout(c):
 
 
 VARIATION_KEYS = ("seed", "data_fingerprint", "rule_fingerprint", "data_period")
+CONTEXT_KEYS = ("data_period", "data_fingerprint")
 
 
 def _check_trial(c):
@@ -129,24 +136,22 @@ def _check_trial(c):
     c.need(p["revision_id"], ("revision",), "revision_id")
     src_id = p.get("derived_from_trial_id")
     if src_id:
-        src = c.need(src_id, ("trial",), "derived_from_trial_id")["payload"]
-        differs = any(p.get(k) != src.get(k) for k in VARIATION_KEYS)
+        src_ent = c.need(src_id, ("trial",), "derived_from_trial_id")
+        src, src_eff = src_ent["payload"], variation_payload(c.state, src_ent)
+        differs = False
+        for k in VARIATION_KEYS:
+            if src.get(k) is None and k in CONTEXT_KEYS:
+                # The source left it open and its first scored run fixed it. A new trial that
+                # also leaves it open is compared at selection time, not here.
+                if p.get(k) is not None and p.get(k) != src_eff.get(k):
+                    differs = True
+            elif p.get(k) != src.get(k):
+                differs = True
         if differs and not p.get("variation_kind"):
             raise Rejected(
                 "unclassified_variation",
                 "a seed, data, rule or period change needs a variation_kind",
             )
-
-
-def _first_scored_value(c, trial_id, key):
-    """The period or fingerprint of the trial's first scored run that names one."""
-    for run in c.state.runs_of_trial(trial_id):
-        if c.replacing and run["id"] == c.replacing:
-            continue
-        value = run["payload"].get(key)
-        if run["payload"]["status"] in SCORING and value is not None:
-            return value
-    return None
 
 
 def _check_run(c):
@@ -155,11 +160,12 @@ def _check_run(c):
     trial = c.need(p["trial_id"], ("trial",), "trial_id")["payload"]
     if c.replacing and c.state.ents[c.replacing]["payload"]["trial_id"] != p["trial_id"]:
         raise Rejected("conflicting_correction", "a correction keeps the run's trial")
+    origin = c.state.ents[c.replacing]["seq"] if c.replacing else None
     if c.capture == "contemporaneous":
-        for key in ("data_period", "data_fingerprint"):
+        for key in CONTEXT_KEYS:
             declared, given = trial.get(key), p.get(key)
             if declared is None:
-                declared = _first_scored_value(c, p["trial_id"], key)
+                declared = first_scored_value(c.state, p["trial_id"], key, origin)
             if declared is not None and given is not None and declared != given:
                 raise Rejected(
                     "run_differs_from_trial", key + " differs from the trial; register a new trial"
@@ -170,10 +176,14 @@ def _check_run(c):
         if base["payload"]["trial_id"] != p["trial_id"]:
             raise Rejected("replay_of_other_trial", "a replay stays on the same trial")
     if p["status"] in SCORING and not replay:
+        # Only scored runs recorded before this one (its original position when corrected)
+        # make it a second score: a later replay does not demote the first run.
         prior = [
             r
             for r in c.state.runs_of_trial(p["trial_id"])
-            if r["payload"]["status"] in SCORING and r["id"] != c.replacing
+            if r["payload"]["status"] in SCORING
+            and r["id"] != c.replacing
+            and (origin is None or r["seq"] < origin)
         ]
         if prior:
             raise Rejected(
@@ -190,13 +200,18 @@ def _check_view(c):
         ho = c.need(p["holdout_id"], ("holdout",), "holdout_id")
         if ho["payload"]["family_id"] != hyp["payload"]["family_id"]:
             raise Rejected("reference_other_family", "holdout is in another family")
+        # A view names the holdout it looked at and the period it covered. A period that
+        # does not touch the holdout contradicts the holdout_id. A partial overlap is allowed:
+        # the stated period is what counts as seen (see references/holdout-protection.md).
+        if p.get("period") and intersect(p["period"], ho["payload"]["period"]) is None:
+            raise Rejected(
+                "view_period_outside_holdout", "period does not overlap the named holdout"
+            )
     if p.get("run_id"):
         c.need(p["run_id"], ("run",), "run_id")
 
 
 def _check_selection(c):
-    from journal_counts import unclassified_variations
-
     p = c.p
     c.new_id(p["selection_id"])
     fam = c.need(p["family_id"], ("family",), "family_id")["id"]
@@ -334,6 +349,27 @@ CHECKS = {
 # ---------------------------------------------------------------------------
 
 
+def _check_retraction_edges(state, ent):
+    """A hypothesis that any version of a pivot or parent link still names stays in the log.
+
+    Retraction must never cut a lineage: seen periods flow through kept edges.
+    """
+    if ent["kind"] != "hypothesis":
+        return
+    refs = []
+    for dec in state.kind_index.get("decision", {}).values():
+        if any(ent["id"] in edge for edge in pivot_edges(dec)):
+            refs.append(dec["id"])
+    for hyp in state.kind_index.get("hypothesis", {}).values():
+        if hyp["id"] != ent["id"] and ent["id"] in parent_links(hyp):
+            refs.append(hyp["id"])
+    if refs:
+        raise Rejected(
+            "retraction_has_dependents",
+            "a kept pivot or parent edge still names it: " + ", ".join(sorted(set(refs))[:10]),
+        )
+
+
 def _check_supersede(state, ev):
     """Validate the correction link; returns the entity being replaced."""
     target = state.events.get(ev["supersedes"])
@@ -354,6 +390,7 @@ def _check_supersede(state, ev):
     if field and ev["type"] != "event_retracted" and ev["payload"][field] != ent["id"]:
         raise Rejected("conflicting_correction", "a correction keeps the entity ID")
     if ev["type"] == "event_retracted":
+        _check_retraction_edges(state, ent)
         deps = state.dependents(ent["id"])
         if deps:
             raise Rejected(
@@ -381,6 +418,128 @@ def _check_no_cycle(state, ev, ent):
             raise Rejected("cycle_detected", " -> ".join(cycle))
 
 
+def _run_order_violations(state, out):
+    """Every scored run after a trial's first scored run must name a replay."""
+    for trial in state.of_kind("trial"):
+        scored = sorted(
+            (r for r in state.runs_of_trial(trial["id"]) if r["payload"]["status"] in SCORING),
+            key=lambda r: r["seq"],
+        )
+        for run in scored[1:]:
+            if not run["payload"].get("replay_of_run_id"):
+                out.add(("second_score_without_replay", run["id"]))
+
+
+def _run_context_violations(state, out):
+    """A contemporaneous run must agree with its trial's declared or first-fixed context."""
+    for trial in state.of_kind("trial"):
+        for run in state.runs_of_trial(trial["id"]):
+            if run["capture"] != "contemporaneous":
+                continue
+            for key in CONTEXT_KEYS:
+                declared = trial["payload"].get(key)
+                if declared is None:
+                    declared = first_scored_value(state, trial["id"], key, run["seq"])
+                given = run["payload"].get(key)
+                if declared is not None and given is not None and declared != given:
+                    out.add(("run_differs_from_trial", run["id"]))
+
+
+def _root_violations(state, out):
+    """Only the first revision of a hypothesis has no parent: one root per hypothesis."""
+    roots = {}
+    for rev in state.of_kind("revision"):
+        if not rev["payload"].get("parent_revision_id"):
+            roots.setdefault(rev["payload"]["hypothesis_id"], []).append(rev["id"])
+    for hid, ids in roots.items():
+        if len(ids) > 1:
+            out.add(("missing_parent", hid))
+
+
+def dependent_violations(state):
+    """Final-state invariants that selections, runs, revisions and views rely on."""
+    return _dependent_violations(state)
+
+
+def _dependent_violations(state):
+    """Membership and reference invariants that selections, blocks, views and holdouts rely on."""
+    out = set()
+    for sel in state.of_kind("selection"):
+        p = sel["payload"]
+        hyp = state.get(p["hypothesis_id"], "hypothesis")
+        if hyp is None or hyp["payload"]["family_id"] != p["family_id"]:
+            out.add(("reference_other_family", sel["id"]))
+        for tid in p["candidate_trial_ids"] + [p["selected_trial_id"]]:
+            if state.get(tid, "trial") is None or state.family_of_trial(tid) != p["family_id"]:
+                out.add(("reference_other_family", sel["id"]))
+        run = state.get(p["selected_run_id"], "run")
+        if (
+            run is None
+            or run["payload"]["trial_id"] != p["selected_trial_id"]
+            or run["payload"]["status"] != "scored"
+        ):
+            out.add(("selected_run_invalid", sel["id"]))
+    for blk in state.of_kind("block"):
+        anchor = blk["payload"].get("anchor_trial_id")
+        if anchor and state.family_of_trial(anchor) != blk["payload"]["family_id"]:
+            out.add(("reference_other_family", blk["id"]))
+    for view in state.of_kind("view"):
+        ho = state.get(view["payload"].get("holdout_id") or "", "holdout")
+        if ho and ho["payload"]["family_id"] != state.family_of_hypothesis(
+            view["payload"]["hypothesis_id"]
+        ):
+            out.add(("reference_other_family", view["id"]))
+        if (
+            ho
+            and view["payload"].get("period")
+            and intersect(view["payload"]["period"], ho["payload"]["period"]) is None
+        ):
+            out.add(("view_period_outside_holdout", view["id"]))
+    _run_order_violations(state, out)
+    _run_context_violations(state, out)
+    _root_violations(state, out)
+    for sel in state.of_kind("selection"):
+        if sel["capture"] == "contemporaneous" and unclassified_variations(
+            state, sel["payload"]["family_id"], before_seq=sel["seq"]
+        ):
+            out.add(("unclassified_variation_in_selection", sel["id"]))
+    for ho in state.of_kind("holdout"):
+        hid = ho["payload"].get("hypothesis_id")
+        if hid and state.family_of_hypothesis(hid) != ho["payload"]["family_id"]:
+            out.add(("reference_other_family", ho["id"]))
+    for rev in state.of_kind("revision"):
+        parent = state.get(rev["payload"].get("parent_revision_id") or "", "revision")
+        if parent and parent["payload"]["hypothesis_id"] != rev["payload"]["hypothesis_id"]:
+            out.add(("parent_other_hypothesis", rev["id"]))
+    for hyp in state.of_kind("hypothesis"):
+        parent = state.get(hyp["payload"].get("parent_hypothesis_id") or "", "hypothesis")
+        if parent and parent["payload"]["family_id"] != hyp["payload"]["family_id"]:
+            out.add(("parent_other_family", hyp["id"]))
+    return out
+
+
+def _check_dependents(state, ev, ent):
+    """A correction must not leave an existing selection, block, view or holdout invalid.
+
+    The corrected payload is applied temporarily; only violations the correction itself
+    introduces are reported, so an older inconsistency never blocks an unrelated fix.
+    """
+    before = _dependent_violations(state)
+    original = ent["payload"]
+    ent["payload"] = ev["payload"]
+    try:
+        after = _dependent_violations(state)
+    finally:
+        ent["payload"] = original
+    added = sorted(after - before)
+    if added:
+        code, ident = added[0]
+        raise Rejected(
+            "correction_breaks_dependent",
+            f"the correction would invalidate {ident} ({code})",
+        )
+
+
 def check_event(state, ev, allow_init=False):
     """Raise ``Rejected`` when ``ev`` (normalized, with writer fields) breaks a rule."""
     if state.last_seq == 0 and ev["type"] != "journal_initialized":
@@ -393,5 +552,10 @@ def check_event(state, ev, allow_init=False):
             return
     ctx = Ctx(state, ev, replacing=replacing, allow_init=allow_init)
     CHECKS[ev["type"]](ctx)
+    if replacing is None and ID_FIELD[ev["type"]] is None:
+        # Types without an ID field of their own (alias, scope, unblock, resolution) are
+        # keyed by their event_id: it must not collide with any existing entity.
+        ctx.new_id(ev["event_id"])
     if replacing is not None:
         _check_no_cycle(state, ev, state.ents[replacing])
+        _check_dependents(state, ev, state.ents[replacing])

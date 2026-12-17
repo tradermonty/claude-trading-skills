@@ -173,12 +173,80 @@ def redact_report(obj):
     return walk(obj, None), total
 
 
+_SENSITIVE_KEY = re.compile(
+    r"(?i)(api[_\-\s]?key|passw(?:or)?d|passwd|credential|authorization|bearer"
+    r"|access[_\-\s]?key|private[_\-\s]?key|session[_\-\s]?id)"
+)
+
+
+_SEGMENT_SPLIT = re.compile(r"[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])")
+_SHORT_SEGMENTS = frozenset({"pass", "pwd", "passwd", "passphrase"})
+_AFFIX_WORDS = ("token", "secret")
+# Keys that contain token or secret as a word but name no credential.
+_NOT_CREDENTIAL = frozenset(
+    {
+        "tokenizer",
+        "tokenize",
+        "tokenized",
+        "max_tokens",
+        "n_tokens",
+        "num_tokens",
+        "token_count",
+        "max_new_tokens",
+        "tokens_per_second",
+        "tokenization",
+        "secretary",
+        "secretariat",
+    }
+)
+
+
+def is_sensitive_key(key) -> bool:
+    """True for a dictionary key that names a credential.
+
+    Compound forms (``api_key``, ``password``) match anywhere in the key. ``pass``, ``pwd``,
+    ``passwd`` and ``passphrase`` match only as a whole segment, so ``bypass`` is not masked.
+    A segment that starts or ends with ``token`` or ``secret`` is masked, which covers plurals
+    and run-together forms such as ``tokens``, ``mysecret``, ``apitoken`` and ``tokenSecret``.
+    The exact keys in ``_NOT_CREDENTIAL`` (``tokenizer``, ``max_tokens``, ``token_count``,
+    ``secretary`` and a few more) are the only exclusions.
+    """
+    if not isinstance(key, str):
+        return False
+    if "_".join(seg.casefold() for seg in _SEGMENT_SPLIT.split(key) if seg) in _NOT_CREDENTIAL:
+        return False
+    if _SENSITIVE_KEY.search(key):
+        return True
+    for seg in _SEGMENT_SPLIT.split(key):
+        low = seg.casefold()
+        if low in _SHORT_SEGMENTS:
+            return True
+        if low.startswith(_AFFIX_WORDS) or low.endswith(_AFFIX_WORDS):
+            return True
+    return False
+
+
+def _mask_all(obj):
+    """Replace every leaf under a sensitive key; the structure is kept."""
+    if isinstance(obj, dict):
+        return {key: _mask_all(value) for key, value in obj.items()}
+    if isinstance(obj, list):
+        return [_mask_all(item) for item in obj]
+    return MARKER
+
+
 def redact_values(obj):
-    """Redact every string value; dictionary keys are kept as written."""
+    """Redact every string value; values under a sensitive key are masked whole.
+
+    Dictionary keys are kept as written. The key check applies at every depth.
+    """
     if isinstance(obj, str):
         return redact(obj)[0]
     if isinstance(obj, dict):
-        return {key: redact_values(value) for key, value in obj.items()}
+        return {
+            key: _mask_all(value) if is_sensitive_key(key) else redact_values(value)
+            for key, value in obj.items()
+        }
     if isinstance(obj, list):
         return [redact_values(item) for item in obj]
     return obj

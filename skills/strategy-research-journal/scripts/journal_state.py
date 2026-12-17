@@ -73,6 +73,25 @@ def event_refs(etype: str, p: dict):
     return out
 
 
+def pivot_edges(ent):
+    """(from, to) hypothesis pairs of a pivot decision across every version of it."""
+    out = set()
+    for ver in ent["versions"]:
+        p = ver["payload"]
+        if "from_hypothesis_id" in p and "to_hypothesis_id" in p:
+            out.add((p["from_hypothesis_id"], p["to_hypothesis_id"]))
+    return out
+
+
+def parent_links(hyp):
+    """Parent hypothesis IDs of a hypothesis across every version of it."""
+    return {
+        ver["payload"]["parent_hypothesis_id"]
+        for ver in hyp["versions"]
+        if ver["payload"].get("parent_hypothesis_id")
+    }
+
+
 def params_digest(params: dict) -> str:
     return sha256_hex(canonical_bytes(params))
 
@@ -140,6 +159,35 @@ class State:
         trial = self.ents.get(trial_id)
         return self.hypothesis_of_revision(trial["payload"]["revision_id"]) if trial else None
 
+    # ---- membership over every version (seen periods are monotonic) ----------
+    # Superseded versions count: an entity that was ever a member keeps contributing what
+    # was seen through it. Current membership above still drives counts and lists.
+
+    def _ever(self, ent, key):
+        if ent is None:
+            return set()
+        return {v["payload"][key] for v in ent["versions"] if v["payload"].get(key)}
+
+    def hypotheses_ever_of_revision(self, rev_id):
+        return self._ever(self.ents.get(rev_id), "hypothesis_id")
+
+    def hypotheses_ever_of_trial(self, trial_id):
+        out = set()
+        for rev_id in self._ever(self.ents.get(trial_id), "revision_id"):
+            out |= self.hypotheses_ever_of_revision(rev_id)
+        return out
+
+    def families_ever_of_hypothesis(self, hyp_id):
+        return self._ever(self.ents.get(hyp_id), "family_id")
+
+    def hypotheses_ever_of_family(self, fam_id):
+        """Hypotheses that belong or ever belonged to the family, retracted ones included."""
+        return [
+            h
+            for h in self.kind_index.get("hypothesis", {}).values()
+            if fam_id in self._ever(h, "family_id")
+        ]
+
     def family_of_trial(self, trial_id):
         return self.family_of_hypothesis(self.hypothesis_of_trial(trial_id))
 
@@ -162,6 +210,48 @@ class State:
         if kind == "holdout" or kind == "block":
             return p["family_id"]
         return None
+
+    def families_of(self, ident, _seen=frozenset()):
+        """Every family an entity relates to (empty when none). The one shared relation helper.
+
+        Direct family-scoped entities resolve through ``family_of``. Entities that point at
+        others (selections, views, rejections, decisions, questions, notes, aliases and the
+        records that answer them) inherit the families of what they point at; a rejection or
+        a pivot may relate to several. ``_seen`` guards against reference loops.
+        """
+        ent = self.ents.get(ident)
+        if ent is None or ident in _seen:
+            return set()
+        seen = _seen | {ident}
+        kind, p = ent["kind"], ent["payload"]
+        direct = self.family_of(ident)
+        if direct is not None:
+            return {direct}
+        if kind in ("scope", "estimate", "selection"):
+            return {p["family_id"]}
+        if kind == "view":
+            return {self.family_of_hypothesis(p["hypothesis_id"])} - {None}
+        if kind == "rejection":
+            return self._union(p["target_ids"], seen)
+        if kind == "reopen":
+            return self.families_of(p["rejection_id"], seen)
+        if kind == "unblock":
+            return self.families_of(p["block_id"], seen)
+        if kind == "resolution":
+            return self.families_of(p["question_id"], seen)
+        if kind == "decision":
+            names = ("target_id", "revision_id", "from_hypothesis_id", "to_hypothesis_id")
+            return self._union([p.get(name) for name in names], seen)
+        if kind in ("alias", "question", "note"):
+            return self._union([p.get("target_id")], seen)
+        return set()
+
+    def _union(self, idents, seen):
+        out = set()
+        for ident in idents:
+            if ident:
+                out |= self.families_of(ident, seen)
+        return out
 
     def trials_of_family(self, fam_id):
         return [t for t in self.of_kind("trial") if self.family_of_trial(t["id"]) == fam_id]
@@ -216,20 +306,20 @@ class State:
     def ancestors(self, hyp_id):
         """Hypotheses reached through parent links and pivot decision edges (visited set)."""
         pivots = {}
-        for ent in self.of_kind("decision"):
-            p = ent["payload"]
-            if "from_hypothesis_id" in p:
-                pivots.setdefault(p["to_hypothesis_id"], []).append(p["from_hypothesis_id"])
+        # A retracted or corrected pivot still carries what was seen: no later write unsees
+        # data, so every version's edge counts.
+        for ent in self.kind_index.get("decision", {}).values():
+            for frm, to in pivot_edges(ent):
+                pivots.setdefault(to, []).append(frm)
         seen = set()
         todo = [hyp_id]
         while todo:
             cur = todo.pop()
-            hyp = self.get(cur, "hypothesis")
+            hyp = self.kind_index.get("hypothesis", {}).get(cur)
             if hyp is None:
                 continue
             nxt = list(pivots.get(cur, []))
-            if hyp["payload"].get("parent_hypothesis_id"):
-                nxt.append(hyp["payload"]["parent_hypothesis_id"])
+            nxt.extend(parent_links(hyp))
             for item in sorted(nxt):
                 if item not in seen and item != hyp_id:
                     seen.add(item)
@@ -309,6 +399,7 @@ class State:
             "recorded_at": ev["recorded_at"],
             "occurred_at": ev["occurred_at"],
             "capture": ev["capture"],
+            "batch": (ev.get("batch") or {}).get("id"),
             "actor": ev["actor"],
             "source": ev["source"],
             "versions": [self._version(ev)],

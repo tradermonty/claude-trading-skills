@@ -136,6 +136,8 @@ def family_scope(state, fam_id):
         "declared": True,
         "event_id": best["event_id"],
         "recorded_at": best["recorded_at"],
+        "seq": best["seq"],
+        "batch": best["batch"],
     }
 
 
@@ -150,7 +152,10 @@ def completeness_findings(state, fam_id):
             if run["capture"] != "retrospective_import":
                 continue
             occ = run["occurred_at"]
-            after_decl = run["recorded_at"] > scope["recorded_at"]
+            # recorded_at has one-second resolution, so order inside a second is the seq.
+            after_decl = run["seq"] > scope["seq"]
+            if run["batch"] is not None and run["batch"] == scope["batch"]:
+                after_decl = False  # one batch: the declaration covers its own runs, in any order
             if (occ is not None and occ[:10] >= scope["covers_since"]) or (
                 occ is None and after_decl
             ):
@@ -310,17 +315,78 @@ def latest_estimate(state, fam_id):
 # ---------------------------------------------------------------------------
 
 
-def unclassified_variations(state, fam_id):
-    """Trials sharing params with an earlier trial but differing in seed, data, rule or period."""
+def first_scored_value(state, trial_id, key, before_seq=None):
+    """The ``key`` (a period or fingerprint) of the trial's first scored run that names one.
+
+    ``before_seq`` limits the search to runs recorded earlier, for judging a correction at
+    the position of the event it replaces.
+    """
+    for run in state.runs_of_trial(trial_id):
+        if before_seq is not None and run["seq"] >= before_seq:
+            continue
+        value = run["payload"].get(key)
+        if run["payload"]["status"] in SCORING and value is not None:
+            return value
+    return None
+
+
+def effective_trial_value(state, trial, key, before_seq=None):
+    """One shared rule: a value unset at registration is fixed by the first scored run."""
+    value = trial["payload"].get(key)
+    if value is None:
+        value = first_scored_value(state, trial["id"], key, before_seq)
+    return value
+
+
+UNKNOWN = object()  # an open period or fingerprint of a trial that has no scored run yet
+
+
+def variation_payload(state, trial, unscored_open=None, before_seq=None):
+    """The trial payload with its effective data period and fingerprint filled in.
+
+    A value that is still open on a trial without a scored run becomes ``unscored_open``.
+    With ``before_seq`` only runs recorded earlier count, so a later run cannot rewrite what
+    a selection saw.
+    """
+    p = dict(trial["payload"])
+    scored = any(
+        r["payload"]["status"] in SCORING and (before_seq is None or r["seq"] < before_seq)
+        for r in state.runs_of_trial(trial["id"])
+    )
+    for key in ("data_period", "data_fingerprint"):
+        p[key] = effective_trial_value(state, trial, key, before_seq)
+        if p[key] is None and not scored:
+            p[key] = unscored_open
+    return p
+
+
+def _varies(a, b):
+    """Do two effective payloads differ in a variation key? An unknown value never differs."""
+    for key in VARIATION_KEYS:
+        x, y = a.get(key), b.get(key)
+        if x is UNKNOWN or y is UNKNOWN:
+            continue
+        if x != y:
+            return True
+    return False
+
+
+def unclassified_variations(state, fam_id, before_seq=None):
+    """Trials sharing params with an earlier trial but differing in seed, data, rule or period.
+
+    ``before_seq`` limits the check to trials registered before that record, for judging a
+    selection against the trials it could see. An open period on an unscored trial is
+    unknown, not a difference.
+    """
     groups = {}
     flagged = []
     for trial in state.trials_of_family(fam_id):
-        p = trial["payload"]
+        if before_seq is not None and trial["seq"] >= before_seq:
+            continue
+        p = variation_payload(state, trial, UNKNOWN, before_seq)
         digest = params_digest(p["params"])
-        earlier = groups.setdefault(digest, [])
-        if not p.get("variation_kind") and any(
-            any(p.get(k) != e.get(k) for k in VARIATION_KEYS) for e in earlier
-        ):
+        earlier = groups.setdefault(digest, [])  # effective payloads, in registration order
+        if not p.get("variation_kind") and any(_varies(p, e) for e in earlier):
             flagged.append(trial["id"])
         earlier.append(p)
     return flagged

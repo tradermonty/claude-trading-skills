@@ -824,7 +824,7 @@ def normalize_event(raw, *, capture: str, recorded_at: str, enrich=None):
         fail("correction_reason", "only valid with supersedes")
     if etype == "event_retracted" and supersedes is None:
         fail("supersedes", "a retraction needs supersedes")
-    payload = raw.get("payload")
+    given_payload = payload = raw.get("payload")
     if enrich is not None and isinstance(payload, dict):
         payload = dict(payload)
         enrich(etype, payload)
@@ -843,7 +843,11 @@ def normalize_event(raw, *, capture: str, recorded_at: str, enrich=None):
         raise Rejected("content_hash_mismatch", "content_sha256 does not match the content")
     event_id = raw.get("event_id")
     if event_id is None:
-        event_id = "ev-" + digest[:24]
+        # A writer-filled field must not change the ID: hash the content as supplied.
+        base = digest
+        if payload != given_payload:
+            base = content_hash(dict(core, payload=check_payload(etype, given_payload, capture)))
+        event_id = "ev-" + base[:24]
     else:
         c_id(event_id, "event_id")
     core["event_id"] = event_id
