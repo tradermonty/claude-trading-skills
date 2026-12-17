@@ -1916,3 +1916,53 @@ def test_missing_calendar_dependency_exits_2_with_hint(tmp_path: Path, monkeypat
     assert "ERROR: pandas-market-calendars library not found" in captured.err
     assert "requirements.txt" in captured.err
     assert not (tmp_path / "reports").exists()
+
+
+@pytest.mark.parametrize(
+    "account,cents,as_of,rule",
+    [
+        (10007, 20014, "2026-07-01", "max_daily_loss"),
+        (10003, 50015, "2026-07-02", "weekly_drawdown_halt"),
+        (10007, 80056, "2026-07-09", "monthly_drawdown_halt"),
+    ],
+)
+@pytest.mark.parametrize(
+    "offset",
+    [
+        -1,
+        pytest.param(
+            0,
+            marks=pytest.mark.xfail(
+                strict=True, raises=AssertionError, reason="#1088 binary loss limit comparison"
+            ),
+        ),
+        1,
+    ],
+)
+def test_review_inclusive_loss_limits(tmp_path, account, cents, as_of, rule, offset):
+    # Isolate each 2/5/8% window by moving the evaluation date, not the close.
+    write_thesis(
+        tmp_path,
+        "th_loss",
+        exit_date="2026-07-01T12:00:00-04:00",
+        pnl_dollars=-(cents + offset) / 100,
+    )
+    result = evaluate_state(tmp_path, account_size=account, as_of=as_of)
+    assert result["recommendation"] == ("HALTED" if offset >= 0 else "TRADING_ALLOWED")
+    assert [r["rule"] for r in result["triggered_rules"]] == ([rule] if offset >= 0 else [])
+
+
+@pytest.mark.parametrize(
+    "when,expected",
+    [
+        ("2026-07-02T11:59:59-04:00", "COOLDOWN"),
+        ("2026-07-02T12:00:00-04:00", "TRADING_ALLOWED"),
+        ("2026-07-02T12:00:01-04:00", "TRADING_ALLOWED"),
+    ],
+)
+def test_review_24_hour_cooldown(tmp_path, when, expected):
+    for hour in (11, 12):
+        write_thesis(
+            tmp_path, f"th_loss{hour}", exit_date=f"2026-07-01T{hour}:00:00-04:00", pnl_dollars=-1
+        )
+    assert evaluate_state(tmp_path, as_of=when)["recommendation"] == expected

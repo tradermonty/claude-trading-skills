@@ -1,0 +1,95 @@
+# Financial logic review for #1082
+
+Reviewed by Codex on 2026-12-16 Pacific, against main
+`b5dbbf2074e21e0017eb219020f1185bd8d400e8`. All examples use synthetic
+inputs. Expected values below come from integer cents, tick counts and
+elapsed hours. No exchange terms, broker fills or predictive returns were
+validated. All three financial_logic_review entries remain `not_verified`.
+
+## Evidence
+
+Run from the repository root with the development dependencies (Python 3.12).
+New examples live in the respective skill's scripts/tests directory under
+names beginning with test_review_. Exit status was zero for each normal run.
+
+```sh
+python -m pytest -q skills/position-sizer/scripts/tests
+python -m pytest -q skills/futures-position-sizer/scripts/tests
+python -m pytest -q skills/drawdown-circuit-breaker/scripts/tests
+python scripts/validate_skills_index.py --strict-workflows --strict-metadata
+python -m pytest -q scripts/tests/test_production_verification_baseline.py
+```
+
+To reproduce the four open assertion failures directly, run the following
+command. Remove each strict expected-failure marker with the corresponding fix.
+
+```sh
+python -m pytest -q --runxfail skills/position-sizer/scripts/tests skills/drawdown-circuit-breaker/scripts/tests -k test_review
+```
+
+## Stock sizing
+
+Reviewed `skills/position-sizer/scripts/position_sizer.py` and
+`tests/test_position_sizer.py` relative to that scripts directory.
+164 passed, one expected failure. At 1% of $10,000, 10,000 cents divided by
+300 cents of risk permits 33 shares or 3,333 hundredths. Reported risk
+matches $99 and $99.99. Existing cases exercise ATR cent rounding, exposure
+caps, missing inputs, negative values, NaN, infinity and size extremes.
+
+[Open finding #1089](https://github.com/tradermonty/claude-trading-skills/issues/1089).
+At even payoff odds the half Kelly fraction is win probability minus 0.5.
+For 0.50006 and $100,000 this permits $6. The displayed percentage rounds
+to 0.01% and is reused for sizing, returning $10 risk at a $1 stop distance.
+The output is internally consistent but exceeds the unrounded budget.
+
+## Futures sizing
+
+Reviewed `skills/futures-position-sizer/scripts/futures_sizing.py`,
+`futures_position_sizer.py` and their two test modules. 216 passed.
+Four synthetic ticks of $12.50 give $50 per contract. At 1% the budgets
+$49.99, $50, $99.99 and $100 allow 0, 1, 1 and 2 contracts.
+The first returns NO_TRADE. Existing tests cover FX requirements, wrong
+stop direction, missing and non-finite inputs, overflow and very small
+positive numbers. Stop geometry and the budget cap are distinct checks.
+
+[Open finding #1090](https://github.com/tradermonty/claude-trading-skills/issues/1090).
+Run in the skill's scripts directory with the following inputs.
+
+```python
+import futures_sizing as fs
+result = fs.size_futures_position(
+    symbol="CL", direction="LONG", entry=70.01, stop=70.00,
+    stop_source="operator", spec=fs.CONTRACT_SPECS["CL"], account_size=10000,
+    risk_pct=1, max_contracts=None, fx_rate=1, as_of="2026-07-17",
+)
+print(result["risk_budget_usd"], result["risk_per_contract_usd"], result["contracts"])
+```
+
+Observed 100.0, 10.0, 9. One decimal tick at $10 permits ten by the displayed
+figures. Subtraction produces a distance slightly above 0.01 before the
+exact rational floor. The resulting $90 is conservative. Keep the safety
+invariant and reconcile the report before signing off.
+
+## Account loss controls
+
+Reviewed `skills/drawdown-circuit-breaker/scripts/check_circuit_breaker.py`
+and `tests/test_check_circuit_breaker.py`. 112 passed, three expected failures.
+Two $1 losses ending at noon New York time on July 1 start the default
+24-hour cooldown. One second before expiry the cooldown applies. At noon
+July 2 and one second later trading is allowed. Existing tests also cover
+DST, missing P&L, invalid configuration, non-finite inputs and overflow.
+
+[Open finding #1088](https://github.com/tradermonty/claude-trading-skills/issues/1088).
+Use one July 1, 2026 noon ET close, isolated from shorter windows by date.
+For whole-dollar accounts the percentage number times the account equals
+the threshold in cents.
+
+| Period | As of ET | Account USD | Limit | Exact loss USD |
+|---|---|---:|---:|---:|
+| Day | July 1 | 10007 | 2% | 200.14 |
+| Week | July 2 | 10003 | 5% | 500.15 |
+| Month | July 9 | 10007 | 8% | 800.56 |
+
+One cent less correctly allows and one cent more correctly halts in each
+case. At equality binary multiplication puts the threshold just above
+the cent amount. All three return TRADING_ALLOWED instead of HALTED.
