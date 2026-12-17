@@ -418,7 +418,8 @@ def _block_adds(
     if action.exposure_delta_pct > 0 or (mismatched and action.exposure_delta_pct == 0):
         action.target_exposure_pct = action.current_exposure_pct
         action.exposure_delta_pct = 0
-        action.recommended_action = "AVOID_NEW_ADDS"
+        if action.recommended_action == "HOLD_OR_FOLLOW_BASE_STRATEGY":
+            action.recommended_action = "AVOID_NEW_ADDS"
 
 
 def build_payload(

@@ -90,3 +90,17 @@ def test_aligned_sessions_use_the_normal_policy(monkeypatch, tmp_path, historica
     assert state["overall_risk_level"] == ("NORMAL" if historical else "HIGH")
     assert state["index_results"][1]["d5_count"] == (1 if historical else 2)
     assert report["portfolio_action"]["target_exposure_pct"] == (100 if historical else 50)
+
+
+@pytest.mark.parametrize("instrument,target", [("TQQQ", 25), ("QQQ", 50)])
+@pytest.mark.parametrize("offset", [-5, 0, 5])
+def test_severe_hedge_survives_no_adds(instrument, target, offset):
+    from exposure_policy import generate_portfolio_action
+    from ibd_monitor import _block_adds
+
+    action = generate_portfolio_action("SEVERE", instrument, target + offset, 10)
+    original = action.recommended_action
+    _block_adds(action, [], mismatched=True, incomplete=False)
+    assert action.recommended_action == original
+    assert action.target_exposure_pct == min(target, target + offset)
+    assert action.exposure_delta_pct == min(0, -offset)
