@@ -2,8 +2,8 @@
 
 Documented divergence (review of PR 1087, R01): spa_io.read_csv_rows rejects a data row whose column
 count differs from the header, while the auditor's copy reads the value column from such a row. This is
-the only intended difference and it is pinned by test_ragged_rows_are_the_only_documented_divergence.
-Every other vector in this file still has to give equal outputs. The auditor has the same defect; fixing
+the intended CSV difference and it is pinned by test_ragged_rows_are_the_only_documented_divergence.
+Calendar arithmetic also stops at date.min and date.max in this skill. Every shared vector in this file still has to give equal outputs. The auditor has the same defect; fixing
 it there is a follow-up and this file must then drop the divergence test.
 
 Acceptance mapping (plan section 3.1, PR 1):
@@ -167,3 +167,17 @@ def test_ragged_rows_are_the_only_documented_divergence(auditor):
     assert spa_series.parse_series_csv(short).structure_error[0] == "ragged_row"
     good = b"date,nav\n2024-01-01,990.00\n2024-01-02,1000.00\n"
     assert spa_series.parse_series_csv(good).rows == aser.parse_series_csv(good).rows
+
+
+def test_calendar_date_limits():
+    cal = spa_series.Calendar("all_days")
+    assert cal.sessions_between(date.max, date.max) == [date.max]
+    prior = date(9999, 12, 30)
+    assert cal.next_session_after(prior) == date.max
+    assert cal.next_session_after(prior, {date.max}) is None
+    assert cal.next_session_after(date.max) is None
+    assert (
+        spa_series.Calendar("weekdays", holidays=[date.min]).last_session_on_or_before(date.min)
+        is None
+    )
+    assert spa_series.Calendar("sessions_artifact", sessions=[date.min]).covers(date.min, date.min)

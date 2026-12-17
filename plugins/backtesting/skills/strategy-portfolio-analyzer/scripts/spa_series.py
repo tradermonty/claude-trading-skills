@@ -88,6 +88,8 @@ class Calendar:
         while cur <= end:
             if self.is_session(cur):
                 out.append(cur)
+            if cur == end:
+                break
             cur += timedelta(days=1)
         return out
 
@@ -107,7 +109,7 @@ class Calendar:
             return "the sessions calendar starts after the claim period start"
         if self.scope_end is not None and self.scope_end < end:
             return "the calendar artifact scope period ends before the claim period end"
-        if self.sessions[-1] < end - timedelta(days=CALENDAR_END_SLACK_DAYS):
+        if (end - self.sessions[-1]).days > CALENDAR_END_SLACK_DAYS:
             return (
                 "the last calendar session is more than "
                 f"{CALENDAR_END_SLACK_DAYS} days before the claim period end"
@@ -121,11 +123,13 @@ class Calendar:
             while idx < len(self.sessions) and self.sessions[idx] in skip:
                 idx += 1
             return self.sessions[idx] if idx < len(self.sessions) else None
-        cur = d + timedelta(days=1)
+        cur = d
         for _ in range(60):
+            if cur == date.max:
+                break
+            cur += timedelta(days=1)
             if self.is_session(cur) and cur not in skip:
                 return cur
-            cur += timedelta(days=1)
         return None
 
     def last_session_on_or_before(self, d):
@@ -136,6 +140,8 @@ class Calendar:
         for _ in range(60):
             if self.is_session(cur):
                 return cur
+            if cur == date.min:
+                break
             cur -= timedelta(days=1)
         return None
 
