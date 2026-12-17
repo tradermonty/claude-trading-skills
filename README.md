@@ -1,6 +1,6 @@
 # TraderMonty Research
 
-Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.
+Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, 18-month scenarios from a news headline, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.
 
 ## About this branch
 
@@ -10,6 +10,7 @@ Included skills:
 
 - `us-stock-analysis`
 - `market-news-analyst`
+- `scenario-analyzer`
 - `quant-method-selector`
 
 ## Full edition

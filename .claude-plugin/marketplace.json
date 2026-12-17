@@ -1,6 +1,6 @@
 {
   "name": "tradermonty-research",
-  "description": "Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.",
+  "description": "Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, 18-month scenarios from a news headline, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.",
   "owner": {
     "name": "tradermonty",
     "url": "https://github.com/tradermonty"
@@ -10,7 +10,7 @@
       "name": "tradermonty-research",
       "displayName": "TraderMonty Research",
       "source": "./plugins/tradermonty-research",
-      "description": "Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.",
+      "description": "Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, 18-month scenarios from a news headline, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.",
       "category": "productivity",
       "keywords": [
         "trading",
