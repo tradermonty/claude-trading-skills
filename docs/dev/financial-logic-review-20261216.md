@@ -53,14 +53,14 @@ rounds to cents. The original precision-sensitive inputs are recorded in
 ## Futures sizing
 
 Reviewed `skills/futures-position-sizer/scripts/futures_sizing.py`,
-`futures_position_sizer.py` and their two test modules. 216 passed.
+`futures_position_sizer.py` and their two test modules. 221 passed including five CL report cases.
 Four synthetic ticks of $12.50 give $50 per contract. At 1% the budgets
 $49.99, $50, $99.99 and $100 allow 0, 1, 1 and 2 contracts.
 The first returns NO_TRADE. Existing tests cover FX requirements, wrong
 stop direction, missing and non-finite inputs, overflow and very small
 positive numbers. Stop geometry and the budget cap are distinct checks.
 
-[Open finding #1090](https://github.com/tradermonty/claude-trading-skills/issues/1090).
+[Regression #1090](https://github.com/tradermonty/claude-trading-skills/issues/1090).
 Run in the skill's scripts directory with the following inputs.
 
 ```python
@@ -70,13 +70,15 @@ result = fs.size_futures_position(
     stop_source="operator", spec=fs.CONTRACT_SPECS["CL"], account_size=10000,
     risk_pct=1, max_contracts=None, fx_rate=1, as_of="2026-07-17",
 )
-print(result["risk_budget_usd"], result["risk_per_contract_usd"], result["contracts"])
+print(result["floor_details"])
 ```
 
-Observed 100.0, 10.0, 9. One decimal tick at $10 permits ten by the displayed
-figures. Subtraction produces a distance slightly above 0.01 before the
-exact rational floor. The resulting $90 is conservative. Keep the safety
-invariant and reconcile the report before signing off.
+The report now explains that the $100 budget is divided by
+$10.000000000005116 per contract before rounding. This leaves 9 contracts
+and $90 displayed risk. The original sizing calculation is unchanged.
+The CLI cases also cover a cap of 3, a $99.99 budget just short of
+ten contracts, and two below-one-contract budgets. Only the $9.9999
+budget rounds up to a displayed $10 and needs clarification.
 
 ## Account loss controls
 

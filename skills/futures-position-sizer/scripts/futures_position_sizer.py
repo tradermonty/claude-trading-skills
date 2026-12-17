@@ -269,6 +269,14 @@ def generate_text_report(result: dict[str, Any]) -> str:
     lines.append(f"Contracts: {result.get('contracts')}")
     if result.get("max_contracts_cap_applied"):
         lines.append("  (capped by --max-contracts)")
+    details = result.get("floor_details")
+    if details:
+        lines.append(details["reason"])
+        lines.append(
+            f"Unrounded budget ${details['risk_budget_usd']} / "
+            f"${details['risk_per_contract_usd']} per contract "
+            f"-> {details['contracts_before_cap']} before cap"
+        )
     if result.get("total_risk_usd") is not None:
         lines.append(
             f"Total risk: ${result['total_risk_usd']:,.2f} "
