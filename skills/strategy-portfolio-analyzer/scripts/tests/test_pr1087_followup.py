@@ -205,3 +205,93 @@ def test_nit_missing_evidence_has_one_aggregated_limit_line(tmp_path):
     assert len(lines) == 1
     assert lines[0].startswith("risk limit not evaluated: ")
     assert "max_risk_share" in lines[0] and "scenarios;" in lines[0]
+
+
+# ---------------------------------------------------------------------------
+# Security review of the pushed commit: account numbers and the hash suffix
+# ---------------------------------------------------------------------------
+
+
+def test_sec_account_number_shaped_identifiers_are_masked():
+    import spa_redact as RD
+
+    ph = RD.Placeholders()
+    assert RD.clean_identifier("ACCT-12345678", ph) == "[REDACTED]~1"
+    assert RD.clean_identifier("run-AB1234567", ph) == "run-[REDACTED]~2"
+
+
+def test_sec_date_like_and_short_identifiers_are_not_masked():
+    import spa_redact as RD
+
+    ph = RD.Placeholders()
+    for ok in ("crisis-2020-03", "build-20240115123456", "v1.2.3", "2024-01-15", "run-42"):
+        assert RD.clean_identifier(ok, ph) == ok
+    assert ph.count == 0
+
+
+def test_sec_different_secrets_get_different_placeholders():
+    import spa_redact as RD
+
+    ph = RD.Placeholders()
+    a = RD.clean_identifier("a@example.org", ph)
+    b = RD.clean_identifier("b@example.org", ph)
+    assert a != b and {a, b} == {"[REDACTED]~1", "[REDACTED]~2"}
+
+
+def test_sec_the_same_secret_gets_the_same_placeholder_everywhere():
+    import spa_redact as RD
+
+    ph = RD.Placeholders()
+    first = RD.clean_identifier("a@example.org", ph)
+    assert RD.clean_key("a@example.org", ph) == first
+    assert RD.clean_identifier("a@example.org", ph) == first
+    assert ph.count == 1
+
+
+def test_sec_placeholders_are_numbered_in_first_seen_order_per_registry():
+    import spa_redact as RD
+
+    one, two = RD.Placeholders(), RD.Placeholders()
+    RD.clean_identifier("x@example.org", one)
+    assert RD.clean_identifier("y@example.org", one) == "[REDACTED]~2"
+    assert RD.clean_identifier("y@example.org", two) == "[REDACTED]~1"
+
+
+def test_sec_no_output_text_derives_from_the_secret():
+    import inspect
+    import re
+
+    import spa_redact as RD
+
+    ph = RD.Placeholders()
+    for secret in ("alice@example.org", "bob@example.org", "token=abcdef123456"):
+        out = RD.clean_identifier(secret, ph)
+        assert not re.search(r"[0-9a-f]{6,}", out)
+        assert re.fullmatch(r"\[REDACTED\]~[0-9]+", out)
+    assert "hashlib" not in inspect.getsource(RD)
+
+
+def test_sec_a_report_uses_one_registry_and_references_still_resolve(tmp_path):
+    ws = F.issue_workspace(tmp_path, count=12)
+    secret = "leak@example.org"
+    ws.manifest["strategies"][0]["version"] = secret
+    ws.manifest["strategies"][1]["version"] = secret
+    ws.manifest["strategies"][2]["version"] = "other@example.org"
+    an = analysis(ws)
+    versions = [s["version"] for s in an.report["strategies"][:3]]
+    assert versions == ["[REDACTED]~1", "[REDACTED]~1", "[REDACTED]~2"]
+    ids = {r["id"] for r in an.report["scenarios"]}
+    assert all(r["parent"] is None or r["parent"] in ids for r in an.report["scenarios"])
+    for r in an.report["scenarios"]:
+        assert all(c["scenario_id"] in ids for c in r["comparisons"].values())
+    for data in an.files.values():
+        assert b"example.org" not in data
+
+
+def test_sec_the_report_bytes_are_deterministic(tmp_path):
+    def build(path):
+        ws = F.issue_workspace(path, count=12)
+        ws.manifest["strategies"][0]["version"] = "leak@example.org"
+        return analysis(ws).files
+
+    assert build(tmp_path / "x") == build(tmp_path / "y")

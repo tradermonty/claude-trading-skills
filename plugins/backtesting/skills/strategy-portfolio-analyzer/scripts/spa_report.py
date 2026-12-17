@@ -307,10 +307,10 @@ def _sector_fallback(model, ids, anchor):
     return out
 
 
-def _concentration_block(conc):
+def _concentration_block(conc, placeholders):
     """Sector names are user text and dictionary keys: mask them, keeping the keys distinct."""
     out = dict(conc)
-    out["sectors"] = {RD.clean_key(k): v for k, v in conc["sectors"].items()}
+    out["sectors"] = {RD.clean_key(k, placeholders): v for k, v in conc["sectors"].items()}
     return out
 
 
@@ -334,9 +334,9 @@ def _strategies_block(model):
             {
                 "id": s["id"],
                 "name": _clean(s["name"]),
-                "version": RD.clean_identifier(s["version"]),
+                "version": RD.clean_identifier(s["version"], model.placeholders),
                 "role": s["role"],
-                "run_id": RD.clean_identifier(s["run_id"]),
+                "run_id": RD.clean_identifier(s["run_id"], model.placeholders),
                 "value_column": s["value_column"],
                 "flow_treatment": s["flow_treatment"],
                 "total_return": s["total_return"],
@@ -368,6 +368,7 @@ def _scenario_rows(model, sims, trail):
 def build_analysis(model, audit_trail="always", generated_at=None):
     """Simulate and evaluate every scenario. ``audit_trail``: always, never or skipped."""
     an = Analysis(model)
+    model.placeholders = RD.Placeholders()  # one numbering per report
     sims, schedule = _simulate_all(model, audit_trail == "always")
     an.sims = sims
     metrics, cov, means = _scenario_rows(model, sims, audit_trail == "always")
@@ -418,7 +419,8 @@ def build_analysis(model, audit_trail="always", generated_at=None):
                     model.risk_limits, limit_vals, pre, _limit_reasons(risk)
                 ),
                 "holdings_concentration": _concentration_block(
-                    H.concentration(sc["weights"], selected, sectors, cash_ids)
+                    H.concentration(sc["weights"], selected, sectors, cash_ids),
+                    model.placeholders,
                 ),
             }
         )
@@ -432,7 +434,7 @@ def _assemble(model, rows, pairs, holdings, schedule, audit_trail, generated_at)
     report = {
         "schema": SCHEMA,
         "schema_version": SCHEMA_VERSION,
-        "analysis_id": RD.clean_identifier(model.analysis_id),
+        "analysis_id": RD.clean_identifier(model.analysis_id, model.placeholders),
         "manifest_sha256": model.manifest_sha256,
         "as_of": model.as_of.isoformat(),
         "currency": model.currency,

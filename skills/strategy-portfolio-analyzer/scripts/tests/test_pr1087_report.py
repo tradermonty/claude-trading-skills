@@ -515,7 +515,7 @@ def test_r11_masked_identifiers_stay_distinct_and_traceable(tmp_path):
     assert rep["strategies"][0]["run_id"].startswith("[REDACTED]~")
     sectors = row(an, "funded")["holdings_concentration"]["sectors"]
     assert len(sectors) == 3 and all(
-        k.startswith("Sector [REDACTED]") and "~" in k for k in sectors
+        k.startswith("Sector [REDACTED]") and k[-2] == "~" for k in sectors
     )
     assert any(
         n["code"] == "unknown_top_level_key" and "example.org" not in n["detail"]
@@ -542,14 +542,16 @@ def test_r11_masking_never_touches_numbers_ids_or_hashes(tmp_path):
 def test_r11_identifiers_keep_their_digits_but_lose_credentials():
     import spa_redact as RD
 
-    assert RD.clean_identifier("build-20240115123456") == "build-20240115123456"
-    assert RD.clean_identifier("v1.2.3") == "v1.2.3"
-    masked = RD.clean_identifier("me@example.org")
-    assert masked.startswith("[REDACTED]~") and len(masked) == len("[REDACTED]~") + 8
-    assert RD.clean_identifier("me@example.org") == masked  # deterministic
-    assert RD.clean_identifier("you@example.org") != masked
-    assert RD.clean_identifier(None) is None
-    assert RD.clean_key("Tech") == "Tech" and RD.clean_key("a@b.org").startswith("[REDACTED]~")
+    ph = RD.Placeholders()
+    assert RD.clean_identifier("build-20240115123456", ph) == "build-20240115123456"
+    assert RD.clean_identifier("v1.2.3", ph) == "v1.2.3"
+    masked = RD.clean_identifier("me@example.org", ph)
+    assert masked == "[REDACTED]~1"
+    assert RD.clean_identifier("me@example.org", ph) == masked  # same value, same placeholder
+    assert RD.clean_identifier("you@example.org", ph) == "[REDACTED]~2"
+    assert RD.clean_identifier(None, ph) is None
+    assert RD.clean_key("Tech", ph) == "Tech"
+    assert RD.clean_key("a@b.org", ph) == "[REDACTED]~3"
 
 
 # ---------------------------------------------------------------------------

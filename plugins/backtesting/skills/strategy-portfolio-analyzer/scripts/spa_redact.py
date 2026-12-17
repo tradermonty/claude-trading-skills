@@ -7,7 +7,6 @@ literal user path (the repository's no-absolute-paths hook would flag it).
 
 from __future__ import annotations
 
-import hashlib
 import re
 
 MAX_STRING = 2000
@@ -39,6 +38,28 @@ _SEP = chr(47)
 _USERPATH = re.compile(
     _SEP + "(?:" + "Us" + "ers|ho" + "me)" + _SEP + r"[^/\s]+(?:" + _SEP + r"[^\s]*)?"
 )
+
+
+class Placeholders:
+    """Sequential placeholder numbers for masked values, assigned in first-seen order.
+
+    The number depends only on the order in which distinct originals reach the registry, never on
+    their content, so nothing in the output can be checked against a guess of the secret. One
+    registry serves one report: the same original always gets the same number there, and two
+    different originals never share one. A fixed input gives fixed output bytes.
+    """
+
+    def __init__(self):
+        self._index = {}
+
+    @property
+    def count(self):
+        return len(self._index)
+
+    def suffix(self, original):
+        number = self._index.setdefault(original, len(self._index) + 1)
+        return "~" + str(number)
+
 
 # Keys whose string values are hashes or allowlisted enums produced by the auditor.
 EXEMPT_KEYS = frozenset(
@@ -138,7 +159,7 @@ def redact(text: str, credentials_only: bool = False):
     return out, count
 
 
-def _clean_string(value: str, key, user_echo=False):
+def _clean_string(value: str, key, user_echo=False, placeholders=None):
     if _DATE.fullmatch(value):
         return value, 0
     exempt = key in EXEMPT_KEYS and not user_echo
@@ -146,13 +167,14 @@ def _clean_string(value: str, key, user_echo=False):
     if exempt:
         return out, n
     if n and key in SUFFIX_KEYS:
-        out += "~" + hashlib.sha256(value.encode("utf-8")).hexdigest()[:8]
+        out += placeholders.suffix(value)
     return out, n
 
 
-def redact_report(obj):
+def redact_report(obj, placeholders=None):
     """Return (redacted copy, total replacements). Dict keys are fixed names."""
     total = 0
+    placeholders = placeholders or Placeholders()
 
     def walk_key(key):
         """Dict keys can echo user ids (series ids); redact them like SUFFIX_KEYS values."""
@@ -162,13 +184,13 @@ def redact_report(obj):
         out, n = redact(key)
         if n:
             total += n
-            out += "~" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:8]
+            out += placeholders.suffix(key)
         return out
 
     def walk(node, key, user_echo=False):
         nonlocal total
         if isinstance(node, str):
-            out, n = _clean_string(node, key, user_echo)
+            out, n = _clean_string(node, key, user_echo, placeholders)
             total += n
             return out
         if isinstance(node, dict):
@@ -189,31 +211,29 @@ def redact_user_text(text):
     return out
 
 
-_IDENTIFIER_PATTERNS = (_EMAIL, _USERPATH, _AUTH, _SCHEME, _KEYWORD, _QUERY)
+# No bare digit rule: dates and build numbers are normal in an identifier. Account-number
+# shapes (letters then six or more digits) are masked.
+_IDENTIFIER_PATTERNS = (_EMAIL, _USERPATH, _AUTH, _SCHEME, _KEYWORD, _QUERY, _ACCOUNT)
 
 
-def _suffix(original):
-    return "~" + hashlib.sha256(original.encode("utf-8")).hexdigest()[:8]
-
-
-def clean_identifier(text):
+def clean_identifier(text, placeholders):
     """Mask credential-like content of a user identifier (a version, a run or analysis ID).
 
     Digits are left alone, because dates and build numbers are normal in an identifier. When
-    something was masked a short hash of the original is appended, so two different identifiers
-    never collapse into one.
+    something was masked a placeholder number from ``placeholders`` is appended, so two different
+    identifiers never collapse into one and the same one always maps to the same number.
     """
     if not isinstance(text, str):
         return text
     out = text
     for pattern in _IDENTIFIER_PATTERNS:
         out = pattern.sub(r"\1" + MARKER if pattern is _QUERY else MARKER, out)
-    return out + _suffix(text) if out != text else out
+    return out + placeholders.suffix(text) if out != text else out
 
 
-def clean_key(text):
-    """Redact a user-chosen label that is used as a dictionary key; a hash keeps keys distinct."""
+def clean_key(text, placeholders):
+    """Redact a user-chosen label used as a dictionary key; a placeholder number keeps keys distinct."""
     if not isinstance(text, str):
         return text
     out, n = redact(text)
-    return out + _suffix(text) if n else out
+    return out + placeholders.suffix(text) if n else out
