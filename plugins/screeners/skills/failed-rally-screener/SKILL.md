@@ -33,3 +33,5 @@ python scripts/screen_failed_rally.py --fmp --out /path/to/fresh-run
 Lead with the data cutoff, last completed week, eligible/total symbols and exclusions. Use `watchlist.csv` to distinguish `deep_retest` and `rebound` from `day_fired`, `week_fired` and `both_fired`. Group earlier `peak_watch` and `correction` separately. Include setup date, maximum recovery, latest price, available rule dates and expiry. Check `signals.csv` for new heat-qualified events by release date. `status.csv`, `weekly_history.csv` and `alerts.csv` include non-heat controls.
 
 State if there are zero qualifying names. Do not infer expected returns, a probability of success, borrow availability or a trade instruction from a stage. The example universe and parameters were selected retrospectively. A result on this list is not a market-wide scan. See `docs/ja/skills/failed-rally-screener.md` in the repository for a Japanese guide.
+
+CLI exit codes are 0 for success, 1 for data, network or file errors, and 2 for usage errors or a missing dependency. Missing dependencies include a requirements.txt hint.

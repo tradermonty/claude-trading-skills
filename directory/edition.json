@@ -1,7 +1,7 @@
 {
   "name": "tradermonty-research",
   "displayName": "TraderMonty Research",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, 18-month scenarios from a news headline, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.",
   "keywords": [
     "trading",
@@ -43,15 +43,19 @@
     },
     "market-news-analyst": {
       "SKILL.md": "a86d8f24c3c4609907995822dd579451a2b53c0d634340aecbf082213684ee0f",
-      "references/report_template.md": "8803609a7a0bd6e49d798ee77b4d16c674471a53e2ad82bca1c72f94e99fac7b"
+      "references/report_template.md": "8803609a7a0bd6e49d798ee77b4d16c674471a53e2ad82bca1c72f94e99fac7b",
+      "references/trusted_news_sources.md": "49e1cc93c8f7c2d2a6eb14a1f8797a88b7f790724cadf872a856ddc9737a03af"
     },
     "scenario-analyzer": {
-      "SKILL.md": "d5d970761233ad2b0b93742f86b08565d2515f5675e05343ef8facb569987ba4"
+      "SKILL.md": "d5d970761233ad2b0b93742f86b08565d2515f5675e05343ef8facb569987ba4",
+      "references/scenario_playbooks.md": "46ddbf0ccb6b6b6fba4474e4119a861d4ceb41b6a3a0cbadd055c22891534171"
     },
     "quant-method-selector": {
-      "SKILL.md": "dde036326c936f1a143ec802b112412960fd226a5c1b2a4297c5b7b7cf61fa3a"
+      "SKILL.md": "dde036326c936f1a143ec802b112412960fd226a5c1b2a4297c5b7b7cf61fa3a",
+      "references/method-cards.md": "7897a7171541dcbb102aef4a9e2af4221811c9a2e8008c291102f1a416417f0c",
+      "references/sources.md": "2b7538f7e265508460feffba7f9981cacb79de8289fd65545fb097ae3e40dbdc"
     }
   },
-  "content_sha256": "209c188174dc03ab216d374c7d8e384299cc7d83d90159ef0265aa0fc44affb9",
-  "content_version": "0.2.1"
+  "content_sha256": "5f8d88fb0705718ee4c8b1fe40a971da1cc39c034d55389b3bc4077b92e94460",
+  "content_version": "0.2.2"
 }

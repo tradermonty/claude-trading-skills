@@ -1213,3 +1213,100 @@ def test_kelly_cli_precise_budget_and_fractional_floor(
     report = json.loads(next(tmp_path.glob("*.json")).read_text())
     assert report[key] == expected
     assert report["exact_input_decimals"]["win_rate"] == rate
+
+
+@pytest.mark.parametrize("concurrent", [False, True])
+def test_same_second_reports(tmp_path, concurrent, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime
+    from unittest.mock import Mock
+
+    import position_sizer as cli
+
+    script = Path(__file__).resolve().parents[1]
+    code = """
+import sys
+sys.path.insert(0, sys.argv.pop(1))
+import position_sizer as cli
+from datetime import datetime
+class Frozen(datetime):
+    @classmethod
+    def now(cls):
+        return cls(2026, 1, 1)
+cli.datetime = Frozen
+cli.main()
+"""
+
+    def run(extra):
+        cmd = [
+            sys.executable,
+            "-c",
+            code,
+            str(script),
+            "--account-size",
+            "10000",
+            "--entry",
+            "100",
+            "--risk-pct",
+            "1",
+            "--stop",
+            "90",
+            "--output-dir",
+            str(tmp_path),
+            *extra,
+        ]
+        subprocess.run(cmd, check=True, timeout=30)
+
+    calls = [[], ["--atr", "1"]]
+    if concurrent:
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(run, calls))
+    else:
+        run(calls[0])
+        before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+        run(calls[1])
+        assert len(before) == 2 and all(p.read_bytes() == data for p, data in before.items())
+    reports = list(tmp_path.glob("position_sizer_2026-01-01_000000_*.json"))
+    assert len(reports) == len(list(tmp_path.glob("*.md"))) == 2
+    results = [json.loads(p.read_text()) for p in reports]
+    assert results[0] != results[1]
+    clock = Mock()
+    clock.now.return_value = datetime(2026, 1, 1)
+    monkeypatch.setattr(cli, "datetime", clock)
+    for path, result in zip(reports, results):
+        assert path.with_suffix(".md").read_text() == generate_markdown_report(result)
+
+
+def test_second_file_collision_preserves_existing_report(tmp_path, monkeypatch, capsys):
+    from unittest.mock import Mock
+
+    import position_sizer as cli
+
+    monkeypatch.setattr(cli, "uuid4", lambda: Mock(hex="fixed"))
+    clock = Mock()
+    clock.now.return_value.strftime.return_value = "now"
+    monkeypatch.setattr(cli, "datetime", clock)
+    existing = tmp_path / "position_sizer_now_fixed.md"
+    existing.write_text("original")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "sizer",
+            "--account-size",
+            "10000",
+            "--entry",
+            "100",
+            "--risk-pct",
+            "1",
+            "--stop",
+            "90",
+            "--output-dir",
+            str(tmp_path),
+        ],
+    )
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 1
+    assert "cannot save reports" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == [existing] and existing.read_text() == "original"
