@@ -74,13 +74,13 @@ def _episode(dates, navs, peak_i, trough_i, recovery_i):
 
 
 def _underwater(dates, navs):
-    peak = navs[0]
+    peak_i, peak = 0, navs[0]
     under = 0
     best_sessions, best_days = 0, 0
     run, run_start = 0, None
     for i in range(1, len(navs)):
         if navs[i] >= peak:
-            peak = navs[i]
+            peak_i, peak = i, navs[i]
             if run:
                 best_sessions, best_days = _longer(
                     best_sessions, best_days, run, dates, run_start, i
@@ -89,22 +89,13 @@ def _underwater(dates, navs):
             continue
         under += 1
         if run == 0:
-            run_start = _last_peak_index(navs, i)
+            run_start = peak_i
         run += 1
     if run:
         best_sessions, best_days = _longer(
             best_sessions, best_days, run, dates, run_start, len(navs) - 1
         )
     return under, {"sessions": best_sessions, "calendar_days": best_days}
-
-
-def _last_peak_index(navs, i):
-    """Index of the running peak that the underwater run starting at ``i`` is measured from."""
-    peak_i = 0
-    for j in range(i):
-        if navs[j] >= navs[peak_i]:
-            peak_i = j
-    return peak_i
 
 
 def _longer(best_sessions, best_days, run, dates, start_i, end_i):

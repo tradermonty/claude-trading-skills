@@ -110,3 +110,10 @@ def test_signed_difference_units_and_tie():
     assert MT.signed_difference("volatility", 0.1, 0.1, 1e-12)["label"].startswith(
         "annualized volatility"
     )
+
+
+def test_underwater_restarts_at_latest_equal_peak():
+    d = dates(7)
+    count, longest = MT._underwater(d, [100, 99, 100, 100, 98, 99, 100])
+    assert count == 3
+    assert longest == {"sessions": 2, "calendar_days": (d[6] - d[3]).days}
