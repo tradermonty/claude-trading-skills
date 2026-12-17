@@ -112,7 +112,7 @@ You can also invoke it conversationally inside Claude Code: "Run the IBD Distrib
 ```
 
 1. **Fetch OHLCV** — Each symbol is requested with `lookback_days + 5` extra sessions so that the 50SMA filter has enough history. The `fmp_client.py` truncates correctly per Issue #64 fix.
-2. **`as_of` normalization** — Either today (default) or the user-supplied `--as-of YYYY-MM-DD` is rebased so that `effective_history[0]` is always the evaluation session. No `as_of_index` is plumbed through downstream modules; this keeps tracker code simple.
+2. **`as_of` normalization** — Use the latest session for each symbol by default. If a loaded history lacks the requested `--as-of YYYY-MM-DD` session, the CLI names the symbol and date and exits 1 without writing reports.
 3. **DD detection** — For each consecutive pair, `pct_change <= -0.002 + EPSILON` and volume up. Sessions with missing or non-positive close/volume are skipped and recorded as `skipped_sessions` in the audit.
 4. **Enrichment** — Each raw DD becomes a full record:
     - `high_since` for display = `max(high in history[0:k+1])` (DD day's high included)
@@ -121,7 +121,7 @@ You can also invoke it conversationally inside Claude Code: "Run the IBD Distrib
     - 5% gain that occurs **after** 25 sessions is treated as `expired_25_sessions`, not invalidation.
 5. **Counting** — `count_active_in_window(records, N)` returns the number of `active` records with `age_sessions <= N`. So `d25_count` includes ages 0..25 (26 sessions). Aligned with `expiration_sessions = 25`: an age=25 DD is still active and still counted; age=26 is expired and excluded.
 6. **Per-index classification** — Thresholds (`d25 >= 6` or `d15 >= 4` for SEVERE, etc.) are loaded from config (`RiskThresholds`). The 21EMA / 50SMA filter only escalates to SEVERE when the close is below **both** moving averages and `d25 >= 5`. If MA cannot be computed due to insufficient data, the filter is `None` and SEVERE escalation is skipped.
-7. **Combine** — The combined risk is QQQ-weighted: a SEVERE on either index, or a HIGH on QQQ, immediately escalates. `QQQ NORMAL + SPY HIGH` still raises to HIGH because broad-market deterioration historically spills into TQQQ. Otherwise the maximum risk wins.
+7. **Combine** — If session dates differ, `overall_risk_level` is `UNAVAILABLE` and `as_of` is null. Check `audit.session_dates` and `audit.lagging_symbols`. The monitor blocks increases and retains reductions and stop limits from the highest individual risk. On aligned dates, the QQQ-weighted policy applies. A SEVERE on either symbol or a HIGH on QQQ escalates the combined risk. QQQ NORMAL and SPY HIGH also produce HIGH.
 8. **Exposure policy** — TQQQ targets {100, 75, 50, 25}% as risk rises and tightens the trailing stop accordingly. QQQ uses a less aggressive variant ({100, 100, 75, 50}%). The recommendation never **widens** the user's existing trailing stop — it can only tighten it.
 9. **Output** — JSON is written with `ensure_ascii=False` so Japanese explanations survive round-trip. Sensitive keys (`api_key`, `fmp_api_key`, `token`, etc.) are redacted via lowercase comparison before either file is written.
 

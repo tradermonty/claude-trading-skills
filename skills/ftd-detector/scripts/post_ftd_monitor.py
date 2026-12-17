@@ -17,7 +17,7 @@ with ``data_gap: True`` and a ``reason``. The quality score then stays an int:
 from _market_calendar import previous_full_session_index
 from _price_bars import find_bar_gaps, read_price
 from ftd_lifecycle import assess_lifecycle, select_ftd_source
-from session_sequence import normalize_sessions
+from session_sequence import normalize_sessions, session_mismatch
 
 UNAVAILABLE_SIGNAL = "Unavailable: data gap"
 
@@ -275,8 +275,10 @@ def calculate_ftd_quality_score(market_state: dict) -> dict:
         for label, idx_data in (("S&P 500", sp500), (nasdaq.get("index", "NASDAQ"), nasdaq))
         if idx_data.get("data_gap") is True
     ]
-    if gapped_indices:
-        return _unavailable("; ".join(gapped_indices), None)
+    mismatch = market_state.get("session_mismatch")
+    if gapped_indices or mismatch:
+        reasons = [mismatch["reason"]] if mismatch else []
+        return _unavailable("; ".join(reasons + gapped_indices), None)
 
     # Use whichever index confirmed FTD
     ftd_data = None
@@ -533,8 +535,20 @@ def assess_post_ftd_health(
             )
             index.setdefault("data_quality", {})["sequence_error"] = sequence["error"]
     sequence_gap = bool(sp500_sequence["error"] or nasdaq_sequence["error"])
-    index_gap = sequence_gap or any(
-        (market_state.get(key) or {}).get("data_gap") for key in ("sp500", "nasdaq")
+    # Direct callers can supply different histories after replay. Never clear
+    # a previously detected mismatch just because these inputs are shorter.
+    if not sequence_gap and sp500_history and nasdaq_history:
+        mismatch = session_mismatch(
+            str(sp500_history[-1]["date"]),
+            str(nasdaq_history[-1]["date"]),
+            market_state.get("nasdaq", {}).get("index", "NASDAQ"),
+        )
+        if mismatch:
+            market_state.setdefault("session_mismatch", mismatch)
+    index_gap = (
+        sequence_gap
+        or bool(market_state.get("session_mismatch"))
+        or any((market_state.get(key) or {}).get("data_gap") for key in ("sp500", "nasdaq"))
     )
 
     # Find which index has the confirmed FTD. With a gapped index there is no

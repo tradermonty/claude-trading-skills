@@ -50,11 +50,11 @@ from distribution_day_tracker import (  # noqa: E402
     enrich_records,
 )
 from exposure_policy import generate_portfolio_action  # noqa: E402
-from history_utils import prepare_effective_history  # noqa: E402
+from history_utils import AsOfNotFoundError, prepare_effective_history  # noqa: E402
 from math_utils import calc_ema, calc_sma  # noqa: E402
-from models import DDRecord, DistributionDayRule, IndexResult, RiskThresholds  # noqa: E402
+from models import DDRecord, DistributionDayRule, IndexResult, PortfolioAction, RiskThresholds  # noqa: E402
 from report_generator import write_json, write_markdown  # noqa: E402
-from risk_classifier import classify_risk, combine_index_risks  # noqa: E402
+from risk_classifier import classify_risk, combine_index_risks, highest_individual_risk  # noqa: E402
 from session_sequence import SessionSequenceError, normalize_sessions  # noqa: E402
 
 SKILL_ID = "ibd-distribution-day-monitor"
@@ -388,6 +388,39 @@ def analyze_index(
     return result, audit_flags
 
 
+def _resolve_risk(results: list[IndexResult]) -> tuple[str, str, dict]:
+    """Return aggregate risk, risk for exposure limits and effective session evidence."""
+    # Session validation accepts time suffixes. Compare the same ISO day
+    # after --as-of slicing and duplicate removal, regardless of symbol order.
+    dates = {r.symbol: str(r.today["date"])[:10] for r in results}
+    latest = max(dates.values())
+    lagging = sorted(symbol for symbol, day in dates.items() if day < latest)
+    audit = {
+        "as_of_resolved": None if lagging else latest,
+        "session_dates": dates,
+        "lagging_symbols": lagging,
+    }
+    if lagging:
+        # Do not combine signals across sessions. Keep protective reductions
+        # and tighter stops justified by any one of the observed readings.
+        return "UNAVAILABLE", highest_individual_risk(results), audit
+    risk = combine_index_risks(results)
+    return risk, risk, audit
+
+
+def _block_adds(
+    action: PortfolioAction, audit_flags: list[str], *, mismatched: bool, incomplete: bool
+) -> None:
+    """Cap increases without overriding an existing exposure cut or stop."""
+    if not mismatched and not incomplete:
+        return
+    audit_flags.append("incomplete_price_evidence_no_adds")
+    if action.exposure_delta_pct > 0 or (mismatched and action.exposure_delta_pct == 0):
+        action.target_exposure_pct = action.current_exposure_pct
+        action.exposure_delta_pct = 0
+        action.recommended_action = "AVOID_NEW_ADDS"
+
+
 def build_payload(
     config: dict,
     rule: DistributionDayRule,
@@ -407,7 +440,7 @@ def build_payload(
             "as_of": aggregate_audit.get("as_of_resolved"),
             "generated_at": aggregate_audit.get("generated_at"),
             "overall_risk_level": overall_risk,
-            "primary_signal_symbol": primary,
+            "primary_signal_symbol": None if overall_risk == "UNAVAILABLE" else primary,
             "index_results": [_index_result_to_dict(r) for r in index_results],
         },
         "portfolio_action": portfolio_action,
@@ -519,7 +552,6 @@ def main(argv: list[str] | None = None) -> int:
     symbols_loaded: list[str] = []
     skipped_sessions_all: list[dict] = []
     index_results: list[IndexResult] = []
-    as_of_resolved: str | None = args.as_of
     incomplete_price_evidence = False
     symbols_unavailable: list[dict] = []
 
@@ -539,7 +571,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             continue
         # Effective-history quality is audited by analyze_index after as-of slicing.
-        if not history:
+        if not history and args.as_of is None:
             aggregate_audit_flags.extend(fetch_audit.get("audit_flags", []))
             continue
 
@@ -553,6 +585,9 @@ def main(argv: list[str] | None = None) -> int:
                 thresholds=thresholds,
                 as_of=args.as_of,
             )
+        except AsOfNotFoundError as exc:
+            print(f"ERROR: {symbol}: {exc}", file=sys.stderr)
+            return 1
         except SessionSequenceError as exc:
             # One bar per trading day (#921): an unresolvable history is unavailable.
             _mark_unavailable(
@@ -592,44 +627,49 @@ def main(argv: list[str] | None = None) -> int:
             }.intersection(idx_flags)
         )
         skipped_sessions_all.extend(result.skipped_sessions)
-        # Preserve as_of from the first successful index.
-        if as_of_resolved is None and result.today.get("date"):
-            as_of_resolved = result.today["date"]
         index_results.append(result)
 
     if not index_results:
         print("ERROR: no symbols loaded", file=sys.stderr)
         return 1
 
-    overall_risk = combine_index_risks(index_results)
+    overall_risk, policy_risk, session_audit = _resolve_risk(index_results)
+    lagging = session_audit["lagging_symbols"]
 
     strategy_ctx = config.get("strategy_context") or {}
     instrument = strategy_ctx.get("instrument", "TQQQ")
     current_exposure = int(strategy_ctx.get("current_exposure_pct", 100))
     base_trail = int(strategy_ctx.get("base_trailing_stop_pct", 10))
     portfolio_action_obj = generate_portfolio_action(
-        risk_level=overall_risk,
+        risk_level=policy_risk,
         instrument=instrument,
         current_exposure_pct=current_exposure,
         base_trailing_stop_pct=base_trail,
     )
 
+    if lagging:
+        aggregate_audit_flags.append("session_date_mismatch")
+        portfolio_action_obj.rationale += (
+            f" Session dates differ. Only individual risk readings (highest: {policy_risk})"
+            " inform reductions and stop limits. Do not increase exposure until dates align."
+        )
     if incomplete_price_evidence:
-        aggregate_audit_flags.append("incomplete_price_evidence_no_adds")
         portfolio_action_obj.rationale += (
             " Price evidence is incomplete; observed DD counts and risk may understate risk."
             " Do not increase exposure until valid close evidence is available."
         )
-        if portfolio_action_obj.exposure_delta_pct > 0:
-            portfolio_action_obj.target_exposure_pct = current_exposure
-            portfolio_action_obj.exposure_delta_pct = 0
-            portfolio_action_obj.recommended_action = "AVOID_NEW_ADDS"
+    _block_adds(
+        portfolio_action_obj,
+        aggregate_audit_flags,
+        mismatched=bool(lagging),
+        incomplete=incomplete_price_evidence,
+    )
 
     generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     aggregate_audit = {
         "data_source": "fmp",
         "rule_version": RULE_VERSION,
-        "as_of_resolved": as_of_resolved,
+        **session_audit,
         "lookback_days": lookback,
         "symbols_requested": [i["symbol"] for i in indexes_cfg],
         "symbols_loaded": symbols_loaded,

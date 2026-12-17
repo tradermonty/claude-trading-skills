@@ -58,7 +58,7 @@ from typing import Optional
 from _market_calendar import previous_full_session_index
 from _price_bars import find_bar_gaps, read_price
 from ftd_lifecycle import assess_lifecycle
-from session_sequence import normalize_sessions
+from session_sequence import normalize_sessions, session_mismatch
 
 
 class MarketState(Enum):
@@ -908,6 +908,7 @@ def analyze_single_index(history: list[dict], index_name: str, as_of: Optional[s
         result["data_gap"] = True
         return result
 
+    result["last_session_date"] = str(history[-1]["date"]) if history else None
     gaps = find_bar_gaps(history, REPLAY_FIELDS, order="chronological")
     if len(history) < 10:
         if gaps["bad_bars"]:  # too short to restart past a bad bar: unavailable, not "no data"
@@ -966,10 +967,8 @@ def analyze_single_index(history: list[dict], index_name: str, as_of: Optional[s
     return result
 
 
-def _combined_market_status(combined_state, data_gap, *analyses):
+def _combined_market_status(combined_state, *analyses):
     """IBD sets one status from either major index: the better confirmed status wins."""
-    if data_gap:
-        return None
     statuses = [a.get("market_status") for a in analyses]
     if combined_state in (MarketState.FTD_CONFIRMED.value, MarketState.UPTREND_RESUMED.value):
         if "confirmed_uptrend" in statuses:
@@ -1009,6 +1008,25 @@ def get_market_state(
 
     sp500_analysis = analyze_single_index(sp500_chrono, "S&P 500", as_of)
     nasdaq_analysis = analyze_single_index(nasdaq_chrono, nasdaq_label, as_of)
+
+    # A later session can invalidate yesterday's FTD. Neither trimming the
+    # newer series nor promoting the older confirmation is safe (#1098).
+    mismatch = session_mismatch(
+        sp500_analysis.get("last_session_date"),
+        nasdaq_analysis.get("last_session_date"),
+        nasdaq_label,
+    )
+    if mismatch or sp500_analysis.get("data_gap") or nasdaq_analysis.get("data_gap"):
+        return {
+            "combined_state": MarketState.NO_SIGNAL.value,
+            "market_status": None,
+            "dual_confirmation": False,
+            "ftd_index": None,
+            "sp500": sp500_analysis,
+            "nasdaq": nasdaq_analysis,
+            "data_gap": True,
+            **({"session_mismatch": mismatch} if mismatch else {}),
+        }
 
     sp500_state = MarketState(sp500_analysis["state"])
     nasdaq_state = MarketState(nasdaq_analysis["state"])
@@ -1059,26 +1077,12 @@ def get_market_state(
                 ftd_index = label
                 break
 
-    # True when either index replay hit a missing/invalid bar it could not restart past
-    data_gap = bool(sp500_analysis.get("data_gap") or nasdaq_analysis.get("data_gap"))
-    if data_gap:
-        # A gapped index drops its own FTD context, so promoting the other
-        # index could report a state more bullish than the healed data (e.g. an
-        # invalidated S&P FTD hidden behind a NASDAQ confirmation). The combined
-        # state is therefore unavailable: NO_SIGNAL with data_gap, no FTD source.
-        # Each index's own analysis stays in the output for transparency.
-        combined_state = MarketState.NO_SIGNAL.value
-        dual_confirmation = False
-        ftd_index = None
-
     return {
         "combined_state": combined_state,
-        "market_status": _combined_market_status(
-            combined_state, data_gap, sp500_analysis, nasdaq_analysis
-        ),
+        "market_status": _combined_market_status(combined_state, sp500_analysis, nasdaq_analysis),
         "dual_confirmation": dual_confirmation,
         "ftd_index": ftd_index,
         "sp500": sp500_analysis,
         "nasdaq": nasdaq_analysis,
-        "data_gap": data_gap,
+        "data_gap": False,
     }
