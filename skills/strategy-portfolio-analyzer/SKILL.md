@@ -34,7 +34,7 @@ Write a manifest (see [references/manifest-schema.md](references/manifest-schema
 
 State the facts the analysis cannot guess: actual starting capital, currency, rebalance policy, incremental turnover costs, and an explicit cash assumption. A funded candidate without a cash object is rejected, because the cash alternative is the central comparison. A declared zero yield is labeled as such and is never treated as missing data.
 
-Record whether each scenario was specified in advance or chosen after seeing outcomes. A missing value counts as chosen after outcomes.
+Record whether each scenario was specified in advance or chosen after seeing outcomes, the base included. A missing value counts as chosen after outcomes, an invalid value is rejected, and a scenario built on weights chosen after outcomes is diagnostic whatever it declares.
 
 ### 2. Validate, then analyze
 
@@ -55,7 +55,7 @@ Lead with the summary in `analysis.md`, which covers predeclared scenarios only:
 2. What overlaps: returns evidence first, then holdings evidence, or "unknown".
 3. Whether the effect survives the cash and passive comparisons, using the signed differences.
 4. Crisis benefit separately from normal-period drag, with observation counts inside and outside each window.
-5. Limit breaches, with the round-off tolerance at equality.
+5. Limit breaches, within-limit and not-evaluated limits apart, with the round-off tolerance at equality. Name every limit that was not evaluated.
 6. Missing evidence.
 
 Then use `analysis.json` for detail, `scenarios/<id>_nav.csv` for the net NAV of each scenario, `audit_trail/<id>_weights.csv` for weights, trades, costs and turnover per date, and the correlation and overlap matrices. See [references/report-schema.md](references/report-schema.md).
@@ -67,7 +67,10 @@ Then use `analysis.json` for detail, `scenarios/<id>_nav.csv` for the net NAV of
 - Signed changes are `to` minus `from`: a drawdown going from 20% to 15% is a change of -5 percentage points.
 - Hindsight scenarios stay in every table, marked diagnostic, and are left out of the lead summary. Name them in the answer.
 - Zero observations inside or outside a stress window leave the split unverified. Say so instead of quoting a benefit.
-- A risk contribution is undefined when portfolio volatility is zero. Report it as undefined.
+- A risk contribution is undefined when portfolio volatility is zero, or when only round-off is left after offsetting sleeves. Report it as undefined. A limit that depends on it is not evaluated, and not evaluated is never a pass.
+- A comparison with doing nothing is always available: the base for a child of the base, otherwise the `hold-<parent>` no-trade control. A cash alternative whose sources are all cash holds the parent weights at zero entry cost. The difference to the parent is a separate question.
+- Holdings with coverage 0 are unknown, not zero overlap. A partial snapshot gives lower bounds. Two snapshots for one strategy and date are rejected.
+- A CSV row with a different number of fields than its header is rejected with its line number and never repaired. Rows dated after the window end are not evaluated; the report says how many were ignored.
 - Never present a scenario as the best choice. The manifest may record a user selection; the analyzer only echoes it.
 
 ## Handoff

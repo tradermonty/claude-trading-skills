@@ -90,7 +90,7 @@ def test_episodes_capped_at_five():
 
 
 def test_signed_difference_label_drawdown():
-    diff = MT.signed_difference("max_drawdown", 0.20, 0.15)
+    diff = MT.signed_difference("max_drawdown", 0.20, 0.15, 1e-12)
     assert diff["unit"] == "percentage_points"
     assert diff["change"] == pytest.approx(-5.0)
     assert diff["label"] == (
@@ -99,12 +99,14 @@ def test_signed_difference_label_drawdown():
 
 
 def test_signed_difference_units_and_tie():
-    sharpe = MT.signed_difference("sharpe", 0.5, 0.75)
+    sharpe = MT.signed_difference("sharpe", 0.5, 0.75, 1e-12)
     assert sharpe["unit"] == "ratio" and sharpe["change"] == pytest.approx(0.25)
-    cost = MT.signed_difference("total_costs", 0.0, 12.5)
+    cost = MT.signed_difference("total_costs", 0.0, 12.5, 1e-12)
     assert cost["unit"] == "currency" and cost["change"] == pytest.approx(12.5)
-    tie = MT.signed_difference("volatility", 0.1, 0.1 + 1e-14)
+    tie = MT.signed_difference("volatility", 0.1, 0.1 + 1e-14, 1e-12)
     assert tie["tie"] is True
-    none = MT.signed_difference("sharpe", None, 1.0)
+    none = MT.signed_difference("sharpe", None, 1.0, 1e-12)
     assert none["change"] is None and none["tie"] is False and "not defined" in none["label"]
-    assert MT.signed_difference("volatility", 0.1, 0.1)["label"].startswith("annualized volatility")
+    assert MT.signed_difference("volatility", 0.1, 0.1, 1e-12)["label"].startswith(
+        "annualized volatility"
+    )

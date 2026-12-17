@@ -88,6 +88,7 @@ def _simulate_all(model, trail):
             schedule,
             model.capital,
             model.costs["initial_funding"],
+            model.tolerances["reconciliation_rel"],
             record=trail,
         )
     return sims, sorted(schedule)
@@ -137,12 +138,13 @@ def _scenario_metrics(model, sc, sim):
 def _risk_block(model, cov, means, sc, sim):
     ids = model.sleeve_ids
     gap = model.tolerances["risk_capital_gap"]
+    sleeve_returns = [model.returns[s] for s in ids]
     out = {}
     for name, weights in (
         ("target", _vector(sc["weights"], ids)),
         ("realized_mean", sim["realized"]["mean"]),
     ):
-        rc = K.risk_contributions(weights, cov, means)
+        rc = K.risk_contributions(weights, cov, means, sleeve_returns)
         out[name] = {
             "weights": dict(zip(ids, weights)),
             "portfolio_variance_per_period": rc["variance"],
@@ -168,6 +170,16 @@ def _limit_values(model, sc, metrics, risk):
         "max_volatility": metrics["volatility"],
         "max_single_weight": max(non_cash) if non_cash else None,
         "max_risk_share": max(pct.values()) if pct else None,
+    }
+
+
+def _limit_reasons(risk):
+    """Why a limit value can be missing, keyed by limit name."""
+    return {
+        "max_drawdown": "metric_undefined",
+        "max_volatility": "metric_undefined",
+        "max_single_weight": "no_non_cash_weight",
+        "max_risk_share": risk["target"]["undefined_reason"] or "risk_share_undefined",
     }
 
 
@@ -226,13 +238,25 @@ def _comparison_targets(model, sc):
                 "cash_alternative" if other["kind"] == "cash_alternative" else "passive_alternative"
             )
             out[key] = other["id"]
+    if sc["kind"] in ("funded_candidate", "grid_cell") and sc["parent"] != base["id"]:
+        # The no-trade control holds the parent weights with no entry cost. For a child of the
+        # base the "base" comparison already is that control; any other parent has paid its own
+        # entry cost, so a separate no-trade control exists.
+        hold = next(
+            s
+            for s in model.scenarios
+            if s["kind"] == "no_trade_control" and s["parent"] == sc["parent"]
+        )
+        out["no_trade"] = hold["id"]
     return out
 
 
 def _compare(model, sc, other_id, sims, metrics):
     mine, theirs = metrics[sc["id"]], metrics[other_id]
     diffs = MT.difference_set(
-        {k: theirs.get(k) for k in COMPARED}, {k: mine.get(k) for k in COMPARED}
+        {k: theirs.get(k) for k in COMPARED},
+        {k: mine.get(k) for k in COMPARED},
+        model.tolerances["tie_abs"],
     )
     stress = X.stress_split(
         sims[sc["id"]]["net_returns"],
@@ -241,6 +265,7 @@ def _compare(model, sc, other_id, sims, metrics):
         model.stress_windows,
         model.calendar.periods_per_year,
         model.tolerances["single_window_share_max"],
+        tie_abs=model.tolerances["tie_abs"],
     )
     return {"scenario_id": other_id, "differences": diffs, "stress": stress}
 
@@ -282,8 +307,17 @@ def _sector_fallback(model, ids, anchor):
     return out
 
 
+def _concentration_block(conc):
+    """Sector names are user text and dictionary keys: mask them, keeping the keys distinct."""
+    out = dict(conc)
+    out["sectors"] = {RD.clean_key(k): v for k, v in conc["sectors"].items()}
+    return out
+
+
 def _alignment_block(model):
     out = dict(model.alignment)
+    out["reason"] = _clean(out.get("reason"))
+    out["evaluation_cutoff"] = model.window[1].isoformat()
     out["anchor"] = model.dates[0].isoformat()
     out["calendar_kind"] = model.calendar.kind
     out["periods_per_year"] = model.calendar.periods_per_year
@@ -300,9 +334,9 @@ def _strategies_block(model):
             {
                 "id": s["id"],
                 "name": _clean(s["name"]),
-                "version": s["version"],
+                "version": RD.clean_identifier(s["version"]),
                 "role": s["role"],
-                "run_id": s["run_id"],
+                "run_id": RD.clean_identifier(s["run_id"]),
                 "value_column": s["value_column"],
                 "flow_treatment": s["flow_treatment"],
                 "total_return": s["total_return"],
@@ -363,7 +397,10 @@ def build_analysis(model, audit_trail="always", generated_at=None):
                 "class": sc["class"],
                 "source": sc["source"],
                 "selection_status": sc["selection_status"],
+                "declared_selection": sc["declared_selection"],
+                "selection_inherited_from": sc["selection_inherited_from"],
                 "diagnostic": sc["diagnostic"],
+                "no_trade": sc["no_trade"],
                 "parent": sc["parent"],
                 "candidate": sc["candidate"],
                 "derived_for": sc["derived_for"],
@@ -377,9 +414,11 @@ def build_analysis(model, audit_trail="always", generated_at=None):
                 "comparisons": comps,
                 "diversification": _diversification(model, sc, parent, classes),
                 "risk": risk,
-                "limit_checks": K.check_limits(model.risk_limits, limit_vals, pre),
-                "holdings_concentration": H.concentration(
-                    sc["weights"], selected, sectors, cash_ids
+                "limit_checks": K.check_limits(
+                    model.risk_limits, limit_vals, pre, _limit_reasons(risk)
+                ),
+                "holdings_concentration": _concentration_block(
+                    H.concentration(sc["weights"], selected, sectors, cash_ids)
                 ),
             }
         )
@@ -393,7 +432,7 @@ def _assemble(model, rows, pairs, holdings, schedule, audit_trail, generated_at)
     report = {
         "schema": SCHEMA,
         "schema_version": SCHEMA_VERSION,
-        "analysis_id": model.analysis_id,
+        "analysis_id": RD.clean_identifier(model.analysis_id),
         "manifest_sha256": model.manifest_sha256,
         "as_of": model.as_of.isoformat(),
         "currency": model.currency,
@@ -414,6 +453,16 @@ def _assemble(model, rows, pairs, holdings, schedule, audit_trail, generated_at)
             "passive_control": model.passive_id,
             "sharpe_risk_free_rate": 0.0,
             "tolerances": model.tolerances,
+            "reconciliation": {
+                "relative_tolerance": model.tolerances["reconciliation_rel"],
+                "weight_total_tolerance": E.WEIGHT_TOL,
+                "note": (
+                    "the simulation checks every date: sleeve values against the NAV and the "
+                    "pre-trade return identity within the relative tolerance, and weights "
+                    "against a total of 1 within the fixed weight tolerance"
+                ),
+            },
+            "weight_renormalization": _renormalization_block(model),
             "risk_limits": model.risk_limits,
             "stress_windows": [
                 {
@@ -437,12 +486,40 @@ def _assemble(model, rows, pairs, holdings, schedule, audit_trail, generated_at)
             )
         },
         "selection": _selection_block(model),
-        "notes": model.notes,
+        "notes": [{"code": n["code"], "detail": _clean(n["detail"])} for n in model.notes],
     }
     if generated_at is not None:
         report["generated_at"] = generated_at
     SM.add_findings_and_summary(report, model)
-    return round_floats(report)
+    return round_report(report)
+
+
+def _renormalization_block(model):
+    """Declared weight totals that differ from 1 within the tolerance and were rescaled to 1."""
+    rows = [
+        {"scenario_id": sc["id"], "declared_total": sc["declared_weight_total"]}
+        for sc in model.scenarios
+        if sc["declared_weight_total"] is not None
+    ]
+    return {
+        "tolerance": model.tolerances["weight_sum_tolerance"],
+        "rescaled": rows,
+        "note": (
+            "a declared weight total within the tolerance is accepted and every weight is divided "
+            "by that total, so the simulated weights total exactly 1"
+        ),
+    }
+
+
+def round_report(report):
+    """Round computed floats for display. Configured tolerances and limits stay exact."""
+    exact = {
+        k: report["assumptions"][k]
+        for k in ("tolerances", "reconciliation", "weight_renormalization", "risk_limits", "costs")
+    }
+    out = round_floats(report)
+    out["assumptions"].update(exact)
+    return out
 
 
 def _cash_block(model):

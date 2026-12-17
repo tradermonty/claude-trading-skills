@@ -11,7 +11,11 @@ import math
 FUNDING_PHASE = "funding"
 DRIFT_PHASE = "drift"
 REBALANCE_PHASE = "rebalance"
-WEIGHT_TOL = 1e-12
+WEIGHT_TOL = 1e-12  # fixed: weights must total 1 within float round-off; not user configurable
+# Default relative tolerance of the NAV reconciliation (sleeve values against NAV, and the
+# pre-trade return identity). The analysis passes the manifest's ``tolerances.reconciliation_rel``
+# explicitly; this default only serves direct calls of ``simulate``.
+RECON_REL = 1e-9
 
 
 class ReconciliationError(Exception):
@@ -27,10 +31,10 @@ def assert_reconciled(sleeves_post, nav_post, weights, rel_tol, t):
         raise ReconciliationError("weights do not sum to 1 at t=" + str(t))
 
 
-def assert_identity_three(nav_pre, prev_nav, prev_weights, rets, t):
+def assert_identity_three(nav_pre, prev_nav, prev_weights, rets, t, rel_tol):
     """Plan identity 3: N-_t = N_{t-1} * (1 + sum of post-trade weights times the returns)."""
     expected = prev_nav * (1.0 + math.fsum(w * r for w, r in zip(prev_weights, rets)))
-    if abs(nav_pre - expected) > 1e-9 * abs(nav_pre):
+    if abs(nav_pre - expected) > rel_tol * abs(nav_pre):
         raise ReconciliationError("pre-trade NAV breaks the return identity at t=" + str(t))
 
 
@@ -48,8 +52,11 @@ def rebalance_schedule(policy, dates, calendar, skip_dates):
 
     ``dates`` is d_0..d_T. A calendar date is a period end when the next calendar session, found on
     the calendar (skipping explained-gap dates) and never from the data, falls in another period.
+    A date that has a row in ``dates`` is never skipped, even when it is listed in ``skip_dates``:
+    only a session that is really missing from the data can be an explained gap.
     """
     horizon = len(dates) - 1
+    skip_dates = frozenset(skip_dates) - frozenset(dates)
     kind = policy.get("policy")
     if kind == "buy_and_hold":
         return set()
@@ -94,7 +101,9 @@ def _fund(weights, parent, fees, capital):
     return trades, _cost(fees, trades)
 
 
-def simulate(weights, returns, fees, schedule, capital, parent_weights=None, record=False):
+def simulate(
+    weights, returns, fees, schedule, capital, parent_weights=None, record=False, rel_tol=RECON_REL
+):
     """Simulate one fixed-weight policy and reconcile every date.
 
     ``returns[i][t-1]`` is sleeve i's return on return date t (t = 1..T). Weights are target
@@ -123,7 +132,9 @@ def simulate(weights, returns, fees, schedule, capital, parent_weights=None, rec
         pre = math.fsum(drifted)
         if not math.isfinite(pre) or pre <= 0.0:
             raise ReconciliationError("non-positive NAV at t=" + str(t))
-        assert_identity_three(pre, nav_now, prev_weights, [returns[i][t - 1] for i in range(n)], t)
+        assert_identity_three(
+            pre, nav_now, prev_weights, [returns[i][t - 1] for i in range(n)], t, rel_tol
+        )
         v = [x / pre for x in drifted]
         for i in range(n):
             sum_w[i] += v[i]
@@ -144,7 +155,7 @@ def simulate(weights, returns, fees, schedule, capital, parent_weights=None, rec
                 ledger.append((t, k))
             if record:
                 rows.append(_row(t, REBALANCE_PHASE, weights, trades, k, pre, nav_now, tau))
-            assert_reconciled(sleeves, nav_now, weights, 1e-9, t)
+            assert_reconciled(sleeves, nav_now, weights, rel_tol, t)
             prev_weights = list(weights)
             costs.append(k)
             turnover.append(tau)
@@ -179,15 +190,18 @@ def net_returns(nav):
     return [nav[i] / nav[i - 1] - 1.0 for i in range(1, len(nav))]
 
 
-def run_scenario(weights, parent_weights, returns, fees, schedule, capital, funding, record=False):
+def run_scenario(
+    weights, parent_weights, returns, fees, schedule, capital, funding, rel_tol, record=False
+):
     """Simulate a scenario with incremental costs, and again with every cost set to zero.
 
-    ``funding`` is ``from_parent`` or ``none``. The before-cost path is a separate run.
+    ``funding`` is ``from_parent`` or ``none``. The before-cost path is a separate run. ``rel_tol``
+    is the manifest's ``tolerances.reconciliation_rel`` and has no default here.
     """
     parent = parent_weights if funding == "from_parent" else None
-    with_costs = simulate(weights, returns, fees, schedule, capital, parent, record)
+    with_costs = simulate(weights, returns, fees, schedule, capital, parent, record, rel_tol)
     zero = [0.0] * len(fees)
-    before = simulate(weights, returns, zero, schedule, capital, parent, False)
+    before = simulate(weights, returns, zero, schedule, capital, parent, False, rel_tol)
     with_costs["nav_before_costs"] = before["nav"]
     with_costs["net_returns"] = net_returns(with_costs["nav"])
     return with_costs

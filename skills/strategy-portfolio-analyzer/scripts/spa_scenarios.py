@@ -19,6 +19,12 @@ SELECTIONS = ("predeclared", "chosen_after_outcomes")
 SPLITS = ("pro_rata", "equal")
 FUNDING_RULES = ("pro_rata", "to_cash", "to_passive")
 HINDSIGHT = "chosen_after_outcomes"
+# Allowance for float round-off when moves spend a sleeve down to zero. It is separate from the
+# manifest's weight_sum_tolerance, which may legitimately be 0 (the declared sum must be exact).
+WEIGHT_ROUNDOFF = 1e-12
+RESERVED_PREFIX = "hold-"  # generated no-trade controls; not allowed in user ids
+# A declared weight total further than this from 1 is rescaled and disclosed in the report.
+RENORMALIZATION_DISCLOSE = 1e-12
 
 
 class Context:
@@ -31,6 +37,7 @@ class Context:
         self.passive_id = passive_id
         self.tol = tol
         self.capital = capital
+        self.last_total = 1.0  # declared total of the weights object checked last
 
 
 def generated_id(prefix, source):
@@ -79,6 +86,7 @@ def _check_totals(chk, values, path, ctx):
         chk.err("negative_weight", path, "weights must be non-negative")
         return None
     total = math.fsum(values.values())
+    ctx.last_total = total
     if total > LEVERAGE_CAP:
         chk.err("leverage_not_supported", path, "weights total more than 100%")
         return None
@@ -97,6 +105,7 @@ def normalized(weights):
 def _move_end(chk, mv, key, path, ctx):
     value = mv.get(key)
     if value is None:
+        chk.bad(path + "." + key, "must name a declared strategy or cash; it is missing or null")
         return None
     if value == "cash" and ctx.cash_id is None:
         chk.err("cash_assumption_missing", path + "." + key, "cash is used but not declared")
@@ -139,16 +148,32 @@ def _parse_moves(chk, raw_moves, path, ctx):
 
 def apply_moves(parent, moves, tol):
     """Apply moves to parent weights. Returns (weights, error text or None)."""
+    allow = max(tol, WEIGHT_ROUNDOFF)
     out = dict(parent)
     for mv in moves:
         out[mv["from"]] = out[mv["from"]] - mv["weight"]
-        if out[mv["from"]] < -tol:
+        if out[mv["from"]] < -allow:
             return None, "source {} holds less than the moved weight".format(mv["from"])
         out[mv["to"]] = out[mv["to"]] + mv["weight"]
     for key, value in out.items():
-        if abs(value) <= tol:
+        if abs(value) <= allow:
             out[key] = 0.0
     return normalized(out), None
+
+
+def inherit_selection(chk, rec_id, declared, parent):
+    """A scenario built on hindsight weights is itself hindsight, whatever it declares.
+
+    Returns (effective status, id of the parent it inherited the status from or None).
+    """
+    if declared != HINDSIGHT and parent is not None and parent["diagnostic"]:
+        chk.note(
+            "selection_inherited_hindsight",
+            f"{rec_id}: parent {parent['id']} was chosen after outcomes, so this scenario is "
+            "diagnostic whatever it declares",
+        )
+        return HINDSIGHT, parent["id"]
+    return declared, None
 
 
 def _scenario_record(raw, source, kind, weights, parent_id, moves, selection, extra=None):
@@ -176,6 +201,9 @@ def _scenario_record(raw, source, kind, weights, parent_id, moves, selection, ex
         "removed": None,
         "funding_rule": None,
         "grid_id": None,
+        "no_trade": False,
+        "selection_inherited_from": None,
+        "declared_weight_total": None,
     }
     rec.update(extra or {})
     return rec
@@ -249,8 +277,12 @@ def _user_scenario(chk, raw, i, done, ctx):
             chk.bad(path, "the base scenario has no parent or moves")
             return None
         _check_capital(chk, raw, path, ctx)
-        selection = raw.get("selection") if raw.get("selection") in SELECTIONS else "predeclared"
-        return _scenario_record(raw, "user", "base", weights, None, [], selection)
+        total = ctx.last_total
+        selection = _user_selection(chk, raw, path)
+        extra = {}
+        if abs(total - 1.0) > RENORMALIZATION_DISCLOSE:
+            extra["declared_weight_total"] = total
+        return _scenario_record(raw, "user", "base", weights, None, [], selection, extra)
     parent_ref = raw.get("parent")
     parent = done.get(parent_ref) if isinstance(parent_ref, str) else None
     if parent is None:
@@ -270,8 +302,18 @@ def _user_scenario(chk, raw, i, done, ctx):
     if weights is None:
         return None
     _check_capital(chk, raw, path, ctx)
-    selection = _user_selection(chk, raw, path)
-    rec = _scenario_record(raw, "user", kind, weights, parent["id"], moves, selection)
+    declared = _user_selection(chk, raw, path)
+    selection, inherited = inherit_selection(chk, raw["id"], declared, parent)
+    rec = _scenario_record(
+        raw,
+        "user",
+        kind,
+        weights,
+        parent["id"],
+        moves,
+        selection,
+        {"selection_inherited_from": inherited, "declared_selection": declared},
+    )
     if kind == "user_alternative":
         rec["candidate"] = (
             raw.get("candidate") if raw.get("candidate") in ctx.strategy_ids else None
@@ -293,6 +335,14 @@ def _user_scenarios(chk, raw_list, ctx):
         if not isinstance(sid, str) or not C.ID_RE.fullmatch(sid):
             chk.bad(path + ".id", "must match the strategy ID rule")
             continue
+        if sid.startswith(RESERVED_PREFIX):
+            chk.err(
+                "reserved_id_prefix",
+                path + ".id",
+                f"{sid}: ids starting with '{RESERVED_PREFIX}' are reserved for generated "
+                "no-trade controls",
+            )
+            continue
         if sid in seen:
             chk.err("duplicate_id", path + ".id", sid)
             continue
@@ -300,10 +350,14 @@ def _user_scenarios(chk, raw_list, ctx):
         if raw.get("kind") not in USER_KINDS:
             chk.bad(path + ".kind", "must be base, funded_candidate or user_alternative")
             continue
+        before = chk.total
         rec = _user_scenario(chk, raw, i, done, ctx)
         if rec is not None:
             done[sid] = rec
             out.append(rec)
+        elif chk.total == before:
+            # A scenario that cannot be built must always say why; never drop it silently.
+            chk.err("scenario_unbuildable", path, "the scenario could not be built")
     if len([r for r in out if r["kind"] == "base"]) != 1:
         chk.bad("scenarios", "exactly one valid base scenario is required")
     return out
@@ -342,6 +396,9 @@ def _grid_valid(chk, grid, gi, done, ctx):
     ok = ok and grid.get("to") in ctx.strategy_ids
     ok = ok and isinstance(srcs, list) and bool(srcs) and all(s in ctx.sleeve_ids for s in srcs)
     ok = ok and grid.get("to") not in (srcs or [])
+    if ok and len(set(srcs)) != len(srcs):
+        chk.bad(path + ".from", "each funding source may be named only once")
+        return None
     ok = ok and grid.get("split") in SPLITS
     ok = (
         ok
@@ -361,14 +418,17 @@ def _grid_cells(chk, grids, done, ctx, seen):
         parent = _grid_valid(chk, grid, gi, done, ctx)
         if parent is None:
             continue
-        selection = _user_selection(chk, grid, f"grids[{gi}]")
+        declared = _user_selection(chk, grid, f"grids[{gi}]")
+        selection, inherited = inherit_selection(chk, f"grids[{gi}]", declared, parent)
         for k, amount in enumerate(grid["amounts"], start=1):
             cid = f"g-{grid['id']}-{k}"
             moves = _grid_moves(grid, parent["weights"], float(amount))
-            if moves is None:
+            weights = None
+            if moves is not None:
+                weights, _why = apply_moves(parent["weights"], moves, ctx.tol)
+            if weights is None:
                 chk.err("grid_amount_exceeds_source", f"grids[{gi}].amounts[{k - 1}]", str(amount))
                 continue
-            weights, _why = apply_moves(parent["weights"], moves, ctx.tol)
             if cid in seen:
                 chk.err("duplicate_id", f"grids[{gi}]", cid)
                 continue
@@ -383,23 +443,35 @@ def _grid_cells(chk, grids, done, ctx, seen):
                     parent["id"],
                     moves,
                     selection,
-                    {"grid_id": grid["id"]},
+                    {
+                        "grid_id": grid["id"],
+                        "selection_inherited_from": inherited,
+                        "declared_selection": declared,
+                    },
                 )
             )
     return out
 
 
 def _control(prefix, kind, source, target, ctx, parent, derived_kind):
+    """Move the same sources to ``target`` (cash or the passive control).
+
+    When every source already is the target there is nothing to move: the control then holds the
+    parent weights unchanged, so it costs nothing to enter (``no_trade``). It is still generated,
+    because the question "would doing nothing have been as good?" must always have an answer.
+    Returns (record, error text); the error text is set only when the weights cannot be built.
+    """
     moves = [
         {"from": mv["from"], "to": target, "weight": mv["weight"]}
         for mv in source["moves"]
         if mv["from"] != target
     ]
-    if not moves:
-        return None
-    weights, _why = apply_moves(parent["weights"], moves, ctx.tol)
-    if weights is None:
-        return None
+    if moves:
+        weights, why = apply_moves(parent["weights"], moves, ctx.tol)
+        if weights is None:
+            return None, why
+    else:
+        weights = dict(parent["weights"])
     raw = {"id": generated_id(prefix, source["id"]), "label": derived_kind + " for " + source["id"]}
     rec = _scenario_record(
         raw,
@@ -409,14 +481,35 @@ def _control(prefix, kind, source, target, ctx, parent, derived_kind):
         parent["id"],
         moves,
         "generated_control",
-        {"derived_for": source["id"]},
+        {"derived_for": source["id"], "no_trade": not moves},
     )
     rec["diagnostic"] = source["diagnostic"]
+    return rec, None
+
+
+def _hold_control(parent):
+    """The no-trade control: the parent weights held as they are, with no entry cost."""
+    raw = {
+        "id": generated_id("hold", parent["id"]),
+        "label": "No-trade control for " + parent["id"],
+    }
+    rec = _scenario_record(
+        raw,
+        "generated",
+        "no_trade_control",
+        dict(parent["weights"]),
+        parent["id"],
+        [],
+        "generated_control",
+        {"no_trade": True},
+    )
+    rec["diagnostic"] = parent["diagnostic"]
     return rec
 
 
 def _alt_controls(chk, sources, by_id, ctx, seen):
     out = []
+    holds = set()
     for src in sources:
         parent = by_id[src["parent"]]
         pairs = [("alt-cash", "cash_alternative", ctx.cash_id, "cash alternative")]
@@ -425,15 +518,31 @@ def _alt_controls(chk, sources, by_id, ctx, seen):
                 ("alt-passive", "passive_alternative", ctx.passive_id, "passive alternative")
             )
         for prefix, kind, target, text in pairs:
-            rec = _control(prefix, kind, src, target, ctx, parent, text)
+            rec, why = _control(prefix, kind, src, target, ctx, parent, text)
             if rec is None:
-                chk.note("control_skipped", "{} for {}: no source moves".format(kind, src["id"]))
+                chk.err("control_unbuildable", f"scenarios.{src['id']}", f"{kind}: {why}")
                 continue
+            if rec["no_trade"]:
+                chk.note(
+                    "control_is_no_trade",
+                    f"{kind} for {src['id']}: every source already is the target, so the control "
+                    "holds the parent weights with no entry cost",
+                )
             if rec["id"] in seen:
                 chk.err("duplicate_id", "scenarios", rec["id"])
                 continue
             seen.add(rec["id"])
             out.append(rec)
+        # A candidate whose parent is the base is compared with the base itself (no entry cost);
+        # any other parent has paid its own entry cost, so a separate no-trade control is made.
+        if parent["kind"] != "base" and parent["id"] not in holds:
+            holds.add(parent["id"])
+            hold = _hold_control(parent)
+            if hold["id"] in seen:
+                chk.err("duplicate_id", "scenarios", hold["id"])
+                continue
+            seen.add(hold["id"])
+            out.append(hold)
     return out
 
 
@@ -447,9 +556,12 @@ def _loo_moves(base, removed, rule, ctx):
     total = math.fsum(base["weights"][s] for s in peers)
     if total <= 0:
         return []
-    return [
+    moves = [
         {"from": removed, "to": s, "weight": weight * base["weights"][s] / total} for s in peers
     ]
+    # The last move absorbs the round-off residual, so the removed sleeve ends at exactly zero.
+    moves[-1]["weight"] = weight - math.fsum(mv["weight"] for mv in moves[:-1])
+    return moves
 
 
 def _leave_one_out(chk, spec, base, ctx, seen):
@@ -478,7 +590,10 @@ def _leave_one_out(chk, spec, base, ctx, seen):
         if not moves:
             chk.note("control_skipped", f"leave-one-out for {sid}: no remaining sleeve")
             continue
-        weights, _why = apply_moves(base["weights"], moves, ctx.tol)
+        weights, why = apply_moves(base["weights"], moves, ctx.tol)
+        if weights is None:
+            chk.err("control_unbuildable", "leave_one_out", f"leave-one-out for {sid}: {why}")
+            continue
         raw = {"id": generated_id("loo", sid), "label": "Leave out " + sid}
         rec = _scenario_record(
             raw,
@@ -491,7 +606,10 @@ def _leave_one_out(chk, spec, base, ctx, seen):
             {"removed": sid, "funding_rule": rule},
         )
         rec["declared_selection"] = declared
-        rec["diagnostic"] = declared == HINDSIGHT
+        status, inherited = inherit_selection(chk, rec["id"], declared, base)
+        rec["selection_status"] = status
+        rec["selection_inherited_from"] = inherited
+        rec["diagnostic"] = status == HINDSIGHT
         if rec["id"] in seen:
             chk.err("duplicate_id", "leave_one_out", rec["id"])
             continue
@@ -502,6 +620,36 @@ def _leave_one_out(chk, spec, base, ctx, seen):
 
 def expand(chk, raw_scenarios, grids, loo_spec, ctx):
     """Return every scenario in the fixed order: user, grid cells, then generated controls."""
+    started = chk.total
+    out = _expand(chk, raw_scenarios, grids, loo_spec, ctx)
+    if chk.total == started:
+        _assert_complete(chk, raw_scenarios, grids, out)
+    return out
+
+
+def _expected_ids(raw_scenarios, grids):
+    """Ids that a build without errors must contain: declared scenarios and grid cells."""
+    ids = [r["id"] for r in raw_scenarios if isinstance(r, dict) and isinstance(r.get("id"), str)]
+    for g in grids if isinstance(grids, list) else []:
+        if isinstance(g, dict) and isinstance(g.get("amounts"), list):
+            ids += [f"g-{g.get('id')}-{k}" for k in range(1, len(g["amounts"]) + 1)]
+    return ids
+
+
+def _assert_complete(chk, raw_scenarios, grids, out):
+    """A build that raised no error must hold every declared scenario and a control for each."""
+    have = {s["id"] for s in out}
+    for sid in _expected_ids(raw_scenarios, grids):
+        if sid not in have:
+            chk.err("scenario_missing", "scenarios", f"declared scenario {sid} was not built")
+    for s in out:
+        if s["kind"] in ("funded_candidate", "grid_cell"):
+            cash = generated_id("alt-cash", s["id"])
+            if cash not in have:
+                chk.err("scenario_missing", "scenarios", f"no cash alternative built for {s['id']}")
+
+
+def _expand(chk, raw_scenarios, grids, loo_spec, ctx):
     users = _user_scenarios(chk, raw_scenarios, ctx)
     by_id = {s["id"]: s for s in users}
     seen = set(by_id)

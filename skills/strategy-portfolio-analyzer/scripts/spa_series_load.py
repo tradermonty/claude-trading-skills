@@ -167,34 +167,74 @@ def sleeve_list(model):
     return sleeves
 
 
+def _cut_data(data, cutoff):
+    """A copy of the parsed series that keeps only the rows dated on or before ``cutoff``."""
+    cut = S.SeriesData()
+    cut.value_column = data.value_column
+    cut.extra_columns = data.extra_columns
+    cut.rows = [r for r in data.rows if r[0] <= cutoff]
+    return cut
+
+
+def _failed_probes(probes):
+    return [p for p in probes if p["id"] != "coverage" and p["status"] == SESSION_FAIL_STATUS]
+
+
+def _validate_one(chk, model, s, raw):
+    """Validate one series file. Returns (meta, rows, total_rows) or None when it is rejected.
+
+    The whole file is hashed and its CSV structure (columns, dates, values, order, duplicates) is
+    checked. The period-dependent checks (gaps, off-calendar rows, cumulative NAV) run only on the
+    rows dated on or before the window end, so rows after the cut-off cannot change the result.
+    """
+    path = f"strategies[{s['_index']}]"
+    explained = set(model.explained)
+    data = S.parse_series_csv(raw)
+    meta = {
+        "value_column": s["value_column"],
+        "flow_treatment": s["flow_treatment"],
+        "basis": "net",
+        "initial_capital": s["initial_capital"],
+        "start_date": s["start_date"],
+    }
+    structure, _rows = S.validate_series(meta, data, None, None, explained)
+    failed = _failed_probes(structure)
+    rows = None
+    if not failed:
+        cut = _cut_data(data, model.window[1])
+        if not cut.rows:
+            chk.err(
+                f"series_invalid:{s['id']}:coverage",
+                path,
+                f"{s['path']}: no rows on or before the window end",
+            )
+            return None
+        probes, rows = S.validate_series(meta, cut, model.calendar, None, explained)
+        failed = _failed_probes(probes)
+    for p in failed:
+        detail = f"{s['path']}: {p['reason'] or ''}"
+        chk.err("series_invalid:{}:{}".format(s["id"], p["id"]), path, detail[:200])
+    if failed or rows is None:
+        return None
+    if meta["value_column"] == "net_return":
+        meta["initial_capital"] = float(meta["initial_capital"])
+    return meta, rows, len(data.rows)
+
+
 def _series_points(chk, model, base_dir, budget):
     """Validate every series. Returns {id: points} for the series that passed their probes."""
-    explained = set(model.explained)
     points = {}
     model.series_info = {}
+    observed = {}
     for s in model.strategy_entries:
         path = f"strategies[{s['_index']}]"
         raw = read_bound(chk, base_dir, s, path, budget)
         if raw is None:
             continue
-        data = S.parse_series_csv(raw)
-        meta = {
-            "value_column": s["value_column"],
-            "flow_treatment": s["flow_treatment"],
-            "basis": "net",
-            "initial_capital": s["initial_capital"],
-            "start_date": s["start_date"],
-        }
-        probes, rows = S.validate_series(meta, data, model.calendar, None, explained)
-        failed = [p for p in probes if p["id"] != "coverage" and p["status"] == SESSION_FAIL_STATUS]
-        for p in failed:
-            chk.err(
-                "series_invalid:{}:{}".format(s["id"], p["id"]), path, (p["reason"] or "")[:160]
-            )
-        if failed or rows is None:
+        checked = _validate_one(chk, model, s, raw)
+        if checked is None:
             continue
-        if meta["value_column"] == "net_return":
-            meta["initial_capital"] = float(meta["initial_capital"])
+        meta, rows, total_rows = checked
         pts = S.build_points(meta, rows)
         if not S.points_finite(pts):
             chk.err(
@@ -204,12 +244,24 @@ def _series_points(chk, model, base_dir, budget):
             )
             continue
         points[s["id"]] = pts
+        for r in rows:
+            if r[0] in model.explained and model.window[0] <= r[0] <= model.window[1]:
+                observed.setdefault(r[0], []).append(s["id"])
         model.series_info[s["id"]] = {
             "rows": len(rows),
             "first_date": rows[0][0].isoformat(),
             "last_date": rows[-1][0].isoformat(),
+            "rows_in_file": total_rows,
+            "rows_ignored_after_cutoff": total_rows - len(rows),
+            "evaluated_through": model.window[1].isoformat(),
             "sha256_prefix": s["sha256"][:12],
         }
+    for d in sorted(observed):
+        chk.err(
+            "explained_gap_observed",
+            f"calendar.explained_gaps[{model.explained_index[d]}]",
+            f"{d.isoformat()} is declared missing but has a row in: " + ", ".join(observed[d]),
+        )
     return points
 
 
@@ -351,6 +403,7 @@ def read_holdings(chk, raw, base_dir, budget, strategy_ids):
     if not isinstance(raw, list):
         chk.bad("holdings", "must be a list")
         return out
+    seen = set()
     for i, entry in enumerate(raw):
         path = f"holdings[{i}]"
         sid = entry.get("strategy_id") if isinstance(entry, dict) else None
@@ -361,6 +414,14 @@ def read_holdings(chk, raw, base_dir, budget, strategy_ids):
         if as_of is None:
             chk.bad(path + ".as_of", "must be a YYYY-MM-DD date")
             continue
+        if (sid, as_of) in seen:
+            chk.err(
+                "duplicate_snapshot",
+                path,
+                f"{sid} already has a holdings snapshot as of {as_of.isoformat()}",
+            )
+            continue
+        seen.add((sid, as_of))
         data = read_bound(chk, base_dir, entry, path, budget)
         if data is None:
             continue
@@ -382,6 +443,7 @@ def read_sectors(chk, raw, strategy_ids):
     if not isinstance(raw, list):
         chk.bad("sector_exposures", "must be a list")
         return out
+    seen = set()
     for i, entry in enumerate(raw):
         path = f"sector_exposures[{i}]"
         as_of = S.parse_date(entry.get("as_of")) if isinstance(entry, dict) else None
@@ -399,6 +461,14 @@ def read_sectors(chk, raw, strategy_ids):
                 path, "needs a known strategy_id, as_of and exposures in [0, 1] totaling at most 1"
             )
             continue
+        if (sid, as_of) in seen:
+            chk.err(
+                "duplicate_snapshot",
+                path,
+                f"{sid} already has sector exposures as of {as_of.isoformat()}",
+            )
+            continue
+        seen.add((sid, as_of))
         out.append(
             {"strategy_id": entry["strategy_id"], "as_of": as_of, "exposures": dict(exposures)}
         )

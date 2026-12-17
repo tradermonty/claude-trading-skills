@@ -7,6 +7,7 @@
       "end": "2024-05-06",
       "start": "2024-01-01"
     },
+    "evaluation_cutoff": "2024-05-06",
     "exclusions": [],
     "explained_gaps": [],
     "mode": "strict",
@@ -66,6 +67,11 @@
       64,
       86
     ],
+    "reconciliation": {
+      "note": "the simulation checks every date: sleeve values against the NAV and the pre-trade return identity within the relative tolerance, and weights against a total of 1 within the fixed weight tolerance",
+      "relative_tolerance": 1e-09,
+      "weight_total_tolerance": 1e-12
+    },
     "risk_limits": {
       "max_drawdown": 0.05,
       "max_risk_share": null,
@@ -83,7 +89,7 @@
     ],
     "tolerances": {
       "coverage_min": 0.98,
-      "identical_abs": 0.0,
+      "identical_abs": 1e-12,
       "max_snapshot_age_days": 31,
       "near_identical_corr": 0.995,
       "near_identical_te": 0.01,
@@ -91,8 +97,13 @@
       "risk_capital_gap": 0.2,
       "rolling_window": 63,
       "single_window_share_max": 0.5,
-      "tie_abs": 0.0,
+      "tie_abs": 1e-12,
       "weight_sum_tolerance": 1e-09
+    },
+    "weight_renormalization": {
+      "note": "a declared weight total within the tolerance is accepted and every weight is divided by that total, so the simulated weights total exactly 1",
+      "rescaled": [],
+      "tolerance": 1e-09
     }
   },
   "audit_trail": {
@@ -622,6 +633,7 @@
       "candidate": null,
       "class": "planned_control",
       "comparisons": {},
+      "declared_selection": "predeclared",
       "derived_for": null,
       "diagnostic": false,
       "diversification": null,
@@ -747,6 +759,7 @@
         }
       },
       "moves": [],
+      "no_trade": false,
       "parent": null,
       "rationale": null,
       "removed": null,
@@ -797,6 +810,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "predeclared",
       "source": "user",
       "weights": {
@@ -1121,6 +1135,7 @@
           }
         }
       },
+      "declared_selection": "predeclared",
       "derived_for": null,
       "diagnostic": false,
       "diversification": "no duplicate of a parent sleeve found at the stated tolerances",
@@ -1252,6 +1267,7 @@
           "weight": 0.1
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": "Fund the candidate from the equity sleeve.",
       "removed": null,
@@ -1306,6 +1322,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "predeclared",
       "source": "user",
       "weights": {
@@ -1424,6 +1441,7 @@
           }
         }
       },
+      "declared_selection": "chosen_after_outcomes",
       "derived_for": null,
       "diagnostic": true,
       "diversification": null,
@@ -1555,6 +1573,7 @@
           "weight": 0.15
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -1605,6 +1624,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "chosen_after_outcomes",
       "source": "user",
       "weights": {
@@ -1929,6 +1949,7 @@
           }
         }
       },
+      "declared_selection": "predeclared",
       "derived_for": null,
       "diagnostic": false,
       "diversification": "no duplicate of a parent sleeve found at the stated tolerances",
@@ -2060,6 +2081,7 @@
           "weight": 0.05
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -2114,6 +2136,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "predeclared",
       "source": "grid",
       "weights": {
@@ -2438,6 +2461,7 @@
           }
         }
       },
+      "declared_selection": "predeclared",
       "derived_for": null,
       "diagnostic": false,
       "diversification": "no duplicate of a parent sleeve found at the stated tolerances",
@@ -2569,6 +2593,7 @@
           "weight": 0.1
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -2623,6 +2648,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "predeclared",
       "source": "grid",
       "weights": {
@@ -2947,6 +2973,7 @@
           }
         }
       },
+      "declared_selection": "predeclared",
       "derived_for": null,
       "diagnostic": false,
       "diversification": "no duplicate of a parent sleeve found at the stated tolerances",
@@ -3078,6 +3105,7 @@
           "weight": 0.15
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -3128,6 +3156,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "predeclared",
       "source": "grid",
       "weights": {
@@ -3246,6 +3275,7 @@
           }
         }
       },
+      "declared_selection": "generated_control",
       "derived_for": "funded",
       "diagnostic": false,
       "diversification": null,
@@ -3377,6 +3407,7 @@
           "weight": 0.1
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -3427,6 +3458,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "generated_control",
       "source": "generated",
       "weights": {
@@ -3545,6 +3577,7 @@
           }
         }
       },
+      "declared_selection": "generated_control",
       "derived_for": "funded",
       "diagnostic": false,
       "diversification": null,
@@ -3676,6 +3709,7 @@
           "weight": 0.1
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -3726,6 +3760,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "generated_control",
       "source": "generated",
       "weights": {
@@ -3844,6 +3879,7 @@
           }
         }
       },
+      "declared_selection": "generated_control",
       "derived_for": "g-cg-1",
       "diagnostic": false,
       "diversification": null,
@@ -3975,6 +4011,7 @@
           "weight": 0.05
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -4025,6 +4062,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "generated_control",
       "source": "generated",
       "weights": {
@@ -4143,6 +4181,7 @@
           }
         }
       },
+      "declared_selection": "generated_control",
       "derived_for": "g-cg-1",
       "diagnostic": false,
       "diversification": null,
@@ -4274,6 +4313,7 @@
           "weight": 0.05
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -4324,6 +4364,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "generated_control",
       "source": "generated",
       "weights": {
@@ -4442,6 +4483,7 @@
           }
         }
       },
+      "declared_selection": "generated_control",
       "derived_for": "g-cg-2",
       "diagnostic": false,
       "diversification": null,
@@ -4573,6 +4615,7 @@
           "weight": 0.1
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -4623,6 +4666,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "generated_control",
       "source": "generated",
       "weights": {
@@ -4741,6 +4785,7 @@
           }
         }
       },
+      "declared_selection": "generated_control",
       "derived_for": "g-cg-2",
       "diagnostic": false,
       "diversification": null,
@@ -4872,6 +4917,7 @@
           "weight": 0.1
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -4922,6 +4968,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "generated_control",
       "source": "generated",
       "weights": {
@@ -5040,6 +5087,7 @@
           }
         }
       },
+      "declared_selection": "generated_control",
       "derived_for": "g-cg-3",
       "diagnostic": false,
       "diversification": null,
@@ -5171,6 +5219,7 @@
           "weight": 0.15
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -5221,6 +5270,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "generated_control",
       "source": "generated",
       "weights": {
@@ -5339,6 +5389,7 @@
           }
         }
       },
+      "declared_selection": "generated_control",
       "derived_for": "g-cg-3",
       "diagnostic": false,
       "diversification": null,
@@ -5470,6 +5521,7 @@
           "weight": 0.15
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": null,
@@ -5520,6 +5572,7 @@
           }
         }
       },
+      "selection_inherited_from": null,
       "selection_status": "generated_control",
       "source": "generated",
       "weights": {
@@ -5638,6 +5691,7 @@
           }
         }
       },
+      "declared_selection": "predeclared",
       "derived_for": null,
       "diagnostic": false,
       "diversification": null,
@@ -5784,6 +5838,7 @@
           "weight": 0.6
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": "equity",
@@ -5832,7 +5887,8 @@
           }
         }
       },
-      "selection_status": "generated_control",
+      "selection_inherited_from": null,
+      "selection_status": "predeclared",
       "source": "generated",
       "weights": {
         "cand": 0.0,
@@ -5950,6 +6006,7 @@
           }
         }
       },
+      "declared_selection": "predeclared",
       "derived_for": null,
       "diagnostic": false,
       "diversification": null,
@@ -6081,6 +6138,7 @@
           "weight": 0.3
         }
       ],
+      "no_trade": false,
       "parent": "base",
       "rationale": null,
       "removed": "div",
@@ -6129,7 +6187,8 @@
           }
         }
       },
-      "selection_status": "generated_control",
+      "selection_inherited_from": null,
+      "selection_status": "predeclared",
       "source": "generated",
       "weights": {
         "cand": 0.0,
@@ -6156,9 +6215,12 @@
       "role": "strategy",
       "run_id": null,
       "series": {
+        "evaluated_through": "2024-05-06",
         "first_date": "2024-01-02",
         "last_date": "2024-05-06",
         "rows": 90,
+        "rows_ignored_after_cutoff": 0,
+        "rows_in_file": 90,
         "sha256_prefix": "bf845f084ac1"
       },
       "total_return": true,
@@ -6177,9 +6239,12 @@
       "role": "strategy",
       "run_id": null,
       "series": {
+        "evaluated_through": "2024-05-06",
         "first_date": "2024-01-02",
         "last_date": "2024-05-06",
         "rows": 90,
+        "rows_ignored_after_cutoff": 0,
+        "rows_in_file": 90,
         "sha256_prefix": "703827bc9266"
       },
       "total_return": true,
@@ -6198,9 +6263,12 @@
       "role": "strategy",
       "run_id": null,
       "series": {
+        "evaluated_through": "2024-05-06",
         "first_date": "2024-01-02",
         "last_date": "2024-05-06",
         "rows": 90,
+        "rows_ignored_after_cutoff": 0,
+        "rows_in_file": 90,
         "sha256_prefix": "c801d5030928"
       },
       "total_return": true,
@@ -6219,9 +6287,12 @@
       "role": "passive_control",
       "run_id": null,
       "series": {
+        "evaluated_through": "2024-05-06",
         "first_date": "2024-01-02",
         "last_date": "2024-05-06",
         "rows": 90,
+        "rows_ignored_after_cutoff": 0,
+        "rows_in_file": 90,
         "sha256_prefix": "97e0d94870d1"
       },
       "total_return": true,
@@ -6258,42 +6329,42 @@
     "crisis_and_drag": [
       {
         "scenario_id": "funded",
-        "text": "funded: crisis difference synthetic-drawdown +0.7 pp; normal-period drag -3.3 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80"
+        "text": "funded vs cash alternative (alt-cash-funded): crisis difference synthetic-drawdown +0.7 pp; normal-period drag -3.3 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80"
       },
       {
         "scenario_id": "g-cg-1",
-        "text": "g-cg-1: crisis difference synthetic-drawdown +0.4 pp; normal-period drag -1.7 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80"
+        "text": "g-cg-1 vs cash alternative (alt-cash-g-cg-1): crisis difference synthetic-drawdown +0.4 pp; normal-period drag -1.7 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80"
       },
       {
         "scenario_id": "g-cg-2",
-        "text": "g-cg-2: crisis difference synthetic-drawdown +0.7 pp; normal-period drag -3.3 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80"
+        "text": "g-cg-2 vs cash alternative (alt-cash-g-cg-2): crisis difference synthetic-drawdown +0.7 pp; normal-period drag -3.3 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80"
       },
       {
         "scenario_id": "g-cg-3",
-        "text": "g-cg-3: crisis difference synthetic-drawdown +1.1 pp; normal-period drag -4.9 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80"
+        "text": "g-cg-3 vs cash alternative (alt-cash-g-cg-3): crisis difference synthetic-drawdown +1.1 pp; normal-period drag -4.9 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80"
       }
     ],
     "footer": "Descriptive estimates only. No uncertainty test or research disposition; use trading-strategy-auditor. Not a trade instruction.",
     "limit_breaches": [
       {
         "scenario_id": "base",
-        "text": "base: max_drawdown 0.0899 above limit 0.0500 (+3.99 pp, predeclared); max_single_weight 0.6000 above limit 0.5500 (+5.00 pp, predeclared)"
+        "text": "base: breach: max_drawdown 0.0899 above limit 0.0500 (+3.99 pp, predeclared); max_single_weight 0.6000 above limit 0.5500 (+5.00 pp, predeclared)"
       },
       {
         "scenario_id": "funded",
-        "text": "funded: max_drawdown 0.0716 above limit 0.0500 (+2.16 pp, predeclared)"
+        "text": "funded: breach: max_drawdown 0.0716 above limit 0.0500 (+2.16 pp, predeclared) / within limit: max_single_weight"
       },
       {
         "scenario_id": "g-cg-1",
-        "text": "g-cg-1: max_drawdown 0.0807 above limit 0.0500 (+3.07 pp, predeclared)"
+        "text": "g-cg-1: breach: max_drawdown 0.0807 above limit 0.0500 (+3.07 pp, predeclared) / within limit: max_single_weight"
       },
       {
         "scenario_id": "g-cg-2",
-        "text": "g-cg-2: max_drawdown 0.0716 above limit 0.0500 (+2.16 pp, predeclared)"
+        "text": "g-cg-2: breach: max_drawdown 0.0716 above limit 0.0500 (+2.16 pp, predeclared) / within limit: max_single_weight"
       },
       {
         "scenario_id": "g-cg-3",
-        "text": "g-cg-3: max_drawdown 0.0624 above limit 0.0500 (+1.24 pp, predeclared)"
+        "text": "g-cg-3: breach: max_drawdown 0.0624 above limit 0.0500 (+1.24 pp, predeclared) / within limit: max_single_weight"
       }
     ],
     "missing_evidence": [

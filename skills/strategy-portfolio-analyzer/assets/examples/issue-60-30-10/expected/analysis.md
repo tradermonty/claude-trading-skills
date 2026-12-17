@@ -26,18 +26,18 @@
 
 ## Crisis benefit and normal-period drag
 
-- funded: crisis difference synthetic-drawdown +0.7 pp; normal-period drag -3.3 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80
-- g-cg-1: crisis difference synthetic-drawdown +0.4 pp; normal-period drag -1.7 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80
-- g-cg-2: crisis difference synthetic-drawdown +0.7 pp; normal-period drag -3.3 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80
-- g-cg-3: crisis difference synthetic-drawdown +1.1 pp; normal-period drag -4.9 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80
+- funded vs cash alternative (alt-cash-funded): crisis difference synthetic-drawdown +0.7 pp; normal-period drag -3.3 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80
+- g-cg-1 vs cash alternative (alt-cash-g-cg-1): crisis difference synthetic-drawdown +0.4 pp; normal-period drag -1.7 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80
+- g-cg-2 vs cash alternative (alt-cash-g-cg-2): crisis difference synthetic-drawdown +0.7 pp; normal-period drag -3.3 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80
+- g-cg-3 vs cash alternative (alt-cash-g-cg-3): crisis difference synthetic-drawdown +1.1 pp; normal-period drag -4.9 pp a year; observations inside: synthetic-drawdown n=10; outside: n=80
 
 ## Limit breaches
 
-- base: max_drawdown 0.0899 above limit 0.0500 (+3.99 pp, predeclared); max_single_weight 0.6000 above limit 0.5500 (+5.00 pp, predeclared)
-- funded: max_drawdown 0.0716 above limit 0.0500 (+2.16 pp, predeclared)
-- g-cg-1: max_drawdown 0.0807 above limit 0.0500 (+3.07 pp, predeclared)
-- g-cg-2: max_drawdown 0.0716 above limit 0.0500 (+2.16 pp, predeclared)
-- g-cg-3: max_drawdown 0.0624 above limit 0.0500 (+1.24 pp, predeclared)
+- base: breach: max_drawdown 0.0899 above limit 0.0500 (+3.99 pp, predeclared); max_single_weight 0.6000 above limit 0.5500 (+5.00 pp, predeclared)
+- funded: breach: max_drawdown 0.0716 above limit 0.0500 (+2.16 pp, predeclared) / within limit: max_single_weight
+- g-cg-1: breach: max_drawdown 0.0807 above limit 0.0500 (+3.07 pp, predeclared) / within limit: max_single_weight
+- g-cg-2: breach: max_drawdown 0.0716 above limit 0.0500 (+2.16 pp, predeclared) / within limit: max_single_weight
+- g-cg-3: breach: max_drawdown 0.0624 above limit 0.0500 (+1.24 pp, predeclared) / within limit: max_single_weight
 
 ## Missing evidence
 
@@ -63,8 +63,8 @@
 | alt-passive-g-cg-2 | passive_alternative | planned_control | generated_control | -2.8% | 7.7% | 9.3% | -0.79 | 0.01 |
 | alt-cash-g-cg-3 | cash_alternative | planned_control | generated_control | -2.9% | 6.6% | 8.0% | -0.98 | 0.01 |
 | alt-passive-g-cg-3 | passive_alternative | planned_control | generated_control | -1.9% | 7.0% | 8.8% | -0.58 | 0.02 |
-| loo-equity | leave_one_out | planned_control | generated_control | 5.0% | 1.6% | 5.7% | 2.43 | 0.06 |
-| loo-div | leave_one_out | planned_control | generated_control | -8.9% | 14.1% | 16.0% | -1.55 | 0.03 |
+| loo-equity | leave_one_out | planned_control | predeclared | 5.0% | 1.6% | 5.7% | 2.43 | 0.06 |
+| loo-div | leave_one_out | planned_control | predeclared | -8.9% | 14.1% | 16.0% | -1.55 | 0.03 |
 
 Labels: base = Base allocation; funded = Funded funded; trim-div = Trim the diversifier after seeing results; g-cg-1 = cg cell 1; g-cg-2 = cg cell 2; g-cg-3 = cg cell 3; alt-cash-funded = cash alternative for funded; alt-passive-funded = passive alternative for funded; alt-cash-g-cg-1 = cash alternative for g-cg-1; alt-passive-g-cg-1 = passive alternative for g-cg-1; alt-cash-g-cg-2 = cash alternative for g-cg-2; alt-passive-g-cg-2 = passive alternative for g-cg-2; alt-cash-g-cg-3 = cash alternative for g-cg-3; alt-passive-g-cg-3 = passive alternative for g-cg-3; loo-equity = Leave out equity; loo-div = Leave out div
 

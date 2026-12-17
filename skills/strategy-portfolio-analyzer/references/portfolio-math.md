@@ -10,12 +10,16 @@ Notation: capital `C`, sleeves `i` (strategies and cash), returns `r_{i,t}` on t
 4. **Reported values.** `NAV_t = N_t`; `net_return_t = NAV_t / NAV_{t-1} - 1`, so a cost lands on the date it is incurred and `K_0` lands in the first return.
 5. **Cost basis.** Trades are sized on the pre-cost NAV and the cost is then taken pro rata, so post-trade weights equal the targets exactly. The second-order cost on the cost is not traded.
 6. **Turnover.** One-way turnover is `0.5 * sum |trade_i| / N-_t` (divided by `C` at the anchor). The report gives per-date values, a cumulative total and an annualized value.
-7. **Schedule.** `daily`: every `t < T`. `calendar`: `d_t` is a period end when the next calendar session after `d_t`, taken from the calendar and not from the data, with explained-gap dates skipped, falls in another week, month or quarter. Changing or removing future returns cannot move an earlier rebalance date.
+7. **Schedule.** `daily`: every `t < T`. `calendar`: `d_t` is a period end when the next calendar session after `d_t`, taken from the calendar and not from the data, with explained-gap dates skipped, falls in another week, month or quarter. A date that has a row is never skipped, even when it is listed as an explained gap: only a session that is really missing from the data can move the boundary. Changing or removing future returns cannot move an earlier rebalance date.
 8. **Before incremental costs.** The scenario is simulated a second time with every fee set to zero. That path (`nav_before_incremental_costs`) is a separate run, not a reconstruction.
+
+## Weights
+
+A declared weight total within `weight_sum_tolerance` of 1 is accepted. Every weight is divided by that total, so the simulated weights total exactly 1, and each scenario whose declared total differs from 1 by more than 1e-12 is listed under `assumptions.weight_renormalization`. Moves that spend a sleeve down to zero tolerate float round-off of 1e-12 even when `weight_sum_tolerance` is 0, because the tolerance on the declared sum is not a tolerance on float arithmetic.
 
 ## Reconciliation
 
-On every date: sleeve values sum to the NAV within `reconciliation_rel`; weights sum to 1; the pre-trade NAV equals the previous post-trade NAV times one plus the weighted return; `N_t = N-_t - K_t`; the cost ledger total equals the sum of the daily costs; every value is finite and the NAV is positive. A failure is a defect: exit 1, `reconciliation_failed`.
+On every date: sleeve values sum to the NAV within `reconciliation_rel` (a relative tolerance, from the manifest and echoed under `assumptions.reconciliation`; the same value bounds the pre-trade identity below); weights sum to 1 within the fixed absolute tolerance 1e-12, which is not configurable; the pre-trade NAV equals the previous post-trade NAV times one plus the weighted return; `N_t = N-_t - K_t`; the cost ledger total equals the sum of the daily costs; every value is finite and the NAV is positive. A failure is a defect: exit 1, `reconciliation_failed`.
 
 ## Hand checks
 

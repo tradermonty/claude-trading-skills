@@ -62,7 +62,7 @@ TOLERANCE_DEFAULTS = {
 # number of aligned return days once the series are loaded.
 TOLERANCE_RANGES = {
     "weight_sum_tolerance": (0.0, 1e-6, False),
-    "reconciliation_rel": (0.0, 1e-6, False),
+    "reconciliation_rel": (1e-14, 1e-6, False),
     "identical_abs": (0.0, 1e-6, False),
     "near_identical_corr": (0.5, 1.0, False),
     "near_identical_te": (0.0, 0.1, False),
@@ -205,6 +205,9 @@ def _risk_limits(chk, raw):
     if not isinstance(raw, dict):
         chk.bad("risk_limits", "must be null or an object")
         return None
+    for key in sorted(str(k) for k in raw):
+        if key not in LIMIT_KEYS:
+            chk.bad("risk_limits." + key[:60], "unknown limit; use " + ", ".join(LIMIT_KEYS))
     out = {}
     for key in LIMIT_KEYS:
         value = raw.get(key)
@@ -220,15 +223,22 @@ def _stress_windows(chk, raw):
     if not isinstance(raw, list):
         chk.bad("stress_windows", "must be a list")
         return []
-    out = []
+    out, seen = [], set()
     for i, w in enumerate(raw):
         path = f"stress_windows[{i}]"
         if not isinstance(w, dict):
             chk.bad(path, "must be an object")
             continue
         start, end = C.get_date(chk, w, "start", path), C.get_date(chk, w, "end", path)
-        wid, label = C.get_str(chk, w, "id", path, 100), C.get_str(chk, w, "label", path, 200)
-        if start and end and wid and start <= end:
+        wid, label = w.get("id"), C.get_str(chk, w, "label", path, 200)
+        if not isinstance(wid, str) or not C.ID_RE.fullmatch(wid):
+            chk.bad(path + ".id", "must match the strategy ID rule")
+            continue
+        if wid in seen:
+            chk.err("duplicate_id", path + ".id", wid)
+            continue
+        seen.add(wid)
+        if start and end and start <= end:
             out.append({"id": wid, "label": label or wid, "start": start, "end": end})
         elif start and end:
             chk.bad(path, "start must not be after end")
@@ -287,7 +297,7 @@ def _header(chk, m, model):
     model.alignment_reason = reason
 
 
-def _calendar(chk, raw, base_dir, budget):
+def _calendar(chk, raw, base_dir, budget, model):
     """Returns (Calendar, explained gap dict) or (None, {})."""
     if raw is None:
         chk.err("calendar_missing", "calendar", "a calendar is required")
@@ -304,13 +314,18 @@ def _calendar(chk, raw, base_dir, budget):
     if holidays_raw is not None and not isinstance(holidays_raw, list):
         chk.bad("calendar.holidays", "must be a list")
         holidays_raw = []
+    index = {}
     for i, gap in enumerate(gaps or []):
         d = S.parse_date(gap.get("date")) if isinstance(gap, dict) else None
         reason = gap.get("reason") if isinstance(gap, dict) else None
         if d is None or not C.text_ok(reason, C.TEXT_MAX) or not reason.strip():
             chk.bad(f"calendar.explained_gaps[{i}]", "needs a date and a reason")
+        elif d in explained:
+            chk.err("duplicate_id", f"calendar.explained_gaps[{i}]", d.isoformat())
         else:
             explained[d] = reason.strip()
+            index[d] = i
+    model.explained_index = index
     if kind == "all_days":
         return S.Calendar("all_days"), explained
     if kind == "weekdays":
@@ -349,6 +364,13 @@ def _cash_and_passive(chk, m, strategies):
         )
         if mode == "declared_zero" and note is not None:
             cash_id = "cash"
+            if "cash" in roles:
+                chk.err(
+                    "duplicate_id",
+                    "cash",
+                    "a strategy already uses the id cash; the declared zero-yield cash sleeve "
+                    "is added under that id",
+                )
         elif mode == "declared_zero":
             mode = None
         elif mode == "series" and isinstance(cash_ref, str) and roles.get(cash_ref) == "cash":
@@ -422,7 +444,8 @@ def _load(path):
     model.provenance = _provenance(chk, m.get("provenance"))
     model.tolerances = _tolerances(chk, m.get("tolerances"), model.provenance)
     model.rebalance = _rebalance(chk, m.get("rebalance"))
-    calendar, explained = _calendar(chk, m.get("calendar"), base_dir, budget)
+    model.explained_index = {}
+    calendar, explained = _calendar(chk, m.get("calendar"), base_dir, budget, model)
     model.calendar, model.explained = calendar, explained
     strategies = SL.parse_strategies(chk, m.get("strategies"), model)
     model.strategy_entries = strategies

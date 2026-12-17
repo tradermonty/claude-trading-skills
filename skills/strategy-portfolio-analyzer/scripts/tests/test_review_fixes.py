@@ -347,9 +347,9 @@ def test_sector_exposure_sum_at_most_one_is_accepted(tmp_path):
 
 def test_identity_three():
     # N-_t = N_{t-1} * (1 + sum v+ r): consistent values pass, a mismatch raises
-    E.assert_identity_three(104.0, 100.0, [0.5, 0.5], [0.06, 0.02], 1)
+    E.assert_identity_three(104.0, 100.0, [0.5, 0.5], [0.06, 0.02], 1, 1e-9)
     with pytest.raises(E.ReconciliationError):
-        E.assert_identity_three(105.0, 100.0, [0.5, 0.5], [0.06, 0.02], 1)
+        E.assert_identity_three(105.0, 100.0, [0.5, 0.5], [0.06, 0.02], 1, 1e-9)
 
 
 def test_column_order_is_documented(tmp_path):

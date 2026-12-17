@@ -86,7 +86,7 @@ def test_simultaneous_losses_and_joint_drawdowns():
 
 def test_stress_split_verified():
     rs, ro = hedge_series()
-    out = X.stress_split(rs, ro, DATES, [window(20, 27)], 252)
+    out = X.stress_split(rs, ro, DATES, [window(20, 27)], 252, tie_abs=1e-12)
     assert out["status"] == "verified"
     diff = out["windows"][0]["difference"]
     assert diff > 0.1
@@ -132,7 +132,7 @@ def test_costly_hedge_crisis_benefit_and_normal_drag(tmp_path):
 def test_stress_zero_inside_unverified():
     rs, ro = hedge_series()
     far = {"id": "far", "label": "far", "start": date(2030, 1, 1), "end": date(2030, 2, 1)}
-    out = X.stress_split(rs, ro, DATES, [far], 252)
+    out = X.stress_split(rs, ro, DATES, [far], 252, tie_abs=1e-12)
     assert out["status"] == "unverified"
     assert out["windows"][0]["days"] == 0
     assert "fewer than 5" in out["reason"]
@@ -141,7 +141,7 @@ def test_stress_zero_inside_unverified():
 
 def test_stress_zero_outside_unverified():
     rs, ro = hedge_series()
-    out = X.stress_split(rs, ro, DATES, [window(0, 59)], 252)
+    out = X.stress_split(rs, ro, DATES, [window(0, 59)], 252, tie_abs=1e-12)
     assert out["status"] == "unverified"
     assert out["normal_days"] == 0
     assert out["normal_period_drag"] is None
@@ -149,20 +149,20 @@ def test_stress_zero_outside_unverified():
 
 def test_stress_short_window_unverified():
     rs, ro = hedge_series()
-    out = X.stress_split(rs, ro, DATES, [window(20, 23)], 252)
+    out = X.stress_split(rs, ro, DATES, [window(20, 23)], 252, tie_abs=1e-12)
     assert out["status"] == "unverified"
     assert out["windows"][0]["days"] == 4
 
 
 def test_stress_no_windows_declared():
     rs, ro = hedge_series()
-    out = X.stress_split(rs, ro, DATES, [], 252)
+    out = X.stress_split(rs, ro, DATES, [], 252, tie_abs=1e-12)
     assert out["status"] == "unverified" and "no stress windows" in out["reason"]
 
 
 def test_single_episode_concentration_flag():
     rs, ro = hedge_series()
-    out = X.stress_split(rs, ro, DATES, [window(20, 27)], 252, share_max=0.5)
+    out = X.stress_split(rs, ro, DATES, [window(20, 27)], 252, share_max=0.5, tie_abs=1e-12)
     assert out["single_episode_concentration"]["status"] == "defined"
     assert out["single_episode_concentration"]["flag"] is True
     assert out["largest_window_share"] > 0.5
@@ -171,7 +171,7 @@ def test_single_episode_concentration_flag():
 def test_total_excess_not_positive_is_undefined():
     rs = [0.0] * 60
     ro = [0.001] * 60
-    out = X.stress_split(rs, ro, DATES, [window(20, 27)], 252)
+    out = X.stress_split(rs, ro, DATES, [window(20, 27)], 252, tie_abs=1e-12)
     conc = out["single_episode_concentration"]
     assert conc["status"] == "undefined" and conc["reason"] == "total_excess_not_positive"
     assert conc["flag"] is False

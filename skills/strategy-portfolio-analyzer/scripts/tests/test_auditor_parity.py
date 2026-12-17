@@ -1,5 +1,11 @@
 """Drift guard: the copied series code must behave like the auditor's code.
 
+Documented divergence (review of PR 1087, R01): spa_io.read_csv_rows rejects a data row whose column
+count differs from the header, while the auditor's copy reads the value column from such a row. This is
+the only intended difference and it is pinned by test_ragged_rows_are_the_only_documented_divergence.
+Every other vector in this file still has to give equal outputs. The auditor has the same defect; fixing
+it there is a follow-up and this file must then drop the divergence test.
+
 Acceptance mapping (plan section 3.1, PR 1):
 
 | Requirement | Test |
@@ -107,7 +113,7 @@ def test_series_parse_and_validate_match(auditor):
         {date(2024, 1, 3)},
     )
     assert [p["status"] for p in gap_mine[0] if p["id"] == "gaps"] == ["PASS"]
-    both = csv_bytes(["2024-01-02,0.01"], head="date,nav,net_return")
+    both = csv_bytes(["2024-01-02,100,0.01"], head="date,nav,net_return")
     assert (
         spa_series.parse_series_csv(both).structure_error
         == aser.parse_series_csv(both).structure_error
@@ -143,3 +149,21 @@ def test_calendar_matches(auditor):
     assert a.periods_per_year == b.periods_per_year == 252
     assert spa_io.parse_number("1e-3") == auditor[0].parse_number("1e-3")
     assert spa_io.parse_number("1_000") is None and auditor[0].parse_number("1_000") is None
+
+
+def test_ragged_rows_are_the_only_documented_divergence(auditor):
+    """R01: the auditor reads 1 from '1,000.00'; the skill rejects the row with its line number."""
+    _aio, aser = auditor
+    raw = b"date,nav\n2024-01-01,990.00\n2024-01-02,1,000.00\n2024-01-03,995.00\n"
+    theirs = aser.parse_series_csv(raw)
+    assert theirs.structure_error is None
+    assert [r[1] for r in theirs.rows] == [990.0, 1.0, 995.0]
+    mine = spa_series.parse_series_csv(raw)
+    reason, detail = mine.structure_error
+    assert reason == "ragged_row"
+    assert detail == "line 3: expected 2 columns, found 3"
+    # Short rows are rejected too, and well-formed files still agree row for row.
+    short = b"date,nav,turnover\n2024-01-01,100\n"
+    assert spa_series.parse_series_csv(short).structure_error[0] == "ragged_row"
+    good = b"date,nav\n2024-01-01,990.00\n2024-01-02,1000.00\n"
+    assert spa_series.parse_series_csv(good).rows == aser.parse_series_csv(good).rows

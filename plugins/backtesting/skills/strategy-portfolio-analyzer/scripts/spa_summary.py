@@ -48,7 +48,7 @@ def _corr_lookup(report):
     return out
 
 
-def _what_overlaps(r, by_id, corr, overlap):
+def _what_overlaps(r, by_id, corr, overlap, snaps):
     cand = r["candidate"]
     parent = by_id.get(r["parent"]) if r["parent"] else None
     if cand is None or parent is None:
@@ -74,6 +74,9 @@ def _what_overlaps(r, by_id, corr, overlap):
         holdings = "holdings overlap " + ", ".join(
             "{} {}".format(s, v if v == "unknown" else pp(v)) for s, v in held
         )
+    partial = [s for s in [cand] + peers if (snaps.get(s) or {}).get("partial")]
+    if partial and held:
+        holdings += " (lower bound: partial snapshot for " + ", ".join(partial) + ")"
     div = r["diversification"] or ""
     return "{}: returns correlation with {}; {}{}".format(
         r["id"],
@@ -109,42 +112,75 @@ def _cash_passive(r):
 
 
 def _stress_line(r):
-    comp = r["comparisons"].get("cash_alternative") or r["comparisons"].get("base")
+    key = "cash_alternative" if "cash_alternative" in r["comparisons"] else "base"
+    comp = r["comparisons"].get(key)
     if comp is None:
         return "{}: no comparison".format(r["id"])
     st = comp["stress"]
+    versus = "vs {} ({})".format(key.replace("_", " "), comp["scenario_id"])
     inside = ", ".join(f"{w['window']} n={w['days']}" for w in st["windows"]) or "no windows"
     counts = f"observations inside: {inside}; outside: n={st['normal_days']}"
     if st["status"] != "verified":
-        return "{}: unverified ({}); {}".format(r["id"], st["reason"], counts)
+        return "{} {}: unverified ({}); {}".format(r["id"], versus, st["reason"], counts)
     crisis = ", ".join(f"{k} {v * 100.0:+.1f} pp" for k, v in st["crisis_benefit"].items())
     conc = st["single_episode_concentration"]
     extra = "; concentrated in one episode" if conc["flag"] else ""
-    return "{}: crisis difference {}; normal-period drag {:+.1f} pp a year{}; {}".format(
-        r["id"], crisis, st["normal_period_drag"] * 100.0, extra, counts
+    return "{} {}: crisis difference {}; normal-period drag {:+.1f} pp a year{}; {}".format(
+        r["id"], versus, crisis, st["normal_period_drag"] * 100.0, extra, counts
     )
 
 
 def _limits_line(r):
+    """Breach, within-limit and not-evaluated limits apart. Never "no breach" while one is open."""
     rows = r["limit_checks"]
     if not rows:
         return "{}: no limits declared".format(r["id"])
-    hits = [x for x in rows if x["breach"]]
-    if not hits:
-        return "{}: no breach".format(r["id"])
-    return "{}: {}".format(
-        r["id"],
-        "; ".join(
-            "{} {:.4f} above limit {:.4f} (+{:.2f} pp, {})".format(
-                x["limit"],
-                x["value"],
-                x["limit_value"],
-                x["excess_percentage_points"],
-                "predeclared" if x["predeclared"] else "not predeclared",
+    hits = [x for x in rows if x["status"] == "breach"]
+    within = [x for x in rows if x["status"] == "within_limit"]
+    open_ = [x for x in rows if x["status"] == "not_evaluated"]
+    parts = []
+    if hits:
+        parts.append(
+            "breach: "
+            + "; ".join(
+                "{} {:.4f} above limit {:.4f} (+{:.2f} pp, {})".format(
+                    x["limit"],
+                    x["value"],
+                    x["limit_value"],
+                    x["excess_percentage_points"],
+                    "predeclared" if x["predeclared"] else "not predeclared",
+                )
+                for x in hits
             )
-            for x in hits
-        ),
-    )
+        )
+    elif not open_:
+        parts.append("no breach")
+    if within:
+        parts.append("within limit: " + ", ".join(x["limit"] for x in within))
+    if open_:
+        parts.append(
+            "not evaluated: "
+            + ", ".join("{} ({})".format(x["limit"], x.get("reason") or "undefined") for x in open_)
+        )
+    return "{}: {}".format(r["id"], " / ".join(parts))
+
+
+def _snapshot_gaps(holdings):
+    """Holdings snapshots that exist but cannot support a number, or only a lower bound."""
+    out = []
+    for sid, snap in sorted(holdings["snapshots"].items()):
+        if snap["status"] == "unusable":
+            out.append(
+                "holdings snapshot for {} is unusable ({}): its overlap is unknown, not zero".format(
+                    sid, ", ".join(snap["problems"])
+                )
+            )
+        elif snap["partial"]:
+            out.append(
+                "holdings snapshot for {} covers {} of the strategy: overlap and concentration "
+                "built from it are lower bounds".format(sid, pp(snap["coverage"]))
+            )
+    return out
 
 
 def _missing(report, model):
@@ -162,6 +198,22 @@ def _missing(report, model):
     hind = [r["id"] for r in report["scenarios"] if r["diagnostic"] and r["source"] != "generated"]
     if hind:
         out.append("hindsight scenarios are diagnostic only: " + ", ".join(hind))
+    out += _snapshot_gaps(holdings)
+    open_limits, open_scenarios = {}, set()
+    for r in report["scenarios"]:
+        for x in r["limit_checks"]:
+            if x["status"] == "not_evaluated":
+                open_limits.setdefault(x["limit"], set()).add(x.get("reason") or "undefined")
+                open_scenarios.add(r["id"])
+    if open_limits:
+        out.append(
+            "risk limit not evaluated: {} ({} scenario{}; reason: {})".format(
+                ", ".join(sorted(open_limits)),
+                len(open_scenarios),
+                "" if len(open_scenarios) == 1 else "s",
+                ", ".join(sorted(set().union(*open_limits.values()))),
+            )
+        )
     unknown = [
         s["id"] for s in report["strategies"] if s.get("exposure", {}).get("shorts") == "unknown"
     ]
@@ -217,6 +269,17 @@ def _findings(report, model):
                 "scenario_ids": flagged,
             }
         )
+    open_limits = [
+        r["id"] for r in rows if any(x["status"] == "not_evaluated" for x in r["limit_checks"])
+    ]
+    if open_limits:
+        out.append(
+            {
+                "code": "risk_limit_not_evaluated",
+                "detail": "a declared limit could not be evaluated; it is not a pass",
+                "scenario_ids": open_limits,
+            }
+        )
     breaches = [r["id"] for r in rows if any(x["breach"] for x in r["limit_checks"])]
     if breaches:
         out.append(
@@ -242,6 +305,7 @@ def add_findings_and_summary(report, model):
     by_id = {r["id"]: r for r in rows}
     corr = _corr_lookup(report)
     overlap = report["redundancy"]["holdings"]["overlap_matrix"]
+    snaps = report["redundancy"]["holdings"]["snapshots"]
     ids = _summary_ids(rows)
     chosen = [by_id[i] for i in ids]
     candidates = [r for r in chosen if r["kind"] != "base"]
@@ -250,7 +314,7 @@ def add_findings_and_summary(report, model):
         "scenario_ids": ids,
         "what_changed": [{"scenario_id": r["id"], "text": _what_changed(r, by_id)} for r in chosen],
         "what_overlaps": [
-            {"scenario_id": r["id"], "text": _what_overlaps(r, by_id, corr, overlap)}
+            {"scenario_id": r["id"], "text": _what_overlaps(r, by_id, corr, overlap, snaps)}
             for r in candidates
         ],
         "cash_and_passive": [

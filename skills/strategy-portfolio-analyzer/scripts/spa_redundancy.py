@@ -138,7 +138,7 @@ def joint_drawdown(a, b):
     return {"joint_drawdown_days": joint, "max_drawdown_interval_overlap_days": overlap}
 
 
-def _window_rows(rs, ro, dates, windows):
+def _window_rows(rs, ro, dates, windows, tie_abs):
     diffs = [x - y for x, y in zip(rs, ro)]
     total = math.fsum(diffs)
     rows, covered = [], set()
@@ -155,13 +155,13 @@ def _window_rows(rs, ro, dates, windows):
                 "scenario_return": s_cum,
                 "other_return": o_cum,
                 "difference": None if s_cum is None else s_cum - o_cum,
-                "share_of_total_excess": excess / total if total > 1e-12 and idx else None,
+                "share_of_total_excess": excess / total if total > tie_abs and idx else None,
             }
         )
     return rows, covered, total
 
 
-def stress_split(rs, ro, dates, windows, periods, share_max=0.5):
+def stress_split(rs, ro, dates, windows, periods, share_max=0.5, *, tie_abs):
     """Crisis benefit versus normal-period drag, with observation counts on both sides."""
     out = {
         "status": "unverified",
@@ -177,7 +177,7 @@ def stress_split(rs, ro, dates, windows, periods, share_max=0.5):
     if not windows:
         out["reason"] = "no stress windows declared"
         return out
-    rows, covered, total = _window_rows(rs, ro, dates, windows)
+    rows, covered, total = _window_rows(rs, ro, dates, windows, tie_abs)
     normal = [i for i in range(len(rs)) if i not in covered]
     out["windows"], out["normal_days"] = rows, len(normal)
     if normal:
@@ -193,7 +193,7 @@ def stress_split(rs, ro, dates, windows, periods, share_max=0.5):
     shares = [r["share_of_total_excess"] for r in rows if r["share_of_total_excess"] is not None]
     out["largest_window_share"] = max(shares) if shares else None
     conc = out["single_episode_concentration"]
-    if total <= 1e-12:
+    if total <= tie_abs:
         conc["reason"] = "total_excess_not_positive"
     elif shares:
         conc.update({"status": "defined", "flag": max(shares) > share_max})

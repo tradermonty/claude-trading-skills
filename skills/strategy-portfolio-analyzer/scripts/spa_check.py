@@ -20,8 +20,10 @@ class Checker:
         self.errors = []
         self.notes = []
         self.truncated = False
+        self.total = 0  # every error raised, including those dropped by the MAX_ERRORS cap
 
     def err(self, code, path="", detail=""):
+        self.total += 1
         if len(self.errors) >= MAX_ERRORS:
             self.truncated = True
             return

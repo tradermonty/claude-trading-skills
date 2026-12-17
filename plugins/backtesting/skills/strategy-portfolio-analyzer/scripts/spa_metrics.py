@@ -10,7 +10,6 @@ import math
 
 import spa_series as S
 
-TIE_ABS = 1e-12
 MAX_EPISODES = 5
 
 # metric name -> (display label, unit, higher_is_better or None, decimal share)
@@ -194,8 +193,13 @@ def _fmt_value(metric, value):
     return f"{value:.2f}"
 
 
-def signed_difference(metric, frm, to):
-    """A signed change with unit and a generated label. ``change`` is None when undefined."""
+def signed_difference(metric, frm, to, tie_abs):
+    """A signed change with unit and a generated label. ``change`` is None when undefined.
+
+    ``tie_abs`` is the manifest's ``tolerances.tie_abs``, applied to the raw difference ``to -
+    frm`` in the metric's own unit (a fraction for returns and volatility, currency units for
+    costs, a ratio for Sharpe). It has no default so no caller can fall back to a fixed value.
+    """
     label_name, unit, higher_better = METRIC_INFO[metric]
     if frm is None or to is None:
         return {
@@ -208,7 +212,7 @@ def signed_difference(metric, frm, to):
             "tie": False,
         }
     raw = to - frm
-    tie = abs(raw) <= TIE_ABS
+    tie = abs(raw) <= tie_abs
     change = raw * 100.0 if unit == "percentage_points" else raw
     change = change + 0.0
     if tie:
@@ -241,8 +245,9 @@ def signed_difference(metric, frm, to):
     }
 
 
-def difference_set(base_values, scenario_values):
+def difference_set(base_values, scenario_values, tie_abs):
     """Signed differences for every compared metric, as a dict keyed by metric."""
     return {
-        m: signed_difference(m, base_values.get(m), scenario_values.get(m)) for m in METRIC_INFO
+        m: signed_difference(m, base_values.get(m), scenario_values.get(m), tie_abs)
+        for m in METRIC_INFO
     }

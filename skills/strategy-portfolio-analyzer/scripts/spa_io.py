@@ -1,7 +1,12 @@
 """Safe file access, strict JSON and CSV helpers.
 
 Copied from skills/trading-strategy-auditor/scripts/auditor_io.py at commit 10f69461 so that this
-skill package is self-contained. Behavior is unchanged; test_auditor_parity.py guards against drift.
+skill package is self-contained. test_auditor_parity.py guards against drift.
+
+One documented divergence from the auditor (review of PR 1087, R01): ``read_csv_rows`` rejects any
+data row whose column count differs from the header, and reports the line number. The auditor copy
+lets the value column be read from a row that has extra fields, so an unquoted thousands separator
+("1,000.00") is read as 1 and the remaining fields are ignored. Fixing the auditor is a follow-up.
 
 Everything read here is untrusted data. Nothing is executed or imported from it.
 """
@@ -214,17 +219,27 @@ def read_csv_rows(raw: bytes):
         text = raw.decode("utf-8-sig")
     except UnicodeError as exc:
         raise CsvError("parse_error", "not valid UTF-8") from exc
+    records, lines = [], []
     try:
-        records = list(csv.reader(io.StringIO(text, newline=""), strict=True))
+        reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+        for record in reader:
+            if record:
+                records.append(record)
+                lines.append(reader.line_num)
     except csv.Error as exc:
         raise CsvError("parse_error", "malformed CSV") from exc
-    records = [r for r in records if r]
     if not records:
         raise CsvError("parse_error", "empty file")
     header = [h.strip() for h in records[0]]
     if len(set(header)) != len(header):
         raise CsvError("schema_invalid", "duplicate header name")
     rows = records[1:]
+    for row, line in zip(rows, lines[1:]):
+        if len(row) != len(header):
+            raise CsvError(
+                "ragged_row",
+                f"line {line}: expected {len(header)} columns, found {len(row)}",
+            )
     if len(rows) > MAX_CSV_ROWS:
         raise CsvError("too_large", "row cap exceeded")
     return header, rows

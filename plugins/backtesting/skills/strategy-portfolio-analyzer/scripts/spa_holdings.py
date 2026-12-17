@@ -22,8 +22,8 @@ def parse_snapshot(raw):
     out = {"weights": {}, "sectors": {}, "problems": []}
     try:
         header, rows = spa_io.read_csv_rows(raw)
-    except spa_io.CsvError:
-        out["problems"].append("schema_invalid")
+    except spa_io.CsvError as exc:
+        out["problems"].append("ragged_row" if exc.reason == "ragged_row" else "schema_invalid")
         return out
     if "instrument_id" not in header or "weight" not in header:
         out["problems"].append("schema_invalid")
@@ -51,6 +51,10 @@ def parse_snapshot(raw):
         problems.add("shorts_not_supported")
     elif math.fsum(out["weights"].values()) > LEVERAGE_CAP:
         problems.add("leverage_in_holdings")
+    elif not problems and math.fsum(out["weights"].values()) <= 0.0:
+        # No rows, or only zero weights: coverage 0 says nothing about what the strategy holds.
+        # An explicit 100% cash line is coverage 1 and still gives an overlap of 0.
+        problems.add("empty_snapshot")
     out["problems"] = sorted(problems)
     return out
 
@@ -131,6 +135,8 @@ def concentration(weights, selected, sector_exposures, cash_ids):
             continue
         snap = selected.get(sid)
         if snap is not None and snap["weights"] is not None:
+            if snap["partial"]:
+                lower_bound = True  # the snapshot covers only part of the strategy
             for ident, hw in snap["weights"].items():
                 if ident == CASH_ID:
                     cash_weight += w * hw

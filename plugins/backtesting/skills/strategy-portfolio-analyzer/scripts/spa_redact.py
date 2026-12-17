@@ -187,3 +187,33 @@ def redact_user_text(text):
     """Redact one user-supplied string and return the cleaned string."""
     out, _n = redact(text)
     return out
+
+
+_IDENTIFIER_PATTERNS = (_EMAIL, _USERPATH, _AUTH, _SCHEME, _KEYWORD, _QUERY)
+
+
+def _suffix(original):
+    return "~" + hashlib.sha256(original.encode("utf-8")).hexdigest()[:8]
+
+
+def clean_identifier(text):
+    """Mask credential-like content of a user identifier (a version, a run or analysis ID).
+
+    Digits are left alone, because dates and build numbers are normal in an identifier. When
+    something was masked a short hash of the original is appended, so two different identifiers
+    never collapse into one.
+    """
+    if not isinstance(text, str):
+        return text
+    out = text
+    for pattern in _IDENTIFIER_PATTERNS:
+        out = pattern.sub(r"\1" + MARKER if pattern is _QUERY else MARKER, out)
+    return out + _suffix(text) if out != text else out
+
+
+def clean_key(text):
+    """Redact a user-chosen label that is used as a dictionary key; a hash keeps keys distinct."""
+    if not isinstance(text, str):
+        return text
+    out, n = redact(text)
+    return out + _suffix(text) if n else out
