@@ -323,6 +323,10 @@ def _run(args, client):
         "ftd_invalidation": market_state.get("ftd_invalidation", {}),
         "power_trend": market_state.get("power_trend", {}),
     }
+    if market_state.get("session_mismatch"):
+        analysis["market_state"]["session_mismatch"] = market_state["session_mismatch"]
+        for key in ("sp500", "nasdaq"):
+            analysis[key]["last_session_date"] = market_state["session_mismatch"][key]
     if args.input_dir:
         analysis["metadata"]["data_source"] = client.describe()
 

@@ -1,4 +1,4 @@
-from helpers import assign_session_dates
+from helpers import align_session_dates, assign_session_dates
 
 """Issue #655: a missing or non-finite OHLCV value must never become 0.
 
@@ -429,14 +429,16 @@ def test_gap_never_raises_score_over_invalidated_sp500(breaker, field):
     85-95 "Strong FTD"; it is Unavailable with score 0.
     """
     nq = dated_history(peak=400)
-    healed = assess(invalidated_history(), copy.deepcopy(nq))
+    sp = invalidated_history()
+    align_session_dates(sp, nq)
+    healed = assess(sp, copy.deepcopy(nq))
     assert healed["combined_state"] == (
         "FTD_CONFIRMED" if healed["nasdaq"]["state"] == "FTD_CONFIRMED" else "RALLY_ATTEMPT"
     )
     assert healed["quality_score"]["total_score"] > 0
     assert healed["quality_score"]["ftd_source"] == "NASDAQ"
 
-    gapped = assess(broken(invalidated_history(), 12, field, breaker), nq)
+    gapped = assess(broken(sp, 12, field, breaker), nq)
     quality = gapped["quality_score"]
     assert quality["total_score"] == 0
     assert quality["total_score"] <= healed["quality_score"]["total_score"]
@@ -484,13 +486,15 @@ def rally_attempt_history(peak=400):
 )
 def test_gap_never_makes_headline_state_more_bullish(breaker, field, nasdaq, promoted):
     """Healed: S&P FTD_INVALIDATED wins. Gapped S&P used to promote NASDAQ's state."""
-    healed = assess(invalidated_history(), nasdaq())
+    sp, nq = invalidated_history(), nasdaq()
+    align_session_dates(sp, nq)
+    healed = assess(sp, nq)
     assert healed["combined_state"] == (
         "FTD_CONFIRMED" if healed["nasdaq"]["state"] == "FTD_CONFIRMED" else "RALLY_ATTEMPT"
     )
     assert healed["nasdaq"]["state"] == promoted
 
-    gapped = assess(broken(invalidated_history(), 12, field, breaker), nasdaq())
+    gapped = assess(broken(sp, 12, field, breaker), nq)
     assert gapped["combined_state"] == "NO_SIGNAL"
     assert gapped["data_gap"] is True
     assert gapped["ftd_index"] is None
