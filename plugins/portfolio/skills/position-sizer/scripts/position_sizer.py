@@ -15,6 +15,7 @@ import sys
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal, localcontext
+from fractions import Fraction
 
 CENT = Decimal("0.01")
 
@@ -93,10 +94,13 @@ def to_decimal(value: int | float) -> Decimal:
     return Decimal(str(value))
 
 
-def floor_share_quantity(quantity: Decimal, params: SizingParameters) -> int | float:
+def floor_share_quantity(quantity: Decimal | Fraction, params: SizingParameters) -> int | float:
     """Floor shares so the result never exceeds the source budget."""
     if not params.fractional_shares:
         return int(quantity)
+    if isinstance(quantity, Fraction):
+        scale = 10**params.share_precision
+        return math.floor(quantity * scale) / scale
     quantum = Decimal(1).scaleb(-params.share_precision)
     integer_digits = max(quantity.adjusted() + 1, 1)
     with localcontext() as context:
@@ -155,28 +159,29 @@ def calculate_atr_based(params: SizingParameters) -> dict:
     }
 
 
-def calculate_kelly(params: SizingParameters) -> dict:
-    """Kelly Criterion calculation.
-
-    Kelly % = W - (1-W)/R
-    where W = win_rate, R = avg_win / avg_loss
-    Half-Kelly = kelly_pct / 2 (recommended conservative amount)
-    Negative expectancy floors at 0%.
-    """
+def _half_kelly_fraction(params: SizingParameters) -> Fraction:
+    """Keep decimal inputs exact even when the payoff ratio is recurring."""
     # Narrowing for the type checker; callers validate these are present.
     assert params.win_rate is not None
     assert params.avg_win is not None
     assert params.avg_loss is not None
-    w = params.win_rate
-    r = params.avg_win / params.avg_loss
-    kelly_pct = w - (1 - w) / r
-    kelly_pct = max(0.0, kelly_pct) * 100  # Convert to percentage, floor at 0
-    half_kelly_pct = kelly_pct / 2
+    w = Fraction(str(params.win_rate))
+    r = Fraction(str(params.avg_win)) / Fraction(str(params.avg_loss))
+    return max(Fraction(0), w - (1 - w) / r) / 2
+
+
+def _kelly_report(half: Fraction) -> dict:
+    """Convert fractions to JSON percentages only for reporting."""
     return {
         "method": "kelly",
-        "kelly_pct": round(kelly_pct, 2),
-        "half_kelly_pct": round(half_kelly_pct, 2),
+        "kelly_pct": float(half * 200),
+        "half_kelly_pct": float(half * 100),
     }
+
+
+def calculate_kelly(params: SizingParameters) -> dict:
+    """Return full and half Kelly percentages, floored at zero."""
+    return _kelly_report(_half_kelly_fraction(params))
 
 
 def apply_constraints(
@@ -248,17 +253,25 @@ def calculate_position(params: SizingParameters) -> dict:
     """
     validate_parameters(params)
 
-    is_kelly_mode = params.win_rate is not None
-    has_entry = params.entry_price is not None
-
+    calculations: dict = {
+        "fixed_fractional": None,
+        "atr_based": None,
+        "kelly": None,
+    }
     result: dict = {
         "schema_version": "1.0",
         "parameters": {},
+        "calculations": calculations,
     }
 
-    if is_kelly_mode and not has_entry:
+    kelly_budget = None
+    if params.win_rate is not None:
+        half_kelly = _half_kelly_fraction(params)
+        kelly_budget = Fraction(str(params.account_size)) * half_kelly
+        calculations["kelly"] = _kelly_report(half_kelly)
+
+    if kelly_budget is not None and params.entry_price is None:
         # Budget mode: Kelly without entry price
-        kelly = calculate_kelly(params)
         result["mode"] = "budget"
         result["parameters"] = {
             "win_rate": params.win_rate,
@@ -266,14 +279,8 @@ def calculate_position(params: SizingParameters) -> dict:
             "avg_loss": params.avg_loss,
             "account_size": params.account_size,
         }
-        result["calculations"] = {
-            "kelly": kelly,
-            "fixed_fractional": None,
-            "atr_based": None,
-        }
-        budget = params.account_size * kelly["half_kelly_pct"] / 100
-        result["recommended_risk_budget"] = round(budget, 2)
-        result["recommended_risk_budget_pct"] = kelly["half_kelly_pct"]
+        result["recommended_risk_budget"] = float(round(kelly_budget, 2))
+        result["recommended_risk_budget_pct"] = calculations["kelly"]["half_kelly_pct"]
         result["note"] = "To calculate shares, re-run with --entry and --stop"
         return result
 
@@ -285,26 +292,14 @@ def calculate_position(params: SizingParameters) -> dict:
         "account_size": params.account_size,
     }
 
-    calculations: dict = {
-        "fixed_fractional": None,
-        "atr_based": None,
-        "kelly": None,
-    }
     risk_shares: int | float = 0
 
-    if is_kelly_mode:
-        kelly = calculate_kelly(params)
-        calculations["kelly"] = kelly
-        # Use half-kelly budget to determine shares
-        budget = (
-            to_decimal(params.account_size) * to_decimal(kelly["half_kelly_pct"]) / Decimal(100)
-        )
+    if kelly_budget is not None:
+        divisor = Fraction(str(params.entry_price))
         if params.stop_price is not None:
-            risk_per_share = to_decimal(params.entry_price) - to_decimal(params.stop_price)
-            risk_shares = floor_share_quantity(budget / risk_per_share, params)
+            divisor -= Fraction(str(params.stop_price))
             result["parameters"]["stop_price"] = params.stop_price
-        else:
-            risk_shares = floor_share_quantity(budget / to_decimal(params.entry_price), params)
+        risk_shares = floor_share_quantity(kelly_budget / divisor, params)
     elif params.atr is not None:
         atr_result = calculate_atr_based(params)
         calculations["atr_based"] = atr_result
@@ -318,7 +313,6 @@ def calculate_position(params: SizingParameters) -> dict:
         result["parameters"]["stop_price"] = params.stop_price
         result["parameters"]["risk_pct"] = params.risk_pct
 
-    result["calculations"] = calculations
     if params.fractional_shares:
         result["parameters"]["fractional_shares"] = True
         result["parameters"]["share_precision"] = params.share_precision
@@ -329,17 +323,16 @@ def calculate_position(params: SizingParameters) -> dict:
     result["final_recommended_shares"] = final_shares
     result["final_position_value"] = round(final_shares * params.entry_price, 2)
 
-    # Use the same stop as sizing and round the final totals half-up.
+    # Report the risk at the selected stop. Keep small Kelly percentages visible.
     stop_price = result["parameters"].get("stop_price")
     if stop_price is not None:
         risk_per_share = to_decimal(params.entry_price) - to_decimal(stop_price)
         risk_total = to_decimal(final_shares) * risk_per_share
         result["final_risk_dollars"] = float(risk_total.quantize(CENT, rounding=ROUND_HALF_UP))
-        result["final_risk_pct"] = float(
-            (risk_total / to_decimal(params.account_size) * Decimal(100)).quantize(
-                CENT, rounding=ROUND_HALF_UP
-            )
-        )
+        risk_pct = risk_total / to_decimal(params.account_size) * Decimal(100)
+        if kelly_budget is None:
+            risk_pct = risk_pct.quantize(CENT, rounding=ROUND_HALF_UP)
+        result["final_risk_pct"] = float(risk_pct)
     else:
         # Kelly shares mode without stop/ATR: risk per share is undefined
         result["final_risk_dollars"] = None

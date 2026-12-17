@@ -20,8 +20,10 @@ python scripts/validate_skills_index.py --strict-workflows --strict-metadata
 python -m pytest -q scripts/tests/test_production_verification_baseline.py
 ```
 
-To reproduce the four open assertion failures directly, run the following
-command. Remove each strict expected-failure marker with the corresponding fix.
+The original review recorded four expected failures. The fixes for #1088 and
+#1089 remove those markers. Run the following command to check the same
+boundaries. The two full suites now pass with 176 sizing tests and 123
+loss-control tests, including checks for fractional cents and share floors.
 
 ```sh
 python -m pytest -q --runxfail skills/position-sizer/scripts/tests skills/drawdown-circuit-breaker/scripts/tests -k test_review
@@ -31,16 +33,17 @@ python -m pytest -q --runxfail skills/position-sizer/scripts/tests skills/drawdo
 
 Reviewed `skills/position-sizer/scripts/position_sizer.py` and
 `tests/test_position_sizer.py` relative to that scripts directory.
-164 passed, one expected failure. At 1% of $10,000, 10,000 cents divided by
+Originally 164 passed, one expected failure. At 1% of $10,000, 10,000 cents divided by
 300 cents of risk permits 33 shares or 3,333 hundredths. Reported risk
 matches $99 and $99.99. Existing cases exercise ATR cent rounding, exposure
 caps, missing inputs, negative values, NaN, infinity and size extremes.
 
-[Open finding #1089](https://github.com/tradermonty/claude-trading-skills/issues/1089).
+[Regression #1089](https://github.com/tradermonty/claude-trading-skills/issues/1089).
 At even payoff odds the half Kelly fraction is win probability minus 0.5.
-For 0.50006 and $100,000 this permits $6. The displayed percentage rounds
-to 0.01% and is reused for sizing, returning $10 risk at a $1 stop distance.
-The output is internally consistent but exceeds the unrounded budget.
+For 0.50006 and $100,000 this permits $6. The original calculation reused
+0.01% from the display and risked $10 at a $1 stop distance. The regression
+now checks the full 0.006% budget and six whole shares at $1 risk each.
+Fractional shares are floored at the requested precision before applying caps.
 
 ## Futures sizing
 
@@ -73,13 +76,13 @@ invariant and reconcile the report before signing off.
 ## Account loss controls
 
 Reviewed `skills/drawdown-circuit-breaker/scripts/check_circuit_breaker.py`
-and `tests/test_check_circuit_breaker.py`. 112 passed, three expected failures.
+and `tests/test_check_circuit_breaker.py`. Originally 112 passed, three expected failures.
 Two $1 losses ending at noon New York time on July 1 start the default
 24-hour cooldown. One second before expiry the cooldown applies. At noon
 July 2 and one second later trading is allowed. Existing tests also cover
 DST, missing P&L, invalid configuration, non-finite inputs and overflow.
 
-[Open finding #1088](https://github.com/tradermonty/claude-trading-skills/issues/1088).
+[Regression #1088](https://github.com/tradermonty/claude-trading-skills/issues/1088).
 Use one July 1, 2026 noon ET close, isolated from shorter windows by date.
 For whole-dollar accounts the percentage number times the account equals
 the threshold in cents.
@@ -91,5 +94,7 @@ the threshold in cents.
 | Month | July 9 | 10007 | 8% | 800.56 |
 
 One cent less correctly allows and one cent more correctly halts in each
-case. At equality binary multiplication puts the threshold just above
-the cent amount. All three return TRADING_ALLOWED instead of HALTED.
+case. At equality the original binary products put the limits just above
+the cent amounts. All three now return HALTED. Comparisons use the exact
+decimal representations of parsed inputs, retaining sub-cent ledger entries
+and thresholds without cent rounding.

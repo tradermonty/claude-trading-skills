@@ -1855,7 +1855,11 @@ def test_write_reports_rejects_non_finite_output(tmp_path: Path):
     assert list(output_dir.glob("circuit_breaker_decision_*.json")) == []
 
 
-def test_overflowing_derived_threshold_fails_without_report(tmp_path: Path):
+@pytest.mark.parametrize(
+    "account,pct",
+    [("1e308", "1e308"), ("1e-308", "1e-308"), ("100000", "5e-324")],
+)
+def test_out_of_range_derived_threshold_fails_without_report(tmp_path: Path, account, pct):
     output_dir = tmp_path / "reports"
 
     exit_code = main(
@@ -1863,9 +1867,9 @@ def test_overflowing_derived_threshold_fails_without_report(tmp_path: Path):
             "--state-dir",
             str(tmp_path / "missing"),
             "--account-size",
-            "1e308",
+            account,
             "--max-daily-loss-pct",
-            "1e308",
+            pct,
             "--output-dir",
             str(output_dir),
             "--json-only",
@@ -1926,19 +1930,7 @@ def test_missing_calendar_dependency_exits_2_with_hint(tmp_path: Path, monkeypat
         (10007, 80056, "2026-07-09", "monthly_drawdown_halt"),
     ],
 )
-@pytest.mark.parametrize(
-    "offset",
-    [
-        -1,
-        pytest.param(
-            0,
-            marks=pytest.mark.xfail(
-                strict=True, raises=AssertionError, reason="#1088 binary loss limit comparison"
-            ),
-        ),
-        1,
-    ],
-)
+@pytest.mark.parametrize("offset", [-1, 0, 1])
 def test_review_inclusive_loss_limits(tmp_path, account, cents, as_of, rule, offset):
     # Isolate each 2/5/8% window by moving the evaluation date, not the close.
     write_thesis(
@@ -1950,6 +1942,65 @@ def test_review_inclusive_loss_limits(tmp_path, account, cents, as_of, rule, off
     result = evaluate_state(tmp_path, account_size=account, as_of=as_of)
     assert result["recommendation"] == ("HALTED" if offset >= 0 else "TRADING_ALLOWED")
     assert [r["rule"] for r in result["triggered_rules"]] == ([rule] if offset >= 0 else [])
+    if offset >= 0:
+        triggered = result["triggered_rules"][0]
+        assert triggered["threshold"] == cents / 100
+        assert triggered["observed"] == -(cents + offset) / 100
+        report = generate_markdown_report(result)
+        assert f"observed {triggered['observed']}, threshold {triggered['threshold']}" in report
+
+
+@pytest.mark.parametrize(
+    "last_leg,total,expected",
+    [
+        (-0.142, -200.142, "TRADING_ALLOWED"),
+        (-0.143, -200.143, "HALTED"),
+        (-0.144, -200.144, "HALTED"),
+    ],
+)
+def test_sub_cent_ledger_and_limit_are_compared_before_rounding(
+    tmp_path, last_leg, total, expected
+):
+    # An account of 10,007.15 has a 2% daily limit of exactly 200.143.
+    write_thesis(
+        tmp_path,
+        "th_loss",
+        status="PARTIALLY_CLOSED",
+        history=[
+            {"status": "PARTIALLY_CLOSED", "at": "2026-07-02T10:00:00-04:00", "realized_pnl": pnl}
+            for pnl in (-199.9, -0.1, last_leg)
+        ],
+    )
+    result = evaluate_state(tmp_path, account_size=10_007.15)
+    assert result["data_quality"] == "OK"
+    assert result["recommendation"] == expected
+    assert result["metrics"]["realized_pnl_today"] == total
+    json_path, md_path = write_reports(result, tmp_path / "reports", json_only=False)
+    payload = json.loads(json_path.read_text(encoding="utf-8"))
+    report = md_path.read_text(encoding="utf-8")
+    assert f"| Realized P&L today | {total} |" in report
+    if expected == "HALTED":
+        rule = payload["triggered_rules"][0]
+        assert rule["threshold"] == 200.143
+        assert rule["observed"] == total
+        assert f"observed {total}, threshold 200.143" in report
+
+
+@pytest.mark.parametrize(
+    "before,after,loss,rule",
+    [
+        ("2026-07-02", "2026-07-03", -200.14, "max_daily_loss"),
+        ("2026-07-05", "2026-07-06", -500.35, "weekly_drawdown_halt"),
+        ("2026-07-31", "2026-08-01", -800.56, "monthly_drawdown_halt"),
+    ],
+)
+def test_loss_windows_roll_over_at_et_midnight(tmp_path, before, after, loss, rule):
+    # Both instants have the same UTC date. Only the ET date changes.
+    write_thesis(tmp_path, "th_loss", exit_date=f"{before}T12:00:00-04:00", pnl_dollars=loss)
+    previous = evaluate_state(tmp_path, account_size=10007, as_of=f"{after}T03:59:59Z")
+    following = evaluate_state(tmp_path, account_size=10007, as_of=f"{after}T04:00:00Z")
+    assert rule in [r["rule"] for r in previous["triggered_rules"]]
+    assert rule not in [r["rule"] for r in following["triggered_rules"]]
 
 
 @pytest.mark.parametrize(

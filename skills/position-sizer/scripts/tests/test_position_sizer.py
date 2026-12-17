@@ -1024,7 +1024,6 @@ def test_review_three_dollar_stop(fractional, shares, risk):
     assert result["final_risk_dollars"] == risk
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="#1089 rounded Kelly percentage")
 def test_review_small_positive_kelly():
     # At even odds half Kelly = p - 1/2 = 6/100000, with $1 at risk per share.
     result = calculate_position(
@@ -1038,3 +1037,102 @@ def test_review_small_positive_kelly():
         )
     )
     assert (result["final_recommended_shares"], result["final_risk_dollars"]) == (6, 6)
+    assert result["final_risk_pct"] == 0.006
+
+
+@pytest.mark.parametrize(
+    "win_rate,half_pct,dollars",
+    [
+        (0.50006, 0.006, 6),  # rounding the percentage up would give $10
+        (0.50014, 0.014, 14),  # rounding down would give $10
+        (0.500001, 0.0001, 0.1),  # a positive budget even below 0.005%
+        (0.5, 0, 0),
+        (0.49, 0, 0),
+    ],
+)
+def test_kelly_budget_and_shares_use_the_same_fraction(win_rate, half_pct, dollars):
+    inputs = dict(account_size=100_000, win_rate=win_rate, avg_win=1, avg_loss=1)
+    budget = calculate_position(SizingParameters(**inputs))
+    assert budget["recommended_risk_budget"] == dollars
+    assert budget["recommended_risk_budget_pct"] == half_pct
+    assert budget["calculations"]["kelly"]["kelly_pct"] == 2 * half_pct
+
+    with_stop = calculate_position(
+        SizingParameters(**inputs, entry_price=100, stop_price=99, fractional_shares=True)
+    )
+    assert with_stop["final_recommended_shares"] == dollars
+    assert with_stop["final_risk_dollars"] == dollars
+    assert with_stop["final_risk_pct"] == half_pct
+    without_stop = calculate_position(SizingParameters(**inputs, entry_price=1))
+    assert without_stop["final_recommended_shares"] == int(dollars)
+    assert without_stop["final_risk_dollars"] is None
+
+
+@pytest.mark.parametrize(
+    "caps,shares,binding",
+    [
+        ({}, 0.85, None),
+        ({"max_position_pct": 0.05}, 0.5, "max_position_pct"),
+        ({"max_sector_pct": 5, "current_sector_exposure": 4.975}, 0.25, "max_sector_pct"),
+    ],
+)
+def test_kelly_fractional_floor_and_constraints(caps, shares, binding):
+    result = calculate_position(
+        SizingParameters(
+            account_size=100_000,
+            win_rate=0.50006,
+            avg_win=1,
+            avg_loss=1,
+            entry_price=100,
+            stop_price=93,
+            fractional_shares=True,
+            share_precision=2,
+            **caps,
+        )
+    )
+    assert result["final_recommended_shares"] == shares  # $6 / $7 = 0.857... before caps
+    assert result["binding_constraint"] == binding
+    assert result["final_risk_dollars"] <= 6
+
+
+def test_kelly_repeating_fraction_preserves_exact_share_boundary():
+    # W = 1/2 and R = 3/2 give half Kelly = 1/12. Exactly $100 is available.
+    result = calculate_position(
+        SizingParameters(
+            account_size=1_200, win_rate=0.5, avg_win=3, avg_loss=2, entry_price=101, stop_price=100
+        )
+    )
+    assert result["final_recommended_shares"] == 100
+
+
+@pytest.mark.parametrize("shares_mode", [False, True])
+def test_kelly_cli_reports_small_percentages(tmp_path, monkeypatch, capsys, shares_mode):
+    argv = [
+        "position_sizer.py",
+        "--account-size",
+        "100000",
+        "--win-rate",
+        "0.50006",
+        "--avg-win",
+        "1",
+        "--avg-loss",
+        "1",
+        "--output-dir",
+        str(tmp_path),
+    ]
+    if shares_mode:
+        argv.extend(["--entry", "100", "--stop", "99"])
+    monkeypatch.setattr(sys, "argv", argv)
+    main()
+    stdout = capsys.readouterr().out
+    payload = json.loads(next(tmp_path.glob("*.json")).read_text(encoding="utf-8"))
+    markdown = next(tmp_path.glob("*.md")).read_text(encoding="utf-8")
+    assert payload["calculations"]["kelly"]["half_kelly_pct"] == 0.006
+    for display in (stdout, markdown):
+        assert "$6.00" in display
+        assert "0.006%" in display
+    if shares_mode:
+        assert payload["final_recommended_shares"] == 6
+        assert payload["final_risk_dollars"] == 6
+    else:
+        assert payload["recommended_risk_budget"] == 6
