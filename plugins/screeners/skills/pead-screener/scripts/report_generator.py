@@ -96,6 +96,16 @@ def generate_markdown_report(
     summary = _generate_summary(results)
     lines.append("## Summary")
     lines.append("")
+    if "budget_status" in metadata:
+        lines.append(
+            f"**History budget:** {metadata['budget_status']} "
+            f"({metadata['candidates_eligible']} eligible, "
+            f"{metadata['candidates_retained']} retained, "
+            f"{metadata['candidates_omitted_by_budget']} omitted by budget)"
+        )
+        if metadata["budget_status"] == "partial":
+            lines.append("Results cover only the retained subset. The full screen is undetermined.")
+        lines.append("")
     lines.append("| Stage | Count |")
     lines.append("|-------|-------|")
     lines.append(f"| Total Screened | {summary['total_screened']} |")

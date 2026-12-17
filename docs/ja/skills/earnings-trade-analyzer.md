@@ -46,7 +46,7 @@ permalink: /ja/skills/earnings-trade-analyzer/
 ## 3. 前提条件
 
 - FMP APIキー（`FMP_API_KEY` 環境変数を設定するか `--api-key` を渡す）
-- 無料枠（250コール/日）はデフォルトのスクリーニング（ルックバック2日、トップ20）に十分
+- `--max-api-calls` は1回の実行で送信できるリクエスト数の上限（既定200回）。FMPの契約上の利用枠とは別に適用されます。
 - より大きなルックバック期間やフルスクリーニングには有料枠を推奨
 
 ---
@@ -88,6 +88,11 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
   --apply-entry-filter \
   --output-dir reports/
 ```
+
+候補が残っていても、リクエスト上限に達して1銘柄も株価で判定できない場合は、
+標準エラーに `ZERO_RESULT_REASON=history_budget_exhausted` を出力し、
+レポートを作成せず終了コード1を返します。最初の株価取得で再試行できない場合も同様です。
+最後の1回で株価を取得でき、ギャップ条件で全銘柄が除外された場合は正常終了します。
 
 ### ステップ2: 結果のレビュー
 

@@ -17,7 +17,7 @@ Analyze recent post-earnings stocks using a 5-factor weighted scoring system to 
 ## Prerequisites
 
 - FMP API key (set `FMP_API_KEY` environment variable or pass `--api-key`)
-- Free tier (250 calls/day) is sufficient for default screening (lookback 2 days, top 20)
+- `--max-api-calls` limits requests per run (default 200). FMP account quotas apply separately.
 - Paid tier recommended for larger lookback windows or full screening
 
 ## Workflow
@@ -53,6 +53,13 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
 
 If the analyzer reports a 404, an implausible empty earnings calendar, or exhausts its API-call budget before producing scored candidates during a scheduled after-close/pre-market run, do not report "no earnings reactions" immediately. A clean empty response over a date window containing at least one XNYS session exits 1 with `ZERO_RESULT_REASON=earnings_calendar_empty_with_market_sessions`. If the shared XNYS calendar cannot classify the window, it exits 1 with `ZERO_RESULT_REASON=market_calendar_unavailable`; if `pandas-market-calendars` is not installed, it exits 2 with a requirements.txt hint instead. Budget or daily rate-limit exhaustion during profile fetching exits 1 with `ZERO_RESULT_REASON=profiles_budget_exhausted`. Treat each as a failed run to retry or fall back on, not a quiet day. Only a clean empty response over a zero-session window exits 0 as `ZERO_RESULT_REASON=no_earnings_rows`.
 
+If the local budget runs out before the CLI can evaluate even one eligible
+candidate using historical prices, it exits 1 without writing reports and prints
+`ZERO_RESULT_REASON=history_budget_exhausted` to stderr. This includes
+a blocked retry or fallback on the first lookup.
+The final request can still return usable prices and produce a successful report,
+even when the gap filter removes all candidates.
+
 1. First retry once with a narrower liquid-universe configuration so the full 5-factor scorer has a chance to complete, for example:
 
 ```bash
@@ -72,7 +79,7 @@ curl "https://financialmodelingprep.com/stable/earnings-calendar?from=YYYY-MM-DD
 
 Then optionally enrich returned US tickers through the analyzer's stable-first FMP client or per-symbol `/stable/quote?symbol=<ticker>` calls to rank by same-day `changesPercentage`, market cap, and liquidity. Use legacy `/api/v3` quote calls only as a legacy-key fallback after stable has failed. Present these as **preliminary / ungraded reactions** because the 5-factor scorer did not run; do not assign A/B/C/D grades from the fallback alone.
 
-**No-candidate output pitfall:** The analyzer may print `Candidates after filtering: 0` / `No candidates found matching criteria.` and exit successfully without writing an `earnings_trade_analyzer_*.json` file. In that case, do not try to run PEAD Mode B from a nonexistent candidate file. Say explicitly that no scored analyzer JSON was produced, run the endpoint/quote enrichment fallback above if the routine needs an earnings section, and label any names as manual-review only. This success-exit path does not cover budget exhaustion during profile fetching: that case exits 1 (`ZERO_RESULT_REASON=profiles_budget_exhausted`) instead.
+**No-candidate output pitfall:** The analyzer may print `Candidates after filtering: 0` / `No candidates found matching criteria.` and exit successfully without writing an `earnings_trade_analyzer_*.json` file. In that case, do not try to run PEAD Mode B from a nonexistent candidate file. Say explicitly that no scored analyzer JSON was produced, run the endpoint/quote enrichment fallback above if the routine needs an earnings section, and label any names as manual-review only.
 
 #### Empty windows and today-only runs
 

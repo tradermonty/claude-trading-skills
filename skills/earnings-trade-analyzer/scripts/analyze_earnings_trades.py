@@ -83,8 +83,8 @@ def _resolve_as_of(as_of: Optional[str], *, now: Optional[datetime] = None) -> d
 
 # ZERO_RESULT_REASON -> (exit_code, one-line explanation). `no_earnings_rows`
 # and `calendar_fetch_failed` are evaluated in `classify_empty_calendar`
-# (falsy calendar responses, before candidate selection); the rest in
-# `explain_empty_selection` in fixed order; see docs/dev/provider-contracts.md.
+# (falsy calendar responses, before candidate selection). Selection failures
+# come from `explain_empty_selection` and budget stops from `main`.
 _ZERO_RESULT_MESSAGES = {
     "no_earnings_rows": (
         0,
@@ -109,6 +109,11 @@ _ZERO_RESULT_MESSAGES = {
         1,
         "API budget was exhausted before company profile fetching completed. "
         "Increase --max-api-calls or reduce --lookback-days and retry.",
+    ),
+    "history_budget_exhausted": (
+        1,
+        "The local API call budget ran out before any candidate could be evaluated "
+        "with historical prices. Increase --max-api-calls or reduce --lookback-days.",
     ),
     "no_profiles_returned": (
         1,
@@ -342,12 +347,7 @@ def apply_entry_filter(results):
 
 
 def _exit_zero_result(reason: str):
-    """Print the ZERO_RESULT_REASON line + table message and exit accordingly.
-
-    Shared by the ``if not candidates:`` empty-selection block and the
-    ``except ApiCallBudgetExceeded`` around ``get_company_profiles``; both
-    paths produce no report (reports are only generated after Phase 3).
-    """
+    """Print the ZERO_RESULT_REASON line and explanation, then exit without reports."""
     exit_code, message = _ZERO_RESULT_MESSAGES.get(
         reason, (1, f"No candidates found (reason: {reason}).")
     )
@@ -393,7 +393,7 @@ def main():
         "--max-api-calls",
         type=int,
         default=200,
-        help="API call budget (default: 200)",
+        help="Local request limit for this run, independent of FMP quotas (default: 200)",
     )
     parser.add_argument(
         "--apply-entry-filter",
@@ -514,6 +514,9 @@ def main():
     remaining_calls = args.max_api_calls - client.api_calls_made
     estimated_calls = len(candidates)  # 1 historical price call per candidate
 
+    if remaining_calls <= 0:
+        _exit_zero_result("history_budget_exhausted")
+
     if estimated_calls > remaining_calls:
         print(
             f"WARNING: Estimated {estimated_calls} calls needed, "
@@ -539,6 +542,7 @@ def main():
     print("\n--- Phase 2: Fetch Historical Prices ---", file=sys.stderr)
 
     results = []
+    any_evaluated = False
     for i, candidate in enumerate(candidates):
         symbol = candidate["symbol"]
         print(
@@ -550,6 +554,9 @@ def main():
         try:
             daily_prices = client.get_historical_prices(symbol, days=250)
         except ApiCallBudgetExceeded:
+            if not any_evaluated:
+                print(file=sys.stderr)  # End the progress line before the machine-readable reason.
+                _exit_zero_result("history_budget_exhausted")
             print(
                 f"\nWARNING: API budget exceeded at {symbol}. "
                 f"Proceeding with {len(results)} results.",
@@ -573,6 +580,7 @@ def main():
 
         composite = analysis["composite"]
         gap_pct = analysis["gap"]["gap_pct"]
+        any_evaluated = True  # A valid gap rejection counts even if results stays empty.
 
         # Apply min gap filter
         if abs(gap_pct) < args.min_gap:

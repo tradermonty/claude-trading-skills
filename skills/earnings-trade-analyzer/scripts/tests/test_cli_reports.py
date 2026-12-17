@@ -4,6 +4,7 @@ import copy
 import json
 import sys
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import analyze_earnings_trades as analyzer
 import pytest
@@ -203,3 +204,65 @@ def test_cli_filtered_universe_exits_without_report_artifacts(cli, capsys):
     assert "ZERO_RESULT_REASON=all_below_market_cap_floor" in capsys.readouterr().err
     assert not state["history_calls"]
     assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    "budget,count,scenario,reason",
+    [
+        (3, 1, "normal", "profiles_budget_exhausted"),
+        (4, 1, "normal", "history_budget_exhausted"),
+        (5, 1, "normal", None),
+        (None, 197, "normal", "history_budget_exhausted"),
+        (5, 1, "fallback", "history_budget_exhausted"),
+        (4, 1, "small", "all_below_market_cap_floor"),
+        (5, 1, "flat", None),
+        (7, 2, "flat_then_fallback", None),
+    ],
+)
+def test_history_budget_boundary(monkeypatch, tmp_path, capsys, budget, count, scenario, reason):
+    """Use the generated client's per-day calendar, profile and history budget."""
+    calls = []
+
+    def get(self, url, params, timeout):
+        endpoint = url.split("/stable/")[-1]
+        calls.append(endpoint)
+        if endpoint == "earnings-calendar":
+            body = [
+                {"symbol": f"TST{i}", "date": "2026-10-02", "time": "bmo"}
+                for i in range(count)
+                if params["from"] == "2026-10-02"
+            ]
+        elif endpoint == "profile":
+            cap = 100 if scenario == "small" else 1_000_000_000
+            body = [{"symbol": params["symbol"], "marketCap": cap, "exchange": "NASDAQ"}]
+        else:
+            assert endpoint == "historical-price-eod/full"
+            fallback = scenario == "fallback" or (
+                scenario == "flat_then_fallback" and params["symbol"] == "TST1"
+            )
+            body = [] if fallback else _prices(0 if scenario.startswith("flat") else 5)
+        return SimpleNamespace(status_code=200, json=lambda: body)
+
+    monkeypatch.setattr(requests.Session, "get", get)
+    monkeypatch.setattr(analyzer.FMPClient, "RATE_LIMIT_DELAY", 0)
+    argv = ["analyzer", "--api-key", "offline", "--as-of", "2026-10-02", "--min-gap", "3"]
+    if budget is not None:
+        argv.extend(["--max-api-calls", str(budget)])
+    monkeypatch.setattr(sys, "argv", [*argv, "--output-dir", str(tmp_path)])
+
+    if reason:
+        with pytest.raises(SystemExit) as exc:
+            analyzer.main()
+        assert exc.value.code == (0 if scenario == "small" else 1)
+        assert not list(tmp_path.iterdir())
+    else:
+        analyzer.main()
+        report = json.loads(next(tmp_path.glob("*.json")).read_text())
+        assert report["metadata"]["api_stats"]["budget_remaining"] == 0
+        assert len(report["results"]) == (0 if scenario.startswith("flat") else 1)
+        assert next(tmp_path.glob("*.md")).is_file()
+    assert len(calls) == (budget or 200)
+    lines = capsys.readouterr().err.splitlines()
+    assert [line for line in lines if "ZERO_RESULT_REASON=" in line] == (
+        [f"ZERO_RESULT_REASON={reason}"] if reason else []
+    )

@@ -112,7 +112,7 @@ def parse_arguments():
         "--max-api-calls",
         type=int,
         default=200,
-        help="API call budget (default: 200)",
+        help="Local request limit for this run, independent of FMP quotas (default: 200)",
     )
     parser.add_argument(
         "--top",
@@ -395,6 +395,49 @@ def analyze_stock(
     }
 
 
+def _fit_history_budget(candidates: list[dict], remaining: int) -> list[dict]:
+    """Keep the ordered prefix the local budget can fund, or stop before reporting."""
+    needed = len(candidates)  # 1 historical call per candidate
+    print(f"  API calls remaining: {remaining}")
+    print(f"  Estimated calls needed: {needed} (1 per candidate)")
+
+    if remaining <= 0:
+        _exit_zero_result("history_budget_exhausted")
+    if needed > remaining:
+        # Trim candidates to fit budget
+        candidates = candidates[:remaining]
+        print(f"  WARNING: Trimmed to {len(candidates)} candidates to fit API budget")
+    else:
+        print("  Budget sufficient")
+    print()
+    return candidates
+
+
+def _history_metadata(candidates: list[dict], eligible: int, mode: str) -> dict:
+    """Report budget selection, independent of data quality and result filters."""
+    # Count retained candidates after both initial trimming and any later budget
+    # stop. Timing is inherited from the upstream report in Mode B (#352).
+    omitted = eligible - len(candidates)
+    if mode == "A":
+        timing_candidates_total = len(candidates)
+        timing_unknown_count = sum(1 for c in candidates if c.get("earnings_timing") == "unknown")
+        timing_source = "fmp_stable_includeReportTimes"
+    else:
+        timing_candidates_total = None
+        timing_unknown_count = None
+        timing_source = None
+
+    return {
+        "candidates_eligible": eligible,
+        "candidates_retained": len(candidates),
+        "candidates_omitted_by_budget": omitted,
+        "budget_status": "partial" if omitted else "complete",
+        "timing_unknown_count": timing_unknown_count,
+        "timing_candidates_total": timing_candidates_total,
+        "timing_source": timing_source,
+    }
+
+
 def main():
     args = parse_arguments()
 
@@ -437,12 +480,7 @@ def main():
         candidates, reason = _get_candidates_mode_b(args)
 
     if not candidates:
-        exit_code, level, message = _ZERO_RESULT_REASONS.get(
-            reason, (1, "ERROR", f"No candidates found (reason: {reason}).")
-        )
-        print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
-        print(f"  {level}: {message}", file=sys.stderr)
-        sys.exit(exit_code)
+        _exit_zero_result(reason)
 
     print(f"  Total candidates: {len(candidates)}")
     print()
@@ -453,35 +491,8 @@ def main():
     print("Phase 1.5: Budget Check")
     print("-" * 70)
 
-    api_stats = client.get_api_stats()
-    remaining = api_stats["budget_remaining"]
-    needed = len(candidates)  # 1 historical call per candidate
-    print(f"  API calls remaining: {remaining}")
-    print(f"  Estimated calls needed: {needed} (1 per candidate)")
-
-    if needed > remaining:
-        # Trim candidates to fit budget
-        candidates = candidates[:remaining]
-        print(f"  WARNING: Trimmed to {len(candidates)} candidates to fit API budget")
-    else:
-        print("  Budget sufficient")
-    print()
-
-    # Timing diagnostics (Issue #352), counted AFTER the budget trim above so
-    # the population matches the candidates that actually enter Phase 2 (same
-    # convention as earnings-trade-analyzer). Mode A candidates carry a
-    # normalized earnings_timing from the FMP calendar; Mode B candidates
-    # carry whatever the input JSON already recorded, so leave the aggregate
-    # None rather than re-deriving a count that duplicates the upstream
-    # report's own metadata.
-    if mode == "A":
-        timing_candidates_total = len(candidates)
-        timing_unknown_count = sum(1 for c in candidates if c.get("earnings_timing") == "unknown")
-        timing_source = "fmp_stable_includeReportTimes"
-    else:
-        timing_candidates_total = None
-        timing_unknown_count = None
-        timing_source = None
+    eligible = len(candidates)
+    candidates = _fit_history_budget(candidates, client.get_api_stats()["budget_remaining"])
 
     # ========================================================================
     # Phase 2: Fetch Historical Data & Weekly Candle Analysis
@@ -491,6 +502,7 @@ def main():
 
     results = []
     excluded = []
+    any_evaluated = False
     for i, candidate in enumerate(candidates):
         symbol = candidate["symbol"]
         if (i + 1) % 10 == 0 or i == len(candidates) - 1:
@@ -499,6 +511,10 @@ def main():
         try:
             data = client.get_historical_prices(symbol, days=90)
         except ApiCallBudgetExceeded:
+            if not any_evaluated:
+                _exit_zero_result("history_budget_exhausted")
+            # Retries or endpoint fallback can cost more than the estimate.
+            candidates = candidates[:i]
             print(f"  WARNING: API budget exceeded at {symbol}. Processing collected data.")
             break
 
@@ -523,6 +539,7 @@ def main():
 
             # Apply min-gap filter (using actual price gap, not EPS estimate)
             if mode == "A" and abs(gap_pct) < args.min_gap:
+                any_evaluated = True
                 continue
 
             analysis = analyze_stock(
@@ -541,6 +558,7 @@ def main():
             continue
 
         if analysis:
+            any_evaluated = True
             print(
                 f"  {symbol:6} Stage: {analysis['stage']:14} "
                 f"Score: {analysis['composite_score']:5.1f} ({analysis['rating']})"
@@ -574,9 +592,7 @@ def main():
         "min_market_cap": args.min_market_cap if mode == "A" else None,
         "min_grade": args.min_grade if mode == "B" else None,
         "api_stats": api_stats,
-        "timing_unknown_count": timing_unknown_count,
-        "timing_candidates_total": timing_candidates_total,
-        "timing_source": timing_source,
+        **_history_metadata(candidates, eligible, mode),
     }
 
     if excluded:
@@ -629,6 +645,9 @@ def main():
                 f"  {i}. {r['symbol']:6} {r['stage']:14} "
                 f"Score: {r['composite_score']:5.1f} ({r['rating']})"
             )
+    elif metadata["budget_status"] == "partial":
+        print()
+        print("  No PEAD candidates found in the retained subset. Full result undetermined.")
     else:
         print()
         print("  No PEAD candidates found.")
@@ -715,6 +734,12 @@ _ZERO_RESULT_REASONS = {
         "API budget was exhausted before company profile fetching completed. "
         "Increase --max-api-calls or reduce --lookback-days and retry.",
     ),
+    "history_budget_exhausted": (
+        1,
+        "ERROR",
+        "The local API call budget ran out before any candidate could be evaluated "
+        "with historical prices. Increase --max-api-calls or narrow the input.",
+    ),
     "no_profiles_returned": (
         1,
         "ERROR",
@@ -737,6 +762,16 @@ _ZERO_RESULT_REASONS = {
         "No records in the input JSON met the minimum grade filter.",
     ),
 }
+
+
+def _exit_zero_result(reason: str):
+    """Print the ZERO_RESULT_REASON line and explanation, then exit without reports."""
+    exit_code, level, message = _ZERO_RESULT_REASONS.get(
+        reason, (1, "ERROR", f"No candidates found (reason: {reason}).")
+    )
+    print(f"ZERO_RESULT_REASON={reason}", file=sys.stderr)
+    print(f"  {level}: {message}", file=sys.stderr)
+    sys.exit(exit_code)
 
 
 def _get_candidates_mode_a(client: FMPClient, args) -> tuple[list[dict], Optional[str]]:
@@ -767,9 +802,13 @@ def _get_candidates_mode_a(client: FMPClient, args) -> tuple[list[dict], Optiona
 
     print(f"  Raw earnings events: {len(earnings)}")
 
-    # Get unique symbols (non-dict rows are ignored, never dereferenced).
-    symbols = list(
-        set(e.get("symbol", "") for e in earnings if isinstance(e, dict) and e.get("symbol"))
+    # Keep per-symbol profile fallback requests deterministic too.
+    symbols = sorted(
+        {
+            e["symbol"]
+            for e in earnings
+            if isinstance(e, dict) and isinstance(e.get("symbol"), str) and e["symbol"]
+        }
     )
     if not symbols:
         return [], "no_earnings_rows"
@@ -848,6 +887,9 @@ def _get_candidates_mode_a(client: FMPClient, args) -> tuple[list[dict], Optiona
     print(f"  Candidates after market cap filter: {len(candidates)}")
 
     if candidates:
+        # Set the order before budget trimming. Stable stage/score sorts
+        # preserve it for ties. Mode B keeps its upstream order.
+        candidates.sort(key=lambda c: (-c["market_cap"], c["symbol"]))
         return candidates, None
     if not any_usable_cap:
         return [], "profiles_missing_required_field:marketCap"
