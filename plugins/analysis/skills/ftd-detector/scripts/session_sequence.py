@@ -89,6 +89,25 @@ def _report(dropped: list[str], error: str | None) -> dict:
     return {"dropped_duplicates": dropped, "error": error}
 
 
+def session_mismatch(
+    sp500_date: str | None, nasdaq_date: str | None, nasdaq_label: str
+) -> dict | None:
+    """Compare the two normalized end dates, independent of the replay cutoff."""
+    if not sp500_date or not nasdaq_date or sp500_date == nasdaq_date:
+        return None
+    lagging = "sp500" if sp500_date < nasdaq_date else "nasdaq"
+    label = "S&P 500" if lagging == "sp500" else nasdaq_label
+    return {
+        "sp500": sp500_date,
+        "nasdaq": nasdaq_date,
+        "lagging_index": lagging,
+        "reason": (
+            f"Session date mismatch: S&P 500 ends on {sp500_date}, "
+            f"{nasdaq_label} ends on {nasdaq_date}. {label} is behind"
+        ),
+    }
+
+
 def sequence_note(report: dict) -> str:
     """Human-readable note for dropped duplicates, or "" when none were dropped."""
     dropped = report.get("dropped_duplicates") or []

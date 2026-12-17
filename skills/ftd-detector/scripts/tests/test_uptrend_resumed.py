@@ -6,7 +6,7 @@ as an FTD.
 """
 
 import pytest
-from helpers import assign_session_dates
+from helpers import align_session_dates, assign_session_dates
 from rally_tracker import analyze_single_index, get_market_state, resolve_parameters
 from test_stateful_replay import B, advance, distribution_bars, prefix, run
 
@@ -216,7 +216,8 @@ def dated(bars):
 
 def test_get_market_state_treats_a_resumed_index_as_confirmed_without_an_ftd():
     resumed = dated(prefix() + rise_bars(14))
-    correction = dated(prefix())
+    correction = prefix()
+    align_session_dates(resumed, correction)
     state = get_market_state(list(reversed(correction)), list(reversed(resumed)))
     assert state["nasdaq"]["state"] == "UPTREND_RESUMED"
     assert state["combined_state"] == "UPTREND_RESUMED"
@@ -233,6 +234,7 @@ def test_an_ftd_index_still_beats_a_resumed_index():
 
     ftd = dated(ftd_history())
     resumed = dated(prefix() + rise_bars(14))
+    align_session_dates(resumed, ftd)
     state = get_market_state(list(reversed(resumed)), list(reversed(ftd)))
     assert state["combined_state"] == "FTD_CONFIRMED"
     assert state["ftd_index"] == "NASDAQ"
@@ -294,6 +296,7 @@ def test_a_failed_ftd_on_the_other_index_does_not_override_a_resumed_uptrend(res
     resumed = dated(prefix() + rise_bars(14))
     failed = dated(ftd_history() + [B(100.0, low=97.9)])
     assert run(failed)["state"] == "FTD_INVALIDATED"
+    align_session_dates(resumed, failed)
     sp, nq = (resumed, failed) if resumed_first else (failed, resumed)
     result = assess(sp, nq)
     assert result["combined_state"] == "UPTREND_RESUMED"

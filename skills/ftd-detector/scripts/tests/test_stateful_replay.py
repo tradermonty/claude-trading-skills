@@ -8,7 +8,7 @@ import copy
 
 import pytest
 from ftd_lifecycle import assess_lifecycle
-from helpers import assign_session_dates
+from helpers import align_session_dates, assign_session_dates
 from rally_tracker import _Replay, analyze_single_index
 
 VOL = 1_000_000
@@ -633,7 +633,8 @@ def test_combined_market_status_follows_the_data_gap_and_correction_rules():
     from rally_tracker import get_market_state
 
     quiet = assign_session_dates([B(100.0 + 0.1 * (k % 2)) for k in range(30)])
-    correction = assign_session_dates(prefix())
+    correction = prefix()
+    align_session_dates(quiet, correction)
     state = get_market_state(list(reversed(quiet)), list(reversed(correction)))
     assert state["combined_state"] == "CORRECTION"
     assert state["market_status"] == "market_in_correction"

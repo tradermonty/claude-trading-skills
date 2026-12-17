@@ -30,6 +30,11 @@ def classify_risk(
     return "NORMAL"
 
 
+def highest_individual_risk(results: list[IndexResult]) -> str:
+    """Most restrictive single-symbol reading, without cross-index escalation."""
+    return max((r.risk_level for r in results), key=lambda lv: _RISK_ORDER[lv])
+
+
 def combine_index_risks(results: list[IndexResult]) -> str:
     """Combine per-index risks into an overall risk level.
 
@@ -55,4 +60,4 @@ def combine_index_risks(results: list[IndexResult]) -> str:
         if qqq.risk_level == "CAUTION" and spy.risk_level in ("CAUTION", "HIGH"):
             return "HIGH"
 
-    return max((r.risk_level for r in results), key=lambda lv: _RISK_ORDER[lv])
+    return highest_individual_risk(results)

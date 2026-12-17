@@ -38,6 +38,7 @@ _SIBLING_NAMES = (
     "dividend_history",
     "fmp_adapter",
     "ftd_lifecycle",
+    "session_sequence",
     "_fmp_compat",
 )
 
