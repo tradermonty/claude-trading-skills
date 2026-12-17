@@ -1381,8 +1381,10 @@ requires_git_orphan = pytest.mark.skipif(
 
 class _Publish:
     def __init__(self, root: Path, edition: Path) -> None:
+        # Hook selectors override cwd. Keep every Git and publisher subprocess
+        # local to this disposable fixture, including during pre-push.
         self.env = {
-            **os.environ,
+            **{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
             "GIT_CONFIG_GLOBAL": str(root / "gitconfig"),
             "GIT_CONFIG_NOSYSTEM": "1",
         }
@@ -1871,3 +1873,37 @@ def test_real_overrides_base_is_recorded_for_every_replaced_file() -> None:
     }
     assert {skill: set(files) for skill, files in manifest["overrides_base"].items()} == expected
     assert manifest["content_version"] == manifest["version"]
+
+
+@requires_git_orphan
+def test_publish_isolated_from_hook_repository(
+    publisher: _Publish, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    outer = publisher.work
+    git_dir = outer / ".git"
+    sentinel = outer / "f.txt"
+    sentinel.write_text("staged")
+    publisher.git("add", "f.txt")
+    sentinel.write_text("unstaged")
+
+    def snapshot():
+        return (
+            publisher.git("show-ref"),
+            publisher.git("remote", "-v"),
+            (git_dir / "config").read_bytes(),
+            (git_dir / "index").read_bytes(),
+            sentinel.read_bytes(),
+            sorted(path.name for path in outer.iterdir()),
+        )
+
+    before = snapshot()
+    monkeypatch.setenv("GIT_DIR", str(git_dir))
+    monkeypatch.setenv("GIT_WORK_TREE", str(outer))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(git_dir / "index"))
+    root = tmp_path / "nested"
+    root.mkdir()
+    nested = _Publish(root, publisher.edition)
+    result = nested.publish("aaaa111")
+    assert result.returncode == 0, result.stderr
+    assert len(nested.remote_log()) == 1
+    assert snapshot() == before
