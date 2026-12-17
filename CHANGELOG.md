@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- Claude directory edition 0.2.1: stops shipping the second logo copy at `assets/logo.png`, so the edition's images match the live 0.1.1 exactly (only `.claude-plugin/icon.png` and the skill's own `icon.svg`). The directory refused 0.1.2 because an update may not add images.
 - Claude directory edition 0.2.0: adds `scenario-analyzer`. Its edition override runs the scenario analysis and the critical review as two passes in one conversation instead of handing them to repo-level agents, and replaces the recommended stocks and final investment judgment with company exposure, key risks and what to monitor.
 - Claude directory edition 0.1.2: the logo also ships at `assets/logo.png`, the icon path the portal listing kept from the first submission, so the listing shows the logo instead of a placeholder. A `market-news-analyst` override shortens its description to lead with what the skill does.
 - Claude directory edition 0.1.1: the logo now ships as `.claude-plugin/icon.png` and `plugin.json` points `icon` there, where the directory listing reads it. 0.1.0 kept it at `assets/logo.png`, so the listing showed a placeholder.

@@ -560,10 +560,11 @@ def test_generated_metadata_fields(manifest: Path, src: Path, tmp_path: Path) ->
     assert plugin["author"] == {"name": "tradermonty"}
     assert (plugin_root / "skills" / SKILL / "SKILL.md").is_file()
     assert (plugin_root / ".claude-plugin" / "icon.png").is_file()
-    # The portal listing still points at the first submission path.
-    assert (plugin_root / "assets" / "logo.png").read_bytes() == (
+    assert (plugin_root / ".claude-plugin" / "icon.png").read_bytes() == (
         src / "assets" / "logo.png"
     ).read_bytes()
+    # Images must match the live version, which ships only the icon.
+    assert not (plugin_root / "assets").exists()
 
 
 def test_plugin_json_matches_existing_plugin_field_shape(
