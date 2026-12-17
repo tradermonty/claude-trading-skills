@@ -46,6 +46,8 @@ Date-only values cover the full ET day; timestamp values are exact cutoffs.
 | `weekly_drawdown_halt` | Week-to-date realized loss reaches 5.0% of account size | `HALTED` | Next Monday ET |
 | `monthly_drawdown_halt` | Month-to-date realized loss reaches 8.0% of account size | `HALTED` | First day of next ET month |
 
+Each loss limit is inclusive. Sum the decimal values of all eligible ledger entries, then compare the net loss with `account_size × percentage / 100`. Keep fractional cents on both sides through the comparison. For example, 2% of $10,007.15 equals $200.143. A loss of $200.142 stays below the limit, while $200.143 triggers a halt. JSON and Markdown retain fractional cents when present.
+
 Break-even terminal theses count as wins. This matches trader-memory-core monthly review behavior, where `pnl >= 0` is classified as a win.
 
 If multiple rules trigger, return the strictest state:

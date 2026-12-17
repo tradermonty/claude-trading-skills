@@ -295,3 +295,22 @@ def test_main_check_and_sync_round_trip(tmp_path: Path, monkeypatch: pytest.Monk
         ],
     )
     assert sync.main() == 0
+
+
+def test_plugin_check_rejects_local_files_even_when_in_source(tmp_path: Path) -> None:
+    source = _make_skill(tmp_path, "demo")
+    _write_plugin(tmp_path, "analysis", ["demo"])
+    logo = tmp_path / "logo.png"
+    logo.write_bytes(b"logo")
+    args = dict(plugins_dir=tmp_path / "plugins", skills_dir=tmp_path / "skills", logo_src=logo)
+    for name in (".env", "scripts/.coverage.worker", ".env.example"):
+        (source / name).write_text("fixture")
+    sync.sync_plugins(**args)
+    dest = tmp_path / "plugins/analysis/skills/demo"
+    assert not (dest / ".env").exists()
+    assert not (dest / "scripts/.coverage.worker").exists()
+    assert (dest / ".env.example").read_text() == "fixture"
+    assert sync.check_plugins(**args)
+    (dest / ".env").write_text("fixture")
+    assert not sync.check_plugins(**args)
+    assert (source / ".env").read_text() == "fixture"

@@ -111,10 +111,13 @@ TraderMonty Research は、このリポジトリのスキルの一部を Claude 
 
 ### Claude Web App で個別のスキルをアップロードする
 
-1. `skill-packages/` ディレクトリから使いたいスキルの `.skill` ファイル（ZIP形式）をダウンロードします。
+1. [GitHub Releases](https://github.com/tradermonty/claude-trading-skills/releases/latest) が空の場合は、[スキル一覧](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages)で使いたいファイル（例 `position-sizer.skill`）を開き、**Download raw file** を押します。`main` は開発版です。複数のファイルを組み合わせる場合は同じコミットから取得してください。
+   タグ付きのリリースがある場合はそちらを優先し、同じタグの `.skill` と `SHA256SUMS` を取得して[ハッシュを確認](https://github.com/tradermonty/claude-trading-skills/blob/main/docs/dev/release-compatibility.md)します。他のコミットのファイルにこのチェックサムは使えません。
 2. 個人アカウントでは **Settings > Capabilities** を開き、**Code execution and file creation** を有効にします。Team/Enterpriseでは組織オーナーによるSkillsの有効化が必要な場合があります。
 3. **Customize > Skills** を開き、ダウンロードした `.skill` ファイルをアップロードします。
 4. スキルが Customize > Skills に表示されることを確認し、必要に応じて有効化します。
+
+GitHub の **Code > Download ZIP** はリポジトリ全体を保存するため、アップロードには使えません。
 
 > アカウント別の設定とトラブルシューティングは、Anthropicの[最新のSkillsヘルプ](https://support.claude.com/en/articles/12512180-use-skills-in-claude)を参照してください。
 {: .note }

@@ -111,10 +111,13 @@ The other skills in this repository are not in this edition yet. To use them in 
 
 ### Claude web app: upload individual skills
 
-1. Download the `.skill` file (ZIP format) for the skill you want from the [`skill-packages/`](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages) directory.
+1. If [GitHub Releases](https://github.com/tradermonty/claude-trading-skills/releases/latest) is empty, open [skill-packages/](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages), choose one file such as `position-sizer.skill`, and click **Download raw file**. This is a development snapshot of `main`. Use the same commit for any related files.
+   When a tagged release is available, prefer its `.skill` asset and [verify the download](https://github.com/tradermonty/claude-trading-skills/blob/main/docs/dev/release-compatibility.md) with `SHA256SUMS` from the same tag. That checksum does not cover other revisions.
 2. For an individual account, open **Settings > Capabilities** and enable **Code execution and file creation**. Team and Enterprise users may need an organization owner to enable Skills.
 3. Open **Customize > Skills** and upload the downloaded `.skill` file.
 4. Confirm that the skill appears in Customize > Skills, and enable it if needed.
+
+The repository archive from GitHub’s **Code > Download ZIP** cannot be uploaded as an individual skill.
 
 > See Anthropic's [current Skills help](https://support.claude.com/en/articles/12512180-use-skills-in-claude) for account-specific setup and troubleshooting.
 {: .note }

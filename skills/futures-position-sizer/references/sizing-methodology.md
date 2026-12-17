@@ -26,6 +26,10 @@ contracts = math.floor(q)
 
 `Fraction(finite_float)` converts a float64 to the *exact* rational number it represents -- every float64 is a dyadic rational (an exact fraction with a power-of-2 denominator), so this conversion loses nothing. The division and floor that follow are then exact rational operations: `contracts * risk_per_contract <= risk_budget` holds *by construction*, with no epsilon, no iteration, and no float-representation edge case of any kind.
 
+When the displayed dollar amounts cannot reproduce the count before the contract cap, check `floor_details` in JSON or the unrounded values in the text report. For example, CL at 70.01 with a stop at 70.00 gives $10.000000000005116 per contract in binary floating-point arithmetic. With a $100 budget, the calculator floors the ratio to 9 even though the displayed cost is $10.00.
+
+The exact floor applies to the binary values produced by subtraction and multiplication. When the cent amounts yield a different floor or the displayed divisor is zero, the optional `floor_details` object gives the reason, unrounded `risk_budget_usd` and `risk_per_contract_usd`, and `contracts_before_cap`. The final `contracts` field includes any cap. The diagnostic also applies to zero-contract results and never changes the count. A genuine $99.99 budget at the same prices already gives 9 using displayed cents, so it needs no diagnostic.
+
 This design replaced two earlier float-heuristic attempts, both of which were bugs caught by independent user review across two rounds:
 
 1. **A relative epsilon** (`math.floor(q * (1 + 1e-9))`, an early plan-review addition meant to recover a contract lost to float64 under-counting at an exact `k * risk_per_contract` boundary). A relative nudge's *absolute* size grows with `q`, and at large scale (`q ~ 1e8`, a big account against a cheap contract) a `1e-9`-relative nudge was already large enough (~0.1 in absolute terms) to swallow a *genuine* fractional shortfall and round the contract count UP past the actual risk budget -- the reported repro was `q = 99999999.95` (a true 0.05-contract shortfall) rounding to `100,000,000` contracts, $50 over budget, still `SIZED`.

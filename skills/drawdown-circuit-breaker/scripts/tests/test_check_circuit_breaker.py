@@ -1855,7 +1855,11 @@ def test_write_reports_rejects_non_finite_output(tmp_path: Path):
     assert list(output_dir.glob("circuit_breaker_decision_*.json")) == []
 
 
-def test_overflowing_derived_threshold_fails_without_report(tmp_path: Path):
+@pytest.mark.parametrize(
+    "account,pct",
+    [("1e308", "1e308"), ("1e-308", "1e-308"), ("100000", "5e-324")],
+)
+def test_out_of_range_derived_threshold_fails_without_report(tmp_path: Path, account, pct):
     output_dir = tmp_path / "reports"
 
     exit_code = main(
@@ -1863,9 +1867,9 @@ def test_overflowing_derived_threshold_fails_without_report(tmp_path: Path):
             "--state-dir",
             str(tmp_path / "missing"),
             "--account-size",
-            "1e308",
+            account,
             "--max-daily-loss-pct",
-            "1e308",
+            pct,
             "--output-dir",
             str(output_dir),
             "--json-only",
@@ -1916,3 +1920,166 @@ def test_missing_calendar_dependency_exits_2_with_hint(tmp_path: Path, monkeypat
     assert "ERROR: pandas-market-calendars library not found" in captured.err
     assert "requirements.txt" in captured.err
     assert not (tmp_path / "reports").exists()
+
+
+@pytest.mark.parametrize(
+    "account,cents,as_of,rule",
+    [
+        (10007, 20014, "2026-07-01", "max_daily_loss"),
+        (10003, 50015, "2026-07-02", "weekly_drawdown_halt"),
+        (10007, 80056, "2026-07-09", "monthly_drawdown_halt"),
+    ],
+)
+@pytest.mark.parametrize("offset", [-1, 0, 1])
+def test_review_inclusive_loss_limits(tmp_path, account, cents, as_of, rule, offset):
+    # Isolate each 2/5/8% window by moving the evaluation date, not the close.
+    write_thesis(
+        tmp_path,
+        "th_loss",
+        exit_date="2026-07-01T12:00:00-04:00",
+        pnl_dollars=-(cents + offset) / 100,
+    )
+    result = evaluate_state(tmp_path, account_size=account, as_of=as_of)
+    assert result["recommendation"] == ("HALTED" if offset >= 0 else "TRADING_ALLOWED")
+    assert [r["rule"] for r in result["triggered_rules"]] == ([rule] if offset >= 0 else [])
+    if offset >= 0:
+        triggered = result["triggered_rules"][0]
+        assert triggered["threshold"] == cents / 100
+        assert triggered["observed"] == -(cents + offset) / 100
+        report = generate_markdown_report(result)
+        assert f"observed {triggered['observed']}, threshold {triggered['threshold']}" in report
+
+
+@pytest.mark.parametrize(
+    "second_leg,expected",
+    [
+        ("-49.99999999999998", "TRADING_ALLOWED"),
+        ("-49.99999999999999", "HALTED"),
+        ("-50.00000000000000", "HALTED"),
+    ],
+)
+def test_ledger_preserves_decimal_tokens_at_the_limit(tmp_path, second_leg, expected):
+    # Writing Python floats with safe_dump would already lose the deciding digits.
+    (tmp_path / "th_loss.yaml").write_text(
+        f"""thesis_id: th_loss
+ticker: TEST
+status: PARTIALLY_CLOSED
+entry: {{actual_price: 100.0, actual_date: '2026-07-01'}}
+position: {{shares_remaining: 1.0}}
+status_history:
+  - {{status: PARTIALLY_CLOSED, at: '2026-07-02T10:00:00-04:00', realized_pnl: -150.00000000000001}}
+  - {{status: PARTIALLY_CLOSED, at: '2026-07-02T11:00:00-04:00', realized_pnl: {second_leg}}}
+""",
+        encoding="utf-8",
+    )
+    result = evaluate_state(tmp_path, account_size=10_000)
+    assert result["data_quality"] == "OK"
+    assert result["recommendation"] == expected
+    assert [r["rule"] for r in result["triggered_rules"]] == (
+        ["max_daily_loss"] if expected == "HALTED" else []
+    )
+
+
+def test_legacy_outcome_keeps_decimal_precision_without_retyping_other_fields(tmp_path):
+    path = write_thesis(tmp_path, "th_loss", pnl_dollars=-200.0)
+    source = path.read_text(encoding="utf-8").replace(
+        "pnl_dollars: -200.0", "pnl_dollars: -199.99999999999999999"
+    )
+    path.write_text(source, encoding="utf-8")
+    theses, quality, _ = load_theses(tmp_path)
+    assert quality == "OK"
+    assert isinstance(theses[0]["outcome"]["pnl_pct"], float)
+    result = evaluate_state(tmp_path, account_size=10_000)
+    assert result["recommendation"] == "TRADING_ALLOWED"
+    assert result["metrics"]["consecutive_losses"] == 1
+    assert "199.99999999999999999" in result["rationale"]
+    assert "199.99999999999999999" in generate_markdown_report(result)
+
+
+@pytest.mark.parametrize("source", ["account", "percentage", "config"])
+def test_threshold_inputs_keep_decimal_precision_until_comparison(tmp_path, source):
+    write_thesis(tmp_path, "th_loss", pnl_dollars=-200.0)
+    # Each exact threshold is just above $200. All would round to $200 in binary.
+    account = "10000.0000000000001" if source == "account" else "10000"
+    args = ["--account-size", account, "--state-dir", str(tmp_path), "--as-of", "2026-07-02"]
+    if source == "percentage":
+        args += ["--max-daily-loss-pct", "2.0000000000000001"]
+    if source == "config":
+        config = tmp_path / "config.json"
+        config.write_text('{"max_daily_loss_pct": 2.0000000000000001}', encoding="utf-8")
+        args += ["--config", str(config)]
+    out = tmp_path / "reports"
+    assert main([*args, "--output-dir", str(out)]) == 0
+    payload = json.loads(next(out.glob("*.json")).read_text(encoding="utf-8"))
+    assert payload["recommendation"] == "TRADING_ALLOWED"
+    expected = "200.000000000000002" if source == "account" else "200.00000000000001"
+    assert expected in payload["rationale"]
+
+
+@pytest.mark.parametrize(
+    "last_leg,total,expected",
+    [
+        (-0.142, -200.142, "TRADING_ALLOWED"),
+        (-0.143, -200.143, "HALTED"),
+        (-0.144, -200.144, "HALTED"),
+    ],
+)
+def test_sub_cent_ledger_and_limit_are_compared_before_rounding(
+    tmp_path, last_leg, total, expected
+):
+    # An account of 10,007.15 has a 2% daily limit of exactly 200.143.
+    write_thesis(
+        tmp_path,
+        "th_loss",
+        status="PARTIALLY_CLOSED",
+        history=[
+            {"status": "PARTIALLY_CLOSED", "at": "2026-07-02T10:00:00-04:00", "realized_pnl": pnl}
+            for pnl in (-199.9, -0.1, last_leg)
+        ],
+    )
+    result = evaluate_state(tmp_path, account_size=10_007.15)
+    assert result["data_quality"] == "OK"
+    assert result["recommendation"] == expected
+    assert result["metrics"]["realized_pnl_today"] == total
+    json_path, md_path = write_reports(result, tmp_path / "reports", json_only=False)
+    payload = json.loads(json_path.read_text(encoding="utf-8"))
+    report = md_path.read_text(encoding="utf-8")
+    assert f"| Realized P&L today | {total} |" in report
+    if expected == "HALTED":
+        rule = payload["triggered_rules"][0]
+        assert rule["threshold"] == 200.143
+        assert rule["observed"] == total
+        assert f"observed {total}, threshold 200.143" in report
+
+
+@pytest.mark.parametrize(
+    "before,after,loss,rule",
+    [
+        ("2026-07-02", "2026-07-03", -200.14, "max_daily_loss"),
+        ("2026-07-05", "2026-07-06", -500.35, "weekly_drawdown_halt"),
+        ("2026-07-31", "2026-08-01", -800.56, "monthly_drawdown_halt"),
+    ],
+)
+def test_loss_windows_roll_over_at_et_midnight(tmp_path, before, after, loss, rule):
+    # Both instants have the same UTC date. Only the ET date changes.
+    write_thesis(tmp_path, "th_loss", exit_date=f"{before}T12:00:00-04:00", pnl_dollars=loss)
+    previous = evaluate_state(tmp_path, account_size=10007, as_of=f"{after}T03:59:59Z")
+    following = evaluate_state(tmp_path, account_size=10007, as_of=f"{after}T04:00:00Z")
+    assert rule in [r["rule"] for r in previous["triggered_rules"]]
+    assert rule not in [r["rule"] for r in following["triggered_rules"]]
+
+
+@pytest.mark.parametrize(
+    "when,expected",
+    [
+        ("2026-07-02T11:59:59-04:00", "COOLDOWN"),
+        ("2026-07-02T12:00:00-04:00", "TRADING_ALLOWED"),
+        ("2026-07-02T12:00:01-04:00", "TRADING_ALLOWED"),
+    ],
+)
+def test_review_24_hour_cooldown(tmp_path, when, expected):
+    for hour in (11, 12):
+        write_thesis(
+            tmp_path, f"th_loss{hour}", exit_date=f"2026-07-01T{hour}:00:00-04:00", pnl_dollars=-1
+        )
+    assert evaluate_state(tmp_path, as_of=when)["recommendation"] == expected
