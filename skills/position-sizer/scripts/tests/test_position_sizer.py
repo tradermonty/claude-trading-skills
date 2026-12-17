@@ -1005,3 +1005,211 @@ class TestOutput:
             cwd=str(Path(__file__).resolve().parents[4]),
         )
         assert result.returncode != 0
+
+
+@pytest.mark.parametrize("fractional,shares,risk", [(False, 33, 99), (True, 33.33, 99.99)])
+def test_review_three_dollar_stop(fractional, shares, risk):
+    # $100 buys 33 whole or 3333 hundredths of a share at $3 risk/share.
+    result = calculate_position(
+        SizingParameters(
+            account_size=10_000,
+            entry_price=100,
+            stop_price=97,
+            risk_pct=1,
+            fractional_shares=fractional,
+            share_precision=2,
+        )
+    )
+    assert result["final_recommended_shares"] == shares
+    assert result["final_risk_dollars"] == risk
+
+
+def test_review_small_positive_kelly():
+    # At even odds half Kelly = p - 1/2 = 6/100000, with $1 at risk per share.
+    result = calculate_position(
+        SizingParameters(
+            account_size=100_000,
+            entry_price=100,
+            stop_price=99,
+            win_rate=0.50006,
+            avg_win=1,
+            avg_loss=1,
+        )
+    )
+    assert (result["final_recommended_shares"], result["final_risk_dollars"]) == (6, 6)
+    assert result["final_risk_pct"] == 0.006
+
+
+@pytest.mark.parametrize(
+    "win_rate,half_pct,dollars",
+    [
+        (0.50006, 0.006, 6),  # rounding the percentage up would give $10
+        (0.50014, 0.014, 14),  # rounding down would give $10
+        (0.500001, 0.0001, 0.1),  # a positive budget even below 0.005%
+        (0.5, 0, 0),
+        (0.49, 0, 0),
+    ],
+)
+def test_kelly_budget_and_shares_use_the_same_fraction(win_rate, half_pct, dollars):
+    inputs = dict(account_size=100_000, win_rate=win_rate, avg_win=1, avg_loss=1)
+    budget = calculate_position(SizingParameters(**inputs))
+    assert budget["recommended_risk_budget"] == dollars
+    assert budget["recommended_risk_budget_pct"] == half_pct
+    assert budget["calculations"]["kelly"]["kelly_pct"] == 2 * half_pct
+
+    with_stop = calculate_position(
+        SizingParameters(**inputs, entry_price=100, stop_price=99, fractional_shares=True)
+    )
+    assert with_stop["final_recommended_shares"] == dollars
+    assert with_stop["final_risk_dollars"] == dollars
+    assert with_stop["final_risk_pct"] == half_pct
+    without_stop = calculate_position(SizingParameters(**inputs, entry_price=1))
+    assert without_stop["final_recommended_shares"] == int(dollars)
+    assert without_stop["final_risk_dollars"] is None
+
+
+@pytest.mark.parametrize(
+    "caps,shares,binding",
+    [
+        ({}, 0.85, None),
+        ({"max_position_pct": 0.05}, 0.5, "max_position_pct"),
+        ({"max_sector_pct": 5, "current_sector_exposure": 4.975}, 0.25, "max_sector_pct"),
+    ],
+)
+def test_kelly_fractional_floor_and_constraints(caps, shares, binding):
+    result = calculate_position(
+        SizingParameters(
+            account_size=100_000,
+            win_rate=0.50006,
+            avg_win=1,
+            avg_loss=1,
+            entry_price=100,
+            stop_price=93,
+            fractional_shares=True,
+            share_precision=2,
+            **caps,
+        )
+    )
+    assert result["final_recommended_shares"] == shares  # $6 / $7 = 0.857... before caps
+    assert result["binding_constraint"] == binding
+    assert result["final_risk_dollars"] <= 6
+
+
+def test_kelly_repeating_fraction_preserves_exact_share_boundary():
+    # W = 1/2 and R = 3/2 give half Kelly = 1/12. Exactly $100 is available.
+    result = calculate_position(
+        SizingParameters(
+            account_size=1_200, win_rate=0.5, avg_win=3, avg_loss=2, entry_price=101, stop_price=100
+        )
+    )
+    assert result["final_recommended_shares"] == 100
+
+
+@pytest.mark.parametrize("shares_mode", [False, True])
+def test_kelly_cli_reports_small_percentages(tmp_path, monkeypatch, capsys, shares_mode):
+    argv = [
+        "position_sizer.py",
+        "--account-size",
+        "100000",
+        "--win-rate",
+        "0.50006",
+        "--avg-win",
+        "1",
+        "--avg-loss",
+        "1",
+        "--output-dir",
+        str(tmp_path),
+    ]
+    if shares_mode:
+        argv.extend(["--entry", "100", "--stop", "99"])
+    monkeypatch.setattr(sys, "argv", argv)
+    main()
+    stdout = capsys.readouterr().out
+    payload = json.loads(next(tmp_path.glob("*.json")).read_text(encoding="utf-8"))
+    markdown = next(tmp_path.glob("*.md")).read_text(encoding="utf-8")
+    assert payload["calculations"]["kelly"]["half_kelly_pct"] == 0.006
+    for display in (stdout, markdown):
+        assert "$6.00" in display
+        assert "0.006%" in display
+    if shares_mode:
+        assert payload["final_recommended_shares"] == 6
+        assert payload["final_risk_dollars"] == 6
+    else:
+        assert payload["recommended_risk_budget"] == 6
+
+
+@pytest.mark.parametrize(
+    "flag,value",
+    [
+        ("--win-rate", "0.50000999999999999"),
+        ("--avg-win", "0.99999999999999999"),
+        ("--avg-loss", "1.0000000000000001"),
+        ("--account-size", "99999.999999999999"),
+        ("--entry", "100.000000000000001"),
+        ("--stop", "98.999999999999999"),
+        ("--max-position-pct", "0.099999999999999999999999999999999"),
+        ("--max-sector-pct", "0.099999999999999999999999999999999"),
+    ],
+)
+def test_kelly_cli_does_not_round_up_to_a_whole_share(flag, value, tmp_path, monkeypatch, capsys):
+    # The base case affords exactly one share. Each override puts either the
+    # risk budget or the position cap just below that boundary.
+    args = {
+        "--account-size": "100000",
+        "--entry": "100",
+        "--stop": "99",
+        "--win-rate": "0.50001",
+        "--avg-win": "1",
+        "--avg-loss": "1",
+        "--output-dir": str(tmp_path),
+        flag: value,
+    }
+    monkeypatch.setattr(sys, "argv", ["position_sizer.py", *(f"{k}={v}" for k, v in args.items())])
+    main()
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    assert report["final_recommended_shares"] == 0
+    assert report["exact_input_decimals"] == {flag[2:].replace("-", "_"): value}
+    assert "Final: 0 shares" in capsys.readouterr().out
+    markdown = next(tmp_path.glob("*.md")).read_text()
+    assert "**Shares:** 0" in markdown
+    assert value in markdown
+
+
+@pytest.mark.parametrize(
+    "rate,extra,key,expected",
+    [
+        # Just above a half-cent tie. Losing the last digit rounds to $1.00.
+        ("0.50001005000000001", [], "recommended_risk_budget", 1.01),
+        (
+            "0.50000999999999999",
+            ["--entry", "1", "--fractional"],
+            "final_recommended_shares",
+            0.9999,
+        ),
+    ],
+)
+def test_kelly_cli_precise_budget_and_fractional_floor(
+    rate, extra, key, expected, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "position_sizer.py",
+            "--account-size",
+            "100000",
+            "--win-rate",
+            rate,
+            "--avg-win",
+            "1",
+            "--avg-loss",
+            "1",
+            "--output-dir",
+            str(tmp_path),
+            *extra,
+        ],
+    )
+    main()
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    assert report[key] == expected
+    assert report["exact_input_decimals"]["win_rate"] == rate

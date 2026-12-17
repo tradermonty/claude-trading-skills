@@ -111,7 +111,7 @@ The reported stop must be positive and below entry. Share sizing and final risk 
 
 ### ATR Multiplier Guidance
 
-When both a stop price and ATR inputs are provided in risk-percentage mode, sizing and the reported risk (`final_risk_*`) follow the ATR-based method — the method that set the share count — and the explicit stop is ignored for risk reporting. In Kelly shares mode the stop (or entry price) drives shares and risk instead, and ATR inputs are ignored (Kelly budget mode takes no prices and reports no risk figures). Risk dollars and percentage round half-up (ties report the larger risk); other rounded outputs in this skill use Python's default half-even `round()`, and only `final_risk_*` rounds half-up by design.
+When both a stop price and ATR inputs are provided in risk-percentage mode, sizing and the reported risk (`final_risk_*`) follow the ATR-based method — the method that set the share count — and the explicit stop is ignored for risk reporting. In Kelly shares mode the stop (or entry price) drives shares and risk instead, and ATR inputs are ignored. Final risk dollars round half-up to cents. Risk percentages round half-up to two places in fixed fractional and ATR modes. Kelly percentages retain extra precision for small budgets.
 
 | Multiplier | Stop Width | Style |
 |-----------|-----------|-------|
@@ -153,12 +153,13 @@ The Kelly Criterion calculates the mathematically optimal fraction of capital to
 ### Formula
 
 ```
-R         = avg_win / avg_loss       (payoff ratio)
-kelly_pct = W - (1 - W) / R          (full Kelly percentage)
-half_kelly = kelly_pct / 2            (practical recommendation)
+R             = avg_win / avg_loss
+full_fraction = max(0, W - (1 - W) / R)
+half_fraction = full_fraction / 2
+risk_budget   = account_size * half_fraction
 ```
 
-Where W = historical win rate (0 to 1).
+W is the historical win rate, strictly between 0 and 1. Multiply a fraction by 100 to display it as a percentage. Both modes use the unrounded half fraction throughout sizing.
 
 ### Full Kelly vs. Half Kelly
 
@@ -191,9 +192,11 @@ Example:
 
 ### Two Modes of Use
 
-1. **Budget Mode** (no entry price): Returns a recommended risk budget as a percentage of account. Useful for capital allocation planning before identifying specific entries.
+1. **Budget mode** returns the Half Kelly percentage and dollar budget when no entry price is supplied. The reported dollar budget rounds to cents, with ties to even.
 
-2. **Shares Mode** (with entry and stop): Converts the half-Kelly budget into a specific share count using the entry/stop distance.
+2. **Shares mode** divides the unrounded budget by the entry-to-stop distance. With an entry alone it divides by the entry price and leaves stop-based risk undefined. The script floors shares to the selected precision before applying portfolio caps.
+
+For equal average wins and losses and a win rate of 0.50006, full Kelly is 0.012% and Half Kelly is 0.006%. A $100,000 account has a $6 budget, which permits six shares with a $100 entry and a $99 stop.
 
 ### When to Use
 

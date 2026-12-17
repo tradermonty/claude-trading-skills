@@ -58,6 +58,10 @@ The default rules are:
 | Weekly drawdown halt | 5.0% of account | HALTED | Next Monday ET |
 | Monthly drawdown halt | 8.0% of account | HALTED | First day of next month ET |
 
+Loss limits include equality. The checker sums decimal P&L and compares it
+to the account percentage before rounding either side, including fractional
+cents. The JSON and Markdown reports preserve fractional cents.
+
 Day, week, and month boundaries use `America/New_York`. Date-only producer
 timestamps from `trader-memory-core` are counted on the named ET date. Set
 `--as-of` for deterministic evaluation; date-only `--as-of` values cover the

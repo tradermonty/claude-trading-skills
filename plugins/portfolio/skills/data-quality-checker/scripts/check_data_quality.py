@@ -240,18 +240,22 @@ MONTH_MAP: dict[str, int] = {
 }
 
 
+_WEEKDAY_ABBREVS_EN: dict[str, int] = {
+    "tues": 1,
+    "weds": 2,
+    "thur": 3,
+    "thurs": 3,
+}
+
+
 def _resolve_en_weekday(weekday_str: str) -> int | None:
     """Resolve an English weekday string to a weekday number (Monday=0)."""
+    if not weekday_str.isascii():
+        return None
     lower = weekday_str.lower()
-    # Try exact match first
     if lower in WEEKDAY_MAP_EN:
         return WEEKDAY_MAP_EN[lower]
-    # Try 3-char prefix match
-    prefix = lower[:3]
-    for name, val in WEEKDAY_MAP_EN.items():
-        if name == prefix:
-            return val
-    return None
+    return _WEEKDAY_ABBREVS_EN.get(lower)
 
 
 def infer_year(

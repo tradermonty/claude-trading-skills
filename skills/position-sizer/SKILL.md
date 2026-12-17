@@ -137,7 +137,9 @@ Present the final recommendation including:
 
 ## Output Format
 
-In ATR mode, the script rounds the derived stop to cents and uses the distance from entry to that reported stop for share sizing and `final_risk_*`. The rounded stop must be positive and below entry. In risk-percentage mode (no Kelly inputs), when both `--stop` and `--atr` are supplied, the ATR-derived stop appears in `parameters.stop_price` and takes precedence over `--stop`. In Kelly shares mode the stop (or entry price) drives shares and risk instead, and ATR inputs are ignored (Kelly budget mode takes no prices and reports no risk figures). Risk dollars and percentage round half-up (ties report the larger risk).
+In ATR mode, the script rounds the derived stop to cents and uses the distance from entry to that reported stop for share sizing and `final_risk_*`. The rounded stop must be positive and below entry. In risk-percentage mode (no Kelly inputs), when both `--stop` and `--atr` are supplied, the ATR-derived stop appears in `parameters.stop_price` and takes precedence over `--stop`. Risk dollars and percentages in this mode round half-up to two places.
+
+Kelly uses the unrounded Half Kelly fraction for both the dollar budget and share count. With an entry price, the script divides the budget by the entry-to-stop distance or by the entry price if the stop is absent. Kelly ignores ATR inputs. Kelly percentages retain extra precision in the reports, and final risk dollars round half-up to cents.
 
 ### JSON Report
 
