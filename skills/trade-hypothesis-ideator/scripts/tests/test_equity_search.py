@@ -172,3 +172,9 @@ def test_unknown_fields_rejected(inputs, mutate):
     mutate(*inputs)
     with pytest.raises(ValueError, match="unexpected"):
         search(*inputs)
+
+
+def test_tested_entry_requires_seen_periods(inputs):
+    inputs[1]["entries"][1]["seen_periods"] = []
+    with pytest.raises(ValueError, match="seen_periods"):
+        search(*inputs)

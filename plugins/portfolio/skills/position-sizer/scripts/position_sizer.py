@@ -10,12 +10,13 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
 import sys
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from fractions import Fraction
+from pathlib import Path
+from uuid import uuid4
 
 CENT = Decimal("0.01")
 
@@ -512,6 +513,26 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _write_reports(directory: Path, result: dict) -> tuple[Path, Path]:
+    """Create one matching pair without truncating any existing report."""
+    directory.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    stem = f"position_sizer_{timestamp}_{uuid4().hex}"
+    paths = directory / f"{stem}.json", directory / f"{stem}.md"
+    contents = json.dumps(result, indent=2, default=float), generate_markdown_report(result)
+    created = []
+    try:
+        for path, content in zip(paths, contents):
+            with path.open("x", encoding="utf-8") as stream:
+                created.append(path)
+                stream.write(content)
+    except OSError:
+        for path in created:
+            path.unlink(missing_ok=True)
+        raise
+    return paths
+
+
 def main() -> None:
     """CLI entry point."""
     parser = build_parser()
@@ -572,18 +593,12 @@ def main() -> None:
         result["exact_input_decimals"] = precise_inputs
 
     # Output
-    os.makedirs(args.output_dir, exist_ok=True)
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-
-    json_path = os.path.join(args.output_dir, f"position_sizer_{timestamp}.json")
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(result, f, indent=2, default=float)
+    try:
+        json_path, md_path = _write_reports(Path(args.output_dir), result)
+    except OSError as exc:
+        print(f"Error: cannot save reports: {exc}", file=sys.stderr)
+        sys.exit(1)
     print(f"JSON report: {json_path}")
-
-    md_report = generate_markdown_report(result)
-    md_path = os.path.join(args.output_dir, f"position_sizer_{timestamp}.md")
-    with open(md_path, "w", encoding="utf-8") as f:
-        f.write(md_report)
     print(f"Markdown report: {md_path}")
 
     # Also print summary to stdout

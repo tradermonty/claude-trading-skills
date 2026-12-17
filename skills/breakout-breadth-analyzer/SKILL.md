@@ -100,3 +100,5 @@ FMP_API_KEY=... python3 skills/breakout-breadth-analyzer/scripts/analyze_breakou
 - `references/input-schema.md`: input and output schemas.
 - `assets/sample/`: synthetic bars, snapshots and calendar for a quick run. The data is invented and says nothing about the market.
 - Tests: `python3 -m pytest skills/breakout-breadth-analyzer/scripts/tests -q`.
+
+CLI exit codes are 0 for success, 1 for data, network or file errors, and 2 for usage errors or a missing dependency. Missing dependencies include a requirements.txt hint.
