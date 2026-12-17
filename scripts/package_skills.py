@@ -2,8 +2,9 @@
 """Build distributable .skill archives from source skill directories.
 
 Distribution packages intentionally exclude tests and local build artifacts.
-Those files are useful in the repository, but they add weight and trigger
-security-scanner noise when users install .skill archives in Claude Web App.
+Keep only explicitly public .env.example and .env.template files among dotenv
+variants. Never put credentials in these templates. Coverage data and local
+environment files are excluded at every depth, including in plugin copies.
 """
 
 from __future__ import annotations
@@ -38,6 +39,12 @@ REQUIREMENTS_FILE = "requirements.txt"
 
 def should_include(relative_path: Path) -> bool:
     """Return True when a source path should be included in a .skill archive."""
+    for component in relative_path.parts:
+        name = component.casefold()
+        if name in {".env", ".envrc", ".coverage"} or name.startswith((".coverage.", ".envrc.")):
+            return False
+        if name.startswith(".env.") and name not in {".env.example", ".env.template"}:
+            return False
     if any(part in EXCLUDED_DIR_NAMES for part in relative_path.parts):
         return False
     if relative_path.name in EXCLUDED_FILE_NAMES:
