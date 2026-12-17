@@ -24,6 +24,7 @@ import sys
 from datetime import datetime
 from typing import Optional
 
+from _report_provenance import capture, documented
 from fmp_client import FMPClient
 
 # Machine-readable zero-result reasons (Issue #969). One ZERO_RESULT_REASON=<code> line on
@@ -433,6 +434,7 @@ def print_usage():
     print("  Progress messages are written to stderr", file=sys.stderr)
 
 
+@capture
 def main():
     """Main execution"""
     # Check for help flag
@@ -481,7 +483,7 @@ def main():
 
     if len(earnings) == 0:
         print("⚠️  Warning: No earnings announcements found for date range", file=sys.stderr)
-        print(json.dumps([], indent=2))
+        print(json.dumps(documented([]), indent=2))
         sys.exit(_emit_zero_result("earnings_calendar_empty_unverified"))
 
     # Step 2: Fetch company profiles
@@ -497,7 +499,7 @@ def main():
 
     if len(filtered_earnings) == 0:
         print("⚠️  Warning: No companies with market cap >$2B found", file=sys.stderr)
-        print(json.dumps([], indent=2))
+        print(json.dumps(documented([]), indent=2))
         reason = explain_empty_filter(
             earnings, profiles, client.MIN_MARKET_CAP, client.us_only, client.US_EXCHANGES
         )
@@ -518,7 +520,7 @@ def main():
     # Output JSON to stdout
     print("", file=sys.stderr)
     print("✓ Complete! Writing JSON output...", file=sys.stderr)
-    print(json.dumps(sorted_earnings, indent=2))
+    print(json.dumps(documented(sorted_earnings), indent=2))
 
 
 if __name__ == "__main__":

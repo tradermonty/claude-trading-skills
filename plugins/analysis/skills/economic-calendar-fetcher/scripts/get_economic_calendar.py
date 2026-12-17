@@ -13,6 +13,7 @@ import sys
 from datetime import datetime, timedelta
 from typing import Optional
 
+from _report_provenance import capture, documented
 from fmp_client import FMPClient
 
 # Mirror the versioned economic-calendar contract without a repo-only import:
@@ -164,7 +165,7 @@ def format_event_output(events: list[dict], output_format: str = "json") -> str:
         Formatted string
     """
     if output_format == "json":
-        return json.dumps(events, indent=2, ensure_ascii=False)
+        return json.dumps(documented(events), indent=2, ensure_ascii=False)
 
     elif output_format == "text":
         lines = []
@@ -204,6 +205,7 @@ def format_event_output(events: list[dict], output_format: str = "json") -> str:
         raise ValueError(f"Unknown output format: {output_format}")
 
 
+@capture
 def main():
     """Main execution function."""
     parser = argparse.ArgumentParser(

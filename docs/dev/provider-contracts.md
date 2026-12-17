@@ -566,7 +566,7 @@ Before this change `scan --fmp-universe` exited 0 in every empty case above and
 printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 
 **earnings-calendar** (`fetch_earnings_fmp.py`, `_ZERO_RESULT_REASONS`,
-`explain_empty_filter`). The reason line is printed after the (empty) `[]` JSON is
+`explain_empty_filter`). The reason line is printed after the JSON report with empty `results` is
 written to stdout. The run is decided per earnings symbol: a symbol counts as evaluated
 only if the market-cap floor or the US-exchange filter rejected it on usable data (a
 finite numeric `marketCap`; a string `exchange` unless `us_only` is off). A symbol

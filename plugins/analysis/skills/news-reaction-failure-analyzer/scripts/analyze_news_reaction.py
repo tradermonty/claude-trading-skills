@@ -55,6 +55,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from _report_provenance import capture, documented
+
 try:
     import requests
 except ImportError:  # pragma: no cover - environment guard
@@ -769,7 +771,9 @@ def build_run_context(
 
 
 def generate_json_report(output: dict[str, Any], output_path: str) -> None:
-    Path(output_path).write_text(json.dumps(output, indent=2, sort_keys=False), encoding="utf-8")
+    Path(output_path).write_text(
+        json.dumps(documented(output), indent=2, sort_keys=False), encoding="utf-8"
+    )
 
 
 def _fmt(value: Any, digits: int = 2) -> str:
@@ -958,6 +962,7 @@ def _insufficient_evidence_output(
     }
 
 
+@capture
 def main() -> None:
     args = parse_arguments()
     print("=" * 72)

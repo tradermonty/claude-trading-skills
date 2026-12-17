@@ -22,6 +22,8 @@ import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from _report_provenance import capture, documented
+
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -72,6 +74,7 @@ def parse_arguments():
     return args
 
 
+@capture
 def main():
     args = parse_arguments()
 
@@ -335,7 +338,7 @@ def _run(args, client):
     json_file = os.path.join(args.output_dir, f"ftd_detector_{timestamp}.json")
     md_file = os.path.join(args.output_dir, f"ftd_detector_{timestamp}.md")
 
-    generate_json_report(analysis, json_file)
+    generate_json_report(documented(analysis), json_file)
     generate_markdown_report(analysis, md_file)
 
     print()

@@ -231,6 +231,7 @@ class FMPClient:
             if response.status_code == 200:
                 self.retry_count = 0  # Reset on success
                 payload = response.json()
+@@OBSERVE@@
                 self._last_error = None if payload else "missing_data"
                 return payload
 

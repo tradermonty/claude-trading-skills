@@ -31,6 +31,8 @@ from datetime import datetime, timedelta
 from numbers import Real
 from typing import Optional
 
+from _report_provenance import capture
+
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -395,6 +397,7 @@ def analyze_stock(
     }
 
 
+@capture
 def main():
     args = parse_arguments()
 

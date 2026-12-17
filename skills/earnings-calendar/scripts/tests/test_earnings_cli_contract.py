@@ -154,7 +154,9 @@ def test_fetch_to_report_pipeline(monkeypatch, tmp_path, capsys):
     fetch_args(monkeypatch)
     fetcher.main()
     captured = capsys.readouterr()
-    payload = json.loads(captured.out)
+    report = json.loads(captured.out)
+    assert report["data_provenance"]["provider"] == "local"  # transport replaced in this test
+    payload = report["results"]
     assert sorted(seen) == ["EARLY", "FOREIGN", "LATE", "SMALL", "UNAVAILABLE"]
     assert [row["symbol"] for row in payload] == ["EARLY", "LATE"]
     assert [row["timing"] for row in payload] == ["BMO", "AMC"]
@@ -183,7 +185,7 @@ def test_fetch_to_report_pipeline(monkeypatch, tmp_path, capsys):
 
 
 @pytest.mark.parametrize("has_earnings", [False, True])
-def test_empty_fetch_outputs_array(monkeypatch, capsys, has_earnings):
+def test_empty_fetch_outputs_empty_results(monkeypatch, capsys, has_earnings):
     # gh-672: one calendar request per day of the 2026-09-07..2026-09-11
     # window (5 days), then one profile request when a symbol was found.
     day_rows = [{"symbol": "MISSING", "date": "2026-09-07"}] if has_earnings else []
@@ -199,7 +201,7 @@ def test_empty_fetch_outputs_array(monkeypatch, capsys, has_earnings):
     # never came back is an unevaluated row, so it exits 1.
     assert error.value.code == (1 if has_earnings else 0)
     captured = capsys.readouterr()
-    assert json.loads(captured.out) == []
+    assert json.loads(captured.out)["results"] == []
     assert "Warning:" in captured.err
     assert len(calls) == expected_calls
 

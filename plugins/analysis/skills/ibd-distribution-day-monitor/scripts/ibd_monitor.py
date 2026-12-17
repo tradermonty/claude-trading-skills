@@ -26,6 +26,7 @@ from pathlib import Path
 
 # pyyaml may not be installed in all envs (pyproject does include it).
 import yaml  # type: ignore
+from _report_provenance import capture, documented
 
 # Local imports — relative to scripts/ directory.
 HERE = Path(__file__).resolve().parent
@@ -471,6 +472,7 @@ def _index_result_to_dict(r: IndexResult) -> dict:
     return asdict(r)
 
 
+@capture
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config_path = Path(args.config) if args.config else DEFAULT_CONFIG_PATH
@@ -702,7 +704,7 @@ def main(argv: list[str] | None = None) -> int:
     timestamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     json_path = output_dir / f"{REPORT_PREFIX}_{timestamp}.json"
     md_path = output_dir / f"{REPORT_PREFIX}_{timestamp}.md"
-    write_json(payload, json_path)
+    write_json(documented(payload), json_path)
     write_markdown(payload, md_path)
     print(f"Wrote {json_path}")
     print(f"Wrote {md_path}")

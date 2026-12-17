@@ -28,6 +28,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from _report_provenance import capture, documented
+
 SCRIPTS_DIR = Path(__file__).resolve().parent
 for _p in (
     str(SCRIPTS_DIR / "intraday_evaluators"),
@@ -225,6 +227,7 @@ def _attach_size_resolved(monitored: dict, size_recipe: dict) -> dict:
     return monitored
 
 
+@capture
 def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
     logging.basicConfig(
@@ -293,7 +296,9 @@ def main(argv: list[str] | None = None) -> int:
     odir = Path(args.output_dir)
     odir.mkdir(parents=True, exist_ok=True)
     out_path = odir / f"{args.output_prefix}_{as_of}.json"
-    out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    out_path.write_text(
+        json.dumps(documented(report), indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     print(f"Wrote {out_path}")
     return 0
 

@@ -22,6 +22,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from _report_provenance import capture
+
 # Add calculators directory to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "calculators"))
 
@@ -475,6 +477,7 @@ def analyze_stock(
         return None
 
 
+@capture
 def main():
     """Main screening workflow"""
     args = parse_arguments()

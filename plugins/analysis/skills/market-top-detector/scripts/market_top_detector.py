@@ -33,6 +33,8 @@ from datetime import date, datetime
 from typing import Optional
 from zoneinfo import ZoneInfo
 
+from _report_provenance import capture, documented
+
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -343,6 +345,7 @@ def _future_dated_scored_inputs(args: argparse.Namespace, as_of_date: date) -> l
     return future
 
 
+@capture
 def main(argv: Optional[list[str]] = None):
     args = parse_arguments(argv)
     live_today = datetime.now(ZoneInfo("America/New_York")).date()
@@ -710,7 +713,7 @@ def main(argv: Optional[list[str]] = None):
     json_file = os.path.join(args.output_dir, f"market_top_{timestamp}.json")
     md_file = os.path.join(args.output_dir, f"market_top_{timestamp}.md")
 
-    generate_json_report(analysis, json_file)
+    generate_json_report(documented(analysis), json_file)
     generate_markdown_report(analysis, md_file)
 
     print()

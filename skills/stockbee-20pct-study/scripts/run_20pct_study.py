@@ -24,6 +24,13 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Union
 
+# Standalone callers can load this module by file path without adding scripts/.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from _report_provenance import capture, documented
+finally:
+    sys.path.pop(0)
+
 try:  # Optional live-data path.
     import requests
 except ImportError:  # pragma: no cover - optional dependency
@@ -1554,7 +1561,7 @@ def fmt_pct(value: Any) -> str:
 
 def write_json(path: Path, payload: Any) -> None:
     with open(path, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, indent=2, sort_keys=True)
+        json.dump(documented(payload), handle, indent=2, sort_keys=True)
         handle.write("\n")
 
 
@@ -1899,6 +1906,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+@capture
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)

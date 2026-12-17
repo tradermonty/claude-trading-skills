@@ -5,6 +5,10 @@ description: This skill retrieves upcoming earnings announcements for US stocks 
 
 # Earnings Calendar
 
+## JSON report migration
+
+The CLI emits a JSON object with `results` and `data_provenance`. For older consumers that need the original array, read `report["results"]` or use `jq '.results'` on the saved report. Keep the complete object for audit. An empty results array alone cannot establish data availability. Check the exit code and stderr.
+
 ## Overview
 
 This skill retrieves upcoming earnings announcements for US stocks using the Financial Modeling Prep (FMP) API. It focuses on companies with significant market capitalization (mid-cap and above, over $2B) that are likely to impact market movements. The skill generates organized markdown reports showing which companies are reporting earnings over the next week, grouped by date and timing (before market open, after market close, or time not announced).
@@ -120,7 +124,7 @@ python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
 6. Sorts by date → timing → market cap (descending)
 7. Outputs JSON to stdout
 
-**Expected Output Format** (JSON):
+**Rows in the JSON report's `results` field**
 ```json
 [
   {

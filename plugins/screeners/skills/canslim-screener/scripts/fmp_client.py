@@ -254,6 +254,8 @@ class FMPClient:
             if response.status_code == 200:
                 self.retry_count = 0  # Reset on success
                 payload = response.json()
+                if "_report_provenance" in sys.modules:
+                    sys.modules["_report_provenance"].observe(url)
                 self._last_error = None if payload else "missing_data"
                 return payload
 

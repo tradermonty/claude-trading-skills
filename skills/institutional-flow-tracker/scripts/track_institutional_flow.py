@@ -27,6 +27,7 @@ import os
 import sys
 from typing import Optional
 
+from _report_provenance import capture, documented
 from fmp_client import FMPClient
 
 # Add scripts directory to path for data_quality import
@@ -542,6 +543,7 @@ def _finish_empty_run(tracker: InstitutionalFlowTracker, results: list) -> None:
         sys.exit(code)
 
 
+@capture
 def main():
     parser = argparse.ArgumentParser(
         description="Track institutional ownership changes across stocks",
@@ -646,7 +648,7 @@ Examples:
             os.makedirs(args.output_dir, exist_ok=True)
             json_output = os.path.join(args.output_dir, os.path.basename(json_output))
         with open(json_output, "w", encoding="utf-8") as f:
-            json.dump(results, f, indent=2)
+            json.dump(documented(results), f, indent=2)
         print(f"JSON results saved to: {json_output}")
 
     # Generate markdown report

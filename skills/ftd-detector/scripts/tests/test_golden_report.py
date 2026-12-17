@@ -70,6 +70,9 @@ def test_fixture_is_long_enough_for_power_trend():
 def test_clean_json_matches_golden(monkeypatch, tmp_path):
     report, _ = run_golden(monkeypatch, tmp_path)
     expected = json.loads((FIXTURES / "golden_expected.json").read_text(encoding="utf-8"))
+    provenance = report.pop("data_provenance")
+    assert provenance["provider"] == "local"
+    assert provenance["point_in_time"] is False
     assert report == expected
     assert report["data_gap"] is False
     assert report["power_trend"]["ema_21"] is not None  # full power-trend path ran

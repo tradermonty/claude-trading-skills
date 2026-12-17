@@ -30,6 +30,8 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from _report_provenance import capture, documented
+
 SCRIPTS_DIR = Path(__file__).resolve().parent
 for _p in (
     str(SCRIPTS_DIR / "calculators"),
@@ -301,6 +303,7 @@ def build_plan_report(
     }
 
 
+@capture
 def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
     logging.basicConfig(
@@ -359,7 +362,7 @@ def main(argv: list[str] | None = None) -> int:
     odir.mkdir(parents=True, exist_ok=True)
     out_path = odir / f"{args.output_prefix}_{as_of}.json"
     with out_path.open("w", encoding="utf-8") as fh:
-        json.dump(report, fh, indent=2, ensure_ascii=False)
+        json.dump(documented(report), fh, indent=2, ensure_ascii=False)
     print(f"Wrote {out_path}")
     return 0
 

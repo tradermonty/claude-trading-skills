@@ -33,6 +33,8 @@ from datetime import date, datetime, timedelta
 from typing import Optional
 from zoneinfo import ZoneInfo
 
+from _report_provenance import capture
+
 # Add scripts directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -356,6 +358,7 @@ def _exit_zero_result(reason: str):
     sys.exit(exit_code)
 
 
+@capture
 def main():
     parser = argparse.ArgumentParser(
         description="Earnings Trade Analyzer - 5-Factor Post-Earnings Scoring"
@@ -634,6 +637,7 @@ def main():
     api_stats = client.get_api_stats()
     metadata = {
         "generated_at": datetime.now().isoformat(),
+        "as_of": today.isoformat(),
         "generator": "earnings-trade-analyzer",
         "generator_version": "1.0.0",
         "lookback_days": args.lookback_days,

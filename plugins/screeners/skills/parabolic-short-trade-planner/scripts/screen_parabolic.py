@@ -27,6 +27,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from _report_provenance import capture, documented
+
 # Allow running as a script: scripts/ and scripts/calculators/ on sys.path.
 SCRIPTS_DIR = Path(__file__).resolve().parent
 CALCULATORS_DIR = SCRIPTS_DIR / "calculators"
@@ -760,7 +762,7 @@ def write_outputs(report: dict, output_dir: str, prefix: str, as_of: str) -> tup
     json_path = odir / f"{prefix}_{as_of}.json"
     md_path = odir / f"{prefix}_{as_of}.md"
     with json_path.open("w", encoding="utf-8") as fh:
-        json.dump(report, fh, indent=2, ensure_ascii=False)
+        json.dump(documented(report), fh, indent=2, ensure_ascii=False)
     md_path.write_text(build_markdown_report(report), encoding="utf-8")
     return json_path, md_path
 
@@ -768,6 +770,7 @@ def write_outputs(report: dict, output_dir: str, prefix: str, as_of: str) -> tup
 # ---------- Main ----------
 
 
+@capture
 def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
     logging.basicConfig(

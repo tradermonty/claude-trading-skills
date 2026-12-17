@@ -147,10 +147,18 @@ Implementation is incremental (see issue #297 acceptance criteria):
 - **Done here:** the shared validator + its tests.
 - **Done here:** replay validation of present canonical provenance blocks,
   with optional declarations that require the block at every handoff.
-- **Follow-up slices:** every FMP-required skill emitting the block and opting
-  additional canonical workflow artifacts into mandatory replay validation.
-  The `market-regime-daily` breadth/uptrend handoffs now declare
-  `required_provenance`; the remaining workflows and FMP producers remain follow-up scope.
+- The 20 FMP-required skills in `skills-index.yaml` emit a block in CLI JSON reports. COT has a dedicated contract. The other 19 use the vendored `_report_provenance.py` from `scripts/generate_fmp_client.py`. Internal caches, state files and provider responses are outside the report contract.
+- Replay requires provenance on the existing market breadth, uptrend and COT handoffs, plus the four swing screens, earnings analysis and PEAD, and the Stockbee 20% study reports. Swing fixtures must agree with the replay date and cannot use later retrievals.
+
+### Interpreting report metadata
+
+`decoded_fmp_responses` describes the endpoint families decoded during one CLI invocation. The UTC retrieval timestamp records the last decode. A response can be empty or contain an error. Consult coverage flags and exit status. The block does not certify other feeds, cross-sectional completeness or every row's publication time. Query parameters and symbol suffixes are excluded.
+
+`local_report_input_only` means no decoded FMP response was observed. The time records when the writer read its local report input. It cannot establish when upstream data was collected. Replay fixes this local clock to the fixture timestamp. Never use this scope as proof of a live fetch.
+
+`as_of_basis` identifies the cutoff field. When unavailable, `retrieval_day` is the New York calendar day of retrieval and supplies no evidence of a completed market session. False flags mean unverified or unsupported. A historical cutoff does not establish point-in-time availability.
+
+The earnings calendar, economic calendar and institutional flow CLIs now put the former JSON array under `results`. Read that field to migrate an array consumer. The earnings report reader also accepts older bare arrays.
 
 
 ## Workflow replay handoff gate

@@ -26,6 +26,8 @@ import sys
 from datetime import datetime
 from typing import Optional
 
+from _report_provenance import capture
+
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -818,6 +820,7 @@ def run_historical(args, client) -> None:
     print()
 
 
+@capture
 def main():
     args = parse_arguments()
 

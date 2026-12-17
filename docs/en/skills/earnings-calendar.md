@@ -30,6 +30,8 @@ This skill retrieves upcoming earnings announcements for US stocks using the Fin
 
 ## 1. Overview
 
+JSON reports now contain the row array under `results` and acquisition details under `data_provenance`. Use `jq .results` on the saved report for legacy array consumers. Keep the full report for audit.
+
 This skill retrieves upcoming earnings announcements for US stocks using the Financial Modeling Prep (FMP) API. It focuses on companies with significant market capitalization (mid-cap and above, over $2B) that are likely to impact market movements. The skill generates organized markdown reports showing which companies are reporting earnings over the next week, grouped by date and timing (before market open, after market close, or time not announced).
 
 **Key Features**:

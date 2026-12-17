@@ -73,7 +73,18 @@ def _canonicalize_values(
     if isinstance(value, dict):
         normalized: dict[str, Any] = {}
         for key, child in value.items():
-            if key in TIMESTAMP_FIELDS:
+            if (
+                key == "data_provenance"
+                and isinstance(child, dict)
+                and child.get("scope") == "local_report_input_only"
+            ):
+                # Only the fixture's local read clock varies between replays.
+                normalized[key] = dict(child)
+                if "retrieved_at" in child:
+                    normalized[key]["retrieved_at"] = fixed_timestamp
+                if child.get("as_of_basis") == "retrieval_day" and "as_of" in child:
+                    normalized[key]["as_of"] = fixed_timestamp[:10]
+            elif key in TIMESTAMP_FIELDS:
                 normalized[key] = fixed_timestamp
             else:
                 normalized[key] = _canonicalize_values(child, fixed_timestamp, replacements)
