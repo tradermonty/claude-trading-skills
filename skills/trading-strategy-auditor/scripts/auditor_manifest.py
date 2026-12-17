@@ -414,6 +414,45 @@ def _str_list(c, claim, key, allowed=None, maxlen=200):
     return out
 
 
+# Convention fields the auditor compares, per metric. Any other field is rejected so
+# free text can never ride along into the report.
+CONVENTION_FIELDS = {
+    "total_return": ("basis", "period"),
+    "cagr": ("day_count", "period"),
+    "annualized_return": ("periods_per_year", "compounding"),
+    "sharpe": ("periods_per_year", "risk_free", "stdev"),
+    "max_drawdown": ("basis", "peak_includes_anchor"),
+    "trade_count": ("unit",),
+    "total_costs": ("currency", "includes"),
+}
+CONVENTION_VALUE_MAX = 64
+
+
+def _convention(c, path, metric, conv):
+    """Return (kept, dropped): the metric's own fields with short scalar values, and a count.
+
+    A field that is not defined for the metric, or whose value is not a short string, number or
+    boolean, is dropped and counted; its name and value are never kept or echoed. The metric is
+    then not compared (see ``auditor_compare.compare``), and the rest of the audit continues.
+    """
+    if conv is None:
+        return None, 0
+    if not isinstance(conv, dict):
+        c.err(f"{path}.convention", "must be an object or null")
+        return None, 0
+    allowed = CONVENTION_FIELDS.get(metric, ())
+    clean, dropped = {}, 0
+    for key, value in conv.items():
+        scalar = isinstance(value, (bool, int, float)) or (
+            isinstance(value, str) and len(value) <= CONVENTION_VALUE_MAX
+        )
+        if key in allowed and scalar:
+            clean[key] = value
+        else:
+            dropped += 1
+    return clean, dropped
+
+
 def _reported_metrics(c, claim):
     items = claim.get("reported_metrics", [])
     if not isinstance(items, list):
@@ -429,20 +468,18 @@ def _reported_metrics(c, claim):
         value = c.number(it, "value", path)
         dec = c.number(it, "decimals", path, required=False, lo=0, hi=6, integer=True)
         src = c.string(it, "source_artifact", path, required=False, regex=ID_RE)
-        conv = it.get("convention")
-        if conv is not None and not isinstance(conv, dict):
-            c.err(f"{path}.convention", "must be an object or null")
-            conv = None
+        conv, dropped = _convention(c, path, metric, it.get("convention"))
         if metric is not None and value is not None:
-            out.append(
-                {
-                    "metric": metric,
-                    "value": value,
-                    "decimals": dec,
-                    "source_artifact": src,
-                    "convention": conv,
-                }
-            )
+            entry = {
+                "metric": metric,
+                "value": value,
+                "decimals": dec,
+                "source_artifact": src,
+                "convention": conv,
+            }
+            if dropped:
+                entry["convention_fields_dropped"] = dropped
+            out.append(entry)
     return out
 
 

@@ -259,7 +259,7 @@
       "applicability_reason": "",
       "artifact_refs": [],
       "criterion": {
-        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; a supplied manifoldbt run's spec.signal_delay equals the declared lag"
+        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag"
       },
       "disposition_floor": "HOLD",
       "evidence_origin": [
@@ -280,7 +280,7 @@
       "probes": [
         {
           "class": "advancement",
-          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
+          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
           "evidence_origin": "reported",
           "id": "declared_clock",
           "observed": {

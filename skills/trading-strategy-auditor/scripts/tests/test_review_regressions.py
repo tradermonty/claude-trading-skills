@@ -234,7 +234,7 @@ def test_redact_report_redacts_keys():
 
 
 # ---------------------------------------------------------------------------
-# 7. reported CAGR under one year compares cumulative return
+# 7. reported CAGR under one year is not compared
 # ---------------------------------------------------------------------------
 
 
@@ -248,7 +248,7 @@ def _cagr_item(value, source="art-strategy"):
     }
 
 
-def test_reported_cagr_under_one_year_compares_cumulative_return(tmp_path):
+def test_reported_cagr_under_one_year_is_not_tested_and_not_blocking(tmp_path):
     case = standard_case(tmp_path / "c")
     report, _ = _report(case, tmp_path)
     cum = report["series_validation"][0]["metrics"]["total_return"]
@@ -257,16 +257,19 @@ def test_reported_cagr_under_one_year_compares_cumulative_return(tmp_path):
     case2.manifest["claim"]["reported_metrics"] = [_cagr_item(round(cum, 6))]
     report2, _ = _report(case2, tmp_path / "r2")
     probe = probe_of(report2, "A1", "reported_vs_recomputed")
-    assert probe["status"] == "PASS"
+    assert probe["status"] == "NOT_TESTED"
+    assert probe["reason"] == "period under one year; CAGR not compared"
     assert "reported_metric_not_tested" not in blocker_codes(report2)
-    assert "cumulative" in json.dumps(probe["observed"])
+    assert "cumulative" not in json.dumps(probe["observed"])
 
 
-def test_reported_cagr_wrong_value_still_fails_under_one_year(tmp_path):
+def test_reported_cagr_wrong_value_is_not_a_contradiction_under_one_year(tmp_path):
     case = standard_case(tmp_path / "c")
     case.manifest["claim"]["reported_metrics"] = [_cagr_item(0.9)]
     report, _ = _report(case, tmp_path)
-    assert probe_of(report, "A1", "reported_vs_recomputed")["status"] == "FAIL"
+    assert probe_of(report, "A1", "reported_vs_recomputed")["status"] == "NOT_TESTED"
+    assert "reproduction_contradiction" not in blocker_codes(report)
+    assert report["disposition"] != "INVALID_BACKTEST"
 
 
 # ---------------------------------------------------------------------------

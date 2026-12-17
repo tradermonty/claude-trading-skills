@@ -39,7 +39,7 @@ Origins are in brackets. A probe that needs an imported file stays `NOT_TESTED` 
 | A1 | `upstream_inputs_consistency` | optional | upstream `max_drawdown_pct / 100` against the recomputed drawdown, tolerance 0.0005. A mismatch is the INSUFFICIENT blocker `upstream_binding_doubt`, never INVALID |
 | A1 | `upstream_context` | optional | edge-strategy-reviewer JSON and quant research plan. A design review satisfies no A-check; it only records that a draft was qualified for testing |
 | A1 | `replay_divergence` | optional | the auditor recomputes divergence between the strategy and the replayed series. Same-code divergence is INVALID_BACKTEST; an independent implementation that disagrees is INSUFFICIENT_EVIDENCE |
-| A2 | `declared_clock` | advancement, declared consistency | computed from `trading_clock`. A lag of 1 or more passes. `next_session_open` or `next_session_close` with `execution_lag_sessions` 0 contradicts itself, as does a manifoldbt `signal_delay` that differs from the declared lag (INSUFFICIENT blocker `clock_contradiction`). Same-session execution is `same_bar_execution_declared`; `other` is `clock_unspecified` |
+| A2 | `declared_clock` | advancement, declared consistency | computed from `trading_clock`. A lag of 1 or more passes. `next_session_open` or `next_session_close` with `execution_lag_sessions` 0 contradicts itself, as does a manifoldbt `signal_delay` that differs from the declared lag (INSUFFICIENT blocker `clock_contradiction`). Same-session execution is `same_bar_execution_declared`; `other` is `clock_unspecified`. `same_session_close` with a lag of 1 or more is also a `clock_contradiction` (WARN, HOLD) |
 | A2 | `future_perturbation` | advancement | imported perturbation evidence. Any changed decision or weight is INVALID_BACKTEST. A tolerance looser than 1e-6 is a HOLD blocker. The PASS lists tested and untested inputs and holds only for them |
 | A2 | `perturbation_coverage` | advancement | every `decision_inputs` entry must be in `perturbed_inputs`; an undeclared list is a HOLD blocker |
 | A2 | `timestamp_trace` | optional | NOT_TESTED, no import schema |
@@ -48,8 +48,8 @@ Origins are in brackets. A probe that needs an imported file stays `NOT_TESTED` 
 | A3 | `panel_warnings`, `provider_limits` | info | notes. Provider accuracy is never verified |
 | A3 | `dividend_treatment` | advancement, declared consistency | computed |
 | A3 | `survivorship_unchecked` panel flag | conditional | as above |
-| A4 | `fills_sanity` | optional | computed when fills exist; impossible fill is INVALID_BACKTEST |
-| A4 | `trade_reconciliation` | advancement if fills or a trade-level claim exist | computed |
+| A4 | `fills_sanity` | optional | computed from fills inside the claim period and on or before `as_of`; impossible fill is INVALID_BACKTEST. Without a calendar a same-day or too-early fill still fails; spacing that needs session counts is NOT_TESTED |
+| A4 | `trade_reconciliation` | advancement if fills or a trade-level claim exist | computed from fills inside the claim period; earlier fills only rebuild carried positions, and a close with no opening fill on record is NOT_TESTED. Excluded fills are counted in `fills_excluded_outside_period` |
 | A4 | `cost_stress` | advancement | break-even cost c* by bisection on 0 to 1000 bps of one-way cost times turnover. Needs a turnover column on the strategy series. No root means no break-even in range. If a cost drives any period return to -100% or below, no break-even is defined and the probe is NOT_TESTED. c* below `cost_stress_min_bps` (10) is `cost_stress_fragile` |
 | A4 | `price_availability`, `capacity`, `borrow`, `financing` | optional | NOT_TESTED, no source |
 | A5 | `paired_inputs` | testability | comparator verified and aligned, at least 126 aligned return days |
@@ -66,11 +66,11 @@ Origins are in brackets. A probe that needs an imported file stays `NOT_TESTED` 
 | A8 | `exposure_matched_control` | advancement | the paired interval of the strategy against the control. A control the strategy does not beat is `explained_by_simpler_control` (HOLD). Returns identical to the control never support a timing claim |
 | A8 | `hindsight_controls` | info | a control fitted with hindsight is diagnostic only, never a pass criterion |
 | A8 | `factor_tilts` | optional | residual-edge verdict. `REVIEW_REQUIRED` blocks even with `RESIDUAL_EDGE` |
-| A9 | `stress_windows` | per applicability table | computed from supplied series; retrospective windows or one window above 50% of the total excess is WARN, HOLD |
+| A9 | `stress_windows` | per applicability table | computed from supplied series; retrospective windows or one window above 50% of the total excess is WARN, HOLD. Every window and the normal period need at least 5 observed sessions; otherwise NOT_TESTED with blocker `stress_window_unobserved` (INSUFFICIENT_EVIDENCE for a hedge goal) |
 | A9 | `residual_regimes` | info | residual-edge regimes, shown as untrusted text |
-| A10 | `funded_identity` | testability | computed (capital, currency, rebalance, cost model, alignment) |
+| A10 | `funded_identity` | testability | computed from the declared `initial_capital`, currency, rebalance, cost model and alignment. All three declared fields are needed on both series; a missing one is NOT_TESTED, a difference is FAIL. NAV levels are not read as capital |
 | A10 | `incremental` | advancement | paired interval of the portfolio with the candidate against the base portfolio |
-| A10 | `hedge_split` | testability for hedge | computed: stress benefit inside windows, annualized drag outside. Without the base portfolio the contribution is unverified |
+| A10 | `hedge_split` | testability for hedge | computed: stress benefit inside windows, annualized drag outside. Without the base portfolio the contribution is unverified. Every window and the normal period need at least 5 sessions; otherwise NOT_TESTED with `stress_window_unobserved` |
 
 ## Full Audit evidence checklist
 

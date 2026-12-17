@@ -29,8 +29,9 @@ Both `nav` and `net_return`, or a `gross_return` column, is rejected: the audito
 ## Formulas
 
 - Cumulative return: `NAV_T / NAV_0 - 1`.
-- CAGR: `(NAV_T / NAV_0) ** (365.25 / D) - 1`, D in calendar days from the anchor to the last return. Under 365 days the CAGR is `NOT_TESTED` (`period_under_one_year`) and a reported CAGR is compared with the cumulative return instead (the record says `compared_as: cumulative_return`).
+- CAGR: `(NAV_T / NAV_0) ** (365.25 / D) - 1`, D in calendar days from the anchor to the last return. Under 365 days the CAGR is `NOT_TESTED` (`period_under_one_year`) and a reported CAGR is not compared at all: the record says `period under one year; CAGR not compared`, with no blocker. The cumulative return is compared only when it is reported as `total_return`.
 - Annualized return: `prod(1 + r) ** (P / n) - 1`, P = 252 for `weekdays` and session calendars, 365 for `all_days`.
+- Sharpe: `mean(r) / stdev(r) * sqrt(P)` with the sample standard deviation. When the standard deviation is at most 1e-15, or at most 1e-12 times the absolute mean, the returns are treated as equal and the Sharpe is null (undefined).
 - Maximum drawdown: `max_t (1 - NAV_t / max_{s<=t} NAV_s)`, running peak includes `NAV_0`. Peak, trough and recovery dates are reported.
 - Sharpe: `mean(r) / stdev(r) * sqrt(P)`, sample stdev, risk-free rate zero, null if the stdev is 0.
 

@@ -97,19 +97,28 @@ SUFFIX_KEYS = frozenset(
 )
 
 
-def redact(text: str):
+# An exempt key keeps its hash or enum value away from the digit and keyword patterns, but the
+# credential patterns still apply, so a fake token or address under such a key is masked.
+_CREDENTIAL_PATTERNS = (
+    (_EMAIL, MARKER),
+    (_AUTH, MARKER),
+    (_SCHEME, MARKER),
+)
+_PATTERNS = _CREDENTIAL_PATTERNS + (
+    (_KEYWORD, MARKER),
+    (_QUERY, r"\1" + MARKER),
+    (_ACCOUNT, MARKER),
+    (_DIGITS, MARKER),
+)
+# Containers that echo user-written objects; no key under them is exempt.
+USER_ECHO_KEYS = frozenset({"convention"})
+
+
+def redact(text: str, credentials_only: bool = False):
     """Return (clean_text, replacement_count)."""
     count = 0
     out = text
-    for pattern, repl in (
-        (_EMAIL, MARKER),
-        (_AUTH, MARKER),
-        (_SCHEME, MARKER),
-        (_KEYWORD, MARKER),
-        (_QUERY, r"\1" + MARKER),
-        (_ACCOUNT, MARKER),
-        (_DIGITS, MARKER),
-    ):
+    for pattern, repl in _CREDENTIAL_PATTERNS if credentials_only else _PATTERNS:
         out, n = pattern.subn(repl, out)
         count += n
     if len(out) > MAX_STRING:
@@ -118,10 +127,13 @@ def redact(text: str):
     return out, count
 
 
-def _clean_string(value: str, key):
-    if key in EXEMPT_KEYS or _DATE.fullmatch(value):
+def _clean_string(value: str, key, user_echo=False):
+    if _DATE.fullmatch(value):
         return value, 0
-    out, n = redact(value)
+    exempt = key in EXEMPT_KEYS and not user_echo
+    out, n = redact(value, credentials_only=exempt)
+    if exempt:
+        return out, n
     if n and key in SUFFIX_KEYS:
         out += "~" + hashlib.sha256(value.encode("utf-8")).hexdigest()[:8]
     return out, n
@@ -142,16 +154,18 @@ def redact_report(obj):
             out += "~" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:8]
         return out
 
-    def walk(node, key):
+    def walk(node, key, user_echo=False):
         nonlocal total
         if isinstance(node, str):
-            out, n = _clean_string(node, key)
+            out, n = _clean_string(node, key, user_echo)
             total += n
             return out
         if isinstance(node, dict):
-            return {walk_key(k): walk(v, k) for k, v in node.items()}
+            return {
+                walk_key(k): walk(v, k, user_echo or k in USER_ECHO_KEYS) for k, v in node.items()
+            }
         if isinstance(node, list):
-            return [walk(v, key) for v in node]
+            return [walk(v, key, user_echo) for v in node]
         return node
 
     clean = walk(obj, None)

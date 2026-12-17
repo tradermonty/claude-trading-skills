@@ -73,6 +73,9 @@ class Ctx:
         self.comparator = None
         self.pairs = {}
         self.fills = None
+        self.fills_all = None
+        self.fills_excluded = 0
+        self.rows_excluded = {}
         self.episodes = None
         self.distributions = None
         self.imports = None
@@ -81,6 +84,12 @@ class Ctx:
         self.improvement_ruled_out = False
         self.requested_mode = manifest["requested_mode"]
         self.achieved_mode = "quick_review"
+
+    @property
+    def cutoff_end(self):
+        """Last date evidence may use: the claim period end, or the as_of cut-off if earlier."""
+        end, as_of = self.claim["period"]["end"], self.m.get("as_of")
+        return min(end, as_of) if as_of is not None else end
 
     @property
     def P(self):

@@ -14,6 +14,8 @@ from itertools import accumulate
 from operator import mul
 from statistics import NormalDist
 
+from auditor_series import zero_volatility
+
 EULER_GAMMA = 0.5772156649
 MIN_DSR_RETURNS = 30
 BISECTION_ITERATIONS = 40
@@ -91,9 +93,10 @@ def _sharpe(values, periods):
         return None
     mean = math.fsum(values) / n
     var = math.fsum([(v - mean) ** 2 for v in values]) / (n - 1)
-    if var <= 0.0:
+    sd = math.sqrt(var)
+    if zero_volatility(sd, mean):
         return None
-    return mean / math.sqrt(var) * math.sqrt(periods)
+    return mean / sd * math.sqrt(periods)
 
 
 def series_metric(growth, returns, metric, periods):

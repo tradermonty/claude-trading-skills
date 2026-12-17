@@ -59,8 +59,8 @@ def build_quick_review(dest: Path):
 def build_standard_hold(dest: Path):
     """A full standard audit whose reported figures reproduce.
 
-    The claim period is 364 days, so the CAGR is not tested and the reported CAGR is compared
-    with the cumulative return instead (plan 3.4); both are reported here and both reproduce.
+    The claim period is 364 days, so a CAGR would be NOT_TESTED (period under one year). The
+    example reports the cumulative return and the maximum drawdown, and both reproduce.
     """
     case = fb.standard_case(dest, claim_over=_claim())
     first = audit_pipeline.run_audit(case.write())
@@ -73,13 +73,6 @@ def build_standard_hold(dest: Path):
             "decimals": 4,
             "source_artifact": "art-strategy",
             "convention": {"basis": "nav_end_over_anchor", "period": "claim_period"},
-        },
-        {
-            "metric": "cagr",
-            "value": total,
-            "decimals": 4,
-            "source_artifact": "art-strategy",
-            "convention": {"day_count": "act_365_25", "period": "claim_period"},
         },
         {
             "metric": "max_drawdown",

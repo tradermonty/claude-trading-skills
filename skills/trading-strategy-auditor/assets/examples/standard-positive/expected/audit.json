@@ -130,6 +130,7 @@
           "peak_date": "2024-03-11",
           "recovery_date": "2024-05-08",
           "return_count": 260,
+          "rows_excluded_after_as_of": 0,
           "start_anchor": "2024-01-02",
           "total_return": 0.2060324013,
           "trough_date": "2024-03-18"
@@ -186,6 +187,7 @@
             "peak_date": "2024-03-11",
             "recovery_date": "2024-05-08",
             "return_count": 260,
+            "rows_excluded_after_as_of": 0,
             "start_anchor": "2024-01-02",
             "total_return": 0.2060324013,
             "trough_date": "2024-03-18"
@@ -268,7 +270,7 @@
       "applicability_reason": "",
       "artifact_refs": [],
       "criterion": {
-        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
+        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
         "future_perturbation": "no decision, weight or NAV changes inside the comparison window; producer tolerance at most 1e-06 for weight_abs and nav_rel",
         "perturbation_coverage": "every claim.decision_inputs entry is among the perturbed inputs"
       },
@@ -312,7 +314,7 @@
       "probes": [
         {
           "class": "advancement",
-          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
+          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
           "evidence_origin": "reported",
           "id": "declared_clock",
           "observed": {
@@ -984,6 +986,7 @@
       "observed": {
         "stress_windows": {
           "largest_window_share": 0.1192025931,
+          "normal_days": 239,
           "outside_annualized_difference": 0.1291578462,
           "window_count": 1,
           "windows": [
@@ -1006,6 +1009,7 @@
           "id": "stress_windows",
           "observed": {
             "largest_window_share": 0.1192025931,
+            "normal_days": 239,
             "outside_annualized_difference": 0.1291578462,
             "window_count": 1,
             "windows": [

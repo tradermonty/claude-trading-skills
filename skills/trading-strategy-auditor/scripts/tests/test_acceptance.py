@@ -564,6 +564,7 @@ def _hedge_case(tmp_path, with_base=True):
             fb.nav_path(dates, 21),
             rebalance="monthly",
             cost_model="bps10",
+            initial_capital=100000.0,
         )
     case.add_series(
         "withc",
@@ -572,6 +573,7 @@ def _hedge_case(tmp_path, with_base=True):
         fb.nav_path(dates, 22),
         rebalance="monthly",
         cost_model="bps10",
+        initial_capital=100000.0,
     )
     case.manifest["stress_windows"] = [
         {"id": "w1", "label": "Spring drawdown", "start": "2024-03-01", "end": "2024-04-15"}

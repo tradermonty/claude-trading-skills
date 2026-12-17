@@ -73,7 +73,7 @@ _research only; not approval to trade_ (trade_authorization: NOT\_AUTHORIZED)
 
 ## Series validation
 
-No series supplied.
+All 3 supplied series passed validation.
 
 ## Missing evidence
 

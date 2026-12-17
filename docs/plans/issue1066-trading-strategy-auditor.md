@@ -98,7 +98,7 @@ File is UTF-8 JSON (BOM tolerated, as `check_research_panel.py:190` does with
 | `schema_version` | str | must equal `1.0` (else exit 2) |
 | `run_id` | str | `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`; display only, never a filename |
 | `requested_mode` | str | `quick_review` \| `standard_audit` \| `full_audit` |
-| `as_of` | str | `YYYY-MM-DD`; the claim's evidence cut-off |
+| `as_of` | str | `YYYY-MM-DD`; the claim's evidence cut-off. Rows after it are never used for any metric, stop rule or evidence import. A claim period ending after `as_of` is the blocking reason `as_of_before_period_end` (INSUFFICIENT_EVIDENCE) |
 | `claim` | object | 2.2 |
 | `calendar` | object \| null | 2.4 |
 | `artifacts` | array | 2.3 |
@@ -145,7 +145,8 @@ following the repo rule that new fields may be added within a version
 `stop_rules` kinds in v1 (anything else is a claim error):
 
 - `{"kind": "risk_limit_breached"}`: recomputed strategy max drawdown exceeds
-  `risk_limits.max_drawdown`. Computed from the verified strategy series, but
+  `risk_limits.max_drawdown` by more than an absolute 1e-12 (a drawdown equal to
+  the limit up to float error is not a breach). Computed from the verified strategy series, but
   ARCHIVE still follows the strict rule order (7.3): every testability item,
   including the declared comparator and at least 126 aligned days, must be met
   first.
@@ -243,7 +244,7 @@ INSUFFICIENT_EVIDENCE rather than passing silently.
 | `flow_treatment` | `none` \| `returns_are_flow_adjusted` |
 | `basis` | `net` (only value accepted in v1) |
 | `total_return` | bool |
-| `initial_capital` | positive finite number; required for `net_return` series and A10 |
+| `initial_capital` | positive finite number; required for `net_return` series and A10. A10 `funded_identity` compares the declared capital of both portfolios (never NAV levels, which may be normalized) and treats a missing capital, `rebalance` or `cost_model` on either side as not tested |
 | `start_date` | required for `net_return` series: date of `initial_capital` |
 | `fitted_with_hindsight` | bool (controls only) |
 | `match_basis` | str \| null (exposure-matched control: how exposure was matched) |
@@ -337,8 +338,9 @@ Auditor conventions (stated in every metric's `criterion`):
 - Cumulative return: `NAV_T / NAV_0 - 1`.
 - CAGR: `(NAV_T / NAV_0) ** (365.25 / D) - 1`, D = calendar days from the
   anchor date to the last return date (ACT/365.25). When D < 365 the CAGR probe
-  is NOT_TESTED (`period_under_one_year`) and reproduction compares the
-  cumulative return instead.
+  is NOT_TESTED (`period_under_one_year`); a reported CAGR is then not compared
+  (`period under one year; CAGR not compared`, no blocker). The cumulative return is
+  compared only when it is reported as `total_return`.
 - Annualized return (bootstrap statistic): `prod(1 + r) ** (P / n) - 1`,
   P = 252 for `weekdays`/`sessions_artifact`, 365 for `all_days`; product by an
   index-order loop.
@@ -381,7 +383,12 @@ so it is `convention_unsupported`.
 
 A missing, incomplete or mismatching convention gives the comparison status
 NOT_TESTED with reason `convention_undeclared` or `convention_mismatch` at the
-probe's class floor; it is never FAIL.
+probe's class floor; it is never FAIL. Convention fields that are not defined for the
+metric, or whose value is not a short string, number or boolean, are dropped (names and
+values are never kept or echoed; the report shows only the count in
+`convention_fields_dropped`). That metric is then NOT_TESTED with reason
+`convention_mismatch: unknown or invalid convention fields`; the other metrics and the
+audit continue, and the manifest stays valid.
 
 Tolerance and materiality, per unit (defaults overridable in
 `claim.tolerances`, echoed in `criterion`):
@@ -522,7 +529,7 @@ gates rule 5.
 | Probe | Class | v1 | Origin | Non-PASS |
 |---|---|---|---|---|
 | `fills_sanity` | optional | fills (6.5): fill on a non-session, price <= 0, quantity 0, fill date before `decision_date` + `execution_lag_sessions` | independently_calculated | FAIL floor INVALID_BACKTEST (impossible fill); no fills: NOT_TESTED, no blocker |
-| `trade_reconciliation` | advancement | fills count (both units, 3.4) and fee sum vs reported `trade_count` / `total_costs` with the 3.4 rules (the only place these two metrics are compared). With fills but no reported `trade_count`/`total_costs`: the auditor derives both from fills, records them as `independently_calculated`, and the probe PASSes (nothing to contradict) | independently_calculated | no fills and the claim reports `trade_count` or `total_costs`: NOT_TESTED floor HOLD ("missing fills leave trade reconciliation untested"), which blocks SHADOW. No fills and no trade-level claim: NOT_TESTED with no blocker (class downgraded to optional for that run), so it does not block SHADOW. Mismatch: 3.4 rule (INVALID only when bound, convention matches and material; convention problems NOT_TESTED at HOLD) |
+| `trade_reconciliation` | advancement | fills count (both units, 3.4) and fee sum vs reported `trade_count` / `total_costs` with the 3.4 rules (the only place these two metrics are compared). With fills but no reported `trade_count`/`total_costs`: the auditor derives both from fills, records them as `independently_calculated`, and the probe PASSes (nothing to contradict), unless a closing fill has no matching opening fill on record: then NOT_TESTED, optional, no blocker | independently_calculated | no fills and the claim reports `trade_count` or `total_costs`: NOT_TESTED floor HOLD ("missing fills leave trade reconciliation untested"), which blocks SHADOW. No fills and no trade-level claim: NOT_TESTED with no blocker (class downgraded to optional for that run), so it does not block SHADOW. Mismatch: 3.4 rule (INVALID only when bound, convention matches and material; convention problems NOT_TESTED at HOLD) |
 | `cost_stress` | advancement | with `turnover` on strategy and comparator: break-even extra cost `c*` (bps per unit one-way turnover) at which the primary improvement reaches zero, found by bisection on [0, 1000] bps (40 iterations). If the improvement at 1000 bps is still positive there is no root: `c* = inf`, recorded as `"not reached within 1000 bps"`, PASS. If the improvement at 0 bps is already <= 0: `c* = 0`. PASS if `c* >= cost_stress_min_bps` (default 10, echoed) | independently_calculated | below: WARN floor HOLD; no turnover: NOT_TESTED floor HOLD |
 | `price_availability`, `capacity`, `borrow`, `financing` | optional | no source in v1 | - | NOT_TESTED, no blocker |
 
@@ -618,16 +625,16 @@ comparator (full equity, 32% vs 18% drawdown) and A8 against the 70% control
 
 | Probe | Class | v1 | Origin | Non-PASS |
 |---|---|---|---|---|
-| `stress_windows` | per 4.2 | per window strategy, comparator and difference cumulative returns; window count; outside-window annualized difference; largest window's share of total excess | independently_calculated | no windows: NOT_TESTED with class floor; retrospective windows: WARN floor HOLD; share > 0.5: WARN floor HOLD (`single_crisis_dependence`) |
+| `stress_windows` | per 4.2 | per window strategy, comparator and difference cumulative returns; window count; outside-window annualized difference; largest window's share of total excess | independently_calculated | a window or the normal period with fewer than 5 observed sessions (a window outside the data, or every session inside a window): NOT_TESTED with blocker `stress_window_unobserved`, floor INSUFFICIENT for a hedge goal and HOLD otherwise; no windows: NOT_TESTED with class floor; retrospective windows: WARN floor HOLD; share > 0.5: WARN floor HOLD (`single_crisis_dependence`) |
 | `residual_regimes` | info (PR 2) | residual-edge `regime_analysis` (`:948-973`) echoed | imported | note |
 
 **A10 Does it improve the portfolio?**
 
 | Probe | Class | v1 | Origin | Non-PASS |
 |---|---|---|---|---|
-| `funded_identity` | testability | base and with-candidate portfolios exist, aligned, same `initial_capital`, `currency`, `rebalance`, `cost_model` | independently_calculated | base missing: NOT_TESTED ("contribution unverified"); differences: FAIL; floor INSUFFICIENT |
+| `funded_identity` | testability | base and with-candidate portfolios exist, aligned, same `initial_capital`, `currency`, `rebalance`, `cost_model` | independently_calculated | base missing: NOT_TESTED ("contribution unverified"); `initial_capital`, `rebalance` or `cost_model` undeclared on either side: NOT_TESTED (identity unverified, never PASS); differences between declared values: FAIL; floor INSUFFICIENT |
 | `incremental` | advancement | incremental CAGR, MDD change, recovery change, return correlation (overlap), bootstrap interval of incremental annualized return | independently_calculated | as A5 outcome |
-| `hedge_split` | testability for hedge | stress benefit inside windows, annualized normal-period drag outside | independently_calculated | windows missing: NOT_TESTED floor INSUFFICIENT |
+| `hedge_split` | testability for hedge | stress benefit inside windows, annualized normal-period drag outside | independently_calculated | windows missing, a window or the normal period with fewer than 5 observed sessions: NOT_TESTED floor INSUFFICIENT (`stress_window_unobserved`) |
 
 ## 5. Upstream adapters
 

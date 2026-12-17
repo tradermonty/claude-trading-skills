@@ -9,7 +9,7 @@ The manifest is UTF-8 JSON (a BOM is tolerated). Duplicate keys, `NaN`, `Infinit
 | `schema`, `schema_version` | `trading_strategy_audit_manifest`, `1.0` |
 | `run_id` | `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`. Display only, never a filename |
 | `requested_mode` | `quick_review`, `standard_audit` or `full_audit` |
-| `as_of` | `YYYY-MM-DD`, the evidence cut-off |
+| `as_of` | `YYYY-MM-DD`, the evidence cut-off. Series rows, fills, distributions and episodes after it are never used. `claim.period.end` after `as_of` is an input inconsistency: blocking reason `as_of_before_period_end`, INSUFFICIENT_EVIDENCE |
 | `claim` | object, below |
 | `calendar` | `{"kind": "weekdays", "holidays": [date]}`, `{"kind": "all_days"}` or `{"kind": "sessions_artifact", "artifact_id": id}` (CSV with header `date`). Optional `explained_gaps: [{date, reason}]`. Null or missing calendar leaves gap and coverage probes `NOT_TESTED` |
 | `artifacts` | array of evidence files |
@@ -44,7 +44,7 @@ The manifest is UTF-8 JSON (a BOM is tolerated). Duplicate keys, `NaN`, `Infinit
 | `reported_metrics` | list of reported figures, below |
 | `provenance` | claim field name to `{fixed_before_testing, source_artifact, note}`. Keys must be claim field names (for example `primary_metric`, `tolerances`, `stress_windows`); any other key is a manifest error and is never echoed |
 
-`stop_rules` kinds: `risk_limit_breached` and `improvement_ruled_out`. `improvement_ruled_out` is met only when the whole paired interval at every block length lies below `min_worthwhile_improvement` and the metric is not `max_drawdown`. It archives only when `stop_rules`, `primary_metric`, `min_worthwhile_improvement` and `comparator_series_id` are all predeclared. The `sensitivity_grid` provenance key marks a predeclared sensitivity grid.
+`stop_rules` kinds: `risk_limit_breached` (max drawdown above the limit by more than 1e-12) and `improvement_ruled_out`. `improvement_ruled_out` is met only when the whole paired interval at every block length lies below `min_worthwhile_improvement` and the metric is not `max_drawdown`. It archives only when `stop_rules`, `primary_metric`, `min_worthwhile_improvement` and `comparator_series_id` are all predeclared. The `sensitivity_grid` provenance key marks a predeclared sensitivity grid.
 
 Predeclared versus retrospective: a field is predeclared only when `provenance[field].fixed_before_testing` is true. The auditor cannot verify when it was fixed, so the label says `predeclared (declared only)` or `predeclared (artifact-hashed, timing not verified)`. A retrospective `primary_metric`, `min_worthwhile_improvement` or `comparator_series_id` blocks with HOLD (`criteria_retrospective`). So does any tolerance set looser (larger) than its default unless `provenance.tolerances.fixed_before_testing` is true. The effective tolerances are echoed in the A1 criterion. A stop rule counts as predeclared only when `stop_rules` and its inputs (`risk_limits`) are predeclared.
 
@@ -55,7 +55,7 @@ Predeclared versus retrospective: a field is predeclared only when `provenance[f
  "convention": {"basis": "nav_peak_to_trough", "peak_includes_anchor": true}}
 ```
 
-Metrics: `cagr`, `total_return`, `annualized_return`, `max_drawdown`, `sharpe`, `trade_count`, `total_costs`. Every convention key is required; `{}`, null or a missing key is `convention_undeclared`.
+Metrics: `cagr`, `total_return`, `annualized_return`, `max_drawdown`, `sharpe`, `trade_count`, `total_costs`. Every convention key is required and only the keys in the table are used; any other key, or a value that is not a short string, number or boolean, is dropped without being echoed (the report shows `convention_fields_dropped`), that metric is `NOT_TESTED` (`convention_mismatch: unknown or invalid convention fields`) and the audit continues; `{}`, null or a missing key is `convention_undeclared`.
 
 | Metric | Required convention |
 |---|---|

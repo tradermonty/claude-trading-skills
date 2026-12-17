@@ -251,11 +251,17 @@ def _build_window(ctx, sr):
     if points is None or not sres.points_finite(points):
         _fail_finite(sr)
         return
-    sr.window = sres.truncate(points, period["start"], period["end"])
+    cutoff = _cutoff_end(ctx)
+    sr.window = sres.truncate(points, period["start"], cutoff)
     if sr.window is not None:
+        sr.window["rows_after_as_of"] = len(
+            [1 for d, _v, _t in sr.rows if cutoff < d <= period["end"]]
+        )
         by_date = {d: tv for d, _v, tv in sr.rows}
         sr.window["turnover"] = [by_date.get(d) for d in sr.window["dates"]]
-    cov = sres.coverage_probe(sr.window, ctx.cal, period["end"], period["start"])
+    cov = sres.coverage_probe(
+        sr.window, ctx.cal, period["end"], period["start"], as_of=ctx.m["as_of"]
+    )
     sr.probes = [cov if p["id"] == "coverage" else p for p in sr.probes]
     ready = sr.window is not None and sr.window["dates"] and not sr.own_failures and sr.covered
     if ready:
@@ -270,6 +276,29 @@ def _build_window(ctx, sr):
         ):
             _fail_finite(sr)
             sr.metrics = None
+
+
+def _cutoff_end(ctx):
+    """Last date any evidence may use: the claim period end, or the as_of cut-off if earlier."""
+    return ctx.cutoff_end
+
+
+def _as_of_blockers(ctx):
+    as_of = ctx.m["as_of"]
+    if as_of is None or as_of >= ctx.claim["period"]["end"]:
+        return []
+    return [
+        {
+            "code": "as_of_before_period_end",
+            "check_id": None,
+            "probe_id": None,
+            "floor": "INSUFFICIENT_EVIDENCE",
+            "message": "the evidence cut-off (as_of) is before the claim period end; "
+            "rows after as_of are excluded and the claim period cannot be covered",
+            "artifact_id": None,
+            "affected": ["as_of", "claim.period.end"],
+        }
+    ]
 
 
 def _fail_finite(sr):
@@ -345,7 +374,24 @@ def _process_evidence_csv(ctx):
         if err:
             _quarantine(res, "schema_invalid")
             continue
-        setattr(ctx, attr, value)
+        _keep_in_window(ctx, key, attr, value)
+
+
+def _keep_in_window(ctx, key, attr, value):
+    """Use only observations inside the claim period and on or before the as_of cut-off."""
+    start, end = ctx.claim["period"]["start"], _cutoff_end(ctx)
+    if key == "fills":
+        ctx.fills_all = value
+        kept = [f for f in value if start <= f.date <= end]
+        ctx.fills_excluded = len(value) - len(kept)
+        ctx.fills = kept
+        return
+    if key == "episodes":
+        kept = [(a, b) for a, b in value if start <= a and b <= end]
+    else:
+        kept = [(d, v) for d, v in value if start <= d <= end]
+    ctx.rows_excluded[key] = len(value) - len(kept)
+    setattr(ctx, attr, kept)
 
 
 def _full_gaps(ctx):
@@ -512,6 +558,9 @@ def _series_blockers(ctx):
     return out
 
 
+RISK_LIMIT_TOLERANCE = 1e-12  # absolute; equal to the limit up to float error is not a breach
+
+
 def _stop_rules(ctx):
     claim = ctx.claim
     prov = claim["provenance"]
@@ -525,9 +574,18 @@ def _stop_rules(ctx):
         if kind == "risk_limit_breached":
             limit = claim["risk_limits"]["max_drawdown"]
             s = ctx.strategy
-            met = bool(s and s.usable and limit is not None and s.metrics["max_drawdown"] > limit)
+            met = bool(
+                s
+                and s.usable
+                and limit is not None
+                and s.metrics["max_drawdown"] > limit + RISK_LIMIT_TOLERANCE
+            )
             pre = fixed("stop_rules") and fixed("risk_limits")
-            note = "" if limit is not None else "no risk_limits.max_drawdown declared"
+            note = (
+                f"breached only when the max drawdown exceeds the limit by more than {RISK_LIMIT_TOLERANCE}"
+                if limit is not None
+                else "no risk_limits.max_drawdown declared"
+            )
         else:
             met = ctx.improvement_ruled_out
             pre = (
@@ -706,6 +764,7 @@ def _assemble(ctx, raw, manifest_path, pair_entries, generated_at):
     if ctx.valid:
         checks, blockers, missing = _evaluate_checks(ctx)
         blockers += _series_blockers(ctx)
+        blockers += _as_of_blockers(ctx)
         stops = _stop_rules(ctx)
         rule_frozen = ctx.claim["rule_frozen"]
         retro = _criteria_retrospective(ctx)

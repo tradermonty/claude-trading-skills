@@ -89,16 +89,6 @@
       },
       {
         "convention": {
-          "day_count": "act_365_25",
-          "period": "claim_period"
-        },
-        "decimals": 4,
-        "metric": "cagr",
-        "source_artifact": "art-strategy",
-        "value": 0.4089
-      },
-      {
-        "convention": {
           "basis": "nav_peak_to_trough",
           "peak_includes_anchor": true
         },

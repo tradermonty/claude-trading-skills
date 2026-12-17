@@ -141,6 +141,7 @@
           "peak_date": "2024-08-21",
           "recovery_date": null,
           "return_count": 260,
+          "rows_excluded_after_as_of": 0,
           "start_anchor": "2024-01-02",
           "total_return": 0.40893387,
           "trough_date": "2024-09-16"
@@ -186,6 +187,7 @@
             "peak_date": "2024-08-21",
             "recovery_date": null,
             "return_count": 260,
+            "rows_excluded_after_as_of": 0,
             "start_anchor": "2024-01-02",
             "total_return": 0.40893387,
             "trough_date": "2024-09-16"
@@ -241,7 +243,7 @@
       "applicability_reason": "",
       "artifact_refs": [],
       "criterion": {
-        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; a supplied manifoldbt run's spec.signal_delay equals the declared lag"
+        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag"
       },
       "disposition_floor": "HOLD",
       "evidence_origin": [
@@ -262,7 +264,7 @@
       "probes": [
         {
           "class": "advancement",
-          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
+          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
           "evidence_origin": "reported",
           "id": "declared_clock",
           "observed": {
@@ -1195,7 +1197,7 @@
     {
       "kind": "risk_limit_breached",
       "met": true,
-      "note": "",
+      "note": "breached only when the max drawdown exceeds the limit by more than 1e-12",
       "predeclared": true
     }
   ],

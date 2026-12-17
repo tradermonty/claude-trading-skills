@@ -97,6 +97,41 @@ def round_trips(fills):
     return closed
 
 
+def round_trip_attribution(fills, start, end):
+    """Return (closed_in_period, ambiguous) for FIFO round trips closed in [start, end].
+
+    Fills before ``start`` only rebuild the positions carried into the period; fills after
+    ``end`` are ignored. A closing fill in the period with more quantity than any opening fill
+    on record makes the attribution ambiguous.
+    """
+    books = {}
+    closed = 0
+    ambiguous = False
+    for f in sorted(fills, key=_fill_key):
+        if f.date > end:
+            break
+        if f.quantity is None or f.quantity <= 0:
+            continue
+        opening = f.side in ("buy", "short")
+        direction = "long" if f.side in ("buy", "sell") else "short"
+        book = books.setdefault((f.symbol, direction), [])
+        if opening:
+            book.append(f.quantity)
+            continue
+        remaining = f.quantity
+        while remaining > 1e-12 and book:
+            take = min(book[0], remaining)
+            book[0] -= take
+            remaining -= take
+            if book[0] <= 1e-12:
+                book.pop(0)
+                if f.date >= start:
+                    closed += 1
+        if remaining > 1e-12 and f.date >= start:
+            ambiguous = True
+    return closed, ambiguous
+
+
 def fee_total(fills):
     return math.fsum(f.fees for f in fills)
 

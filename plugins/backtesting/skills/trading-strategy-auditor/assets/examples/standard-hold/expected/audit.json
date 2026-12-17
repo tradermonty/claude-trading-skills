@@ -121,7 +121,7 @@
       "criterion": {
         "calendar_declared": "a trading calendar is declared and readable",
         "metrics_recomputed": "total return = NAV_T/NAV_0 - 1; CAGR = (NAV_T/NAV_0)^(365.25/D) - 1 with D in calendar days (NOT_TESTED under 365 days); max drawdown = max(1 - NAV_t/peak_t), peak includes NAV_0",
-        "reported_vs_recomputed": "tolerance max(0.0005, half a unit of the last reported decimal) for percent metrics, max(0.005, half a unit) for Sharpe; materiality 0.01 absolute for percent metrics and 0.1 for Sharpe; the effective tolerance is capped at the materiality threshold, so a deviation beyond materiality always fails; conventions must be declared in full; a CAGR under one year is compared as the cumulative return",
+        "reported_vs_recomputed": "tolerance max(0.0005, half a unit of the last reported decimal) for percent metrics, max(0.005, half a unit) for Sharpe; materiality 0.01 absolute for percent metrics and 0.1 for Sharpe; the effective tolerance is capped at the materiality threshold, so a deviation beyond materiality always fails; conventions must be declared in full; a CAGR under one year is not compared (NOT_TESTED, period under one year)",
         "strategy_series_verified": "hash and scope verified; no series probe failed; covers the claim period"
       },
       "disposition_floor": null,
@@ -142,6 +142,7 @@
           "peak_date": "2024-08-21",
           "recovery_date": null,
           "return_count": 260,
+          "rows_excluded_after_as_of": 0,
           "start_anchor": "2024-01-02",
           "total_return": 0.40893387,
           "trough_date": "2024-09-16"
@@ -152,18 +153,6 @@
             "evidence_origin_reported": "reported",
             "materiality": 0.01,
             "metric": "total_return",
-            "reason": "",
-            "recomputed": 0.40893387,
-            "reported": 0.4089,
-            "status": "PASS",
-            "tolerance": 0.0005
-          },
-          {
-            "compared_as": "cumulative_return (period_under_one_year)",
-            "deviation": 3.387e-05,
-            "evidence_origin_reported": "reported",
-            "materiality": 0.01,
-            "metric": "cagr",
             "reason": "",
             "recomputed": 0.40893387,
             "reported": 0.4089,
@@ -223,6 +212,7 @@
             "peak_date": "2024-08-21",
             "recovery_date": null,
             "return_count": 260,
+            "rows_excluded_after_as_of": 0,
             "start_anchor": "2024-01-02",
             "total_return": 0.40893387,
             "trough_date": "2024-09-16"
@@ -232,7 +222,7 @@
         },
         {
           "class": "testability",
-          "criterion": "tolerance max(0.0005, half a unit of the last reported decimal) for percent metrics, max(0.005, half a unit) for Sharpe; materiality 0.01 absolute for percent metrics and 0.1 for Sharpe; the effective tolerance is capped at the materiality threshold, so a deviation beyond materiality always fails; conventions must be declared in full; a CAGR under one year is compared as the cumulative return",
+          "criterion": "tolerance max(0.0005, half a unit of the last reported decimal) for percent metrics, max(0.005, half a unit) for Sharpe; materiality 0.01 absolute for percent metrics and 0.1 for Sharpe; the effective tolerance is capped at the materiality threshold, so a deviation beyond materiality always fails; conventions must be declared in full; a CAGR under one year is not compared (NOT_TESTED, period under one year)",
           "evidence_origin": "independently_calculated",
           "id": "reported_vs_recomputed",
           "observed": [
@@ -241,18 +231,6 @@
               "evidence_origin_reported": "reported",
               "materiality": 0.01,
               "metric": "total_return",
-              "reason": "",
-              "recomputed": 0.40893387,
-              "reported": 0.4089,
-              "status": "PASS",
-              "tolerance": 0.0005
-            },
-            {
-              "compared_as": "cumulative_return (period_under_one_year)",
-              "deviation": 3.387e-05,
-              "evidence_origin_reported": "reported",
-              "materiality": 0.01,
-              "metric": "cagr",
               "reason": "",
               "recomputed": 0.40893387,
               "reported": 0.4089,
@@ -313,7 +291,7 @@
       "applicability_reason": "",
       "artifact_refs": [],
       "criterion": {
-        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; a supplied manifoldbt run's spec.signal_delay equals the declared lag"
+        "declared_clock": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag"
       },
       "disposition_floor": "HOLD",
       "evidence_origin": [
@@ -334,7 +312,7 @@
       "probes": [
         {
           "class": "advancement",
-          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
+          "criterion": "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a supplied manifoldbt run's spec.signal_delay equals the declared lag",
           "evidence_origin": "reported",
           "id": "declared_clock",
           "observed": {
@@ -959,17 +937,6 @@
       },
       {
         "convention": {
-          "day_count": "act_365_25",
-          "period": "claim_period"
-        },
-        "decimals": 4,
-        "evidence_origin": "reported",
-        "metric": "cagr",
-        "source_artifact": "art-strategy",
-        "value": 0.4089
-      },
-      {
-        "convention": {
           "basis": "nav_peak_to_trough",
           "peak_includes_anchor": true
         },
@@ -1029,7 +996,7 @@
   },
   "manifest": {
     "name": "manifest.json",
-    "sha256": "2dd813b7cfbfa5002318f1616ee56aaedaf9beab3b57ecb7cdd33696efe905cf"
+    "sha256": "49cc14f2a21bf92281cc5b51c871aa28cff725f051033bba14eb472ff967bfed"
   },
   "manifest_errors": [],
   "manifest_unknown_fields": [],

@@ -5,7 +5,7 @@
 _research only; not approval to trade_ (trade_authorization: NOT\_AUTHORIZED)
 
 - Requested mode: standard\_audit; achieved mode: standard\_audit
-- Manifest: manifest.json sha256 2dd813b7cfbf
+- Manifest: manifest.json sha256 49cc14f2a21b
 - Auditor version: 1.0.0
 - Strategy: Synthetic Timing Demo 1.0.0
 
@@ -74,7 +74,7 @@ _research only; not approval to trade_ (trade_authorization: NOT\_AUTHORIZED)
 
 ## Series validation
 
-No series supplied.
+All 2 supplied series passed validation.
 
 ## Missing evidence
 

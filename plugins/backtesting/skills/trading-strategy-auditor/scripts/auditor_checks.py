@@ -6,7 +6,7 @@ import auditor_checks_evidence as ce
 import auditor_checks_stats as cs
 from auditor_compare import compare
 from auditor_ctx import MIN_ALIGNED_DAYS
-from auditor_evidence import distinct_symbols, fee_total, round_trips
+from auditor_evidence import distinct_symbols, fee_total, round_trip_attribution
 from auditor_manifest import loosened_tolerances
 from auditor_probe import B, make_probe
 
@@ -116,6 +116,7 @@ def _metrics_probe(ctx):
             "recovery_date",
         )
     }
+    observed["rows_excluded_after_as_of"] = s.window.get("rows_after_as_of", 0)
     return make_probe(
         "metrics_recomputed",
         "testability",
@@ -149,12 +150,27 @@ def _tolerance_criterion(ctx):
         f"{t['material_abs_pct']} absolute for percent metrics and {t['material_abs_ratio']} for "
         "Sharpe; the effective tolerance is capped at the materiality threshold, so a deviation "
         "beyond materiality always fails; conventions must be declared in full; a CAGR under one "
-        "year is compared as the cumulative return"
+        "year is not compared (NOT_TESTED, period under one year)"
     )
     loose = loosened_tolerances(t)
     if loose:
         text += "; tolerances loosened from the defaults: " + ", ".join(loose)
     return text
+
+
+SHORT_CAGR_REASON = "period under one year; CAGR not compared"
+
+
+def _short_cagr_record(rm):
+    """A reported CAGR on a period under one year: no comparison, no blocker."""
+    return {
+        "metric": "cagr",
+        "reported": rm["value"],
+        "recomputed": None,
+        "evidence_origin_reported": "reported",
+        "status": "NOT_TESTED",
+        "reason": SHORT_CAGR_REASON,
+    }
 
 
 def _reported_probe(ctx):
@@ -177,28 +193,40 @@ def _reported_probe(ctx):
             needs="series_csv",
             action="Supply a verified strategy series so reported metrics can be recomputed.",
         )
-    records, blockers = [], []
+    records, blockers, short = [], [], []
     for rm in items:
         metric = rm["metric"]
         value = _recomputed_value(ctx, metric)
-        short_cagr = metric == "cagr" and value is None
-        if short_cagr:
-            value = _recomputed_value(ctx, "total_return")
+        if metric == "cagr" and value is None:
+            short.append(_short_cagr_record(rm))
+            continue
         rec, bl = compare(metric, rm, value, ctx, bound=_bound(ctx, rm["source_artifact"]))
-        if short_cagr:
-            rec["compared_as"] = "cumulative_return (period_under_one_year)"
+        if metric == "sharpe" and value is None and rec["reason"] == "recomputed value unavailable":
+            rec["reason"] = "sharpe undefined: return volatility is zero or too few returns"
         records.append(rec)
         if bl:
             blockers.append(B(bl[0], bl[1], f"{metric}: {bl[0]}", (metric,), rm["source_artifact"]))
+    if not records:
+        return make_probe(
+            "reported_vs_recomputed",
+            "optional",
+            "NOT_TESTED",
+            reason=SHORT_CAGR_REASON,
+            observed=short,
+            criterion=_tolerance_criterion(ctx),
+            blockers=None,
+        )
     statuses = {r["status"] for r in records}
     status = "FAIL" if "FAIL" in statuses else "NOT_TESTED" if "NOT_TESTED" in statuses else "PASS"
     reasons = sorted({r["reason"] for r in records if r["reason"]})
+    if short:
+        reasons.append(SHORT_CAGR_REASON)
     return make_probe(
         "reported_vs_recomputed",
         cls,
         status,
         "independently_calculated",
-        observed=records,
+        observed=records + short,
         criterion=_tolerance_criterion(ctx),
         reason="; ".join(reasons),
         blockers=blockers if blockers else ("reported_metric_not_tested", "INSUFFICIENT_EVIDENCE"),
@@ -241,7 +269,7 @@ def _clock_probe(ctx):
     lag, execution = clock["execution_lag_sessions"], clock["execution"]
     observed = dict(clock)
     criterion = (
-        "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; a "
+        "execution_lag_sessions >= 1; next_session_open/next_session_close need a lag of 1; same_session_close needs a lag of 0; a "
         "supplied manifoldbt run's spec.signal_delay equals the declared lag"
     )
     finding, delay = ce.run_delay_finding(ctx)
@@ -270,6 +298,19 @@ def _clock_probe(ctx):
             "the declaration contradicts itself",
             blockers=("clock_contradiction", "HOLD"),
             action="Declare execution_lag_sessions of at least 1 or correct the execution field.",
+        )
+    if execution == "same_session_close" and lag >= 1:
+        return make_probe(
+            "declared_clock",
+            "advancement",
+            "WARN",
+            "reported",
+            observed=observed,
+            criterion=criterion,
+            reason="execution is a same-session close but execution_lag_sessions is at least 1; "
+            "the declaration contradicts itself",
+            blockers=("clock_contradiction", "HOLD"),
+            action="Declare execution_lag_sessions 0 for a same-session close, or a next-session execution.",
         )
     if lag >= 1:
         return make_probe(
@@ -352,18 +393,6 @@ def dividend_probe(ctx):
             criterion=criterion,
             reason="no strategy series supplied; total_return treatment cannot be compared",
         )
-    if strat_v is None or any(v is None for v in values):
-        return make_probe(
-            "dividend_treatment",
-            "advancement",
-            "WARN",
-            "reported",
-            observed=observed,
-            criterion=criterion,
-            reason="total_return is not declared on every compared series",
-            blockers=("total_return_undeclared", "HOLD"),
-            action="Declare total_return (dividends included) for the strategy and each comparator.",
-        )
     if len(set(declared)) > 1:
         return make_probe(
             "dividend_treatment",
@@ -375,6 +404,18 @@ def dividend_probe(ctx):
             reason="total_return differs between compared series; not a like-for-like comparison",
             blockers=("total_return_mismatch", "INSUFFICIENT_EVIDENCE"),
             action="Compare price-return with price-return or total-return with total-return.",
+        )
+    if strat_v is None or any(v is None for v in values):
+        return make_probe(
+            "dividend_treatment",
+            "advancement",
+            "WARN",
+            "reported",
+            observed=observed,
+            criterion=criterion,
+            reason="total_return is not declared on every compared series",
+            blockers=("total_return_undeclared", "HOLD"),
+            action="Declare total_return (dividends included) for the strategy and each comparator.",
         )
     return make_probe(
         "dividend_treatment",
@@ -414,7 +455,7 @@ def _fills_sanity(ctx):
             blockers=None,
         )
     lag = effective_lag(ctx.claim["trading_clock"])
-    bad = []
+    bad, uncountable = [], 0
     for f in fills:
         problem = None
         if f.price <= 0 or f.quantity <= 0:
@@ -432,16 +473,30 @@ def _fills_sanity(ctx):
                 problem = "fill earlier than the execution lag allows"
         elif f.date < f.decision_date:
             problem = "fill dated before its decision"
+        elif ctx.cal is None:
+            gap = (f.date - f.decision_date).days
+            if lag >= 1 and gap < lag:
+                problem = "fill earlier than the execution lag allows"
+            elif lag >= 2:
+                uncountable += 1
         if problem:
             bad.append((f.date.isoformat(), problem))
-    criterion = "fill on a session; price and quantity positive; fill not before decision date plus execution lag"
+    criterion = (
+        "fill on a session; price and quantity positive; fill not before decision date plus execution "
+        "lag; only fills inside the claim period and on or before as_of; without a calendar a "
+        "same-day or too-early fill still fails"
+    )
     if bad:
         return make_probe(
             "fills_sanity",
             "optional",
             "FAIL",
             "independently_calculated",
-            observed={"impossible_fills": len(bad), "first_dates": [d for d, _ in bad[:20]]},
+            observed={
+                "impossible_fills": len(bad),
+                "first_dates": [d for d, _ in bad[:20]],
+                "fills_excluded_outside_period": ctx.fills_excluded,
+            },
             criterion=criterion,
             reason="impossible fill: " + bad[0][1],
             blockers=[
@@ -449,14 +504,33 @@ def _fills_sanity(ctx):
             ],
             action="Produce a corrected run; the fills cannot have occurred as recorded.",
         )
+    shown = {
+        "fills": len(fills),
+        "distinct_symbols": distinct_symbols(fills),
+        "fills_excluded_outside_period": ctx.fills_excluded,
+    }
+    if uncountable:
+        return make_probe(
+            "fills_sanity",
+            "optional",
+            "NOT_TESTED",
+            "independently_calculated",
+            observed=dict(shown, fills_with_uncountable_spacing=uncountable),
+            criterion=criterion,
+            reason="fill spacing in sessions cannot be counted without a calendar",
+            blockers=None,
+        )
     return make_probe(
         "fills_sanity",
         "optional",
         "PASS",
         "independently_calculated",
-        observed={"fills": len(fills), "distinct_symbols": distinct_symbols(fills)},
+        observed=shown,
         criterion=criterion,
     )
+
+
+AMBIGUOUS_TRIPS = "a closing fill has no matching opening fill on record; the carried position cannot be attributed"
 
 
 def _trade_probe(ctx):
@@ -477,18 +551,35 @@ def _trade_probe(ctx):
             blockers="auto" if claim_items else None,
             action="Supply the fills CSV (date,symbol,side,quantity,price,fees,decision_date).",
         )
+    trips, ambiguous = round_trip_attribution(
+        ctx.fills_all or fills, ctx.claim["period"]["start"], ctx.cutoff_end
+    )
     derived = {
         "fills": len(fills),
-        "round_trips": round_trips(fills),
+        "round_trips": None if ambiguous else trips,
         "total_fees": fee_total(fills),
         "distinct_symbols": distinct_symbols(fills),
+        "fills_excluded_outside_period": ctx.fills_excluded,
     }
+    if ambiguous:
+        derived["round_trips_note"] = AMBIGUOUS_TRIPS
     t = ctx.tol
     criterion = (
         f"trade_count compared exactly ({t['material_count_rel']} relative materiality, minimum 1); "
         f"total_costs fees only, {t['costs_rel']} relative tolerance and "
         f"{t['material_costs_rel']} materiality"
     )
+    if not claim_items and ambiguous:
+        return make_probe(
+            "trade_reconciliation",
+            "optional",
+            "NOT_TESTED",
+            "independently_calculated",
+            observed=derived,
+            criterion=criterion,
+            reason=AMBIGUOUS_TRIPS,
+            blockers=None,
+        )
     if not claim_items:
         return make_probe(
             "trade_reconciliation",
@@ -508,6 +599,8 @@ def _trade_probe(ctx):
         rec, bl = compare(
             rm["metric"], rm, recomputed, ctx, bound=_bound(ctx, rm["source_artifact"]), unit=unit
         )
+        if recomputed is None and rec["reason"] == "recomputed value unavailable":
+            rec["reason"] = AMBIGUOUS_TRIPS
         records.append(rec)
         if bl:
             blockers.append(
@@ -632,20 +725,25 @@ def _goal_inputs(ctx):
         return None
     data = ctx.distributions if goal == "income" else ctx.episodes
     role = "distributions_csv" if goal == "income" else "episodes_csv"
+    left_out = ctx.rows_excluded.get("distributions" if goal == "income" else "episodes", 0)
     if data:
         return make_probe(
             "goal_inputs",
             "testability",
             "PASS",
             "independently_calculated",
-            observed={"rows": len(data)},
-            criterion=f"{role} supplied and parseable",
+            observed={"rows": len(data), "rows_outside_period_or_after_as_of": left_out},
+            criterion=f"{role} supplied and parseable; only rows inside the claim period and on or "
+            "before as_of are used",
         )
+    why = f"the {goal} goal needs a {role} file with rows inside the claim period"
+    if left_out:
+        why += f" ({left_out} rows outside the period or after as_of were not used)"
     return make_probe(
         "goal_inputs",
         "testability",
         "NOT_TESTED",
-        reason=f"the {goal} goal needs a {role} file",
+        reason=why,
         needs=role,
         action=f"Supply the {role} evidence for the {goal} claim.",
     )

@@ -95,9 +95,31 @@ def stress_numbers(ctx, strat_v, other, windows, p):
     return {
         "windows": rows,
         "window_count": len(windows),
+        "normal_days": len(out),
         "outside_annualized_difference": outside,
         "largest_window_share": max(shares) if shares else None,
     }
+
+
+MIN_STRESS_DAYS = 5
+
+
+def stress_problem(nums):
+    """Why the stress comparison cannot be made, or None when both samples are usable."""
+    if nums is None:
+        return None
+    short = len([1 for r in nums["windows"] if r["days"] < MIN_STRESS_DAYS])
+    if short:
+        return (
+            f"{short} of {nums['window_count']} stress windows have fewer than {MIN_STRESS_DAYS} "
+            "observed sessions in the series"
+        )
+    if nums["normal_days"] < MIN_STRESS_DAYS or nums["outside_annualized_difference"] is None:
+        return (
+            f"fewer than {MIN_STRESS_DAYS} sessions fall outside the stress windows, "
+            "so there is no normal-period sample"
+        )
+    return None
 
 
 def check_a9(ctx):
@@ -133,6 +155,25 @@ def check_a9(ctx):
         limit = ctx.tol["single_window_share_max"]
         share = nums["largest_window_share"]
         retro = not _predeclared(ctx, "stress_windows")
+        problem = stress_problem(nums)
+        if problem:
+            floor = "INSUFFICIENT_EVIDENCE" if goal == "hedge" else "HOLD"
+            return [
+                make_probe(
+                    "stress_windows",
+                    cls,
+                    "NOT_TESTED",
+                    "independently_calculated",
+                    observed=nums,
+                    criterion=crit + f" (limit {limit}); each window and the normal period need "
+                    f"at least {MIN_STRESS_DAYS} observed sessions",
+                    reason=problem,
+                    blockers=[B("stress_window_unobserved", floor, problem, (), None, True)],
+                    needs="series_csv",
+                    action="Declare stress windows that the series observes, with normal sessions left over.",
+                ),
+                cs.regimes_probe(ctx),
+            ]
         if share is not None and share > limit:
             status, why, code = "WARN", "single_crisis_dependence", "single_crisis_dependence"
         elif retro:
@@ -174,7 +215,10 @@ def portfolio_pair(ctx):
 
 
 def _identity_probe(ctx, base, with_c):
-    crit = "base and with-candidate portfolios aligned with the same capital, currency, rebalance and cost model"
+    crit = (
+        "base and with-candidate portfolios aligned, with the same declared initial capital, currency, "
+        "rebalance and cost model; each must be declared on both series, never inferred from NAV levels"
+    )
     if base is None or with_c is None:
         return make_probe(
             "funded_identity",
@@ -195,17 +239,33 @@ def _identity_probe(ctx, base, with_c):
             criterion=crit,
             needs="series_csv",
         )
-    diffs = []
+    diffs, undeclared = [], []
     if base.meta["currency"] != with_c.meta["currency"]:
         diffs.append("currency")
-    for key in ("rebalance", "cost_model"):
-        if base.meta[key] != with_c.meta[key]:
+    for key in ("rebalance", "cost_model", "initial_capital"):
+        a, b = base.meta[key], with_c.meta[key]
+        if a is None or b is None:
+            undeclared.append(key)
+        elif key == "initial_capital":
+            if abs(a / b - 1.0) > 1e-9:
+                diffs.append(key)
+        elif a != b:
             diffs.append(key)
-    if abs(base.window["nav0"] / with_c.window["nav0"] - 1.0) > 1e-9:
-        diffs.append("initial_capital")
     ok, dates = ctx.pairs[(base.id, with_c.id)]
     if not ok:
         diffs.append("alignment")
+    if not diffs and undeclared:
+        return make_probe(
+            "funded_identity",
+            "testability",
+            "NOT_TESTED",
+            "independently_calculated",
+            observed={"not_declared": undeclared},
+            criterion=crit,
+            reason="not declared on both portfolios: " + ", ".join(undeclared),
+            needs="series_csv",
+            action="Declare initial_capital, rebalance and cost_model on both portfolio series.",
+        )
     if diffs:
         return make_probe(
             "funded_identity",
@@ -350,6 +410,21 @@ def _hedge_split(ctx, base, with_c, ready):
             reason="portfolios not aligned",
             criterion=crit,
             needs="series_csv",
+        )
+    problem = stress_problem(nums)
+    if problem:
+        return make_probe(
+            "hedge_split",
+            "testability",
+            "NOT_TESTED",
+            "independently_calculated",
+            observed={"stress_windows": nums["windows"], "normal_days": nums["normal_days"]},
+            criterion=crit
+            + f"; each window and the normal period need at least {MIN_STRESS_DAYS} sessions",
+            reason=problem,
+            blockers=[B("stress_window_unobserved", "INSUFFICIENT_EVIDENCE", problem)],
+            needs="series_csv",
+            action="Declare stress windows that the portfolios observe, with normal sessions left over.",
         )
     observed = {
         "window_benefit": [

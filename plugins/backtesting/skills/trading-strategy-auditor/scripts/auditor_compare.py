@@ -69,6 +69,9 @@ def compare(metric, reported_metric, recomputed, ctx, *, bound, unit=None):
         "status": "NOT_TESTED",
         "reason": "",
     }
+    if reported_metric.get("convention_fields_dropped"):
+        record["reason"] = "convention_mismatch: unknown or invalid convention fields"
+        return record, None
     conv = convention_status(metric, reported_metric["convention"], ctx, unit)
     if conv is not None:
         record["reason"] = conv
