@@ -281,3 +281,13 @@ def test_history_budget_boundary(monkeypatch, tmp_path, capsys, budget, count, s
     assert [line for line in lines if "ZERO_RESULT_REASON=" in line] == (
         [f"ZERO_RESULT_REASON={reason}"] if reason else []
     )
+
+
+def test_no_composite_without_amc_open(monkeypatch):
+    prices = _prices(5)
+    monkeypatch.setattr(
+        analyzer, "calculate_composite_score", lambda **kw: pytest.fail("unobserved gap scored")
+    )
+    result = analyzer.analyze_stock(prices, prices[0]["date"], "amc")
+    assert result["gap"]["warning"]
+    assert result["composite"] is None

@@ -99,15 +99,12 @@ def _measured_gap(daily_prices: list[dict], earnings_date: str, timing: str) -> 
     return round(((gap_price / base_price) - 1.0) * 100.0, 2)
 
 
-def _candidate_gap(candidate: dict, daily_prices: list[dict], min_gap: float) -> float:
+def _candidate_gap(candidate: dict, daily_prices: list[dict]) -> float:
     """Missing evidence cannot count as a measured rejection at the budget limit."""
     if candidate.get("gap_pct") is not None:
         return candidate["gap_pct"]
     day = candidate["earnings_date"]
     timing = candidate.get("earnings_timing", "")
-    if min_gap <= 0:
-        # No gap filter. Preserve the existing weekly-pattern scoring path.
-        return calculate_price_gap(daily_prices, day, timing)
     gap = _measured_gap(daily_prices, day, timing)
     if gap is None:
         raise PriceBarGap(f"Unavailable: missing session for earnings gap on {day}")
@@ -548,7 +545,7 @@ def main():
             current_price = require_price(daily_prices[0], "close")
 
             # Calculate actual price gap if not already provided (Mode A)
-            gap_pct = _candidate_gap(candidate, daily_prices, args.min_gap)
+            gap_pct = _candidate_gap(candidate, daily_prices)
 
             # Apply min-gap filter (using actual price gap, not EPS estimate)
             if mode == "A" and abs(gap_pct) < args.min_gap:

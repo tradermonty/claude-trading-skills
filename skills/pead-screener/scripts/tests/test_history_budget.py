@@ -191,3 +191,13 @@ def test_mode_b_keeps_input_order_and_timing_semantics(tmp_path, budget):
 
 if __name__ == "__main__":
     _offline_main(sys.argv.pop(1))
+
+
+def test_disabled_threshold_still_requires_observation(tmp_path):
+    run = _run(tmp_path, 17, "no_prior", "--min-gap", "0")
+    assert run.returncode == 1
+    assert _zero_result_reasons(run.stderr) == ["history_budget_exhausted"]
+    run = _run(tmp_path, 17, "flat", "--min-gap", "0")
+    assert run.returncode == 0, run.stderr
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    assert report["results"][0]["gap_pct"] == 0

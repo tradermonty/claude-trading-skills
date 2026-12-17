@@ -295,9 +295,11 @@ def analyze_stock(daily_prices, earnings_date, timing):
         timing: 'bmo', 'amc', or 'unknown'
 
     Returns:
-        dict with component results and composite score
+        dict with component results and composite score, or a gap warning and no score
     """
     gap_result = calculate_gap(daily_prices, earnings_date, timing)
+    if gap_result.get("warning"):
+        return {"gap": gap_result, "composite": None}
     trend_result = calculate_pre_earnings_trend(daily_prices, earnings_date, timing)
     volume_result = calculate_volume_trend(daily_prices, earnings_date)
     ma200_result = calculate_ma200_position(daily_prices)
