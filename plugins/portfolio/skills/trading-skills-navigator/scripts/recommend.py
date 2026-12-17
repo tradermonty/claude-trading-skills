@@ -232,6 +232,13 @@ def resolve_metadata(
 # ---------------------------------------------------------------------------
 
 
+_OPTION_INTENT = re.compile(
+    r"\boptions?\b|\b(?:calls?|puts?)\s+(?:contracts?|spreads?)\b|"
+    r"\b(?:covered calls?|cash[- ]secured puts?|how many (?:calls|puts))\b|"
+    r"オプション|コール|プット"
+)
+
+
 @dataclass(frozen=True)
 class Persona:
     name: str
@@ -247,7 +254,7 @@ class Persona:
     def matches(self, q: str) -> bool:
         if (
             self.name == "position-sizing-calculator"
-            and re.search(r"\boptions?\b|オプション", q)
+            and _OPTION_INTENT.search(q)
             and not any(pattern.search(q) for _, pattern in _SIZING_DIRECT_ID_PATTERNS)
         ):
             return False
@@ -1444,6 +1451,8 @@ def _skill_suggestion(skill: dict[str, Any]) -> dict[str, str]:
 def _match_sizing_calculators(norm: str) -> list[str]:
     """Return matching sizing calculator IDs in canonical order."""
     direct = [skill_id for skill_id, pattern in _SIZING_DIRECT_ID_PATTERNS if pattern.search(norm)]
+    if _OPTION_INTENT.search(norm):
+        return direct
     is_futures = any(term in norm for term in _SIZING_FUTURES_TERMS)
     is_vol_target = any(term in norm for term in _SIZING_VOLATILITY_TERMS)
     is_equity = any(term in norm for term in _SIZING_EQUITY_EXPLICIT_TERMS)

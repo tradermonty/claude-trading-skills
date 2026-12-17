@@ -1900,6 +1900,10 @@ def test_sizing_persona_preserves_research_portfolio_and_shapiro_workflows(
     "query",
     [
         "How many options contracts should I buy?",
+        "How many call contracts should I buy?",
+        "How many put contracts can I trade?",
+        "SPYのコールの枚数を計算したい",
+        "プットの枚数計算",
         "What is a futures contract?",
         "オプションの枚数を計算したい",
     ],
