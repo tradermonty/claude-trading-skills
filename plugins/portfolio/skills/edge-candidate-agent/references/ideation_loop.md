@@ -36,7 +36,7 @@ Each hint supports:
 
 - `title`
 - `observation`
-- `preferred_entry_family` (`pivot_breakout` or `gap_up_continuation`)
+- `preferred_entry_family` (`pivot_breakout`, `gap_up_continuation` or `panic_reversal` after downstream verification. Keep `news_reaction` research-only)
 - `symbols` (optional)
 - `regime_bias` (optional)
 - `mechanism_tag` (optional)

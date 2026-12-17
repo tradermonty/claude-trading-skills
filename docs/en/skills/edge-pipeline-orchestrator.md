@@ -101,3 +101,7 @@ python3 skills/edge-pipeline-orchestrator/scripts/orchestrate_edge_pipeline.py \
 **Scripts:**
 
 - `skills/edge-pipeline-orchestrator/scripts/orchestrate_edge_pipeline.py`
+
+## Equity handoff (optional)
+
+Use `scripts/equity_pipeline.py` in a complete checkout with the reviewer, pivot designer and candidate agent. Follow `references/equity_handoff.md` for panel hashes, trial lineage, measured review, blocked retries and proof of detector support. Ranking and event studies remain research-only.

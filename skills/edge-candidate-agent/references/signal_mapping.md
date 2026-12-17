@@ -10,7 +10,8 @@ Use this mapping to decide whether a research ticket can be exported to
 | `momentum` | research-only | n/a | Keep as ticket until pipeline supports dedicated momentum entry. |
 | `pullback` | research-only | n/a | Keep as ticket until pullback signal family is added. |
 | `sector_x_stock` | research-only | n/a | Keep as ticket until sector-relative filters are first-class in strategy spec. |
-| `panic_reversal` | research-only | n/a | Keep as ticket until reversal signal family is implemented. |
+| `panic_reversal` | conditional | `panic_reversal` | Check downstream dispatch and matching stop/target. |
+| `news_reaction` | research-only | n/a | Local vocabulary only, no detector. |
 | `low_vol_quality` | research-only | n/a | Keep as ticket until quality/risk filters become signal inputs. |
 | `regime_shift` | research-only | n/a | Keep as ticket until regime transition entry is supported in pipeline. |
 

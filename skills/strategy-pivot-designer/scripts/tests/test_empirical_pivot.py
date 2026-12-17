@@ -1,0 +1,53 @@
+import pytest
+from empirical_pivot import propose
+
+
+def inputs(code):
+    review = {"draft_id": "new", "empirical_review": {"decision": code, "draft_sha256": "a" * 64}}
+    ledger = {
+        "version": 1,
+        "entries": [
+            dict(
+                family="growth", variant="old", parent=None, status="tested", seen_periods=["2010"]
+            ),
+            dict(
+                family="growth",
+                variant="new",
+                parent="old",
+                status="rejected",
+                seen_periods=["2011"],
+            ),
+        ],
+    }
+    return review, ledger
+
+
+@pytest.mark.parametrize(
+    "code,context,expected",
+    [
+        ("insufficient_data", "event", "repair_universe"),
+        ("insufficient_events", "selection", "extend_sample"),
+        ("factor_exposure", "selection", "factor_ablation"),
+        ("cost_erosion", "selection", "execution_audit"),
+        ("no_predictive_edge", "event", "delayed_reaction"),
+        ("no_predictive_edge", "price_proxy", "replace_proxy"),
+        ("no_predictive_edge", "selection", "stop"),
+        ("concentration", "selection", "leave_cluster_out"),
+    ],
+)
+def test_one_experiment(code, context, expected):
+    result = propose(*inputs(code), context)
+    assert result["action"] == expected
+    assert result["seen_periods"] == ["2010", "2011"] and result["parent"] == "new"
+    assert not result["allow_parameter_search"]
+
+
+def test_repeated_rejection_and_block():
+    review, ledger = inputs("no_predictive_edge")
+    ledger["entries"][0]["status"] = "rejected"
+    assert propose(review, ledger, "event")["action"] == "stop"
+    ledger["entries"][1]["status"] = "blocked"
+    assert propose(review, ledger, "event")["action"] == "repair_universe"
+    ledger["entries"][0]["seen_periods"] = []
+    with pytest.raises(ValueError):
+        propose(review, ledger, "event")

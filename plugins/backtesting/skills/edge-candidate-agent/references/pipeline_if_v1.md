@@ -36,7 +36,10 @@ This reference summarizes the `edge-finder-candidate/v1` contract used by
 - `pivot_breakout` with `vcp_detection` block
 - `gap_up_continuation` with `gap_up_detection` block
 
-If both detection blocks exist, implementation may merge both as logical OR.
+- `panic_reversal` with matching `panic_reversal` stop and target
+- `news_reaction` is recognized locally but has no downstream dispatch block. Keep it research-only.
+
+Verify the selected detector at the actual downstream revision. Never substitute a different family for an unsupported study.
 
 ## Execution Handshake
 
