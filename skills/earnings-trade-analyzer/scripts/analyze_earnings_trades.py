@@ -33,8 +33,6 @@ from datetime import date, datetime, timedelta
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from _report_provenance import capture
-
 # Add scripts directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -43,6 +41,7 @@ from _market_calendar import (
     CalendarUnavailableError,
     count_sessions,
 )
+from _report_provenance import capture  # noqa: E402
 from calculators.gap_size_calculator import calculate_gap
 from calculators.ma50_calculator import calculate_ma50_position
 from calculators.ma200_calculator import calculate_ma200_position

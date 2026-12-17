@@ -31,11 +31,10 @@ from datetime import datetime, timedelta
 from numbers import Real
 from typing import Optional
 
-from _report_provenance import capture
-
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
+from _report_provenance import capture  # noqa: E402
 from calculators.breakout_calculator import calculate_breakout
 from calculators.liquidity_calculator import calculate_liquidity
 from calculators.risk_reward_calculator import calculate_risk_reward

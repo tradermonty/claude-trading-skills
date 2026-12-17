@@ -28,8 +28,6 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from _report_provenance import capture, documented
-
 SCRIPTS_DIR = Path(__file__).resolve().parent
 for _p in (
     str(SCRIPTS_DIR / "intraday_evaluators"),
@@ -39,6 +37,7 @@ for _p in (
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from _report_provenance import capture, documented  # noqa: E402
 from broker_short_inventory_adapter import MissingDependencyError  # noqa: E402
 from intraday_size_resolver import resolve_size_recipe  # noqa: E402
 from intraday_state_machine import step_one_plan  # noqa: E402

@@ -33,11 +33,10 @@ from datetime import date, datetime
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from _report_provenance import capture, documented
-
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
+from _report_provenance import capture, documented  # noqa: E402
 from breadth_csv_client import fetch_breadth_200dma
 from calculators.breadth_calculator import calculate_breadth_divergence
 from calculators.defensive_rotation_calculator import (

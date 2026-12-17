@@ -26,7 +26,6 @@ from pathlib import Path
 
 # pyyaml may not be installed in all envs (pyproject does include it).
 import yaml  # type: ignore
-from _report_provenance import capture, documented
 
 # Local imports — relative to scripts/ directory.
 HERE = Path(__file__).resolve().parent
@@ -37,6 +36,7 @@ from _market_calendar import (
     CalendarUnavailableError,
     previous_full_session_index,
 )
+from _report_provenance import capture, documented  # noqa: E402
 from data_loader import (
     FMPPlanRestrictedError,
     build_fmp_client,

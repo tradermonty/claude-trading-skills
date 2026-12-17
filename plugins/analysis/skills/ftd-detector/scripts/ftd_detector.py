@@ -22,13 +22,12 @@ import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from _report_provenance import capture, documented
-
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
 from _market_calendar import CalendarDependencyMissingError, CalendarUnavailableError
 from _price_bars import read_price
+from _report_provenance import capture, documented  # noqa: E402
 from fmp_client import FMPClient
 from post_ftd_monitor import assess_post_ftd_health
 from rally_tracker import get_market_state

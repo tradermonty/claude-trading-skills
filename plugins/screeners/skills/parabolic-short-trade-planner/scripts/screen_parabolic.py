@@ -27,8 +27,6 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from _report_provenance import capture, documented
-
 # Allow running as a script: scripts/ and scripts/calculators/ on sys.path.
 SCRIPTS_DIR = Path(__file__).resolve().parent
 CALCULATORS_DIR = SCRIPTS_DIR / "calculators"
@@ -37,6 +35,7 @@ for _p in (str(CALCULATORS_DIR), str(SCRIPTS_DIR)):
         sys.path.insert(0, _p)
 
 from _market_calendar import count_sessions  # noqa: E402
+from _report_provenance import capture, documented  # noqa: E402
 from bar_normalizer import normalize_bars  # noqa: E402
 from invalidation_rules import check_invalidation  # noqa: E402
 from parabolic_report_generator import (  # noqa: E402

@@ -27,11 +27,12 @@ import os
 import sys
 from typing import Optional
 
-from _report_provenance import capture, documented
 from fmp_client import FMPClient
 
 # Add scripts directory to path for data_quality import
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from _report_provenance import capture, documented  # noqa: E402
 from data_quality import (
     coverage_grade,
     current_quarter,

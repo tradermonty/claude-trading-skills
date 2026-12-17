@@ -26,12 +26,11 @@ import sys
 from datetime import datetime
 from typing import Optional
 
-from _report_provenance import capture
-
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
 from _price_bars import find_bar_gaps, read_price
+from _report_provenance import capture  # noqa: E402
 from calculators.breakout_today_calculator import calculate_breakout_today, calculate_early_entry
 from calculators.execution_state import compute_execution_state
 from calculators.pattern_classifier import classify_pattern
