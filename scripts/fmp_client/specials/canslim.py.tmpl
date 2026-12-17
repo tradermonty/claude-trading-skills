@@ -185,6 +185,7 @@ class FMPClient:
         self.session = requests.Session()
         self.session.headers.update({"apikey": self.api_key})
         self.cache = {}  # Simple in-memory cache for session
+        self.api_calls_made = 0
         self.last_call_time = 0
         self.rate_limit_reached = False
         # Why the last request returned nothing, as an evaluation_coverage
@@ -225,6 +226,8 @@ class FMPClient:
             time.sleep(self.RATE_LIMIT_DELAY - elapsed)
 
         try:
+            # Count each transport attempt, including retries, fallbacks and exceptions.
+            self.api_calls_made += 1
             response = self.session.get(url, params=params, timeout=30)
             self.last_call_time = time.time()
 
@@ -607,9 +610,10 @@ class FMPClient:
         Get API usage statistics for current session
 
         Returns:
-            Dict with cache size and estimated API calls made
+            Cache size, outbound request attempts and rate-limit state.
         """
         return {
+            "api_calls_made": self.api_calls_made,
             "cache_entries": len(self.cache),
             "rate_limit_reached": self.rate_limit_reached,
             "retry_count": self.retry_count,

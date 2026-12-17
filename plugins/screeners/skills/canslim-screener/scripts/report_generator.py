@@ -82,6 +82,11 @@ def generate_markdown_report(
     lines.append(f"**Phase:** {metadata['phase']} (Components: {components_str})")
     lines.append(f"**Stocks Analyzed:** {metadata['candidates_analyzed']}")
     lines.extend(coverage_lines(evaluation_coverage))
+    if usage := metadata.get("fmp_requests"):
+        lines.append(
+            f"**FMP requests:** {usage['attempted']} attempted "
+            f"({usage['estimated']} estimated before screening)"
+        )
 
     schema_version = metadata.get("schema_version")
     if schema_version:

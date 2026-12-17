@@ -115,7 +115,11 @@ def parse_arguments():
         "--max-candidates",
         type=int,
         default=40,
-        help="Maximum number of stocks to analyze (default: 40; use 35 for free tier's 250 calls/day limit)",
+        help=(
+            "Maximum stocks to analyze (default: 40). Allow 3 shared FMP requests "
+            "plus 8 per stock with default RS. Retries and fallbacks can add requests. "
+            "Check your remaining quota and endpoint access."
+        ),
     )
 
     parser.add_argument(
@@ -495,6 +499,16 @@ def main():
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
 
+    try:
+        _screen(args, client)
+    finally:
+        # Market or RS data failures can stop the run before reports are written.
+        stats = client.get_api_stats()
+        print(f"FMP request attempts: {stats['api_calls_made']} (including retries and fallbacks)")
+        print(f"  Cache entries: {stats['cache_entries']}")
+
+
+def _screen(args, client):
     # Determine universe
     if args.universe:
         universe = args.universe[: args.max_candidates]
@@ -503,6 +517,17 @@ def main():
         universe = DEFAULT_UNIVERSE[: args.max_candidates]
         print(f"✓ Default universe (S&P 500 top {len(universe)}): {len(universe)} stocks")
 
+    # Cold cache, distinct symbols, first available quarter, no retries or fallbacks.
+    # M uses two quotes and one history. L reuses that history for the default benchmark.
+    shared = 4 if not args.disable_rs and args.rs_benchmark != "^GSPC" else 3
+    # Profile, quote, two statements, 90 bars, ownership summary and top holders,
+    # plus 365 bars when RS is enabled.
+    per_stock = 7 if args.disable_rs else 8
+    estimated = shared + len(universe) * per_stock
+    print(
+        f"Estimated FMP requests: {estimated} ({shared} shared + {len(universe)} × {per_stock} "
+        "per stock on first success). Extra quarter checks, fallbacks and retries can add requests."
+    )
     print()
 
     # Step 1: Calculate market direction (M component) once for all stocks
@@ -657,6 +682,10 @@ def main():
         "components_included": ["C", "A", "N", "S", "L", "I", "M"],
         "candidates_analyzed": len(results),
         "universe_size": len(universe),
+        "fmp_requests": {
+            "estimated": estimated,
+            "attempted": client.get_api_stats()["api_calls_made"],
+        },
         "screening_options": {
             "rs_benchmark": args.rs_benchmark,
             "rs_disabled": args.disable_rs,
@@ -691,29 +720,12 @@ def main():
     print("=" * 60)
     print("✓ CANSLIM Screening Complete")
     print("=" * 60)
+    print(
+        f"  Evaluation coverage: {coverage['evaluated']}/{coverage['universe_size']} "
+        f"({coverage['verdict']})"
+    )
     print(f"  JSON Report: {json_file}")
     print(f"  Markdown Report: {md_file}")
-    print()
-
-    # API stats
-    api_stats = client.get_api_stats()
-    print("API Usage:")
-    print(f"  Cache entries: {api_stats['cache_entries']}")
-    if args.disable_rs:
-        # Per-stock 365-day RS fetch is skipped; M-side market calls remain
-        # (^GSPC quote + VIX quote + ^GSPC 365-day = 3 calls).
-        print(
-            f"  Estimated calls: ~{len(universe) * 6 + 3} "
-            f"(3 market data calls + {len(universe)} stocks × 6 API calls each, --disable-rs)"
-        )
-    else:
-        # Custom benchmark adds one extra fetch when it differs from ^GSPC.
-        market_calls = 3 if args.rs_benchmark == "^GSPC" else 4
-        print(
-            f"  Estimated calls: ~{len(universe) * 7 + market_calls} "
-            f"({market_calls} market data calls + {len(universe)} stocks × 7 API calls each)"
-        )
-    print("  Phase 3.1 includes all 7 CANSLIM components (C, A, N, S, L, I, M)")
     print()
 
     # No symbol could be evaluated: the reports above are written, but this is a data

@@ -55,7 +55,7 @@ Read `references/scoring_overview.md` for the Phase 3.1 component weights, the w
 ## Prerequisites
 
 **API Requirements:**
-- **FMP API key** (free tier: 250 calls/day, sufficient for 35 stocks; a paid FMP plan for 40+ stocks; see `site.financialmodelingprep.com/pricing-plans`)
+- **FMP API key**. Check remaining quota and endpoint access separately. Ownership data may be restricted even with quota available.
   - Sign up: https://site.financialmodelingprep.com/developer/docs
   - Set via environment variable: `export FMP_API_KEY=your_key_here`
 
@@ -179,7 +179,7 @@ echo $FMP_API_KEY
 ```
 
 **Requirements:**
-- **FMP API key** (free tier: 250 calls/day, sufficient for 40 stocks)
+- **FMP API key** with access to the required endpoints (see `references/fmp_api_endpoints.md`)
 - **Python 3.9+** with required libraries:
   - `requests` (FMP API calls)
   - `beautifulsoup4` (Finviz web scraping)
@@ -192,7 +192,7 @@ pip install requests beautifulsoup4 lxml
 
 If API key is missing, guide user to:
 1. Sign up at https://site.financialmodelingprep.com/developer/docs
-2. Get free API key (250 calls/day)
+2. Obtain an API key and check the plan limits
 3. Set environment variable: `export FMP_API_KEY=your_key_here`
 
 ### Step 2: Determine Stock Universe
@@ -215,13 +215,22 @@ python3 skills/canslim-screener/scripts/screen_canslim.py \
 **Option C: Sector-Specific**
 User can provide sector-focused list (Technology, Healthcare, etc.)
 
-**API Budget Considerations (Phase 3):**
-- 40 stocks × 7 FMP calls/stock = 280 API calls
-  - FMP: 7 calls/stock (profile, quote, income×2, historical_90d, historical_365d, institutional)
-  - Finviz: ~1.8 calls/stock (institutional ownership fallback, 2s rate limit, not counted in FMP budget)
-- Market data (^GSPC quote, ^VIX quote, ^GSPC 52-week history): 3 FMP calls
-- Total: ~283 FMP calls per screening run (exceeds 250 free tier)
-- **Recommendation**: Use `--max-candidates 35` for free tier (35 × 7 + 3 = 248 calls), or use a paid FMP plan (see `site.financialmodelingprep.com/pricing-plans` in a browser) for full 40-stock screening
+**Estimating FMP requests**
+
+With an empty cache, distinct stocks and successful first attempts, allow 3 shared
+requests (`^GSPC` and `^VIX` quotes, `^GSPC` history) plus 8 per stock (profile,
+quote, two statements, two histories, ownership summary and top holders).
+That means **283 for 35 stocks and 323 for the default 40**, both over a
+250-request allowance. A different `--rs-benchmark` adds one shared request.
+`--disable-rs` skips that extra request and the 365-bar history per stock,
+leaving 3 + 7 per stock and a neutral L score.
+
+Start with a small `--max-candidates` and leave room for older 13F quarters,
+legacy fallbacks and retries. Cache hits and early stops can reduce usage.
+The CLI shows an estimate before screening and counts actual FMP attempts,
+including failed requests. Both reports include these figures (JSON
+`metadata.fmp_requests`). Finviz requests are separate. Check provider billing
+in your account and review `evaluation_coverage` for missing data.
 
 ### Step 3: Execute CANSLIM Screening Script
 
@@ -268,9 +277,9 @@ python3 screen_canslim.py --disable-rs
 - L component requires 365-day historical data for each stock
 
 **Finviz Fallback Behavior:**
-- Triggers automatically when FMP `sharesOutstanding` unavailable
+- Tries Finviz when FMP data cannot establish the ownership percentage
 - Scrapes institutional ownership % from Finviz.com (free, no API key)
-- Increases I component accuracy from 35/100 (partial data) to 60-100/100 (full data)
+- If ownership remains unknown, the I component is unavailable in evaluation coverage
 - User sees: `✅ Using Finviz institutional ownership for NVDA: 68.3%`
 
 ### Step 4: Read and Parse Screening Results
@@ -378,7 +387,7 @@ Read `references/script_inventory.md` for what each script, calculator and suppo
   - Institutional holder endpoint documentation
   - Finviz fallback strategy explanation
   - Rate limiting strategy
-  - Cost analysis (Phase 3: ~283 FMP calls for 40 stocks, exceeds 250 free tier)
+  - Request estimates, measured attempts and endpoint restrictions
 
 - `references/interpretation_guide.md` (18KB) - User guidance
   - Portfolio construction rules
@@ -417,7 +426,7 @@ Read `references/implementation_notes.md` for Phase 3 implementation status, Fin
 
 **Version:** Phase 3.1 (multi-period RS)
 **Last Updated:** 2026-05-03
-**API Requirements:** FMP API (free tier: up to 35 stocks; a paid plan recommended for 40 stocks) + BeautifulSoup/requests/lxml for Finviz
+**API Requirements:** FMP API key + BeautifulSoup/requests/lxml for Finviz
 **Execution Time:** ~2 minutes for 40 stocks
 **Output Formats:** JSON + Markdown (now includes Summary Table and `schema_version: "3.1"`)
 **Components Implemented:** C, A, N, S, L, I, M (7 of 7, 100% coverage)
