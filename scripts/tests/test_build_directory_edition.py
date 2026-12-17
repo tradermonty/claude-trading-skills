@@ -59,6 +59,11 @@ def src(tmp_path: Path) -> Path:
             root / "skills" / name,
             ignore=shutil.ignore_patterns("__pycache__"),
         )
+    # The upstream text of both skills carries domains, code fences or $ names that the
+    # directory text policy rejects, so the throwaway copy takes the real edition text.
+    for name in (SKILL, OTHER_SKILL):
+        overrides = REAL_ROOT / "directory" / "overrides" / name
+        shutil.copytree(overrides, root / "skills" / name, dirs_exist_ok=True)
     shutil.copy2(REAL_ROOT / "LICENSE", root / "LICENSE")
     (root / "assets").mkdir()
     shutil.copy2(REAL_ROOT / "assets" / "logo.png", root / "assets" / "logo.png")
@@ -383,7 +388,6 @@ def test_text_scan_rejects(text: str, manifest: Path, src: Path, tmp_path: Path)
 @pytest.mark.parametrize(
     "text",
     [
-        "Python: No executable scripts, so no `requirements.txt`.",
         "Learn Python for finance.",
         "This is the transcripts/ folder.",
         "Pythonic style.",
@@ -1048,7 +1052,6 @@ def test_text_scan_additions_reject(text: str, manifest: Path, src: Path, tmp_pa
     [
         "Python is a programming language.",
         "Learn Python.",
-        "See docs.python.org for the language reference.",
         "Pythonic code reads well.",
         "The python-based tools are not used.",
         "Node.js is a runtime.",
@@ -1057,15 +1060,148 @@ def test_text_scan_additions_reject(text: str, manifest: Path, src: Path, tmp_pa
         "Use a shell prompt.",
         "Show the result.",
         "A | separator in a table",
-        "No requirements.txt is needed.",
-        "so no `requirements.txt`.",
-        "There is no requirements.txt here",
     ],
 )
 def test_text_scan_additions_accept(text: str, manifest: Path, src: Path, tmp_path: Path) -> None:
     ref = src / "skills" / SKILL / "references" / "report-template.md"
     ref.write_text(f"intro\n{text}\n")
     _build(manifest, src, tmp_path / "out")
+
+
+# --- directory text policy ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("See http://example.org/page for details.", "web address"),
+        ("See https://example.org/page for details.", "web address"),
+        ("Visit www.example.org today.", "web address"),
+        ("Source: Reuters.com reports daily.", "domain"),
+        ("Check FederalReserve.gov for the statement.", "domain"),
+        ("Filings on SEC.gov/edgar are primary.", "domain"),
+        ("Data from English.pbc.gov.cn is official.", "domain"),
+        ("See [the guide](references/guide.md) first.", "link"),
+        ("See [the guide](https://example.org/x) first.", "link"),
+        ("[ref]: references/guide.md", "link"),
+        ("See [the guide][ref] first.", "link"),
+        ("```", "code fence"),
+        ("```markdown", "code fence"),
+        ("  ```text", "code fence"),
+        ("~~~", "code fence"),
+        ("Set $TOKEN before running.", "variable"),
+        ("Use ${HOME}/data.", "variable"),
+        ("It&#39;s fine.", "character code"),
+        ("It&#x27;s fine.", "character code"),
+        ("Install the package.", "word"),
+        ("Download the file.", "word"),
+        ("Run npm now.", "word"),
+        ("Run npx now.", "word"),
+        ("Use pip for it.", "word"),
+        ("Use curl for it.", "word"),
+        ("Use wget for it.", "word"),
+        ("Use brew for it.", "word"),
+        ("DOWNLOAD the data.", "word"),
+        ("It was installed earlier.", "word"),
+        ("The installation step.", "word"),
+        ("Installing it now.", "word"),
+        ("Two downloads happened.", "word"),
+        ("It downloaded fine.", "word"),
+        ("Use pip3 for it.", "word"),
+        ("Use yarn for it.", "word"),
+        ("Use pnpm for it.", "word"),
+        ("Read CLAUDE.md first.", "file name"),
+        ("Read AGENTS.md first.", "file name"),
+        ("Edit requirements.txt now.", "file name"),
+        ("Edit settings.json now.", "file name"),
+        ("Edit .env now.", "file name"),
+        ("A SessionStart handler.", "hook"),
+        ("A PreToolUse handler.", "hook"),
+        ("A PostToolUse handler.", "hook"),
+        ("A UserPromptSubmit handler.", "hook"),
+        ("A SubagentStop handler.", "hook"),
+        ("A PreCompact handler.", "hook"),
+        ("Run it with --verbose.", "option flag"),
+        ("--verbose at line start.", "option flag"),
+        ("Call window.open now.", "browser"),
+        ("Read document.cookie now.", "browser"),
+        ("Spawn a subagent.", "subagent"),
+        ("Spawn a sub-agent.", "subagent"),
+        ("<script>x</script>", "HTML tag"),
+        ('<a href="x">y</a>', "HTML tag"),
+        ("Visit bbc.co.uk daily.", "domain"),
+        ("Visit boj.or.jp daily.", "domain"),
+        ("Visit ecb.eu daily.", "domain"),
+        ("Visit example.co today.", "domain"),
+        ("Visit example.jp today.", "domain"),
+        ("Visit example.uk today.", "domain"),
+        ("Visit example.cn today.", "domain"),
+    ],
+)
+def test_directory_text_policy_rejects(
+    text: str, reason: str, manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    ref = src / "skills" / SKILL / "references" / "report-template.md"
+    ref.write_text(f"intro\n{text}\n")
+    errors = _errors(manifest, src, tmp_path / "out")
+    hits = [e for e in errors if "report-template.md:2" in e]
+    assert hits, errors
+    assert any(reason in e for e in hits), hits
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Sources: Reuters, Federal Reserve, SEC EDGAR, IMF and People's Bank of China.",
+        "See references/method-cards.md and assets/research-plan-template.json.",
+        "Read `SKILL.md` and `config.json` first.",
+        "Costs rose $5 billion, about $100 per share.",
+        "The base is in place and the figure is reported.",
+        "Use e.g. a ratio, i.e. a plain number, in the U.S. market.",
+        "Node.js is a runtime and Chart.js draws charts.",
+        "Price is $5 or $1.2B.",
+        "---",
+        "| --- | --- |",
+        "Review the document. Then close the window.",
+        "A dash -- in prose is fine.",
+        "Brewer and Pipette are names, not tools.",
+        "| a | b |",
+        "Array index [0] and [1] shown.",
+    ],
+)
+def test_directory_text_policy_accepts_plain_text(
+    text: str, manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    ref = src / "skills" / SKILL / "references" / "report-template.md"
+    ref.write_text(f"intro\n{text}\n")
+    _build(manifest, src, tmp_path / "out")
+
+
+def test_directory_text_policy_covers_json_and_yaml(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    refs = src / "skills" / SKILL / "references"
+    (refs / "cfg.yaml").write_text("url: https://example.org\n")
+    (refs / "cfg.json").write_text('{"host": "api.example.com"}\n')
+    errors = _errors(manifest, src, tmp_path / "out")
+    assert any("cfg.yaml:1" in e for e in errors)
+    assert any("cfg.json:1" in e for e in errors)
+
+
+def test_directory_text_policy_scan_function_names_line_and_reason() -> None:
+    hits = bde.scan_directory_text_lines(["fine", "see https://x.org", "```"])
+    assert {n for n, _ in hits} == {2, 3}
+    assert all(label for _, label in hits)
+
+
+def test_plugin_json_and_readme_are_outside_the_text_policy(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+    _build(manifest, src, out)
+    plugin = out / "plugins" / "test-edition"
+    assert "https://" in (plugin / ".claude-plugin" / "plugin.json").read_text()
+    assert "https://" in (plugin / "README.md").read_text()
 
 
 # --- pins for surviving mutants ------------------------------------------------
@@ -1345,15 +1481,20 @@ def test_link_to_missing_path_fails(manifest: Path, src: Path, tmp_path: Path) -
 
 
 def test_links_that_are_not_relative_files_are_ignored(
-    manifest: Path, src: Path, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
-    ref = src / "skills" / SKILL / "references" / "report-template.md"
+    # The link check itself; the directory text policy rejects most of these links anyway.
+    skill_root = tmp_path / "skill"
+    (skill_root / "references").mkdir(parents=True)
+    (skill_root / "SKILL.md").write_text("x\n")
+    (skill_root / "references" / "technical-analysis.md").write_text("x\n")
+    ref = skill_root / "references" / "report-template.md"
     ref.write_text(
         "[web](https://example.com/a.md) [mail](mailto:a@b.c) [top](#intro)\n"
         "[ok](../SKILL.md#overview) [ok2](technical-analysis.md)\n"
         "```\n[example](not-a-real-file.md)\n```\n"
     )
-    _build(manifest, src, tmp_path / "out")
+    assert bde.scan_links(ref, skill_root, "x.md") == []
 
 
 # --- publish script ------------------------------------------------------------------------------
@@ -1623,8 +1764,22 @@ def test_quant_method_selector_drops_the_integration_reference(real_out: Path) -
     assert "backtest-expert" not in text
 
 
+def _changed_lines(upstream: list[str], built: list[str]) -> tuple[list[str], list[str]]:
+    """Lines removed from ``upstream`` and added in ``built``, in order."""
+    import difflib
+
+    removed: list[str] = []
+    added: list[str] = []
+    matcher = difflib.SequenceMatcher(None, upstream, built, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag != "equal":
+            removed.extend(upstream[i1:i2])
+            added.extend(built[j1:j2])
+    return removed, added
+
+
 def test_market_news_analyst_is_upstream_plus_the_notice(real_out: Path) -> None:
-    # The override only shortens the frontmatter description; the body is upstream.
+    # The override shortens the frontmatter description; the body is upstream plus text-policy edits.
     upstream = (REAL_ROOT / "skills" / "market-news-analyst" / "SKILL.md").read_text()
     built = (_real_skill(real_out, "market-news-analyst") / "SKILL.md").read_text()
     up_lines = upstream.rstrip().split("\n")
@@ -1633,7 +1788,17 @@ def test_market_news_analyst_is_upstream_plus_the_notice(real_out: Path) -> None
     description = built_lines[2]
     assert description.startswith("description: Ranks recent market-moving news by impact")
     assert len(description) < len(up_lines[2])
-    assert built_lines[:2] + built_lines[3:] == up_lines[:2] + up_lines[3:]
+    # Exact edits: the description, one source line and the two fence lines.
+    removed, added = _changed_lines(up_lines[3:], built_lines[3:])
+    assert removed == [
+        "1. Official sources: FederalReserve.gov, SEC.gov (EDGAR), Treasury.gov, BLS.gov",
+        "```",
+        "```",
+    ]
+    assert added == [
+        "1. Official sources: Federal Reserve, SEC (EDGAR), Treasury, Bureau of Labor Statistics"
+    ]
+    assert built_lines[:2] == up_lines[:2]
 
 
 def test_real_plugin_readme_and_example_prompts(real_out: Path) -> None:
@@ -1844,9 +2009,25 @@ def test_real_market_news_override_changes_only_the_positioning_block(real_out: 
     rel = "references/report_template.md"
     upstream = (REAL_ROOT / "skills/market-news-analyst" / rel).read_text().splitlines()
     built = (_real_skill(real_out, "market-news-analyst") / rel).read_text().splitlines()
-    assert len(upstream) == len(built)
-    changed = [i for i, (a, b) in enumerate(zip(upstream, built, strict=True)) if a != b]
-    assert changed and max(changed) - min(changed) <= 3
+    removed, added = _changed_lines(upstream, built)
+    assert removed == [
+        "```markdown",
+        "### Market Positioning Insights",
+        "[What the news suggests for current market positioning]",
+        "- [Overvaluation or undervaluation indications]",
+        "- **Official Sources:** [e.g., FederalReserve.gov, SEC.gov]",
+        "```",
+    ]
+    assert added == [
+        'Template begins on the next line and ends at the line "End of template".',
+        "",
+        "### Market Signals",
+        "[What the news suggests about the state of the market, described at the market level]",
+        "- [Valuation signals at the index or sector level]",
+        "- **Official Sources:** [e.g., Federal Reserve, SEC]",
+        "",
+        "End of template",
+    ]
     text = "\n".join(built)
     assert "### Market Signals" in text and "Market Positioning Insights" not in text
     assert "current market positioning" not in text
@@ -1893,9 +2074,17 @@ def test_real_overrides_base_is_recorded_for_every_replaced_file() -> None:
             "references/report-template.md",
             "references/technical-analysis.md",
         },
-        "market-news-analyst": {"SKILL.md", "references/report_template.md"},
-        "scenario-analyzer": {"SKILL.md"},
-        "quant-method-selector": {"SKILL.md"},
+        "market-news-analyst": {
+            "SKILL.md",
+            "references/report_template.md",
+            "references/trusted_news_sources.md",
+        },
+        "scenario-analyzer": {"SKILL.md", "references/scenario_playbooks.md"},
+        "quant-method-selector": {
+            "SKILL.md",
+            "references/method-cards.md",
+            "references/sources.md",
+        },
     }
     assert {skill: set(files) for skill, files in manifest["overrides_base"].items()} == expected
     assert manifest["content_version"] == manifest["version"]

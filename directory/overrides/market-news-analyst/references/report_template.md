@@ -2,7 +2,8 @@
 
 Step 6 report structure, moved verbatim from `SKILL.md`.
 
-```markdown
+Template begins on the next line and ends at the line "End of template".
+
 # Market News Analysis Report - [Date Range]
 
 ## Executive Summary
@@ -166,7 +167,7 @@ Step 6 report structure, moved verbatim from `SKILL.md`.
 
 ### News Sources Consulted
 [List primary sources used, organized by tier]
-- **Official Sources:** [e.g., FederalReserve.gov, SEC.gov]
+- **Official Sources:** [e.g., Federal Reserve, SEC]
 - **Tier 1 Financial News:** [e.g., Bloomberg, Reuters, WSJ]
 - **Specialized:** [e.g., S&P Global Platts for commodities]
 
@@ -192,4 +193,5 @@ Step 6 report structure, moved verbatim from `SKILL.md`.
 *Language: English*
 *Analysis Thinking: English*
 
-```
+
+End of template
