@@ -123,6 +123,9 @@ to reasons. An incomplete verdict makes the full-universe result undetermined.
 A measured low score (including nonpositive annual EPS) remains evaluated.
 Explicit `--disable-rs` excludes L from the required components; supported
 Finviz ownership recovery and usable relative-strength fallback remain valid.
+If the FMP ownership summary succeeds but the top-holder request fails, keep
+the count and ownership percentage. The I score gets no superinvestor bonus,
+`superinvestor_present` is null, and I is unavailable in coverage.
 L counts as evaluated only when `l_component.rs_scoring_path` is
 `weighted_relative` or `legacy_relative`. A benchmark too short for any period
 window scores L on the penalized absolute path, so L stays unavailable.

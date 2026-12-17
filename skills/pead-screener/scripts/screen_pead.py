@@ -47,6 +47,12 @@ logger = logging.getLogger(__name__)
 
 
 def calculate_price_gap(daily_prices: list[dict], earnings_date: str, timing: str) -> float:
+    """Preserve the public helper's 0.0 fallback for an absent session."""
+    value = _measured_gap(daily_prices, earnings_date, timing)
+    return 0.0 if value is None else value
+
+
+def _measured_gap(daily_prices: list[dict], earnings_date: str, timing: str) -> Optional[float]:
     """Calculate actual price gap from daily OHLCV data.
 
     BMO: gap = (open[earnings_date] / close[prev_day]) - 1
@@ -58,7 +64,7 @@ def calculate_price_gap(daily_prices: list[dict], earnings_date: str, timing: st
         timing: 'bmo', 'amc', or 'unknown'
 
     Returns:
-        Gap percentage (e.g. 6.3 for 6.3%), or 0.0 if calculation not possible.
+        Gap percentage, or None if the required sessions are unavailable.
     """
     # Find earnings date index
     earnings_idx = -1
@@ -68,7 +74,7 @@ def calculate_price_gap(daily_prices: list[dict], earnings_date: str, timing: st
             break
 
     if earnings_idx == -1:
-        return 0.0
+        return None
 
     timing_lower = (timing or "").lower().strip()
 
@@ -76,21 +82,36 @@ def calculate_price_gap(daily_prices: list[dict], earnings_date: str, timing: st
         # BMO: gap = open[earnings_date] / close[prev_day] - 1
         prev_idx = earnings_idx + 1  # most-recent-first
         if prev_idx >= len(daily_prices):
-            return 0.0
+            return None
         base_price = require_price(daily_prices[prev_idx], "close")
         gap_price = require_price(daily_prices[earnings_idx], "open")
     else:
         # AMC or unknown: gap = open[next_day] / close[earnings_date] - 1
         next_idx = earnings_idx - 1  # most-recent-first
         if next_idx < 0:
-            return 0.0
+            return None
         base_price = require_price(daily_prices[earnings_idx], "close")
         gap_price = require_price(daily_prices[next_idx], "open")
 
     if not base_price:
-        return 0.0
+        return None
 
     return round(((gap_price / base_price) - 1.0) * 100.0, 2)
+
+
+def _candidate_gap(candidate: dict, daily_prices: list[dict], min_gap: float) -> float:
+    """Missing evidence cannot count as a measured rejection at the budget limit."""
+    if candidate.get("gap_pct") is not None:
+        return candidate["gap_pct"]
+    day = candidate["earnings_date"]
+    timing = candidate.get("earnings_timing", "")
+    if min_gap <= 0:
+        # No gap filter. Preserve the existing weekly-pattern scoring path.
+        return calculate_price_gap(daily_prices, day, timing)
+    gap = _measured_gap(daily_prices, day, timing)
+    if gap is None:
+        raise PriceBarGap(f"Unavailable: missing session for earnings gap on {day}")
+    return gap
 
 
 def parse_arguments():
@@ -511,8 +532,6 @@ def main():
         try:
             data = client.get_historical_prices(symbol, days=90)
         except ApiCallBudgetExceeded:
-            if not any_evaluated:
-                _exit_zero_result("history_budget_exhausted")
             # Retries or endpoint fallback can cost more than the estimate.
             candidates = candidates[:i]
             print(f"  WARNING: API budget exceeded at {symbol}. Processing collected data.")
@@ -529,13 +548,7 @@ def main():
             current_price = require_price(daily_prices[0], "close")
 
             # Calculate actual price gap if not already provided (Mode A)
-            gap_pct = candidate.get("gap_pct")
-            if gap_pct is None:
-                gap_pct = calculate_price_gap(
-                    daily_prices,
-                    candidate["earnings_date"],
-                    candidate.get("earnings_timing", ""),
-                )
+            gap_pct = _candidate_gap(candidate, daily_prices, args.min_gap)
 
             # Apply min-gap filter (using actual price gap, not EPS estimate)
             if mode == "A" and abs(gap_pct) < args.min_gap:
@@ -565,6 +578,8 @@ def main():
             )
             results.append(analysis)
 
+    if not any_evaluated and eligible > len(candidates):
+        _exit_zero_result("history_budget_exhausted")
     print()
 
     # ========================================================================

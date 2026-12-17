@@ -482,7 +482,12 @@ class TestInstitutionalHolders:
             return fail(402)
 
         result = make_client(handler).get_institutional_holders("AAPL")
-        assert result == {"num_holders": 5, "ownership_pct": None, "top_holders": []}
+        assert result == {
+            "num_holders": 5,
+            "ownership_pct": None,
+            "top_holders": [],
+            "top_holders_error": "plan_gated",
+        }
 
     def test_v3_fallback_when_stable_unavailable(self, make_client):
         holders = [{"holder": f"H{i}", "shares": i, "change": 0} for i in range(12)]
@@ -1566,6 +1571,33 @@ def test_denied_ownership_counts_quarter_probes_and_fallback_and_keeps_partial_c
     out = capsys.readouterr().out
     assert "Evaluation coverage: 1/2 (partial)" in out
     assert "FMP request attempts: 22 " in out
+
+
+def test_denied_holder_names_preserve_summary_and_mark_partial_coverage(
+    monkeypatch, tmp_path, make_client, stable_response
+):
+    def handler(url, params):
+        if params["symbol"] == "AAPL":
+            if url.endswith("/symbol-positions-summary"):
+                return ok([{"investorsHolding": 40, "ownershipPercent": 45.0}])
+            if url.endswith("/extract-analytics/holder"):
+                return fail(402)
+        return stable_response(url, params)
+
+    client = make_client(handler)
+    run_main(monkeypatch, ["--max-candidates", "2", "--output-dir", str(tmp_path)], client)
+    report, md = read_reports(tmp_path)
+    rows = {row["symbol"]: row for row in report["results"]}
+    summary = rows["AAPL"]["i_component"]
+    assert (summary["num_holders"], summary["ownership_pct"], summary["score"]) == (40, 45, 50)
+    assert summary["superinvestor_present"] is None
+    assert rows["MSFT"]["i_component"]["superinvestor_present"] is False
+    assert rows["AAPL"]["evaluation_unavailable"] == {"I": "plan_gated"}
+    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {"plan_gated": 1}
+    assert "**Evaluation coverage:** 1/2 evaluated (partial)" in md
+    assert "Superinvestor status unknown" in md
+    assert client.get_institutional_holders("AAPL")["top_holders_error"] == "plan_gated"
+    assert report["metadata"]["fmp_requests"]["attempted"] == len(client.session.calls) == 19
 
 
 def test_market_failure_prints_attempts_before_exiting(monkeypatch, tmp_path, make_client, capsys):

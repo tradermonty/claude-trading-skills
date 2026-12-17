@@ -554,9 +554,7 @@ def main():
         try:
             daily_prices = client.get_historical_prices(symbol, days=250)
         except ApiCallBudgetExceeded:
-            if not any_evaluated:
-                print(file=sys.stderr)  # End the progress line before the machine-readable reason.
-                _exit_zero_result("history_budget_exhausted")
+            candidates = candidates[:i]
             print(
                 f"\nWARNING: API budget exceeded at {symbol}. "
                 f"Proceeding with {len(results)} results.",
@@ -580,7 +578,8 @@ def main():
 
         composite = analysis["composite"]
         gap_pct = analysis["gap"]["gap_pct"]
-        any_evaluated = True  # A valid gap rejection counts even if results stays empty.
+        # The gap calculator returns a warning and a placeholder 0 for missing sessions.
+        any_evaluated = any_evaluated or args.min_gap <= 0 or not analysis["gap"].get("warning")
 
         # Apply min gap filter
         if abs(gap_pct) < args.min_gap:
@@ -620,6 +619,8 @@ def main():
             file=sys.stderr,
         )
 
+    if not any_evaluated and estimated_calls > len(candidates):
+        _exit_zero_result("history_budget_exhausted")
     print(f"\nScored {len(results)} stocks.", file=sys.stderr)
 
     # Apply entry quality filter if requested

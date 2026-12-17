@@ -415,7 +415,11 @@ def analyze_stock(
             institutional_holders, profile[0], symbol=symbol, use_finviz_fallback=True
         )
 
-        if i_result.get("ownership_pct") is None:
+        if isinstance(institutional_holders, dict) and institutional_holders.get(
+            "top_holders_error"
+        ):
+            unavailable["I"] = institutional_holders["top_holders_error"]
+        elif i_result.get("ownership_pct") is None:
             unavailable["I"] = institutional_holders_error or "missing_data"
 
         # M Component: Market Direction (use pre-calculated)

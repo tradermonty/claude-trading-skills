@@ -508,7 +508,8 @@ class FMPClient:
         institutional-ownership/symbol-positions-summary for the holder count
         (investorsHolding) and ownership % (ownershipPercent) — more accurate
         than summing a list — plus extract-analytics/holder (page 0) for the
-        top names used in superinvestor detection. Falls back to the v3
+        top names used in superinvestor detection. A failed names request
+        preserves the summary and adds top_holders_error. Falls back to the v3
         institutional-holder list for legacy keys. Returns None on failure.
         """
         cache_key = f"institutional_{symbol}"
@@ -544,6 +545,9 @@ class FMPClient:
                     "ownership_pct": summary[0].get("ownershipPercent"),
                     "top_holders": top_holders,
                 }
+                if top is None:
+                    # Keep the reason with the cached summary across later requests.
+                    result["top_holders_error"] = self._last_error or "missing_data"
                 break
 
         # --- v3 fallback (legacy keys): full holder list ---

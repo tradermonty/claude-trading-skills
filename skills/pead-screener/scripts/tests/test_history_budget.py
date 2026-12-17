@@ -17,7 +17,7 @@ def _offline_main(scenario):
     import requests
     import screen_pead
 
-    count = {"blocked": 184, "ties": 5, "larger": 5, "late": 2}.get(scenario, 1)
+    count = {"blocked": 184, "ties": 5, "larger": 5, "late": 2, "no_prior": 2}.get(scenario, 1)
     symbols = [f"TST{i}" for i in reversed(range(count))]
     prices = [
         {
@@ -56,8 +56,11 @@ def _offline_main(scenario):
             assert endpoint == "historical-price-eod/full"
             symbol = params["symbol"]
             print(f"HISTORY={symbol}")
-            failure = scenario == "fallback" or (scenario == "late" and symbol == "TST1")
-            body = [] if failure else [dict(bar, symbol=symbol) for bar in prices]
+            failure = scenario == "fallback" or (
+                scenario in {"late", "no_prior"} and symbol == "TST1"
+            )
+            bars = prices[:15] if scenario == "no_prior" else prices
+            body = [] if failure else [dict(bar, symbol=symbol) for bar in bars]
         return SimpleNamespace(status_code=status, json=lambda: body, text="restricted")
 
     requests.Session.get = get
@@ -94,6 +97,8 @@ def _zero_result_reasons(stderr):
         (17, "normal", None),
         (None, "blocked", "history_budget_exhausted"),
         (17, "fallback", "history_budget_exhausted"),
+        (17, "no_prior", "history_budget_exhausted"),
+        (18, "no_prior", "history_budget_exhausted"),
         (16, "small", "all_below_market_cap_floor"),
         (17, "flat", None),
     ],

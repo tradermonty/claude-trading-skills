@@ -315,8 +315,10 @@ reason falls back to exit 1 in every script.
 For earnings-trade-analyzer and both PEAD modes, `history_budget_exhausted`
 means that eligible candidates remained but the local `--max-api-calls` limit
 (default 200 per run) prevented any price-based decision. This includes a
-blocked retry or fallback on the first lookup. Both scripts exit 1 before
-writing reports. An FMP quota or HTTP 429 alone does not trigger this code.
+blocked retry or fallback on the first lookup, or a budget-trimmed run in which
+none of the retained price histories could be evaluated. A missing session is
+not a measured 0% gap. Both scripts exit 1 before writing reports. An FMP
+quota or HTTP 429 alone does not trigger this code.
 Spending the last call on usable prices is valid, even if the gap filter then
 rejects every evaluated candidate. Existing selection reasons take precedence
 when no candidate is eligible.

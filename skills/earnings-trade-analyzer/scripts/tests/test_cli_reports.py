@@ -217,6 +217,8 @@ def test_cli_filtered_universe_exits_without_report_artifacts(cli, capsys):
         (4, 1, "small", "all_below_market_cap_floor"),
         (5, 1, "flat", None),
         (7, 2, "flat_then_fallback", None),
+        (7, 2, "amc_then_fallback", "history_budget_exhausted"),
+        (6, 2, "short", "history_budget_exhausted"),
     ],
 )
 def test_history_budget_boundary(monkeypatch, tmp_path, capsys, budget, count, scenario, reason):
@@ -227,8 +229,9 @@ def test_history_budget_boundary(monkeypatch, tmp_path, capsys, budget, count, s
         endpoint = url.split("/stable/")[-1]
         calls.append(endpoint)
         if endpoint == "earnings-calendar":
+            timing = "amc" if scenario == "amc_then_fallback" else "bmo"
             body = [
-                {"symbol": f"TST{i}", "date": "2026-10-02", "time": "bmo"}
+                {"symbol": f"TST{i}", "date": "2026-10-02", "time": timing}
                 for i in range(count)
                 if params["from"] == "2026-10-02"
             ]
@@ -238,9 +241,11 @@ def test_history_budget_boundary(monkeypatch, tmp_path, capsys, budget, count, s
         else:
             assert endpoint == "historical-price-eod/full"
             fallback = scenario == "fallback" or (
-                scenario == "flat_then_fallback" and params["symbol"] == "TST1"
+                scenario.endswith("_then_fallback") and params["symbol"] == "TST1"
             )
             body = [] if fallback else _prices(0 if scenario.startswith("flat") else 5)
+            if scenario == "short":
+                body = body[:30]
         return SimpleNamespace(status_code=200, json=lambda: body)
 
     monkeypatch.setattr(requests.Session, "get", get)
