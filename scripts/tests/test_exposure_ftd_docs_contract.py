@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import sys
 import zipfile
 from pathlib import Path
 
@@ -113,6 +114,8 @@ def test_documented_zero_signals_are_what_ftd_detector_emits() -> None:
 )
 def test_framework_explains_lifecycle_warning_override(monkeypatch, name, text):
     monkeypatch.syspath_prepend(str(FTD_PRODUCER.parent))
+    # market-top-detector and the IBD monitor each ship their own session helper.
+    monkeypatch.delitem(sys.modules, "session_sequence", raising=False)
     spec = importlib.util.spec_from_file_location("issue832_post_ftd_monitor", FTD_PRODUCER)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
