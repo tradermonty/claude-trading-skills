@@ -1712,3 +1712,185 @@ def test_negated_alpaca_saved_input_without_output(
 def test_json_output_destination_is_not_an_input(repo_metadata: dict[str, Any], query: str) -> None:
     result = recommend(query, repo_metadata)
     assert result["primary_workflow"]["id"] == "core-portfolio-weekly"
+
+
+# ---------------------------------------------------------------------------
+# Position-sizing calculator routing (Issue #1101)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "query,expected_id,expected_status,expected_no_api",
+    [
+        (
+            "How many shares can I buy given my entry and stop?",
+            "position-sizer",
+            "production",
+            False,
+        ),
+        (
+            "先物の枚数を損切り幅から計算したい",
+            "futures-position-sizer",
+            "production",
+            False,
+        ),
+        (
+            "価格CSVから目標ボラティリティに合わせて保有比率を決めたい",
+            "volatility-target-sizer",
+            "experimental",
+            False,
+        ),
+        (
+            "Size a stock position with no API key",
+            "position-sizer",
+            "production",
+            True,
+        ),
+        ("position-sizer", "position-sizer", "production", False),
+        ("futures-position-sizer", "futures-position-sizer", "production", False),
+        ("volatility-target-sizer", "volatility-target-sizer", "experimental", False),
+    ],
+    ids=[
+        "en-equity-entry-stop",
+        "ja-futures-stop-distance",
+        "ja-vol-target-csv",
+        "en-stock-no-api-constraint",
+        "direct-id-position-sizer",
+        "direct-id-futures-position-sizer",
+        "direct-id-volatility-target-sizer",
+    ],
+)
+def test_sizing_queries_and_ids_route_to_standalone_calculator(
+    repo_metadata: dict[str, Any],
+    bundled_metadata: dict[str, Any],
+    query: str,
+    expected_id: str,
+    expected_status: str,
+    expected_no_api: bool,
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["primary_workflow"] is None
+    assert result["secondary_workflows"] == []
+    assert result["honest_gap"] is True
+    assert result["no_api"] is expected_no_api
+    assert result["no_api_path"] is None
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert result["goal_match"]["workflow"] is None
+    assert result["goal_match"]["runnability"] == "unshipped"
+    assert result["goal_match"]["missing_requirements"] == []
+    assert result["skillset"]["id"] == "trade-planning"
+    assert result["skillset"]["manifest_status"] == "deferred"
+    assert result["setup_bundle"] == {
+        "required": [],
+        "recommended": [],
+        "optional": [],
+        "sources": [],
+    }
+    assert result["suggested_skills"]
+    first = result["suggested_skills"][0]
+    assert first["id"] == expected_id
+    assert first["status"] == expected_status
+    assert set(result["operational_roles"]) == {s["id"] for s in result["suggested_skills"]}
+    assert result["note"] and "required inputs:" in result["note"]
+    if expected_status == "experimental":
+        assert "experimental" in result["note"]
+
+    rendered = render_text(result)
+    assert "Suggested skills:" in rendered
+    suggested_lines = [line for line in rendered.splitlines() if line.startswith("  - ")]
+    assert f"({expected_id})" in suggested_lines[0]
+    if expected_status == "experimental":
+        assert "[experimental]" in suggested_lines[0]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "How should I size my position?",
+        "I need a position sizing calculator",
+        "ポジションサイズを計算したい",
+        "Compare position-sizer and futures-position-sizer",
+    ],
+    ids=[
+        "en-ambiguous-position-size",
+        "en-ambiguous-calculator",
+        "ja-ambiguous-position-size",
+        "en-two-direct-ids",
+    ],
+)
+def test_ambiguous_sizing_intent_shows_short_comparison(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["honest_gap"] is True
+    assert result["primary_workflow"] is None
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert result["goal_match"]["runnability"] == "unshipped"
+    assert [s["id"] for s in result["suggested_skills"]] == [
+        "position-sizer",
+        "futures-position-sizer",
+        "volatility-target-sizer",
+    ]
+    vol_item = result["suggested_skills"][2]
+    assert vol_item["status"] == "experimental"
+    assert set(result["operational_roles"]) == {
+        "position-sizer",
+        "futures-position-sizer",
+        "volatility-target-sizer",
+    }
+    note = result["note"] or ""
+    assert "equity shares" in note and "stop distance or ATR" in note
+    assert "futures contracts" in note and "tick and multiplier" in note
+    assert "holding weight" in note and "annual volatility target" in note
+    assert "experimental" in note
+    assert "required inputs:" in note
+
+    rendered = render_text(result)
+    assert "Volatility Target Sizer (volatility-target-sizer) [experimental]" in rendered
+
+
+def test_sizing_cli_json_and_text_preserve_first_calculator(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    args = ["--query", "How many shares can I buy given my entry and stop?"]
+    assert main([*args, "--format", "json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["suggested_skills"][0]["id"] == "position-sizer"
+    assert payload["primary_workflow"] is None
+    assert payload["honest_gap"] is True
+    assert main([*args, "--format", "text"]) == 0
+    output = capsys.readouterr().out
+    assert "Position Sizer (position-sizer)" in output
+
+
+@pytest.mark.parametrize(
+    "query,expected_workflow",
+    [
+        (
+            "I want to research and backtest a volatility target strategy",
+            "strategy-research-pipeline",
+        ),
+        ("Review my portfolio from a CSV file", "portfolio-holdings-review"),
+        ("Review my holdings and dividend candidates this week", "core-portfolio-weekly"),
+        ("I want to fade a crowded futures position", "shapiro-contrarian"),
+        ("Shapiro contrarian futures workflow with position sizing", "shapiro-contrarian"),
+        ("シャピロ式の先物逆張りワークフローでサイズまで見たい", "shapiro-contrarian"),
+    ],
+    ids=[
+        "research-preserved",
+        "csv-portfolio-preserved",
+        "core-portfolio-preserved",
+        "shapiro-crowded-futures-preserved",
+        "shapiro-with-sizing-preserved",
+        "ja-shapiro-preserved",
+    ],
+)
+def test_sizing_persona_preserves_research_portfolio_and_shapiro_workflows(
+    repo_metadata: dict[str, Any], query: str, expected_workflow: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert result["primary_workflow"] is not None
+    assert result["primary_workflow"]["id"] == expected_workflow
+    assert result["honest_gap"] is False

@@ -902,6 +902,96 @@ PERSONAS: tuple[Persona, ...] = (
         primary="trade-memory-loop",
         rationale="trade journaling / postmortem / post-trade coaching loop after a closed position",
     ),
+    # Standalone position-sizing calculators (Issue #1101) — no dedicated
+    # sizing workflow ships; route to trade-planning standalone suggestions
+    # ordered with the matching calculator first, or a short comparison across
+    # all three calculators when sizing intent is ambiguous. Placed last so
+    # research, portfolio review, short-strategy, and full Shapiro workflows
+    # keep precedence; no-api-path remains a constraint.
+    Persona(
+        name="position-sizing-calculator",
+        any_terms=(
+            # Direct skill IDs
+            "position-sizer",
+            "futures-position-sizer",
+            "volatility-target-sizer",
+            # EN equity & general sizing
+            "position siz",
+            "size a position",
+            "size my position",
+            "size a stock",
+            "size an equity",
+            "size a trade",
+            "size my trade",
+            "how many shares",
+            "shares can i buy",
+            "shares should i buy",
+            "shares to buy",
+            "share count",
+            "number of shares",
+            "stop distance",
+            "stop-loss distance",
+            "atr sizing",
+            "atr-based sizing",
+            "kelly criterion",
+            "fractional-share sizing",
+            "fractional share sizing",
+            # EN futures sizing
+            "size a futures",
+            "size futures",
+            "futures sizing",
+            "futures contract",
+            "how many contracts",
+            "contracts can i",
+            "contracts should i",
+            "contracts to trade",
+            "contract count",
+            # EN volatility-target sizing
+            "volatility target",
+            "volatility-target",
+            "target volatility",
+            "holding weight",
+            "volatility sizing",
+            "size by volatility",
+            "size with volatility",
+            # JA equity & general sizing
+            "ポジションサイズ",
+            "ポジションサイジング",
+            "株数を計算",
+            "株数計算",
+            "何株買",
+            "何株購入",
+            "購入株数",
+            "買付株数",
+            "損切り幅から",
+            "損切り幅で",
+            "ケリー基準",
+            # JA futures sizing
+            "先物の枚数",
+            "先物枚数",
+            "先物ポジションサイズ",
+            "先物のポジションサイズ",
+            "枚数を計算",
+            "枚数計算",
+            "何枚買",
+            "何枚取引",
+            "コントラクト数",
+            # JA volatility-target sizing
+            "目標ボラティリティ",
+            "ターゲットボラティリティ",
+            "ボラティリティターゲット",
+            "ボラティリティに合わせ",
+            "保有比率を決め",
+            "保有比率を計算",
+            "保有ウェイト",
+        ),
+        gap_category="trade-planning",
+        rationale=(
+            "position sizing calculator — standalone local sizing tools "
+            "(equity shares, futures contracts, or volatility-targeted holding weight); "
+            "no dedicated sizing workflow shipped"
+        ),
+    ),
 )
 
 
@@ -1218,6 +1308,225 @@ _HOLDINGS_GOAL_RE = re.compile(
     r"\b(?:holdings?|portfolio|positions?)\b|保有|ポートフォリオ|ポジション"
 )
 
+SIZING_CALCULATOR_IDS: tuple[str, ...] = (
+    "position-sizer",
+    "futures-position-sizer",
+    "volatility-target-sizer",
+)
+_SIZING_DIRECT_ID_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("position-sizer", re.compile(r"(?<![a-z0-9-])position-sizer(?![a-z0-9-])")),
+    ("futures-position-sizer", re.compile(r"(?<![a-z0-9-])futures-position-sizer(?![a-z0-9-])")),
+    (
+        "volatility-target-sizer",
+        re.compile(r"(?<![a-z0-9-])volatility-target-sizer(?![a-z0-9-])"),
+    ),
+)
+_SIZING_FUTURES_TERMS: tuple[str, ...] = (
+    "futures",
+    "future contract",
+    "contract count",
+    "how many contracts",
+    "contracts can i",
+    "contracts should i",
+    "contracts to trade",
+    "tick size",
+    "tick value",
+    "multiplier",
+    "先物",
+    "枚数",
+    "コントラクト",
+    "ティック",
+    "乗数",
+)
+_SIZING_VOLATILITY_TERMS: tuple[str, ...] = (
+    "volatility target",
+    "volatility-target",
+    "target volatility",
+    "target vol",
+    "vol target",
+    "annual volatility",
+    "annualized volatility",
+    "realized volatility",
+    "volatility sizing",
+    "size by volatility",
+    "size with volatility",
+    "holding weight",
+    "target weight",
+    "price csv",
+    "no-trade band",
+    "trend multiplier",
+    "目標ボラティリティ",
+    "ターゲットボラティリティ",
+    "ボラティリティターゲット",
+    "ボラティリティに合わせ",
+    "ボラティリティ目標",
+    "保有比率",
+    "保有ウェイト",
+    "価格csv",
+)
+_SIZING_EQUITY_EXPLICIT_TERMS: tuple[str, ...] = (
+    "how many shares",
+    "shares can i",
+    "shares should i",
+    "shares to buy",
+    "share count",
+    "number of shares",
+    "stock position",
+    "equity position",
+    "equity share",
+    "long stock",
+    "size a stock",
+    "size an equity",
+    "fractional share",
+    "fractional-share",
+    "kelly",
+    "atr",
+    "株数",
+    "何株",
+    "株式",
+    "個別株",
+    "ケリー",
+)
+_SIZING_STOP_DISTANCE_TERMS: tuple[str, ...] = (
+    "stop distance",
+    "stop-loss distance",
+    "entry and stop",
+    "entry price and stop",
+    "損切り幅",
+    "ストップ幅",
+    "エントリーと損切り",
+)
+_SIZING_CALCULATOR_GUIDANCE: dict[str, dict[str, str]] = {
+    "position-sizer": {
+        "scope": "equity shares for long stock trades using stop distance or ATR (or Kelly stats)",
+        "inputs": (
+            "account size, entry price, and stop price (or ATR and multiplier, "
+            "or Kelly win/loss stats)"
+        ),
+    },
+    "futures-position-sizer": {
+        "scope": "futures contracts using verified tick and multiplier data",
+        "inputs": (
+            "symbol, direction, entry price, stop-loss, and account risk budget "
+            "(or a contrarian-setup-gate READY_FOR_PLAN JSON plus entry)"
+        ),
+    },
+    "volatility-target-sizer": {
+        "scope": (
+            "a holding weight and rebalance trade quantity using price history "
+            "and a chosen annual volatility target"
+        ),
+        "inputs": (
+            "price history CSV, chosen annual volatility target, weight cap, "
+            "no-trade band, lookback, and periods per year"
+        ),
+    },
+}
+
+
+def _skill_suggestion(skill: dict[str, Any]) -> dict[str, str]:
+    return {
+        "id": skill["id"],
+        "display_name": skill["display_name"],
+        "category": skill["category"],
+        "status": skill["status"],
+    }
+
+
+def _match_sizing_calculators(norm: str) -> list[str]:
+    """Return matching sizing calculator IDs in canonical order."""
+    direct = [skill_id for skill_id, pattern in _SIZING_DIRECT_ID_PATTERNS if pattern.search(norm)]
+    is_futures = any(term in norm for term in _SIZING_FUTURES_TERMS)
+    is_vol_target = any(term in norm for term in _SIZING_VOLATILITY_TERMS)
+    is_equity = any(term in norm for term in _SIZING_EQUITY_EXPLICIT_TERMS)
+    is_stop_distance = any(term in norm for term in _SIZING_STOP_DISTANCE_TERMS)
+
+    matched: list[str] = []
+    if (
+        "position-sizer" in direct
+        or is_equity
+        or (is_stop_distance and not is_futures and not is_vol_target)
+    ):
+        matched.append("position-sizer")
+    if "futures-position-sizer" in direct or is_futures:
+        matched.append("futures-position-sizer")
+    if "volatility-target-sizer" in direct or is_vol_target:
+        matched.append("volatility-target-sizer")
+    return matched
+
+
+def _sizing_calculator_summary(skill_id: str, skill: dict[str, Any]) -> str:
+    guidance = _SIZING_CALCULATOR_GUIDANCE[skill_id]
+    status_label = f" ({skill['status']})" if skill.get("status") else ""
+    return f"{skill_id}{status_label}: {guidance['scope']}; required inputs: {guidance['inputs']}"
+
+
+def _build_sizing_gap(
+    norm: str,
+    skills_by_id: dict[str, dict[str, Any]],
+    rationale: list[str],
+) -> tuple[list[dict[str, str]], str]:
+    available = {
+        sid: skills_by_id[sid]
+        for sid in SIZING_CALCULATOR_IDS
+        if sid in skills_by_id and skills_by_id[sid]["status"] != "deprecated"
+    }
+    matched_ids = [sid for sid in _match_sizing_calculators(norm) if sid in available]
+
+    if len(matched_ids) == 1:
+        target_id = matched_ids[0]
+        target = available[target_id]
+        rationale.append(
+            f"standalone sizing calculator '{target_id}' ({target['status']}) — local offline calculation"
+        )
+        note = (
+            "No dedicated sizing workflow shipped; run standalone skill "
+            f"{_sizing_calculator_summary(target_id, target)}. "
+            "Works locally with no API key. Navigator recommends the calculator only "
+            "and does not compute a trade or change calculator risk rules."
+        )
+        return [_skill_suggestion(target)], note
+
+    ordered_ids = _ordered_unique([*matched_ids, *available.keys()])
+    suggested = [_skill_suggestion(available[sid]) for sid in ordered_ids]
+    comparison = "; ".join(_sizing_calculator_summary(sid, available[sid]) for sid in ordered_ids)
+    rationale.append(
+        "ambiguous sizing intent — showing short comparison across standalone sizing calculators"
+    )
+    note = (
+        "No dedicated sizing workflow shipped and sizing intent is ambiguous. "
+        f"Compare standalone calculators (all offline, no API key): {comparison}. "
+        "Navigator recommends the calculator only and does not compute a trade "
+        "or change calculator risk rules."
+    )
+    return suggested, note
+
+
+def _build_honest_gap_suggestions(
+    matched: Persona | None,
+    gap_category: str,
+    norm: str,
+    metadata: dict[str, Any],
+    skills_by_id: dict[str, dict[str, Any]],
+    rationale: list[str],
+) -> tuple[list[dict[str, str]], str]:
+    if matched is not None and matched.name == "position-sizing-calculator":
+        return _build_sizing_gap(norm, skills_by_id, rationale)
+    suggested = sorted(
+        (
+            _skill_suggestion(s)
+            for s in metadata["skills"]
+            if s["category"] == gap_category and s["status"] != "deprecated"
+        ),
+        key=lambda s: s["id"],
+    )
+    note = (
+        f"No dedicated workflow shipped yet for this intent. Suggested "
+        f"individual skills from the '{gap_category}' category; a workflow "
+        f"manifest is deferred to a later phase."
+    )
+    return suggested, note
+
 
 def _wants_csv_portfolio_input(norm: str) -> bool:
     """True when a CSV mention should be read as the portfolio *source* (#511).
@@ -1360,22 +1669,8 @@ def recommend(
 
     # ---- honest-gap branch -------------------------------------------------
     if honest_gap and gap_category is not None:
-        suggested = sorted(
-            (
-                {
-                    "id": s["id"],
-                    "display_name": s["display_name"],
-                    "category": s["category"],
-                }
-                for s in metadata["skills"]
-                if s["category"] == gap_category and s["status"] != "deprecated"
-            ),
-            key=lambda s: s["id"],
-        )
-        note = (
-            f"No dedicated workflow shipped yet for this intent. Suggested "
-            f"individual skills from the '{gap_category}' category; a workflow "
-            f"manifest is deferred to a later phase."
+        suggested, note = _build_honest_gap_suggestions(
+            matched, gap_category, norm, metadata, skills_by_id, rationale
         )
         gap_skillset = _skillset(gap_category, skillset_ids, skillsets_by_id)
         operational_roles = _operational_role_map(
@@ -1657,7 +1952,9 @@ def render_text(result: dict[str, Any]) -> str:
             lines.append(f"Recommended workflow: (none shipped — {result['skillset']['id']})")
             lines.append("Suggested skills:")
             for s in result["suggested_skills"]:
-                lines.append(f"  - {s['display_name']} ({s['id']})")
+                status = s.get("status")
+                status_suffix = f" [{status}]" if status and status != "production" else ""
+                lines.append(f"  - {s['display_name']} ({s['id']}){status_suffix}")
         else:
             lines.append("Recommended workflow: (none usable for the requested goal)")
             lines.append(f"Skillset: {result['skillset']['id']}")
