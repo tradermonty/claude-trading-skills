@@ -1894,3 +1894,16 @@ def test_sizing_persona_preserves_research_portfolio_and_shapiro_workflows(
     assert result["primary_workflow"] is not None
     assert result["primary_workflow"]["id"] == expected_workflow
     assert result["honest_gap"] is False
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "How many options contracts should I buy?",
+        "What is a futures contract?",
+        "オプションの枚数を計算したい",
+    ],
+)
+def test_non_futures_sizing_intent(query, repo_metadata):
+    result = recommend(query, repo_metadata)
+    assert result["goal_match"]["persona"] != "position-sizing-calculator"

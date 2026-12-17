@@ -245,6 +245,12 @@ class Persona:
     exclude_terms: tuple[str, ...] = ()
 
     def matches(self, q: str) -> bool:
+        if (
+            self.name == "position-sizing-calculator"
+            and re.search(r"\boptions?\b|オプション", q)
+            and not any(pattern.search(q) for _, pattern in _SIZING_DIRECT_ID_PATTERNS)
+        ):
+            return False
         if not any(term in q for term in self.any_terms):
             return False
         for group in self.require_groups:
@@ -916,7 +922,8 @@ PERSONAS: tuple[Persona, ...] = (
             "futures-position-sizer",
             "volatility-target-sizer",
             # EN equity & general sizing
-            "position siz",
+            "position size",
+            "position sizing",
             "size a position",
             "size my position",
             "size a stock",
@@ -940,7 +947,8 @@ PERSONAS: tuple[Persona, ...] = (
             "size a futures",
             "size futures",
             "futures sizing",
-            "futures contract",
+            "how many futures contracts",
+            "futures contract sizing",
             "how many contracts",
             "contracts can i",
             "contracts should i",
