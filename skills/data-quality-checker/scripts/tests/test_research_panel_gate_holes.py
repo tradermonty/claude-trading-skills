@@ -385,3 +385,31 @@ def test_membership_kind_must_be_known(tmp_path):
     assert "manifest_invalid" in blocking(run(tmp_path / "bad", spec))
     spec["manifest"]["universe"]["membership_kind"] = "point_in_time"
     assert run(tmp_path / "ok", spec)["status"] == "PASS"
+
+
+@pytest.mark.parametrize(("field", "value"), [("open", "1_0.00"), ("volume", "1_000")])
+def test_underscore_numbers_block_member_observations(tmp_path, field, value):
+    spec = spec_copy()
+    spec["observations"][0][field] = value
+    report = run(tmp_path, spec)
+    assert "invalid_prices_members" in blocking(report)
+    assert findings(report)["invalid_prices_members"]["examples"][0]["reasons"] == ["not_numeric"]
+
+
+def test_underscore_number_cannot_resolve_delisting(tmp_path):
+    spec = spec_copy()
+    spec["master"][-1]["terminal_outcome"] = "0.0_5"
+    assert "unresolved_terminal_outcome" in blocking(run(tmp_path, spec))
+
+
+def test_repeated_calendar_dates_identify_first_and_duplicate_lines(tmp_path):
+    spec = spec_copy()
+    spec["calendar"].extend([spec["calendar"][0]] * 2)
+    report = run(tmp_path, spec)
+    assert "duplicate_calendar_date" in blocking(report)
+    finding = findings(report)["duplicate_calendar_date"]
+    assert finding["count"] == 2
+    assert [(e["date"], e["first_line"], e["line"]) for e in finding["examples"]] == [
+        ("2026-03-02", 2, 8),
+        ("2026-03-02", 2, 9),
+    ]
