@@ -1,0 +1,127 @@
+{
+  "_note": "One synthetic example per event type. Entity IDs must resolve in order; see references/event-schema.md. Writer fields (seq, batch, recorded_at, capture, hashes) are assigned by the CLI and need not be supplied.",
+  "events": {
+    "family_declared": {
+      "type": "family_declared",
+      "payload": {"family_id": "example-family", "name": "Example family", "mechanism": "Describe the single economic mechanism"}
+    },
+    "alias_added": {
+      "type": "alias_added",
+      "payload": {"target_id": "example-family", "alias": "Example family (old name)"}
+    },
+    "hypothesis_declared": {
+      "type": "hypothesis_declared",
+      "payload": {"hypothesis_id": "example-hyp", "family_id": "example-family", "name": "Example hypothesis", "parent_hypothesis_id": null}
+    },
+    "history_scope_declared": {
+      "type": "history_scope_declared",
+      "payload": {"family_id": "example-family", "trials_completeness": "complete", "holdout_access_completeness": "complete", "covers_since": "2025-01-01", "note": "Everything tried since the project started is in this journal"}
+    },
+    "holdout_declared": {
+      "type": "holdout_declared",
+      "payload": {"holdout_id": "example-holdout", "family_id": "example-family", "hypothesis_id": "example-hyp", "role": "holdout", "period": {"start": "2022-01-01", "end": "2023-12-31"}}
+    },
+    "revision_declared": {
+      "type": "revision_declared",
+      "payload": {
+        "revision_id": "example-rev-1",
+        "hypothesis_id": "example-hyp",
+        "content": {
+          "hypothesis": "State the claim in one sentence",
+          "mechanism": "Why it should work",
+          "falsifier": "What result would disprove it",
+          "objective": {"primary_metric": "cagr", "direction": "higher_is_better"},
+          "comparator": "equal-weight basket",
+          "evaluation_protocol": {"validation_scheme": "single holdout", "selection_rule": "best primary metric", "holdout_id": "example-holdout", "cost_model": "10 bp per side"},
+          "data": {"universe": "synthetic universe", "dataset_label": "synthetic-panel-v1", "period": {"start": "2015-01-01", "end": "2021-12-31"}},
+          "search": {"trial_budget": 12, "trial_definition": "one parameter cell", "planned_grid": {"lookback": [20, 40]}},
+          "stop_criteria": ["Stop when the budget is exhausted"]
+        }
+      }
+    },
+    "trial_registered": {
+      "type": "trial_registered",
+      "payload": {"trial_id": "example-trial", "revision_id": "example-rev-1", "params": {"lookback": 20}, "origin": "grid_cell", "data_period": {"start": "2015-01-01", "end": "2021-12-31"}}
+    },
+    "run_recorded": {
+      "type": "run_recorded",
+      "payload": {
+        "run_id": "BT-2026.05:r1",
+        "trial_id": "example-trial",
+        "status": "scored",
+        "metrics": {"cagr": 0.08, "max_drawdown": 0.21},
+        "sharpe": {"value": 0.7, "unit": "annualized", "periods_per_year": 252},
+        "strategy_version": "v1.0.0",
+        "ticket_id": "TKT-1",
+        "data_period": {"start": "2015-01-01", "end": "2021-12-31"},
+        "evidence": [{"role": "report", "path": "reports/run-1.txt", "sha256": null, "bytes": null}]
+      }
+    },
+    "holdout_viewed": {
+      "type": "holdout_viewed",
+      "payload": {"view_id": "example-view", "holdout_id": "example-holdout", "purpose": "final_evaluation", "hypothesis_id": "example-hyp"}
+    },
+    "selection_made": {
+      "type": "selection_made",
+      "payload": {"selection_id": "example-selection", "family_id": "example-family", "hypothesis_id": "example-hyp", "selected_trial_id": "example-trial", "selected_run_id": "BT-2026.05:r1", "selection_rule": "lowest drawdown among scored variants", "candidate_trial_ids": ["example-trial"]}
+    },
+    "variant_rejected": {
+      "type": "variant_rejected",
+      "payload": {"rejection_id": "example-rejection", "scope": "variant", "target_ids": ["example-trial"], "category": "costs", "reason": "Turnover erased the gain after costs", "reopen_criteria": ["Reconsider with a cheaper execution model"]}
+    },
+    "reopened": {
+      "type": "reopened",
+      "payload": {"reopen_id": "example-reopen", "rejection_id": "example-rejection", "criteria_met": ["Execution cost fell below the break-even level"]}
+    },
+    "paused": {
+      "type": "paused",
+      "payload": {"decision_id": "example-pause", "target_id": "example-hyp", "reason": "Waiting for a new data vendor"}
+    },
+    "resumed": {
+      "type": "resumed",
+      "payload": {"decision_id": "example-resume", "target_id": "example-hyp", "reason": "The vendor data arrived"}
+    },
+    "archived": {
+      "type": "archived",
+      "payload": {"decision_id": "example-archive", "target_id": "example-hyp", "reason": "Superseded by a better-specified hypothesis"}
+    },
+    "pivoted": {
+      "type": "pivoted",
+      "payload": {"decision_id": "example-pivot", "from_hypothesis_id": "example-hyp", "to_hypothesis_id": "example-hyp-2", "reason": "The mechanism changed", "triggering_event_ids": []}
+    },
+    "frozen": {
+      "type": "frozen",
+      "payload": {"decision_id": "example-freeze", "revision_id": "example-rev-1", "reason": "Protocol locked before the final run"}
+    },
+    "family_blocked": {
+      "type": "family_blocked",
+      "payload": {"block_id": "example-block", "family_id": "example-family", "blocker": "The data licence expired for the whole family", "category": "operational"}
+    },
+    "family_unblocked": {
+      "type": "family_unblocked",
+      "payload": {"block_id": "example-block", "reason": "The licence was renewed"}
+    },
+    "effective_trials_estimated": {
+      "type": "effective_trials_estimated",
+      "payload": {"estimate_id": "example-estimate", "family_id": "example-family", "value": 6.5, "method": "Judgement from the variant correlation matrix"}
+    },
+    "question_opened": {
+      "type": "question_opened",
+      "payload": {"question_id": "example-question", "text": "Is the cost model realistic for small caps?"}
+    },
+    "question_resolved": {
+      "type": "question_resolved",
+      "payload": {"question_id": "example-question", "resolution": "Checked against paper fills"}
+    },
+    "note": {
+      "type": "note",
+      "payload": {"note_id": "example-note", "target_id": "example-family", "text": "Free-form research note"}
+    },
+    "event_retracted": {
+      "type": "event_retracted",
+      "payload": {},
+      "supersedes": "ev-example-original",
+      "correction_reason": "Entered by mistake"
+    }
+  }
+}

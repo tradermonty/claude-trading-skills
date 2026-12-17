@@ -1,0 +1,78 @@
+# Event Schema (`strategy_research_journal_event` 1.0)
+
+The journal is a local append-only JSONL log, `events.jsonl`, inside the directory named by `--journal`. Line 1 is `journal_initialized`. Every line is one canonical JSON object. Readers refuse any other `schema_version`.
+
+## Envelope
+
+| Field | Rule |
+|---|---|
+| `schema`, `schema_version` | `strategy_research_journal_event`, `1.0` |
+| `seq` | writer-assigned, contiguous from 1 |
+| `batch` | writer-assigned `{id, index, size}`; one `append` is a batch of size 1 |
+| `event_id` | caller-chosen or `ev-` plus 24 hex characters of `content_sha256` |
+| `type` | one of the types below |
+| `recorded_at` | writer-assigned UTC `YYYY-MM-DDTHH:MM:SSZ`, never decreasing |
+| `occurred_at` | `YYYY-MM-DD` or a UTC datetime, never later than `recorded_at`. `append` defaults it to `recorded_at`. `import` leaves an omitted value `null`, which means unknown |
+| `capture` | writer-assigned: `contemporaneous` (`append`) or `retrospective_import` (`import`). Callers cannot set it |
+| `actor` | `{kind: human, ai_assistant, automation or unknown, label: ID or null}` |
+| `source` | `{kind: manual_entry, backtester_output, plan_import or journal_import, tool, tool_version}` |
+| `supersedes`, `correction_reason` | a correction or retraction of an earlier event; the reason is required |
+| `payload` | per type, see below. Unknown keys are rejected. An `extra` object is kept verbatim and never rendered |
+| `content_sha256` | hash of the canonical content after defaults are applied |
+| `prev_line_sha256`, `line_sha256` | hash chain; 64 zeros before line 1 |
+
+Writer fields in an input file are dropped and reassigned. An input `content_sha256` must equal the recomputed value. Feeding the journal's own `events.jsonl` to `import` is therefore a no-op.
+
+## IDs
+
+- Entity IDs and `event_id`: `^[a-z0-9][a-z0-9_-]{0,63}$`.
+- `run_id` uses the manifest rule `^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`, for example `BT-2026.05:r3`.
+- Uniqueness is checked across every entity kind on a normalized key: case-folded, with runs of space, underscore and hyphen collapsed to one hyphen. `t_01` and `t-01` conflict, and so do `BT-2026.05:r3` and `bt-2026.05:r3`.
+- Display names and aliases are free text of 1-120 characters, unique on the same key. IDs are never reused or renamed. A new name is an `alias_added` event, so renaming cannot reset history.
+
+## Types
+
+`*` marks a required field.
+
+| Type | Payload |
+|---|---|
+| `journal_initialized` | `journal_id*`, `title*`. Written by `init` only |
+| `family_declared` | `family_id*`, `name*`, `mechanism*`. One family is one economic mechanism |
+| `alias_added` | `target_id*` (family or hypothesis), `alias*` |
+| `hypothesis_declared` | `hypothesis_id*`, `family_id*`, `name*`, `parent_hypothesis_id` (same family) |
+| `revision_declared` | `revision_id*`, `hypothesis_id*`, `parent_revision_id`, `content*`, `change`. A revision with a parent needs `change`: `reason*`, `triggering_event_ids*` (empty only with `trigger_note`), `affected_trial_ids*`, `declared_kinds*` |
+| `history_scope_declared` | `family_id*`, `trials_completeness*`, `holdout_access_completeness*` (`complete`, `partial` or `unknown`), `covers_since*`, `note`. The latest effective declaration wins |
+| `holdout_declared` | `holdout_id*`, `family_id*`, `hypothesis_id`, `role*` (`holdout` or `validation`), `period*`, `data_fingerprint` |
+| `trial_registered` | `trial_id*`, `revision_id*`, `params*`, `origin*`, `derived_from_trial_id`, `variation_kind`, `rule_fingerprint`, `seed`, `data_fingerprint`, `data_period`, `batch_label` |
+| `run_recorded` | `run_id*`, `trial_id*`, `status*` (`scored`, `failed_pre_score`, `invalid_after_score`), `metrics`, `sharpe`, `strategy_version`, `ticket_id`, `code_fingerprint`, `data_fingerprint`, `data_period`, `replay_of_run_id`, `failure_note`, `evidence` |
+| `holdout_viewed` | `view_id*`, `holdout_id`, `period`, `purpose*`, `run_id`, `hypothesis_id*`. Every view counts and is never deduplicated by content |
+| `selection_made` | `selection_id*`, `family_id*`, `hypothesis_id*`, `selected_trial_id*`, `selected_run_id*`, `selection_rule*`, `candidate_trial_ids*`, `rationale` |
+| `variant_rejected` | `rejection_id*`, `scope*` (`variant`, `hypothesis`, `family`), `target_ids*`, `category*`, `reason`, `evidence_event_ids`, `reopen_criteria` |
+| `reopened` | `reopen_id*`, `rejection_id*`, `criteria_met*`, `evidence_event_ids` |
+| `paused`, `resumed`, `archived` | `decision_id*`, `target_id*`, `reason*` |
+| `pivoted` | `decision_id*`, `from_hypothesis_id*`, `to_hypothesis_id*`, `reason*`, `triggering_event_ids`. A decision edge, never a lineage edge |
+| `frozen` | `decision_id*`, `revision_id*`, `reason*`. A later trial on the revision raises `trial_after_freeze` |
+| `family_blocked` | `block_id*`, `family_id*`, `anchor_trial_id`, `blocker*`, `category*` |
+| `family_unblocked` | `block_id*`, `reason*` |
+| `effective_trials_estimated` | `estimate_id*`, `family_id*`, `value*` (number >= 1), `method*` (1-200 characters), `base_trial_count` (writer-computed). User-supplied; the journal never computes it |
+| `question_opened`, `question_resolved` | `question_id*`, `text*`, `target_id` / `question_id*`, `resolution*` |
+| `note` | `note_id*`, `target_id`, `text*` |
+| `event_retracted` | empty payload; the envelope carries `supersedes*` and `correction_reason*` |
+
+`plan_linked` (quant-method-selector plan linking) is not part of this increment.
+
+### Revision `content`
+
+`hypothesis*`, `mechanism*`, `falsifier*`, `objective*` (`primary_metric`, `direction`), `comparator`, `evaluation_protocol` (`validation_scheme`, `selection_rule`, `holdout_id`, `cost_model`), `data` (`universe`, `dataset_label`, `period`), `search` (`trial_budget`, `trial_definition`, `planned_grid`), `stop_criteria`. Every revision stores the full before and after state; the diff is computed.
+
+### Run `evidence`
+
+At most 20 items of `{role, path, sha256, bytes, description}`. `path` must be relative and free of `..`; absolute and home-directory paths are rejected. `append --hash-evidence-root DIR` hashes the file with an lstat walk that refuses symlinks. File contents are never parsed or stored.
+
+## Limits
+
+Line 256 KiB. Log 64 MiB or 200,000 events. Batch 12,000 events. Text 1,000 characters (notes 2,000). `params` at most 16 KiB and depth 8. `metrics` at most 32 numeric or null values; lists, objects and rows are rejected, so raw data cannot be pasted in. Integers are capped at 10^12, except `seed`, which may reach 2^64-1.
+
+## Corrections
+
+An event with `supersedes` must have the same type (or be `event_retracted`), keep the same entity ID and supersede the latest version of the chain. The original line stays in the log. An as-of snapshot recorded before the correction shows the original values and reasons. Retracting an entity that other effective events still reference is refused with `retraction_has_dependents`.

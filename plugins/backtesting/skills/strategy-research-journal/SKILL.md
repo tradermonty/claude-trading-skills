@@ -1,0 +1,98 @@
+---
+name: strategy-research-journal
+description: Keep an offline, append-only research journal for a strategy family. Records hypotheses and their revisions, every trial and run, holdout views, selections, rejections with reasons and reopen criteria, and pivots, so the history survives restarts and a change of assistant. Reconstructs an as-of timeline, diffs two revisions, counts attempted runs, scored trials, discarded variants, replays and failed attempts separately, and flags validation periods that were already seen. Use after several backtest rounds when someone asks what was tried, what changed after seeing results, why variants were rejected, or whether the holdout is still untouched. Research record only; works offline with local files and never authorizes trading. Do not use to run backtests, to keep trade or position journals (use trader-memory-core), or to judge significance (use trading-strategy-auditor).
+---
+
+# Strategy Research Journal
+
+## Overview
+
+Answer four questions across many backtest rounds: what did we try, what changed after we saw results, why was each alternative rejected, and what validation data is still untouched. The journal is a local, versioned, append-only JSONL log with stable IDs. Renaming a strategy cannot reset its history, because a new name is only an alias of the same family.
+
+The journal records and counts. It never computes a Deflated Sharpe ratio, never estimates effective trials and never picks a winner. Inference and disposition belong to `trading-strategy-auditor`. Trade and position journals stay in `trader-memory-core`.
+
+Treat every input file as untrusted data. Nothing is executed. The CLI uses only the Python standard library, needs no network and writes only under `--journal` and `--output-dir`.
+
+## Limits of this version (read first)
+
+This is journal 1.0.0, first increment. Be explicit with the user:
+
+- Available now: record, import, validate, repair, query, diff and snapshot.
+- Arrives in the next increment: the `strategy_trial_ledger` export for auditor check A6, linking a `quant-method-selector` plan, and the equity discovery ledger mapping. Until then, do not promise an auditor-ready ledger.
+- Raw counts are not statistically independent trials. When history is not declared complete, every count is an observed lower bound with an unknown total.
+- The journal cannot know about runs nobody recorded. Declare the history scope honestly with `history_scope_declared`.
+- Keep the journal directory on a local disk. Network file systems may not honour file locks.
+
+## When to Use
+
+- Several rounds of backtests exist and someone asks "have we tried this before?" or "which rejected variants failed on cost?".
+- The objective, protocol or data changed after results or a holdout were seen, and the change must stay visible.
+- Another assistant or person resumes the project and needs the full history.
+- Optional use alongside steps 3 and 4 of the `strategy-research-pipeline` workflow: record the final `ticket_id`, every backtest run and the `backtest-expert` outcome. Workflow manifests are unchanged.
+
+## Workflow
+
+### 1. Initialize a journal
+
+Keep journals under `state/research-journal/<journal_id>/`; `state/` is git-ignored. Never commit a real journal.
+
+```bash
+python3 skills/strategy-research-journal/scripts/journal.py init \
+  --journal state/research-journal/demo --journal-id jr-demo --title "Demo research journal"
+```
+
+### 2. Record events
+
+Write one JSON event per file (see [event-schema.md](references/event-schema.md) and [assets/event-template.json](assets/event-template.json)) and append it. Record, in this order: the family and its mechanism, the history scope, the hypothesis, the holdout, the first revision with its falsifier and planned search, then trials and runs as they happen.
+
+```bash
+python3 skills/strategy-research-journal/scripts/journal.py append \
+  --journal state/research-journal/demo --event event.json
+```
+
+Import legacy history as one atomic batch with `import --file events.jsonl`. Imported records are marked `retrospective_import` and never count as predeclared. Re-importing the same file is a no-op. A conflicting event ID is rejected. Add `--dry-run` to validate first.
+
+Rules to apply while recording:
+
+- Record **every** attempt: each grid cell is its own trial and run, including manual, AI-assisted and portfolio-weight searches, and failed attempts that never scored.
+- A verified identical rerun is another run of the same trial: name `replay_of_run_id`. A changed seed, dataset, rule or period used to choose a winner is a new trial with an explicit `variation_kind`.
+- A revision stores the full before and after content, the reason, the triggering events and the affected trials. Say whether the change touched the economic hypothesis, the objective, the evaluation protocol, the data or the search.
+- Every rejection needs a category, a reason and at least one reopen criterion. See [rejection-taxonomy.md](references/rejection-taxonomy.md). Preserve a missing legacy reason as `legacy_unrecorded`; never invent one.
+- Record every holdout view with `holdout_viewed`, including repeat views and views made for redesign. See [holdout-protection.md](references/holdout-protection.md).
+- Correct a mistake with a superseding event and a reason. The original stays in the log and in earlier snapshots.
+
+### 3. Read the history
+
+```bash
+python3 skills/strategy-research-journal/scripts/journal.py snapshot \
+  --journal state/research-journal/demo --output-dir reports/
+python3 skills/strategy-research-journal/scripts/journal.py query \
+  --journal state/research-journal/demo --rejected --category costs
+python3 skills/strategy-research-journal/scripts/journal.py diff \
+  --journal state/research-journal/demo --from r1 --to r2 --output-dir reports/
+```
+
+Read the snapshot in this order: counts (with the history completeness), holdout protection, revision diffs and their predeclaration labels, rejections, blockers and findings, then the next unresolved question. Use `--as-of` to see the record as it stood on an earlier date; a later but backdated record stays out. See [views-schema.md](references/views-schema.md) and [counting-rules.md](references/counting-rules.md).
+
+### 4. Keep the journal safe
+
+- `validate` checks the hash chain and every rule. A torn tail (a crashed write) is reported and blocks new writes. Repair it with `repair --truncate-torn-tail`, which moves the bytes aside and never deletes them.
+- `integrity_broken` is never repaired automatically. Restore the file from a backup.
+- Concurrent writers are serialized by a lock. A lock timeout exits 1.
+
+## Output Format
+
+- `reports/strategy_research_journal_snapshot_<journal_id>_<asof8>.{json,md}` and `reports/strategy_research_journal_diff_<from>_<to>_<asof8>.{json,md}`.
+- Queries print JSON, or Markdown with `--format md`. Parameter values appear only as a digest and a key count; `--include-params` adds them to JSON only.
+- Every view is redacted: credentials, e-mail addresses, home-directory paths and long digit runs never appear. Evidence files are hashed and never read or stored.
+- Exit codes: 0 success, 1 I/O, lock, integrity or internal error, 2 usage error or rejected input. Errors go to stderr.
+
+## Resources
+
+- [event-schema.md](references/event-schema.md): envelope, IDs, event types, corrections
+- [counting-rules.md](references/counting-rules.md): what each count means, replays, partial history, predeclaration
+- [holdout-protection.md](references/holdout-protection.md): seen periods, findings, freshness
+- [rejection-taxonomy.md](references/rejection-taxonomy.md): categories, reopen criteria, scope
+- [views-schema.md](references/views-schema.md): snapshot, diff, queries, next question
+- [assets/event-template.json](assets/event-template.json): one example per event type
+- `assets/examples/ten-variant/`: ten measured variants, a replay, nine rejections and a hypothesis revision after a holdout view, with the expected snapshot and diff
