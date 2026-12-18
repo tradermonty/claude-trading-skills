@@ -44,7 +44,7 @@ permalink: /ja/skills/value-dividend-screener/
 
 バリュエーション比率、配当指標、財務健全性、収益性などの定量基準に基づいて米国株をスクリーニングし、複合品質スコアによるランキングと詳細なファンダメンタル分析を含む包括的なレポートを生成します。
 
-**効率面のメリット**: FINVIZプレスクリーニングによりFMP API呼び出しを90%削減できます。FMPのみのモードが使う stock-screener エンドポイントは無料プランに含まれません（2026-11）。`--use-finviz` か、screener を含むプランを使用してください（[FMP プラン]({{ '/ja/getting-started/' | relative_url }}#fmp-plans) を参照）。
+FMP のみのモードでは `company-screener` の利用権限が必要です。`--use-finviz` で FINVIZ Elite を使うとこの取得は省けますが、FMP の気配値、企業情報、指標、財務諸表、配当、日足へのアクセスは必要です。[FMP プラン]({{ '/ja/getting-started/' | relative_url }}#fmp-plans)を確認してください。
 
 ---
 
@@ -63,8 +63,8 @@ permalink: /ja/skills/value-dividend-screener/
 ## 3. 前提条件
 
 - **FMP APIキー** 必須（`FMP_API_KEY` 環境変数）
-- **FINVIZ Elite** 任意（パフォーマンス向上）
-- FMPは分析用、FINVIZにより実行時間を70-80%短縮
+- **FINVIZ Elite** は `--use-finviz` を指定する場合に必要
+- FMP の呼び出し回数は一次選考を通過した銘柄数によって変動
 - Python 3.9+ 推奨
 
 ---
@@ -72,7 +72,7 @@ permalink: /ja/skills/value-dividend-screener/
 ## 4. クイックスタート
 
 ```bash
-# 2段階スクリーニング（推奨 - 70-80%高速）
+# 2段階スクリーニング（FINVIZ Elite で一次選考）
 python3 skills/value-dividend-screener/scripts/screen_dividend_stocks.py --use-finviz
 
 # FMPのみスクリーニング（FINVIZ不要）
@@ -122,9 +122,9 @@ export FMP_API_KEY=your_key_here
 ```
 
 **FINVIZ Elite APIキー：**
-- FINVIZ Eliteサブスクリプションが必要（月額約$40または年額約$330）
+- FINVIZ Eliteサブスクリプションが必要
 - プレスクリーニング結果のCSVエクスポートへのアクセスを提供
-- FMP API使用量の削減に強く推奨
+- 候補数を絞ると FMP の呼び出し回数を削減可能
 
 必要に応じて `references/fmp_api_guide.md` の手順を案内。
 
@@ -183,7 +183,7 @@ python3 skills/value-dividend-screener/scripts/screen_dividend_stocks.py --use-f
 
 #### **FMPのみスクリーニング（従来方式）**
 
-FMP Stock Screener APIのみを使用（API使用量が多い）：
+FMP で一次選考と詳細分析を実行します。
 
 **デフォルト実行：**
 ```bash
@@ -196,7 +196,7 @@ python3 skills/value-dividend-screener/scripts/screen_dividend_stocks.py --fmp-a
 ```
 
 **スクリプトの動作（FMPのみ）：**
-1. FMP Stock Screener APIで初期スクリーニング（配当利回り>=3.0%、PER<=20、PBR<=2）
+1. `company-screener` の結果から配当利回り 3.0% 以上の銘柄を絞り込み、`ratios` で PER 20 倍以下、PBR 2 倍以下を確認
 2. 候補の詳細分析（通常100-300銘柄）：
    - 2段階アプローチと同じ詳細分析
 3. 複合スコアリングとランキング
@@ -205,8 +205,9 @@ python3 skills/value-dividend-screener/scripts/screen_dividend_stocks.py --fmp-a
 **想定実行時間（FMPのみ）：** 100-300候補に対して5-15分（レート制限あり）
 
 **API使用量比較：**
-- 2段階: FMP API呼び出し約50-100回（FINVIZが約30銘柄にプレフィルタ）
-- FMPのみ: FMP API呼び出し約500-1500回（全スクリーナー結果を分析）
+- 2段階では、FINVIZ の候補ごとに FMP の気配値、企業情報、指標を各1回取得します。
+- FMP のみでは、`company-screener` を1回、`--max-candidates` を上限に各候補の `ratios` を1回取得します。
+- どちらも詳細分析で1銘柄あたり6回（財務三表、主要指標、配当、日足）取得し、必要に応じて企業情報の取得や再試行が加わります。
 
 ### ステップ3: 結果のパースと分析
 

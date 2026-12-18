@@ -16,8 +16,9 @@ Usage:
 
 Requirements:
     - FMP API key (set FMP_API_KEY environment variable or pass --api-key)
-    - ~2 API calls per analyzed stock (summary + top holders), plus a one-time
-      quarter probe. Free tier (250 req/day) covers roughly 100 stocks/day.
+    - Access to the company screener and 13F institutional ownership data.
+      Allow one screener request, one or more quarterly summary requests
+      per stock and a top holders request when a summary is available.
 """
 
 import argparse
@@ -557,7 +558,7 @@ Examples:
   # Focus on Technology sector
   python3 track_institutional_flow.py --sector Technology --min-institutions 20
 
-  # Custom screening with limited API calls (free tier friendly)
+  # Limit the number of stocks to reduce API calls
   python3 track_institutional_flow.py --limit 50 --min-change-percent 5
 
   # Custom output directory
@@ -607,7 +608,7 @@ Examples:
         type=int,
         default=100,
         help="Number of stocks to fetch from screener (default: 100). "
-        "Lower values save API calls for free tier.",
+        "Lower values reduce API calls.",
     )
     parser.add_argument("--output", type=str, help="Output file path for JSON results")
     parser.add_argument(

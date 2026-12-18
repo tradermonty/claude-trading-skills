@@ -37,7 +37,7 @@ This skill identifies high-quality dividend stocks that combine value characteri
 
 Screen US equities based on quantitative criteria including valuation ratios, dividend metrics, financial health, and profitability. Generate comprehensive reports ranking stocks by composite quality scores with detailed fundamental analysis.
 
-**Efficiency Advantage**: Using FINVIZ pre-screening can reduce FMP API calls by 90% and keeps API usage low. The stock-screener endpoint used by FMP-only mode is not on the free plan (2026-11); use `--use-finviz` or a plan that includes it (see [FMP plans]({{ '/en/getting-started/' | relative_url }}#fmp-plans)).
+FMP-only screening requires `company-screener` access. `--use-finviz` replaces this step with FINVIZ Elite but still needs FMP quotes, profiles, ratios, financial statements, dividends and daily prices. See [FMP plans]({{ '/en/getting-started/' | relative_url }}#fmp-plans).
 
 ---
 
@@ -62,8 +62,8 @@ Invoke this skill when the user requests:
 ## 3. Prerequisites
 
 - **FMP API key** required (`FMP_API_KEY` environment variable)
-- **FINVIZ Elite** optional (improves performance)
-- FMP for analysis; FINVIZ reduces execution time by 70-80%
+- **FINVIZ Elite** required only with `--use-finviz`
+- FMP usage depends on the number of candidates that pass the initial screen.
 - Python 3.9+ recommended
 
 ---
@@ -71,7 +71,7 @@ Invoke this skill when the user requests:
 ## 4. Quick Start
 
 ```bash
-# Two-stage screening (RECOMMENDED - 70-80% faster)
+# Two-stage screening (FINVIZ Elite prescreen)
 python3 skills/value-dividend-screener/scripts/screen_dividend_stocks.py --use-finviz
 
 # FMP-only screening (no FINVIZ required)
@@ -121,9 +121,9 @@ export FMP_API_KEY=your_key_here
 ```
 
 **FINVIZ Elite API Key:**
-- Requires FINVIZ Elite subscription (~$40/month or ~$330/year)
+- Requires FINVIZ Elite subscription
 - Provides access to CSV export of pre-screened results
-- Highly recommended for reducing FMP API usage
+- Can reduce FMP usage if the prescreen narrows the candidate list
 
 Provide instructions from `references/fmp_api_guide.md` if needed.
 
@@ -183,7 +183,7 @@ python3 skills/value-dividend-screener/scripts/screen_dividend_stocks.py --use-f
 
 #### **FMP-Only Screening (Original Method)**
 
-Uses only FMP Stock Screener API (higher API usage):
+FMP supplies both the initial screen and the detailed analysis.
 
 **Default execution:**
 ```bash
@@ -196,7 +196,7 @@ python3 skills/value-dividend-screener/scripts/screen_dividend_stocks.py --fmp-a
 ```
 
 **Script behavior (FMP-Only):**
-1. Initial screening using FMP Stock Screener API (dividend yield >=3.0%, P/E <=20, P/B <=2)
+1. Filter `company-screener` results for dividend yield >=3.0%, then check P/E <=20 and P/B <=2 using `ratios`.
 2. Detailed analysis of candidates (typically 100-300 stocks):
    - Same detailed analysis as two-stage approach
 3. Composite scoring and ranking
@@ -205,8 +205,9 @@ python3 skills/value-dividend-screener/scripts/screen_dividend_stocks.py --fmp-a
 **Expected runtime (FMP-Only):** 5-15 minutes for 100-300 candidates (rate limiting applies)
 
 **API Usage Comparison:**
-- Two-Stage: ~50-100 FMP API calls (FINVIZ pre-filters to ~30 stocks)
-- FMP-Only: ~500-1500 FMP API calls (analyzes all screener results)
+- Two-stage screening requests an FMP quote, profile and ratios for each FINVIZ candidate.
+- FMP-only screening requests `company-screener` once, then `ratios` per candidate up to `--max-candidates`.
+- In either mode, budget six more calls per detailed analysis (three statements, key metrics, dividends and daily prices), plus any profile lookups or retries.
 
 ### Step 3: Parse and Analyze Results
 

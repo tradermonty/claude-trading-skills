@@ -64,7 +64,7 @@ Stockbee Momentum Burst Screener は、短期の 3-5 日スイングを想定し
 
 ## 3. 前提条件
 
-ライブのユニバース取得と過去 OHLCV 取得には Financial Modeling Prep の API キーが必要です。`--fmp-universe` は company screener を使いますが、無料の FMP プランには含まれません（HTTP 402/403）。無料プランでは `--symbols`、`--universe-file`、`--prices-json` を使うか、screener を含むプランを使用してください（[FMP プラン]({{ '/ja/getting-started/' | relative_url }}#fmp-plans) を参照）。
+ライブ取得には FMP API キーが必要です。`--fmp-universe` が使う company-screener はプランによって拒否されます（HTTP 402/403）。`--symbols` や `--universe-file` でも、指定銘柄の日足を取得する権限は必要です。[FMP プラン]({{ '/ja/getting-started/' | relative_url }}#fmp-plans)を確認してください。
 
 ```bash
 export FMP_API_KEY=your_api_key_here

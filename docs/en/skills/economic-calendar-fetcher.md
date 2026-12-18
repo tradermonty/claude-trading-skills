@@ -110,22 +110,9 @@ python3 skills/economic-calendar-fetcher/scripts/get_economic_calendar.py \
 
 Follow these steps to fetch and analyze the economic calendar:
 
-### Step 1: Obtain FMP API Key
+### Step 1: Check economic calendar access
 
-**Check for API key availability:**
-
-1. First check if FMP_API_KEY environment variable is set
-2. If not available, ask user to provide API key via chat
-3. If user doesn't have API key, provide instructions:
-   - Visit https://financialmodelingprep.com
-   - Sign up and choose a plan that includes the economic calendar (the free plan does not)
-   - Navigate to API dashboard to obtain key
-
-**Example user interaction:**
-```
-User: "Show me economic events for next week"
-Assistant: "I'll fetch the economic calendar. Do you have an FMP API key? I can use the FMP_API_KEY environment variable, or you can provide your API key now."
-```
+Confirm that the account includes `economic-calendar`. Check whether `FMP_API_KEY` is set locally without displaying its value. If missing, configure it in the shell before running the script. Keep the key out of chat.
 
 ### Step 2: Determine Date Range
 

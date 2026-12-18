@@ -327,6 +327,8 @@ permalink: /ja/skill-catalog/
 
 ## API要件マトリクス
 
+[実行方法別のFMP利用条件、保存ファイル・代替手段、推定リクエスト数を確認する]({{ '/ja/fmp-access/' | relative_url }})。
+
 | スキル | FMP | FINVIZ Elite | Alpaca |
 |-------|-----|--------------|--------|
 | Exit Manager | - | - | - |

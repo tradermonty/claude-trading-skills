@@ -166,8 +166,8 @@ python3 skills/market-top-detector/scripts/market_top_detector.py \
 ```
 
 The script will:
-1. Fetch S&P 500, QQQ, VIX quotes and history from FMP API
-2. Fetch Leading ETF (ARKK, WCLD, IGV, XBI, SOXX, SMH, KWEB, TAN) data
+1. Fetch quotes and history for the S&P 500 and QQQ, plus VIX and (unless `--vix-term` is set) VIX3M quotes
+2. Check 20 ETF quotes and fetch history for up to 10 leaders, or use 8 fixed ETFs with `--static-basket`
 3. Fetch Sector ETF (XLU, XLP, XLV, VNQ, XLK, XLC, XLY) data
 4. Calculate all 6 components
 5. Generate composite score and reports
