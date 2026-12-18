@@ -14,14 +14,15 @@ failure, and 2 for incomplete coverage (pending, skipped, or empty).
 The nightly was promoted to fail-closed in #349 (checklist item 4), relying
 on these exit codes; flipping `continue-on-error` alone would do nothing.
 
-PRs do NOT run this file: the PR path stays network-free via
-``check_skill_deps.py check`` and the golden ``smoke`` subcommand in ci.yml.
+PRs exercise the entry point with an invalid local manifest, stopping before
+installation. Only the nightly runs the full clean-room checks.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess  # runner-only; check_skill_deps.py must never import this
 import sys
@@ -38,7 +39,10 @@ REPO_ROOT = deps.ROOT
 
 def create_venv(path: Path) -> Path:
     """Isolated behind a module function for unit-test substitution."""
-    venv.create(path, with_pip=True)
+    # Under uv's isolated Python 3.9, copying the outer venv executable can
+    # lose the base stdlib before ensurepip runs. Follow the interpreter link
+    # on POSIX, matching the default of "python -m venv".
+    venv.create(path, with_pip=True, symlinks=os.name == "posix")
     return path
 
 
@@ -212,3 +216,7 @@ def _status_suffix(row: dict) -> str:
     if row.get("contracts_status") == "pending_wave2":
         return " (contracts pending wave2)"
     return ""
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
