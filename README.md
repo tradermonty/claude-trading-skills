@@ -43,6 +43,16 @@ This repository is designed for:
 
 It is not designed for fully automated trading, signal outsourcing, or short-term scalping.
 
+## Which Setup Fits You
+
+Pick the row that matches what you already have. Each one links to the detailed steps instead of repeating them here.
+
+| Goal | Start here | What it needs |
+| --- | --- | --- |
+| See a few skills in the browser first | [TraderMonty Research plugin](docs/en/getting-started.md#claude-web-app-tradermonty-research-plugin-try-it-in-the-browser), then ask *"Analyze AAPL"* or *"What moved the markets this week?"* | A Claude web account. The script-free research edition only, as listed in [`directory/edition.json`](directory/edition.json); no Python, no API key |
+| Review decisions and risk on your own machine without a market-data key | The [Offline Quick Start](docs/en/offline-quickstart.md) fictional demo, then the [no-API-key starter path](#no-api-key-starter-path) | Python 3.11.5+, `uv`, and public CSVs or local files you supply. No paid API, but still not "no external data" |
+| Use the full catalog in Claude Code | [Plugin packs](docs/en/getting-started.md#claude-code-plugin-recommended) and [per-skill API requirements](docs/en/skill-catalog.md#api-requirements-matrix). One skill only? [Upload a single `.skill`](#use-with-claude-web-app) | A Claude Code account, Python, and whatever keys a given skill lists |
+
 ## Recommended Starting Path
 
 New users should start with one of these operational workflows. Each link points to a machine-readable manifest under [`workflows/`](workflows/) that names the exact skills, decision gates, and artifacts in order.
