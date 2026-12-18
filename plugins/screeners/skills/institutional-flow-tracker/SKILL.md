@@ -5,6 +5,10 @@ description: Use this skill to track institutional investor ownership changes an
 
 # Institutional Flow Tracker
 
+## JSON report migration
+
+The CLI emits a JSON object with `results` and `data_provenance`. For older consumers that need the original array, read `report["results"]` or use `jq '.results'` on the saved report. Keep the complete object for audit. An empty results array alone cannot establish data availability. Check the exit code and stderr.
+
 ## Overview
 
 This skill tracks institutional investor activity through 13F SEC filings to identify "smart money" flows into and out of stocks. By analyzing quarterly changes in institutional ownership, you can discover stocks that sophisticated investors are accumulating before major price moves, or identify potential risks when institutions are reducing positions.

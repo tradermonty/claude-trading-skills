@@ -37,7 +37,7 @@ To get a free FMP API key:
 2. Click "Get Free API Key" or "Sign Up"
 3. Create account (email + password)
 4. Receive API key immediately
-5. Free tier includes 250 API calls/day (sufficient for daily use)
+5. Check calendar and profile access and the remaining request quota for this key.
 
 Once you have your API key, please select "Yes, I'll provide it now" to continue.
 ```

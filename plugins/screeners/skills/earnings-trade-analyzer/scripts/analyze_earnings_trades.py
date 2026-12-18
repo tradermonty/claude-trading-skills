@@ -41,6 +41,7 @@ from _market_calendar import (
     CalendarUnavailableError,
     count_sessions,
 )
+from _report_provenance import capture  # noqa: E402
 from calculators.gap_size_calculator import calculate_gap
 from calculators.ma50_calculator import calculate_ma50_position
 from calculators.ma200_calculator import calculate_ma200_position
@@ -83,8 +84,8 @@ def _resolve_as_of(as_of: Optional[str], *, now: Optional[datetime] = None) -> d
 
 # ZERO_RESULT_REASON -> (exit_code, one-line explanation). `no_earnings_rows`
 # and `calendar_fetch_failed` are evaluated in `classify_empty_calendar`
-# (falsy calendar responses, before candidate selection); the rest in
-# `explain_empty_selection` in fixed order; see docs/dev/provider-contracts.md.
+# (falsy calendar responses, before candidate selection). Selection failures
+# come from `explain_empty_selection` and budget stops from `main`.
 _ZERO_RESULT_MESSAGES = {
     "no_earnings_rows": (
         0,
@@ -109,6 +110,11 @@ _ZERO_RESULT_MESSAGES = {
         1,
         "API budget was exhausted before company profile fetching completed. "
         "Increase --max-api-calls or reduce --lookback-days and retry.",
+    ),
+    "history_budget_exhausted": (
+        1,
+        "The local API call budget ran out before any candidate could be evaluated "
+        "with historical prices. Increase --max-api-calls or reduce --lookback-days.",
     ),
     "no_profiles_returned": (
         1,
@@ -290,9 +296,11 @@ def analyze_stock(daily_prices, earnings_date, timing):
         timing: 'bmo', 'amc', or 'unknown'
 
     Returns:
-        dict with component results and composite score
+        dict with component results and composite score, or a gap warning and no score
     """
     gap_result = calculate_gap(daily_prices, earnings_date, timing)
+    if gap_result.get("warning"):
+        return {"gap": gap_result, "composite": None}
     trend_result = calculate_pre_earnings_trend(daily_prices, earnings_date, timing)
     volume_result = calculate_volume_trend(daily_prices, earnings_date)
     ma200_result = calculate_ma200_position(daily_prices)
@@ -342,12 +350,7 @@ def apply_entry_filter(results):
 
 
 def _exit_zero_result(reason: str):
-    """Print the ZERO_RESULT_REASON line + table message and exit accordingly.
-
-    Shared by the ``if not candidates:`` empty-selection block and the
-    ``except ApiCallBudgetExceeded`` around ``get_company_profiles``; both
-    paths produce no report (reports are only generated after Phase 3).
-    """
+    """Print the ZERO_RESULT_REASON line and explanation, then exit without reports."""
     exit_code, message = _ZERO_RESULT_MESSAGES.get(
         reason, (1, f"No candidates found (reason: {reason}).")
     )
@@ -356,6 +359,7 @@ def _exit_zero_result(reason: str):
     sys.exit(exit_code)
 
 
+@capture
 def main():
     parser = argparse.ArgumentParser(
         description="Earnings Trade Analyzer - 5-Factor Post-Earnings Scoring"
@@ -393,7 +397,7 @@ def main():
         "--max-api-calls",
         type=int,
         default=200,
-        help="API call budget (default: 200)",
+        help="Local request limit for this run, independent of FMP quotas (default: 200)",
     )
     parser.add_argument(
         "--apply-entry-filter",
@@ -514,6 +518,9 @@ def main():
     remaining_calls = args.max_api_calls - client.api_calls_made
     estimated_calls = len(candidates)  # 1 historical price call per candidate
 
+    if remaining_calls <= 0:
+        _exit_zero_result("history_budget_exhausted")
+
     if estimated_calls > remaining_calls:
         print(
             f"WARNING: Estimated {estimated_calls} calls needed, "
@@ -539,6 +546,7 @@ def main():
     print("\n--- Phase 2: Fetch Historical Prices ---", file=sys.stderr)
 
     results = []
+    any_evaluated = False
     for i, candidate in enumerate(candidates):
         symbol = candidate["symbol"]
         print(
@@ -550,6 +558,7 @@ def main():
         try:
             daily_prices = client.get_historical_prices(symbol, days=250)
         except ApiCallBudgetExceeded:
+            candidates = candidates[:i]
             print(
                 f"\nWARNING: API budget exceeded at {symbol}. "
                 f"Proceeding with {len(results)} results.",
@@ -573,6 +582,11 @@ def main():
 
         composite = analysis["composite"]
         gap_pct = analysis["gap"]["gap_pct"]
+        # The gap calculator returns a warning and a placeholder 0 for missing sessions.
+        if analysis["gap"].get("warning"):
+            print(f" SKIP ({analysis['gap']['warning']})", file=sys.stderr)
+            continue
+        any_evaluated = True
 
         # Apply min gap filter
         if abs(gap_pct) < args.min_gap:
@@ -612,6 +626,8 @@ def main():
             file=sys.stderr,
         )
 
+    if not any_evaluated and estimated_calls > len(candidates):
+        _exit_zero_result("history_budget_exhausted")
     print(f"\nScored {len(results)} stocks.", file=sys.stderr)
 
     # Apply entry quality filter if requested
@@ -634,6 +650,7 @@ def main():
     api_stats = client.get_api_stats()
     metadata = {
         "generated_at": datetime.now().isoformat(),
+        "as_of": today.isoformat(),
         "generator": "earnings-trade-analyzer",
         "generator_version": "1.0.0",
         "lookback_days": args.lookback_days,

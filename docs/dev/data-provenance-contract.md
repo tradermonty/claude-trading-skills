@@ -147,10 +147,31 @@ Implementation is incremental (see issue #297 acceptance criteria):
 - **Done here:** the shared validator + its tests.
 - **Done here:** replay validation of present canonical provenance blocks,
   with optional declarations that require the block at every handoff.
-- **Follow-up slices:** every FMP-required skill emitting the block and opting
-  additional canonical workflow artifacts into mandatory replay validation.
-  The `market-regime-daily` breadth/uptrend handoffs now declare
-  `required_provenance`; the remaining workflows and FMP producers remain follow-up scope.
+- The 20 FMP-required skills in `skills-index.yaml` emit a block in CLI JSON reports. COT has a dedicated contract. The other 19 use the vendored `_report_provenance.py` from `scripts/generate_fmp_client.py`. Internal caches, state files and provider responses are outside the report contract.
+- Replay requires provenance on the existing market breadth, uptrend and COT handoffs, plus the four swing screens, earnings analysis and PEAD, and the Stockbee 20% study reports. Swing fixtures must agree with the replay date and cannot use later retrievals.
+
+### Interpreting report metadata
+
+`decoded_fmp_responses` describes the endpoint families decoded during one CLI invocation. The UTC retrieval timestamp records the last decode. A response can be empty or contain an error. Consult coverage flags and exit status. The block does not certify other feeds, cross-sectional completeness or every row's publication time. Query parameters and symbol suffixes are excluded.
+
+`local_report_input_only` means no decoded FMP response was observed. The time records when the writer read its local report input. It cannot establish when upstream data was collected. Replay fixes this local clock to the fixture timestamp. Never use this scope as proof of a live fetch.
+
+`as_of_basis` identifies the cutoff field. When unavailable, `retrieval_day` is the New York calendar day of retrieval and supplies no evidence of a completed market session. False flags mean unverified or unsupported. A historical cutoff does not establish point-in-time availability.
+
+Stockbee backfills use the requested end date. A scan without an explicit cutoff
+uses the latest input bar across all scanned symbols, even when no events
+qualify. The cutoff includes all observations used. It does not imply every
+symbol is equally current. Individual event dates and the retrieval timestamp
+remain independent.
+
+Standalone reports prefer the IANA database for New York retrieval dates.
+If unavailable, they use the US daylight saving rules in effect since 2007
+for the current retrieval clock only. Historical observations and exchange
+sessions do not use this fallback. Replay needs IANA timezone data. It validates
+the original local block before substituting the fixture clock and derives
+`retrieval_day` in the declared timezone. Other cutoffs stay unchanged.
+
+The economic calendar and institutional flow CLIs put the former JSON array under `results`. The earnings calendar keeps the existing JSON array by default for downstream consumers. Use `--with-provenance` for the full earnings report with `results` and `data_provenance`. Its Markdown reader accepts either form.
 
 
 ## Workflow replay handoff gate

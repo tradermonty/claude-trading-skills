@@ -36,6 +36,7 @@ from zoneinfo import ZoneInfo
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
+from _report_provenance import capture, documented  # noqa: E402
 from breadth_csv_client import fetch_breadth_200dma
 from calculators.breadth_calculator import calculate_breadth_divergence
 from calculators.defensive_rotation_calculator import (
@@ -343,6 +344,7 @@ def _future_dated_scored_inputs(args: argparse.Namespace, as_of_date: date) -> l
     return future
 
 
+@capture
 def main(argv: Optional[list[str]] = None):
     args = parse_arguments(argv)
     live_today = datetime.now(ZoneInfo("America/New_York")).date()
@@ -710,7 +712,7 @@ def main(argv: Optional[list[str]] = None):
     json_file = os.path.join(args.output_dir, f"market_top_{timestamp}.json")
     md_file = os.path.join(args.output_dir, f"market_top_{timestamp}.md")
 
-    generate_json_report(analysis, json_file)
+    generate_json_report(documented(analysis), json_file)
     generate_markdown_report(analysis, md_file)
 
     print()

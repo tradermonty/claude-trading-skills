@@ -80,6 +80,10 @@ def test_replay_runs_real_clis_on_the_fictional_fixture_and_binds_every_handoff(
     golden_dir = "replay-run" if variant == "required-only" else "replay-run-full-path"
     assert analysis == _load_json(SPEC.parent / golden_dir / "02_earnings_trade_analysis.json")
     assert pead["metadata"]["mode"] == "B"
+    assert pead["metadata"]["budget_status"] == "complete"
+    assert pead["metadata"]["candidates_eligible"] == 3
+    assert pead["metadata"]["candidates_retained"] == 3
+    assert pead["metadata"]["candidates_omitted_by_budget"] == 0
     stages = {row["symbol"]: row["stage"] for row in pead["results"]}
     assert stages == {"EXMA": "BREAKOUT", "EXMB": "SIGNAL_READY", "EXMC": "MONITORING"}
 

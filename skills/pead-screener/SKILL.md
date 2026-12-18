@@ -28,8 +28,8 @@ read the dated reasons in JSON `metadata.price_bar_gap_exclusions` and Markdown.
 Ignore invalid pre-earnings OHLC when the earnings week is present. Validate
 pre-earnings volume only when consumed by the red-candle surrounding-week average,
 the breakout's prior-four-week baseline, or the latest 20 daily liquidity bars.
-Continue screening healthy symbols. Healthy-data scores and report bytes are
-unchanged; absent history retains the existing insufficient-data behavior.
+Continue screening healthy symbols. Healthy-data scores are unchanged.
+Absent history retains the existing insufficient-data behavior.
 
 ### API setup
 
@@ -37,7 +37,7 @@ unchanged; absent history retains the existing insufficient-data behavior.
   ```bash
   export FMP_API_KEY=your_api_key_here
   ```
-- Free tier (250 calls/day) is sufficient for default screening
+- `--max-api-calls` limits requests per run (default 200). FMP account quotas apply separately.
 - For Mode B: earnings-trade-analyzer JSON output file with schema_version "1.0"
 
 ## Workflow
@@ -70,6 +70,21 @@ python3 skills/pead-screener/scripts/screen_pead.py \
 ```
 
 **Scheduled US-equity routine pitfall:** Prefer Mode B for pre-market / US-equity cron briefs after running `earnings-trade-analyzer`. Mode A can pull the global FMP earnings calendar, spend the API budget on non-US symbols, and return weak/non-actionable foreign listings before reaching the intended US watchlist. If Mode A is used anyway and the script reports budget trimming or non-US symbols, mark PEAD output as degraded and treat it as manual-review only rather than a clean candidate source.
+
+If the local budget runs out before the CLI can evaluate even one eligible
+candidate using historical prices, it exits 1 without writing reports and prints
+`ZERO_RESULT_REASON=history_budget_exhausted` to stderr. This includes
+a blocked retry or fallback on the first lookup.
+The final request can still return usable prices and produce a successful report,
+even when the gap filter removes all candidates.
+
+Mode A requests prices by descending market cap, breaking ties by ascending
+symbol. Mode B preserves input order after grade filtering. JSON `metadata`
+and Markdown show `candidates_eligible`, `candidates_retained` and
+`candidates_omitted_by_budget` before gap filtering and `--top`. If any
+candidate is omitted, `budget_status` is `partial` and the full result is
+undetermined. A `complete` budget status can still include missing prices.
+Timing counts cover only retained candidates in Mode A and stay null in Mode B.
 
 ### Step 2: Review Results
 
@@ -107,8 +122,7 @@ rows carry `earnings_timing: "unknown"` in Mode A and the price gap
 calculation assumes the AMC window as a fallback. The Mode A report shows
 `timing_unknown_count` out of `timing_candidates_total` so this assumption
 stays visible (Mode B reports `n/a` since timing is inherited from the input
-JSON). `timing_candidates_total` is the post-budget-trim population that was
-actually analyzed, not the raw earnings-calendar row count.
+JSON).
 
 ## Resources
 

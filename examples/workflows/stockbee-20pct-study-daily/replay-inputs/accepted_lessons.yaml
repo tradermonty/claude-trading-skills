@@ -3,8 +3,8 @@ source_artifacts:
   - twenty_pct_cohort_summary
   - edge_hints_yaml
 source_sha256:
-  twenty_pct_cohort_summary: 17a60a0ea090410bff55747071ab59b2a43d191864827a9f3cff280f9147517e  # pragma: allowlist secret
-  edge_hints_yaml: 32c77310760299b3d9e231e82b4f55a66a22d48e84790a101c278750cb7e0148  # pragma: allowlist secret
+  twenty_pct_cohort_summary: 061fdc6d990facefc8bfc930d5847e3d31beaccf0713c1ee8601c06d8850c7d5  # pragma: allowlist secret
+  edge_hints_yaml: 803f2ba7c0b132216df9470684f74006fbd899d99d35bd718b23c6ae8c6a7786  # pragma: allowlist secret
 lessons:
   - lesson_id: fictional-earnings-continuation-observation
     decision: journal_only

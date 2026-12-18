@@ -81,7 +81,7 @@ Markdown に不足する検証を表示します。EPSだけの高得点を完�
 
 ## 2. 前提条件
 
-> FMP APIキーが必須です。無料ティア（250回/日）で35銘柄のスクリーニングが可能です。40銘柄フルスクリーニングには有料プランが推奨されます。最新の料金と上限は [FMP プラン]({{ '/ja/getting-started/' | relative_url }}#fmp-plans) を参照してください。
+> FMP APIキーが必要です。利用枠が残っていても機関投資家の保有データにアクセスできない場合があります。[FMP プラン]({{ '/ja/getting-started/' | relative_url }}#fmp-plans) でリクエスト上限と利用可能なエンドポイントをそれぞれ確認してください。
 {: .api_required }
 
 | 項目 | 要否 | 説明 |
@@ -104,14 +104,20 @@ pip install requests beautifulsoup4 lxml
 export FMP_API_KEY=your_key_here
 ```
 
-### APIコール予算
+### FMPリクエスト数の見積もり
 
-| 対象銘柄数 | FMPコール数 | 無料ティア対応 |
-|-----------|------------|---------------|
-| 35銘柄 | 約248回 | 対応（250回/日制限内） |
-| 40銘柄 | 約283回 | 超過（有料プラン推奨） |
+キャッシュが空で銘柄に重複がなく、直近の13F対象四半期を含め、すべてのリクエストが初回で成功する場合の目安です。
 
-1銘柄あたり7回のFMP APIコール（profile, quote, income x2, historical_90d, historical_365d, institutional）に加え、マーケットデータ3回（S&P 500 quote, VIX quote, S&P 500 52週履歴）が必要です。
+| 設定 | リクエスト数の見積もり |
+|---|---:|
+| 35銘柄、標準のRS | 3 + 35 × 8 = 283回 |
+| 40銘柄、標準のRS | 3 + 40 × 8 = 323回 |
+| 35銘柄、`--disable-rs` | 3 + 35 × 7 = 248回 |
+| 35銘柄、`--rs-benchmark QQQ` | 4 + 35 × 8 = 284回 |
+
+全銘柄で共用する市場データはS&P 500とVIXの現在値、S&P 500の価格履歴の計3回です。各銘柄では企業情報、現在値、四半期・年次の損益計算書、90本・365本の価格履歴、機関投資家の保有状況の集計と上位保有者一覧の計8回を見込みます。別のRSベンチマークを指定すると全体で1回増えます。RSを無効にするとこの追加取得と各銘柄の365本分の取得を省き、Lは50点に固定されます。
+
+過去の四半期の照会、代替エンドポイントへの切り替え、再試行で回数が増え、キャッシュの再利用や途中終了で減る場合があります。CLIは実行前に見積もり、終了時にFMPへの実際のリクエスト試行回数を表示します。両方のレポートにも記録されます（JSONの `metadata.fmp_requests`）。試行回数には失敗を含み、Finvizへのリクエストは除きます。課金上の利用量はFMPのアカウントで、評価できなかった項目は `evaluation_coverage` で確認してください。
 
 ---
 
@@ -127,9 +133,9 @@ python3 skills/canslim-screener/scripts/screen_canslim.py --output-dir reports/
 ### カスタム設定
 
 ```bash
-# 無料ティア向け（35銘柄まで）
+# 銘柄数を絞って実際のリクエスト数を確認
 python3 skills/canslim-screener/scripts/screen_canslim.py \
-  --max-candidates 35 --output-dir reports/
+  --max-candidates 20 --output-dir reports/
 ```
 
 ### Claudeへの自然言語
@@ -154,7 +160,7 @@ Stage 3: 複合スコアリング・ランキング・レポート生成
 
 **Stage 1: データ取得**
 - FMP APIから決算データ（四半期・年次）、株価履歴、機関投資家データを取得
-- FMPで `sharesOutstanding` が未取得の場合、Finvizから機関投資家保有率をフォールバック取得
+- FMPの情報だけで機関投資家保有率が分からない場合、Finvizからの取得を試みる
 
 **Stage 2: 7コンポーネント計算**
 
@@ -176,7 +182,7 @@ Stage 3: 複合スコアリング・ランキング・レポート生成
 
 ### Finvizフォールバック
 
-FMP APIで機関投資家データが不完全な場合、自動的にFinviz.comから保有率を取得します。これにより Iコンポーネントの精度が大幅に向上します（35点→60-100点）。
+FMPの情報だけで機関投資家保有率が分からない場合、Finviz.comからの取得を試みます。どちらからも取得できない場合、レポートではIを未評価として扱います。
 
 ---
 
@@ -217,20 +223,20 @@ python3 skills/canslim-screener/scripts/screen_canslim.py \
 
 ---
 
-### 例3: 無料枠の最適化
+### 例3: リクエスト数を抑える
 
 **プロンプト:**
 ```
-FMPの無料枠（250コール/日）に収まるようにCANSLIMスクリーニングしたい
+FMPの残りが250回なので、銘柄数を絞ってCANSLIMスクリーニングを試したい
 ```
 
 **Claudeの動作:**
 ```bash
 python3 skills/canslim-screener/scripts/screen_canslim.py \
-  --max-candidates 35 --top 10 --output-dir reports/
+  --max-candidates 20 --top 10 --output-dir reports/
 ```
 
-**なぜ有用か:** 35銘柄×7コール+マーケットデータ3コール=248コールで、無料ティアの250回制限内に収まります。
+20銘柄で初回取得に成功した場合の見積もりは163回です。残り250回なら追加の照会に余裕がありますが、実際の回数は見積もりを超える場合があります。`--top 10` はレポートの表示件数だけを制限します。
 
 ---
 
@@ -311,7 +317,7 @@ CANSLIMスコアが85の銘柄と72の銘柄、それぞれどれくらいのポ
 | 警告メッセージ | 意味 |
 |--------------|------|
 | `Revenue declining despite EPS growth` | EPS成長が自社株買いに依存している可能性 |
-| `Using Finviz institutional ownership` | FMPデータ不足でFinvizフォールバック使用（精度は問題なし） |
+| `Using Finviz institutional ownership` | FMPのデータが不足し、Finvizから機関投資家保有率を取得 |
 | `Bear market detected (M=0)` | 全銘柄の買い推奨を停止すべき |
 
 ---
@@ -328,7 +334,7 @@ CANSLIMスコアが85の銘柄と72の銘柄、それぞれどれくらいのポ
 
 - 1日に複数回実行する場合は `--max-candidates` を小さく設定
 - 最初に少数銘柄でテスト実行し、結果を確認してからフルスクリーニング
-- FMP無料ティアのリセットはUTC午前0時
+- FMPのアカウントで利用枠の残りとリセット時刻を確認
 
 ### ベアマーケットでの使い方
 
@@ -387,8 +393,8 @@ ERROR: 429 Too Many Requests - Rate limit exceeded
 
 **対処:**
 1. スクリプトは自動で60秒後にリトライ
-2. `--max-candidates 35` で無料ティア内に収める
-3. 毎日のリセットはUTC午前0時
+2. `--max-candidates` で銘柄数を減らし、再試行の余裕を確保
+3. アカウントの利用状況とリセット時刻を確認
 
 ### 依存パッケージ不足
 

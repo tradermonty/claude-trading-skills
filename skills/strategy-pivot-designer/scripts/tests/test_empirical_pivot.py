@@ -1,5 +1,8 @@
+import json
+import sys
+
 import pytest
-from empirical_pivot import propose
+from empirical_pivot import main, propose
 
 
 def inputs(code):
@@ -19,6 +22,8 @@ def inputs(code):
             ),
         ],
     }
+    for entry in ledger["entries"]:
+        entry.update(evidence=None, blockers=[])
     return review, ledger
 
 
@@ -49,5 +54,20 @@ def test_repeated_rejection_and_block():
     ledger["entries"][1]["status"] = "blocked"
     assert propose(review, ledger, "event")["action"] == "repair_universe"
     ledger["entries"][0]["seen_periods"] = []
+    assert propose(review, ledger, "event")["seen_periods"] == ["2011"]
+    ledger["entries"][0]["status"] = "tested"
     with pytest.raises(ValueError):
         propose(review, ledger, "event")
+
+
+def test_duplicate_ledger_key(tmp_path, monkeypatch, capsys):
+    review, ledger = inputs("cost_erosion")
+    review_path = tmp_path / "review.json"
+    ledger_path = tmp_path / "ledger.json"
+    review_path.write_text(json.dumps({"reviews": [review]}))
+    ledger_path.write_text(json.dumps(ledger).replace('"version": 1', '"version": 2, "version": 1'))
+    monkeypatch.setattr(
+        sys, "argv", ["pivot", "--review", str(review_path), "--ledger", str(ledger_path)]
+    )
+    assert main() == 1
+    assert "Duplicate JSON key" in capsys.readouterr().err

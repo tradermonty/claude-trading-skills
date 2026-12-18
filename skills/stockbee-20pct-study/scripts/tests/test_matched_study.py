@@ -94,3 +94,15 @@ def test_study_retains_pin_and_empty_contrast():
     assert result["check_hash"] == "pin" and result["panel_hash"] == "panel"
     assert result["matched"] == 0
     assert result["mean_paired_differences"]["volume_ratio"] is None
+
+
+@pytest.mark.parametrize("extra, count", [(0, 2), (1e-10, 0)])
+def test_inclusive_momentum_limit(extra, count):
+    data = panel()
+    days, _, _, bars, *_ = data
+    for j in range(21):
+        bars["A"][days[j]] = (100, 100 + 0.5 * j + (extra if j == 20 else 0), 100, 100)
+    bars["A"][days[25]] = (100, 132 if not extra else 133, 100, 100)
+    pair = miner.study(data)["windows"][0]["pairs"][0]
+    assert pair["winner"] == "A"
+    assert pair["eligible_controls"] == count

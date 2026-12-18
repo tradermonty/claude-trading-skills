@@ -46,7 +46,7 @@ permalink: /ja/skills/earnings-trade-analyzer/
 ## 3. 前提条件
 
 - FMP APIキー（`FMP_API_KEY` 環境変数を設定するか `--api-key` を渡す）
-- 無料枠（250コール/日）はデフォルトのスクリーニング（ルックバック2日、トップ20）に十分
+- `--max-api-calls` は1回の実行で送信できるリクエスト数の上限（既定200回）。FMPの契約上の利用枠とは別に適用されます。
 - より大きなルックバック期間やフルスクリーニングには有料枠を推奨
 
 ---
@@ -64,6 +64,20 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
   --apply-entry-filter --output-dir reports/
 ```
 
+### 決算カレンダーの対象期間を指定する
+
+`--as-of YYYY-MM-DD` で検索期間の終了日を指定します。省略時はニューヨーク時間（`America/New_York`）の当日です。既定の `--lookback-days 2` では基準日とその前の2暦日、合計3日分を検索します。9月15日だけを調べる場合は次のように指定します。
+
+この例はFMPに接続します。時刻付きの値、月日がゼロ埋めされていない日付、存在しない日付を指定すると、APIを呼ぶ前に終了コード2を返します。
+
+<!-- exec: api -->
+```bash
+python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
+  --as-of 2026-09-15 --lookback-days 0 --output-dir reports/
+```
+
+日付で固定できるのは決算カレンダーの検索期間だけです。企業情報や株価には後から判明した情報が含まれることがあります。過去の検証には当時取得できたデータを別途用意してください。
+
 ---
 
 ## 5. ワークフロー
@@ -73,7 +87,7 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
 分析スクリプトを実行します：
 
 ```bash
-# デフォルト: 過去2日間の決算、トップ20の結果
+# デフォルト: 当日とその前の2暦日の決算、上位20件
 python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py --output-dir reports/
 
 # カスタムのルックバックと時価総額フィルター
@@ -88,6 +102,11 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
   --apply-entry-filter \
   --output-dir reports/
 ```
+
+候補が残っていても、リクエスト上限に達して1銘柄も株価で判定できない場合は、
+標準エラーに `ZERO_RESULT_REASON=history_budget_exhausted` を出力し、
+レポートを作成せず終了コード1を返します。最初の株価取得で再試行できない場合も同様です。
+最後の1回で株価を取得でき、ギャップ条件で全銘柄が除外された場合は正常終了します。
 
 ### ステップ2: 結果のレビュー
 

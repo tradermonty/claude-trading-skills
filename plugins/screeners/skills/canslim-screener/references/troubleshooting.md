@@ -12,13 +12,13 @@ Retrying in 60 seconds...
 
 **Causes:**
 - Running multiple screenings within short time window
-- Exceeding 250 calls/day (free tier limit)
+- Exceeding the daily or per-minute request limit on your key
 - Other applications using same API key
 
 **Solutions:**
 1. **Wait and Retry**: Script auto-retries after 60s
-2. **Reduce Universe**: Use `--max-candidates 30` to lower API usage
-3. **Check Daily Usage**: Free tier resets at midnight UTC
+2. **Reduce the universe** with `--max-candidates`. Leave room for retries, quarter checks and fallbacks.
+3. **Check usage** against your account limits. The CLI counts FMP request attempts, including failures.
 4. **Upgrade Plan**: see `site.financialmodelingprep.com/pricing-plans` in a browser for current plans and limits
 
 ### Issue 2: Missing Required Libraries

@@ -116,7 +116,10 @@ def write_followup(bundle, stage, result):
         evidence=result["draft_sha256"],
         blockers=[] if status == "tested" else [decision],
     )
-    ledger = {"version": prior["version"], "entries": [*prior["entries"], entry]}
+    if not isinstance(prior, dict) or not isinstance(prior.get("entries"), list):
+        raise ValueError("Expected ledger with an entries list")
+    # Preserve every field for strict schema validation by empirical_pivot.
+    ledger = {**prior, "entries": [*prior["entries"], entry]}
     (stage / "ledger.json").write_bytes(encode(ledger))
     pivot = run_tool(
         "strategy-pivot-designer",

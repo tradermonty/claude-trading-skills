@@ -12,6 +12,7 @@ Outputs:
 
 import json
 
+from _report_provenance import documented
 from price_bar_utils import require_price
 
 # Stage display order (highest priority first)
@@ -50,7 +51,7 @@ def generate_json_report(
     }
 
     with open(output_file, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2, default=str)
+        json.dump(documented(report), f, indent=2, default=str)
 
     print(f"  JSON report saved to: {output_file}")
 
@@ -96,6 +97,16 @@ def generate_markdown_report(
     summary = _generate_summary(results)
     lines.append("## Summary")
     lines.append("")
+    if "budget_status" in metadata:
+        lines.append(
+            f"**History budget:** {metadata['budget_status']} "
+            f"({metadata['candidates_eligible']} eligible, "
+            f"{metadata['candidates_retained']} retained, "
+            f"{metadata['candidates_omitted_by_budget']} omitted by budget)"
+        )
+        if metadata["budget_status"] == "partial":
+            lines.append("Results cover only the retained subset. The full screen is undetermined.")
+        lines.append("")
     lines.append("| Stage | Count |")
     lines.append("|-------|-------|")
     lines.append(f"| Total Screened | {summary['total_screened']} |")

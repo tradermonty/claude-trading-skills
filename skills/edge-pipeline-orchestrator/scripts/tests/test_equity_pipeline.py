@@ -1,4 +1,5 @@
 import json
+import runpy
 import sys
 from pathlib import Path
 
@@ -183,3 +184,49 @@ def test_resume_repairs_null_and_absent_measurements_only(bundle, tmp_path):
     row["cost_bps"] = cost
     rows.reverse()
     assert ep.record(bundle, tmp_path, resume=True)["status"] == "eligible"
+
+
+@pytest.fixture
+def prior_trial(bundle):
+    bundle["draft"]["research"]["parent"] = "old"
+    for key in ("evidence", "downstream"):
+        bundle[key]["draft_sha256"] = ep.digest(ep.encode(bundle["draft"]))
+    bundle["ledger"] = dict(
+        version=1,
+        entries=[
+            dict(
+                family="breakout",
+                variant="old",
+                parent=None,
+                status="rejected",
+                seen_periods=[],
+                evidence="No data",
+                blockers=["before testing"],
+            )
+        ],
+    )
+    return bundle
+
+
+def test_v1_round_trip(prior_trial, tmp_path):
+    reader = (
+        Path(__file__).resolve().parents[3] / "trade-hypothesis-ideator/scripts/equity_search.py"
+    )
+    history = runpy.run_path(str(reader))["history"]
+    names = {"breakout": "breakout"}
+    history(prior_trial["ledger"], names)
+    result = ep.record(prior_trial, tmp_path)
+    assert result["status"] == "eligible", result
+    ledger = json.loads(next(tmp_path.rglob("ledger.json")).read_bytes())
+    _, variants = history(ledger, names)
+    assert len(variants) == 2
+    assert result["followup"]["seen_periods"] == ["2020"]
+
+
+@pytest.mark.parametrize("field", ["evidence", "blockers"])
+def test_missing_history_fields_block_export(prior_trial, tmp_path, field):
+    item = prior_trial["ledger"]["entries"][0]
+    item["seen_periods"] = ["2019"]
+    del item[field]
+    assert ep.record(prior_trial, tmp_path)["status"] == "blocked"
+    assert not list(tmp_path.rglob("strategy.yaml"))

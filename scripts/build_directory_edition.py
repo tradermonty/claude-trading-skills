@@ -164,6 +164,8 @@ DIRECTORY_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("browser script object (window. or document.)", re.compile(r"\b(?:window|document)\.\w")),
     ("subagent word", re.compile(r"sub-?agent", re.IGNORECASE)),
     ("HTML tag (<script or <a )", re.compile(r"<script|<a\s", re.IGNORECASE)),
+    # The directory refused 0.2.2 for "WebFetch ... URLs" (download, web address).
+    ("fetch tool or URL word", re.compile(r"\bWebFetch\b|\bURLs?\b", re.IGNORECASE)),
 )
 
 # Executable content that Markdown itself can carry.
@@ -261,6 +263,19 @@ def _check_per_skill_maps(data: dict, skills: list[str], errors: list[str]) -> N
     digest = data.get("content_sha256")
     if digest is not None and not (isinstance(digest, str) and SHA256_RE.fullmatch(digest)):
         errors.append("manifest: 'content_sha256' must be a lowercase hex sha256")
+    live = data.get("live_unchanged", {})
+    if not isinstance(live, dict) or not all(
+        isinstance(k, str)
+        and k.split("/", 1)[0] in skills
+        and "/" in k
+        and isinstance(v, str)
+        and SHA256_RE.fullmatch(v)
+        for k, v in live.items()
+    ):
+        errors.append(
+            "manifest: 'live_unchanged' must map '<skill>/<path>' of a listed skill to the "
+            "sha256 of that file in the live version"
+        )
 
 
 def load_manifest(path: Path) -> dict:
@@ -575,8 +590,17 @@ def validate_tree(root: Path) -> list[str]:
     return errors
 
 
-def validate_skill_text(root: Path, plugin_name: str, skills: list[str]) -> list[str]:
+def validate_skill_text(
+    root: Path,
+    plugin_name: str,
+    skills: list[str],
+    live_unchanged: dict[str, str] | None = None,
+) -> list[str]:
+    """Scan every skill file. A file listed in ``live_unchanged`` skips the directory text
+    policy only while its bytes still match the live version's sha256: the directory does
+    not re-check text that did not change."""
     errors: list[str] = []
+    live = dict(live_unchanged or {})
     for skill in skills:
         skill_root = root / "plugins" / plugin_name / "skills" / skill
         if not skill_root.is_dir():
@@ -586,12 +610,22 @@ def validate_skill_text(root: Path, plugin_name: str, skills: list[str]) -> list
                 continue
             display = path.relative_to(root).as_posix()
             suffix = path.suffix.lower()
+            key = f"{skill}/{path.relative_to(skill_root).as_posix()}"
+            expected = live.pop(key, None)
+            if expected is not None and _sha256_file(path) != expected:
+                errors.append(
+                    f"{display}: differs from the live version recorded in 'live_unchanged'; "
+                    "restore the live text or remove the entry"
+                )
             if suffix in TEXT_EXTENSIONS:
                 errors.extend(scan_text(path, display))
-                errors.extend(scan_directory_text(path, display))
+                if expected is None:
+                    errors.extend(scan_directory_text(path, display))
             if suffix == ".md":
                 errors.extend(scan_executable_markdown(path, display))
                 errors.extend(scan_links(path, skill_root, display))
+    for key in sorted(live):
+        errors.append(f"live_unchanged entry {key} names a file that is not in the edition")
     return errors
 
 
@@ -815,7 +849,11 @@ def _stage(
         _stage_skill(skill, source_root, overrides_root, plugin_root, manifest, errors)
     _write_generated(manifest, source_root, stage, errors)
     errors.extend(validate_tree(stage))
-    errors.extend(validate_skill_text(stage, manifest["name"], manifest["skills"]))
+    errors.extend(
+        validate_skill_text(
+            stage, manifest["name"], manifest["skills"], manifest.get("live_unchanged")
+        )
+    )
     if verify_hash and not errors:
         errors.extend(_hash_errors(manifest, plugin_root))
     return errors

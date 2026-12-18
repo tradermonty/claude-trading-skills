@@ -4,13 +4,11 @@
 
 This document specifies the Financial Modeling Prep (FMP) API endpoints required for the CANSLIM screener Phase 3 implementation (all 7 components: C, A, N, S, L, I, M).
 
-**Base URL**: `https://financialmodelingprep.com/api/v3`
+The screener uses `https://financialmodelingprep.com/stable` first and sends
+`apikey` in a header. The v3 examples below illustrate legacy response fields.
+Verify endpoint access separately from your account's remaining request quota.
 
-**Authentication**: All requests require `apikey` parameter
-
-**Rate Limiting**:
-- Free tier: 250 requests/day
-- Recommended delay: 0.3 seconds between requests (200 requests/minute max)
+The client waits at least 0.3 seconds between requests.
 
 ---
 
@@ -279,7 +277,7 @@ curl "https://financialmodelingprep.com/api/v3/quote/%5EGSPC,%5EIXIC,%5EDJI?apik
 - Get current S&P 500 price for trend analysis
 - Compare to 50-day EMA (from separate call or calculated locally)
 
-**API Calls**: 1 (batch call for all indices)
+**API Calls**: The screener fetches one S&P 500 quote and requests VIX separately (endpoint 3).
 
 ### Endpoint 2: Historical Prices (S&P 500 for EMA Calculation)
 
@@ -441,15 +439,25 @@ ratio = avg_up_volume / avg_down_volume
 
 ---
 
-## I Component - Institutional Sponsorship (Phase 2)
+## I Component - Institutional Sponsorship
 
-### Endpoint: Institutional Holders
+### Stable ownership data
 
-**URL**: `/v3/institutional-holder/{symbol}`
+The client tries the most recently completed 13F quarter first. It requests
+`/stable/institutional-ownership/symbol-positions-summary` with `symbol`, `year`
+and `quarter` for `investorsHolding` and `ownershipPercent`. A nonempty summary
+triggers a second request for the same period to
+`/stable/institutional-ownership/extract-analytics/holder` (page 0) for top names.
 
-**Purpose**: Analyze institutional holder count and ownership percentage
+If the summary is unavailable, the client tries up to four quarters in total,
+then the legacy holder endpoint. A key denied access to both paths can generate
+five attempts per stock for ownership alone, before retries. Finviz may recover
+the ownership percentage. If it remains unknown, inspect `evaluation_unavailable.I`
+and the report's evaluation coverage before using the ranking.
 
-**Authentication**: Requires FMP API key (available on free tier)
+### Legacy institutional holders
+
+**URL**: `/api/v3/institutional-holder/{symbol}`
 
 **Request**:
 ```bash
@@ -493,8 +501,6 @@ curl "https://financialmodelingprep.com/api/v3/institutional-holder/AAPL?apikey=
 
 **Typical Response Size**: 100-7,000 holders per stock (AAPL has ~7,111 holders)
 
-**Free Tier Availability**: ✅ Available (tested with AAPL on 2026-01-12)
-
 **Usage**:
 ```python
 # Calculate total institutional ownership
@@ -526,8 +532,6 @@ superinvestor_present = any(
 - Suboptimal (< 20% or > 80% ownership): 40 points
 - Extreme (< 10% or > 90% ownership): 20 points
 
-**API Calls**: 1 per stock
-
 **Data Freshness**: Updated quarterly (13F filings due 45 days after quarter-end)
 
 **Quality Notes**:
@@ -542,6 +546,8 @@ superinvestor_present = any(
 
 ### Phase 3 (Full CANSLIM: C, A, N, S, L, I, M)
 
+Assume distinct symbols, an empty cache, and all stable requests successful on the first attempt, including the first 13F quarter.
+
 **Per-Stock Calls**:
 1. Profile (for company info): 1 call
 2. Quote (for current price): 1 call
@@ -549,9 +555,9 @@ superinvestor_present = any(
 4. Income Statement (Annual): 1 call
 5. Historical Prices (90 days): 1 call (reused for N and S)
 6. Historical Prices (365 days): 1 call (for L component RS calculation)
-7. Institutional Holders: 1 call
+7. Institutional ownership summary and top holders: 2 calls
 
-**Per-Stock Total**: 7 calls (profile, quote, income×2, historical_90d, historical_365d, institutional)
+**Per-Stock Total**: 8 calls with RS or 7 with `--disable-rs`.
 
 **Market Data Calls** (One-Time per Session):
 1. S&P 500 Quote (`^GSPC`): 1 call (shared)
@@ -562,17 +568,20 @@ superinvestor_present = any(
 
 **Important**: Both the quote and historical data use `^GSPC` (S&P 500 index) to ensure price scale consistency for M component EMA calculation. Using SPY (ETF, ~500) for historical while ^GSPC (~5000) for quote would cause a ~10× scale mismatch.
 
-**Total for 40 Stocks**:
-- Per-stock: 40 stocks × 7 calls = 280 calls
-- Market data: 3 calls
-- **Grand Total: ~283 calls (exceeds 250 free tier limit)** ⚠️
+| Configuration | Estimated FMP requests |
+|---|---:|
+| 35 stocks, default RS | 3 + 35 × 8 = 283 |
+| 40 stocks, default RS | 3 + 40 × 8 = 323 |
+| 35 stocks, `--disable-rs` | 3 + 35 × 7 = 248 |
+| 35 stocks, `--rs-benchmark QQQ` | 4 + 35 × 8 = 284 |
 
-**Key Efficiency**:
-- S component: 0 extra calls (reuses historical_prices from N component's 90-day fetch)
-- L component: +1 call per stock (365-day historical prices, separate cache key from 90-day)
-- S&P 500 historical data: shared between M (EMA) and L (RS benchmark)
-
-**Free Tier Workaround**: Use `--max-candidates 35` (35 × 7 + 3 = 248 calls, within 250 limit). For full 40-stock screening, use a paid FMP plan (see `site.financialmodelingprep.com/pricing-plans` in a browser).
+A non-default RS benchmark adds one shared history request when RS is enabled.
+Cache hits, skipped endpoints and early stops may reduce the count. Older 13F
+quarters, fallback requests and retries can increase it. The CLI shows an
+estimate before screening and actual attempts at exit. Each FMP session GET
+counts once, including failed attempts and excluding cache hits and Finviz.
+Both reports show the two figures (JSON `metadata.fmp_requests.estimated`
+and `metadata.fmp_requests.attempted`).
 
 **Note on `mktCap` field**: FMP profile API returns `mktCap` (not `marketCap`). The screener handles both field names for compatibility.
 
@@ -604,16 +613,13 @@ def handle_rate_limit(response):
     return False  # No retry needed
 ```
 
-### Free Tier Management
+### Planning for a limited quota
 
-**Daily Quota**: 250 requests/day
-
-**Strategies to Stay Within Limits**:
-1. **Batch calls where possible**: Use comma-separated symbols in quote endpoint
-2. **Cache market data**: Fetch S&P 500/VIX once, reuse for all stocks
-3. **Skip optional calls**: News endpoint can be omitted to save 40 calls
-4. **Limit universe**: Analyze top 35 stocks for free tier, or 40 with a paid plan
-5. **Progressive filtering**: Apply cheap filters first (market cap, sector) before expensive API calls
+For example, a 250-request allowance is below the estimate for 35 or 40
+stocks with default RS. Even the 248-request example leaves little room for
+retries. Start with a small `--max-candidates` value and check the measured
+attempts. The `--top` option only limits the report. Verify billing, remaining
+quota and endpoint permissions with FMP before expanding the universe.
 
 ---
 
@@ -707,25 +713,4 @@ curl "https://financialmodelingprep.com/api/v3/historical-price-full/%5EGSPC?tim
 curl "https://financialmodelingprep.com/api/v3/quote/%5EVIX&apikey=YOUR_KEY"
 ```
 
-**Total**: 7 calls per stock (profile, quote, income×2, historical_90d, historical_365d, institutional) + 3 market calls (reused for all stocks)
-
----
-
-## Cost Analysis
-
-### Free Tier (250 requests/day)
-
-- **40 stocks × 7 calls = 280 calls**
-- **Market data: 3 calls**
-- **Total: ~283 calls (exceeds 250 quota)** ⚠️
-- **Workaround**: Use `--max-candidates 35` (35 × 7 + 3 = 248 calls)
-
-### Paid Plans
-
-Prices and limits change; see `site.financialmodelingprep.com/pricing-plans` in a browser. With a request limit of N per run, the universe size is about (N - 3) / 7 stocks.
-
-**Recommendation for Phase 3**: Free tier supports up to 35 stocks (`--max-candidates 35`). For the default 40-stock universe, use a paid FMP plan.
-
----
-
-This API reference provides complete documentation for implementing Phase 3 (Full CANSLIM) screening. Free tier users should use `--max-candidates 35` to stay within the 250 calls/day limit.
+This example shows selected legacy requests. See the [API call summary](#api-call-summary-per-stock) for the full screening estimate.

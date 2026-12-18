@@ -50,7 +50,8 @@ def distance(a, b):
         abs(a["volatility"] - b["volatility"]) / 0.02,
         abs(a["momentum"] - b["momentum"]) / 0.10,
     )
-    return sum(gaps) if max(gaps) <= 1 else None
+    # Allow only floating-point rounding at the inclusive normalized boundary.
+    return sum(gaps) if max(gaps) <= 1 + 1e-14 else None
 
 
 def classify(row, history, dates, terminal):

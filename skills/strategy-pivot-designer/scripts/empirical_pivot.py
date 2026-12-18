@@ -45,11 +45,32 @@ def label(text):
     return re.sub(r"[\s_-]+", "-", text.strip().casefold())
 
 
+def unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate JSON key")
+    return obj
+
+
 def lineage(ledger, variant):
+    # Match equity_search.history's v1 schema without requiring another skill install.
+    if not isinstance(ledger, dict) or set(ledger) != {"version", "entries"}:
+        raise ValueError("Invalid ledger fields")
+    if type(ledger["version"]) is not int:
+        raise ValueError("Expected integer ledger version")
     if ledger["version"] != 1 or not isinstance(ledger["entries"], list):
         raise ValueError("Expected equity ledger v1")
+    fields = {"variant", "family", "parent", "status", "seen_periods", "evidence", "blockers"}
     known = {}
     for item in ledger["entries"]:
+        if not isinstance(item, dict) or set(item) != fields:
+            raise ValueError("Invalid ledger entry fields")
+        if item["evidence"] is not None:
+            label(item["evidence"])
+        if not isinstance(item["blockers"], list):
+            raise ValueError("Expected blockers list")
+        for blocker in item["blockers"]:
+            label(blocker)
         key = label(item["variant"])
         family = label(item["family"])
         parent = item["parent"]
@@ -58,7 +79,7 @@ def lineage(ledger, variant):
         periods = item["seen_periods"]
         if not isinstance(periods, list) or item["status"] not in ("tested", "blocked", "rejected"):
             raise ValueError("Invalid history")
-        if not periods and item["status"] != "blocked":
+        if not periods and item["status"] == "tested":
             raise ValueError("Missing seen periods")
         for period in periods:
             label(period)
@@ -123,7 +144,7 @@ def main():
     args = parser.parse_args()
     try:
         (review,) = json.loads(args.review.read_text(encoding="utf-8"))["reviews"]
-        ledger = json.loads(args.ledger.read_text(encoding="utf-8"))
+        ledger = json.loads(args.ledger.read_text(encoding="utf-8"), object_pairs_hook=unique)
         print(json.dumps(propose(review, ledger, args.context), allow_nan=False))
     except (KeyError, TypeError, ValueError, OSError) as exc:
         print(f"Invalid empirical review or lineage: {exc}", file=sys.stderr)
