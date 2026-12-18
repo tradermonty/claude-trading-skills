@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import math
+from bisect import bisect_right
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -170,7 +171,8 @@ def load(path, report_path, pin):
             ret = float(r["terminal_outcome"])
             if not -1 <= ret <= 10:
                 raise ValueError("Invalid terminal return")
-            panel.terminal[r["security_id"]] = (index[last], ret)
+            # A non-session delisting date settles at the last session on or before it.
+            panel.terminal[r["security_id"]] = (bisect_right(days, last) - 1, ret)
     for r in records(blobs["observations_file"]):
         if r["date"] not in index:
             continue

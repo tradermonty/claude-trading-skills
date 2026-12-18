@@ -11,6 +11,7 @@ the first.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -24,6 +25,17 @@ WALL_CLOCK_FIELDS = re.compile(r'"(?:evaluated_at|last_evaluated_at|written_at)"
 
 
 def _normalise(text: str) -> str:
+    # This fixture reads a local report on each invocation. Validate its
+    # provenance before normalizing only the real input read clock.
+    from datetime import datetime
+
+    payload = json.loads(text)
+    block = payload["data_provenance"]
+    assert block["scope"] == "local_report_input_only"
+    assert block["as_of"] == payload["as_of"]
+    timestamp = block["retrieved_at"]
+    assert datetime.fromisoformat(timestamp).tzinfo is not None
+    text = text.replace(f'"retrieved_at": "{timestamp}"', '"retrieved_at": "X"')
     return WALL_CLOCK_FIELDS.sub('"_": "X"', text)
 
 

@@ -178,6 +178,19 @@ def _swing_screen_executor(artifact_id: str):
         fixture = _load_json(inputs[input_key], f"{artifact_id} fixture")
         if not isinstance(fixture, dict):
             raise ReplayError(f"{artifact_id} fixture must be a mapping")
+        if artifact_id in step.get("required_provenance", []):
+            block = fixture.get("data_provenance")
+            if not isinstance(block, dict):
+                raise ReplayError(f"{artifact_id}: missing data_provenance object")
+            run_time = _parse_rfc3339(spec["fixed_timestamp"], "fixed_timestamp")
+            retrieved = _parse_rfc3339(block.get("retrieved_at"), "data_provenance.retrieved_at")
+            if (
+                block.get("as_of") != fixture.get("as_of")
+                or block.get("as_of") != run_time.date().isoformat()
+                or retrieved.astimezone(run_time.tzinfo).date() != run_time.date()
+                or retrieved > run_time
+            ):
+                raise ReplayError(f"{artifact_id}: inconsistent data_provenance dates")
         if not isinstance(fixture.get(list_key), list):
             raise ReplayError(f"{artifact_id} fixture {list_key!r} must be a list")
         artifacts = _artifact_paths(stage, step["output_files"])

@@ -5,6 +5,10 @@ description: This skill retrieves upcoming earnings announcements for US stocks 
 
 # Earnings Calendar
 
+## JSON report migration
+
+The default CLI output remains a JSON array. Use `--with-provenance` to save a report containing the rows in `results` and acquisition details in `data_provenance`. The Markdown generator accepts either format. Check the exit code and stderr before interpreting an empty result.
+
 ## Overview
 
 This skill retrieves upcoming earnings announcements for US stocks using the Financial Modeling Prep (FMP) API. It focuses on companies with significant market capitalization (mid-cap and above, over $2B) that are likely to impact market movements. The skill generates organized markdown reports showing which companies are reporting earnings over the next week, grouped by date and timing (before market open, after market close, or time not announced).
@@ -99,12 +103,12 @@ scripts/fetch_earnings_fmp.py
 
 **Option A: With Environment Variable (CLI)**:
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 ```
 
 **Option B: With Session API Key (Desktop/Web)**:
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance
 ```
 
 **Script Workflow** (automatic):
@@ -116,7 +120,7 @@ python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
 6. Sorts by date → timing → market cap (descending)
 7. Outputs JSON to stdout
 
-**Expected Output Format** (JSON):
+**Rows in the JSON report's `results` field**
 ```json
 [
   {
@@ -140,15 +144,15 @@ python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
 **Run the report only after a successful fetch**. With `FMP_API_KEY` set, use `&&` to check the exit status.
 
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 > earnings_data.json &&
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance > earnings_data.json &&
   python scripts/generate_report.py earnings_data.json earnings_calendar_2025-11-02.md
 ```
 
 **Handling incomplete weeks**
 
-- On exit 1, stop and check stderr. If some symbols pass while others lack a profile, usable market cap or required exchange, the fetcher emits `ZERO_RESULT_REASON=incomplete_profile_evaluation` and leaves stdout empty. If no profile was returned, it emits `no_profiles_returned` with `[]`. Neither failure supports a weekly total.
+- On exit 1, stop and check stderr. If some symbols pass while others lack a profile, usable market cap or required exchange, the fetcher emits `ZERO_RESULT_REASON=incomplete_profile_evaluation` and leaves stdout empty. If no profile was returned, it emits `no_profiles_returned` with an empty array or an empty `results` field. Neither failure supports a weekly total.
 - For HTTP 429, check the remaining quota and rerun the full range when it fits. For HTTP 401, verify the key. For missing fields or connection errors, check access and retry the full range after resolving the cause.
-- On exit 0, a JSON list is ready for processing. For `[]`, inspect `ZERO_RESULT_REASON` to distinguish measured filter exclusions from an unverified empty calendar.
+- On exit 0, read the default array or the report’s `results` field. For empty rows, inspect `ZERO_RESULT_REASON` to distinguish measured filter exclusions from an unverified empty calendar.
 
 ### Step 5: Process and Organize Data
 

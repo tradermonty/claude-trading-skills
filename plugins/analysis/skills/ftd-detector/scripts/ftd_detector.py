@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from _market_calendar import CalendarDependencyMissingError, CalendarUnavailableError
 from _price_bars import read_price
+from _report_provenance import capture, documented  # noqa: E402
 from fmp_client import FMPClient
 from post_ftd_monitor import assess_post_ftd_health
 from rally_tracker import get_market_state
@@ -72,6 +73,7 @@ def parse_arguments():
     return args
 
 
+@capture
 def main():
     args = parse_arguments()
 
@@ -323,6 +325,10 @@ def _run(args, client):
         "ftd_invalidation": market_state.get("ftd_invalidation", {}),
         "power_trend": market_state.get("power_trend", {}),
     }
+    if market_state.get("session_mismatch"):
+        analysis["market_state"]["session_mismatch"] = market_state["session_mismatch"]
+        for key in ("sp500", "nasdaq"):
+            analysis[key]["last_session_date"] = market_state["session_mismatch"][key]
     if args.input_dir:
         analysis["metadata"]["data_source"] = client.describe()
 
@@ -331,7 +337,7 @@ def _run(args, client):
     json_file = os.path.join(args.output_dir, f"ftd_detector_{timestamp}.json")
     md_file = os.path.join(args.output_dir, f"ftd_detector_{timestamp}.md")
 
-    generate_json_report(analysis, json_file)
+    generate_json_report(documented(analysis), json_file)
     generate_markdown_report(analysis, md_file)
 
     print()

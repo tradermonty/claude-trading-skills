@@ -48,7 +48,7 @@ repos:
         args:
           - --baseline
           - .secrets.baseline
-        exclude: '\.env$|\.json$|\.csv$|\.md$|\.zip$'
+        exclude: '\.env$|\.json$|\.csv$|\.md$|\.zip$|^(skills|plugins/backtesting/skills)/strategy-research-journal/assets/examples/.*\.(jsonl|sha256)$'
 
   # Project-specific pre-commit checks
   - repo: local

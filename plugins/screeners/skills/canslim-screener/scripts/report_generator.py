@@ -13,6 +13,8 @@ import json
 from datetime import datetime
 from typing import Optional
 
+from _report_provenance import documented
+
 
 def coverage_lines(coverage: Optional[dict]) -> list[str]:
     """Evaluated / total beside the headline count, with reasons when incomplete."""
@@ -51,7 +53,7 @@ def generate_json_report(
         report["evaluation_coverage"] = evaluation_coverage
 
     with open(output_file, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2)
+        json.dump(documented(report), f, indent=2)
 
     print(f"✓ JSON report saved to: {output_file}")
 

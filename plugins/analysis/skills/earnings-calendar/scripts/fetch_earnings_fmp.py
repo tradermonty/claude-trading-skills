@@ -13,10 +13,14 @@ Usage:
     # With API key as argument
     python fetch_earnings_fmp.py 2025-11-03 2025-11-09 YOUR_API_KEY
 
+    # Include acquisition details for a saved report
+    python fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
+
     # Help
     python fetch_earnings_fmp.py --help
 """
 
+import argparse
 import json
 import math
 import os
@@ -24,6 +28,7 @@ import sys
 from datetime import datetime
 from typing import Optional
 
+from _report_provenance import capture, documented
 from fmp_client import FMPClient
 
 # Machine-readable zero-result reasons (Issue #969). One ZERO_RESULT_REASON=<code> line on
@@ -335,7 +340,22 @@ class FMPEarningsCalendar:
         )
 
 
-def get_api_key() -> Optional[str]:
+def _parse_cli():
+    """Keep usage errors on stderr and never echo unrecognized arguments (possibly keys)."""
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("start_date", nargs="?")
+    parser.add_argument("end_date", nargs="?")
+    parser.add_argument("api_key", nargs="?")
+    parser.add_argument("--with-provenance", action="store_true")
+    args, unknown = parser.parse_known_args()
+    if unknown:
+        print("❌ ERROR: Unexpected arguments", file=sys.stderr)
+        print_usage()
+        sys.exit(1)
+    return args
+
+
+def get_api_key(args=None) -> Optional[str]:
     """
     Get API key from environment or command line
 
@@ -343,8 +363,10 @@ def get_api_key() -> Optional[str]:
         API key or None
     """
     # Method 1: Command line argument (position 3)
-    if len(sys.argv) >= 4:
-        api_key = sys.argv[3]
+    if args is None:
+        args = _parse_cli()
+    if args.api_key is not None:
+        api_key = args.api_key
         print("✓ API key provided via command line argument", file=sys.stderr)
         return api_key
 
@@ -387,7 +409,10 @@ def validate_date(date_str: str) -> bool:
 def print_usage():
     """Print usage instructions"""
     print("Usage:", file=sys.stderr)
-    print("  python fetch_earnings_fmp.py START_DATE END_DATE [API_KEY]", file=sys.stderr)
+    print(
+        "  python fetch_earnings_fmp.py START_DATE END_DATE [API_KEY] [--with-provenance]",
+        file=sys.stderr,
+    )
     print("", file=sys.stderr)
     print("Arguments:", file=sys.stderr)
     print("  START_DATE  Start date in YYYY-MM-DD format", file=sys.stderr)
@@ -401,10 +426,15 @@ def print_usage():
     print("  python fetch_earnings_fmp.py 2025-11-03 2025-11-09 your-key", file=sys.stderr)
     print("", file=sys.stderr)
     print("Output:", file=sys.stderr)
-    print("  JSON data is written to stdout", file=sys.stderr)
+    print("  stdout contains a JSON array by default", file=sys.stderr)
+    print(
+        "  --with-provenance wraps it in an object with results and data_provenance",
+        file=sys.stderr,
+    )
     print("  Progress messages are written to stderr", file=sys.stderr)
 
 
+@capture
 def main():
     """Main execution"""
     # Check for help flag
@@ -413,14 +443,14 @@ def main():
         sys.exit(0)
 
     # Validate arguments
-    if len(sys.argv) < 3:
+    args = _parse_cli()
+    if args.start_date is None or args.end_date is None:
         print("❌ ERROR: Missing required arguments", file=sys.stderr)
         print("", file=sys.stderr)
         print_usage()
         sys.exit(1)
 
-    start_date = sys.argv[1]
-    end_date = sys.argv[2]
+    start_date, end_date = args.start_date, args.end_date
 
     # Validate dates
     if not validate_date(start_date):
@@ -434,7 +464,7 @@ def main():
         sys.exit(1)
 
     # Get API key
-    api_key = get_api_key()
+    api_key = get_api_key(args)
     if not api_key:
         sys.exit(1)
 
@@ -445,6 +475,9 @@ def main():
     # Initialize client
     client = FMPEarningsCalendar(api_key)
 
+    def write_rows(rows):
+        print(json.dumps(documented(rows) if args.with_provenance else rows, indent=2))
+
     # Step 1: Fetch earnings calendar
     print("Step 1: Fetching earnings calendar...", file=sys.stderr)
     earnings = client.fetch_earnings_calendar(start_date, end_date)
@@ -453,7 +486,7 @@ def main():
 
     if len(earnings) == 0:
         print("⚠️  Warning: No earnings announcements found for date range", file=sys.stderr)
-        print(json.dumps([], indent=2))
+        write_rows([])
         sys.exit(_emit_zero_result("earnings_calendar_empty_unverified"))
 
     # Step 2: Fetch company profiles
@@ -479,7 +512,7 @@ def main():
             print("⚠️  Warning: No companies matched the filters", file=sys.stderr)
         # Preserve the empty-result contract (#969). Never publish a partial list (#1095).
         if not filtered_earnings:
-            print(json.dumps([], indent=2))
+            write_rows([])
         sys.exit(_emit_zero_result(reason))
 
     print(f"✓ Filtered to {len(filtered_earnings)} US mid-cap+ companies", file=sys.stderr)
@@ -499,7 +532,7 @@ def main():
     # Output JSON to stdout
     print("", file=sys.stderr)
     print("✓ Complete! Writing JSON output...", file=sys.stderr)
-    print(json.dumps(sorted_earnings, indent=2))
+    write_rows(sorted_earnings)
 
 
 if __name__ == "__main__":

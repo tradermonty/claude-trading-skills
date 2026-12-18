@@ -42,6 +42,7 @@ an exact session count in `--horizon`, or a family or alias in `--mechanism`
   across families. Set parent to an earlier ledger variant or null for a root.
   Describe the signal, counterparty, persistence, resolution, timed control and
   falsifier. Check control executability and point-in-time data manually.
+- Duplicate JSON keys and unknown fields are rejected at every level. Each `tested` ledger entry requires a nonempty `seen_periods` list.
 - Ledger v1 has one entry per historical variant, parents first. Record seen
   periods (never reuse as holdout), evidence text or null, and blockers.
   A blocked or rejected entry or any outstanding blocker excludes the whole

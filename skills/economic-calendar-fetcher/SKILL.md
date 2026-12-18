@@ -5,6 +5,10 @@ description: "Fetch upcoming economic events and data releases using FMP API. Re
 
 # Economic Calendar Fetcher
 
+## JSON report migration
+
+The CLI emits a JSON object with `results` and `data_provenance`. For older consumers that need the original array, read `report["results"]` or use `jq '.results'` on the saved report. Keep the complete object for audit. An empty results array alone cannot establish data availability. Check the exit code and stderr.
+
 ## Overview
 
 Retrieve upcoming economic events and data releases from the Financial Modeling Prep (FMP) Economic Calendar API. This skill fetches scheduled economic indicators including central bank monetary policy decisions, employment reports, inflation data (CPI/PPI), GDP releases, retail sales, manufacturing data, and other market-moving events that impact financial markets.

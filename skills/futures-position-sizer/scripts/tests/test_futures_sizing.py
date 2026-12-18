@@ -994,3 +994,32 @@ class TestContractSpecSpotChecks:
         assert fs.CONTRACT_SPECS["ZB"]["tick_value"] == pytest.approx(31.25)
         assert fs.CONTRACT_SPECS["ZB"]["multiplier"] == 1000
         assert fs.CONTRACT_SPECS["ZB"]["tick_size"] == pytest.approx(1 / 32)
+
+
+@pytest.mark.parametrize(
+    "account,expected,status",
+    [(4999, 0, "NO_TRADE"), (5000, 1, "SIZED"), (9999, 1, "SIZED"), (10000, 2, "SIZED")],
+)
+def test_review_four_ticks_at_budget_boundary(account, expected, status):
+    # Four quarter-point ticks at $12.50 each. Budget is 1% of whole dollars.
+    result = fs.size_futures_position(
+        symbol="ES",
+        direction="LONG",
+        entry=5001,
+        stop=5000,
+        stop_source="operator",
+        spec=ES_SPEC,
+        account_size=account,
+        risk_pct=1,
+        max_contracts=None,
+        fx_rate=1,
+        as_of="2026-07-17",
+    )
+    assert result["stop_distance_ticks"] == 4
+    assert result["risk_per_contract_usd"] == 50
+    assert result["contracts"] == expected
+    assert result["sizing_status"] == status
+    if expected:
+        assert result["total_risk_usd"] == expected * 50
+    else:
+        assert result["no_trade_reason"] == "risk_below_one_contract"

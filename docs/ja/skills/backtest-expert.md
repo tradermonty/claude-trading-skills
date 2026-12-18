@@ -11,7 +11,7 @@ permalink: /ja/skills/backtest-expert/
 # Backtest Expert
 {: .no_toc }
 
-バックテスト結果を5次元スコアリングで定量評価し、Deploy/Refine/Abandonの判定を下すスキルです。
+バックテスト結果を5つの観点から採点し、研究上の判定と、検証を進めるうえでの阻止理由を示します。
 {: .fs-6 .fw-300 }
 
 <span class="badge badge-free">API不要</span>
@@ -30,7 +30,7 @@ permalink: /ja/skills/backtest-expert/
 
 ## 1. 概要
 
-Backtest Expertは、トレーディング戦略のバックテスト結果を体系的に評価します。品質スコアと採用可否の判定を分け、阻止条件がある場合は高得点でも採用可能とは表示しません。
+Backtest Expertは、報告されたバックテスト指標を評価します。判定は**研究目的に限ります**。`DEPLOY` でも実資金での取引は承認されません。実資金を投じる前には、独立した担当者によるリスクレビューとペーパートレードでの検証が必要です。
 
 **核心哲学:**
 > 「最も利益の出る戦略」ではなく「最も壊れにくい戦略」を見つける
@@ -44,7 +44,7 @@ Backtest Expertは、トレーディング戦略のバックテスト結果を�
 
 **解決する問題:**
 - バックテスト結果の主観的な解釈を排除し、定量的な品質評価を実現
-- カーブフィッティング、ルックアヘッドバイアス、サバイバーシップバイアスなどの一般的な罠を検出
+- 過剰適合、先読み、生存者バイアスなど、独立した検証が必要な論点を整理
 - 「結果が良すぎる」バックテストの危険信号を早期発見
 
 ---
@@ -77,7 +77,7 @@ Claudeにバックテスト結果を伝えるだけで評価できます：
 Claudeが以下の流れで処理します：
 1. 5次元スコアの計算（サンプルサイズ、期待値、リスク管理、堅牢性、実行リアリズム）
 2. レッドフラグの自動検出
-3. 点数とは独立した採用可否の判定と阻止理由の確認
+3. 点数に優先する阻止条件を確認し、研究上の判定を提示
 4. 改善が必要な次元の具体的なアドバイス
 
 CLIで直接実行する場合：
@@ -123,11 +123,11 @@ python3 skills/backtest-expert/scripts/evaluate_backtest.py \
 
 | 合計スコア | 判定 | アクション |
 |-----------|------|-----------|
-| 70-100 | **DEPLOY** | 追加の人によるリスク確認・ペーパー検証の候補 |
+| 70-100 | **DEPLOY** | 独立したリスクレビューとペーパー検証の候補 |
 | 40-69 | **REFINE** | 改善して再評価 |
 | 0-39 | **ABANDON** | 仮説を見直す |
 
-期待値がゼロ以下、DD 50%以上、利用者のDD上限超過、30トレード未満、スリッページ未検証、5年未満、勝率90%超かつ最大DD5%未満（`too_good`）は点数より優先されます。採用可否は `decision` と `blocking_reasons` で確認してください。
+期待値がゼロ以下、DD 50%以上、利用者のDD上限超過、30トレード未満、スリッページ未検証、5年未満、勝率90%超かつ最大DD5%未満（`too_good`）は点数より優先されます。研究上の判定と阻止理由は `decision` と `blocking_reasons` で確認してください。
 
 ### レッドフラグ検出
 
@@ -160,7 +160,7 @@ python3 skills/backtest-expert/scripts/evaluate_backtest.py \
   --output-dir reports/
 ```
 
-**期待される結果:** Deploy（高スコア）。十分なサンプルサイズ、正の期待値、適度なドローダウン、長期テスト、少ないパラメータ。
+**期待される結果**は **81/100** で `decision: DEPLOY`、`blocking_reasons` は空です。1取引あたりの期待値はプラス0.66%ですが、当時入手できた情報だけで判断したか、取引費用を差し引いても比較対象を上回ったかは、この入力だけでは検証できません。
 
 ---
 
@@ -186,7 +186,7 @@ python3 skills/backtest-expert/scripts/evaluate_backtest.py \
   --output-dir reports/
 ```
 
-**期待される結果:** Refine。スリッページ未テスト（実行リアリズム=0点）がスコアを大きく下げる。サンプルサイズもやや不足。
+**期待される結果**は `VALIDATION_REQUIRED` です。スリッページ未検証（`no_slippage_test`）が阻止理由です。
 
 **なぜ有用か:** 「まず何を改善すべきか」が明確になります。この場合、スリッページモデルの追加とサンプル拡大が最優先。
 
@@ -309,8 +309,8 @@ python3 skills/backtest-expert/scripts/evaluate_backtest.py \
 | フィールド | 説明 |
 |-----------|------|
 | `total_score` | 合計スコア（0-100） |
-| `quality_score` | 品質スコア（`total_score` と同じ0-100点）。採用可否を単独では決めない |
-| `decision` | 採用可否の正式な判定（DEPLOY / REFINE / ABANDON / REJECT / RISK_LIMIT_EXCEEDED / VALIDATION_REQUIRED / NOT_EVALUABLE） |
+| `quality_score` | 品質スコア（`total_score` と同じ0-100点）。阻止条件が点数に優先する |
+| `decision` | 研究上の判定（DEPLOY / REFINE / ABANDON / REJECT / RISK_LIMIT_EXCEEDED / VALIDATION_REQUIRED / NOT_EVALUABLE） |
 | `blocking_reasons` | 判定を止めた理由のID一覧 |
 | `verdict` | 互換性のための従来の Deploy / Refine / Abandon。阻止条件がある場合は Deploy にせず、スコアベースの判定より良くならない |
 | `dimensions` | 5次元の個別スコア（各0-20） |
@@ -320,11 +320,11 @@ python3 skills/backtest-expert/scripts/evaluate_backtest.py \
 
 ### Markdownレポートの構成
 
-1. **サマリー** - 合計スコア、判定、レッドフラグ数
+1. **サマリー** - 研究目的に限る旨を付した判定、品質スコア、互換用の判定、阻止理由
 2. **次元テーブル** - 5次元の個別スコアと内訳
-3. **主要メトリクス** - 期待値、Profit Factor、ドローダウン
+3. **主要メトリクス** - 期待値、Profit Factor
 4. **レッドフラグ詳細** - 各フラグのID、重要度、説明メッセージ
-5. **推奨アクション** - 判定に基づく具体的な次のステップ
+5. **入力パラメータ** - 最大ドローダウンなど、採点に使った入力値
 
 ### スコアの解釈指針
 
@@ -371,15 +371,28 @@ python3 skills/backtest-expert/scripts/evaluate_backtest.py \
 
 ### Earnings Trade Analyzer → Backtest Expert
 
-決算ギャップの統計を蓄積し、Deploy/Refine/Abandon判定に活用。
+決算ギャップのパターンを別途バックテストし、結果を研究目的で評価します。
 
 ### Backtest Expert → Position Sizer
 
-`decision: DEPLOY` を確認した後に勝率・平均損益をKelly Criterionの検討材料にし、人によるリスク確認を続けます。
+ペーパー検証用に仮のポジションサイズを試算します。`decision: DEPLOY` だけで実資金の配分は決められません。
 
 ### PEAD Screener → Backtest Expert
 
-PEADシグナルの精度と損益統計をスコアリングし、実運用移行の可否を判定。
+PEADシグナルを別途バックテストします。`DEPLOY` でも研究候補にとどまります。決算の公表時刻と売買判断の前後関係を独立に確認し、ペーパートレードで検証してください。
+
+### ステップ4後の独立監査（任意）
+
+`strategy-research-pipeline` のステップ4では、評価前に、別途実行したバックテストの全指標を最終チケットの戦略バージョン、対象銘柄群、期間、費用と照合します。証拠が欠けている、対応関係が不明、またはスリッページの検証を確認できない場合は、**採点せず HOLD** とします。各時点でのデータの入手可能性、生存者バイアス、アウト・オブ・サンプルの結果も独立に調べ、未確認の間は HOLD を維持します。
+
+ステップ4の後に [`trading-strategy-auditor`](https://github.com/tradermonty/claude-trading-skills/tree/main/skills/trading-strategy-auditor) を任意で利用できます。元の `decision` とすべての `blocking_reasons` を保持してください。監査で阻止条件を解除したり、取引を承認したりすることはできません。
+
+- **Quick Review** — `manifoldbt-backtester` の `--json-out` や `backtest_eval_*.json` などの要約JSONだけなら、報告内容の確認に限られます。数値は未検証で、結果は `INSUFFICIENT_EVIDENCE` です。
+- **Standard Audit** — 数値を検証するには監査用の[マニフェスト雛形](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/trading-strategy-auditor/assets/manifest-template.json)をコピーし、戦略と適切な比較対象について日付が揃った日次CSV（`date,nav` または `date,net_return`）を用意します。純リターンは小数で記録し、初期資金 `initial_capital` と初回リターンの前営業日 `start_date` も指定します。戦略の上乗せ効果を調べるには、エクスポージャーを揃えた対照戦略の系列IDを `claim.comparator_series_id` に設定します。
+
+同じ実行で系列から控除済みの手数料とスリッページを `claim.costs` に記録します。各ファイルに相対パス、SHA-256、作成ツールとそのバージョン、適用範囲（実行ID、戦略バージョン、チケット、期間、銘柄群、単位、費用基準、ベンチマーク）を記入し、各系列を `artifact_id` で紐付けます。評価JSONは `upstream_evidence` に `backtest_expert_assessment` として登録します。
+
+`claim.provenance` では事前に決めた項目だけを `fixed_before_testing: true` とします。結果を見て選んだ指標・比較対象・閾値や記録のない条件は事後設定として扱います。試行履歴があれば台帳を添付し、不明ならその旨を明記して `trial_history` を null のままにします。パラメータ数から試行回数は推定できません。
 
 ---
 

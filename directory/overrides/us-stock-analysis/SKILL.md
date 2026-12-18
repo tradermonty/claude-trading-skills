@@ -16,7 +16,7 @@ The output is general research. It lays out scenarios, a valuation range with st
 - **API keys:** None required.
 - **Tools:** Web search tools must be available; the skill fetches current market data with them.
 - **Data:** The user provides the ticker or question, and may add their own data such as fundamentals or chart images.
-- **Python:** No executable scripts, so no `requirements.txt`.
+- **Python:** No executable scripts.
 
 ## Data Sources
 
@@ -243,7 +243,7 @@ This skill supports four types of analysis. Determine which type(s) the user nee
 - **Bullet points** for lists, factors, risks
 - **Bold text** for key findings, important metrics
 - **Percentages** for growth rates, returns, margins
-- **Currency** formatted consistently ($B for billions, $M for millions)
+- **Currency** formatted consistently (for example USD 1.2B for billions, USD 350M for millions)
 
 **Tone:**
 - Objective and balanced

@@ -30,6 +30,8 @@ Financial Modeling Prep (FMP) APIを使用して、米国株式の今後の決�
 
 ## 1. 概要
 
+従来の呼び出しではJSON配列を返します。取得情報も保存するには `--with-provenance` を付けてください。行の配列は `results`、取得情報は `data_provenance` に格納されます。Markdown生成はどちらの形式にも対応しています。
+
 Financial Modeling Prep (FMP) APIを使用して、米国株式の今後の決算発表を取得するスキルです。市場動向に影響を与える可能性のある、中型株以上の時価総額（20億ドル超）を持つ企業に焦点を当てます。翌週に決算を発表する企業を日付とタイミング（寄り前、引け後、未発表）別にグループ化したマークダウンレポートを生成します。
 
 **主な機能:**
@@ -69,11 +71,11 @@ export FMP_API_KEY="your-api-key-here"
 
 ```bash
 # 日付範囲を位置引数 START_DATE END_DATE で指定。APIキーは FMP_API_KEY から取得
-python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 
 # APIキーは任意の第3位置引数としても渡せる
 python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py \
-  2025-11-03 2025-11-09 YOUR_KEY
+  2025-11-03 2025-11-09 YOUR_KEY --with-provenance
 ```
 
 ---
@@ -138,7 +140,7 @@ fi
 `FMP_API_KEY` を設定し、取得に成功したときだけ `&&` でレポート作成に進みます。
 
 ```bash
-python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 > earnings_data.json &&
+python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance > earnings_data.json &&
   python skills/earnings-calendar/scripts/generate_report.py earnings_data.json earnings_calendar_2025-11-02.md
 ```
 
@@ -153,9 +155,9 @@ python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11
 
 **一部の銘柄を判定できなかった場合**
 
-- 終了コードが1ならレポートの作成を中止し、標準エラー出力を確認してください。条件を満たす銘柄があっても、プロフィール、時価総額、判定に必要な取引所情報のいずれかが欠けた銘柄が残る場合は、`ZERO_RESULT_REASON=incomplete_profile_evaluation` が表示され、標準出力は空になります。全銘柄のプロフィールを取得できない場合は、`no_profiles_returned` と空配列 `[]` が返ります。いずれも週の合計件数は確定できません。
+- 終了コードが1ならレポートの作成を中止し、標準エラー出力を確認してください。条件を満たす銘柄があっても、プロフィール、時価総額、判定に必要な取引所情報のいずれかが欠けた銘柄が残る場合は、`ZERO_RESULT_REASON=incomplete_profile_evaluation` が表示され、標準出力は空になります。どの銘柄のプロフィールも取得できなかった場合は、`no_profiles_returned` が表示されます。この場合、既定の出力は `[]` で、`--with-provenance` を指定すると `results` が空配列になります。いずれも週の合計件数は確定できません。
 - HTTP 429 の場合は、再試行後も失敗したら残りの枠を確認し、必要な回数を確保してから対象期間の全日分を取り直してください。情報の欠落や接続エラーの場合も原因を解消してから再実行します。
-- 終了コードが0で `[]` が返った場合は、`ZERO_RESULT_REASON` で全銘柄が条件から外れたのか、カレンダー自体が空だったのかを確認できます。
+- 終了コードが0で、既定の配列または `results` が空の場合は、`ZERO_RESULT_REASON` で全銘柄が条件から外れたのか、カレンダー自体が空だったのかを確認できます。
 
 ### ステップ5: データの処理と整理
 
@@ -165,7 +167,8 @@ python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11
 import json
 
 with open("earnings_data.json", encoding="utf-8") as f:
-    earnings_data = json.load(f)
+    report = json.load(f)
+earnings_data = report["results"] if isinstance(report, dict) else report
 ```
 
 次の手順でデータを整理します。

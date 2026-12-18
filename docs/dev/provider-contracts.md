@@ -597,10 +597,12 @@ and rejected symbols count as evaluated.
 
 If any symbol remains unevaluated, the fetcher exits 1 and reports the count on
 stderr. When some rows would pass, it withholds the partial list and leaves stdout
-empty (#1095). A failed calendar fetch also leaves stdout empty. When no rows
-pass after a successful calendar fetch, the existing `[]` output and reason codes
-remain in effect (#969). Generate reports only on exit 0. A complete non-empty
-run still emits a JSON list without a reason line.
+empty (#1095). A failed calendar fetch also leaves stdout empty. Both rules apply
+with or without `--with-provenance`. Whenever the fetcher writes JSON, it returns
+an array by default. With `--with-provenance`, it places that array in `results`
+alongside `data_provenance`. If no rows pass after a successful calendar fetch,
+the array is empty and the existing reason codes apply (#969). A complete
+non-empty run emits no reason line. Generate reports only on exit 0.
 
 | Code | Condition | Exit |
 |---|---|---|

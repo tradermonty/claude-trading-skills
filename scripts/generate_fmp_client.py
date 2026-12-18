@@ -103,9 +103,45 @@ def _insert_banner(text: str, banner: str) -> str:
     return f"{banner}\n{text}"
 
 
+# COT maintains a dedicated multi-provider block. These CLIs share the
+# generated observer and the same isolated run context.
+REPORT_SKILLS = {
+    "canslim-screener",
+    "dividend-growth-pullback-screener",
+    "downtrend-duration-analyzer",
+    "earnings-calendar",
+    "earnings-trade-analyzer",
+    "economic-calendar-fetcher",
+    "ftd-detector",
+    "ibd-distribution-day-monitor",
+    "institutional-flow-tracker",
+    "market-top-detector",
+    "news-reaction-failure-analyzer",
+    "pair-trade-screener",
+    "parabolic-short-trade-planner",
+    "pead-screener",
+    "stockbee-20pct-study",
+    "stockbee-exhaustion-hammer-screener",
+    "stockbee-momentum-burst-screener",
+    "value-dividend-screener",
+    "vcp-screener",
+}
+
+
+def _observe(text, cfg):
+    hook = ""
+    if cfg.skill in REPORT_SKILLS:
+        hook = (
+            '                if "_report_provenance" in sys.modules:\n'
+            '                    sys.modules["_report_provenance"].observe(url)\n'
+        )
+    return text.replace("@@OBSERVE@@\n", hook)
+
+
 def _render_standalone_template(cfg) -> str:
     """Render a PR2 special client from its full-file standalone template."""
     text = (SRC_DIR / "specials" / cfg.standalone_template).read_text(encoding="utf-8")
+    text = _observe(text, cfg)
     text = text.replace(
         "@@REDACTION@@\n", (SRC_DIR / cfg.redaction_template).read_text(encoding="utf-8")
     )
@@ -123,6 +159,7 @@ def render_fmp_client(cfg) -> str:
         return _render_standalone_template(cfg)
 
     text = (SRC_DIR / "core_template.py.tmpl").read_text(encoding="utf-8")
+    text = _observe(text, cfg)
     text = _process_conditionals(text, {f: getattr(cfg, f) for f in FLAGS})
 
     text = text.replace("# @@BANNER@@", BANNER)
@@ -155,6 +192,9 @@ def render_compat() -> str:
 def _targets(cfg) -> list[tuple[Path, str]]:
     scripts_dir = REPO_ROOT / "skills" / cfg.skill / "scripts"
     targets = [(scripts_dir / "fmp_client.py", render_fmp_client(cfg))]
+    if cfg.skill in REPORT_SKILLS:
+        source = (SRC_DIR / "report_provenance.py.tmpl").read_text(encoding="utf-8")
+        targets.append((scripts_dir / "_report_provenance.py", source))
     if cfg.has_compat:
         targets.append((scripts_dir / "_fmp_compat.py", render_compat()))
     return targets

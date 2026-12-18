@@ -1,6 +1,6 @@
 """Tests for rally_tracker.py through its public entry points (replay state machine)."""
 
-from helpers import make_bar, make_correction_history, make_rally_history
+from helpers import align_session_dates, make_bar, make_correction_history, make_rally_history
 from rally_tracker import (
     MarketState,
     analyze_single_index,
@@ -236,6 +236,7 @@ class TestDualIndexMerge:
             ftd_gain_pct=1.8,
             ftd_volume_mult=1.5,
         )
+        align_session_dates(bars_sp, bars_nq)
         result = get_market_state(list(reversed(bars_sp)), list(reversed(bars_nq)))
         assert result["combined_state"] == MarketState.FTD_CONFIRMED.value
         assert result["market_status"] == "confirmed_uptrend"
@@ -252,6 +253,7 @@ class TestDualIndexMerge:
             ftd_volume_mult=1.5,
         )
         bars_nq = [make_bar(200 + i * 0.1, date=f"day-{i:03d}") for i in range(30)]
+        align_session_dates(bars_sp, bars_nq)
         result = get_market_state(list(reversed(bars_sp)), list(reversed(bars_nq)))
         assert result["combined_state"] == MarketState.FTD_CONFIRMED.value
         assert result["dual_confirmation"] is False
@@ -324,6 +326,7 @@ class TestFTDLifecycle:
         bars_sp, _, _, _ = self._ftd_bars()
         bars_sp.append(make_bar(min(b["low"] for b in bars_sp) - 1.0, date="inv-day"))
         bars_nq, _, _, _ = make_rally_history(peak=200, decline_pct=4.0, down_days=4, rally_days=2)
+        align_session_dates(bars_sp, bars_nq)
         result = get_market_state(list(reversed(bars_sp)), list(reversed(bars_nq)))
         assert result["combined_state"] in (
             MarketState.FTD_INVALIDATED.value,

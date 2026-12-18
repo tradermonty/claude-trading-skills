@@ -43,17 +43,15 @@ Comprehensive market environment analysis and reporting tool. Analyzes global ma
 
 ## 3. Quick Start
 
+Install the dependencies in `skills/market-environment-analysis/requirements.txt` first. The calendar helper runs offline. Omit `--as-of` for the current UTC instant, or pass an ISO 8601 timestamp with a UTC offset or `Z`. The example checks the session at 14:00 UTC, equivalent to `2026-07-06T10:00:00-04:00` in New York.
+
+<!-- exec: offline -->
 ```bash
-1. Executive Summary (3-5 key points)
-2. Global Market Overview
-   - US Markets
-   - Asian Markets
-   - European Markets
-3. Forex & Commodities Trends
-4. Key Events & Economic Indicators
-5. Risk Factor Analysis
-6. Investment Strategy Implications
+python3 skills/market-environment-analysis/scripts/market_utils.py \
+  --as-of 2026-07-06T14:00:00Z
 ```
+
+A date alone or a time without an offset, such as `2026-07-06T10:00:00`, causes exit code 2. This command checks exchange calendars only. To reconstruct the full report, use prices and news available at that instant.
 
 ---
 

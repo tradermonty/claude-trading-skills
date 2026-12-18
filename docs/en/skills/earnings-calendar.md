@@ -30,6 +30,8 @@ This skill retrieves upcoming earnings announcements for US stocks using the Fin
 
 ## 1. Overview
 
+The default CLI output remains a JSON array. Use `--with-provenance` to save a report containing the rows in `results` and acquisition details in `data_provenance`. The Markdown generator accepts either format.
+
 This skill retrieves upcoming earnings announcements for US stocks using the Financial Modeling Prep (FMP) API. It focuses on companies with significant market capitalization (mid-cap and above, over $2B) that are likely to impact market movements. The skill generates organized markdown reports showing which companies are reporting earnings over the next week, grouped by date and timing (before market open, after market close, or time not announced).
 
 **Key Features**:
@@ -69,11 +71,11 @@ API key will be requested during skill execution (stored only for current sessio
 
 ```bash
 # Date range (positional START_DATE END_DATE); API key from FMP_API_KEY
-python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 
 # Pass the API key as the optional third positional argument
 python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py \
-  2025-11-03 2025-11-09 YOUR_KEY
+  2025-11-03 2025-11-09 YOUR_KEY --with-provenance
 ```
 
 ---
@@ -208,12 +210,12 @@ skills/earnings-calendar/scripts/fetch_earnings_fmp.py
 
 **Option A: With Environment Variable (CLI)**:
 ```bash
-python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 ```
 
 **Option B: With Session API Key (Desktop/Web)**:
 ```bash
-python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
+python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance
 ```
 
 **Script Workflow** (automatic):
@@ -225,7 +227,7 @@ python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11
 6. Sorts by date → timing → market cap (descending)
 7. Outputs JSON to stdout
 
-**Expected Output Format** (JSON):
+**Rows in the default array or the report’s `results` field**
 ```json
 [
   {
@@ -249,15 +251,15 @@ python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11
 **Run the report only after a successful fetch**. With `FMP_API_KEY` set, use `&&` to check the exit status.
 
 ```bash
-python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 > earnings_data.json &&
+python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance > earnings_data.json &&
   python skills/earnings-calendar/scripts/generate_report.py earnings_data.json earnings_calendar_2025-11-02.md
 ```
 
 **Handling incomplete weeks**
 
-- On exit 1, stop and check stderr. If some symbols pass while others lack a profile, usable market cap or required exchange, the fetcher emits `ZERO_RESULT_REASON=incomplete_profile_evaluation` and leaves stdout empty. If no profile was returned, it emits `no_profiles_returned` with `[]`. Neither failure supports a weekly total.
+- On exit 1, stop and check stderr. If some symbols pass while others lack a profile, usable market cap or required exchange, the fetcher emits `ZERO_RESULT_REASON=incomplete_profile_evaluation` and leaves stdout empty. If no profile was returned, it emits `no_profiles_returned` with an empty array or an empty `results` field. Neither failure supports a weekly total.
 - For HTTP 429, check the remaining quota and rerun the full range when it fits. For HTTP 401, verify the key. For missing fields or connection errors, check access and retry the full range after resolving the cause.
-- On exit 0, a JSON list is ready for processing. For `[]`, inspect `ZERO_RESULT_REASON` to distinguish measured filter exclusions from an unverified empty calendar.
+- On exit 0, read the default array or the report’s `results` field. If the array is empty, inspect `ZERO_RESULT_REASON` to distinguish measured filter exclusions from an unverified empty calendar.
 
 ### Step 5: Process and Organize Data
 
@@ -271,7 +273,8 @@ Only load the file after the fetcher exits 0. For a successful in-memory capture
 import json
 
 with open("earnings_data.json", encoding="utf-8") as f:
-    earnings_data = json.load(f)
+    report = json.load(f)
+earnings_data = report["results"] if isinstance(report, dict) else report
 ```
 
 #### 5.2 Verify Data Structure

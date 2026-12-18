@@ -111,7 +111,8 @@ def test_fetch_error_message_payload_emits_no_json(monkeypatch, capsys):
     assert "fixture-key" not in captured.err
 
 
-def test_fetch_to_report_pipeline(monkeypatch, tmp_path, capsys):
+@pytest.mark.parametrize("with_provenance", [False, True])
+def test_fetch_to_report_pipeline(monkeypatch, tmp_path, capsys, with_provenance):
     earnings = [
         {"symbol": "LATE", "date": "2026-09-08", "time": "amc", "epsEstimated": 1.25},
         {"symbol": "EARLY", "date": "2026-09-07", "time": "bmo"},
@@ -150,10 +151,17 @@ def test_fetch_to_report_pipeline(monkeypatch, tmp_path, capsys):
 
     monkeypatch.setattr(FMPClient, "_rate_limited_get", fake_rate)
     monkeypatch.setenv("FMP_API_KEY", "fixture-key")
-    fetch_args(monkeypatch)
+    fetch_args(monkeypatch, *(["--with-provenance"] if with_provenance else []))
     fetcher.main()
     captured = capsys.readouterr()
-    payload = json.loads(captured.out)
+    report = json.loads(captured.out)
+    if with_provenance:
+        assert report["data_provenance"]["provider"] == "local"  # transport replaced in this test
+        payload = report["results"]
+    else:
+        assert isinstance(report, list)
+        payload = report
+    assert "loaded from FMP_API_KEY" in captured.err
     assert sorted(seen) == ["EARLY", "FOREIGN", "LATE", "SMALL"]
     assert [row["symbol"] for row in payload] == ["EARLY", "LATE"]
     assert [row["timing"] for row in payload] == ["BMO", "AMC"]
@@ -204,7 +212,10 @@ def test_timeout_with_a_passing_symbol_withholds_output(monkeypatch, capsys):
         (7, 9, "no_profiles_returned"),
     ],
 )
-def test_weekly_profile_budget(monkeypatch, tmp_path, capsys, budget, expected_calls, reason):
+@pytest.mark.parametrize("with_provenance", [False, True])
+def test_weekly_profile_budget(
+    monkeypatch, tmp_path, capsys, budget, expected_calls, reason, with_provenance
+):
     """Exercise the real retry and rate-limit latch with a simulated request budget (#1095)."""
     calls = []
     rows = [{"symbol": f"TEST{i}", "date": "2026-12-14"} for i in range(244)]
@@ -221,7 +232,10 @@ def test_weekly_profile_budget(monkeypatch, tmp_path, capsys, budget, expected_c
 
     monkeypatch.setattr(requests.Session, "get", get)
     monkeypatch.setattr("time.sleep", lambda _: None)
-    monkeypatch.setattr(sys, "argv", ["fetch_earnings_fmp.py", "2026-12-14", "2026-12-20", "k"])
+    argv = ["fetch_earnings_fmp.py", "2026-12-14", "2026-12-20", "k"]
+    if with_provenance:
+        argv.append("--with-provenance")
+    monkeypatch.setattr(sys, "argv", argv)
     if reason:
         with pytest.raises(SystemExit) as error:
             fetcher.main()
@@ -249,19 +263,27 @@ def test_weekly_profile_budget(monkeypatch, tmp_path, capsys, budget, expected_c
             reporter.main()
         assert error.value.code == 1
         assert not output.exists()
-    elif reason == "no_profiles_returned":
-        assert json.loads(captured.out) == []
+        return
+
+    payload = json.loads(captured.out)
+    if with_provenance:
+        assert payload["data_provenance"]["provider"] == "fmp"
+        payload = payload["results"]
+    assert isinstance(payload, list)
+    if reason == "no_profiles_returned":
+        assert payload == []
         assert "244/244 symbols could not be evaluated" in captured.err
         reporter.main()
         assert "No earnings data available" in output.read_text(encoding="utf-8")
     else:
-        assert len(json.loads(captured.out)) == 244
+        assert len(payload) == 244
         reporter.main()
         assert "**Total Companies**: 244" in output.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("has_earnings", [False, True])
-def test_empty_fetch_outputs_array(monkeypatch, capsys, has_earnings):
+@pytest.mark.parametrize("with_provenance", [False, True])
+def test_empty_fetch_outputs_empty_results(monkeypatch, capsys, has_earnings, with_provenance):
     # gh-672: one calendar request per day of the 2026-09-07..2026-09-11
     # window (5 days), then one profile request when a symbol was found.
     day_rows = [{"symbol": "MISSING", "date": "2026-09-07"}] if has_earnings else []
@@ -270,14 +292,16 @@ def test_empty_fetch_outputs_array(monkeypatch, capsys, has_earnings):
         replies.append([])  # the profile request finds no row
     expected_calls = len(replies)
     calls = patch_rate_get(monkeypatch, replies)
-    fetch_args(monkeypatch, "fixture-key")
+    fetch_args(monkeypatch, "fixture-key", *(["--with-provenance"] if with_provenance else []))
     with pytest.raises(SystemExit) as error:
         fetcher.main()
     # Issue #969: an empty calendar is a quiet (exit 0) window, but a symbol whose profile
     # never came back is an unevaluated row, so it exits 1.
     assert error.value.code == (1 if has_earnings else 0)
     captured = capsys.readouterr()
-    assert json.loads(captured.out) == []
+    result = json.loads(captured.out)
+    assert (result["results"] if with_provenance else result) == []
+    assert calls[0]["client"].session.headers.get("apikey") == "fixture-key"
     assert "Warning:" in captured.err
     assert len(calls) == expected_calls
 
@@ -289,6 +313,7 @@ def test_empty_fetch_outputs_array(monkeypatch, capsys, has_earnings):
         (["invalid", "2026-09-11"], "Invalid start date"),
         (["2026-09-07", "invalid"], "Invalid end date"),
         (["2026-09-07", "2026-09-11"], "No API key found"),
+        (["2026-09-07", "2026-09-11", "--with-provenance"], "No API key found"),
     ],
 )
 def test_fetch_cli_rejects_invalid_setup(monkeypatch, capsys, args, message):
@@ -355,3 +380,14 @@ def test_no_api_key_via_client_falls_back_to_script_message(monkeypatch, capsys)
     assert error.value.code == 1
     captured = capsys.readouterr()
     assert "No API key found" in captured.err
+
+
+def test_unrecognized_flag_is_not_used_as_a_key_or_echoed(monkeypatch, capsys):
+    fetch_args(monkeypatch, "--with-prov", "private-fixture")
+    with pytest.raises(SystemExit) as error:
+        fetcher.main()
+    assert error.value.code == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "Unexpected arguments" in captured.err
+    assert "private-fixture" not in captured.err

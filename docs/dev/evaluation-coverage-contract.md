@@ -4,8 +4,8 @@ Schema version **1.0**, alongside [data provenance](data-provenance-contract.md)
 Source: issue #711. Shared implementation: `scripts/evaluation_coverage.py`;
 identical standalone copies ship in VCP Screener, Exposure Coach,
 Downtrend Duration Analyzer, Stockbee Momentum Burst Screener,
-Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer and
-Uptrend Analyzer.
+Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer,
+Uptrend Analyzer, CANSLIM Screener and Dividend Growth Pullback Screener.
 
 ```json
 {
@@ -167,6 +167,47 @@ price), and no ranked stock while some stock had RS price gaps (#796).
 Otherwise both reports are written. Markdown prints evaluated / total beside
 **Stocks Analyzed** and says incomplete results are undetermined, explicitly
 warning that ranked rows may retain fallback scores.
+
+## Eighth producer: dividend growth pullback screening
+
+The universe contains the FINVIZ pre-screen symbols or the FMP company-screener
+candidates after `--max-candidates`. Rows without a symbol name no member.
+A rejection based on a measured threshold counts as evaluated. A qualifying
+symbol needs both growth and key metrics to count as evaluated.
+
+- Growth uses the first four annual income statements in their original order.
+  A non-object in those four positions is `invalid_data`. An older row cannot
+  replace it, and that window cannot trigger a growth rejection. The first and
+  fourth rows need numeric `revenue` and `eps`. A reported nonpositive value
+  still counts as measured even when the screen cannot compute a CAGR.
+- Key metrics need finite `roe`, `netProfitMargin`, `peRatio` and `pbRatio` in the
+  latest row. The percentage conversions must also be finite. Missing or null
+  inputs count as `missing_data`, and unusable values count as `invalid_data`.
+
+Each other symbol gets the reason recorded where its analysis stopped. A failed
+fetch is `rate_limited` (the client's rate-limit stop), `provider_error` (HTTP
+or transport failure, or a symbol the endpoint breaker skipped), `plan_gated`
+(the plan-restriction wording the screener already recognizes, such as HTTP
+402), `invalid_data` (malformed JSON or an unusable response shape) or
+`missing_data` (no rows). A FINVIZ symbol without a usable quote takes its quote
+fetch's reason. A missing price is `missing_data` and a nonpositive or
+non-finite one is `invalid_data`; malformed dividend payments and unusable
+closes for RSI are `invalid_data`; fewer than 20 price rows or fewer than four
+income statements are `insufficient_history`; a financial-health check with no
+measured failure takes the balance-sheet fetch's reason, else `missing_data`.
+When the rate limit stops the run, the current symbol and every later one are
+`rate_limited`.
+
+Qualified rows keep their scores and ranking rules even when evidence is
+incomplete. The row's `evaluation_unavailable` maps `revenue_eps_growth` and
+`key_metrics` to the reasons for any gaps. If both are unavailable, the report
+shows both, and the summary counts the symbol once under the growth reason.
+
+JSON carries the coverage block at the top level. Markdown and the closing
+console summary show evaluated / total under the qualified count. An empty
+report with incomplete coverage says the result is **undetermined**. Existing
+plan-restricted exits without a report, `ZERO_RESULT_REASON` codes and exit
+codes are unchanged.
 
 ## Consumers and replay
 

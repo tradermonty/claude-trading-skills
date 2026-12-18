@@ -231,7 +231,7 @@ Check the remaining quota and rerun the full date range when it fits.
 
 ### Incomplete profile coverage
 
-The CLI exits 1 if any profile cannot be evaluated. Check stderr for the number of affected symbols and `ZERO_RESULT_REASON`. If some rows would pass, the fetcher withholds the partial list and emits `incomplete_profile_evaluation`. If all profiles are unavailable, the fetcher returns `[]` and `no_profiles_returned`. In both cases, skip the report and retry the full range once access or data is restored.
+The CLI exits 1 if any profile cannot be evaluated. Check stderr for the number of affected symbols and `ZERO_RESULT_REASON`. If some rows would pass, the fetcher withholds the partial list and emits `incomplete_profile_evaluation`. If all profiles are unavailable, the fetcher emits `no_profiles_returned` and writes `[]` by default or an empty `results` array with `--with-provenance`. In both cases, skip the report and retry the full range once access or data is restored.
 
 ## Data Quality Considerations
 

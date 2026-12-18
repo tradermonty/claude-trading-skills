@@ -338,3 +338,19 @@ def test_checker_contract(tmp_path, monkeypatch, capsys, case):
         assert first["coverage"]["delisted_by_decision"] == int(case == "delist")
         assert first["coverage"]["short_history"] == int(case in ("join", "reentry"))
         assert first["eligible"] == (19 if case in ("join", "reentry", "delist") else 20)
+
+
+def test_weekend_delisting_after_decision(tmp_path):
+    """Issue #1068: a delisting date between the decision and the next open."""
+    build(tmp_path)
+    gap = "2024-05-25"  # Saturday after the 2024-05-23 month-end decision
+    for name in ("master.csv", "membership.csv"):
+        path = tmp_path / name
+        path.write_text(path.read_text().replace("2024-06-09", gap))
+    pin = mock_report(tmp_path)
+    panel = miner.equity_inputs.load(tmp_path / "manifest.json", tmp_path / "report.json", pin)
+    days, _, master, _, _, _ = panel
+    assert gap not in days
+    assert master["S0"]["delisting_date"] == "2024-05-23"
+    row = next(r for r in miner.analyze(panel, 6)["dates"] if r["date"] == "2024-05-23")
+    assert row["coverage"]["delisted_by_decision"] == 1

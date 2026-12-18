@@ -181,6 +181,7 @@ Emit a handoff block for `contrarian-setup-gate` (#241, not yet built):
 
 **Scripts:**
 
+- `skills/news-reaction-failure-analyzer/scripts/_report_provenance.py`
 - `skills/news-reaction-failure-analyzer/scripts/analyze_news_reaction.py`
 - `skills/news-reaction-failure-analyzer/scripts/fmp_client.py`
 - `skills/news-reaction-failure-analyzer/scripts/reaction_math.py`

@@ -422,7 +422,7 @@ jobs:
       - name: Detect secrets check
         run: |
           detect-secrets scan \
-            --exclude-files '\.env$|\.json$|\.csv$|\.md$|\.zip$|\.baseline$' \
+            --exclude-files '\.env$|\.json$|\.csv$|\.md$|\.zip$|\.baseline$|^(skills|plugins/backtesting/skills)/strategy-research-journal/assets/examples/.*\.(jsonl|sha256)$' \
             > /tmp/new_scan.json
           python3 -c "
           import json, sys
