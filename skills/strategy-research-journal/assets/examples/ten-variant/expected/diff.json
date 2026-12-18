@@ -1,0 +1,66 @@
+{
+  "affected_trial_ids": [
+    "t01",
+    "t02",
+    "t03",
+    "t04",
+    "t05",
+    "t06",
+    "t07",
+    "t08",
+    "t09",
+    "t10"
+  ],
+  "after_holdout_seen": "yes",
+  "after_results_seen": "yes",
+  "as_of": "2026-06-01T09:42:00Z",
+  "changes": [
+    {
+      "after": "lower_is_better",
+      "before": "higher_is_better",
+      "class": "objective",
+      "path": "objective.direction"
+    },
+    {
+      "after": "max_drawdown",
+      "before": "cagr",
+      "class": "objective",
+      "path": "objective.primary_metric"
+    }
+  ],
+  "classes": [
+    "objective"
+  ],
+  "declared_kinds": [
+    "objective"
+  ],
+  "declared_kinds_mismatch": false,
+  "from": {
+    "capture": "contemporaneous",
+    "hypothesis_id": "h-momentum",
+    "predeclaration": "before_results",
+    "recorded_at": "2026-06-01T09:05:00Z",
+    "revision_id": "r1"
+  },
+  "journal_id": "jr-ten-variant",
+  "last_seq_included": 43,
+  "log_prefix_sha256": "2c7d64723615b1867d859653e2e609d5110a2b3c727c917725f2a3d2cac432e4",
+  "reason": "Drawdown matters more than return after the holdout view",
+  "revision_path": [
+    "r1",
+    "r2"
+  ],
+  "schema": "strategy_research_journal_diff",
+  "schema_version": "1.0",
+  "to": {
+    "capture": "contemporaneous",
+    "hypothesis_id": "h-momentum",
+    "predeclaration": "after_results",
+    "recorded_at": "2026-06-01T09:28:00Z",
+    "revision_id": "r2"
+  },
+  "trigger_note": null,
+  "triggering_event_ids": [
+    "ev-view-v1"
+  ]
+}

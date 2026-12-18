@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-18T03:41:01Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 85 | 63 | 16 | 3 | 82 | 82 | 0 |
+| 86 | 63 | 17 | 3 | 83 | 83 | 0 |
 
 ## Test coverage
 
@@ -39,7 +39,7 @@ Snapshot as of: `2026-12-18T03:41:01Z`
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 40 |
+| offline (no external data source) | 41 |
 
 ## Beta pipeline
 
@@ -59,6 +59,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | `stockbee-exhaustion-hammer-screener` | 172 days |
 | `stockbee-momentum-burst-screener` | 180 days |
 | `stockbee-setup-fluency-trainer` | 173 days |
+| `strategy-research-journal` | not yet measured |
 | `trade-performance-coach` | 207 days |
 | `trading-strategy-auditor` | 2 days |
 | `us-undervalued-growth-screener` | 109 days |
@@ -137,6 +138,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | beta | yes | yes | 86.2% |
 | **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | beta | yes | yes | 89.3% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | production | yes | yes | 95.9% |
+| **Strategy Research Journal** (`strategy-research-journal`) | beta | yes | yes | not yet measured |
 | **Technical Analyst** (`technical-analyst`) | production | yes | yes | 79.5% |
 | **Theme Detector** (`theme-detector`) | production | yes | yes | 86.1% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | production | yes | yes | 72.9% |
@@ -160,7 +162,7 @@ Collection time above is not the measurement time of every input. A matching gen
 
 | Input | Measured commit | Measured / run updated at | Source |
 |---|---|---|---|
-| catalog | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-18T03:41:01Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| catalog | not-yet-measured | not-yet-measured | not-yet-measured |
 | per\_skill\_coverage\_pct | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-17T16:51:39Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50102669279/artifacts/17141322146 |
 | beta\_since | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-18T03:41:01Z | skills-index.yaml (first-parent Git history) |
 | dual\_axis\_score\_distribution | not-yet-measured | not-yet-measured | not-yet-measured |

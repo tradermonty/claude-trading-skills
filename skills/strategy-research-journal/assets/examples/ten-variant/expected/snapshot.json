@@ -1,0 +1,1753 @@
+{
+  "as_of": "2026-06-01T09:42:00Z",
+  "blockers": [],
+  "corrections": [],
+  "excluded_later_records": 0,
+  "families": [
+    {
+      "aliases": [
+        "trend-tilt"
+      ],
+      "completeness": {
+        "covers_since": "2015-01-01",
+        "declared": true,
+        "effective": "complete",
+        "holdout_access": "complete",
+        "trials": "complete"
+      },
+      "counts": {
+        "attempted_runs": 11,
+        "budget": {
+          "declared": 12,
+          "exhausted": false,
+          "over_budget_by": 0,
+          "remaining": 2,
+          "remaining_reason": null,
+          "source": "r-trend-1",
+          "used": 10
+        },
+        "by_origin": {
+          "grid_cell": 10
+        },
+        "discarded_variants": 9,
+        "effective_trials_estimate": null,
+        "exact_replays": 1,
+        "failed_attempts": 0,
+        "history_completeness": "complete",
+        "independence_note": "Raw counts are not statistically independent trials.",
+        "scored_trials": 10,
+        "selected": [
+          "t07"
+        ],
+        "undecided_scored_trials": 0,
+        "unverified_reruns": 0,
+        "valid_scored_trials": 10
+      },
+      "family_id": "momentum-tilt",
+      "holdouts": [
+        {
+          "access_count_journal": 1,
+          "access_known": true,
+          "access_known_reason": null,
+          "findings": [
+            {
+              "code": "holdout_used_for_redesign",
+              "entity_id": "ho-2022",
+              "evidence_ids": [
+                "r2"
+              ],
+              "severity": "warning"
+            }
+          ],
+          "freshness": "used",
+          "holdout_id": "ho-2022",
+          "hypothesis_id": "h-momentum",
+          "period": {
+            "end": "2023-12-31",
+            "start": "2022-01-01"
+          },
+          "role": "holdout"
+        },
+        {
+          "access_count_journal": 1,
+          "access_known": true,
+          "access_known_reason": null,
+          "findings": [
+            {
+              "code": "holdout_overlaps_seen_period",
+              "entity_id": "ho-2023",
+              "overlap": [
+                {
+                  "end": "2023-12-31",
+                  "start": "2023-07-01"
+                }
+              ],
+              "overlap_days": 184,
+              "severity": "warning"
+            },
+            {
+              "code": "holdout_used_for_redesign",
+              "entity_id": "ho-2023",
+              "evidence_ids": [
+                "r2"
+              ],
+              "severity": "warning"
+            }
+          ],
+          "freshness": "used",
+          "holdout_id": "ho-2023",
+          "hypothesis_id": "h-trend",
+          "period": {
+            "end": "2024-06-30",
+            "start": "2023-07-01"
+          },
+          "role": "holdout"
+        }
+      ],
+      "hypothesis_ids": [
+        "h-momentum",
+        "h-trend"
+      ],
+      "mechanism": "price momentum",
+      "name": "Momentum tilt",
+      "seen_periods": {
+        "periods": [
+          {
+            "end": "2023-12-31",
+            "start": "2015-01-01"
+          }
+        ],
+        "unknown_period": false
+      },
+      "status": "active"
+    }
+  ],
+  "findings": [
+    {
+      "code": "holdout_used_for_redesign",
+      "detail": "r2",
+      "entity_id": "ho-2022",
+      "family_id": "momentum-tilt",
+      "severity": "warning",
+      "supporting_event_ids": []
+    },
+    {
+      "code": "holdout_overlaps_seen_period",
+      "detail": "2023-07-01..2023-12-31 (184 days)",
+      "entity_id": "ho-2023",
+      "family_id": "momentum-tilt",
+      "severity": "warning",
+      "supporting_event_ids": []
+    },
+    {
+      "code": "holdout_used_for_redesign",
+      "detail": "r2",
+      "entity_id": "ho-2023",
+      "family_id": "momentum-tilt",
+      "severity": "warning",
+      "supporting_event_ids": []
+    }
+  ],
+  "hypotheses": [
+    {
+      "aliases": [],
+      "counts": {
+        "attempted_runs": 11,
+        "by_origin": {
+          "grid_cell": 10
+        },
+        "discarded_variants": 9,
+        "effective_trials_estimate": null,
+        "exact_replays": 1,
+        "failed_attempts": 0,
+        "history_completeness": "complete",
+        "independence_note": "Raw counts are not statistically independent trials.",
+        "scored_trials": 10,
+        "selected": [
+          "t07"
+        ],
+        "undecided_scored_trials": 0,
+        "unverified_reruns": 0,
+        "valid_scored_trials": 10
+      },
+      "family_id": "momentum-tilt",
+      "hypothesis_id": "h-momentum",
+      "name": "Momentum hypothesis",
+      "parent_hypothesis_id": null,
+      "revisions": [
+        {
+          "capture": "contemporaneous",
+          "corrected": false,
+          "diff_from_parent": null,
+          "frozen": false,
+          "holdout_id": "ho-2022",
+          "objective": {
+            "direction": "higher_is_better",
+            "primary_metric": "cagr"
+          },
+          "occurred_at": "2026-05-02",
+          "parent_revision_id": null,
+          "predeclaration": "before_results",
+          "recorded_at": "2026-06-01T09:05:00Z",
+          "revision_id": "r1",
+          "trial_budget": 12
+        },
+        {
+          "capture": "contemporaneous",
+          "corrected": false,
+          "diff_from_parent": {
+            "affected_trial_ids": [
+              "t01",
+              "t02",
+              "t03",
+              "t04",
+              "t05",
+              "t06",
+              "t07",
+              "t08",
+              "t09",
+              "t10"
+            ],
+            "after_holdout_seen": "yes",
+            "after_results_seen": "yes",
+            "changes": [
+              {
+                "class": "objective",
+                "path": "objective.direction"
+              },
+              {
+                "class": "objective",
+                "path": "objective.primary_metric"
+              }
+            ],
+            "classes": [
+              "objective"
+            ],
+            "declared_kinds": [
+              "objective"
+            ],
+            "declared_kinds_mismatch": false,
+            "reason": "Drawdown matters more than return after the holdout view",
+            "trigger_note": null,
+            "triggering_event_ids": [
+              "ev-view-v1"
+            ]
+          },
+          "frozen": false,
+          "holdout_id": "ho-2022",
+          "objective": {
+            "direction": "lower_is_better",
+            "primary_metric": "max_drawdown"
+          },
+          "occurred_at": "2026-05-27",
+          "parent_revision_id": "r1",
+          "predeclaration": "after_results",
+          "recorded_at": "2026-06-01T09:28:00Z",
+          "revision_id": "r2",
+          "trial_budget": 12
+        }
+      ],
+      "seen_periods": {
+        "all": [
+          {
+            "end": "2023-12-31",
+            "start": "2015-01-01"
+          }
+        ],
+        "inherited": [],
+        "own": [
+          {
+            "end": "2023-12-31",
+            "start": "2015-01-01"
+          }
+        ],
+        "unknown_period": false
+      },
+      "status": "active",
+      "trials": [
+        {
+          "capture": "contemporaneous",
+          "derived_from_trial_id": null,
+          "origin": "grid_cell",
+          "params_key_count": 2,
+          "params_sha256": "301cfea869a1193e95fdc061721993d9c08f394470329dfad8ba42187cd1aa4d",
+          "recorded_at": "2026-06-01T09:07:00Z",
+          "rejection": {
+            "capture": "contemporaneous",
+            "category": "costs",
+            "evidence_event_ids": [],
+            "reason": "Rejected on costs grounds in the sample",
+            "recorded_at": "2026-06-01T09:31:00Z",
+            "rejection_id": "rej-t01",
+            "reopen_criteria": [
+              "Reconsider if costs changes materially"
+            ],
+            "scope": "variant",
+            "target_ids": [
+              "t01"
+            ]
+          },
+          "reopen_criteria": [
+            "Reconsider if costs changes materially"
+          ],
+          "revision_id": "r1",
+          "runs": [
+            {
+              "capture": "contemporaneous",
+              "data_period": {
+                "end": "2021-12-31",
+                "start": "2015-01-01"
+              },
+              "metrics": {
+                "cagr": 0.060000000000000005,
+                "max_drawdown": 0.29
+              },
+              "occurred_at": "2026-05-05",
+              "recorded_at": "2026-06-01T09:08:00Z",
+              "replay_of_run_id": null,
+              "replay_verified": null,
+              "run_id": "BT-2026.05:r1",
+              "sharpe": {
+                "periods_per_year": 252,
+                "unit": "annualized",
+                "value": 0.45
+              },
+              "status": "scored",
+              "strategy_version": "v1.1",
+              "ticket_id": "TKT-101"
+            }
+          ],
+          "status": "rejected",
+          "trial_id": "t01",
+          "variation_kind": null
+        },
+        {
+          "capture": "contemporaneous",
+          "derived_from_trial_id": null,
+          "origin": "grid_cell",
+          "params_key_count": 2,
+          "params_sha256": "d22a7a988501a338613c070f377cf082ef6a6fcce452331af385b6683450de30",
+          "recorded_at": "2026-06-01T09:09:00Z",
+          "rejection": {
+            "capture": "contemporaneous",
+            "category": "costs",
+            "evidence_event_ids": [],
+            "reason": "Rejected on costs grounds in the sample",
+            "recorded_at": "2026-06-01T09:32:00Z",
+            "rejection_id": "rej-t02",
+            "reopen_criteria": [
+              "Reconsider if costs changes materially"
+            ],
+            "scope": "variant",
+            "target_ids": [
+              "t02"
+            ]
+          },
+          "reopen_criteria": [
+            "Reconsider if costs changes materially"
+          ],
+          "revision_id": "r1",
+          "runs": [
+            {
+              "capture": "contemporaneous",
+              "data_period": {
+                "end": "2021-12-31",
+                "start": "2015-01-01"
+              },
+              "metrics": {
+                "cagr": 0.07,
+                "max_drawdown": 0.27999999999999997
+              },
+              "occurred_at": "2026-05-06",
+              "recorded_at": "2026-06-01T09:10:00Z",
+              "replay_of_run_id": null,
+              "replay_verified": null,
+              "run_id": "BT-2026.05:r2",
+              "sharpe": {
+                "periods_per_year": 252,
+                "unit": "annualized",
+                "value": 0.5
+              },
+              "status": "scored",
+              "strategy_version": "v1.2",
+              "ticket_id": "TKT-102"
+            }
+          ],
+          "status": "rejected",
+          "trial_id": "t02",
+          "variation_kind": null
+        },
+        {
+          "capture": "contemporaneous",
+          "derived_from_trial_id": null,
+          "origin": "grid_cell",
+          "params_key_count": 2,
+          "params_sha256": "a950a9a77e05e334ac3e5143ed785fe95698a5d7e5c580101406aa72a1783053",
+          "recorded_at": "2026-06-01T09:11:00Z",
+          "rejection": {
+            "capture": "contemporaneous",
+            "category": "costs",
+            "evidence_event_ids": [],
+            "reason": "Rejected on costs grounds in the sample",
+            "recorded_at": "2026-06-01T09:33:00Z",
+            "rejection_id": "rej-t03",
+            "reopen_criteria": [
+              "Reconsider if costs changes materially"
+            ],
+            "scope": "variant",
+            "target_ids": [
+              "t03"
+            ]
+          },
+          "reopen_criteria": [
+            "Reconsider if costs changes materially"
+          ],
+          "revision_id": "r1",
+          "runs": [
+            {
+              "capture": "contemporaneous",
+              "data_period": {
+                "end": "2021-12-31",
+                "start": "2015-01-01"
+              },
+              "metrics": {
+                "cagr": 0.08,
+                "max_drawdown": 0.27
+              },
+              "occurred_at": "2026-05-07",
+              "recorded_at": "2026-06-01T09:12:00Z",
+              "replay_of_run_id": null,
+              "replay_verified": null,
+              "run_id": "BT-2026.05:r3",
+              "sharpe": {
+                "periods_per_year": 252,
+                "unit": "annualized",
+                "value": 0.55
+              },
+              "status": "scored",
+              "strategy_version": "v1.3",
+              "ticket_id": "TKT-103"
+            }
+          ],
+          "status": "rejected",
+          "trial_id": "t03",
+          "variation_kind": null
+        },
+        {
+          "capture": "contemporaneous",
+          "derived_from_trial_id": null,
+          "origin": "grid_cell",
+          "params_key_count": 2,
+          "params_sha256": "859666197085ca5c927ae444507ffceb98fc738316068ab61f4b50ac1743ddab",
+          "recorded_at": "2026-06-01T09:13:00Z",
+          "rejection": {
+            "capture": "contemporaneous",
+            "category": "no_benefit",
+            "evidence_event_ids": [],
+            "reason": "Rejected on no_benefit grounds in the sample",
+            "recorded_at": "2026-06-01T09:34:00Z",
+            "rejection_id": "rej-t04",
+            "reopen_criteria": [
+              "Reconsider if no_benefit changes materially"
+            ],
+            "scope": "variant",
+            "target_ids": [
+              "t04"
+            ]
+          },
+          "reopen_criteria": [
+            "Reconsider if no_benefit changes materially"
+          ],
+          "revision_id": "r1",
+          "runs": [
+            {
+              "capture": "contemporaneous",
+              "data_period": {
+                "end": "2021-12-31",
+                "start": "2015-01-01"
+              },
+              "metrics": {
+                "cagr": 0.09,
+                "max_drawdown": 0.26
+              },
+              "occurred_at": "2026-05-08",
+              "recorded_at": "2026-06-01T09:14:00Z",
+              "replay_of_run_id": null,
+              "replay_verified": null,
+              "run_id": "BT-2026.05:r4",
+              "sharpe": {
+                "periods_per_year": 252,
+                "unit": "annualized",
+                "value": 0.6000000000000001
+              },
+              "status": "scored",
+              "strategy_version": "v1.4",
+              "ticket_id": "TKT-104"
+            }
+          ],
+          "status": "rejected",
+          "trial_id": "t04",
+          "variation_kind": null
+        },
+        {
+          "capture": "contemporaneous",
+          "derived_from_trial_id": null,
+          "origin": "grid_cell",
+          "params_key_count": 2,
+          "params_sha256": "8502b0879916e6e2ee4bb24b2336a74d48e7b39f6d0288be036d22b8e6a7bd0b",
+          "recorded_at": "2026-06-01T09:15:00Z",
+          "rejection": {
+            "capture": "contemporaneous",
+            "category": "no_benefit",
+            "evidence_event_ids": [],
+            "reason": "Rejected on no_benefit grounds in the sample",
+            "recorded_at": "2026-06-01T09:35:00Z",
+            "rejection_id": "rej-t05",
+            "reopen_criteria": [
+              "Reconsider if no_benefit changes materially"
+            ],
+            "scope": "variant",
+            "target_ids": [
+              "t05"
+            ]
+          },
+          "reopen_criteria": [
+            "Reconsider if no_benefit changes materially"
+          ],
+          "revision_id": "r1",
+          "runs": [
+            {
+              "capture": "contemporaneous",
+              "data_period": {
+                "end": "2021-12-31",
+                "start": "2015-01-01"
+              },
+              "metrics": {
+                "cagr": 0.1,
+                "max_drawdown": 0.25
+              },
+              "occurred_at": "2026-05-09",
+              "recorded_at": "2026-06-01T09:16:00Z",
+              "replay_of_run_id": null,
+              "replay_verified": null,
+              "run_id": "BT-2026.05:r5",
+              "sharpe": {
+                "periods_per_year": 252,
+                "unit": "annualized",
+                "value": 0.65
+              },
+              "status": "scored",
+              "strategy_version": "v1.5",
+              "ticket_id": "TKT-105"
+            }
+          ],
+          "status": "rejected",
+          "trial_id": "t05",
+          "variation_kind": null
+        },
+        {
+          "capture": "contemporaneous",
+          "derived_from_trial_id": null,
+          "origin": "grid_cell",
+          "params_key_count": 2,
+          "params_sha256": "6021816d9c5a3fe59bbe3c7cd6489452e267bdfe74f50d5adca41fc1e23fd076",
+          "recorded_at": "2026-06-01T09:17:00Z",
+          "rejection": {
+            "capture": "contemporaneous",
+            "category": "risk",
+            "evidence_event_ids": [],
+            "reason": "Rejected on risk grounds in the sample",
+            "recorded_at": "2026-06-01T09:36:00Z",
+            "rejection_id": "rej-t06",
+            "reopen_criteria": [
+              "Reconsider if risk changes materially"
+            ],
+            "scope": "variant",
+            "target_ids": [
+              "t06"
+            ]
+          },
+          "reopen_criteria": [
+            "Reconsider if risk changes materially"
+          ],
+          "revision_id": "r1",
+          "runs": [
+            {
+              "capture": "contemporaneous",
+              "data_period": {
+                "end": "2021-12-31",
+                "start": "2015-01-01"
+              },
+              "metrics": {
+                "cagr": 0.11,
+                "max_drawdown": 0.24
+              },
+              "occurred_at": "2026-05-10",
+              "recorded_at": "2026-06-01T09:18:00Z",
+              "replay_of_run_id": null,
+              "replay_verified": null,
+              "run_id": "BT-2026.05:r6",
+              "sharpe": {
+                "periods_per_year": 252,
+                "unit": "annualized",
+                "value": 0.7
+              },
+              "status": "scored",
+              "strategy_version": "v1.6",
+              "ticket_id": "TKT-106"
+            }
+          ],
+          "status": "rejected",
+          "trial_id": "t06",
+          "variation_kind": null
+        },
+        {
+          "capture": "contemporaneous",
+          "derived_from_trial_id": null,
+          "origin": "grid_cell",
+          "params_key_count": 2,
+          "params_sha256": "f4fae405ad5073dbdcbed81efe3f5ab732dc3d17f6dc74c855cd1d4e304a11fe",
+          "recorded_at": "2026-06-01T09:19:00Z",
+          "rejection": null,
+          "reopen_criteria": null,
+          "revision_id": "r1",
+          "runs": [
+            {
+              "capture": "contemporaneous",
+              "data_period": {
+                "end": "2021-12-31",
+                "start": "2015-01-01"
+              },
+              "metrics": {
+                "cagr": 0.12000000000000001,
+                "max_drawdown": 0.22999999999999998
+              },
+              "occurred_at": "2026-05-11",
+              "recorded_at": "2026-06-01T09:20:00Z",
+              "replay_of_run_id": null,
+              "replay_verified": null,
+              "run_id": "BT-2026.05:r7",
+              "sharpe": {
+                "periods_per_year": 252,
+                "unit": "annualized",
+                "value": 0.75
+              },
+              "status": "scored",
+              "strategy_version": "v1.7",
+              "ticket_id": "TKT-107"
+            },
+            {
+              "capture": "contemporaneous",
+              "data_period": {
+                "end": "2021-12-31",
+                "start": "2015-01-01"
+              },
+              "metrics": {
+                "cagr": 0.12000000000000001,
+                "max_drawdown": 0.22999999999999998
+              },
+              "occurred_at": "2026-05-28",
+              "recorded_at": "2026-06-01T09:29:00Z",
+              "replay_of_run_id": "BT-2026.05:r7",
+              "replay_verified": "identical",
+              "run_id": "BT-2026.05:r7b",
+              "sharpe": {
+                "periods_per_year": 252,
+                "unit": "annualized",
+                "value": 0.75
+              },
+              "status": "scored",
+              "strategy_version": "v1.7",
+              "ticket_id": "TKT-107"
+            }
+          ],
+          "status": "selected",
+          "trial_id": "t07",
+          "variation_kind": null
+        },
+        {
+          "capture": "contemporaneous",
+          "derived_from_trial_id": null,
+          "origin": "grid_cell",
+          "params_key_count": 2,
+          "params_sha256": "ac23b2ab927e33e944e9be207508811f582b8683930f491dc59fd93e8c1220d6",
+          "recorded_at": "2026-06-01T09:21:00Z",
+          "rejection": {
+            "capture": "contemporaneous",
+            "category": "risk",
+            "evidence_event_ids": [],
+            "reason": "Rejected on risk grounds in the sample",
+            "recorded_at": "2026-06-01T09:37:00Z",
+            "rejection_id": "rej-t08",
+            "reopen_criteria": [
+              "Reconsider if risk changes materially"
+            ],
+            "scope": "variant",
+            "target_ids": [
+              "t08"
+            ]
+          },
+          "reopen_criteria": [
+            "Reconsider if risk changes materially"
+          ],
+          "revision_id": "r1",
+          "runs": [
+            {
+              "capture": "contemporaneous",
+              "data_period": {
+                "end": "2021-12-31",
+                "start": "2015-01-01"
+              },
+              "metrics": {
+                "cagr": 0.13,
+                "max_drawdown": 0.21999999999999997
+              },
+              "occurred_at": "2026-05-12",
+              "recorded_at": "2026-06-01T09:22:00Z",
+              "replay_of_run_id": null,
+              "replay_verified": null,
+              "run_id": "BT-2026.05:r8",
+              "sharpe": {
+                "periods_per_year": 252,
+                "unit": "annualized",
+                "value": 0.8
+              },
+              "status": "scored",
+              "strategy_version": "v1.8",
+              "ticket_id": "TKT-108"
+            }
+          ],
+          "status": "rejected",
+          "trial_id": "t08",
+          "variation_kind": null
+        },
+        {
+          "capture": "contemporaneous",
+          "derived_from_trial_id": null,
+          "origin": "grid_cell",
+          "params_key_count": 2,
+          "params_sha256": "64e3955e0612de282cf54052d5fcce0478824f4e5ca9f5750da52258857d8038",
+          "recorded_at": "2026-06-01T09:23:00Z",
+          "rejection": {
+            "capture": "contemporaneous",
+            "category": "redundancy",
+            "evidence_event_ids": [],
+            "reason": "Rejected on redundancy grounds in the sample",
+            "recorded_at": "2026-06-01T09:38:00Z",
+            "rejection_id": "rej-t09",
+            "reopen_criteria": [
+              "Reconsider if redundancy changes materially"
+            ],
+            "scope": "variant",
+            "target_ids": [
+              "t09"
+            ]
+          },
+          "reopen_criteria": [
+            "Reconsider if redundancy changes materially"
+          ],
+          "revision_id": "r1",
+          "runs": [
+            {
+              "capture": "contemporaneous",
+              "data_period": {
+                "end": "2021-12-31",
+                "start": "2015-01-01"
+              },
+              "metrics": {
+                "cagr": 0.14,
+                "max_drawdown": 0.21
+              },
+              "occurred_at": "2026-05-13",
+              "recorded_at": "2026-06-01T09:24:00Z",
+              "replay_of_run_id": null,
+              "replay_verified": null,
+              "run_id": "BT-2026.05:r9",
+              "sharpe": {
+                "periods_per_year": 252,
+                "unit": "annualized",
+                "value": 0.8500000000000001
+              },
+              "status": "scored",
+              "strategy_version": "v1.9",
+              "ticket_id": "TKT-109"
+            }
+          ],
+          "status": "rejected",
+          "trial_id": "t09",
+          "variation_kind": null
+        },
+        {
+          "capture": "contemporaneous",
+          "derived_from_trial_id": null,
+          "origin": "grid_cell",
+          "params_key_count": 2,
+          "params_sha256": "77296afbe63170e6a41f682f8cd26885ec2b9feba47961ba24abcad2cdb98f0b",
+          "recorded_at": "2026-06-01T09:25:00Z",
+          "rejection": {
+            "capture": "contemporaneous",
+            "category": "inconclusive",
+            "evidence_event_ids": [],
+            "reason": "Rejected on inconclusive grounds in the sample",
+            "recorded_at": "2026-06-01T09:39:00Z",
+            "rejection_id": "rej-t10",
+            "reopen_criteria": [
+              "Reconsider if inconclusive changes materially"
+            ],
+            "scope": "variant",
+            "target_ids": [
+              "t10"
+            ]
+          },
+          "reopen_criteria": [
+            "Reconsider if inconclusive changes materially"
+          ],
+          "revision_id": "r1",
+          "runs": [
+            {
+              "capture": "contemporaneous",
+              "data_period": {
+                "end": "2021-12-31",
+                "start": "2015-01-01"
+              },
+              "metrics": {
+                "cagr": 0.15000000000000002,
+                "max_drawdown": 0.19999999999999998
+              },
+              "occurred_at": "2026-05-14",
+              "recorded_at": "2026-06-01T09:26:00Z",
+              "replay_of_run_id": null,
+              "replay_verified": null,
+              "run_id": "BT-2026.05:r10",
+              "sharpe": {
+                "periods_per_year": 252,
+                "unit": "annualized",
+                "value": 0.9
+              },
+              "status": "scored",
+              "strategy_version": "v1.10",
+              "ticket_id": "TKT-110"
+            }
+          ],
+          "status": "rejected",
+          "trial_id": "t10",
+          "variation_kind": null
+        }
+      ]
+    },
+    {
+      "aliases": [],
+      "counts": {
+        "attempted_runs": 0,
+        "by_origin": {},
+        "discarded_variants": 0,
+        "effective_trials_estimate": null,
+        "exact_replays": 0,
+        "failed_attempts": 0,
+        "history_completeness": "complete",
+        "independence_note": "Raw counts are not statistically independent trials.",
+        "scored_trials": 0,
+        "selected": [],
+        "undecided_scored_trials": 0,
+        "unverified_reruns": 0,
+        "valid_scored_trials": 0
+      },
+      "family_id": "momentum-tilt",
+      "hypothesis_id": "h-trend",
+      "name": "Trend tilt branch",
+      "parent_hypothesis_id": "h-momentum",
+      "revisions": [
+        {
+          "capture": "contemporaneous",
+          "corrected": false,
+          "diff_from_parent": null,
+          "frozen": false,
+          "holdout_id": "ho-2023",
+          "objective": {
+            "direction": "higher_is_better",
+            "primary_metric": "cagr"
+          },
+          "occurred_at": "2026-05-31",
+          "parent_revision_id": null,
+          "predeclaration": "after_results",
+          "recorded_at": "2026-06-01T09:42:00Z",
+          "revision_id": "r-trend-1",
+          "trial_budget": 12
+        }
+      ],
+      "seen_periods": {
+        "all": [
+          {
+            "end": "2023-12-31",
+            "start": "2015-01-01"
+          }
+        ],
+        "inherited": [
+          {
+            "end": "2023-12-31",
+            "start": "2015-01-01"
+          }
+        ],
+        "own": [],
+        "unknown_period": false
+      },
+      "status": "active",
+      "trials": []
+    }
+  ],
+  "integrity": {
+    "status": "ok",
+    "torn_fragment_bytes": 0,
+    "torn_lines_excluded": 0
+  },
+  "journal_id": "jr-ten-variant",
+  "last_seq_included": 43,
+  "log_prefix_sha256": "2c7d64723615b1867d859653e2e609d5110a2b3c727c917725f2a3d2cac432e4",
+  "next_question": {
+    "code": "holdout_contamination",
+    "detail": "ho-2022",
+    "text": "Was the holdout ho-2022 used for redesign or reused across branches? Decide whether it still counts as validation."
+  },
+  "plan_contradictions": [],
+  "plan_differences": [],
+  "rejection_summary": {
+    "by_category": {
+      "costs": 3,
+      "inconclusive": 1,
+      "no_benefit": 2,
+      "redundancy": 1,
+      "risk": 2
+    },
+    "items": [
+      {
+        "capture": "contemporaneous",
+        "category": "costs",
+        "evidence_event_ids": [],
+        "reason": "Rejected on costs grounds in the sample",
+        "recorded_at": "2026-06-01T09:31:00Z",
+        "rejection_id": "rej-t01",
+        "reopen_criteria": [
+          "Reconsider if costs changes materially"
+        ],
+        "scope": "variant",
+        "target_ids": [
+          "t01"
+        ]
+      },
+      {
+        "capture": "contemporaneous",
+        "category": "costs",
+        "evidence_event_ids": [],
+        "reason": "Rejected on costs grounds in the sample",
+        "recorded_at": "2026-06-01T09:32:00Z",
+        "rejection_id": "rej-t02",
+        "reopen_criteria": [
+          "Reconsider if costs changes materially"
+        ],
+        "scope": "variant",
+        "target_ids": [
+          "t02"
+        ]
+      },
+      {
+        "capture": "contemporaneous",
+        "category": "costs",
+        "evidence_event_ids": [],
+        "reason": "Rejected on costs grounds in the sample",
+        "recorded_at": "2026-06-01T09:33:00Z",
+        "rejection_id": "rej-t03",
+        "reopen_criteria": [
+          "Reconsider if costs changes materially"
+        ],
+        "scope": "variant",
+        "target_ids": [
+          "t03"
+        ]
+      },
+      {
+        "capture": "contemporaneous",
+        "category": "no_benefit",
+        "evidence_event_ids": [],
+        "reason": "Rejected on no_benefit grounds in the sample",
+        "recorded_at": "2026-06-01T09:34:00Z",
+        "rejection_id": "rej-t04",
+        "reopen_criteria": [
+          "Reconsider if no_benefit changes materially"
+        ],
+        "scope": "variant",
+        "target_ids": [
+          "t04"
+        ]
+      },
+      {
+        "capture": "contemporaneous",
+        "category": "no_benefit",
+        "evidence_event_ids": [],
+        "reason": "Rejected on no_benefit grounds in the sample",
+        "recorded_at": "2026-06-01T09:35:00Z",
+        "rejection_id": "rej-t05",
+        "reopen_criteria": [
+          "Reconsider if no_benefit changes materially"
+        ],
+        "scope": "variant",
+        "target_ids": [
+          "t05"
+        ]
+      },
+      {
+        "capture": "contemporaneous",
+        "category": "risk",
+        "evidence_event_ids": [],
+        "reason": "Rejected on risk grounds in the sample",
+        "recorded_at": "2026-06-01T09:36:00Z",
+        "rejection_id": "rej-t06",
+        "reopen_criteria": [
+          "Reconsider if risk changes materially"
+        ],
+        "scope": "variant",
+        "target_ids": [
+          "t06"
+        ]
+      },
+      {
+        "capture": "contemporaneous",
+        "category": "risk",
+        "evidence_event_ids": [],
+        "reason": "Rejected on risk grounds in the sample",
+        "recorded_at": "2026-06-01T09:37:00Z",
+        "rejection_id": "rej-t08",
+        "reopen_criteria": [
+          "Reconsider if risk changes materially"
+        ],
+        "scope": "variant",
+        "target_ids": [
+          "t08"
+        ]
+      },
+      {
+        "capture": "contemporaneous",
+        "category": "redundancy",
+        "evidence_event_ids": [],
+        "reason": "Rejected on redundancy grounds in the sample",
+        "recorded_at": "2026-06-01T09:38:00Z",
+        "rejection_id": "rej-t09",
+        "reopen_criteria": [
+          "Reconsider if redundancy changes materially"
+        ],
+        "scope": "variant",
+        "target_ids": [
+          "t09"
+        ]
+      },
+      {
+        "capture": "contemporaneous",
+        "category": "inconclusive",
+        "evidence_event_ids": [],
+        "reason": "Rejected on inconclusive grounds in the sample",
+        "recorded_at": "2026-06-01T09:39:00Z",
+        "rejection_id": "rej-t10",
+        "reopen_criteria": [
+          "Reconsider if inconclusive changes materially"
+        ],
+        "scope": "variant",
+        "target_ids": [
+          "t10"
+        ]
+      }
+    ],
+    "legacy_unrecorded": 0
+  },
+  "schema": "strategy_research_journal_snapshot",
+  "schema_version": "1.0",
+  "timeline": [
+    {
+      "capture": "contemporaneous",
+      "entity_id": "jr-ten-variant",
+      "event_id": "ev-7cc765d82f7906fce13766d3",
+      "flags": {
+        "backdated": false,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-06-01T09:00:00Z",
+      "recorded_at": "2026-06-01T09:00:00Z",
+      "seq": 1,
+      "summary": "",
+      "type": "journal_initialized"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "momentum-tilt",
+      "event_id": "ev-family",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-02",
+      "recorded_at": "2026-06-01T09:01:00Z",
+      "seq": 2,
+      "summary": "Momentum tilt",
+      "type": "family_declared"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "ev-scope",
+      "event_id": "ev-scope",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-02",
+      "recorded_at": "2026-06-01T09:02:00Z",
+      "seq": 3,
+      "summary": "",
+      "type": "history_scope_declared"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "h-momentum",
+      "event_id": "ev-hyp",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-02",
+      "recorded_at": "2026-06-01T09:03:00Z",
+      "seq": 4,
+      "summary": "Momentum hypothesis",
+      "type": "hypothesis_declared"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "ho-2022",
+      "event_id": "ev-ho-2022",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-02",
+      "recorded_at": "2026-06-01T09:04:00Z",
+      "seq": 5,
+      "summary": "",
+      "type": "holdout_declared"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "r1",
+      "event_id": "ev-r1",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-02",
+      "recorded_at": "2026-06-01T09:05:00Z",
+      "seq": 6,
+      "summary": "",
+      "type": "revision_declared"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "ev-alias",
+      "event_id": "ev-alias",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-03",
+      "recorded_at": "2026-06-01T09:06:00Z",
+      "seq": 7,
+      "summary": "trend-tilt",
+      "type": "alias_added"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "t01",
+      "event_id": "ev-t01",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-05",
+      "recorded_at": "2026-06-01T09:07:00Z",
+      "seq": 8,
+      "summary": "",
+      "type": "trial_registered"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "BT-2026.05:r1",
+      "event_id": "ev-run-1",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-05",
+      "recorded_at": "2026-06-01T09:08:00Z",
+      "seq": 9,
+      "summary": "scored",
+      "type": "run_recorded"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "t02",
+      "event_id": "ev-t02",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-06",
+      "recorded_at": "2026-06-01T09:09:00Z",
+      "seq": 10,
+      "summary": "",
+      "type": "trial_registered"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "BT-2026.05:r2",
+      "event_id": "ev-run-2",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-06",
+      "recorded_at": "2026-06-01T09:10:00Z",
+      "seq": 11,
+      "summary": "scored",
+      "type": "run_recorded"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "t03",
+      "event_id": "ev-t03",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-07",
+      "recorded_at": "2026-06-01T09:11:00Z",
+      "seq": 12,
+      "summary": "",
+      "type": "trial_registered"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "BT-2026.05:r3",
+      "event_id": "ev-run-3",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-07",
+      "recorded_at": "2026-06-01T09:12:00Z",
+      "seq": 13,
+      "summary": "scored",
+      "type": "run_recorded"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "t04",
+      "event_id": "ev-t04",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-08",
+      "recorded_at": "2026-06-01T09:13:00Z",
+      "seq": 14,
+      "summary": "",
+      "type": "trial_registered"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "BT-2026.05:r4",
+      "event_id": "ev-run-4",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-08",
+      "recorded_at": "2026-06-01T09:14:00Z",
+      "seq": 15,
+      "summary": "scored",
+      "type": "run_recorded"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "t05",
+      "event_id": "ev-t05",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-09",
+      "recorded_at": "2026-06-01T09:15:00Z",
+      "seq": 16,
+      "summary": "",
+      "type": "trial_registered"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "BT-2026.05:r5",
+      "event_id": "ev-run-5",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-09",
+      "recorded_at": "2026-06-01T09:16:00Z",
+      "seq": 17,
+      "summary": "scored",
+      "type": "run_recorded"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "t06",
+      "event_id": "ev-t06",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-10",
+      "recorded_at": "2026-06-01T09:17:00Z",
+      "seq": 18,
+      "summary": "",
+      "type": "trial_registered"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "BT-2026.05:r6",
+      "event_id": "ev-run-6",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-10",
+      "recorded_at": "2026-06-01T09:18:00Z",
+      "seq": 19,
+      "summary": "scored",
+      "type": "run_recorded"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "t07",
+      "event_id": "ev-t07",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-11",
+      "recorded_at": "2026-06-01T09:19:00Z",
+      "seq": 20,
+      "summary": "",
+      "type": "trial_registered"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "BT-2026.05:r7",
+      "event_id": "ev-run-7",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-11",
+      "recorded_at": "2026-06-01T09:20:00Z",
+      "seq": 21,
+      "summary": "scored",
+      "type": "run_recorded"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "t08",
+      "event_id": "ev-t08",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-12",
+      "recorded_at": "2026-06-01T09:21:00Z",
+      "seq": 22,
+      "summary": "",
+      "type": "trial_registered"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "BT-2026.05:r8",
+      "event_id": "ev-run-8",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-12",
+      "recorded_at": "2026-06-01T09:22:00Z",
+      "seq": 23,
+      "summary": "scored",
+      "type": "run_recorded"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "t09",
+      "event_id": "ev-t09",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-13",
+      "recorded_at": "2026-06-01T09:23:00Z",
+      "seq": 24,
+      "summary": "",
+      "type": "trial_registered"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "BT-2026.05:r9",
+      "event_id": "ev-run-9",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-13",
+      "recorded_at": "2026-06-01T09:24:00Z",
+      "seq": 25,
+      "summary": "scored",
+      "type": "run_recorded"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "t10",
+      "event_id": "ev-t10",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-14",
+      "recorded_at": "2026-06-01T09:25:00Z",
+      "seq": 26,
+      "summary": "",
+      "type": "trial_registered"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "BT-2026.05:r10",
+      "event_id": "ev-run-10",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-14",
+      "recorded_at": "2026-06-01T09:26:00Z",
+      "seq": 27,
+      "summary": "scored",
+      "type": "run_recorded"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "v1",
+      "event_id": "ev-view-v1",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-26",
+      "recorded_at": "2026-06-01T09:27:00Z",
+      "seq": 28,
+      "summary": "final_evaluation",
+      "type": "holdout_viewed"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "r2",
+      "event_id": "ev-r2",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-27",
+      "recorded_at": "2026-06-01T09:28:00Z",
+      "seq": 29,
+      "summary": "",
+      "type": "revision_declared"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "BT-2026.05:r7b",
+      "event_id": "ev-run-7b",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-28",
+      "recorded_at": "2026-06-01T09:29:00Z",
+      "seq": 30,
+      "summary": "scored",
+      "type": "run_recorded"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "s1",
+      "event_id": "ev-sel-s1",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-29",
+      "recorded_at": "2026-06-01T09:30:00Z",
+      "seq": 31,
+      "summary": "",
+      "type": "selection_made"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "rej-t01",
+      "event_id": "ev-rej-t01",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-30",
+      "recorded_at": "2026-06-01T09:31:00Z",
+      "seq": 32,
+      "summary": "costs",
+      "type": "variant_rejected"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "rej-t02",
+      "event_id": "ev-rej-t02",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-30",
+      "recorded_at": "2026-06-01T09:32:00Z",
+      "seq": 33,
+      "summary": "costs",
+      "type": "variant_rejected"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "rej-t03",
+      "event_id": "ev-rej-t03",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-30",
+      "recorded_at": "2026-06-01T09:33:00Z",
+      "seq": 34,
+      "summary": "costs",
+      "type": "variant_rejected"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "rej-t04",
+      "event_id": "ev-rej-t04",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-30",
+      "recorded_at": "2026-06-01T09:34:00Z",
+      "seq": 35,
+      "summary": "no_benefit",
+      "type": "variant_rejected"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "rej-t05",
+      "event_id": "ev-rej-t05",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-30",
+      "recorded_at": "2026-06-01T09:35:00Z",
+      "seq": 36,
+      "summary": "no_benefit",
+      "type": "variant_rejected"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "rej-t06",
+      "event_id": "ev-rej-t06",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-30",
+      "recorded_at": "2026-06-01T09:36:00Z",
+      "seq": 37,
+      "summary": "risk",
+      "type": "variant_rejected"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "rej-t08",
+      "event_id": "ev-rej-t08",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-30",
+      "recorded_at": "2026-06-01T09:37:00Z",
+      "seq": 38,
+      "summary": "risk",
+      "type": "variant_rejected"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "rej-t09",
+      "event_id": "ev-rej-t09",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-30",
+      "recorded_at": "2026-06-01T09:38:00Z",
+      "seq": 39,
+      "summary": "redundancy",
+      "type": "variant_rejected"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "rej-t10",
+      "event_id": "ev-rej-t10",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-30",
+      "recorded_at": "2026-06-01T09:39:00Z",
+      "seq": 40,
+      "summary": "inconclusive",
+      "type": "variant_rejected"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "h-trend",
+      "event_id": "ev-trend",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-31",
+      "recorded_at": "2026-06-01T09:40:00Z",
+      "seq": 41,
+      "summary": "Trend tilt branch",
+      "type": "hypothesis_declared"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "ho-2023",
+      "event_id": "ev-ho-2023",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-31",
+      "recorded_at": "2026-06-01T09:41:00Z",
+      "seq": 42,
+      "summary": "",
+      "type": "holdout_declared"
+    },
+    {
+      "capture": "contemporaneous",
+      "entity_id": "r-trend-1",
+      "event_id": "ev-r-trend-1",
+      "flags": {
+        "backdated": true,
+        "corrected": false,
+        "retrospective": false,
+        "superseded": false
+      },
+      "occurred_at": "2026-05-31",
+      "recorded_at": "2026-06-01T09:42:00Z",
+      "seq": 43,
+      "summary": "",
+      "type": "revision_declared"
+    }
+  ],
+  "title": "Synthetic research journal"
+}
