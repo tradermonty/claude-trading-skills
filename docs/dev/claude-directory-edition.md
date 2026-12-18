@@ -118,11 +118,10 @@ Current overrides and exclusions:
   hypothesis goes back to the user, and a plan to run goes to the user's own tools.
 - `market-news-analyst`: `references/report_template.md` renames the Market Positioning
   Insights block to Market Signals, described at the market level. The `SKILL.md`
-  override shortens the frontmatter description so that it leads with what the skill
-  does, names organisations instead of domains, and states the impact score formula as
-  plain text instead of a fenced block. It also says web search tools instead of naming
-  the fetch tool and drops the word URLs, which the directory read as a download or a
-  web address (0.2.3). `references/trusted_news_sources.md` names
+  override is the live 0.1.1 text byte for byte: the directory refused every edited
+  version of this file (0.2.2 and 0.2.3) as "text changed in a plugin with commands", so
+  it stays unchanged and is listed in `live_unchanged` (see Validations).
+  `references/trusted_news_sources.md` names
   organisations instead of domains.
 - Directory text policy overrides: `quant-method-selector` (`SKILL.md`,
   `references/method-cards.md`, `references/sources.md`) drops every web address and
@@ -215,6 +214,15 @@ Each one fails the build. Nothing is only a warning.
   tree and keep their support, privacy and homepage addresses. SVG files are outside this
   policy: the edition ships the unchanged live image assets, and the directory refuses
   any change to them.
+- `live_unchanged` in `directory/edition.json` maps `<skill>/<path>` to the sha256 of
+  the built file, edition notice included, as published in the live version. Such a
+  file skips the directory text policy only while
+  the built bytes still match; any edit fails the build until the text is restored or
+  the entry is removed, and an entry for a file the edition does not ship also fails.
+  The directory does not re-check text that did not change, so this keeps an older
+  file that predates the policy. The other scans still run on it. Never update an entry
+  just to make the build pass: change the file only when the directory accepts text
+  edits to it, then remove the entry.
 
 ## Adding a skill
 
