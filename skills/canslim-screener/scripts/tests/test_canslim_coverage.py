@@ -467,6 +467,7 @@ class TestInstitutionalHolders:
             "num_holders": 120,
             "ownership_pct": 55.5,
             "top_holders": [{"holder": "Fund A", "shares": 10, "change": 2}],
+            "top_holders_error": "invalid_data",  # the second entry is malformed
         }
         summary_calls = [c for c in client.session.calls if c[0].endswith("positions-summary")]
         assert [(c[1]["year"], c[1]["quarter"]) for c in summary_calls] == [(2024, 4), (2024, 3)]
@@ -1573,15 +1574,27 @@ def test_denied_ownership_counts_quarter_probes_and_fallback_and_keeps_partial_c
     assert "FMP request attempts: 22 " in out
 
 
-def test_denied_holder_names_preserve_summary_and_mark_partial_coverage(
-    monkeypatch, tmp_path, make_client, stable_response
+@pytest.mark.parametrize(
+    "response,reason",
+    [
+        (fail(402), "plan_gated"),
+        (ok([]), "missing_data"),
+        (ok([{"investorName": None}]), "invalid_data"),
+        (ok([{"investorName": "Fund A"}, {"investorName": None}]), "invalid_data"),
+        (ok([{"investorName": "  "}, {"investorName": 42}]), "invalid_data"),
+        (ok({"Error Message": "Restricted"}), "invalid_data"),
+        (ok(42), "invalid_data"),
+    ],
+)
+def test_unavailable_holder_names_preserve_summary_and_mark_partial_coverage(
+    monkeypatch, tmp_path, make_client, stable_response, response, reason
 ):
     def handler(url, params):
         if params["symbol"] == "AAPL":
             if url.endswith("/symbol-positions-summary"):
                 return ok([{"investorsHolding": 40, "ownershipPercent": 45.0}])
             if url.endswith("/extract-analytics/holder"):
-                return fail(402)
+                return response
         return stable_response(url, params)
 
     client = make_client(handler)
@@ -1592,11 +1605,56 @@ def test_denied_holder_names_preserve_summary_and_mark_partial_coverage(
     assert (summary["num_holders"], summary["ownership_pct"], summary["score"]) == (40, 45, 50)
     assert summary["superinvestor_present"] is None
     assert rows["MSFT"]["i_component"]["superinvestor_present"] is False
-    assert rows["AAPL"]["evaluation_unavailable"] == {"I": "plan_gated"}
-    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {"plan_gated": 1}
+    assert rows["AAPL"]["evaluation_unavailable"] == {"I": reason}
+    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {reason: 1}
     assert "**Evaluation coverage:** 1/2 evaluated (partial)" in md
     assert "Superinvestor status unknown" in md
-    assert client.get_institutional_holders("AAPL")["top_holders_error"] == "plan_gated"
+    assert client.get_institutional_holders("AAPL")["top_holders_error"] == reason
+    assert report["metadata"]["fmp_requests"]["attempted"] == len(client.session.calls) == 19
+
+
+def test_partial_names_preserve_a_confirmed_superinvestor(
+    monkeypatch, tmp_path, make_client, stable_response
+):
+    def handler(url, params):
+        if params["symbol"] == "AAPL" and url.endswith("/extract-analytics/holder"):
+            return ok([{"investorName": "Berkshire Hathaway"}, {"investorName": None}])
+        return stable_response(url, params)
+
+    client = make_client(handler)
+    run_main(monkeypatch, ["--max-candidates", "2", "--output-dir", str(tmp_path)], client)
+    report, md = read_reports(tmp_path)
+    row = next(r for r in report["results"] if r["symbol"] == "AAPL")
+    summary = row["i_component"]
+    assert summary["superinvestor_present"] is True
+    assert summary["superinvestors"] == ["Berkshire Hathaway"]
+    assert row["evaluation_unavailable"] == {"I": "invalid_data"}
+    assert report["evaluation_coverage"]["verdict"] == "partial"
+    assert "Top holder names incomplete" in md
+    assert "Superinvestor status unknown" not in md
+
+
+def test_empty_names_with_zero_holders_is_a_measured_negative(
+    monkeypatch, tmp_path, make_client, stable_response
+):
+    def handler(url, params):
+        if params["symbol"] == "AAPL":
+            if url.endswith("/symbol-positions-summary"):
+                return ok([{"investorsHolding": 0, "ownershipPercent": 0.0}])
+            if url.endswith("/extract-analytics/holder"):
+                return ok([])
+        return stable_response(url, params)
+
+    client = make_client(handler)
+    run_main(monkeypatch, ["--max-candidates", "2", "--output-dir", str(tmp_path)], client)
+    report, md = read_reports(tmp_path)
+    row = next(r for r in report["results"] if r["symbol"] == "AAPL")
+    summary = row["i_component"]
+    assert (summary["num_holders"], summary["ownership_pct"]) == (0, 0.0)
+    assert summary["superinvestor_present"] is False
+    assert "top_holders_error" not in client.get_institutional_holders("AAPL")
+    assert report["evaluation_coverage"]["verdict"] == "complete"
+    assert "Superinvestor status unknown" not in md
     assert report["metadata"]["fmp_requests"]["attempted"] == len(client.session.calls) == 19
 
 
