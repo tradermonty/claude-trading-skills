@@ -55,7 +55,9 @@ A scored run or a view **without a period** is an `unknown_period` record. It ov
 
 ## Access count and freshness
 
-`access_count_journal` counts effective `holdout_viewed` events of the family and of its connected lineage that overlap the holdout period: views that name a `holdout_id`, views that give only a period, and views of unknown period. Views of a `validation` role holdout are still seen periods but do not count as holdout access.
+`access_count_journal` counts distinct view IDs in the family's connected lineage that overlap the holdout period. A view naming a holdout uses its role at the time of that view version, even when the view supplies an explicit period. Correcting the role later preserves earlier access counts. Views without a holdout ID count by period, and an unknown period overlaps every holdout.
+
+A `validation` view marks the period as seen without increasing the holdout access count. For example, a validation period viewed once shows `used` with zero holdout accesses. Changing its role to `holdout` leaves that earlier view classified as validation. A new view after the change counts as one holdout access.
 
 `access_known` holds only when:
 
@@ -66,9 +68,9 @@ A scored run or a view **without a period** is an `unknown_period` record. It ov
 
 Freshness:
 
-- `fresh` only if access is known, the count is 0 and no overlap or unknown-overlap finding exists;
-- `used` if the count is at least 1 or a reuse finding exists;
-- otherwise `unknown`.
+- `fresh` requires known access, no overlapping views and no overlap or reuse findings.
+- `used` means at least one view overlaps the period, including a validation view, or a reuse finding exists.
+- Other cases are `unknown`.
 
 Missing history never yields `fresh`. To make access known again, supersede the view or run with a correction that carries a period.
 

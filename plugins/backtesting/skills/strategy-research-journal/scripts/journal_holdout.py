@@ -45,18 +45,15 @@ def contains(outer, inner) -> bool:
     return outer["start"] <= inner["start"] and inner["end"] <= outer["end"]
 
 
-def holdout_period_at(ho, seq):
-    """The holdout's period in the version in effect at record ``seq``.
-
-    A later correction of the holdout must not move or erase what an earlier view saw.
-    """
+def _holdout_at(ho, seq):
+    """Resolve the period and role as recorded when this view was made."""
     best = None
     for ver in ho["versions"]:
         if ver["retraction"]:
             continue
         if best is None or ver["seq"] <= seq:
             best = ver
-    return best["payload"]["period"]
+    return best["payload"]
 
 
 def view_records(state):
@@ -75,10 +72,11 @@ def view_records(state):
                 continue
             p = ver["payload"]
             period = p.get("period")
-            if not period and p.get("holdout_id"):
-                ho = state.ents.get(p["holdout_id"])
-                if ho is not None and ho["kind"] == "holdout":
-                    period = holdout_period_at(ho, ver["seq"])
+            role = None
+            if p.get("holdout_id"):
+                ho = _holdout_at(state.ents[p["holdout_id"]], ver["seq"])
+                period = period or ho["period"]
+                role = ho["role"]
             out.append(
                 {
                     "id": ent["id"],
@@ -87,6 +85,7 @@ def view_records(state):
                     "occurred_at": ver["occurred_at"],
                     "payload": p,
                     "period": period or None,
+                    "role": role,
                     "current": ver is last and not ent["retracted"],
                 }
             )
@@ -380,17 +379,14 @@ def holdout_report(state, ho):
     views = family_views(state, fam_id)
     unknown_runs = scored_run_periods(state, fam_id)[1]
     unknown_views = [v for v in views if v["period"] is None and v["current"]]
-    overlapping, counted = [], []
+    overlapping, counted = [], set()
     for view in views:
         vp = view["period"]
         if vp is not None and intersect(period, vp) is None:
             continue
         overlapping.append(view)
-        role = None
-        if view["payload"].get("holdout_id"):
-            role = state.ents[view["payload"]["holdout_id"]]["payload"]["role"]
-        if role in (None, "holdout") and view["id"] not in {c["id"] for c in counted}:
-            counted.append(view)
+        if view["role"] in (None, "holdout"):
+            counted.add(view["id"])
     if unknown_runs or unknown_views:
         findings.append(
             {
@@ -475,7 +471,8 @@ def holdout_report(state, ho):
         "holdout_reused_across_branches",
         "holdout_used_for_redesign",
     }
-    reused = len(counted) >= 1 or any(f["code"] in reuse_codes for f in findings)
+    # A validation view still exposes its period even though it is not a holdout access.
+    reused = bool(overlapping) or any(f["code"] in reuse_codes for f in findings)
     if known and not reused and not any(f["code"] == "holdout_overlap_unknown" for f in findings):
         freshness = "fresh"
     elif reused:

@@ -151,14 +151,13 @@ def completeness_findings(state, fam_id):
         for run in state.runs_of_trial(trial["id"]):
             if run["capture"] != "retrospective_import":
                 continue
-            occ = run["occurred_at"]
-            # recorded_at has one-second resolution, so order inside a second is the seq.
-            after_decl = run["seq"] > scope["seq"]
+            # A declaration covers prior records and its entire atomic import, in either order.
+            if run["seq"] <= scope["seq"]:
+                continue
             if run["batch"] is not None and run["batch"] == scope["batch"]:
-                after_decl = False  # one batch: the declaration covers its own runs, in any order
-            if (occ is not None and occ[:10] >= scope["covers_since"]) or (
-                occ is None and after_decl
-            ):
+                continue
+            occ = run["occurred_at"]
+            if occ is None or occ[:10] >= scope["covers_since"]:
                 out.append(
                     {
                         "code": "completeness_contradicted",
@@ -401,7 +400,7 @@ def seen_state(rec, results):
     """Were ``results`` (list of (seq, occurred_at)) known before ``rec``?
 
     Returns ``yes``, ``no`` or ``unknown``. A contemporaneous record is compared on
-    ``recorded_at``. A retrospective record uses ``occurred_at`` and is never proven.
+    ``seq``. A retrospective record uses ``occurred_at`` and is never proven.
     """
     if not results:
         return "no"
@@ -422,12 +421,22 @@ def seen_state(rec, results):
 
 
 def family_results(state, fam_id):
-    """(recorded_at, occurred_at) of every scored run in the family."""
+    """Historical (seq, occurred_at) of scored versions, independent of effective counts.
+
+    Keep exposure after retraction, status correction or a move out of the family.
+    A first score supplied by a correction starts at that correction's own sequence.
+    """
     out = []
-    for trial in state.trials_of_family(fam_id):
-        for run in state.runs_of_trial(trial["id"]):
-            if run["payload"]["status"] in SCORING:
-                out.append((run["seq"], run["occurred_at"]))
+    for trial_id, run_ids in state.trial_runs.items():
+        if not any(
+            fam_id in state.families_ever_of_hypothesis(hid)
+            for hid in state.hypotheses_ever_of_trial(trial_id)
+        ):
+            continue
+        for run_id in run_ids:
+            for version in state.ents[run_id]["versions"]:
+                if not version["retraction"] and version["payload"]["status"] in SCORING:
+                    out.append((version["seq"], version["occurred_at"]))
     return out
 
 

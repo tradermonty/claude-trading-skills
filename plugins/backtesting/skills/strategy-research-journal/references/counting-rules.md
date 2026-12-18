@@ -33,9 +33,9 @@ A replay is **identical** only when both runs have non-null equal code fingerpri
 
 ## Partial history
 
-Completeness comes from the latest effective `history_scope_declared` of the family. No declaration means `unknown`. A retrospective run dated on or after `covers_since`, or undated and recorded after a `complete` declaration (by `seq`, not by the one-second `recorded_at`), downgrades it to `partial` with the finding `completeness_contradicted`.
+Completeness comes from the family's latest effective `history_scope_declared`. No declaration means `unknown`. A `complete` declaration covers the existing log and all records in the **same import batch**, including dated and undated runs in either order.
 
-Runs that arrive in the **same import batch** as the `complete` declaration are covered by it, whatever their order inside the batch: the batch states the history it contains. Only a later batch can contradict it.
+Only a later batch can contradict that declaration. A newly imported retrospective run with no occurrence date or a date on or after `covers_since` downgrades completeness to `partial` and raises `completeness_contradicted`. The journal uses sequence numbers to distinguish batches recorded in the same second.
 
 When completeness is not `complete`, **every count** is reported as `{"observed_lower_bound": n, "total": "unknown"}` and `budget.remaining` is `null` with the reason `history_incomplete`. A bare total never appears.
 
@@ -48,6 +48,8 @@ Applies to revisions, holdouts, scope, budget, selection rule and stop criteria.
 | contemporaneous | `before_results` when written earlier in the log (by `seq`, not by the one-second `recorded_at`) than the family's first scored run, otherwise `after_results` |
 | retrospective with `occurred_at` | `claimed_before_results` or `claimed_after_results`, compared with the results' `occurred_at` |
 | retrospective without `occurred_at` | `unknown` |
+
+The journal tracks exposure separately from effective trial counts. Every previously scored version, including `invalid_after_score`, keeps its own sequence number and occurrence date in each family the trial has belonged to. A later retraction, downgrade to `failed_pre_score` or move between families cannot make an earlier result-driven revision look predeclared. If a correction first adds a score, exposure starts at the correction's sequence number.
 
 A retrospective record is never labelled `before_results` or `after_results`; those names are reserved for what the log itself proves.
 
