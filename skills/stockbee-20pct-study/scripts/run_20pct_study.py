@@ -1625,6 +1625,12 @@ def command_scan(args: argparse.Namespace) -> int:
         episode_gap_days=args.episode_gap_days,
     )
     metadata["data_source"] = source_meta
+    if args.as_of is None:
+        # The cutoff must include every bar used, including non-qualifying
+        # symbols. Individual event dates remain in as_of_effective_dates.
+        dates = [bars[-1].date for bars in prices.values() if bars]
+        if dates:
+            metadata["as_of_effective"] = max(dates)
     state = upsert_records(state, events)
     write_state(args.state_file, state)
     stamp = now_stamp()
@@ -1772,6 +1778,7 @@ def command_backfill(args: argparse.Namespace) -> int:
         "source_skill": SKILL_NAME,
         "from": args.from_date,
         "to": args.to_date,
+        "as_of_requested": end.isoformat(),
         "dates_scanned": len(all_dates),
         "events_detected": len(all_events),
         "skipped": dict(skipped_total),

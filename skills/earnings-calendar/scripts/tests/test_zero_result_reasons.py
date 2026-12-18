@@ -87,7 +87,7 @@ def test_calendar_error_message_payload(monkeypatch, capsys):
 def test_empty_calendar_is_quiet_but_unverified(monkeypatch, capsys):
     code, out, err = run_main(monkeypatch, capsys, [], {})
     assert code == 0
-    assert json.loads(out)["results"] == []
+    assert json.loads(out) == []
     assert reasons(err) == [
         "ZERO_RESULT_REASON=earnings_calendar_empty_unverified"  # pragma: allowlist secret
     ]
@@ -103,7 +103,7 @@ def test_no_profiles_returned(monkeypatch, capsys):
     code, out, err = run_main(monkeypatch, capsys, ROWS, {})
     assert code == 1
     assert reasons(err) == ["ZERO_RESULT_REASON=no_profiles_returned"]
-    assert json.loads(out)["results"] == []
+    assert json.loads(out) == []
 
 
 def test_profiles_missing_market_cap(monkeypatch, capsys):
@@ -143,7 +143,7 @@ def test_all_below_market_cap_floor(monkeypatch, capsys):
     profiles = {"AAA": p("AAA", 1e9, "NYSE"), "BBB": p("BBB", 5e8, "NASDAQ")}
     code, out, err = run_main(monkeypatch, capsys, ROWS, profiles)
     assert code == 0
-    assert json.loads(out)["results"] == []
+    assert json.loads(out) == []
     assert reasons(err) == ["ZERO_RESULT_REASON=all_below_market_cap_floor"]
 
 
@@ -173,7 +173,7 @@ def test_non_empty_run_emits_no_reason(monkeypatch, capsys):
     profiles = {"AAA": p("AAA", 5e9, "NYSE")}
     code, out, err = run_main(monkeypatch, capsys, ROWS, profiles)
     assert code == 0
-    assert [r["symbol"] for r in json.loads(out)["results"]] == ["AAA"]
+    assert [r["symbol"] for r in json.loads(out)] == ["AAA"]
     assert reasons(err) == []
 
 

@@ -1,10 +1,10 @@
 """Generated CLI provenance support. Edit scripts/fmp_client/report_provenance.py.tmpl."""
 
 from contextvars import ContextVar
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 from urllib.parse import urlsplit
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 _active = ContextVar("fmp_report_run", default=None)
 
@@ -44,6 +44,23 @@ def observe(url):
     calls[endpoint] = datetime.now(timezone.utc)
 
 
+def _new_york_day(retrieved):
+    """Convert the UTC retrieval clock, never historical data or session dates."""
+    try:
+        return retrieved.astimezone(ZoneInfo("America/New_York")).date()
+    except ZoneInfoNotFoundError as exc:
+        # Standalone installs can lack an IANA database. US rules since 2007
+        # switch at 02:00 local on March's second and November's first Sunday.
+        utc = retrieved.astimezone(timezone.utc)
+        if utc.year < 2007:
+            raise RuntimeError("Install tzdata for historical New York clocks") from exc
+        start = datetime(utc.year, 3, 8, 7, tzinfo=timezone.utc)
+        start += timedelta(days=(6 - start.weekday()) % 7)
+        end = datetime(utc.year, 11, 1, 6, tzinfo=timezone.utc)
+        end += timedelta(days=(6 - end.weekday()) % 7)
+        return (utc - timedelta(hours=4 if start <= utc < end else 5)).date()
+
+
 def _cutoff(payload, retrieved):
     for key in (None, "market_distribution_state", "metadata", "run_context", "parameters"):
         fields = payload if key is None else payload.get(key)
@@ -66,7 +83,7 @@ def _cutoff(payload, retrieved):
                 return date.fromisoformat(value).isoformat(), field
             except ValueError:
                 continue
-    return retrieved.astimezone(ZoneInfo("America/New_York")).date().isoformat(), "retrieval_day"
+    return _new_york_day(retrieved).isoformat(), "retrieval_day"
 
 
 def documented(payload):

@@ -158,7 +158,20 @@ Implementation is incremental (see issue #297 acceptance criteria):
 
 `as_of_basis` identifies the cutoff field. When unavailable, `retrieval_day` is the New York calendar day of retrieval and supplies no evidence of a completed market session. False flags mean unverified or unsupported. A historical cutoff does not establish point-in-time availability.
 
-The earnings calendar, economic calendar and institutional flow CLIs now put the former JSON array under `results`. Read that field to migrate an array consumer. The earnings report reader also accepts older bare arrays.
+Stockbee backfills use the requested end date. A scan without an explicit cutoff
+uses the latest input bar across all scanned symbols, even when no events
+qualify. The cutoff includes all observations used. It does not imply every
+symbol is equally current. Individual event dates and the retrieval timestamp
+remain independent.
+
+Standalone reports prefer the IANA database for New York retrieval dates.
+If unavailable, they use the US daylight saving rules in effect since 2007
+for the current retrieval clock only. Historical observations and exchange
+sessions do not use this fallback. Replay needs IANA timezone data. It validates
+the original local block before substituting the fixture clock and derives
+`retrieval_day` in the declared timezone. Other cutoffs stay unchanged.
+
+The economic calendar and institutional flow CLIs put the former JSON array under `results`. The earnings calendar keeps the existing JSON array by default for downstream consumers. Use `--with-provenance` for the full earnings report with `results` and `data_provenance`. Its Markdown reader accepts either form.
 
 
 ## Workflow replay handoff gate

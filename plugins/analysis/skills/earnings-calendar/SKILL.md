@@ -7,7 +7,7 @@ description: This skill retrieves upcoming earnings announcements for US stocks 
 
 ## JSON report migration
 
-The CLI emits a JSON object with `results` and `data_provenance`. For older consumers that need the original array, read `report["results"]` or use `jq '.results'` on the saved report. Keep the complete object for audit. An empty results array alone cannot establish data availability. Check the exit code and stderr.
+The default CLI output remains a JSON array. Use `--with-provenance` to save a report containing the rows in `results` and acquisition details in `data_provenance`. The Markdown generator accepts either format. Check the exit code and stderr before interpreting an empty result.
 
 ## Overview
 
@@ -107,12 +107,12 @@ scripts/fetch_earnings_fmp.py
 
 **Option A: With Environment Variable (CLI)**:
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 ```
 
 **Option B: With Session API Key (Desktop/Web)**:
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance
 ```
 
 **Script Workflow** (automatic):
@@ -147,12 +147,12 @@ python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
 
 **Save to file** (recommended for use with report generator):
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" > earnings_data.json
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance > earnings_data.json
 ```
 
 Or capture to variable:
 ```bash
-earnings_data=$(python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}")
+earnings_data=$(python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance)
 ```
 
 **Error Handling**:

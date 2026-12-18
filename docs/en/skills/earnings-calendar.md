@@ -30,7 +30,7 @@ This skill retrieves upcoming earnings announcements for US stocks using the Fin
 
 ## 1. Overview
 
-JSON reports now contain the row array under `results` and acquisition details under `data_provenance`. Use `jq .results` on the saved report for legacy array consumers. Keep the full report for audit.
+The default CLI output remains a JSON array. Use `--with-provenance` to save a report containing the rows in `results` and acquisition details in `data_provenance`. The Markdown generator accepts either format.
 
 This skill retrieves upcoming earnings announcements for US stocks using the Financial Modeling Prep (FMP) API. It focuses on companies with significant market capitalization (mid-cap and above, over $2B) that are likely to impact market movements. The skill generates organized markdown reports showing which companies are reporting earnings over the next week, grouped by date and timing (before market open, after market close, or time not announced).
 
@@ -75,11 +75,11 @@ API key will be requested during skill execution (stored only for current sessio
 
 ```bash
 # Date range (positional START_DATE END_DATE); API key from FMP_API_KEY
-python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 
 # Pass the API key as the optional third positional argument
 python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py \
-  2025-11-03 2025-11-09 YOUR_KEY
+  2025-11-03 2025-11-09 YOUR_KEY --with-provenance
 ```
 
 ---
@@ -214,12 +214,12 @@ skills/earnings-calendar/scripts/fetch_earnings_fmp.py
 
 **Option A: With Environment Variable (CLI)**:
 ```bash
-python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 ```
 
 **Option B: With Session API Key (Desktop/Web)**:
 ```bash
-python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
+python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance
 ```
 
 **Script Workflow** (automatic):
@@ -254,12 +254,12 @@ python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11
 
 **Save to file** (recommended for use with report generator):
 ```bash
-python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" > earnings_data.json
+python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance > earnings_data.json
 ```
 
 Or capture to variable:
 ```bash
-earnings_data=$(python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}")
+earnings_data=$(python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance)
 ```
 
 **Error Handling**:
