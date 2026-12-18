@@ -43,17 +43,15 @@ permalink: /ja/skills/market-environment-analysis/
 
 ## 3. クイックスタート
 
+事前に `skills/market-environment-analysis/requirements.txt` の依存パッケージをインストールしてください。取引時間の確認はオフラインで実行できます。`--as-of` を省略すると現在のUTC時刻を使います。指定する場合はUTCオフセットまたは `Z` を付けたISO 8601形式の日時を渡します。次の例はUTCの14時、ニューヨークでは `2026-07-06T10:00:00-04:00` の取引状況を確認します。
+
+<!-- exec: offline -->
 ```bash
-1. Executive Summary (3-5 key points)
-2. Global Market Overview
-   - US Markets
-   - Asian Markets
-   - European Markets
-3. Forex & Commodities Trends
-4. Key Events & Economic Indicators
-5. Risk Factor Analysis
-6. Investment Strategy Implications
+python3 skills/market-environment-analysis/scripts/market_utils.py \
+  --as-of 2026-07-06T14:00:00Z
 ```
+
+日付だけの値や、`2026-07-06T10:00:00` のようにオフセットのない日時では終了コード2を返します。このコマンドで確認できるのは取引所のカレンダー情報です。レポート全体を再現する場合は、その時点で入手できた価格やニュースを別途用意してください。
 
 ---
 
