@@ -206,3 +206,16 @@ Read `annual_dividend_basis` in result rows and JSON metadata (`regular_complete
 ### Missing evidence and empty results
 
 Missing/null or invalid eligible dividend payments are missing evidence, not a measured CAGR rejection. A valid empty dividend history remains a rejection. Unavailable leverage or current-ratio evidence alone remains unresolved and is not counted in `health_excluded`; a measured health failure still rejects the stock. An empty run with an unresolved candidate emits `ZERO_RESULT_REASON=incomplete_evaluation` to stderr and exits 1. Fully measured rejections exit 0. Non-empty rankings keep their existing ordering.
+
+### Evaluation coverage
+
+JSON reports `evaluation_coverage` at the top level over the requested symbols (the FINVIZ symbols,
+or the FMP screener candidates after `--max-candidates`). A symbol is evaluated when a threshold
+rejected it on usable data, or when it qualified with measured revenue and EPS growth and usable
+ROE, net profit margin, P/E and P/B. Growth uses the first four annual statements. A malformed
+row cannot be replaced by an older year. Other symbols count once under `rate_limited`,
+`plan_gated`, `provider_error`, `missing_data`, `invalid_data`, `insufficient_history` or
+`analysis_failed`. Qualified rows keep their ranking rules. Their JSON `evaluation_unavailable`
+and Markdown notes flag missing growth or key metrics. If both are missing, the summary counts
+the growth reason. Markdown and the console print evaluated / total, and an incomplete
+empty report says the result is undetermined.
