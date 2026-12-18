@@ -6,7 +6,7 @@ Use this schema as input to `scripts/export_candidate.py`.
 
 - `id`: unique ticket identifier
 - `hypothesis_type`: one of your edge library labels
-- `entry_family`: export target (`pivot_breakout` or `gap_up_continuation`)
+- `entry_family`: export target (`pivot_breakout`, `gap_up_continuation` or `panic_reversal` after downstream verification. Keep `news_reaction` research-only)
 
 ## Optional Fields
 
@@ -17,7 +17,7 @@ Use this schema as input to `scripts/export_candidate.py`.
 - `universe`, `data`
 - `entry`, `exit`
 - `risk`, `cost_model`, `promotion_gates`
-- `detection.vcp_detection` or `detection.gap_up_detection`
+- `detection.vcp_detection`, `detection.gap_up_detection` or `detection.panic_reversal`
 - `strategy_overrides`
 
 ## Minimal Example (pivot breakout)

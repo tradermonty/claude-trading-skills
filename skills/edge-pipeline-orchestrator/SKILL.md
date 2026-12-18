@@ -133,3 +133,7 @@ Note: `--llm-ideas-file` and `--promote-hints` are effective only during full pi
 
 - `references/pipeline_flow.md` — Pipeline stages, data contracts, and architecture
 - `references/revision_loop_rules.md` — Review-revision feedback loop rules and heuristics
+
+## Equity handoff (optional)
+
+Use `scripts/equity_pipeline.py` in a complete checkout with the reviewer, pivot designer and candidate agent. Follow `references/equity_handoff.md` for panel hashes, trial lineage, measured review, blocked retries and proof of detector support. Ranking and event studies remain research-only.

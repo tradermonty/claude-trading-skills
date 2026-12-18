@@ -101,3 +101,7 @@ python3 skills/edge-pipeline-orchestrator/scripts/orchestrate_edge_pipeline.py \
 **スクリプト:**
 
 - `skills/edge-pipeline-orchestrator/scripts/orchestrate_edge_pipeline.py`
+
+## 個別株の追加検証（任意）
+
+完全なリポジトリで `equity_pipeline.py` を使うと、パネルのハッシュ、仮説、対照、試行履歴、実測判定を記録できます。下流の検出器の対応を確認できない場合は出力を止めます。順位付けや決算イベントの研究は原案のまま保存します。

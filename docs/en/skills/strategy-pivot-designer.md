@@ -90,3 +90,7 @@ Detect when a strategy's backtest iteration loop has stalled and propose structu
 
 - `skills/strategy-pivot-designer/scripts/detect_stagnation.py`
 - `skills/strategy-pivot-designer/scripts/generate_pivots.py`
+
+## Measured failures (optional)
+
+Run `python skills/strategy-pivot-designer/scripts/empirical_pivot.py --review review.json --ledger ledger.json --context selection` on a single measured reviewer result and equity v1 ledger. Match draft_id to variant. Use canonical family names, ordered parents and explicit seen_periods. Choose event or price_proxy context only for those mechanisms. Read one experiment or stop decision from stdout. Missing data requires repair, repeated rejection stops the lineage and parameter search stays disabled.

@@ -90,3 +90,7 @@ permalink: /ja/skills/strategy-pivot-designer/
 
 - `skills/strategy-pivot-designer/scripts/detect_stagnation.py`
 - `skills/strategy-pivot-designer/scripts/generate_pivots.py`
+
+## 個別株の追加検証（任意）
+
+実測レビューと台帳を `empirical_pivot.py` に渡すと、原因を切り分ける実験を1つだけ提案します。親IDと既に調べた期間を残し、データ欠落時は修復、繰り返し棄却された場合は停止を優先します。
