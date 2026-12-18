@@ -670,3 +670,10 @@ def test_changed_static_inputs_invalidate_catalog_attribution_only(
     assert r"| catalog | not-yet-measured | not-yet-measured | not-yet-measured |" in render_page(
         metrics, "en"
     )
+
+
+def test_beta_entry_after_snapshot_is_unknown(tmp_path):
+    root = make_project(tmp_path, snapshot=True)
+    path = root / "docs/assets/quality-dashboard-sources.json"
+    path.write_text(SNAPSHOT_JSON.replace("2026-01-10", "2027-01-10"), encoding="utf-8")
+    assert compute_metrics(root)["days_in_beta"]["beta-skill"] == NOT_YET_MEASURED

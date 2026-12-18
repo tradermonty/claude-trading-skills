@@ -64,6 +64,20 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
   --apply-entry-filter --output-dir reports/
 ```
 
+### 決算カレンダーの対象期間を指定する
+
+`--as-of YYYY-MM-DD` で検索期間の終了日を指定します。省略時はニューヨーク時間（`America/New_York`）の当日です。既定の `--lookback-days 2` では基準日とその前の2暦日、合計3日分を検索します。9月15日だけを調べる場合は次のように指定します。
+
+この例はFMPに接続します。時刻付きの値、月日がゼロ埋めされていない日付、存在しない日付を指定すると、APIを呼ぶ前に終了コード2を返します。
+
+<!-- exec: api -->
+```bash
+python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
+  --as-of 2026-09-15 --lookback-days 0 --output-dir reports/
+```
+
+日付で固定できるのは決算カレンダーの検索期間だけです。企業情報や株価には後から判明した情報が含まれることがあります。過去の検証には当時取得できたデータを別途用意してください。
+
 ---
 
 ## 5. ワークフロー
@@ -73,7 +87,7 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
 分析スクリプトを実行します：
 
 ```bash
-# デフォルト: 過去2日間の決算、トップ20の結果
+# デフォルト: 当日とその前の2暦日の決算、上位20件
 python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py --output-dir reports/
 
 # カスタムのルックバックと時価総額フィルター
