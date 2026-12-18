@@ -126,6 +126,8 @@ def test_main_records_dated_exclusion_and_continues(mode, bad, tmp_path, monkeyp
     screen_pead.main()
     report = json.loads(next(tmp_path.glob("pead_screener_*.json")).read_text())
     assert [r["symbol"] for r in report["results"]] == ["GOOD"]
+    assert report["evaluation_coverage"]["verdict"] == "partial"
+    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {"invalid_data": 1}
     reason = report["metadata"]["price_bar_gap_exclusions"][0]
     assert reason["symbol"] == "BAD"
     assert "2026-02-13" in reason["reason"]
