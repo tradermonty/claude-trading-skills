@@ -1220,7 +1220,13 @@ def test_live_unchanged_file_skips_text_policy_only_while_identical(
     skill_md.write_text(skill_md.read_text(encoding="utf-8") + "\nOne more line.\n")
     errors = _errors(manifest, src, tmp_path / "changed")
     assert any("differs from the live version" in e for e in errors), errors
-    assert any("directory text policy" not in e for e in errors)
+    assert not any("directory text policy" in e for e in errors), errors
+    # Without the entry, the same edited file meets the text policy.
+    data = json.loads(manifest.read_text())
+    data["live_unchanged"] = {}
+    manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    errors = _errors(manifest, src, tmp_path / "unlisted")
+    assert any("SKILL.md" in e and "fetch tool" in e for e in errors), errors
 
 
 def test_live_unchanged_does_not_exempt_other_files(
@@ -1864,9 +1870,12 @@ def test_market_news_analyst_skill_md_is_the_live_version(real_out: Path) -> Non
     # The directory refused every text change to this file, so the edition ships the live
     # 0.1.1 text byte for byte; live_unchanged records its sha256.
     built = (_real_skill(real_out, "market-news-analyst") / "SKILL.md").read_bytes()
+    # Pinned to the published file at claude-directory 071b914, so the override and the
+    # manifest entry cannot be changed together without editing this test.
+    live_sha = "a5f214725321112f81e7fe2d9385f4f0847129c8a81fb8e90dbaf0e709ebb899"  # pragma: allowlist secret
+    assert hashlib.sha256(built).hexdigest() == live_sha
     data = json.loads((REAL_ROOT / "directory" / "edition.json").read_text())
-    expected = data["live_unchanged"]["market-news-analyst/SKILL.md"]
-    assert hashlib.sha256(built).hexdigest() == expected
+    assert data["live_unchanged"]["market-news-analyst/SKILL.md"] == live_sha
     text = built.decode("utf-8")
     assert text.split("\n")[2].startswith("description: This skill should be used")
 

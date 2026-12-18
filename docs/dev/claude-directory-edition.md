@@ -215,11 +215,14 @@ Each one fails the build. Nothing is only a warning.
   policy: the edition ships the unchanged live image assets, and the directory refuses
   any change to them.
 - `live_unchanged` in `directory/edition.json` maps `<skill>/<path>` to the sha256 of
-  that file in the live version. Such a file skips the directory text policy only while
+  the built file, edition notice included, as published in the live version. Such a
+  file skips the directory text policy only while
   the built bytes still match; any edit fails the build until the text is restored or
   the entry is removed, and an entry for a file the edition does not ship also fails.
   The directory does not re-check text that did not change, so this keeps an older
-  file that predates the policy. The other scans still run on it.
+  file that predates the policy. The other scans still run on it. Never update an entry
+  just to make the build pass: change the file only when the directory accepts text
+  edits to it, then remove the entry.
 
 ## Adding a skill
 
