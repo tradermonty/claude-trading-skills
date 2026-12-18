@@ -27,6 +27,7 @@ recommendations programmatically.
 | Your situation | Start with |
 |---|---|
 | I have 15 minutes each morning before the open | [`market-regime-daily`](https://github.com/tradermonty/claude-trading-skills/blob/main/workflows/market-regime-daily.yaml) |
+| I check US markets after the close | [After-close market review]({{ '/en/playbooks/after-close/' | relative_url }}) |
 | I want to swing trade only when the regime allows it | [`market-regime-daily`](https://github.com/tradermonty/claude-trading-skills/blob/main/workflows/market-regime-daily.yaml) → [`swing-opportunity-daily`](https://github.com/tradermonty/claude-trading-skills/blob/main/workflows/swing-opportunity-daily.yaml) |
 | I review my long-term portfolio weekly | [`core-portfolio-weekly`](https://github.com/tradermonty/claude-trading-skills/blob/main/workflows/core-portfolio-weekly.yaml) |
 | I just closed a trade and want to learn from it | [`trade-memory-loop`](https://github.com/tradermonty/claude-trading-skills/blob/main/workflows/trade-memory-loop.yaml) |
