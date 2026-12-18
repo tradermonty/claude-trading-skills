@@ -248,14 +248,46 @@ def _fetch_reason(client, symbol=None) -> str:
     return "missing_data"
 
 
+def _ordered_rows(payload, client, symbol, limit: int) -> tuple[list[dict], Optional[str]]:
+    """Keep a contiguous prefix so an older row never replaces a malformed one.
+
+    Capture the failure immediately, before a later fetch resets the client.
+    A usable first income statement still supports the payout calculation.
+    """
+    if payload is None or payload == []:
+        return [], _fetch_reason(client, symbol)
+    if not isinstance(payload, list):
+        return [], "invalid_data"
+    rows = payload[:limit]
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            return rows[:index], "invalid_data"
+    return rows, None
+
+
+def _metrics_evidence_reason(key_metrics: list[dict], fetch_reason: Optional[str]) -> Optional[str]:
+    """Check the raw inputs before score fallbacks replace unavailable values."""
+    if fetch_reason:
+        return fetch_reason
+    for field in ("roe", "netProfitMargin", "peRatio", "pbRatio"):
+        value = key_metrics[0].get(field)
+        if value is None:
+            return "missing_data"
+        if not _finite_number(value):
+            return "invalid_data"
+        if field in ("roe", "netProfitMargin") and not _finite_number(value * 100):
+            return "invalid_data"
+    return None
+
+
 def _growth_evidence_reason(income_stmts: list[dict], fetch_reason: Optional[str]) -> Optional[str]:
     """None when revenue and EPS growth were measured, else why they were not.
 
     A CAGR the screen cannot compute from reported non-positive values is still a
     measurement; a missing or non-numeric endpoint value is not.
     """
-    if not income_stmts:
-        return fetch_reason or "missing_data"
+    if fetch_reason:
+        return fetch_reason
     if len(income_stmts) < 4:
         return "insufficient_history"
     for row in (income_stmts[0], income_stmts[3]):
@@ -272,7 +304,7 @@ def _record_coverage(stats, expected, decided, not_evaluated, results) -> None:
     """Store the evaluation_coverage block for the reports (#923).
 
     A symbol is evaluated when a threshold rejected it on usable data, or when it
-    qualified with its revenue/EPS growth measured. Everything else keeps the one
+    qualified with measured growth and scoring inputs. Everything else keeps the one
     reason recorded where its analysis stopped.
     """
     if stats is None:
@@ -318,12 +350,16 @@ def _mark_rate_limited(not_evaluated: dict, decided: set, rows) -> None:
             not_evaluated.setdefault(symbol, "rate_limited")
 
 
-def _mark_growth_evidence(result: dict, not_evaluated: dict, income_stmts, income_reason) -> None:
-    """A qualified row ranks as before, but without measured growth it is not evaluated."""
-    reason = _growth_evidence_reason(income_stmts, income_reason)
-    result["evaluation_unavailable"] = {"revenue_eps_growth": reason} if reason else {}
-    if reason:
-        not_evaluated[result["symbol"]] = reason
+def _mark_evidence(result: dict, not_evaluated: dict, growth_reason, metrics_reason) -> None:
+    """Show both gaps on the row. Count a symbol just once, growth first."""
+    unavailable = {}
+    if growth_reason:
+        unavailable["revenue_eps_growth"] = growth_reason
+    if metrics_reason:
+        unavailable["key_metrics"] = metrics_reason
+    result["evaluation_unavailable"] = unavailable
+    if unavailable:
+        not_evaluated[result["symbol"]] = growth_reason or metrics_reason
 
 
 class FMPPlanRestrictedError(RuntimeError):
@@ -383,7 +419,7 @@ class FMPClient(SharedFMPClient):
     def get_income_statement(self, symbol: str, limit: int = 5) -> Optional[list[dict]]:
         """Get income statement data."""
         result = self._get(f"income-statement/{symbol}", {"limit": limit})
-        return result if result else []
+        return result if result is not None else []
 
     def get_balance_sheet(self, symbol: str, limit: int = 5) -> Optional[list[dict]]:
         """Get balance sheet data."""
@@ -398,7 +434,7 @@ class FMPClient(SharedFMPClient):
     def get_key_metrics(self, symbol: str, limit: int = 5) -> Optional[list[dict]]:
         """Get key financial metrics."""
         result = self._get(f"key-metrics/{symbol}", {"limit": limit})
-        return result if result else []
+        return result if result is not None else []
 
     def get_company_profile(self, symbol: str) -> Optional[dict]:
         """Get company profile including sector information."""
@@ -1205,8 +1241,9 @@ def screen_dividend_growth_pullbacks(
         print(f"  ✓ RSI: {rsi} (oversold)", file=sys.stderr)
 
         # Fetch additional fundamental data
-        income_stmts = _dict_rows(client.get_income_statement(symbol, limit=5))
-        income_reason = _empty_fetch_reason(income_stmts, client, symbol)
+        income_stmts, income_reason = _ordered_rows(
+            client.get_income_statement(symbol, limit=5), client, symbol, limit=4
+        )
         _note_plan_restriction(symbol)
         if client.rate_limit_reached:
             _mark_rate_limited(not_evaluated, decided, candidates[i - 1 :])
@@ -1225,7 +1262,9 @@ def screen_dividend_growth_pullbacks(
             _mark_rate_limited(not_evaluated, decided, candidates[i - 1 :])
             break
 
-        key_metrics = _dict_rows(client.get_key_metrics(symbol, limit=1))
+        key_metrics, metrics_reason = _ordered_rows(
+            client.get_key_metrics(symbol, limit=1), client, symbol, limit=1
+        )
         _note_plan_restriction(symbol)
         if client.rate_limit_reached:
             _mark_rate_limited(not_evaluated, decided, candidates[i - 1 :])
@@ -1267,7 +1306,6 @@ def screen_dividend_growth_pullbacks(
             continue
 
         # Extract additional metrics
-        income_stmts[0] if income_stmts else {}
         latest_metrics = key_metrics[0] if key_metrics else {}
 
         # Check if this is a REIT (uses different payout ratio calculation)
@@ -1327,7 +1365,12 @@ def screen_dividend_growth_pullbacks(
             "roe": _finite_percent(latest_metrics.get("roe")),
             "profit_margin": _finite_percent(latest_metrics.get("netProfitMargin")),
         }
-        _mark_growth_evidence(result, not_evaluated, income_stmts, income_reason)
+        _mark_evidence(
+            result,
+            not_evaluated,
+            _growth_evidence_reason(income_stmts, income_reason),
+            _metrics_evidence_reason(key_metrics, metrics_reason),
+        )
 
         # Calculate composite score
         result["composite_score"] = analyzer.calculate_composite_score(result)
@@ -1389,9 +1432,14 @@ def _coverage_line(coverage: Optional[dict]) -> str:
 
 
 def _unavailable_note(stock: dict) -> str:
-    """A '**Growth:** *not measured*' line for a row ranked without measured growth."""
-    reason = (stock.get("evaluation_unavailable") or {}).get("revenue_eps_growth")
-    return f"**Growth:** *not measured* ({reason})\n" if reason else ""
+    """Identify the assumptions behind a fallback ranking."""
+    unavailable = stock.get("evaluation_unavailable") or {}
+    note = ""
+    if "revenue_eps_growth" in unavailable:
+        note += f"**Growth:** *not measured* ({unavailable['revenue_eps_growth']})\n"
+    if "key_metrics" in unavailable:
+        note += f"**Key metrics:** *incomplete* ({unavailable['key_metrics']})\n"
+    return note
 
 
 def generate_markdown_report(
@@ -1453,8 +1501,8 @@ qualified: the result is **undetermined**. See the not-evaluated reasons above.
         if incomplete:
             report += (
                 "> **Partial evaluation:** some requested symbols were not evaluated (reasons "
-                "above), so a qualifying stock may be missing from this list. A row marked "
-                "**Growth:** *not measured* ranks on unverified revenue/EPS growth.\n\n"
+                "above), so a qualifying stock may be missing from this list. Flagged rows "
+                "may have unverified growth or use fallback scores for missing key metrics.\n\n"
             )
         for i, stock in enumerate(results, 1):
             rsi_interpretation = (

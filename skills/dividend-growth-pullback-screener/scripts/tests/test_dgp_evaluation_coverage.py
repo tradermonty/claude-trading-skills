@@ -13,6 +13,7 @@ import json
 import sys
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -296,15 +297,16 @@ def test_empty_universe_is_not_evaluable(mod, contract, fake):
 UNIVERSE = [_stock(s) | {"marketCap": 5e10} for s in ("AAA", "BBB", "CCC")]
 
 
-def _run_cli(mod, monkeypatch, tmp_path, capsys, get):
+def _run_cli(mod, monkeypatch, tmp_path, capsys, get=None):
     fake_script = tmp_path / "skills" / "dividend-growth-pullback-screener" / "scripts" / "x.py"
     fake_script.parent.mkdir(parents=True)
     # Load the vendored contract before __file__ moves the logs dir to tmp_path.
     mod._load_coverage()
     monkeypatch.setattr(mod, "__file__", str(fake_script))
     monkeypatch.setenv("FMP_API_KEY", "fake")
-    monkeypatch.setattr(mod.FMPClient, "_get", get)
-    monkeypatch.setattr(mod.FMPClient, "get_historical_prices", lambda self, s, days=30: None)
+    if get is not None:
+        monkeypatch.setattr(mod.FMPClient, "_get", get)
+        monkeypatch.setattr(mod.FMPClient, "get_historical_prices", lambda self, s, days=30: None)
     monkeypatch.setattr("sys.argv", ["screen_dividend_growth_rsi.py"])
     code = 0
     try:
@@ -354,3 +356,108 @@ def test_cli_quiet_day_keeps_no_stocks_qualified(mod, contract, monkeypatch, tmp
     assert "**Evaluated:** 3 / 3 symbols (complete)" in markdown
     assert "No Stocks Qualified" in markdown
     assert "undetermined" not in markdown
+
+
+@pytest.fixture
+def http_data(mod, monkeypatch):
+    """Exercise the stable endpoint adapters, including failed HTTP requests."""
+    income = [dict(row, date=f"{2025 - i}-12-31") for i, row in enumerate(_income())]
+    income[4]["revenue"] = 1600  # Would turn growth negative if 2021 replaced 2022.
+    data = {
+        "company-screener": UNIVERSE[:1],
+        "dividends": GOOD_DIVIDENDS["historical"],
+        "historical-price-eod/full": _oversold(),
+        "income-statement": income,
+        "balance-sheet-statement": HEALTHY,
+        "cash-flow-statement": [{"dividendsPaid": -200, "freeCashFlow": 800}],
+        "key-metrics": [
+            {"returnOnEquity": 0.25, "netProfitMargin": 0.22, "peRatio": 12, "pbRatio": 2}
+        ],
+    }
+
+    def get(self, url, params=None, timeout=None):
+        response = data[url.split("/stable/")[1]]
+        status = response if isinstance(response, int) else 200
+        return SimpleNamespace(status_code=status, text="fixture", json=lambda: response)
+
+    monkeypatch.setattr(mod.requests.Session, "get", get)
+    monkeypatch.setattr(mod.FMPClient, "RATE_LIMIT_DELAY", 0)
+    return data
+
+
+@pytest.mark.parametrize("bad_index", [None, 0, 1, 2, 3, 4])
+def test_cli_income_window_keeps_original_positions(
+    mod, monkeypatch, tmp_path, capsys, http_data, bad_index
+):
+    if bad_index is not None:
+        http_data["income-statement"][bad_index] = None
+    code, payload, markdown, err = _run_cli(mod, monkeypatch, tmp_path, capsys)
+    assert code == 0
+    assert "ZERO_RESULT_REASON" not in err
+    assert "No Stocks Qualified" not in markdown
+    (row,) = payload["stocks"]
+    block = payload["evaluation_coverage"]
+    if bad_index in (None, 4):
+        assert row["revenue_cagr_3y"] == 7.72
+        assert row["composite_score"] == 100
+        assert block["verdict"] == "complete"
+    else:
+        assert row["revenue_cagr_3y"] is None and row["eps_cagr_3y"] is None
+        assert row["evaluation_unavailable"] == {"revenue_eps_growth": "invalid_data"}
+        assert block["not_evaluated_reasons"] == {"invalid_data": 1}
+        assert block["verdict"] == "not_evaluable"
+        assert "**Growth:** *not measured* (invalid_data)" in markdown
+
+
+@pytest.mark.parametrize(("status", "reason"), [(503, "provider_error"), (402, "plan_gated")])
+def test_cli_key_metrics_failure_keeps_score_and_reports_reason(
+    mod, monkeypatch, tmp_path, capsys, http_data, status, reason
+):
+    http_data["key-metrics"] = status
+    code, payload, markdown, err = _run_cli(mod, monkeypatch, tmp_path, capsys)
+    assert code == 0
+    assert "ZERO_RESULT_REASON" not in err
+    (row,) = payload["stocks"]
+    assert row["composite_score"] == 79
+    assert row["evaluation_unavailable"] == {"key_metrics": reason}
+    block = payload["evaluation_coverage"]
+    assert block["verdict"] == "not_evaluable"
+    assert block["not_evaluated_reasons"] == {reason: 1}
+    assert f"**Key metrics:** *incomplete* ({reason})" in markdown
+    assert "**Evaluated:** 0 / 1 symbols (not_evaluable)" in markdown
+
+
+def test_unavailable_components_count_once_and_measured_rejection_still_counts(mod, contract, fake):
+    fake.registry = {
+        "screen": [_stock("BOTH"), _stock("REJECT")],
+        "income": {
+            "BOTH": {"error": "invalid statement"},
+            "REJECT": [{"revenue": 1, "eps": 1}, *_income()[1:]],
+        },
+        "fail": {("metrics", symbol): HTTP_503 for symbol in ("BOTH", "REJECT")},
+    }
+    rows, block = _screen(mod, contract)
+    assert [row["symbol"] for row in rows] == ["BOTH"]
+    assert rows[0]["evaluation_unavailable"] == {
+        "revenue_eps_growth": "invalid_data",
+        "key_metrics": "provider_error",
+    }
+    assert block["verdict"] == "partial"
+    assert block["not_evaluated_reasons"] == {"invalid_data": 1}
+
+
+@pytest.mark.parametrize(
+    ("metrics", "reason"),
+    [
+        ([], "missing_data"),
+        ({"error": "unusable"}, "invalid_data"),
+        ([None, {"roe": 0.25}], "invalid_data"),
+        ([{"roe": 0, "netProfitMargin": 0, "peRatio": 12}], "missing_data"),
+        ([{"roe": 0, "netProfitMargin": 0, "peRatio": 12, "pbRatio": "n/a"}], "invalid_data"),
+    ],
+)
+def test_missing_or_invalid_score_inputs(mod, contract, fake, metrics, reason):
+    fake.registry = {"screen": [_stock("A")], "metrics": {"A": metrics}}
+    rows, block = _screen(mod, contract)
+    assert rows[0]["evaluation_unavailable"] == {"key_metrics": reason}
+    assert block["not_evaluated_reasons"] == {reason: 1}

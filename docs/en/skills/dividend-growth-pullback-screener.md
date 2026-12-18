@@ -211,9 +211,11 @@ Missing/null or invalid eligible dividend payments are missing evidence, not a m
 
 JSON reports `evaluation_coverage` at the top level over the requested symbols (the FINVIZ symbols,
 or the FMP screener candidates after `--max-candidates`). A symbol is evaluated when a threshold
-rejected it on usable data, or when it qualified with revenue and EPS growth measured from four
-annual income statements. Other symbols count once under `rate_limited`, `plan_gated`,
-`provider_error`, `missing_data`, `invalid_data`, `insufficient_history` or `analysis_failed`.
-A qualified row without measured growth keeps its rank, and its JSON `evaluation_unavailable`
-names the reason. Markdown and the console summary print evaluated / total, and an incomplete
+rejected it on usable data, or when it qualified with measured revenue and EPS growth and usable
+ROE, net profit margin, P/E and P/B. Growth uses the first four annual statements. A malformed
+row cannot be replaced by an older year. Other symbols count once under `rate_limited`,
+`plan_gated`, `provider_error`, `missing_data`, `invalid_data`, `insufficient_history` or
+`analysis_failed`. Qualified rows keep their ranking rules. Their JSON `evaluation_unavailable`
+and Markdown notes flag missing growth or key metrics. If both are missing, the summary counts
+the growth reason. Markdown and the console print evaluated / total, and an incomplete
 empty report says the result is undetermined.

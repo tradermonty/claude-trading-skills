@@ -170,13 +170,19 @@ warning that ranked rows may retain fallback scores.
 
 ## Eighth producer: dividend growth pullback screening
 
-The universe is the requested symbols: the FINVIZ pre-screen symbols, or the
-FMP company-screener candidates after `--max-candidates`. Rows without a symbol
-name no member. A symbol is evaluated when a threshold rejected it on usable
-data (the decisions the zero-result reason already counts), or when it qualified
-with revenue and EPS growth measured: four annual income statements whose latest
-and three-years-earlier `revenue` and `eps` are numbers. A CAGR the screen
-cannot compute from reported nonpositive values is still a measurement.
+The universe contains the FINVIZ pre-screen symbols or the FMP company-screener
+candidates after `--max-candidates`. Rows without a symbol name no member.
+A rejection based on a measured threshold counts as evaluated. A qualifying
+symbol needs both growth and key metrics to count as evaluated.
+
+- Growth uses the first four annual income statements in their original order.
+  A non-object in those four positions is `invalid_data`. An older row cannot
+  replace it, and that window cannot trigger a growth rejection. The first and
+  fourth rows need numeric `revenue` and `eps`. A reported nonpositive value
+  still counts as measured even when the screen cannot compute a CAGR.
+- Key metrics need finite `roe`, `netProfitMargin`, `peRatio` and `pbRatio` in the
+  latest row. The percentage conversions must also be finite. Missing or null
+  inputs count as `missing_data`, and unusable values count as `invalid_data`.
 
 Each other symbol gets the reason recorded where its analysis stopped. A failed
 fetch is `rate_limited` (the client's rate-limit stop), `provider_error` (HTTP
@@ -192,13 +198,16 @@ measured failure takes the balance-sheet fetch's reason, else `missing_data`.
 When the rate limit stops the run, the current symbol and every later one are
 `rate_limited`.
 
-A qualified row without measured growth keeps its rank and score, as before, and
-its `evaluation_unavailable` maps `revenue_eps_growth` to the reason; it is not
-evaluated. JSON carries the block at the top level; Markdown prints evaluated /
-total under the qualified count, and so does the closing console summary. An
-empty report that is not `complete` says the result is **undetermined** rather
-than "No Stocks Qualified". The plan-restricted runs that already exit 1 without
-a report are unchanged, and `ZERO_RESULT_REASON` codes and exit codes are too.
+Qualified rows keep their scores and ranking rules even when evidence is
+incomplete. The row's `evaluation_unavailable` maps `revenue_eps_growth` and
+`key_metrics` to the reasons for any gaps. If both are unavailable, the report
+shows both, and the summary counts the symbol once under the growth reason.
+
+JSON carries the coverage block at the top level. Markdown and the closing
+console summary show evaluated / total under the qualified count. An empty
+report with incomplete coverage says the result is **undetermined**. Existing
+plan-restricted exits without a report, `ZERO_RESULT_REASON` codes and exit
+codes are unchanged.
 
 ## Consumers and replay
 

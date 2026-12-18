@@ -209,4 +209,4 @@ label/frequency に特別配当・補足配当・一時配当・追加配当と�
 
 ### 評価カバレッジ
 
-JSONはトップレベルに `evaluation_coverage` を出力します。対象はリクエストした銘柄（FINVIZの銘柄、または `--max-candidates` 適用後のFMPスクリーナー候補）です。使用可能なデータで基準により不合格となった銘柄、または4期分の年次損益計算書から売上高とEPSの成長率を測定して合格した銘柄を評価済みとします。それ以外の銘柄は `rate_limited`、`plan_gated`、`provider_error`、`missing_data`、`invalid_data`、`insufficient_history`、`analysis_failed` のいずれか1つに集計します。成長率を測定できなかった合格銘柄は順位を維持し、JSONの `evaluation_unavailable` に理由を記録します。Markdownとコンソールの要約には評価済み数 / 総数を表示し、未完了の0件レポートは結果を「判定不能（undetermined）」と表示します。
+JSONはトップレベルに `evaluation_coverage` を出力します。対象はリクエストした銘柄（FINVIZの銘柄、または `--max-candidates` 適用後のFMPスクリーナー候補）です。実測値で基準に届かなかった銘柄と、売上高・EPSの成長率に加えてROE・純利益率・PER・PBRの算出根拠がそろった合格銘柄を評価済みとします。成長率には直近4期の年次損益計算書を使用し、不正な行を古い年度で補いません。未評価の銘柄は `rate_limited`、`plan_gated`、`provider_error`、`missing_data`、`invalid_data`、`insufficient_history`、`analysis_failed` のいずれか1つに集計します。合格銘柄の順位付けのルールは変えず、成長率や主要指標の欠損理由をJSONの `evaluation_unavailable` とMarkdownの銘柄別注記に示します。両方が欠けた銘柄は成長率の欠損理由で1回だけ集計します。Markdownとコンソールの要約には評価済み数 / 総数を表示し、未完了の0件レポートは結果を「判定不能（undetermined）」と表示します。
