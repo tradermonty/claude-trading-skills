@@ -1,12 +1,15 @@
 """Tests for scripts/smoke_contracts_runner.py (issue #349).
 
 Execution apparatus is isolated behind `run_command`/`create_venv` so these
-unit tests monkeypatch them (no real venvs, no real processes, no network).
+unit tests monkeypatch them. The CLI regression stops at table validation,
+before any environment creation, installation, or network access.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -36,6 +39,37 @@ def _manifest(root: Path, skill_id: str, text: str) -> Path:
     manifest = skill_dir / "requirements.txt"
     manifest.write_text(text, encoding="utf-8")
     return manifest
+
+
+def test_nested_venv_uses_interpreter_links_on_posix(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(runner.venv, "create", lambda path, **opts: calls.append((path, opts)))
+    assert runner.create_venv(tmp_path) == tmp_path
+    assert calls == [(tmp_path, {"with_pip": True, "symlinks": os.name == "posix"})]
+
+
+def test_cli_writes_failure_evidence_and_exits_nonzero(tmp_path):
+    # The nightly invokes the file. Direct main() calls bypass the entry point.
+    _manifest(tmp_path, "demo", "invalid requirement!\n")
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS_DIR / "smoke_contracts_runner.py"),
+            "--root",
+            str(tmp_path),
+            "--output",
+            "deps-nightly-smoke.json",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 1, result.stdout + result.stderr
+    evidence = json.loads((tmp_path / "deps-nightly-smoke.json").read_text(encoding="utf-8"))
+    assert evidence["outcome"] == "fail"
+    assert evidence["skills"] == []
+    assert any("demo: line 1: invalid requirement" in p for p in evidence["table_problems"])
 
 
 def _base(root, monkeypatch, created=None):

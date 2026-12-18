@@ -20,6 +20,7 @@ NOW = "2026-10-17T12:00:00Z"
 RUN_TIME = "2026-10-15T10:00:00Z"
 RUN = {
     "id": 101,
+    "status": "completed",
     "conclusion": "success",
     "head_branch": "main",
     "event": "push",
@@ -55,8 +56,15 @@ class FakeGitHub:
         self.artifacts = [{**ARTIFACT, "workflow_run": dict(ARTIFACT["workflow_run"])}]
         self.payload = archive()
         self.downloaded = []
+        self.latest = []
+        self.jobs = []
+        self.nightly = []
+        self.nightly_artifacts = []
 
-    def pages(self, endpoint):
+    def pages(self, endpoint, *, key=None):
+        if key == "jobs":
+            assert endpoint == "actions/runs/102/jobs?filter=latest&per_page=100"
+            return self.jobs
         assert endpoint == "issues?state=open&per_page=100"
         return [
             {"title": "[P0] failure", "labels": []},
@@ -66,14 +74,24 @@ class FakeGitHub:
         ]
 
     def get(self, endpoint):
+        if endpoint.startswith("actions/workflows/packaged-deps-nightly.yml/runs?"):
+            assert "event=schedule&status=completed" in endpoint
+            return {"workflow_runs": self.nightly}
+        if endpoint.startswith("actions/runs/103/artifacts?name=packaged-deps-nightly-report"):
+            return {"total_count": len(self.nightly_artifacts), "artifacts": self.nightly_artifacts}
         if endpoint.startswith("actions/workflows/ci.yml/runs?"):
+            if "status=completed" in endpoint:
+                return {"workflow_runs": self.latest}
             return {"workflow_runs": self.runs}
-        assert endpoint == "actions/runs/101/artifacts?per_page=100"
+        assert (
+            endpoint
+            == "actions/runs/101/artifacts?name=executable-code-coverage-report&per_page=100"
+        )
         return {"total_count": len(self.artifacts), "artifacts": self.artifacts}
 
     def artifact(self, artifact_id):
         self.downloaded.append(artifact_id)
-        return self.payload
+        return self.nightly_payload if artifact_id == 203 else self.payload
 
 
 @pytest.fixture
@@ -276,6 +294,7 @@ def test_workflow_validates_bot_updates_without_recursive_ci():
     )
     job = workflow["jobs"]["refresh"]
     assert job["permissions"] == {"contents": "write", "pull-requests": "write", "actions": "read"}
+    assert job["steps"][0]["with"]["fetch-depth"] == 0
     scripts = "\n".join(step.get("run", "") for step in job["steps"])
     for required in (
         "pytest",
@@ -292,3 +311,165 @@ def test_workflow_validates_bot_updates_without_recursive_ci():
     assert "--body-file" in publisher
     assert "--force " not in publisher
     assert "--force-with-lease=" in publisher
+
+
+def test_beta_dates_have_their_own_evidence(root, monkeypatch):
+    def dates(path, sha, ids):
+        assert (path, sha, ids) == (root, SHA, {"beta"})
+        return {"beta": "2026-04-01"}
+
+    monkeypatch.setattr(refresh, "beta_since", dates)
+    snapshot = refresh.collect(root, FakeGitHub(), NOW, SHA)
+    assert snapshot["beta_since"] == {"beta": "2026-04-01"}
+    assert snapshot["input_provenance"]["beta_since"]["commit"] == SHA
+
+
+def metadata_job():
+    return {
+        "name": "Metadata + Workflow checks",
+        "run_id": 102,
+        "head_sha": "b" * 40,
+        "steps": [
+            {"name": name, "status": "completed", "conclusion": "success"}
+            for names in refresh.DRIFT_STEPS.values()
+            for name in names
+        ],
+    }
+
+
+def test_newer_failed_ci_does_not_borrow_green_drift_results_from_coverage(root):
+    gh = FakeGitHub()
+    gh.latest = [
+        {
+            **RUN,
+            "id": 102,
+            "head_sha": "b" * 40,
+            "conclusion": "failure",
+            "html_url": "https://github.com/owner/repo/actions/runs/102",
+        }
+    ]
+    gh.jobs = [metadata_job()]
+    for step in gh.jobs[0]["steps"]:
+        if step["name"] == "Skill docs drift check":
+            step["conclusion"] = "failure"
+        if step["name"] == "Navigator snapshot drift check":
+            step["conclusion"] = "skipped"
+    gh.jobs[0]["steps"].extend([{"name": "Run setup"}] * 2)
+    snapshot = refresh.collect(root, gh, NOW, SHA)
+    assert snapshot["drift_status"] == {"docs": "check failed", "package": "clean"}
+    assert snapshot["input_provenance"]["drift_status"]["commit"] == "b" * 40
+    assert snapshot["input_provenance"]["per_skill_coverage_pct"]["commit"] == SHA
+
+
+def test_missing_step_never_counts_as_clean_even_on_green_run(root):
+    gh = FakeGitHub()
+    gh.latest = [{**RUN, "id": 102, "head_sha": "b" * 40}]
+    gh.jobs = [metadata_job()]
+    gh.jobs[0]["steps"] = [
+        s for s in gh.jobs[0]["steps"] if s["name"] != "Skillset docs drift check"
+    ]
+    assert refresh.collect(root, gh, NOW, SHA)["drift_status"] == {
+        "navigator": "clean",
+        "package": "clean",
+    }
+
+
+@pytest.mark.parametrize("bad", ["sha", "run", "duplicate", "duplicate-step"])
+def test_drift_identity_checks(root, bad):
+    gh = FakeGitHub()
+    gh.latest = [{**RUN, "id": 102, "head_sha": "b" * 40}]
+    gh.jobs = [metadata_job()]
+    if bad == "sha":
+        gh.jobs[0]["head_sha"] = SHA
+    elif bad == "run":
+        gh.jobs[0]["run_id"] = 101
+    elif bad == "duplicate":
+        gh.jobs *= 2
+    else:
+        gh.jobs[0]["steps"] *= 2
+    with pytest.raises(refresh.RefreshError):
+        refresh.collect(root, gh, NOW, SHA)
+
+
+def test_job_pagination_and_step_names_match_workflow(monkeypatch):
+    monkeypatch.setattr(refresh, "command", lambda _: b'[{"jobs":[1]}, {"jobs":[2]}]')
+    assert refresh.GitHub("owner/repo").pages("jobs?per_page=100", key="jobs") == [1, 2]
+    workflow = yaml.safe_load(
+        (Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml").read_text()
+    )
+    job = workflow["jobs"]["metadata"]
+    assert job["name"] == metadata_job()["name"]
+    actual = [step.get("name") for step in job["steps"]]
+    for step in metadata_job()["steps"]:
+        assert actual.count(step["name"]) == 1
+
+
+def nightly_zip(rows=None):
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as zf:
+        zf.writestr("deps-report.json", json.dumps({"skills": []}))
+        if rows is not None:
+            zf.writestr("deps-nightly-smoke.json", json.dumps({"skills": rows}))
+    return output.getvalue()
+
+
+def test_nightly_counts_commands_even_when_incomplete_but_ignores_skips(root):
+    gh = FakeGitHub()
+    gh.nightly = [
+        {
+            **RUN,
+            "event": "schedule",
+            "id": 103,
+            "head_sha": "c" * 40,
+            "html_url": "https://github.com/owner/repo/actions/runs/103",
+        }
+    ]
+    gh.nightly_artifacts = [
+        {
+            "id": 203,
+            "name": "packaged-deps-nightly-report",
+            "expired": False,
+            "workflow_run": {"id": 103, "head_sha": "c" * 40},
+        }
+    ]
+    gh.nightly_payload = nightly_zip()
+    missing = refresh.collect(root, gh, NOW, SHA)
+    assert missing["executed_smoke_count"] == refresh.NOT_YET_MEASURED
+    assert "executed_smoke_count" not in missing["input_provenance"]
+    executed = {
+        "script": "test.py",
+        "skipped": False,
+        "expect_exit_match": True,
+        "expect_out_match": True,
+    }
+    gh.nightly_payload = nightly_zip(
+        [
+            {"id": "a", "contracts": [executed, {"skipped": True}]},
+            {"id": "b", "contracts": [{**executed, "expect_out_match": False}]},
+            {"id": "pending", "contracts": []},
+        ]
+    )
+    result = refresh.collect(root, gh, NOW, SHA)
+    assert result["executed_smoke_count"] == 2
+    assert result["input_provenance"]["executed_smoke_count"]["source"].endswith(
+        "/103/artifacts/203"
+    )
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [{"id": "a", "contracts": [{"skipped": 0}]}],
+        [{"id": "a", "contracts": [{"skipped": False}]}],
+        [{"id": "a", "contracts": []}, {"id": "a", "contracts": []}],
+        [{"id": "a"}],
+    ],
+)
+def test_smoke_rejects_malformed_or_duplicate_evidence(rows):
+    with pytest.raises(refresh.RefreshError):
+        refresh.smoke_count(nightly_zip(rows))
+
+
+def test_nightly_harness_failure_does_not_publish_an_undercount():
+    failed = {"id": "a", "contracts_status": "not_run", "outcome": "fail", "contracts": []}
+    assert refresh.smoke_count(nightly_zip([failed])) is None

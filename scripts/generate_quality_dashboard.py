@@ -187,7 +187,7 @@ def compute_metrics(project_root: Path) -> dict[str, Any]:
             continue
         since = beta_since_raw.get(sid)
         since_date = _parse_date(since)
-        if as_of_date is not None and since_date is not None:
+        if as_of_date is not None and since_date is not None and since_date <= as_of_date:
             days_in_beta[sid] = (as_of_date - since_date).days
         else:
             days_in_beta[sid] = NOT_YET_MEASURED
@@ -483,6 +483,12 @@ def render_page(metrics: dict[str, Any], lang: str) -> str:
     # Beta pipeline
     buf.append(f"## {t['beta_pipeline']}")
     buf.append("")
+    buf.append(
+        "Days since the current beta period began on main, through the snapshot date (UTC)."
+        if lang == "en"
+        else "main で現在のベータ期間が始まった日から集計日までの経過日数です（UTC基準）。"
+    )
+    buf.append("")
     buf.append(f"| {t['beta_skill']} | {t['beta_days']} |")
     buf.append("|---|---:|")
     beta_days = metrics["days_in_beta"]
@@ -592,6 +598,15 @@ def render_page(metrics: dict[str, Any], lang: str) -> str:
         "High-severity count is a repository-wide P0/P1 title/label proxy, not per-skill release clearance."
         if english
         else "高深刻度件数はリポジトリ全体の P0/P1 タイトル・ラベルによる集計であり、各スキルのリリース承認ではありません。"
+    )
+    buf.append("")
+    buf.append(
+        "Drift rows show individual checks from the latest completed main push CI run. "
+        "The smoke count includes executed commands in the latest completed nightly report, "
+        "including failures and excluding skips."
+        if english
+        else "差分欄は main への push で直近に完了した CI の個別検査結果です。"
+        "スモーク実行件数は直近に完了した夜間検査のコマンド数で、失敗を含み、スキップを除きます。"
     )
     buf.append("")
     buf.append(f"| {t['metric']} | {t['value']} |")

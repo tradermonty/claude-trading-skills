@@ -12,6 +12,7 @@ directory to the front of ``sys.path`` while retaining per-skill module identity
 """
 
 import ipaddress
+import os
 import socket
 import sys
 from collections import Counter
@@ -148,7 +149,7 @@ def pytest_sessionfinish(session, exitstatus):
 
 
 _ROOT = Path(__file__).resolve().parent
-_SKILLS_MARKER = f"{_ROOT}/skills/"
+_SKILLS_MARKER = f"{_ROOT / 'skills'}{os.sep}"
 
 
 def _conflicting_basenames():

@@ -164,6 +164,8 @@ DIRECTORY_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("browser script object (window. or document.)", re.compile(r"\b(?:window|document)\.\w")),
     ("subagent word", re.compile(r"sub-?agent", re.IGNORECASE)),
     ("HTML tag (<script or <a )", re.compile(r"<script|<a\s", re.IGNORECASE)),
+    # The directory refused 0.2.2 for "WebFetch ... URLs" (download, web address).
+    ("fetch tool or URL word", re.compile(r"\bWebFetch\b|\bURLs?\b", re.IGNORECASE)),
 )
 
 # Executable content that Markdown itself can carry.

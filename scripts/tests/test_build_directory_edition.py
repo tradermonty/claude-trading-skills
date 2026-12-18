@@ -689,7 +689,7 @@ def test_rejects_allowed_tools_with_bash(
 
 
 def test_accepts_allowed_tools_without_bash(manifest: Path, src: Path, tmp_path: Path) -> None:
-    _insert_frontmatter(src, "allowed-tools: Read, WebSearch, WebFetch\n")
+    _insert_frontmatter(src, "allowed-tools: Read, WebSearch\n")
     _build(manifest, src, tmp_path / "out")
 
 
@@ -1136,6 +1136,9 @@ def test_text_scan_additions_accept(text: str, manifest: Path, src: Path, tmp_pa
         ("Visit example.jp today.", "domain"),
         ("Visit example.uk today.", "domain"),
         ("Visit example.cn today.", "domain"),
+        ("Use WebFetch for news.", "fetch tool or URL word"),
+        ("Fetch specific URLs from sources.", "fetch tool or URL word"),
+        ("Open the URL.", "fetch tool or URL word"),
     ],
 )
 def test_directory_text_policy_rejects(
@@ -1167,6 +1170,7 @@ def test_directory_text_policy_rejects(
         "Brewer and Pipette are names, not tools.",
         "| a | b |",
         "Array index [0] and [1] shown.",
+        "Use web search tools and open specific articles from official sources.",
     ],
 )
 def test_directory_text_policy_accepts_plain_text(
@@ -1788,15 +1792,28 @@ def test_market_news_analyst_is_upstream_plus_the_notice(real_out: Path) -> None
     description = built_lines[2]
     assert description.startswith("description: Ranks recent market-moving news by impact")
     assert len(description) < len(up_lines[2])
-    # Exact edits: the description, one source line and the two fence lines.
+    # Exact edits: the description, the WebFetch/URL wording, one source line and the
+    # two fence lines. The intro paragraph only swaps its tool phrase.
     removed, added = _changed_lines(up_lines[3:], built_lines[3:])
-    assert removed == [
+    intro_up, intro_built = removed[0], added[0]
+    assert intro_up.replace("using WebSearch and WebFetch tools,", "using web search tools,") == (
+        intro_built
+    )
+    assert removed[1:] == [
+        "- **Tools:** WebSearch and WebFetch tools must be available for news collection",
+        "### Step 1: News Collection via WebSearch/WebFetch",
         "1. Official sources: FederalReserve.gov, SEC.gov (EDGAR), Treasury.gov, BLS.gov",
+        "- Use WebFetch for specific URLs from official sources or major news outlets",
         "```",
         "```",
+        "- Use WebSearch and WebFetch tools to collect news automatically",
     ]
-    assert added == [
-        "1. Official sources: Federal Reserve, SEC (EDGAR), Treasury, Bureau of Labor Statistics"
+    assert added[1:] == [
+        "- **Tools:** Web search tools must be available for news collection",
+        "### Step 1: News Collection via Web Search",
+        "1. Official sources: Federal Reserve, SEC (EDGAR), Treasury, Bureau of Labor Statistics",
+        "- Open specific articles from official sources or major news outlets",
+        "- Use web search tools to collect news automatically",
     ]
     assert built_lines[:2] == up_lines[:2]
 

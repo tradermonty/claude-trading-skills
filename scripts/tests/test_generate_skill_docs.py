@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 # Import from parent scripts/ directory
+import shutil
 import sys
 import textwrap
 from pathlib import Path
@@ -10,6 +11,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from check_skill_catalog import validate_catalogs
 from generate_skill_docs import (
     HAND_WRITTEN,
     NAV_ORDER_START,
@@ -1046,6 +1048,59 @@ class TestUpdateCatalogApiMatrix:
             encoding="utf-8",
         )
         return catalog
+
+    def test_single_skill_keeps_bilingual_catalogs_byte_identical(self, tmp_path):
+        """An unrelated --skill run must leave every API row intact (#1084)."""
+        root = Path(__file__).resolve().parents[2]
+        shutil.copyfile(root / "skills-index.yaml", tmp_path / "skills-index.yaml")
+        docs = tmp_path / "docs"
+        originals = {}
+        for lang in ("en", "ja"):
+            for name in ("skill-catalog.md", "skills/index.md"):
+                path = docs / lang / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                originals[path] = (root / "docs" / lang / name).read_bytes()
+                path.write_bytes(originals[path])
+
+        for _ in range(2):
+            assert main(["--docs-dir", str(docs), "--skill", "event-edge-miner"]) == 0
+            assert {path: path.read_bytes() for path in originals} == originals
+            # Require exactly one API row per canonical skill in both languages.
+            validate_catalogs(tmp_path)
+
+    def test_missing_rows_use_index_identity_and_localized_values(self, tmp_skill, tmp_claude_md):
+        docs = tmp_skill / "docs"
+        en = self._make_en_catalog(docs)
+        ja = self._make_ja_catalog(docs)
+        (tmp_skill / "skills-index.yaml").write_text(
+            "skills:\n"
+            "  - id: test-skill\n"
+            "    display_name: Custom 7% Study\n"
+            "    integrations: [{id: fmp, requirement: recommended}]\n",
+            encoding="utf-8",
+        )
+        for _ in range(2):
+            assert main([*_base_args(tmp_skill, tmp_claude_md), "--skill", "test-skill"]) == 0
+            for path, row in (
+                (en, "| Custom 7% Study | Recommended | -- | -- |"),
+                (ja, "| Custom 7% Study | 推奨 | - | - |"),
+            ):
+                text = path.read_text(encoding="utf-8")
+                assert text.count(row) == 1
+                assert "Test Skill" not in text
+
+    def test_standalone_skills_directory_uses_claude_display_name(self, tmp_path, tmp_claude_md):
+        skill = tmp_path / "skills" / "stockbee-20pct-study"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: stockbee-20pct-study\n---\n", encoding="utf-8")
+        en = self._make_en_catalog(tmp_path / "docs")
+        ja = self._make_ja_catalog(tmp_path / "docs")
+        for _ in range(2):
+            assert main(_base_args(tmp_path, tmp_claude_md)) == 0
+            for path in (en, ja):
+                text = path.read_text(encoding="utf-8")
+                assert text.count("| Stockbee 20% Study |") == 1
+                assert "20pct" not in text
 
     def test_adds_missing_skill_to_en_matrix(self, tmp_path):
         docs_dir = tmp_path / "docs"
