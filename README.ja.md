@@ -43,6 +43,16 @@ English README is available at [`README.md`](README.md).
 
 完全自動売買、売買シグナルの丸投げ、短期スキャルピングを主目的にする人向けではありません。
 
+## 環境ごとの始め方
+
+手元にあるものに合わせて1行選んでください。詳しい手順はここに繰り返さず、各行からリンクしています。
+
+| やりたいこと | 始める場所 | 必要なもの |
+| --- | --- | --- |
+| まずブラウザで一部のスキルを見たい | [TraderMonty Research プラグイン](docs/ja/getting-started.md#claude-web-app-で試す-tradermonty-research-プラグイン)を入れ、「AAPL を分析して」「今週の相場を動かしたニュースは？」と頼む | Claude Web アカウント。[`directory/edition.json`](directory/edition.json) にある調査系スキルのみで、Python・APIキー・スクリプトは不要 |
+| 市場データのAPIキーなしで、手元で判断とリスクを見直したい | [オフライン・クイックスタート](docs/ja/offline-quickstart.md)の架空データ実習、続いて[APIキー不要の入口](#api-キー不要の入口) | Python 3.11.5+、`uv`、自分で用意する公開CSVやローカルファイル。有料APIは不要だが「外部データなし」ではない |
+| Claude Code で全スキルを使いたい | [プラグイン一式](docs/ja/getting-started.md#claude-code-のプラグインとして入れるおすすめ)と[スキル別のAPI要件](docs/ja/skill-catalog.md#api要件マトリクス)。1つだけなら[`.skill` の個別アップロード](#claudeウェブアプリで使う場合) | Claude Code アカウント、Python、スキルごとに書かれたAPIキー |
+
 ## おすすめの始め方
 
 初めて使う場合は、以下のいずれかの運用ワークフローから始めてください。各リンクは [`workflows/`](workflows/) 以下の機械可読 manifest を指していて、使うスキル・判断ゲート・artifact の流れを順番通りに記述しています。
@@ -314,6 +324,7 @@ portfolio パックには、仮説エクスポート時に必要な `edge-candid
 | **Stockbee 20% Study** (`stockbee-20pct-study`) | Build a daily Stockbee-style +20%/-20% mover event study, classify catalysts and setup context, update forward outcomes, and export evidence-backed edge hints without treating movers as buy/sell signals. | `fmp` **required**, `prices_json` optional, `news_events_json` optional, `websearch` optional, `local_calculation` — | workflow_step | beta |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | Detect backtest iteration stagnation and generate structurally different strategy pivot proposals when parameter tuning reaches a local optimum. | `local_calculation` — | research_only | production |
 | **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | Compare explicit fully funded long-only allocations of one capital across strategies with cash and passive controls, redundancy from returns and holdings, risk contributions and a crisis-benefit versus normal-drag split; never optimizes weights or authorizes trading. | `local_calculation` —, `user_input` **required** | research_only | beta |
+| **Strategy Research Journal** (`strategy-research-journal`) | Keep an offline append-only journal of hypotheses, revisions, trials, rejections and holdout access across backtest rounds; counts attempts transparently and never authorizes trading. | `local_calculation` —, `user_input` **required** | research_only | beta |
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | Audit a completed backtest by binding evidence files to the run, recomputing metrics from dated series, and ending with one research disposition; never authorizes live trading. | `local_calculation` —, `csv_input` **required** | research_only | beta |
 
 ### アドバンスト・サテライト（Advanced Satellite）

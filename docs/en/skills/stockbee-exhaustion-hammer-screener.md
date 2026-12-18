@@ -62,13 +62,13 @@ Do not use it to auto-place trades or to trade against a restrictive market-regi
 
 ## 3. Prerequisites
 
-For live universe and FMP data (`--fmp-universe` calls the company screener, which the free FMP plan does not include (HTTP 402/403); use `--symbols`, `--universe-file` or `--prices-json` on the free plan, or a plan that includes the screener (see [FMP plans]({{ '/en/getting-started/' | relative_url }}#fmp-plans)).):
+Live scans require an FMP API key. `--fmp-universe` needs company-screener access (HTTP 402/403 if restricted). `--symbols` and `--universe-file` skip the screener but still require daily OHLCV access for each symbol. `--use-quote-latest` also requests quotes. See [FMP plans]({{ '/en/getting-started/' | relative_url }}#fmp-plans).
 
 ```bash
 export FMP_API_KEY=your_api_key_here
 ```
 
-For no-API operation, provide an OHLCV JSON file. For the near-close use case, the latest bar should be a provisional current-day daily bar captured near the close.
+For no-API operation, provide an OHLCV JSON file with `--prices-json`. For the near-close use case, the latest bar should be a provisional current-day daily bar captured near the close.
 
 ---
 

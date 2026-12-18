@@ -18,8 +18,8 @@ Data source notes (verified live against the FMP stable API, 2026-07):
     (VX, and several agri commodities) return 200 with ZERO rows -- a
     distinct failure mode from HTTP errors that must be checked explicitly
     (`rows == 0` is treated as a source failure, same as a 402/5xx).
-  - ETF proxies (plain stock EOD) work on all FMP tiers and are used as a
-    documented fallback for symbols with no working futures price feed.
+  - ETF proxies are a fallback when futures prices are unavailable.
+    The proxy still needs FMP light EOD access for that ETF.
     Proxy use is recorded in run_context.proxy_used and echoed in the
     Markdown report footer (tracking error / expense drag / roll caveat).
   - The `light` EOD endpoint's row shape uses a `price` field, NOT `close`
@@ -54,6 +54,8 @@ import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from _report_provenance import capture, documented
 
 try:
     import requests
@@ -769,7 +771,9 @@ def build_run_context(
 
 
 def generate_json_report(output: dict[str, Any], output_path: str) -> None:
-    Path(output_path).write_text(json.dumps(output, indent=2, sort_keys=False), encoding="utf-8")
+    Path(output_path).write_text(
+        json.dumps(documented(output), indent=2, sort_keys=False), encoding="utf-8"
+    )
 
 
 def _fmt(value: Any, digits: int = 2) -> str:
@@ -958,6 +962,7 @@ def _insufficient_evidence_output(
     }
 
 
+@capture
 def main() -> None:
     args = parse_arguments()
     print("=" * 72)

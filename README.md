@@ -43,6 +43,16 @@ This repository is designed for:
 
 It is not designed for fully automated trading, signal outsourcing, or short-term scalping.
 
+## Which Setup Fits You
+
+Pick the row that matches what you already have. Each one links to the detailed steps instead of repeating them here.
+
+| Goal | Start here | What it needs |
+| --- | --- | --- |
+| See a few skills in the browser first | [TraderMonty Research plugin](docs/en/getting-started.md#claude-web-app-tradermonty-research-plugin-try-it-in-the-browser), then ask *"Analyze AAPL"* or *"What moved the markets this week?"* | A Claude web account. The script-free research edition only, as listed in [`directory/edition.json`](directory/edition.json); no Python, no API key |
+| Review decisions and risk on your own machine without a market-data key | The [Offline Quick Start](docs/en/offline-quickstart.md) fictional demo, then the [no-API-key starter path](#no-api-key-starter-path) | Python 3.11.5+, `uv`, and public CSVs or local files you supply. No paid API, but still not "no external data" |
+| Use the full catalog in Claude Code | [Plugin packs](docs/en/getting-started.md#claude-code-plugin-recommended) and [per-skill API requirements](docs/en/skill-catalog.md#api-requirements-matrix). One skill only? [Upload a single `.skill`](#use-with-claude-web-app) | A Claude Code account, Python, and whatever keys a given skill lists |
+
 ## Recommended Starting Path
 
 New users should start with one of these operational workflows. Each link points to a machine-readable manifest under [`workflows/`](workflows/) that names the exact skills, decision gates, and artifacts in order.
@@ -314,6 +324,7 @@ The detailed catalog below is **auto-generated** from `skills-index.yaml` by `sc
 | **Stockbee 20% Study** (`stockbee-20pct-study`) | Build a daily Stockbee-style +20%/-20% mover event study, classify catalysts and setup context, update forward outcomes, and export evidence-backed edge hints without treating movers as buy/sell signals. | `fmp` **required**, `prices_json` optional, `news_events_json` optional, `websearch` optional, `local_calculation` — | workflow_step | beta |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | Detect backtest iteration stagnation and generate structurally different strategy pivot proposals when parameter tuning reaches a local optimum. | `local_calculation` — | research_only | production |
 | **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | Compare explicit fully funded long-only allocations of one capital across strategies with cash and passive controls, redundancy from returns and holdings, risk contributions and a crisis-benefit versus normal-drag split; never optimizes weights or authorizes trading. | `local_calculation` —, `user_input` **required** | research_only | beta |
+| **Strategy Research Journal** (`strategy-research-journal`) | Keep an offline append-only journal of hypotheses, revisions, trials, rejections and holdout access across backtest rounds; counts attempts transparently and never authorizes trading. | `local_calculation` —, `user_input` **required** | research_only | beta |
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | Audit a completed backtest by binding evidence files to the run, recomputing metrics from dated series, and ending with one research disposition; never authorizes live trading. | `local_calculation` —, `csv_input` **required** | research_only | beta |
 
 ### Advanced Satellite

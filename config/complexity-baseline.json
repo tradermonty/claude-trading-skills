@@ -233,11 +233,6 @@
       "complexity": 23
     },
     {
-      "path": "skills/pead-screener/scripts/screen_pead.py",
-      "function": "main",
-      "complexity": 21
-    },
-    {
       "path": "skills/pre-trade-discipline-gate/scripts/approved_rules.py",
       "function": "validate_ledger",
       "complexity": 27

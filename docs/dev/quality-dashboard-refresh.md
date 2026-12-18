@@ -36,10 +36,30 @@ The high-severity count uses open issues with `[P0]`/`[P1]` in their title or a
 proxy does not clear a specific skill for release. Verification totals summarize
 the catalog declarations; collecting them does not re-run skill audits.
 
-Beta start dates, dual-axis score distribution, drift checks, executed smoke
-counts and successful live-data sample time remain unmeasured until attributable
-sources are wired in. Replay inventory describes configured coverage, not an
-executed smoke count. Green CI does not prove that a report-only live probe ran.
+## Interpreting the evidence
+
+- **Beta duration.** Use a full checkout of main. The collector walks first-parent
+  changes to `skills-index.yaml` and dates the current uninterrupted beta period
+  from its merge or direct commit in UTC. Re-entry resets the clock. A shallow
+  checkout, an edited index or a missing prior observation can leave the start
+  unknown. The generator uses the snapshot date, so elapsed days are reproducible.
+- **Drift.** Read the metadata job on the latest completed main push to `ci.yml`,
+  even when the run failed. Package covers the all-skill check. Docs covers the
+  skillset, skill, workflow, README catalog and dashboard checks. Navigator covers
+  its snapshot. Every required step must succeed for a clean result. A failed
+  check is reported explicitly. A missing or skipped check leaves the group
+  unmeasured unless another check in the group failed. Coverage can come from
+  a different, successful run.
+- **Executed smoke commands.** The latest completed scheduled main run of
+  `packaged-deps-nightly.yml` supplies `deps-nightly-smoke.json` from the
+  `packaged-deps-nightly-report` artifact. Count command observations, including
+  failed expectations. Skips and pending skills add nothing. An absent result
+  file, a table error or a harness error that could discard results leaves the
+  count unknown. A green job, the declarations file and the replay inventory
+  cannot establish how many commands ran.
+- **Remaining gaps.** The dual-axis distribution and last successful live sample
+  still need attributable sources. They stay visible as unmeasured. A successful
+  offline job cannot establish when a provider last returned usable data.
 
 ## Weekly update proposals
 

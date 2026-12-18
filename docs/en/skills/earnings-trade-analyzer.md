@@ -46,7 +46,7 @@ Analyze recent post-earnings stocks using a 5-factor scoring system (Gap Size, P
 ## 3. Prerequisites
 
 - FMP API key (set `FMP_API_KEY` environment variable or pass `--api-key`)
-- Free tier (250 calls/day) is sufficient for default screening (lookback 2 days, top 20)
+- `--max-api-calls` limits requests per run (default 200). FMP account quotas apply separately.
 - Paid tier recommended for larger lookback windows or full screening
 
 ---
@@ -64,6 +64,20 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
   --apply-entry-filter --output-dir reports/
 ```
 
+### Choose the earnings calendar window
+
+`--as-of YYYY-MM-DD` sets the end of the search window. It defaults to today in `America/New_York`. The default `--lookback-days 2` includes that date and the two preceding calendar days. To query September 15 alone, use a lookback of zero.
+
+This example calls FMP. A timestamp, an unpadded date or an invalid date causes exit code 2 before any API call.
+
+<!-- exec: api -->
+```bash
+python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
+  --as-of 2026-09-15 --lookback-days 0 --output-dir reports/
+```
+
+A fixed date selects the earnings calendar window only. Profiles and prices can include later information, so a historical study needs separate point-in-time data.
+
 ---
 
 ## 5. Workflow
@@ -73,7 +87,7 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
 Execute the analyzer script:
 
 ```bash
-# Default: last 2 days of earnings, top 20 results
+# Default: today and the previous two calendar days, top 20 results
 python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py --output-dir reports/
 
 # Custom lookback and market cap filter
@@ -88,6 +102,13 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
   --apply-entry-filter \
   --output-dir reports/
 ```
+
+If the local budget runs out before the CLI can evaluate even one eligible
+candidate using historical prices, it exits 1 without writing reports and prints
+`ZERO_RESULT_REASON=history_budget_exhausted` to stderr. This includes
+a blocked retry or fallback on the first lookup.
+The final request can still return usable prices and produce a successful report,
+even when the gap filter removes all candidates.
 
 ### Step 2: Review Results
 

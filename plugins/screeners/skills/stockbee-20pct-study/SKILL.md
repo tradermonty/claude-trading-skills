@@ -147,3 +147,9 @@ preserved. Requests use stable endpoints only; a denied, empty or failed stable
 request does not fall back to retired v3 URLs. The shared client masks raw and
 URL-encoded key echoes, retries malformed JSON once, and retries a 429 at most once,
 after a 60-second wait, before stopping on a repeated rate limit.
+
+## Winner-loser-pattern-miner (optional)
+
+Use a full checkout with cross-sectional-edge-miner installed, Python 3.11+ and a pinned research_panel v1 checker 1.2.0 report. Run `python skills/stockbee-20pct-study/scripts/winner_loser_pattern_miner.py --manifest manifest.json --report panel-check.json --check-hash HASH`. Save stdout separately. The model book stays unchanged.
+
+Starting after 20 return sessions, step five sessions at a time. Compare a close gain of at least 20% over the next five sessions with negative returns in the same industry on that date. Flag a preceding five-session surge as ambiguous. Match with replacement by minimum summed scaled gap, breaking ties by security ID. Use a factor of two for capitalization, 0.02 for daily sample volatility and 0.10 for 20-session momentum as maximum gaps. Compare start-day volume relative to its trailing mean and distance from the high. Every member-window is retained, including short histories, unresolved terminal events, losses and unmatched winners. This retrospective contrast requires a frozen rule and a new replay on an untouched eligible universe before any predictive claim.

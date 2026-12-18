@@ -17,16 +17,7 @@ https://financialmodelingprep.com/stable/earnings-calendar
 
 ### Authentication
 
-FMP API requires an API key for authentication:
-```
-https://financialmodelingprep.com/stable/earnings-calendar?apikey=YOUR_API_KEY&from=2025-11-03&to=2025-11-09&includeReportTimes=true
-```
-
-**Getting an API Key**:
-- Free tier: https://site.financialmodelingprep.com/developer/docs
-- Sign up for free account
-- Receive API key immediately
-- Free tier: 250 API calls/day
+The client sends the `apikey` HTTP header. Get a key from the [FMP developer site](https://site.financialmodelingprep.com/developer/docs) and verify access to both the calendar and profile endpoints. For a dated Basic-key example and request counts, see [API Call Optimization](#api-call-optimization).
 
 ## Request Parameters
 
@@ -34,7 +25,6 @@ https://financialmodelingprep.com/stable/earnings-calendar?apikey=YOUR_API_KEY&f
 
 | Parameter | Type | Description | Example |
 |-----------|------|-------------|---------|
-| `apikey` | string | Your FMP API key | `YOUR_API_KEY` |
 | `from` | date | Start date (YYYY-MM-DD) | `2025-11-03` |
 | `to` | date | End date (YYYY-MM-DD) | `2025-11-09` |
 | `includeReportTimes` | string | Must be the literal string `"true"` or `"false"` (any other value, including a JSON boolean, is HTTP 400). Only `"true"` includes the `time` field in the response (#352) — omitting the parameter drops `time` from every row entirely. | `true` |
@@ -43,13 +33,14 @@ https://financialmodelingprep.com/stable/earnings-calendar?apikey=YOUR_API_KEY&f
 
 - **Maximum Records**: 4000 records per request
 - **Maximum Date Range**: 90 days
-- **Rate Limiting**: Free tier = 250 calls/day; paid plans differ (see `site.financialmodelingprep.com/pricing-plans` in a browser)
+- **Rate limits** depend on the key's plan and other requests sharing its quota.
 - **Date Format**: YYYY-MM-DD (ISO 8601)
 
 ### Example Request
 
 ```bash
-curl "https://financialmodelingprep.com/stable/earnings-calendar?apikey=YOUR_KEY&from=2025-11-03&to=2025-11-09&includeReportTimes=true"
+curl -H "apikey: ${FMP_API_KEY}" \
+  "https://financialmodelingprep.com/stable/earnings-calendar?from=2025-11-03&to=2025-11-03&includeReportTimes=true"
 ```
 
 ## Response Format
@@ -137,152 +128,46 @@ session for: `time` is `null`, which `normalize_timing()` maps to `"TAS"`
 
 ## Filtering by Market Cap
 
-FMP API doesn't provide market cap in the earnings calendar endpoint. To filter by market cap:
+The calendar omits market cap. The fetcher requests one day at a time to reduce the risk of losing dates to the provider's row limit. It then requests each distinct symbol separately, including symbols that will later be excluded.
 
-### Option 1: Use Company Profile API (Recommended)
-
-**Step 1**: Get earnings calendar data
-```
-GET /api/v3/earning_calendar?apikey=KEY&from=2025-11-03&to=2025-11-09
+```http
+GET /stable/earnings-calendar?from=2025-11-03&to=2025-11-03&includeReportTimes=true
+GET /stable/profile?symbol=AAPL
 ```
 
-**Step 2**: For each symbol, fetch market cap from profile endpoint
-```
-GET /api/v3/profile/{symbol}?apikey=KEY
-```
+A profile response contains fields such as these:
 
-Response includes:
 ```json
-{
-    "symbol": "AAPL",
-    "companyName": "Apple Inc.",
-    "mktCap": 3000000000000,
-    "sector": "Technology",
-    "industry": "Consumer Electronics"
-}
+[
+    {
+        "symbol": "AAPL",
+        "companyName": "Apple Inc.",
+        "marketCap": 3000000000000,
+        "exchange": "NASDAQ",
+        "sector": "Technology",
+        "industry": "Consumer Electronics"
+    }
+]
 ```
 
-**Step 3**: Filter companies with `mktCap > 2000000000` ($2B+)
-
-### Option 2: Use Batch Profile API (More Efficient)
-
-Request profiles for multiple symbols in one call:
-```
-GET /api/v3/profile/AAPL,MSFT,GOOGL,AMZN?apikey=KEY
-```
-
-This reduces API calls significantly.
+A finite numeric market cap below $2B excludes a symbol even when the exchange is missing. At or above the floor, the US listing filter also requires a nonblank exchange. The fetcher stops if it cannot evaluate every symbol.
 
 ## Python Implementation Strategy
 
-### Basic Request
+From the skill directory, run the bundled CLI with `FMP_API_KEY` set. Check its exit status before parsing stdout, even when stdout contains `[]`. A failed fetch must stop the report workflow.
 
 ```python
-import requests
-from datetime import datetime, timedelta
+import json
+import subprocess
+import sys
 
-def fetch_earnings_calendar(api_key, start_date, end_date):
-    """
-    Fetch earnings calendar from FMP API
-
-    Args:
-        api_key: FMP API key
-        start_date: Start date (YYYY-MM-DD)
-        end_date: End date (YYYY-MM-DD)
-
-    Returns:
-        List of earnings announcements
-    """
-    url = "https://financialmodelingprep.com/api/v3/earning_calendar"
-    params = {
-        "apikey": api_key,
-        "from": start_date,
-        "to": end_date
-    }
-
-    response = requests.get(url, params=params)
-    response.raise_for_status()
-
-    return response.json()
-
-# Usage
-api_key = "YOUR_API_KEY"
-earnings = fetch_earnings_calendar(api_key, "2025-11-03", "2025-11-09")
-```
-
-### With Market Cap Filtering
-
-```python
-def fetch_company_profiles(api_key, symbols):
-    """
-    Fetch company profiles for multiple symbols (batch)
-
-    Args:
-        api_key: FMP API key
-        symbols: List of ticker symbols
-
-    Returns:
-        Dictionary mapping symbol to profile data
-    """
-    # Batch symbols (max 100 per request)
-    batch_size = 100
-    profiles = {}
-
-    for i in range(0, len(symbols), batch_size):
-        batch = symbols[i:i+batch_size]
-        symbols_str = ",".join(batch)
-
-        url = f"https://financialmodelingprep.com/api/v3/profile/{symbols_str}"
-        params = {"apikey": api_key}
-
-        response = requests.get(url, params=params)
-        response.raise_for_status()
-
-        for profile in response.json():
-            profiles[profile["symbol"]] = profile
-
-    return profiles
-
-def filter_by_market_cap(earnings, profiles, min_market_cap=2000000000):
-    """
-    Filter earnings by minimum market cap ($2B default)
-
-    Args:
-        earnings: List of earnings announcements
-        profiles: Dictionary of company profiles
-        min_market_cap: Minimum market cap in dollars
-
-    Returns:
-        Filtered list of earnings for mid-cap+ companies
-    """
-    filtered = []
-
-    for earning in earnings:
-        symbol = earning["symbol"]
-        profile = profiles.get(symbol)
-
-        if profile and profile.get("mktCap", 0) >= min_market_cap:
-            # Merge earnings data with profile data
-            earning["marketCap"] = profile["mktCap"]
-            earning["companyName"] = profile.get("companyName", symbol)
-            earning["sector"] = profile.get("sector", "N/A")
-            earning["industry"] = profile.get("industry", "N/A")
-            filtered.append(earning)
-
-    return filtered
-
-# Complete workflow
-api_key = "YOUR_API_KEY"
-
-# Step 1: Get earnings calendar
-earnings = fetch_earnings_calendar(api_key, "2025-11-03", "2025-11-09")
-
-# Step 2: Get company profiles
-symbols = [e["symbol"] for e in earnings]
-profiles = fetch_company_profiles(api_key, symbols)
-
-# Step 3: Filter by market cap (>$2B)
-filtered_earnings = filter_by_market_cap(earnings, profiles)
+result = subprocess.run(
+    [sys.executable, "scripts/fetch_earnings_fmp.py", "2025-11-03", "2025-11-09"],
+    check=True,
+    stdout=subprocess.PIPE,
+    text=True,
+)
+earnings = json.loads(result.stdout)
 ```
 
 ## API Key Management - Multi-Environment Support
@@ -337,61 +222,16 @@ Solution: Verify API key is correct
     "Error Message": "Limit Reach. Please upgrade your plan or visit our documentation for more details at https://site.financialmodelingprep.com/developer/docs"
 }
 ```
-Solution: Reduce API calls or upgrade plan
+Check the remaining quota and rerun the full date range when it fits.
 
 **400 Bad Request**:
 - Invalid date format
 - Date range exceeds 90 days
 - Missing required parameters
 
-### Error Handling Code
+### Incomplete profile coverage
 
-```python
-def fetch_earnings_with_error_handling(api_key, start_date, end_date):
-    """Fetch earnings with proper error handling"""
-    try:
-        url = "https://financialmodelingprep.com/api/v3/earning_calendar"
-        params = {
-            "apikey": api_key,
-            "from": start_date,
-            "to": end_date
-        }
-
-        response = requests.get(url, params=params, timeout=30)
-
-        # Check for API errors
-        if response.status_code == 401:
-            print("ERROR: Invalid API key")
-            print("Get free API key: https://site.financialmodelingprep.com/developer/docs")
-            return None
-
-        if response.status_code == 429:
-            print("ERROR: Rate limit exceeded")
-            print("Free tier: 250 calls/day. Consider upgrading.")
-            return None
-
-        response.raise_for_status()
-        data = response.json()
-
-        # Check if response is error message
-        if isinstance(data, dict) and "Error Message" in data:
-            print(f"API Error: {data['Error Message']}")
-            return None
-
-        return data
-
-    except requests.exceptions.Timeout:
-        print("ERROR: Request timeout. Please try again.")
-        return None
-
-    except requests.exceptions.ConnectionError:
-        print("ERROR: Connection error. Check your internet connection.")
-        return None
-
-    except Exception as e:
-        print(f"ERROR: Unexpected error: {str(e)}")
-        return None
-```
+The CLI exits 1 if any profile cannot be evaluated. Check stderr for the number of affected symbols and `ZERO_RESULT_REASON`. If some rows would pass, the fetcher withholds the partial list and emits `incomplete_profile_evaluation`. If all profiles are unavailable, the fetcher emits `no_profiles_returned` and writes `[]` by default or an empty `results` array with `--with-provenance`. In both cases, skip the report and retry the full range once access or data is restored.
 
 ## Data Quality Considerations
 
@@ -427,10 +267,9 @@ start_date = (today + timedelta(days=1)).strftime("%Y-%m-%d")
 end_date = (today + timedelta(days=7)).strftime("%Y-%m-%d")
 ```
 
-### 2. Batch API Calls
-Use batch endpoints to reduce API calls:
-- Earnings calendar: One call for entire week
-- Company profiles: Batch up to 100 symbols per call
+### 2. Share profiles within a run
+
+Each distinct symbol needs one profile request across all queried days. The stable profile endpoint used here does not support comma-separated batches.
 
 ### 3. Cache Results
 For repeated analyses within same day:
@@ -478,31 +317,9 @@ def sort_by_market_cap(earnings):
 
 ## API Call Optimization
 
-### Minimize API Calls
+A small Basic-key run succeeded on November 10–11, 2026 ([#707](https://github.com/tradermonty/claude-trading-skills/issues/707)). Check the current plan and remaining quota before a larger run.
 
-For a typical weekly earnings calendar:
-1. **Earnings Calendar API**: 1 call (all week)
-2. **Company Profiles API**: N/100 calls (where N = number of symbols)
-
-**Example**:
-- 200 companies reporting
-- Profile API calls: 200/100 = 2 calls
-- **Total**: 3 API calls (well within 250/day free limit)
-
-### Rate Limit Management
-
-```python
-import time
-
-def rate_limited_request(url, params, delay=0.1):
-    """Make request with rate limiting"""
-    time.sleep(delay)
-    return requests.get(url, params=params)
-```
-
-For free tier (250 calls/day):
-- Per hour limit: ~10 calls/hour safe
-- Add 0.5-1 second delay between calls if making many requests
+For a fresh run, budget one calendar request per date including both endpoints, one profile request per distinct symbol before filtering, and additional requests for retries. For example, 7 days and 244 symbols require 251 requests before retries. A simulated quota of 250 leaves one symbol unevaluated. The client waits 60 seconds and retries HTTP 429 once, which costs another request. Other tools may share your key's quota. Reuse only successful results for the same date range and label any shorter run with its actual dates.
 
 ## Alternative Endpoints
 
@@ -531,14 +348,14 @@ Returns past earnings results with actual vs. estimated comparisons.
 | **Access Method** | REST API | Web Scraping | Web Scraping |
 | **Authentication** | API Key | None | None |
 | **Data Format** | JSON | HTML | HTML |
-| **Rate Limit** | 250/day (free) | IP-based | IP-based |
+| **Rate Limit** | Plan-dependent | IP-based | IP-based |
 | **Reliability** | High | Medium | Medium |
 | **Market Cap Filter** | Via Profile API | Built-in | Manual |
 | **EPS Estimates** | ✓ | ✗ | ✓ |
 | **Revenue Estimates** | ✓ | ✗ | ✓ |
 | **Timing Info** | ✓ | ✓ | ✓ |
 | **Historical Data** | ✓ | ✗ | Limited |
-| **Free Tier** | ✓ | ✓ | ✓ |
+| **Free Tier** | Check access and quota | ✓ | ✓ |
 
 **Recommendation**: FMP API is the most reliable and structured option for programmatic access.
 

@@ -1,0 +1,351 @@
+# One entry per active FMP integration. Provider requirements come from skills-index.yaml.
+# Without evidence, live access renders as unverified. See the dated sources in both access guides.
+breakout-breadth-analyzer:
+- mode: files
+  access: local
+  en: 'Local breadth · Supply `--calendar` and either an `--events` breakout CSV or split-adjusted `--daily-bars` with dated `--universe` snapshots.'
+  ja: 'ローカル集計 · `--calendar` に加え、ブレイクアウトの `--events` CSV、または株式分割調整済みの `--daily-bars` と日付別の `--universe` を指定。'
+- mode: live
+  access: key
+  en: 'Live breadth · `--fmp` requests `historical-price-eod/full` once per uncached symbol from `--universe` or `--current-symbols-file`. `--current-constituents` adds one roster request and uses today’s members for past dates.'
+  ja: '日足取得 · `--fmp` は `--universe` または `--current-symbols-file` の未キャッシュ銘柄ごとに `historical-price-eod/full` を原則1回取得。`--current-constituents` は構成銘柄取得が1回増え、過去にも現在の構成を適用。'
+canslim-screener:
+- mode: live
+  access: key
+  en: 'Full screen · Three shared calls for `^GSPC` and `^VIX` plus eight per candidate for profile, quote, financials, prices and ownership. At 40 candidates, expect 323 before retries or fallbacks. A different `--rs-benchmark` adds one history call.'
+  ja: '全項目の評価 · `^GSPC` と `^VIX` で共通3回、企業情報、株価、財務、保有情報で各銘柄8回。40銘柄で再試行や代替取得を除き323回。`--rs-benchmark` の変更で履歴取得が1回増加。'
+- mode: no-rs
+  access: key
+  en: 'Without relative strength · `--disable-rs` keeps three market calls and about seven per candidate. The L score defaults to 50. Finviz can fill ownership gaps only.'
+  ja: '相対強度を省略 · `--disable-rs` でも市場データ3回と各銘柄約7回の取得が必要。Lスコアは50固定。Finvizで補えるのは保有情報のみ。'
+cot-contrarian-detector:
+- mode: live
+  access: key
+  en: 'Futures positioning · One `commitment-of-traders-list` call plus one `commitment-of-traders-report` per futures market. `--core` and `--symbols` skip the list only and still need report access.'
+  ja: '先物ポジション · `commitment-of-traders-list` 1回と先物市場ごとに `commitment-of-traders-report` 1回。`--core` または `--symbols` で一覧取得を省略してもレポートへのアクセスは必要。'
+dividend-growth-pullback-screener:
+- mode: live
+  access: key
+  en: 'FMP screen · One `company-screener` call plus up to six per candidate for dividends, prices, three financial statements and key metrics before retries. Early rejection reduces calls. `--max-candidates` limits the pool.'
+  ja: 'FMPで抽出 · `company-screener` 1回に加え、配当、株価、財務三表、主要指標で再試行を除き各銘柄最大6回。途中で除外されれば回数は減る。`--max-candidates` で候補数を制限。'
+  evidence:
+    en: 'Empty initial screen, cause unknown. Later refusals were simulated.'
+    ja: '初期候補なし。原因不明。後続の拒否は模擬試験のみ。'
+- mode: finviz
+  access: key
+  en: 'Finviz shortlist · `--use-finviz` requires Finviz Elite for the initial list. Each returned symbol still needs FMP quote and profile calls plus up to six screening calls before retries.'
+  ja: 'Finvizで一次抽出 · `--use-finviz` の一覧取得にはFinviz Eliteが必要。抽出銘柄ごとにFMPで株価と企業情報の2回に加え、再試行を除き最大6回の評価用取得が必要。'
+  evidence:
+    en: 'Simulated only. Later FMP calls refused (402).'
+    ja: '模擬試験のみ。後続のFMP呼び出しで拒否（402）。'
+downtrend-duration-analyzer:
+- mode: live
+  access: key
+  en: 'Duration scan · One `company-screener` call plus one `historical-price-eod/full` per selected stock (`--max-stocks` defaults to 100). Only usable histories contribute to the results.'
+  ja: '下落期間の分析 · `company-screener` 1回と各銘柄の `historical-price-eod/full` 1回（`--max-stocks` の既定は100）。利用できる履歴のみ集計。'
+  evidence:
+    en: 'Roster failed. HTTP status unknown.'
+    ja: '銘柄一覧の取得失敗。HTTPステータス不明。'
+- mode: histogram
+  access: local
+  en: 'Saved histogram · `generate_histogram_html.py --input` turns analysis JSON into HTML locally. Viewing the chart loads Plotly from a CDN.'
+  ja: '保存結果の可視化 · `generate_histogram_html.py --input` で分析JSONからローカルでHTMLを生成。グラフの表示時にはCDNからPlotlyを読み込む。'
+earnings-calendar:
+- mode: live
+  access: key
+  en: 'Calendar fetch · `fetch_earnings_fmp.py START_DATE END_DATE` requests the earnings calendar once per calendar day including weekends, then one profile per distinct symbol before filtering. Retries add calls. Check completeness before reporting.'
+  ja: '決算予定の取得 · `fetch_earnings_fmp.py START_DATE END_DATE` で土日を含む各日1回、絞り込み前の各銘柄の企業情報を1回取得。再試行は別途加算。レポート作成前に取得漏れを確認。'
+- mode: report
+  access: local
+  en: 'Saved report · `generate_report.py` reads complete earnings JSON with or without provenance. It does not refresh the calendar.'
+  ja: '保存結果のレポート化 · `generate_report.py` で取得済みの完全な決算JSONを読み込む。取得元情報の有無は問わず、予定の再取得は行わない。'
+earnings-trade-analyzer:
+- mode: live
+  access: key
+  en: 'Post-earnings analysis · Expect one earnings calendar call per day (`--lookback-days` + 1), one profile per distinct ticker and one price history per retained candidate. `--max-api-calls` defaults to 200 and may limit history coverage.'
+  ja: '決算後の分析 · 決算予定を `--lookback-days` の日数に1日を加えた回数、各銘柄の企業情報を1回、選別後の候補ごとに株価履歴を1回取得。`--max-api-calls`（既定200）で履歴の取得対象が減る場合あり。'
+economic-calendar-fetcher:
+- mode: live
+  access: key
+  en: 'Economic events · One `economic-calendar` call per `--from` and `--to` interval (up to 90 days apart), plus retries. Requires access to this endpoint. No legacy fallback.'
+  ja: '経済指標の取得 · `--from` と `--to` の期間（日付差90日以内）ごとに `economic-calendar` 1回と再試行分。このエンドポイントへのアクセスが必要で、旧APIへの切り替えはない。'
+  evidence:
+    en: 'Endpoint refused (402).'
+    ja: 'エンドポイントで拒否（402）。'
+edge-candidate-agent:
+- mode: files
+  access: local
+  en: 'Local detection · `auto_detect_candidates.py --ohlcv` reads daily OHLCV Parquet supplied separately. FMP is an optional upstream source. Omit `--llm-ideas-cmd` to avoid invoking an external command.'
+  ja: 'ローカル検出 · `auto_detect_candidates.py --ohlcv` で別途用意した日足OHLCVのParquetを読み込む。FMPは入力データの調達先の一例。外部コマンドを呼ばない場合は `--llm-ideas-cmd` を省略。'
+failed-rally-screener:
+- mode: files
+  access: local
+  en: 'Local prices · `--prices` takes daily OHLC CSV with consistent adjustments and at least 140 consecutive US sessions per symbol. Supply `--universe` to replace the fixed example list.'
+  ja: 'ローカル株価 · `--prices` には調整基準をそろえ、各銘柄で米国市場の連続140営業日以上を含む日足OHLCのCSVを指定。`--universe` で既定のサンプル一覧を置換。'
+- mode: live
+  access: key
+  en: 'Live prices · `--fmp` requests `historical-price-eod/dividend-adjusted` once per stock or ETF per five-year chunk from `--start-year`. Missing symbols drop out. Missing SPY stops the scan.'
+  ja: '株価取得 · `--fmp` は `--start-year` 以降を5年ごとに区切り、株式・ETFごとに各区間で `historical-price-eod/dividend-adjusted` を1回取得。取得できない銘柄は除外し、SPYの欠損時は処理を停止。'
+ftd-detector:
+- mode: live
+  access: key
+  en: 'Live detection · About 4 calls for history and quotes on `^GSPC` and `^IXIC`. S&P history is essential. Use `--nasdaq-symbol QQQ` for an ETF proxy.'
+  ja: 'ライブ判定 · `^GSPC` と `^IXIC` の日足と株価で約4回。S&Pの履歴は必須。ETFで代替する場合は `--nasdaq-symbol QQQ` を指定。'
+- mode: snapshot
+  access: local
+  en: 'Snapshot · Point `--input-dir` at saved per-symbol CSV or JSON files under `history/`. Missing `quote/` JSON uses the latest saved close. Obtain files separately, e.g. through an authorized FMP connector.'
+  ja: '保存データで判定 · `--input-dir` 配下の `history/` に銘柄別CSVかJSONを配置。`quote/` のJSONがなければ保存済みの直近終値を使用。 必要ファイルはアクセス権のあるFMPコネクタなどで別途取得。'
+ibd-distribution-day-monitor:
+- mode: live
+  access: key
+  en: 'ETF monitor · `--symbols QQQ,SPY` requests one daily OHLCV history per ETF, normally 2 calls. Check `audit.symbols_unavailable` for gaps even if SPY succeeds.'
+  ja: 'ETF監視 · `--symbols QQQ,SPY` はETFごとに日足の四本値と出来高を1回、通常計2回取得。SPYが取得できても `audit.symbols_unavailable` で欠落を確認。'
+  evidence:
+    en: 'Partial. SPY worked, QQQ returned 402, then 403 on legacy fallback.'
+    ja: '一部成功。SPYは取得、QQQは402、旧APIへの切替後に403。'
+institutional-flow-tracker:
+- mode: screen
+  access: key
+  en: '13F screen · `track_institutional_flow.py --limit 100` makes one company-screener call, then one or more quarterly ownership queries per stock plus a holder page when data exists.'
+  ja: '13Fスクリーニング · `track_institutional_flow.py --limit 100` は企業検索1回に加え、各銘柄の四半期別保有集計を1回以上照会。データがあれば保有者一覧も1回取得。'
+- mode: single
+  access: key
+  en: 'Single stock · `analyze_single_stock.py SYMBOL` requests a profile, up to 5 quarter probes, one 13F summary per quarter (`--quarters 8`) and holder pages. At least two quarters must have data.'
+  ja: '個別株 · `analyze_single_stock.py SYMBOL` は企業情報1回、最新期の探索最大5回、各期の13F集計（`--quarters 8`）と保有者一覧を取得。最低2期分のデータが必要。'
+  evidence:
+    en: 'AAPL returned no 13F data. No HTTP refusal recorded.'
+    ja: 'AAPLの13Fデータなし。HTTP拒否の記録なし。'
+- mode: manual
+  access: alternative
+  en: 'Institution lookup · Use a CIK to check 13F filings manually on SEC EDGAR (0 FMP calls). `track_institution_portfolio.py` only prints guidance and exits.'
+  ja: '機関別の手動調査 · CIKでSEC EDGARの13F提出書類を確認（FMPは0回）。`track_institution_portfolio.py` は手順を表示して終了。'
+kanchi-dividend-review-monitor:
+- mode: queue
+  access: local
+  en: 'Review queue · `build_review_queue.py --input` reads normalized JSON. Collect dividend comparisons, coverage and filing excerpts separately. Any upstream FMP usage varies.'
+  ja: 'レビュー対象の抽出 · `build_review_queue.py --input` は整形済みJSONを読み込む。配当の比較値、配当余力、開示資料の抜粋は別途用意し、収集時のFMP利用回数は方法により変動。'
+kanchi-dividend-sop:
+- mode: plan
+  access: local
+  en: 'Plan template · `build_sop_plan.py` uses `--tickers` or `--input` JSON to prepare a checklist. It does not evaluate live entry signals.'
+  ja: '計画のひな型 · `build_sop_plan.py` は `--tickers` または `--input` のJSONからチェックリストを作成。最新の買いシグナル判定は別工程。'
+- mode: signals
+  access: key
+  en: 'Entry signals · `build_entry_signals.py` needs about 8 calls per ticker for quote, profile, ratios, two statements, dividends, prices and splits. Supplying `--yield-history-json` cuts this to 5 for covered tickers. `--financials-json` still requires live data.'
+  ja: '買いシグナル · `build_entry_signals.py` は株価、企業情報、比率、財務諸表2種、配当、日足、分割で1銘柄約8回。`--yield-history-json` に含まれる銘柄は約5回。`--financials-json` でもオンライン取得が必要。'
+macro-regime-detector:
+- mode: fmp
+  access: optional
+  en: 'FMP with fallback · About 10 calls for 9 ETF histories and Treasury rates. Missing ETF data falls back to yfinance. SPY is required.'
+  ja: 'FMP併用 · ETF9本の日足と米国債利回りで約10回。取得できないETFはyfinanceを試す。SPYの履歴は必須。'
+- mode: yfinance
+  access: alternative
+  en: 'yfinance only · Without a configured FMP key, fetch 9 ETF histories online (0 FMP calls). SPY is required and SHY/TLT proxies the yield curve.'
+  ja: 'yfinanceのみ · FMPキー未設定時はETF9本の日足をオンライン取得（FMPは0回）。SPYは必須。イールドカーブの代用にSHY/TLTを使用。'
+market-top-detector:
+- mode: live
+  access: key
+  en: 'Top detection · About 43 calls for `^GSPC`, QQQ, volatility quotes and ETF quotes or histories, about 29 with `--static-basket`. S&P history and quote are required. `--vix-term` skips the `^VIX3M` lookup. After key setup, yfinance can fill some gaps.'
+  ja: '天井判定 · `^GSPC`、QQQ、ボラティリティ指数、ETFの株価や日足で約43回。`--static-basket` なら約29回。S&Pの株価と日足は必須。`--vix-term` で `^VIX3M` の照会を省略。 キー設定後、欠損時はyfinanceで補完を試みる。'
+news-reaction-failure-analyzer:
+- mode: live
+  access: key
+  en: 'Event verdict · Supply `--symbol`, `--events-json` and either `--detector-json` or `--direction`. One light EOD call per price symbol tried, possibly an ETF proxy. `--price-symbol` limits lookup to one symbol.'
+  ja: 'イベント判定 · `--symbol`、`--events-json` と、`--detector-json` または `--direction` を指定。代替ETFを含む価格候補ごとに軽量版の日足を1回照会。`--price-symbol` で1銘柄に固定。'
+options-strategy-advisor:
+- mode: manual
+  access: local
+  en: 'Model pricing · Supply spot, strike, time, rates, volatility and dividend yield to `OptionPricer`. The `black_scholes.py` demo uses fixed assumptions.'
+  ja: '理論価格 · `OptionPricer` に原資産価格、権利行使価格、残存期間、金利、ボラティリティ、配当利回りを入力。`black_scholes.py` のデモは固定値を使用。'
+- mode: helpers
+  access: optional
+  en: 'Python helpers · One call per underlying quote, profile or daily history requested. No option chain. If dividend data fails, verify the zero fallback or supply `q`.'
+  ja: 'Pythonの補助関数 · 原資産の株価、企業情報、日足を必要に応じ各1回取得。オプションチェーンは対象外。配当取得失敗時の代替値ゼロは検証するか `q` を明示。'
+pair-trade-screener:
+- mode: sector
+  access: key
+  en: 'Sector scan · `find_pairs.py --sector` makes one company-screener request plus one dividend-adjusted EOD request per selected stock. Basic price history alone is insufficient.'
+  ja: '業種別検索 · `find_pairs.py --sector` は企業検索1回に加え、対象銘柄ごとに配当調整済み日足を1回取得。通常の日足だけでは実行不可。'
+- mode: symbols
+  access: key
+  en: 'Named stocks · `find_pairs.py --symbols AAPL,MSFT` skips discovery but still needs dividend-adjusted history per stock. `analyze_spread.py --stock-a AAPL --stock-b MSFT` similarly needs 2 calls.'
+  ja: '銘柄指定 · `find_pairs.py --symbols AAPL,MSFT` は企業検索を省き、配当調整済み日足を銘柄ごとに1回取得。`analyze_spread.py --stock-a AAPL --stock-b MSFT` も2回。'
+  evidence:
+    en: 'Limited success with `--symbols`. Spread script unverified.'
+    ja: '`--symbols` の少数例で成功。スプレッド分析は未確認。'
+parabolic-short-trade-planner:
+- mode: screen
+  access: key
+  en: 'Phase 1 · S&P 500 constituents and earnings calendar once each, then history and profile per stock. `--universe finviz-csv --universe-csv FILE` replaces only the roster. The default `--max-api-calls 800` can truncate the scan.'
+  ja: '第1段階 · S&P 500構成銘柄と決算予定を各1回、銘柄ごとに日足と企業情報を取得。`--universe finviz-csv --universe-csv FILE` で置換できるのは銘柄一覧のみ。既定の `--max-api-calls 800` で途中終了する場合あり。'
+  evidence:
+    en: 'Symbol refused (402), then 403 on legacy fallback.'
+    ja: '銘柄指定で拒否（402）、旧APIへの切替後に403。'
+- mode: replay
+  access: local
+  en: 'Offline steps · Screen saved JSON with `--dry-run --fixture FILE`, make watch-only plans with `--broker none`, or replay plans with `--bars-source fixture --bars-fixture FILE`.'
+  ja: 'オフライン実行 · 保存済みJSONを `--dry-run --fixture FILE` で選別。`--broker none` で監視専用計画を作成し、`--bars-source fixture --bars-fixture FILE` で再生可能。'
+- mode: alpaca
+  access: alternative
+  en: 'Phases 2 and 3 · From saved `--candidates-json` or `--plans-json`, use Alpaca for borrow checks or five-minute bars (0 FMP calls). Requires separate Alpaca access.'
+  ja: '第2・3段階 · 保存済みの `--candidates-json` または `--plans-json` を使い、Alpacaで貸株可否や5分足を取得（FMPは0回）。別途Alpacaの利用環境が必要。'
+pead-screener:
+- mode: calendar
+  access: key
+  en: 'Mode A · One earnings calendar request per day (`--lookback-days` + 1, normally 15), company screening, profile lookups for missing stocks and a 90-day history per retained candidate. The default `--max-api-calls 200` can limit coverage.'
+  ja: 'モードA · 決算カレンダーを日ごとに1回（`--lookback-days` + 1、既定15回）、企業検索、不足銘柄の企業情報に加え、残った候補ごとに90日分の日足を取得。既定の `--max-api-calls 200` で対象数が減る場合あり。'
+- mode: candidates
+  access: key
+  en: 'Mode B · `--candidates-json` from `earnings-trade-analyzer` skips calendar and profile retrieval. Each candidate retained after grading and budget checks still needs one live 90-day history request.'
+  ja: 'モードB · `earnings-trade-analyzer` の結果を `--candidates-json` で渡すと決算カレンダーと企業情報の取得を省略。評価と回数制限を通過した候補ごとに90日分の日足を1回オンライン取得。'
+relative-strength-ranker:
+- mode: live
+  access: key
+  en: 'FMP snapshot · `fetch_fmp.py` requests adjusted daily history once per distinct symbol including the benchmark (default SPY). Add one index roster call or paginated `company-screener` for `--universe us-stocks`. `--symbols` or `--symbols-file` skips roster lookup only.'
+  ja: 'FMPスナップショット · `fetch_fmp.py` でベンチマーク（既定はSPY）を含む各銘柄の調整済み日足を1回取得。指数構成取得1回、または `--universe us-stocks` では `company-screener` のページ数分を加算。`--symbols` か `--symbols-file` で一覧取得のみ省略。'
+- mode: connector
+  access: alternative
+  en: 'Other provider · Build the same JSON snapshot with a data connector covering the universe and benchmark. Calls vary by batch size and history coverage.'
+  ja: '他社データ · データコネクタで対象銘柄とベンチマークを含む同形式のJSONを作成。取得回数は一括取得件数と履歴範囲による。'
+- mode: rank
+  access: local
+  en: 'Local ranking · `rank_rs.py --input` reads snapshot JSON. The default weighted score needs 253 aligned closes on a consistent adjustment basis.'
+  ja: 'ローカル順位計算 · `rank_rs.py --input` で保存済みJSONを読み込む。既定の加重スコアには調整基準と取引日をそろえた終値253日分が必要。'
+signal-postmortem:
+- mode: manual
+  access: local
+  en: 'Manual exit · select a saved signal with `--signals-file` and `--signal-id`. Supply `--exit-price` and `--exit-date`.'
+  ja: '手動記録 · `--signals-file` と `--signal-id` で保存済みシグナルを選び、`--exit-price` と `--exit-date` で決済を指定。'
+- mode: batch
+  access: key
+  en: 'Batch review · `--signals-file` requests one daily history per valid signal for all horizons. Signals without an observed 5-day exit are skipped.'
+  ja: '一括検証 · `--signals-file` の有効なシグナルごとに日足を1回取得し、全期間で共用。5日後の決済を確認できないシグナルは除外。'
+stockbee-20pct-study:
+- mode: live
+  access: key
+  en: 'Live `scan` or `update-outcomes` · `--fmp-universe` requests the US company screener once, then daily history per symbol. `--symbols` skips only the screener.'
+  ja: 'オンラインの `scan` と `update-outcomes` · `--fmp-universe` は米国株の company-screener を1回、日足を各銘柄1回取得。`--symbols` で省けるのは銘柄一覧の取得のみ。'
+- mode: files
+  access: local
+  en: 'Saved study · `--prices-json` supplies OHLCV for scans and outcome updates and is required for `backfill`. `enrich` reads event and optional news JSON.'
+  ja: '保存データで検証 · `--prices-json` の OHLCV でスキャンと成績更新が可能。`backfill` には同ファイルが必須で、`enrich` はイベントと任意のニュースの JSON を使用。'
+stockbee-episodic-pivot-analyzer:
+- mode: files
+  access: local
+  en: 'Event review · use `--events-json` or `--earnings-json`, optionally with `--momentum-json` and `--prices-json`. Leave the FMP key unset to keep the run offline.'
+  ja: 'イベント分析 · `--events-json` または `--earnings-json` を指定し、必要に応じて `--momentum-json` と `--prices-json` を追加。オフライン実行時は FMP キーを未設定にする。'
+- mode: fill-history
+  access: optional
+  en: 'Missing bars · `--api-key` or `FMP_API_KEY` enables a 100-day history request for each event missing symbol data, even with a partial price file.'
+  ja: '日足の補完 · `--api-key` または `FMP_API_KEY` を設定すると、価格ファイルがあっても該当銘柄の日足がないイベントごとに100日分を1回取得。'
+stockbee-exhaustion-hammer-screener:
+- mode: live
+  access: key
+  en: 'Daily scan · `--fmp-universe` requests the US company screener once and daily bars per symbol. `--symbols` or `--universe-file` skips only the screener.'
+  ja: '日足スキャン · `--fmp-universe` は米国株の company-screener を1回、日足を各銘柄1回取得。`--symbols` または `--universe-file` で省けるのは銘柄一覧の取得のみ。'
+  evidence:
+    en: '`--fmp-universe` refused (402). History unverified.'
+    ja: '`--fmp-universe` は拒否（402）。日足は未確認。'
+- mode: near-close
+  access: key
+  en: 'Near close · `--use-quote-latest` adds up to one quote request per symbol to the live scan. A quote-derived bar is provisional.'
+  ja: '引け前のスキャン · `--use-quote-latest` はオンライン取得に各銘柄最大1回の quote を追加。気配値から作る当日足は暫定値。'
+- mode: files
+  access: local
+  en: 'Saved scan · `--prices-json` supplies OHLCV and bypasses live quotes. Add `--profiles-json` for market caps.'
+  ja: '保存データでスキャン · `--prices-json` の OHLCV を使い、気配値の取得も省略。時価総額には `--profiles-json` を追加。'
+stockbee-momentum-burst-screener:
+- mode: live
+  access: key
+  en: 'Live scan · `--fmp-universe` requests the US company screener once and daily history per symbol. `--symbols` or `--universe-file` still needs history access.'
+  ja: 'オンラインスキャン · `--fmp-universe` は米国株の company-screener を1回、日足を各銘柄1回取得。`--symbols` や `--universe-file` でも日足の取得権限は必要。'
+  evidence:
+    en: '`--fmp-universe` refused (402). History unverified.'
+    ja: '`--fmp-universe` は拒否（402）。日足は未確認。'
+- mode: files
+  access: local
+  en: 'Saved scan · `--prices-json` reads daily OHLCV by symbol. `--as-of` sets the cutoff within the supplied data.'
+  ja: '保存データでスキャン · `--prices-json` から銘柄別の日足 OHLCV を読み込み、`--as-of` で対象データの最終日を指定。'
+stockbee-setup-fluency-trainer:
+- mode: update
+  access: key
+  en: 'Live `update` · one daily history per distinct model-book symbol, 80 bars by default. `--max-api-calls` limits requests.'
+  ja: 'オンラインの `update` · モデルブックの重複を除く各銘柄で日足を1回取得。既定は80本で、`--max-api-calls` で回数を制限。'
+- mode: files
+  access: local
+  en: 'Saved training data · `ingest` reads screener JSON. `update --prices-json` uses local OHLCV, and replay `reveal` requires that price file.'
+  ja: '保存データで訓練 · `ingest` はスクリーナーの JSON を読み込む。`update --prices-json` は保存した OHLCV を使い、リプレイの `reveal` には同ファイルが必須。'
+technical-analyst:
+- mode: chart
+  access: local
+  en: 'Chart review · analyze the supplied chart image using only the visible price and volume evidence.'
+  ja: 'チャート分析 · 提供された画像に表示される値動きや出来高を読み取る。'
+- mode: weekly
+  access: key
+  en: 'Weekly check · `--symbol` with `--direction` or `--detector-json` requests one daily history per attempted ticker, including proxies. `--price-symbol` overrides the fallback chain.'
+  ja: '週足の確認 · `--symbol` と `--direction` または `--detector-json` を指定し、代替銘柄を含め試した各銘柄の日足を1回取得。`--price-symbol` で取得先を固定。'
+theme-detector:
+- mode: finviz
+  access: alternative
+  en: 'Theme scan without FMP · FINVIZ public or Elite supplies industry data and yfinance supplies market data. The run stops if no FINVIZ industries are available.'
+  ja: 'FMP を使わないテーマ分析 · FINVIZ の公開データまたは Elite で業種情報、yfinance で市場データを取得。FINVIZ の業種データが得られない場合は停止。'
+- mode: enrichment
+  access: optional
+  en: 'FMP enrichment · `--fmp-api-key` or `FMP_API_KEY` enables daily histories, stock quotes and ETF holdings as needed. Calls vary by ETF and stock count. FINVIZ is still required.'
+  ja: 'FMP による補完 · `--fmp-api-key` または `FMP_API_KEY` で日足、株価、必要に応じて ETF の構成銘柄を取得。回数は ETF と銘柄の数に応じて変わり、FINVIZ も必要。'
+trader-memory-core:
+- mode: journal
+  access: local
+  en: 'Thesis journal · the CLI uses saved theses and trade records. Postmortems leave MAE and MFE unset without a price adapter.'
+  ja: '投資仮説の記録 · CLI は保存済みの仮説と売買記録を使用。価格取得アダプターがない場合、振り返りの MAE と MFE は未設定。'
+- mode: price-adapter
+  access: optional
+  en: 'Python postmortem · pass `price_adapter=FMPPriceAdapter()` to `generate_postmortem` for one daily history request per eligible thesis over the holding period.'
+  ja: 'Python での振り返り · `generate_postmortem` に `price_adapter=FMPPriceAdapter()` を渡すと、対象の仮説ごとに保有期間の日足を1回取得。'
+us-undervalued-growth-screener:
+- mode: discover
+  access: key
+  en: 'Bounded discovery · `run_pipeline.py` needs company-screener, then bulk or limited per-symbol estimates and financial data. Calls vary within `--max-api-calls`. A limited sample cannot establish market-wide coverage.'
+  ja: '候補を絞った探索 · `run_pipeline.py` は company-screener の後、予想値・財務データを一括または対象を絞って銘柄別に取得。`--max-api-calls` 内で回数は変わり、限定サンプルで市場全体は評価できない。'
+  evidence:
+    en: 'Legacy v3 refused (403). Current route unverified.'
+    ja: '旧v3は拒否（403）。現行経路は未確認。'
+- mode: snapshot
+  access: key
+  en: 'Full universe · `--stage collect-estimates` collects the frozen universe in shards. `--stage screen-full-snapshot` requires all shards and still requests enrichment. Calls scale with symbols and selected candidates.'
+  ja: '全銘柄の検証 · `--stage collect-estimates` で対象銘柄を固定し、分割して予想値を収集。`--stage screen-full-snapshot` には全分割分と追加データの取得が必要で、回数は銘柄数と選抜数による。'
+- mode: offline
+  access: local
+  en: 'Cache replay · `--offline` uses the local provider cache. Missing responses cannot be fetched and may prevent a complete screen.'
+  ja: 'キャッシュ再利用 · `--offline` は保存済みの応答だけを使用。不足分は取得できず、スクリーニングが完了しない場合がある。'
+value-dividend-screener:
+- mode: fmp
+  access: key
+  en: 'FMP screen · one company screener request, then ratios per candidate up to `--max-candidates`. Each survivor needs several more calls for statements, metrics, dividends and daily history.'
+  ja: 'FMP で抽出 · company-screener を1回、`--max-candidates` を上限に各候補の ratios を1回取得。通過銘柄ごとに財務諸表、指標、配当、日足を数回に分けて取得。'
+  evidence:
+    en: 'Screener refused (402). Later ratio refusals were simulated.'
+    ja: '一覧取得で拒否（402）。後続の比率取得の拒否は模擬試験のみ。'
+- mode: finviz
+  access: key
+  en: 'FINVIZ Elite prescreen · `--use-finviz` needs Elite access. It skips the FMP screener but still requests quotes, profiles, ratios and detailed financial and price data per symbol.'
+  ja: 'FINVIZ Elite で一次抽出 · `--use-finviz` には Elite の利用権限が必要。FMP の銘柄一覧取得を省き、気配値、企業情報、指標、財務詳細、日足は銘柄ごとに複数回取得。'
+  evidence:
+    en: 'Simulated only. Later FMP calls refused (402).'
+    ja: '模擬試験のみ。後続のFMP呼び出しで拒否（402）。'
+vcp-screener:
+- mode: scan
+  access: key
+  en: 'Live scan · S&P 500 constituents (CSV fallback) or `--universe` tickers, quotes in groups of five, then daily history for SPY and each selected candidate. `--full-sp500` removes the candidate cap.'
+  ja: 'オンラインスキャン · S&P 500 構成銘柄（代替は CSV）または `--universe` の銘柄を対象に、5銘柄ずつ気配値を取得し、SPY と選抜銘柄の日足を各1回取得。`--full-sp500` は候補数の上限を解除。'
+  evidence:
+    en: 'Quote refused (402) on default and named samples, then legacy 403.'
+    ja: '既定および指定銘柄のサンプルでクォート取得を拒否（402）、旧APIで403。'
+- mode: us
+  access: key
+  en: 'US listings · `--universe-us` uses company-screener, then quotes in groups of five and daily history for SPY and all prefilter passers. No S&P 500 fallback.'
+  ja: '米国上場株 · `--universe-us` は company-screener の後に5銘柄ずつ気配値を取得し、SPY と一次選考通過全銘柄の日足を各1回取得。S&P 500 への自動切り替えはない。'
+- mode: history
+  access: key
+  en: 'Historical scan · `--history --ticker SYM` requests two daily histories, one for the ticker and one for SPY.'
+  ja: '過去の検証 · `--history --ticker SYM` は指定銘柄と SPY の日足を各1回、計2回取得。'

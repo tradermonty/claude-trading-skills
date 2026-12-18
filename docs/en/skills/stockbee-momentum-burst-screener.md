@@ -48,7 +48,7 @@ Screen US stocks for Stockbee-style short-term Momentum Burst setups using 4% br
 
 ## 3. Prerequisites
 
-- FMP API key for live universe and historical OHLCV screening. `--fmp-universe` calls the company screener, which the free FMP plan does not include (HTTP 402/403); use `--symbols`, `--universe-file` or `--prices-json` on the free plan, or a plan that includes the screener (see `docs/en/getting-started.md#fmp-plans`):
+- Live scans require an FMP API key. `--fmp-universe` needs company-screener access (HTTP 402/403 if restricted). `--symbols` and `--universe-file` skip the screener but still require daily OHLCV access for each symbol. See `docs/en/getting-started.md#fmp-plans`.
   ```bash
   export FMP_API_KEY=your_api_key_here
   ```
@@ -209,6 +209,7 @@ Use the output conservatively:
 **Scripts:**
 
 - `skills/stockbee-momentum-burst-screener/scripts/_market_calendar.py`
+- `skills/stockbee-momentum-burst-screener/scripts/_report_provenance.py`
 - `skills/stockbee-momentum-burst-screener/scripts/evaluation_coverage.py`
 - `skills/stockbee-momentum-burst-screener/scripts/fmp_client.py`
 - `skills/stockbee-momentum-burst-screener/scripts/screen_momentum_burst.py`

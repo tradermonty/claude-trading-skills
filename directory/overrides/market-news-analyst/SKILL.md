@@ -1,6 +1,6 @@
 ---
 name: market-news-analyst
-description: Ranks recent market-moving news by impact and explains the likely effect on equity markets, sectors and commodities. Use when the user asks about major financial news from the past 10 days, central bank decisions (FOMC, ECB, BOJ), geopolitical events that move commodities, or mega-cap earnings. Collects news with web search and writes an impact-ranked report in English.
+description: This skill should be used when analyzing recent market-moving news events and their impact on equity markets and commodities. Use this skill when the user requests analysis of major financial news from the past 10 days, wants to understand market reactions to monetary policy decisions (FOMC, ECB, BOJ), needs assessment of geopolitical events' impact on commodities, or requires comprehensive review of earnings announcements from mega-cap stocks. The skill automatically collects news using WebSearch/WebFetch tools and produces impact-ranked analysis reports. All analysis thinking and output are conducted in English.
 ---
 
 # Market News Analyst
@@ -72,7 +72,7 @@ Execute parallel WebSearch queries covering different news categories:
 - Target: Large corporate events beyond mega-caps
 
 **Recommended News Sources (Priority Order):**
-1. Official sources: Federal Reserve, SEC (EDGAR), Treasury, Bureau of Labor Statistics
+1. Official sources: FederalReserve.gov, SEC.gov (EDGAR), Treasury.gov, BLS.gov
 2. Tier 1 financial news: Bloomberg, Reuters, Wall Street Journal, Financial Times
 3. Specialized: CNBC (real-time), MarketWatch (summaries), S&P Global Platts (commodities)
 
@@ -138,6 +138,7 @@ For each news item, evaluate across three dimensions: Read `references/impact_as
 
 **Impact Score Calculation:**
 
+```
 Impact Score = (Price Impact Score × Breadth Multiplier) + Forward-Looking Modifier
 
 Price Impact Score:
@@ -146,6 +147,7 @@ Price Impact Score:
 - Moderate: 4 points
 - Minor: 2 points
 - Negligible: 1 point
+```
 
 Read `references/impact_assessment_framework.md` (section "Step 3 detail: Example Calculations") for worked impact score examples (FOMC, NVIDIA earnings, geopolitical flare-up, single stock).
 

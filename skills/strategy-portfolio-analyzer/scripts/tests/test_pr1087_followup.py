@@ -295,3 +295,10 @@ def test_sec_the_report_bytes_are_deterministic(tmp_path):
         return analysis(ws).files
 
     assert build(tmp_path / "x") == build(tmp_path / "y")
+
+
+def test_equal_high_before_separate_decline():
+    assert X.joint_drawdown([-0.5, 1.0, 0], [0, 0, -0.1]) == {
+        "joint_drawdown_days": 0,
+        "max_drawdown_interval_overlap_days": 0,
+    }

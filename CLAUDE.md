@@ -259,7 +259,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Event Edge Miner** | ❌ Not used | ❌ Not used | ❌ Not used | Checked research_panel 1.0 snapshot and timestamped earnings events JSON |
 | **Exit Manager** | ❌ Not used | ❌ Not used | ❌ Not used | Saved long-position data; no broker execution |
 | **Exposure Coach** | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes signals from other skills; pure calculation |
-| **FTD Detector** | ✅ Required | ❌ Not used | ❌ Not used | Daily QQQ/SPY OHLCV via FMP |
+| **FTD Detector** | ✅ Required | ❌ Not used | ❌ Not used | Daily ^GSPC and ^IXIC history and quotes via FMP. --nasdaq-symbol QQQ selects an ETF proxy. --input-dir reads an existing snapshot without live calls. |
 | **FXMacroData Calendar** | ❌ Not used | ❌ Not used | ❌ Not used | FXMacroData REST API; public USD calendar rows work without a key |
 | **Failed Rally Screener** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional fresh dividend-adjusted daily OHLC via FMP_API_KEY (--fmp); access depends on the FMP plan |
 | **Finviz Screener** | ❌ Not used | 🟡 Optional | ❌ Not used | FINVIZ Elite API |
@@ -300,6 +300,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Stockbee Setup Fluency Trainer** | 🟡 Optional | ❌ Not used | ❌ Not used | Financial Modeling Prep daily OHLCV for automatic outcome updates when local prices are unavailable |
 | **Strategy Pivot Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Pivot proposal generator; pure calculation |
 | **Strategy Portfolio Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Standard-library CLI on local files; works offline; Dated net NAV or return CSVs bound by SHA-256, and optional holdings snapshots |
+| **Strategy Research Journal** | ❌ Not used | ❌ Not used | ❌ Not used | Standard-library CLI with an append-only local log; works offline; JSON research events entered by the user; evidence files are hashed, never read |
 | **Technical Analyst** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional weekly OHLCV fallback for contrarian confirmation (Shapiro step 3) |
 | **Theme Detector** | 🟡 Optional | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API |
 | **Trade Hypothesis Ideator** | ❌ Not used | ❌ Not used | ❌ Not used | Hypothesis generation from journal/data inputs; pure calculation |
@@ -375,10 +376,9 @@ export ALPACA_PAPER="true"  # or "false" for live trading
 - **Note:** Paper trading account recommended for testing MCP integration
 
 **Recommendations by Use Case:**
-- **Dividend Screening:** FMP free tier + FINVIZ Elite ($330/year) for optimal performance
-- **Budget Dividend Screening:** FMP-only mode needs a plan that includes the stock screener; on the free plan use `--use-finviz`
+- **Dividend Screening:** FMP-only mode needs company screener access. `--use-finviz` uses FINVIZ Elite for the initial list. Both paths still require live FMP data for individual stocks. See [access by mode](docs/en/fmp-access.md).
 - **Portfolio Management:** Alpaca paper account (free) for practice, live account for production
-- **Options Education:** FMP free tier is enough for theoretical pricing; Options Strategy Advisor works with theoretical pricing alone
+- **Options Education:** Options Strategy Advisor can price options locally with user-supplied inputs
 
 #### API Script Pattern
 
@@ -809,7 +809,7 @@ These skills fetch future events via FMP API:
 - Parse JSON responses
 - Generate chronological markdown reports
 - Include impact assessment (High/Medium/Low)
-- Free tier (250 calls/day) is sufficient for most users
+- Check each calendar endpoint separately. A Basic key returned HTTP 402 for the economic calendar in November 2026.
 
 **Output Pattern:**
 ```markdown

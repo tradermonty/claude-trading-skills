@@ -214,11 +214,21 @@ def _missing(report, model):
                 ", ".join(sorted(set().union(*open_limits.values()))),
             )
         )
-    unknown = [
-        s["id"] for s in report["strategies"] if s.get("exposure", {}).get("shorts") == "unknown"
-    ]
-    if unknown:
-        out.append("embedded leverage and shorts unknown for: " + ", ".join(unknown))
+
+    def unknown_ids(field):
+        return [
+            s["id"] for s in report["strategies"] if s.get("exposure", {}).get(field) == "unknown"
+        ]
+
+    leverage = unknown_ids("embedded_leverage")
+    shorts = unknown_ids("shorts")
+    if leverage and leverage == shorts:
+        out.append("embedded leverage and shorts unknown for: " + ", ".join(leverage))
+    else:
+        if leverage:
+            out.append("embedded leverage unknown for: " + ", ".join(leverage))
+        if shorts:
+            out.append("shorts unknown for: " + ", ".join(shorts))
     return out
 
 

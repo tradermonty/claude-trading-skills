@@ -115,7 +115,7 @@ def joint_losses(a, b):
 def _dd_interval(navs):
     peak_i, best, best_peak, best_trough = 0, 0.0, 0, 0
     for i, nav in enumerate(navs):
-        if nav > navs[peak_i]:
+        if nav >= navs[peak_i]:
             peak_i = i
         dd = 1.0 - nav / navs[peak_i]
         if dd > best:

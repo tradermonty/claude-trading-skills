@@ -60,6 +60,18 @@ The 0-100 score is a heuristic risk score, not an estimated event probability. R
 
 ## 4. Quick Start
 
+For a live run, omit `--as-of` to use today's date in `America/New_York`. The following Bash command supplies the same date explicitly as `YYYY-MM-DD` and uses `FMP_API_KEY` from the environment.
+
+<!-- exec: api -->
+```bash
+python3 skills/market-top-detector/scripts/market_top_detector.py \
+  --as-of "$(TZ=America/New_York date +%Y-%m-%d)" --output-dir reports/
+```
+
+Only today's New York date is valid, even on weekends. A past or future date, a timestamp or a malformed date causes exit code 2 before the live fetch. The provider supplies current quotes, so replaying a past date would require a separate archive of quotes available at that time.
+
+This minimal example omits the manual inputs. For the full assessment in Phase 2, collect the required 50-day breadth and put/call readings below, including their observation dates.
+
 ```bash
 1. S&P 500 Breadth (200DMA above %)
    AUTO-FETCHED from TraderMonty CSV (no WebSearch needed)
@@ -154,8 +166,8 @@ python3 skills/market-top-detector/scripts/market_top_detector.py \
 ```
 
 The script will:
-1. Fetch S&P 500, QQQ, VIX quotes and history from FMP API
-2. Fetch Leading ETF (ARKK, WCLD, IGV, XBI, SOXX, SMH, KWEB, TAN) data
+1. Fetch quotes and history for the S&P 500 and QQQ, plus VIX and (unless `--vix-term` is set) VIX3M quotes
+2. Check 20 ETF quotes and fetch history for up to 10 leaders, or use 8 fixed ETFs with `--static-basket`
 3. Fetch Sector ETF (XLU, XLP, XLV, VNQ, XLK, XLC, XLY) data
 4. Calculate all 6 components
 5. Generate composite score and reports

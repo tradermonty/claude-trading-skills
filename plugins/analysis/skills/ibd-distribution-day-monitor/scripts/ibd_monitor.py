@@ -36,6 +36,7 @@ from _market_calendar import (
     CalendarUnavailableError,
     previous_full_session_index,
 )
+from _report_provenance import capture, documented  # noqa: E402
 from data_loader import (
     FMPPlanRestrictedError,
     build_fmp_client,
@@ -471,6 +472,7 @@ def _index_result_to_dict(r: IndexResult) -> dict:
     return asdict(r)
 
 
+@capture
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config_path = Path(args.config) if args.config else DEFAULT_CONFIG_PATH
@@ -702,7 +704,7 @@ def main(argv: list[str] | None = None) -> int:
     timestamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     json_path = output_dir / f"{REPORT_PREFIX}_{timestamp}.json"
     md_path = output_dir / f"{REPORT_PREFIX}_{timestamp}.md"
-    write_json(payload, json_path)
+    write_json(documented(payload), json_path)
     write_markdown(payload, md_path)
     print(f"Wrote {json_path}")
     print(f"Wrote {md_path}")

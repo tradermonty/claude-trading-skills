@@ -117,3 +117,9 @@ def test_underwater_restarts_at_latest_equal_peak():
     count, longest = MT._underwater(d, [100, 99, 100, 100, 98, 99, 100])
     assert count == 3
     assert longest == {"sessions": 2, "calendar_days": (d[6] - d[3]).days}
+
+
+def test_equal_high_resets_active_peak():
+    ds = dates(4)
+    metrics = MT.scenario_metrics(ds, [100, 50, 100, 90], 252)
+    assert metrics["unrecovered_at_end"]["peak_date"] == ds[2].isoformat()

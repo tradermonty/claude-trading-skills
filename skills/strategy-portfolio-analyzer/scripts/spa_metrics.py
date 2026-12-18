@@ -136,7 +136,7 @@ def scenario_metrics(dates, navs, periods):
     vol = None if sd is None else S._finite_or_none(lambda: sd * math.sqrt(periods))
     under, longest = _underwater(dates, navs)
     episodes = _episodes(dates, navs)
-    final_peak_i = max(range(len(navs)), key=lambda k: (navs[k], -k))
+    final_peak_i = max(range(len(navs)), key=lambda k: (navs[k], k))
     unrecovered = None
     if navs[-1] < navs[final_peak_i]:
         unrecovered = {

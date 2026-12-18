@@ -220,3 +220,7 @@ CLI はバックフィルした各レコードに `CURRENT_UNIVERSE_BACKFILL_SUR
 - `skills/stockbee-20pct-study/references/scoring_system.md`
 - `skills/stockbee-20pct-study/references/cohort_mining_rules.md`
 - `skills/stockbee-20pct-study/scripts/run_20pct_study.py`
+
+## 個別株の追加検証（任意）
+
+20%上昇銘柄と同日・同業種の下落銘柄を、上昇前の時価総額・変動率・モメンタムで照合します。完全なリポジトリで `winner_loser_pattern_miner.py` に検査済みパネルを渡します。比較相手がいない事例や欠測も保存します。モデルブックは更新しません。予測力を評価するにはルールを固定し、未使用の母集団で再検証してください。

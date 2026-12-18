@@ -10,9 +10,15 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from .common import ReplayError, _load_json, _write_json
+from .common import ReplayError, _load_json, _parse_rfc3339, _write_json
 from .constants import TIMESTAMP_FIELDS
+
+if __package__ == "scripts.workflow_replay_pkg":
+    from ..validate_provenance import validate_provenance
+else:
+    from validate_provenance import validate_provenance
 
 
 def _safe_relative(base: Path, value: str, label: str) -> Path:
@@ -67,13 +73,35 @@ def _canonicalize(value: Any, fixed_timestamp: str, replacements: Mapping[str, s
     return _canonicalize_values(value, fixed_timestamp, ordered_replacements)
 
 
+def _normalize_local_provenance(block: dict[str, Any], fixed_timestamp: str) -> dict[str, Any]:
+    """Validate the producer clock before substituting the replay clock."""
+    errors = validate_provenance(block)
+    if errors:
+        raise ReplayError("invalid local data_provenance: " + ", ".join(errors))
+    retrieved = _parse_rfc3339(block["retrieved_at"], "data_provenance.retrieved_at")
+    fixed = _parse_rfc3339(fixed_timestamp, "fixed_timestamp")
+    normalized = {**block, "retrieved_at": fixed_timestamp}
+    if block.get("as_of_basis") == "retrieval_day":
+        zone = ZoneInfo(block["timezone"])
+        if block["as_of"] != retrieved.astimezone(zone).date().isoformat():
+            raise ReplayError("data_provenance.as_of does not match the local retrieval day")
+        normalized["as_of"] = fixed.astimezone(zone).date().isoformat()
+    return normalized
+
+
 def _canonicalize_values(
     value: Any, fixed_timestamp: str, replacements: list[tuple[str, str]]
 ) -> Any:
     if isinstance(value, dict):
         normalized: dict[str, Any] = {}
         for key, child in value.items():
-            if key in TIMESTAMP_FIELDS:
+            if (
+                key == "data_provenance"
+                and isinstance(child, dict)
+                and child.get("scope") == "local_report_input_only"
+            ):
+                normalized[key] = _normalize_local_provenance(child, fixed_timestamp)
+            elif key in TIMESTAMP_FIELDS:
                 normalized[key] = fixed_timestamp
             else:
                 normalized[key] = _canonicalize_values(child, fixed_timestamp, replacements)

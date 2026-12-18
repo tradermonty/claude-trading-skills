@@ -1068,7 +1068,7 @@ skills:
   - id: fmp
     type: market_data
     requirement: required
-    note: Daily QQQ/SPY OHLCV via FMP
+    note: Daily ^GSPC and ^IXIC history and quotes via FMP. --nasdaq-symbol QQQ selects an ETF proxy. --input-dir reads an existing snapshot without live calls.
   inputs:
   - sp500_ohlcv
   - nasdaq_ohlcv
@@ -2245,6 +2245,32 @@ skills:
   outputs:
   - strategy_portfolio_analysis_report
   - scenario_nav_series
+  workflows: []
+- id: strategy-research-journal
+  display_name: Strategy Research Journal
+  category: strategy-research
+  status: beta
+  operational_role:
+    type: research_only
+  summary: Keep an offline append-only journal of hypotheses, revisions, trials, rejections and holdout
+    access across backtest rounds; counts attempts transparently and never authorizes trading.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Standard-library CLI with an append-only local log; works offline
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: JSON research events entered by the user; evidence files are hashed, never read
+  inputs:
+  - research_events
+  - optional_evidence_files
+  outputs:
+  - research_journal_snapshot
+  - revision_diff
   workflows: []
 - id: technical-analyst
   display_name: Technical Analyst

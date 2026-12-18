@@ -53,18 +53,18 @@ The VCP Screener automates detection of Mark Minervini's Volatility Contraction 
 
 **3-Phase Pipeline:**
 1. **Pre-Filter** -- Quote-based screening on price, volume, and 52-week position (~101 API calls)
-2. **Trend Template** -- Minervini's 7-point Stage 2 filter using 260-day price histories (~100 API calls)
+2. **Trend Template** -- Minervini's 7-point Stage 2 filter using 260-day price histories (101 calls for 100 candidates and SPY)
 3. **VCP Detection** -- Pattern analysis, contraction scoring, pivot calculation (no additional API calls)
 
 ---
 
 ## 2. Prerequisites
 
-> FMP API key is required. The 250 calls/day free-plan budget covers the default screening of top 100 candidates, but the free plan can refuse quote requests (HTTP 402/403). The run then reports a plan restriction instead of VCP candidates, and a paid plan may be needed (see [FMP plans]({{ '/en/getting-started/' | relative_url }}#fmp-plans)).
+> An FMP API key is required. Live screening needs quotes and daily histories. The free plan can refuse quotes (HTTP 402/403) even with requests remaining. See [FMP plans]({{ '/en/getting-started/' | relative_url }}#fmp-plans).
 {: .api_required }
 
 **API Requirements:**
-- **FMP API key** -- Free plan: 250 calls/day, but quote requests can be refused (HTTP 402/403) and a paid plan may be needed. Paid plan recommended for `--full-sp500`.
+- **FMP API key** -- Set `FMP_API_KEY` or pass `--api-key`. `--universe-us` also needs `company-screener` access.
 - Sign up: [https://site.financialmodelingprep.com/developer/docs](https://site.financialmodelingprep.com/developer/docs)
 
 **Python Dependencies:**
@@ -105,7 +105,7 @@ The console prints Finviz chart links for each section; open them to check the c
 - Fetches current quotes for S&P 500 stocks
 - Filters by price (above minimum), average volume (sufficient liquidity), and 52-week position
 - Reduces the universe from ~500 to ~100 candidates
-- Cost: ~101 API calls (1 batch quote + individual quotes)
+- Budget one constituents request and one quote request per group of up to five stocks (~101 calls for 500 symbols).
 
 **Phase 2 -- Trend Template (Minervini's 7-Point Check):**
 - Fetches 260-day price history for each pre-filtered stock
@@ -118,7 +118,7 @@ The console prints Finviz chart links for each section; open them to check the c
   - Price within 25% of 52-week high
   - Relative Strength Rank above 70
 - Scores each stock (0-100) on trend template criteria
-- Cost: ~100 API calls (1 per stock)
+- Budget one history request for SPY and one per selected stock (101 calls for 100 candidates).
 
 **Phase 3 -- VCP Detection (No Additional API Calls):**
 - Analyzes price data for contraction patterns using ATR-based ZigZag swing detection
@@ -427,15 +427,15 @@ and the console) for the strict VCP names and for the setup tier in rank order, 
 - Check market conditions with Breadth Chart Analyst -- VCPs form primarily in Stage 2 uptrends
 - Try `--trend-min-score 80` (looser trend filter)
 - Try `--min-contractions 2` (default) instead of 3
-- Expand the universe with `--full-sp500` (requires paid API tier), or to US-listed stocks and ADRs with `--universe-us` (about 2,300 API calls)
+- Expand the universe with `--full-sp500`, or to US-listed stocks and ADRs with `--universe-us` (about 2,300 API calls).
 
 ### API rate limit (429 error)
 
-The 3-phase pipeline uses approximately 201 API calls for 100 candidates:
-- Phase 1: ~101 calls (quotes)
-- Phase 2: ~100 calls (historical prices)
+For 500 stocks and 100 candidates, budget about 202 API calls before retries or fallbacks.
+- Phase 1 uses one constituents request and 100 quote batches.
+- Phase 2 uses 100 stock histories and one SPY history.
 
-The 250 calls/day free-plan budget accommodates this with headroom, provided the plan serves the endpoints. If you hit limits from running multiple skills, wait until UTC midnight for reset or use `--max-candidates 50` to reduce calls.
+Check your plan’s reset time. For the default scan, `--max-candidates 50` reduces history requests. `--full-sp500` and `--universe-us` ignore this cap.
 
 ### "Stale" stocks with ATR below threshold
 
@@ -454,7 +454,7 @@ Stocks with minimal price movement (average true range < 1% of price) are filter
 | `--top` | No | `20` | Top results in report |
 | `--output-dir` | No | `.` | Output directory |
 | `--universe` | No | S&P 500 | Custom symbols to screen |
-| `--full-sp500` | No | `false` | Screen all S&P 500 (requires paid API) |
+| `--full-sp500` | No | `false` | Analyze every S&P 500 stock that passes the pre-filter |
 | `--universe-us` | No | `false` | Screen US-listed common stocks and ADRs (NYSE, NASDAQ, AMEX; price > $10, volume > 200k) from the FMP company screener; about 2,300 API calls, 10-15 minutes. Cannot be combined with `--universe` |
 | `--mode` | No | `all` | Output mode: `all` or `prebreakout` (entry-ready only) |
 | `--max-above-pivot` | No | `3.0` | Max % above pivot for entry-ready classification |

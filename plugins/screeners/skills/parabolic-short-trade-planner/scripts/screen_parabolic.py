@@ -5,7 +5,8 @@ Pipeline:
 
 1. Resolve the universe (S&P 500 by default; CSV override via
    ``--universe finviz-csv --universe-csv path/to/list.csv``).
-2. Pull batch quotes + EOD history for each symbol.
+2. Fetch the earnings calendar once, then EOD history and company profiles
+   for individual symbols.
 3. Apply hard invalidation rules (mode-aware) before any scoring.
 4. Score the survivors (5 factors → weighted composite → grade).
 5. Evaluate state caps / warnings.
@@ -35,6 +36,7 @@ for _p in (str(CALCULATORS_DIR), str(SCRIPTS_DIR)):
         sys.path.insert(0, _p)
 
 from _market_calendar import count_sessions  # noqa: E402
+from _report_provenance import capture, documented  # noqa: E402
 from bar_normalizer import normalize_bars  # noqa: E402
 from invalidation_rules import check_invalidation  # noqa: E402
 from parabolic_report_generator import (  # noqa: E402
@@ -760,7 +762,7 @@ def write_outputs(report: dict, output_dir: str, prefix: str, as_of: str) -> tup
     json_path = odir / f"{prefix}_{as_of}.json"
     md_path = odir / f"{prefix}_{as_of}.md"
     with json_path.open("w", encoding="utf-8") as fh:
-        json.dump(report, fh, indent=2, ensure_ascii=False)
+        json.dump(documented(report), fh, indent=2, ensure_ascii=False)
     md_path.write_text(build_markdown_report(report), encoding="utf-8")
     return json_path, md_path
 
@@ -768,6 +770,7 @@ def write_outputs(report: dict, output_dir: str, prefix: str, as_of: str) -> tup
 # ---------- Main ----------
 
 
+@capture
 def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
     logging.basicConfig(

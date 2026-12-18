@@ -206,3 +206,34 @@ def test_unknown_subcommand_and_scenario_flag_exit_2(capsys):
 def test_series_files_unused_keep_hash_helpers_importable(tmp_path):
     ws = make_workspace(tmp_path, {"a": synthetic_returns(1, 10, 0, 0.01)}, {"a": 1.0})
     assert sha256_file(tmp_path / "series" / "a.csv") == ws.strategy("a")["sha256"]
+
+
+@pytest.mark.parametrize("candidate", [{"name": "demo@example.org"}, [], False, 0, "", "cand"])
+def test_reject_base_candidate(tmp_path, capsys, candidate):
+    ws = issue_workspace(tmp_path)
+    ws.manifest["scenarios"][0]["candidate"] = candidate
+    ws.save()
+    code, out, err = run(capsys, "validate", "--manifest", str(ws.path))
+    assert code == 2
+    assert "scenarios[0].candidate" in out
+    assert "demo@example.org" not in out + err
+    assert "demo@example.org" not in assert_rejected(capsys, ws.path, tmp_path)
+
+
+def test_null_base_candidate_and_mixed_exposures(tmp_path, capsys):
+    ws = issue_workspace(tmp_path)
+    ws.manifest["scenarios"][0]["candidate"] = None
+    ws.strategy("equity")["exposure"]["shorts"] = "none"
+    ws.strategy("div")["exposure"]["embedded_leverage"] = "present"
+    ws.strategy("cand")["exposure"] = {"shorts": "none", "embedded_leverage": "none"}
+    ws.save()
+    folder = out_dir(tmp_path)
+    code, _, err = run(capsys, "analyze", "--manifest", str(ws.path), "--output-dir", str(folder))
+    assert code == 0, err
+    (folder,) = folder.glob("strategy_portfolio_analysis_*")
+    report = json.loads((folder / "analysis.json").read_text())
+    assert next(s for s in report["scenarios"] if s["kind"] == "base")["candidate"] is None
+    md = (folder / "analysis.md").read_text()
+    assert "embedded leverage unknown for: equity" in md
+    assert "shorts unknown for: div" in md
+    assert "embedded leverage and shorts unknown" not in md

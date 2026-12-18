@@ -1,19 +1,23 @@
 # Data Processing Steps
 
-Step 5 detail, moved verbatim from `SKILL.md`.
+Step 5 of the earnings calendar workflow.
 
 #### 5.1 Parse JSON Data
 
-Load JSON data from script output:
+Check for exit code 0 before parsing. For the default array and the optional `--with-provenance` report, read the rows as follows.
 ```python
 import json
-earnings_data = json.loads(earnings_json_string)
+report = json.loads(earnings_json_string)
+earnings_data = report["results"] if isinstance(report, dict) else report
 ```
 
-Or if saved to file:
+For a saved file, use the same check.
 ```python
-with open('earnings_data.json', 'r') as f:
-    earnings_data = json.load(f)
+import json
+
+with open("earnings_data.json", encoding="utf-8") as f:
+    report = json.load(f)
+earnings_data = report["results"] if isinstance(report, dict) else report
 ```
 
 #### 5.2 Verify Data Structure

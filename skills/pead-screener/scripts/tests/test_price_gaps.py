@@ -89,6 +89,8 @@ def test_healthy_reports_byte_identical_to_pre_migration(tmp_path):
 @pytest.mark.parametrize("bad", [None, float("nan")])
 def test_main_records_dated_exclusion_and_continues(mode, bad, tmp_path, monkeypatch, capsys):
     prices = history()
+    # Supply the previous close for the Feb 2 BMO gap.
+    prices.append(dict(prices[-1], date="2026-01-30"))
     broken = deepcopy(prices)
     if bad is None:
         del broken[0]["close"]
@@ -215,6 +217,8 @@ def test_multiple_exclusions_render_as_separate_list_items(tmp_path):
 def test_rounded_weekly_low_excluded_before_both_reports(mode, tmp_path, monkeypatch):
     """A valid sub-cent daily low must not abort reporting for healthy symbols."""
     good = history()
+    # Supply the previous close for the Feb 2 BMO gap.
+    good.append(dict(good[-1], date="2026-01-30"))
     for bar in good:
         if bar["date"] >= "2026-02-09":
             bar["open"] = 110

@@ -270,6 +270,9 @@ def _user_scenario(chk, raw, i, done, ctx):
     if not all(text_ok):
         return None
     if kind == "base":
+        if raw.get("candidate") is not None:
+            chk.bad(path + ".candidate", "the base scenario has no candidate")
+            return None
         weights = _check_weights(chk, raw.get("weights"), path + ".weights", ctx)
         if weights is None:
             return None

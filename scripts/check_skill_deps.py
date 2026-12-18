@@ -403,6 +403,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "analyze"),
         )
     ],
+    "strategy-research-journal": [
+        SmokeContract(
+            "skills/strategy-research-journal/scripts/journal.py",
+            ("--help",),
+            expect_out=("usage:", "snapshot"),
+        )
+    ],
     "technical-analyst": [
         SmokeContract(
             "skills/technical-analyst/scripts/check_weekly_price_action.py",
