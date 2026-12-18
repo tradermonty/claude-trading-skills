@@ -8,6 +8,7 @@ before any environment creation, installation, or network access.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -38,6 +39,13 @@ def _manifest(root: Path, skill_id: str, text: str) -> Path:
     manifest = skill_dir / "requirements.txt"
     manifest.write_text(text, encoding="utf-8")
     return manifest
+
+
+def test_nested_venv_uses_interpreter_links_on_posix(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(runner.venv, "create", lambda path, **opts: calls.append((path, opts)))
+    assert runner.create_venv(tmp_path) == tmp_path
+    assert calls == [(tmp_path, {"with_pip": True, "symlinks": os.name == "posix"})]
 
 
 def test_cli_writes_failure_evidence_and_exits_nonzero(tmp_path):

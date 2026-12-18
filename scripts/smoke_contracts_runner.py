@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess  # runner-only; check_skill_deps.py must never import this
 import sys
@@ -38,7 +39,10 @@ REPO_ROOT = deps.ROOT
 
 def create_venv(path: Path) -> Path:
     """Isolated behind a module function for unit-test substitution."""
-    venv.create(path, with_pip=True)
+    # Under uv's isolated Python 3.9, copying the outer venv executable can
+    # lose the base stdlib before ensurepip runs. Follow the interpreter link
+    # on POSIX, matching the default of "python -m venv".
+    venv.create(path, with_pip=True, symlinks=os.name == "posix")
     return path
 
 
