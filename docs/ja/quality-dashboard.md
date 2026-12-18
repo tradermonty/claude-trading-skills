@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 85 | 63 | 16 | 3 | 82 | 82 | 0 |
+| 86 | 63 | 17 | 3 | 83 | 83 | 0 |
 
 ## テストカバレッジ
 
@@ -39,7 +39,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 40 |
+| オフライン（外部データなし） | 41 |
 
 ## ベータパイプライン
 
@@ -59,6 +59,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | `stockbee-exhaustion-hammer-screener` | 172 days |
 | `stockbee-momentum-burst-screener` | 180 days |
 | `stockbee-setup-fluency-trainer` | 173 days |
+| `strategy-research-journal` | not yet measured |
 | `trade-performance-coach` | 207 days |
 | `trading-strategy-auditor` | 2 days |
 | `us-undervalued-growth-screener` | 109 days |
@@ -137,6 +138,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | ベータ | はい | はい | 86.2% |
 | **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | ベータ | はい | はい | 89.3% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | 本番 | はい | はい | 95.9% |
+| **Strategy Research Journal** (`strategy-research-journal`) | ベータ | はい | はい | not yet measured |
 | **Technical Analyst** (`technical-analyst`) | 本番 | はい | はい | 79.5% |
 | **Theme Detector** (`theme-detector`) | 本番 | はい | はい | 86.1% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | 本番 | はい | はい | 72.9% |
@@ -160,7 +162,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 
 | 入力 | 測定コミット | 測定 / 実行更新日時 | 出典 |
 |---|---|---|---|
-| catalog | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-18T03:41:01Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| catalog | not-yet-measured | not-yet-measured | not-yet-measured |
 | per\_skill\_coverage\_pct | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-17T16:51:39Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50102669279/artifacts/17141322146 |
 | beta\_since | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-18T03:41:01Z | skills-index.yaml (first-parent Git history) |
 | dual\_axis\_score\_distribution | not-yet-measured | not-yet-measured | not-yet-measured |

@@ -24,6 +24,13 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Union
 
+# Standalone callers can load this module by file path without adding scripts/.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from _report_provenance import capture, documented
+finally:
+    sys.path.pop(0)
+
 try:  # Optional live-data path.
     import requests
 except ImportError:  # pragma: no cover - optional dependency
@@ -1554,7 +1561,7 @@ def fmt_pct(value: Any) -> str:
 
 def write_json(path: Path, payload: Any) -> None:
     with open(path, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, indent=2, sort_keys=True)
+        json.dump(documented(payload), handle, indent=2, sort_keys=True)
         handle.write("\n")
 
 
@@ -1618,6 +1625,12 @@ def command_scan(args: argparse.Namespace) -> int:
         episode_gap_days=args.episode_gap_days,
     )
     metadata["data_source"] = source_meta
+    if args.as_of is None:
+        # The cutoff must include every bar used, including non-qualifying
+        # symbols. Individual event dates remain in as_of_effective_dates.
+        dates = [bars[-1].date for bars in prices.values() if bars]
+        if dates:
+            metadata["as_of_effective"] = max(dates)
     state = upsert_records(state, events)
     write_state(args.state_file, state)
     stamp = now_stamp()
@@ -1765,6 +1778,7 @@ def command_backfill(args: argparse.Namespace) -> int:
         "source_skill": SKILL_NAME,
         "from": args.from_date,
         "to": args.to_date,
+        "as_of_requested": end.isoformat(),
         "dates_scanned": len(all_dates),
         "events_detected": len(all_events),
         "skipped": dict(skipped_total),
@@ -1899,6 +1913,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+@capture
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)

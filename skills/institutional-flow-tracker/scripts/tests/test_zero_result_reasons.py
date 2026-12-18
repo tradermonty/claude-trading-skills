@@ -1,5 +1,6 @@
 """#969: ZERO_RESULT_REASON codes and exit codes for screening runs that end empty."""
 
+import json
 import sys
 
 import pytest
@@ -215,7 +216,7 @@ def test_unknown_reason_falls_back_to_exit_1(capsys):
 def test_reports_are_still_written_before_a_failing_exit(monkeypatch, tmp_path, capsys):
     with pytest.raises(SystemExit):
         run_cli(monkeypatch, tmp_path, provider_for([], None), "--output", "out.json")
-    assert (tmp_path / "out.json").read_text().strip() == "[]"
+    assert json.loads((tmp_path / "out.json").read_text())["results"] == []
 
 
 def test_error_body_without_client_error_flag_is_not_clean_missing_data(

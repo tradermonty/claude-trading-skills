@@ -30,6 +30,7 @@ from typing import Optional
 sys.path.insert(0, os.path.dirname(__file__))
 
 from _price_bars import find_bar_gaps, read_price
+from _report_provenance import capture  # noqa: E402
 from calculators.breakout_today_calculator import calculate_breakout_today, calculate_early_entry
 from calculators.execution_state import compute_execution_state
 from calculators.pattern_classifier import classify_pattern
@@ -818,6 +819,7 @@ def run_historical(args, client) -> None:
     print()
 
 
+@capture
 def main():
     args = parse_arguments()
 

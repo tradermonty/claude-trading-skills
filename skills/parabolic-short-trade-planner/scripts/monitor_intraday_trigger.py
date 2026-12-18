@@ -37,6 +37,7 @@ for _p in (
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from _report_provenance import capture, documented  # noqa: E402
 from broker_short_inventory_adapter import MissingDependencyError  # noqa: E402
 from intraday_size_resolver import resolve_size_recipe  # noqa: E402
 from intraday_state_machine import step_one_plan  # noqa: E402
@@ -225,6 +226,7 @@ def _attach_size_resolved(monitored: dict, size_recipe: dict) -> dict:
     return monitored
 
 
+@capture
 def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
     logging.basicConfig(
@@ -293,7 +295,9 @@ def main(argv: list[str] | None = None) -> int:
     odir = Path(args.output_dir)
     odir.mkdir(parents=True, exist_ok=True)
     out_path = odir / f"{args.output_prefix}_{as_of}.json"
-    out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    out_path.write_text(
+        json.dumps(documented(report), indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     print(f"Wrote {out_path}")
     return 0
 

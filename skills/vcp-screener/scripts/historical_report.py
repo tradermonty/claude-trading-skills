@@ -8,6 +8,8 @@ output: that one is "ranked list at a single point in time", this one is
 
 import json
 
+from _report_provenance import documented
+
 
 def generate_historical_json_report(
     symbol: str,
@@ -24,7 +26,7 @@ def generate_historical_json_report(
         "detections": detections,
     }
     with open(output_file, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2, default=str)
+        json.dump(documented(report), f, indent=2, default=str)
     print(f"  JSON report saved to: {output_file}")
 
 

@@ -12,6 +12,7 @@ Outputs:
 
 import json
 
+from _report_provenance import documented
 from price_bar_utils import require_price
 
 # Stage display order (highest priority first)
@@ -50,7 +51,7 @@ def generate_json_report(
     }
 
     with open(output_file, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2, default=str)
+        json.dump(documented(report), f, indent=2, default=str)
 
     print(f"  JSON report saved to: {output_file}")
 

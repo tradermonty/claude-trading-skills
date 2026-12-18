@@ -2218,6 +2218,32 @@ skills:
   outputs:
   - pivot_proposals
   workflows: []
+- id: strategy-research-journal
+  display_name: Strategy Research Journal
+  category: strategy-research
+  status: beta
+  operational_role:
+    type: research_only
+  summary: Keep an offline append-only journal of hypotheses, revisions, trials, rejections and holdout
+    access across backtest rounds; counts attempts transparently and never authorizes trading.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Standard-library CLI with an append-only local log; works offline
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: JSON research events entered by the user; evidence files are hashed, never read
+  inputs:
+  - research_events
+  - optional_evidence_files
+  outputs:
+  - research_journal_snapshot
+  - revision_diff
+  workflows: []
 - id: technical-analyst
   display_name: Technical Analyst
   category: trade-planning

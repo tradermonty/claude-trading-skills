@@ -22,6 +22,7 @@ steps:
     executor: earnings_analyze
     executor_mode: native_cli
     gate_policy: continue
+    required_provenance: [earnings_trade_analysis]
     output_files:
       earnings_trade_analysis:
         canonical: 02_earnings_trade_analysis.json
@@ -30,6 +31,7 @@ steps:
     executor: earnings_pead
     executor_mode: native_cli
     gate_policy: continue
+    required_provenance: [pead_screen]
     output_files:
       pead_screen:
         canonical: 03_pead_screen.json

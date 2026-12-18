@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Optional
 
 import requests
+from _report_provenance import capture, documented
 from dividend_history import annual_totals, regular_dividends
 
 # Request exception messages can embed credential-bearing URLs. Log only their class.
@@ -1692,6 +1693,7 @@ High dividend growth stocks (12%+ CAGR) compound wealth through rising dividends
     print(f"✅ Markdown report saved: {output_path}", file=sys.stderr)
 
 
+@capture
 def main():
     parser = argparse.ArgumentParser(
         description="Screen dividend growth stocks with RSI oversold using FINVIZ + FMP API (two-stage approach)",
@@ -1848,7 +1850,7 @@ Environment Variables:
 
     json_path = os.path.join(logs_dir, f"dividend_growth_pullback_results_{today}.json")
     with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(json_output, f, indent=2)
+        json.dump(documented(json_output), f, indent=2)
 
     print(f"✅ JSON results saved: {json_path}", file=sys.stderr)
 

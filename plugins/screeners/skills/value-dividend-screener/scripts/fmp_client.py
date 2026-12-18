@@ -250,6 +250,8 @@ class FMPClient:
                     if not quiet:
                         print(f"ERROR: {msg}", file=sys.stderr)
                     return None
+                if "_report_provenance" in sys.modules:
+                    sys.modules["_report_provenance"].observe(url)
                 return data
             elif response.status_code == 429:
                 self.retry_count += 1

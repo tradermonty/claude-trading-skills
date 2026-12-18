@@ -10,6 +10,18 @@
       "volume_ratio": 1.9
     }
   ],
+  "data_provenance": {
+    "adjusted": false,
+    "as_of": "2026-06-29",
+    "corporate_actions_handled": false,
+    "endpoint": "fixture/momentum-burst",
+    "point_in_time": false,
+    "provider": "fictional",
+    "retrieved_at": "2026-06-29T12:00:00+00:00",
+    "schema_version": "1.0",
+    "survivorship_free": false,
+    "timezone": "America/New_York"
+  },
   "schema_version": "1.0",
   "warnings": [
     "Fictional output; chart and risk validation remain required."

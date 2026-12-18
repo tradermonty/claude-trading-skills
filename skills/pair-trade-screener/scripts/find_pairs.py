@@ -48,6 +48,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from _report_provenance import capture, documented
 from pair_fmp_client import FMPClient
 from scipy import stats
 from statsmodels_support import MissingDependencyError, require_statsmodels
@@ -526,7 +527,7 @@ def save_results(pairs, output_file, price_basis=None):
     try:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         with output_path.open("w", encoding="utf-8") as file_handle:
-            json.dump(output_data, file_handle, indent=2)
+            json.dump(documented(output_data), file_handle, indent=2)
     except OSError as exc:
         raise RuntimeError(f"could not write output file {output_path}: {exc}") from exc
 
@@ -601,6 +602,7 @@ def _finish_empty_run(ranked_pairs, price_data):
         sys.exit(code)
 
 
+@capture
 def main():
     parser = argparse.ArgumentParser(
         description="Screen for cointegrated stock pairs suitable for pair trading",
