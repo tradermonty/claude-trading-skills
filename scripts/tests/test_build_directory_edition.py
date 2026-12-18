@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -44,6 +45,12 @@ def _write_manifest(path: Path, skills: list[str], **extra: object) -> Path:
         "example_prompts": {s: f"What drives the research question about {s}?" for s in skills},
         "edition_notice": NOTICE,
     }
+    source_root = path.parent.parent
+    if OTHER_SKILL in skills and (source_root / "skills" / OTHER_SKILL / "SKILL.md").is_file():
+        # Mirror the real edition: market-news-analyst/SKILL.md stays the live text.
+        data["live_unchanged"] = {
+            f"{OTHER_SKILL}/SKILL.md": _built_skill_md_sha(source_root, OTHER_SKILL)
+        }
     data.update(extra)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return path
@@ -70,9 +77,21 @@ def src(tmp_path: Path) -> Path:
     return root
 
 
+def _built_skill_md_sha(src: Path, skill: str) -> str:
+    """sha256 of a skill's SKILL.md after the builder appends the test notice."""
+    body = (src / "skills" / skill / "SKILL.md").read_text(encoding="utf-8").rstrip()
+    text = f"{body}\n\n{bde.NOTICE_HEADING}\n\n{NOTICE.strip()}\n"
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 @pytest.fixture
 def manifest(src: Path) -> Path:
-    return _write_manifest(src / "directory" / "edition.json", [SKILL, OTHER_SKILL])
+    # The real edition keeps market-news-analyst/SKILL.md byte-identical to the live version,
+    # which predates the directory text policy, so the test edition exempts it the same way.
+    live = {f"{OTHER_SKILL}/SKILL.md": _built_skill_md_sha(src, OTHER_SKILL)}
+    return _write_manifest(
+        src / "directory" / "edition.json", [SKILL, OTHER_SKILL], live_unchanged=live
+    )
 
 
 def _prepare(manifest: Path, src: Path) -> None:
@@ -1192,6 +1211,65 @@ def test_directory_text_policy_covers_json_and_yaml(
     assert any("cfg.json:1" in e for e in errors)
 
 
+def test_live_unchanged_file_skips_text_policy_only_while_identical(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    skill_md = src / "skills" / OTHER_SKILL / "SKILL.md"
+    assert "WebFetch" in skill_md.read_text(encoding="utf-8")
+    _build(manifest, src, tmp_path / "ok")
+    skill_md.write_text(skill_md.read_text(encoding="utf-8") + "\nOne more line.\n")
+    errors = _errors(manifest, src, tmp_path / "changed")
+    assert any("differs from the live version" in e for e in errors), errors
+    assert any("directory text policy" not in e for e in errors)
+
+
+def test_live_unchanged_does_not_exempt_other_files(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    ref = src / "skills" / OTHER_SKILL / "references" / "report_template.md"
+    ref.write_text("intro\nUse WebFetch here.\n")
+    errors = _errors(manifest, src, tmp_path / "out")
+    assert any("report_template.md:2" in e and "fetch tool" in e for e in errors), errors
+
+
+def test_live_unchanged_entry_for_missing_file_fails(src: Path, tmp_path: Path) -> None:
+    manifest = _write_manifest(
+        src / "directory" / "edition.json",
+        [SKILL, OTHER_SKILL],
+        live_unchanged={
+            f"{OTHER_SKILL}/SKILL.md": _built_skill_md_sha(src, OTHER_SKILL),
+            f"{SKILL}/references/missing.md": "0" * 64,
+        },
+    )
+    errors = _errors(manifest, src, tmp_path / "out")
+    assert any("live_unchanged entry us-stock-analysis/references/missing.md" in e for e in errors)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"market-news-analyst/SKILL.md": "not-a-sha"},
+        {"unknown-skill/SKILL.md": "0" * 64},
+        {"market-news-analyst": "0" * 64},
+        ["market-news-analyst/SKILL.md"],
+    ],
+)
+def test_live_unchanged_manifest_shape_is_validated(value: object, src: Path) -> None:
+    path = _write_manifest(
+        src / "directory" / "edition.json", [SKILL, OTHER_SKILL], live_unchanged=value
+    )
+    with pytest.raises(bde.EditionError) as excinfo:
+        bde.load_manifest(path)
+    assert any("live_unchanged" in e for e in excinfo.value.errors)
+
+
+def test_real_market_news_skill_md_is_the_live_text() -> None:
+    data = json.loads((REAL_ROOT / "directory" / "edition.json").read_text())
+    # Only this one file is exempt; its built bytes are checked against the recorded
+    # sha256 in test_market_news_analyst_skill_md_is_the_live_version.
+    assert list(data["live_unchanged"]) == ["market-news-analyst/SKILL.md"]
+
+
 def test_directory_text_policy_scan_function_names_line_and_reason() -> None:
     hits = bde.scan_directory_text_lines(["fine", "see https://x.org", "```"])
     assert {n for n, _ in hits} == {2, 3}
@@ -1782,40 +1860,15 @@ def _changed_lines(upstream: list[str], built: list[str]) -> tuple[list[str], li
     return removed, added
 
 
-def test_market_news_analyst_is_upstream_plus_the_notice(real_out: Path) -> None:
-    # The override shortens the frontmatter description; the body is upstream plus text-policy edits.
-    upstream = (REAL_ROOT / "skills" / "market-news-analyst" / "SKILL.md").read_text()
-    built = (_real_skill(real_out, "market-news-analyst") / "SKILL.md").read_text()
-    up_lines = upstream.rstrip().split("\n")
-    built_lines = _before_notice(built).rstrip().split("\n")
-    assert up_lines[2].startswith("description: This skill should be used")
-    description = built_lines[2]
-    assert description.startswith("description: Ranks recent market-moving news by impact")
-    assert len(description) < len(up_lines[2])
-    # Exact edits: the description, the WebFetch/URL wording, one source line and the
-    # two fence lines. The intro paragraph only swaps its tool phrase.
-    removed, added = _changed_lines(up_lines[3:], built_lines[3:])
-    intro_up, intro_built = removed[0], added[0]
-    assert intro_up.replace("using WebSearch and WebFetch tools,", "using web search tools,") == (
-        intro_built
-    )
-    assert removed[1:] == [
-        "- **Tools:** WebSearch and WebFetch tools must be available for news collection",
-        "### Step 1: News Collection via WebSearch/WebFetch",
-        "1. Official sources: FederalReserve.gov, SEC.gov (EDGAR), Treasury.gov, BLS.gov",
-        "- Use WebFetch for specific URLs from official sources or major news outlets",
-        "```",
-        "```",
-        "- Use WebSearch and WebFetch tools to collect news automatically",
-    ]
-    assert added[1:] == [
-        "- **Tools:** Web search tools must be available for news collection",
-        "### Step 1: News Collection via Web Search",
-        "1. Official sources: Federal Reserve, SEC (EDGAR), Treasury, Bureau of Labor Statistics",
-        "- Open specific articles from official sources or major news outlets",
-        "- Use web search tools to collect news automatically",
-    ]
-    assert built_lines[:2] == up_lines[:2]
+def test_market_news_analyst_skill_md_is_the_live_version(real_out: Path) -> None:
+    # The directory refused every text change to this file, so the edition ships the live
+    # 0.1.1 text byte for byte; live_unchanged records its sha256.
+    built = (_real_skill(real_out, "market-news-analyst") / "SKILL.md").read_bytes()
+    data = json.loads((REAL_ROOT / "directory" / "edition.json").read_text())
+    expected = data["live_unchanged"]["market-news-analyst/SKILL.md"]
+    assert hashlib.sha256(built).hexdigest() == expected
+    text = built.decode("utf-8")
+    assert text.split("\n")[2].startswith("description: This skill should be used")
 
 
 def test_real_plugin_readme_and_example_prompts(real_out: Path) -> None:

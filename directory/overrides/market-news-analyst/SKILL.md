@@ -1,17 +1,17 @@
 ---
 name: market-news-analyst
-description: Ranks recent market-moving news by impact and explains the likely effect on equity markets, sectors and commodities. Use when the user asks about major financial news from the past 10 days, central bank decisions (FOMC, ECB, BOJ), geopolitical events that move commodities, or mega-cap earnings. Collects news with web search and writes an impact-ranked report in English.
+description: This skill should be used when analyzing recent market-moving news events and their impact on equity markets and commodities. Use this skill when the user requests analysis of major financial news from the past 10 days, wants to understand market reactions to monetary policy decisions (FOMC, ECB, BOJ), needs assessment of geopolitical events' impact on commodities, or requires comprehensive review of earnings announcements from mega-cap stocks. The skill automatically collects news using WebSearch/WebFetch tools and produces impact-ranked analysis reports. All analysis thinking and output are conducted in English.
 ---
 
 # Market News Analyst
 
 ## Overview
 
-This skill enables comprehensive analysis of market-moving news events from the past 10 days, focusing on their impact on US equity markets and commodities. The skill automatically collects news from trusted sources using web search tools, evaluates market impact magnitude, analyzes actual market reactions, and produces structured English reports ranked by market impact significance.
+This skill enables comprehensive analysis of market-moving news events from the past 10 days, focusing on their impact on US equity markets and commodities. The skill automatically collects news from trusted sources using WebSearch and WebFetch tools, evaluates market impact magnitude, analyzes actual market reactions, and produces structured English reports ranked by market impact significance.
 
 ## Prerequisites
 
-- **Tools:** Web search tools must be available for news collection
+- **Tools:** WebSearch and WebFetch tools must be available for news collection
 - **API Keys:** None required (uses built-in web search capabilities)
 - **Knowledge:** Familiarity with financial markets terminology is helpful but not required
 
@@ -39,7 +39,7 @@ Example user requests:
 
 Follow this structured 6-step workflow when analyzing market news:
 
-### Step 1: News Collection via Web Search
+### Step 1: News Collection via WebSearch/WebFetch
 
 **Objective:** Gather comprehensive news from the past 10 days covering major market-moving events.
 
@@ -72,13 +72,13 @@ Execute parallel WebSearch queries covering different news categories:
 - Target: Large corporate events beyond mega-caps
 
 **Recommended News Sources (Priority Order):**
-1. Official sources: Federal Reserve, SEC (EDGAR), Treasury, Bureau of Labor Statistics
+1. Official sources: FederalReserve.gov, SEC.gov (EDGAR), Treasury.gov, BLS.gov
 2. Tier 1 financial news: Bloomberg, Reuters, Wall Street Journal, Financial Times
 3. Specialized: CNBC (real-time), MarketWatch (summaries), S&P Global Platts (commodities)
 
 **Search Execution:**
 - Use WebSearch for broad topic searches
-- Open specific articles from official sources or major news outlets
+- Use WebFetch for specific URLs from official sources or major news outlets
 - Collect publication dates to ensure news is within 10-day window
 - Capture: Event date, source, headline, key details, market context (pre-market, trading hours, after-hours)
 
@@ -138,6 +138,7 @@ For each news item, evaluate across three dimensions: Read `references/impact_as
 
 **Impact Score Calculation:**
 
+```
 Impact Score = (Price Impact Score × Breadth Multiplier) + Forward-Looking Modifier
 
 Price Impact Score:
@@ -146,6 +147,7 @@ Price Impact Score:
 - Moderate: 4 points
 - Minor: 2 points
 - Negligible: 1 point
+```
 
 Read `references/impact_assessment_framework.md` (section "Step 3 detail: Example Calculations") for worked impact score examples (FOMC, NVIDIA earnings, geopolitical flare-up, single stock).
 
@@ -299,7 +301,7 @@ Read `references/reference_index.md` for a description of what each reference fi
 
 - All analysis thinking must be conducted in English
 - All output Markdown files must be in English
-- Use web search tools to collect news automatically
+- Use WebSearch and WebFetch tools to collect news automatically
 - Focus on trusted news sources as defined in references
 - Rank events by impact score (price impact × breadth × forward significance)
 - Target analysis period: Past 10 days from current date
