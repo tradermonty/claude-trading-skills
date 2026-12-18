@@ -120,7 +120,9 @@ Current overrides and exclusions:
   Insights block to Market Signals, described at the market level. The `SKILL.md`
   override shortens the frontmatter description so that it leads with what the skill
   does, names organisations instead of domains, and states the impact score formula as
-  plain text instead of a fenced block. `references/trusted_news_sources.md` names
+  plain text instead of a fenced block. It also says web search tools instead of naming
+  the fetch tool and drops the word URLs, which the directory read as a download or a
+  web address (0.2.3). `references/trusted_news_sources.md` names
   organisations instead of domains.
 - Directory text policy overrides: `quant-method-selector` (`SKILL.md`,
   `references/method-cards.md`, `references/sources.md`) drops every web address and
@@ -204,7 +206,8 @@ Each one fails the build. Nothing is only a warning.
   SessionStart, PreToolUse, PostToolUse, UserPromptSubmit, SubagentStop and PreCompact;
   option flags such as `--name` after whitespace or at the start of a line (horizontal
   rules and table separators are fine); `window.` and `document.` followed by a name;
-  `subagent` and `sub-agent`; the HTML tags `<script` and `<a `; and the whole words
+  `subagent` and `sub-agent`; the HTML tags `<script` and `<a `; the tool name
+  WebFetch and the words URL and URLs; and the whole words
   install, installed, installing, installation, installs, download, downloads,
   downloaded, downloading, npm, npx, pip, pip3, yarn, pnpm, curl, wget and brew in any
   letter case. Use plain organisation names, backticked relative paths and plain or
