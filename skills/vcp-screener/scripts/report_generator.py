@@ -12,6 +12,7 @@ Outputs:
 import json
 from typing import Optional
 
+from _report_provenance import documented
 from calculators.setup_rank_calculator import (
     breakouts_today,
     focus_candidates,
@@ -53,7 +54,7 @@ def generate_json_report(
         report["evaluation_coverage"] = evaluation_coverage
 
     with open(output_file, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2, default=str)
+        json.dump(documented(report), f, indent=2, default=str)
 
     print(f"  JSON report saved to: {output_file}")
 

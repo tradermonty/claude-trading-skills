@@ -5,6 +5,10 @@ description: This skill retrieves upcoming earnings announcements for US stocks 
 
 # Earnings Calendar
 
+## JSON report migration
+
+The default CLI output remains a JSON array. Use `--with-provenance` to save a report containing the rows in `results` and acquisition details in `data_provenance`. The Markdown generator accepts either format. Check the exit code and stderr before interpreting an empty result.
+
 ## Overview
 
 This skill retrieves upcoming earnings announcements for US stocks using the Financial Modeling Prep (FMP) API. It focuses on companies with significant market capitalization (mid-cap and above, over $2B) that are likely to impact market movements. The skill generates organized markdown reports showing which companies are reporting earnings over the next week, grouped by date and timing (before market open, after market close, or time not announced).
@@ -103,12 +107,12 @@ scripts/fetch_earnings_fmp.py
 
 **Option A: With Environment Variable (CLI)**:
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 ```
 
 **Option B: With Session API Key (Desktop/Web)**:
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance
 ```
 
 **Script Workflow** (automatic):
@@ -120,7 +124,7 @@ python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
 6. Sorts by date → timing → market cap (descending)
 7. Outputs JSON to stdout
 
-**Expected Output Format** (JSON):
+**Rows in the JSON report's `results` field**
 ```json
 [
   {
@@ -143,12 +147,12 @@ python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
 
 **Save to file** (recommended for use with report generator):
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" > earnings_data.json
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance > earnings_data.json
 ```
 
 Or capture to variable:
 ```bash
-earnings_data=$(python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}")
+earnings_data=$(python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance)
 ```
 
 **Error Handling**:

@@ -12,6 +12,7 @@ steps:
     executor: twenty_pct_scan
     executor_mode: native_cli
     gate_policy: continue
+    required_provenance: [twenty_pct_mover_events]
     output_files:
       twenty_pct_mover_events:
         canonical: 01_twenty_pct_mover_events.json
@@ -21,6 +22,7 @@ steps:
     executor: twenty_pct_enrich
     executor_mode: native_cli
     gate_policy: continue
+    required_provenance: [classified_event_study]
     output_files:
       classified_event_study:
         canonical: 02_classified_event_study.json
@@ -30,6 +32,7 @@ steps:
     executor: twenty_pct_update_outcomes
     executor_mode: native_cli
     gate_policy: continue
+    required_provenance: [matured_event_outcomes]
     output_files:
       matured_event_outcomes:
         canonical: 03_matured_event_outcomes.json
@@ -39,6 +42,7 @@ steps:
     executor: twenty_pct_summarize
     executor_mode: native_cli
     gate_policy: record_only
+    required_provenance: [twenty_pct_cohort_summary, edge_hints_yaml]
     output_files:
       twenty_pct_cohort_summary:
         canonical: 04_twenty_pct_cohort_summary.json

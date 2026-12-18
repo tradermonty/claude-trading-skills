@@ -5,5 +5,17 @@
   "screen_status": "COMPLETE_NO_MATCHES",
   "warnings": [
     "An empty optional screen is preserved; no candidate is invented."
-  ]
+  ],
+  "data_provenance": {
+    "schema_version": "1.0",
+    "provider": "fictional",
+    "endpoint": "fixture/exhaustion-hammer",
+    "retrieved_at": "2026-06-29T12:00:00+00:00",
+    "as_of": "2026-06-29",
+    "timezone": "America/New_York",
+    "adjusted": false,
+    "point_in_time": false,
+    "survivorship_free": false,
+    "corporate_actions_handled": false
+  }
 }

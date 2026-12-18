@@ -30,6 +30,8 @@ Use this skill to track institutional investor ownership changes and portfolio f
 
 ## 1. Overview
 
+JSON reports now contain the row array under `results` and acquisition details under `data_provenance`. Use `jq .results` on the saved report for legacy array consumers. Keep the full report for audit.
+
 This skill tracks institutional investor activity through 13F SEC filings to identify "smart money" flows into and out of stocks. By analyzing quarterly changes in institutional ownership, you can discover stocks that sophisticated investors are accumulating before major price moves, or identify potential risks when institutions are reducing positions.
 
 **Key Insight:** Institutional investors (hedge funds, pension funds, mutual funds) manage trillions of dollars and conduct extensive research. Their collective buying/selling patterns often precede significant price movements by 1-3 quarters.

@@ -30,6 +30,8 @@ Financial Modeling Prep (FMP) APIを使用して、米国株式の今後の決�
 
 ## 1. 概要
 
+従来の呼び出しではJSON配列を返します。取得情報も保存するには `--with-provenance` を付けてください。行の配列は `results`、取得情報は `data_provenance` に格納されます。Markdown生成はどちらの形式にも対応しています。
+
 Financial Modeling Prep (FMP) APIを使用して、米国株式の今後の決算発表を取得するスキルです。市場動向に影響を与える可能性のある、中型株以上の時価総額（20億ドル超）を持つ企業に焦点を当てます。翌週に決算を発表する企業を日付とタイミング（寄り前、引け後、未発表）別にグループ化したマークダウンレポートを生成します。
 
 **主な機能:**
@@ -73,11 +75,11 @@ export FMP_API_KEY="your-api-key-here"
 
 ```bash
 # 日付範囲を位置引数 START_DATE END_DATE で指定。APIキーは FMP_API_KEY から取得
-python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 
 # APIキーは任意の第3位置引数としても渡せる
 python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py \
-  2025-11-03 2025-11-09 YOUR_KEY
+  2025-11-03 2025-11-09 YOUR_KEY --with-provenance
 ```
 
 ---
@@ -142,7 +144,7 @@ fi
 Pythonスクリプトを使用してFMP APIから決算データを取得します。
 
 ```bash
-python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 ```
 
 **スクリプトのワークフロー**（自動）：
