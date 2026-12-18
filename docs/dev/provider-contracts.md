@@ -312,11 +312,21 @@ exiting, so a CI/scheduler consumer can tell "an ordinary quiet day" apart from
 fixed exit code (and, for pead-screener, a log level); an unrecognized/`unknown`
 reason falls back to exit 1 in every script.
 
+For earnings-trade-analyzer and both PEAD modes, `history_budget_exhausted`
+means that eligible candidates remained but the local `--max-api-calls` limit
+(default 200 per run) prevented any price-based decision. This includes a
+blocked retry or fallback on the first lookup, or a budget-trimmed run in which
+none of the retained price histories could be evaluated. A missing session is
+not a measured 0% gap. Both scripts exit 1 before writing reports. An FMP
+quota or HTTP 429 alone does not trigger this code.
+Spending the last call on usable prices is valid, even if the gap filter then
+rejects every evaluated candidate. Existing selection reasons take precedence
+when no candidate is eligible.
+
 **earnings-trade-analyzer** (`analyze_earnings_trades.py`, `_ZERO_RESULT_MESSAGES`;
 falsy/non-list calendar bodies evaluated first in `classify_empty_calendar`;
-`profiles_budget_exhausted` is also emitted directly from the
-`except ApiCallBudgetExceeded` around the profile fetch in `main()`;
-the rest in `explain_empty_selection` in fixed order, first match wins):
+budget stops handled in `main()`, empty selections in `explain_empty_selection`
+in fixed order, first match wins):
 
 | Code | Condition | Exit |
 |---|---|---|
@@ -325,6 +335,7 @@ the rest in `explain_empty_selection` in fixed order, first match wins):
 | `earnings_calendar_empty_with_market_sessions` | the calendar returned a clean `[]`, but the identical inclusive date window sent to FMP contains at least one XNYS session; possible silent provider drop | 1 |
 | `market_calendar_unavailable` | the shared XNYS calendar could not classify a clean `[]`; query failure is not treated as a quiet window (a missing `pandas-market-calendars` package is not a zero-result reason: it exits 2 with a requirements.txt hint) | 1 |
 | `profiles_budget_exhausted` | profile fetching raised `ApiCallBudgetExceeded` (including after partial retrieval), or profiles came back empty and the budget is exhausted (`api_stats["budget_remaining"] == 0` or `rate_limit_reached`) | 1 |
+| `history_budget_exhausted` | no local budget for history after selection, or `ApiCallBudgetExceeded` during history retrieval before any evaluation | 1 |
 | `no_profiles_returned` | ≥1 earnings symbol, but `get_company_profiles` returned nothing | 1 |
 | `profiles_missing_required_field:marketCap` | ≥1 profile came back, but none has a usable numeric `marketCap` (non-bool `int`/`float`, finite) | 1 |
 | `profiles_missing_required_field:exchange` | ≥1 usable market cap exists, but none of those profiles has a string `exchange` | 1 |
@@ -348,11 +359,24 @@ when `candidates` is non-empty):
 | `calendar_fetch_failed` | Mode A: the calendar fetch returned no usable body (`None` on transport/HTTP/rate-limit failure, or a non-list body); non-dict rows are ignored, never dereferenced | 1 | ERROR |
 | `calendar_budget_exhausted` | Mode A: the per-day calendar fetch (`lookback_days + 1` calls) raised `ApiCallBudgetExceeded`; raise `--max-api-calls` or lower `--lookback-days` | 1 | ERROR |
 | `profiles_budget_exhausted` | Mode A: profile fetching raised `ApiCallBudgetExceeded` (including after partial retrieval), or profiles came back empty and the budget is exhausted (`budget_remaining == 0` or `rate_limit_reached`) | 1 | ERROR |
+| `history_budget_exhausted` | Both modes: no local budget for history after selection, or `ApiCallBudgetExceeded` during history retrieval before any evaluation | 1 | ERROR |
 | `no_profiles_returned` | Mode A: ≥1 symbol, but `get_company_profiles` returned nothing and the budget is not exhausted | 1 | ERROR |
 | `profiles_missing_required_field:marketCap` | Mode A: no candidate passed the cap filter **and** no profile has a coercible `marketCap` *or* `mktCap` — see the value-based nuance below | 1 | ERROR |
 | `all_below_market_cap_floor` | Mode A: at least one profile has a usable market cap, but every candidate's cap is below `--min-market-cap` | 0 | INFO |
 | `no_input_candidates` | Mode B: no record in the input JSON met the `--min-grade` filter | 0 | INFO |
 | *(fallback)* `unknown` / any other reason not in the table | none of the above matched | 1 | ERROR |
+
+**PEAD history selection.** Mode A requests unresolved profiles in symbol
+order and prioritizes eligible symbols by descending market cap, then ascending
+symbol. Mode B keeps input order after grade filtering. Tied stages and scores
+retain this order. JSON `metadata` and Markdown report `candidates_eligible`,
+`candidates_retained` and `candidates_omitted_by_budget` before gap filtering and
+`--top`. A local budget stop during a lookup counts that candidate and the
+remaining suffix as omitted. `budget_status` is `partial` for any omissions,
+otherwise `complete`. Timing counters cover retained candidates in Mode A
+and remain null in Mode B. These counts describe request selection only.
+Missing prices can still prevent evaluation of a retained candidate, so
+[evaluation coverage](evaluation-coverage-contract.md) is a separate measure.
 
 **pead-screener's `marketCap` check is value-based, not just key-presence.**
 `_coerce_market_cap()` treats a present-but-`null` (or non-numeric, or
@@ -566,15 +590,19 @@ Before this change `scan --fmp-universe` exited 0 in every empty case above and
 printed only "Wrote ..." lines. Reports and state are still written on exit 1.
 
 **earnings-calendar** (`fetch_earnings_fmp.py`, `_ZERO_RESULT_REASONS`,
-`explain_empty_filter`). The reason line is printed after the (empty) `[]` JSON is
-written to stdout. The run is decided per earnings symbol: a symbol counts as evaluated
-only if the market-cap floor or the US-exchange filter rejected it on usable data (a
-finite numeric `marketCap`; a string `exchange` unless `us_only` is off). A symbol
-whose profile never came back, lacks a usable `marketCap`, or (after clearing the cap
-floor) lacks `exchange` is not evaluated. Before this change `filter_by_market_cap`
-dropped those rows silently, so a profile outage ended with `[]` and exit 0. A profile
-with a null or non-numeric `marketCap` is now skipped the same way a missing one always
-was, instead of raising `TypeError`. Non-empty runs are unchanged. First match wins:
+`_no_output_reason`). Each distinct symbol needs a finite numeric `marketCap`.
+Symbols below $2B are excluded even if their exchange is missing. At or above the
+floor, US-only filtering also requires a nonblank string `exchange`. Both passing
+and rejected symbols count as evaluated.
+
+If any symbol remains unevaluated, the fetcher exits 1 and reports the count on
+stderr. When some rows would pass, it withholds the partial list and leaves stdout
+empty (#1095). A failed calendar fetch also leaves stdout empty. Both rules apply
+with or without `--with-provenance`. Whenever the fetcher writes JSON, it returns
+an array by default. With `--with-provenance`, it places that array in `results`
+alongside `data_provenance`. If no rows pass after a successful calendar fetch,
+the array is empty and the existing reason codes apply (#969). A complete
+non-empty run emits no reason line. Generate reports only on exit 0.
 
 | Code | Condition | Exit |
 |---|---|---|
@@ -583,8 +611,8 @@ was, instead of raising `TypeError`. Non-empty runs are unchanged. First match w
 | `no_earnings_rows` | rows came back but none carries a `symbol` | 0 |
 | `no_profiles_returned` | every earnings symbol is missing its profile | 1 |
 | `profiles_missing_required_field:marketCap` | every symbol has a profile but none has a usable `marketCap` | 1 |
-| `profiles_missing_required_field:exchange` | every symbol clears the cap floor on usable data but none has a string `exchange` | 1 |
-| `incomplete_profile_evaluation` | some symbols were rejected on usable data and others were not evaluated, or the unevaluated symbols fail for different reasons | 1 |
+| `profiles_missing_required_field:exchange` | every symbol clears the cap floor on usable data but none has a nonblank string `exchange` | 1 |
+| `incomplete_profile_evaluation` | some symbols passed or were rejected on usable data and others were not evaluated, or the unevaluated symbols fail for different reasons | 1 |
 | `all_below_market_cap_floor` | every symbol was evaluated and rejected by the $2B floor | 0 |
 | `all_non_us_exchange` | every symbol cleared the floor and was rejected by the US-exchange filter | 0 |
 | `mixed_filters_rejected_all` | every symbol was evaluated and rejected, by a mix of both filters | 0 |

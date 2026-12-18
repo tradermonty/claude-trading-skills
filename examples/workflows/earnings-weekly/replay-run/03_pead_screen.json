@@ -21,6 +21,10 @@
       "max_api_calls": 600,
       "rate_limit_reached": false
     },
+    "budget_status": "complete",
+    "candidates_eligible": 3,
+    "candidates_omitted_by_budget": 0,
+    "candidates_retained": 3,
     "generated_at": "2026-11-06T21:00:00+00:00",
     "input_file": "02_earnings_trade_analysis.json",
     "lookback_days": null,

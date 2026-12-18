@@ -46,7 +46,7 @@ Analyze recent post-earnings stocks using a 5-factor scoring system (Gap Size, P
 ## 3. Prerequisites
 
 - FMP API key (set `FMP_API_KEY` environment variable or pass `--api-key`)
-- Free tier (250 calls/day) is sufficient for default screening (lookback 2 days, top 20)
+- `--max-api-calls` limits requests per run (default 200). FMP account quotas apply separately.
 - Paid tier recommended for larger lookback windows or full screening
 
 ---
@@ -102,6 +102,13 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
   --apply-entry-filter \
   --output-dir reports/
 ```
+
+If the local budget runs out before the CLI can evaluate even one eligible
+candidate using historical prices, it exits 1 without writing reports and prints
+`ZERO_RESULT_REASON=history_budget_exhausted` to stderr. This includes
+a blocked retry or fallback on the first lookup.
+The final request can still return usable prices and produce a successful report,
+even when the gap filter removes all candidates.
 
 ### Step 2: Review Results
 

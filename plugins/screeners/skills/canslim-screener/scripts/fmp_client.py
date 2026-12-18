@@ -208,6 +208,7 @@ class FMPClient:
         self.session = requests.Session()
         self.session.headers.update({"apikey": self.api_key})
         self.cache = {}  # Simple in-memory cache for session
+        self.api_calls_made = 0
         self.last_call_time = 0
         self.rate_limit_reached = False
         # Why the last request returned nothing, as an evaluation_coverage
@@ -248,6 +249,8 @@ class FMPClient:
             time.sleep(self.RATE_LIMIT_DELAY - elapsed)
 
         try:
+            # Count each transport attempt, including retries, fallbacks and exceptions.
+            self.api_calls_made += 1
             response = self.session.get(url, params=params, timeout=30)
             self.last_call_time = time.time()
 
@@ -530,7 +533,8 @@ class FMPClient:
         institutional-ownership/symbol-positions-summary for the holder count
         (investorsHolding) and ownership % (ownershipPercent) — more accurate
         than summing a list — plus extract-analytics/holder (page 0) for the
-        top names used in superinvestor detection. Falls back to the v3
+        top names used in superinvestor detection. Missing or unusable names
+        preserve the summary and add top_holders_error. Falls back to the v3
         institutional-holder list for legacy keys. Returns None on failure.
         """
         cache_key = f"institutional_{symbol}"
@@ -552,20 +556,32 @@ class FMPClient:
                     {**qp, "page": 0},
                     quiet=True,
                 )
+                holder_count = summary[0].get("investorsHolding")
                 top_holders = [
                     {
-                        "holder": h.get("investorName"),
+                        "holder": h["investorName"].strip(),
                         "shares": h.get("sharesNumber"),
                         "change": h.get("changeInSharesNumber"),
                     }
-                    for h in (top or [])
+                    for h in (top if isinstance(top, list) else [])
                     if isinstance(h, dict)
+                    and isinstance(h.get("investorName"), str)
+                    and h["investorName"].strip()
                 ]
                 result = {
-                    "num_holders": summary[0].get("investorsHolding"),
+                    "num_holders": holder_count,
                     "ownership_pct": summary[0].get("ownershipPercent"),
                     "top_holders": top_holders,
                 }
+                if top is None:
+                    # Keep the reason with the cached summary across later requests.
+                    result["top_holders_error"] = self._last_error or "missing_data"
+                elif not isinstance(top, list) or len(top_holders) != len(top):
+                    # Retain confirmed names, but a dropped row precludes a negative finding.
+                    result["top_holders_error"] = "invalid_data"
+                elif not top and (holder_count != 0 or isinstance(holder_count, bool)):
+                    # An empty first page is conclusive only for a measured zero count.
+                    result["top_holders_error"] = "missing_data"
                 break
 
         # --- v3 fallback (legacy keys): full holder list ---
@@ -632,9 +648,10 @@ class FMPClient:
         Get API usage statistics for current session
 
         Returns:
-            Dict with cache size and estimated API calls made
+            Cache size, outbound request attempts and rate-limit state.
         """
         return {
+            "api_calls_made": self.api_calls_made,
             "cache_entries": len(self.cache),
             "rate_limit_reached": self.rate_limit_reached,
             "retry_count": self.retry_count,

@@ -169,8 +169,24 @@ def test_low_cap_with_missing_exchange_counts_as_evaluated(monkeypatch, capsys):
     assert reasons(err) == ["ZERO_RESULT_REASON=all_below_market_cap_floor"]
 
 
-def test_non_empty_run_emits_no_reason(monkeypatch, capsys):
+@pytest.mark.parametrize(
+    "second",
+    [None, p("BBB", None, "NYSE"), p("BBB", 6e9, ...), p("BBB", 6e9, "  ")],
+)
+def test_passing_symbol_cannot_mask_missing_profile_or_field(monkeypatch, capsys, second):
     profiles = {"AAA": p("AAA", 5e9, "NYSE")}
+    if second is not None:
+        profiles["BBB"] = second
+    code, out, err = run_main(monkeypatch, capsys, ROWS, profiles)
+    assert code == 1
+    assert out == ""
+    assert reasons(err) == [
+        "ZERO_RESULT_REASON=incomplete_profile_evaluation"  # pragma: allowlist secret
+    ]
+
+
+def test_non_empty_run_emits_no_reason(monkeypatch, capsys):
+    profiles = {"AAA": p("AAA", 5e9, "NYSE"), "BBB": p("BBB", 1e9, ...)}
     code, out, err = run_main(monkeypatch, capsys, ROWS, profiles)
     assert code == 0
     assert [r["symbol"] for r in json.loads(out)] == ["AAA"]

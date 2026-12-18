@@ -48,13 +48,9 @@ This skill retrieves upcoming earnings announcements for US stocks using the Fin
 
 ### FMP API Key
 
-This skill requires a Financial Modeling Prep API key.
+Get an [FMP API key](https://site.financialmodelingprep.com/developer/docs) and check access to both the earnings calendar and company profiles. A small Basic-key run succeeded on November 10–11, 2026 ([#707](https://github.com/tradermonty/claude-trading-skills/issues/707)). Whether a full week fits depends on your key's access, remaining quota and the number of companies reporting.
 
-**Get Free API Key**:
-1. Visit: https://site.financialmodelingprep.com/developer/docs
-2. Sign up for free account
-3. Receive API key immediately
-4. Free tier: 250 API calls/day (sufficient for weekly earnings calendar)
+**Request budget** = calendar days including both endpoints + distinct symbols before filtering + retries. Each date costs one request, including weekends. Each symbol costs one profile request even if it later fails the market-cap or exchange filter. Repeated symbols share a profile. For example, 7 days and 244 symbols require 251 requests before retries, exceeding a hypothetical 250-request budget. Allow for other tools using the same key.
 
 **API Key Setup by Environment**:
 
@@ -167,7 +163,7 @@ To get a free FMP API key:
 2. Click "Get Free API Key" or "Sign Up"
 3. Create account (email + password)
 4. Receive API key immediately
-5. Free tier includes 250 API calls/day (sufficient for daily use)
+5. Check calendar and profile access and the remaining request quota for this key.
 
 Once you have your API key, please select "Yes, I'll provide it now" to continue.
 ```
@@ -224,14 +220,14 @@ python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11
 
 **Script Workflow** (automatic):
 1. Validates API key and date parameters
-2. Calls FMP Earnings Calendar API for date range
-3. Fetches company profiles (market cap, sector, industry)
-4. Filters companies with market cap >$2B
+2. Requests the earnings calendar one day at a time
+3. Fetches one company profile per distinct symbol
+4. Checks profile coverage and selects US listings with market cap of at least $2B
 5. Normalizes timing (BMO/AMC/TAS)
 6. Sorts by date → timing → market cap (descending)
 7. Outputs JSON to stdout
 
-**Expected Output Format** (JSON):
+**Rows in the default array or the report’s `results` field**
 ```json
 [
   {
@@ -252,23 +248,18 @@ python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11
 ]
 ```
 
-**Save to file** (recommended for use with report generator):
+**Run the report only after a successful fetch**. With `FMP_API_KEY` set, use `&&` to check the exit status.
+
 ```bash
-python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance > earnings_data.json
+python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance > earnings_data.json &&
+  python skills/earnings-calendar/scripts/generate_report.py earnings_data.json earnings_calendar_2025-11-02.md
 ```
 
-Or capture to variable:
-```bash
-earnings_data=$(python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance)
-```
+**Handling incomplete weeks**
 
-**Error Handling**:
-
-If script returns errors:
-- **401 Unauthorized**: Invalid API key → Verify key or re-enter
-- **429 Rate Limit**: Exceeded 250 calls/day → Wait or upgrade plan
-- **Empty Result**: No earnings in date range → Expand date range or note in report
-- **Connection Error**: Network issue → Retry or use cached data if available
+- On exit 1, stop and check stderr. If some symbols pass while others lack a profile, usable market cap or required exchange, the fetcher emits `ZERO_RESULT_REASON=incomplete_profile_evaluation` and leaves stdout empty. If no profile was returned, it emits `no_profiles_returned` with an empty array or an empty `results` field. Neither failure supports a weekly total.
+- For HTTP 429, check the remaining quota and rerun the full range when it fits. For HTTP 401, verify the key. For missing fields or connection errors, check access and retry the full range after resolving the cause.
+- On exit 0, read the default array or the report’s `results` field. If the array is empty, inspect `ZERO_RESULT_REASON` to distinguish measured filter exclusions from an unverified empty calendar.
 
 ### Step 5: Process and Organize Data
 
@@ -276,16 +267,14 @@ Once earnings data is retrieved (JSON format), process and organize it:
 
 #### 5.1 Parse JSON Data
 
-Load JSON data from script output:
+Only load the file after the fetcher exits 0. For a successful in-memory capture, use `json.loads(earnings_json_string)`.
+
 ```python
 import json
-earnings_data = json.loads(earnings_json_string)
-```
 
-Or if saved to file:
-```python
-with open('earnings_data.json', 'r') as f:
-    earnings_data = json.load(f)
+with open("earnings_data.json", encoding="utf-8") as f:
+    report = json.load(f)
+earnings_data = report["results"] if isinstance(report, dict) else report
 ```
 
 #### 5.2 Verify Data Structure
@@ -384,6 +373,7 @@ The script automatically handles all formatting including:
 **Total Companies**: [COUNT]
 
 ---
+```
 
 ---
 
