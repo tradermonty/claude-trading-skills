@@ -1068,7 +1068,7 @@ skills:
   - id: fmp
     type: market_data
     requirement: required
-    note: Daily QQQ/SPY OHLCV via FMP
+    note: Daily ^GSPC and ^IXIC history and quotes via FMP. --nasdaq-symbol QQQ selects an ETF proxy. --input-dir reads an existing snapshot without live calls.
   inputs:
   - sp500_ohlcv
   - nasdaq_ohlcv

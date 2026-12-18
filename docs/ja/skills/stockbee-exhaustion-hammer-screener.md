@@ -62,13 +62,13 @@ Stockbee / Pradeep Bonde スタイルの selling exhaustion hammer 候補を探�
 
 ## 3. 前提条件
 
-ライブのユニバース取得と FMP データ取得には Financial Modeling Prep の API キーが必要です。`--fmp-universe` は company screener を使いますが、無料の FMP プランには含まれません（HTTP 402/403）。無料プランでは `--symbols`、`--universe-file`、`--prices-json` を使うか、screener を含むプランを使用してください（[FMP プラン]({{ '/ja/getting-started/' | relative_url }}#fmp-plans) を参照）。
+ライブ取得には FMP API キーが必要です。`--fmp-universe` が使う company-screener はプランによって拒否されます（HTTP 402/403）。`--symbols` や `--universe-file` でも、指定銘柄の日足を取得する権限は必要です。`--use-quote-latest` は気配値も取得します。[FMP プラン]({{ '/ja/getting-started/' | relative_url }}#fmp-plans)を確認してください。
 
 ```bash
 export FMP_API_KEY=your_api_key_here
 ```
 
-API を使わない場合は、銘柄ごとの OHLCV JSON を渡します。引け前運用では、最新バーが引け前時点の暫定日足になっていることが重要です。
+API を使わない場合は、`--prices-json` に銘柄ごとの OHLCV JSON を渡します。引け前運用では、最新バーが引け前時点の暫定日足になっていることが重要です。
 
 ---
 

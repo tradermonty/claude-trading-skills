@@ -67,9 +67,9 @@ FTD Detector identifies market bottom signals using William O'Neil's Follow-Thro
 
 ## 3. Prerequisites
 
-- **FMP API Key:** Required. Set `FMP_API_KEY` environment variable or pass via `--api-key` flag.
+- **FMP API Key:** Live runs need a key with history and quote access for the selected symbols. With `--input-dir`, supply a previously obtained snapshot instead.
 - **Python 3.8+:** With `requests` library installed.
-- **API Budget:** 4 calls per execution (well within FMP free tier of 250/day).
+- **API Budget:** About 4 live calls before retries. Saved snapshots use 0 calls.
 
 ---
 
@@ -99,7 +99,7 @@ The script will:
 5. Calculate quality score (0-100)
 6. Generate JSON and Markdown reports
 
-**API Budget:** 4 calls (well within free tier of 250/day)
+**API Budget:** About 4 live calls before retries. Check access for both symbols. `--input-dir` reads an existing snapshot without API calls.
 
 ### Phase 2: Present Results
 

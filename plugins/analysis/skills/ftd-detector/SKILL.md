@@ -70,7 +70,7 @@ The script will:
 5. Calculate quality score (0-100)
 6. Generate JSON and Markdown reports
 
-**API Budget:** 4 calls (well within free tier of 250/day)
+**API Budget:** About 4 live calls before retries. Check access for both symbols. `--input-dir` reads an existing snapshot without API calls.
 
 #### No FMP API key: offline snapshot via the FMP connector
 

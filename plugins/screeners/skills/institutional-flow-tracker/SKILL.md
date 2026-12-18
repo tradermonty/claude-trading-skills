@@ -53,9 +53,7 @@ python3 scripts/track_institutional_flow.py --api-key YOUR_KEY
 FMP transport (rate limiting, single 429 retry, apikey header auth so the key never appears in a URL) is owned by the vendored generated `scripts/fmp_client.py` (Issue #495).
 ```
 
-**API Tier Requirements:**
-- **13F data requires a paid plan:** the free plan does not serve 13F institutional-ownership data, so lookups return no data (see `docs/en/getting-started.md#fmp-plans`)
-- **Paid Tiers:** Needed for any 13F analysis; check the plan note for limits
+**13F access:** Use an FMP plan that includes institutional ownership data. This dataset was unavailable on the tested free key (see `docs/en/getting-started.md#fmp-plans`).
 
 **13F Filing Schedule:**
 - Filed quarterly within 45 days after quarter end

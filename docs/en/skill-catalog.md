@@ -330,6 +330,8 @@ A comprehensive catalog of all 86 Claude Trading Skills organized by category. B
 
 ## API Requirements Matrix
 
+[Check FMP access by mode, including saved files, alternatives and request estimates]({{ '/en/fmp-access/' | relative_url }}).
+
 | Skill | FMP | FINVIZ Elite | Alpaca |
 |-------|-----|--------------|--------|
 | Backtest Expert | -- | -- | -- |

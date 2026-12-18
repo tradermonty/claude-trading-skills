@@ -164,8 +164,8 @@ python3 skills/market-top-detector/scripts/market_top_detector.py \
 ```
 
 スクリプトは以下を実行します:
-1. FMP APIからS&P 500、QQQ、VIXのクオートと履歴を取得
-2. 先導ETF（ARKK, WCLD, IGV, XBI, SOXX, SMH, KWEB, TAN）データを取得
+1. S&P 500とQQQのクオートと日足、VIXのクオートを取得。`--vix-term` が未指定ならVIX3Mも照会
+2. ETF20本のクオートから上位10本までの日足を取得。`--static-basket` では固定の8本を使用
 3. セクターETF（XLU, XLP, XLV, VNQ, XLK, XLC, XLY）データを取得
 4. 全6コンポーネントを計算
 5. コンポジットスコアとレポートを生成
