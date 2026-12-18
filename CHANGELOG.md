@@ -288,6 +288,7 @@ Changes merged to `main` since the release process landed in #505 (2026-10-10). 
 
 - All per-skill coverage waivers are retired; every skill meets its coverage floor (#293: #560, #562, #564, #565, #567). Coverage waivers notify before they expire (#544, #557).
 - The documented CLI example gate also checks `uv run` scripts, shell examples and unmarked paths in root documents. Wrong documented flags were fixed (#547, #555, #558).
+- The quality dashboard now reports continuous beta duration and the latest main CI drift checks. The nightly dependency runner now executes from the command line and records evidence for the dashboard’s smoke count (#298).
 - The weekly quality-dashboard refresh collects attributable evidence and proposes updates as a PR (#571).
 - Scheduled automation can send failure notifications, and an offline checker reports missing success heartbeats (#561).
 - Add trader-monty public CSV provider contracts and a keyless weekly canary (#589).
