@@ -289,3 +289,14 @@ def test_no_api_key_via_client_falls_back_to_script_message(monkeypatch, capsys)
     assert error.value.code == 1
     captured = capsys.readouterr()
     assert "No API key found" in captured.err
+
+
+def test_unrecognized_flag_is_not_used_as_a_key_or_echoed(monkeypatch, capsys):
+    fetch_args(monkeypatch, "--with-prov", "private-fixture")
+    with pytest.raises(SystemExit) as error:
+        fetcher.main()
+    assert error.value.code == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "Unexpected arguments" in captured.err
+    assert "private-fixture" not in captured.err

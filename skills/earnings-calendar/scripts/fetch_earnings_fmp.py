@@ -20,6 +20,7 @@ Usage:
     python fetch_earnings_fmp.py --help
 """
 
+import argparse
 import json
 import math
 import os
@@ -367,6 +368,21 @@ class FMPEarningsCalendar:
         )
 
 
+def _parse_cli():
+    """Keep usage errors on stderr and never echo unrecognized arguments (possibly keys)."""
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("start_date", nargs="?")
+    parser.add_argument("end_date", nargs="?")
+    parser.add_argument("api_key", nargs="?")
+    parser.add_argument("--with-provenance", action="store_true")
+    args, unknown = parser.parse_known_args()
+    if unknown:
+        print("❌ ERROR: Unexpected arguments", file=sys.stderr)
+        print_usage()
+        sys.exit(1)
+    return args
+
+
 def get_api_key(args=None) -> Optional[str]:
     """
     Get API key from environment or command line
@@ -376,9 +392,9 @@ def get_api_key(args=None) -> Optional[str]:
     """
     # Method 1: Command line argument (position 3)
     if args is None:
-        args = [arg for arg in sys.argv[1:] if arg != "--with-provenance"]
-    if len(args) >= 3:
-        api_key = args[2]
+        args = _parse_cli()
+    if args.api_key is not None:
+        api_key = args.api_key
         print("✓ API key provided via command line argument", file=sys.stderr)
         return api_key
 
@@ -455,15 +471,14 @@ def main():
         sys.exit(0)
 
     # Validate arguments
-    with_provenance = "--with-provenance" in sys.argv[1:]
-    args = [arg for arg in sys.argv[1:] if arg != "--with-provenance"]
-    if len(args) < 2:
+    args = _parse_cli()
+    if args.start_date is None or args.end_date is None:
         print("❌ ERROR: Missing required arguments", file=sys.stderr)
         print("", file=sys.stderr)
         print_usage()
         sys.exit(1)
 
-    start_date, end_date = args[:2]
+    start_date, end_date = args.start_date, args.end_date
 
     # Validate dates
     if not validate_date(start_date):
@@ -489,7 +504,7 @@ def main():
     client = FMPEarningsCalendar(api_key)
 
     def write_rows(rows):
-        print(json.dumps(documented(rows) if with_provenance else rows, indent=2))
+        print(json.dumps(documented(rows) if args.with_provenance else rows, indent=2))
 
     # Step 1: Fetch earnings calendar
     print("Step 1: Fetching earnings calendar...", file=sys.stderr)
