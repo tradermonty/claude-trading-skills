@@ -1811,12 +1811,20 @@ def test_sizing_queries_and_ids_route_to_standalone_calculator(
         "I need a position sizing calculator",
         "ポジションサイズを計算したい",
         "Compare position-sizer and futures-position-sizer",
+        "How many ES contracts can I trade given my entry and stop?",
+        "How many contracts can I trade given my entry and stop?",
+        "何枚買うか損切り幅から計算したい",
+        "How many contracts should I buy with an ATR stop?",
     ],
     ids=[
         "en-ambiguous-position-size",
         "en-ambiguous-calculator",
         "ja-ambiguous-position-size",
         "en-two-direct-ids",
+        "en-contract-unit-with-symbol-and-stop",
+        "en-contract-unit-with-stop",
+        "ja-contract-unit-with-stop",
+        "en-contract-unit-with-atr",
     ],
 )
 def test_ambiguous_sizing_intent_shows_short_comparison(
@@ -2022,6 +2030,8 @@ def test_equity_sizing_with_ordinary_verbs(
         "Calculate how many shares I should buy and call my broker; I need to hedge a put.",
         "How many shares hedge SPY calls my broker sold? Buy shares and call my broker.",
         "Calculate how many shares I should buy then call my broker tomorrow about the calls you sold.",
+        "How many contracts for a SPY put can I trade given my entry and stop?",
+        "プットを何枚買うか損切り幅から計算したい",
         "How many contracts should I buy for an iron condor?",
         "How many contracts should I buy for a bull call debit spread?",
         "SPYのコールの枚数を計算したい",
@@ -2051,6 +2061,41 @@ def test_non_futures_sizing_intent(
     ],
 )
 def test_direct_sizing_ids_keep_explicit_override(
+    query: str, expected_id: str, repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any]
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert [s["id"] for s in result["suggested_skills"]] == [expected_id]
+
+
+@pytest.mark.parametrize(
+    "query,expected_id",
+    [
+        (
+            "How many futures contracts can I trade given my entry and stop?",
+            "futures-position-sizer",
+        ),
+        ("How many shares can I buy given my entry and stop?", "position-sizer"),
+        ("何株買うか損切り幅から計算したい", "position-sizer"),
+        ("Size an equity position with an ATR stop; contract details follow.", "position-sizer"),
+        (
+            "futures-position-sizer for contract sizing from entry and stop",
+            "futures-position-sizer",
+        ),
+        ("volatility-target-sizer for contracts with an ATR stop", "volatility-target-sizer"),
+        ("position-sizer for contracts given my entry and stop", "position-sizer"),
+        (
+            "How many contracts should I trade with an ATR stop and a target volatility?",
+            "volatility-target-sizer",
+        ),
+        (
+            "Calculate my position size from entry and stop; contractual limits apply.",
+            "position-sizer",
+        ),
+    ],
+)
+def test_contract_unit_keeps_explicit_calculator(
     query: str, expected_id: str, repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any]
 ) -> None:
     result = recommend(query, repo_metadata)
