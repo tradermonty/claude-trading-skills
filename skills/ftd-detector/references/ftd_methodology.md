@@ -201,6 +201,21 @@ reference breach returns failed quality; missing evidence returns unavailable.
 
 ---
 
+## Comparing confirmations with other rally attempts
+
+The [offline event study](https://github.com/tradermonty/claude-trading-skills/tree/main/examples/ftd-event-study)
+compares new confirmations with earlier unconfirmed rallies on the same rally
+day and with all usable closes. It measures returns, drawdowns, rally-low
+breaches and FTD warnings over 5, 20 and 60 sessions. The day-five score
+starts a separate forward window.
+
+The [example results](https://github.com/tradermonty/claude-trading-skills/blob/main/examples/ftd-event-study/summary.md)
+use fictional bars. Only four S&P 500 pairs and five Nasdaq pairs have complete
+20-session holdout windows. Both samples are insufficient for inference.
+The score remains uncalibrated and exposure rules are unchanged.
+
+---
+
 ## Historical FTD Examples
 
 ### March 2020 (COVID Crash)

@@ -1,0 +1,60 @@
+{
+  "calendar": "XNYS final daily bars, America/New_York",
+  "calendar_sha256": "55fce9ed3f2f1db15a7b4609e0bb48f3274b970e14dce67ecbc161b0e0527ae6",
+  "detector": {
+    "calendar_version": "5.2.2",
+    "lookback_sessions": 500,
+    "parameters": {
+      "correction_dd_count": 6,
+      "correction_min_drawdown_pct": 0.0,
+      "ftd_day_end": 10,
+      "ftd_day_start": 4,
+      "ftd_gain_minimum_pct": 1.25,
+      "min_correction_pct": 3.0,
+      "min_down_days": 3,
+      "resume_new_high": "pre_correction_high"
+    },
+    "sha256": {
+      "_market_calendar.py": "766c86dc5bbb56b8a9a7467e39aa8cc45e26e1364ba25a8d65e4053ee8813274",
+      "_price_bars.py": "311bab8b5067edd93e4e396a06802e33a2ce593f4e5afd6e391e727695d3c46e",
+      "_report_provenance.py": "87b237a037d46b176ed325503a2233b4ed17d54d34e3872412293495550d8d4f",
+      "fmp_client.py": "4e9737f94b80e3f502e6025078289da82a7fb27b644bc028079ac48eda02d235",
+      "ftd_detector.py": "bb235c25665419debe4ec1fb8854790c29510dbf9f50114859099c90f615429e",
+      "ftd_lifecycle.py": "5cdfc7f3ce99a54bcf53354b219f043ccf9dab790fd4f5e0dcedccf8930bdcf6",
+      "post_ftd_monitor.py": "3ab0dd52cf122c1d030f7989653c4790b35614f5fef42f52a1bbf5221138bbe6",
+      "rally_tracker.py": "9a5f4a2a9dc7897c57d24c1aa664ccf4bdd5c49793c9e1b05bd51383fb74603f",
+      "report_generator.py": "e0cdd3912d3a8cb69c0e253039f80a570e9bce728b422695036932c868fc38c4",
+      "session_sequence.py": "3cbb051a7dab93476821516d0bc3745dbb3b914e0ce9b6411dc6272a9704a895",
+      "snapshot_client.py": "5a0746535edbaa8902bdbd9e01ebbb099f0268854500b78b61d60661553e2ef5"
+    }
+  },
+  "first": "2022-01-03",
+  "first_holdout": "2025-01-02",
+  "horizons": [
+    5,
+    20,
+    60
+  ],
+  "intervals": {
+    "method": "Bartlett HAC, session lag H-1",
+    "min_cases": 10,
+    "min_nonoverlapping": 5
+  },
+  "matching": "latest prior unused FTD_WINDOW on same rally day within instrument and split",
+  "price_basis": "raw",
+  "protocol": 1,
+  "recheck": 5,
+  "sha256": {
+    "^GSPC": "2d575e910c71eec60cc3d535dddb575f409a0005ac0fe91ffc66d03d90057a7b",
+    "^IXIC": "9822318271b909b707e5e914678812057f0c33a47318c4435ef13728eaeb6a57"
+  },
+  "source": "fictional",
+  "study_sha256": {
+    "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "__main__.py": "bd2f62e75663bbecedcd468b9459e1ebaf9a3616a2a7c23eb099216187655996",
+    "detector.py": "4689b609828c51a7014c30e9b5e530620f769b53f535645357d699c4192b657e",
+    "outcomes.py": "8cec41fbb3c21494185e986cee47b337e4b18e214a60d7298ea527e7236406d3",
+    "report.py": "7b47dc1c3034380c74ffffa824a03ecc8a0fa9b1fee11638d17156df1ccec29a"
+  },
+  "through": "2025-12-31"
+}
