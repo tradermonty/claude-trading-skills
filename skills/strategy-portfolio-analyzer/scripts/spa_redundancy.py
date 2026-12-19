@@ -9,8 +9,10 @@ from __future__ import annotations
 import math
 
 import spa_series as S
+from spa_metrics import drawdown_depths
 
 MIN_STRESS_DAYS = 5
+SHARE_ROUNDOFF = 1e-12
 TAIL_FRACTION = 0.05
 
 
@@ -114,10 +116,9 @@ def joint_losses(a, b):
 
 def _dd_interval(navs):
     peak_i, best, best_peak, best_trough = 0, 0.0, 0, 0
-    for i, nav in enumerate(navs):
-        if nav >= navs[peak_i]:
+    for i, dd in enumerate(drawdown_depths(navs)):
+        if dd == 0.0:
             peak_i = i
-        dd = 1.0 - nav / navs[peak_i]
         if dd > best:
             best, best_peak, best_trough = dd, peak_i, i
     return (best_peak, best_trough) if best > 0 else None
@@ -125,11 +126,9 @@ def _dd_interval(navs):
 
 def joint_drawdown(a, b):
     na, nb = _nav_path(a), _nav_path(b)
-    pa, pb = na[0], nb[0]
     joint = 0
-    for i in range(len(na)):
-        pa, pb = max(pa, na[i]), max(pb, nb[i])
-        if na[i] < pa and nb[i] < pb:
+    for da, db in zip(drawdown_depths(na), drawdown_depths(nb)):
+        if da > 0 and db > 0:
             joint += 1
     ia, ib = _dd_interval(na), _dd_interval(nb)
     overlap = None
@@ -196,7 +195,12 @@ def stress_split(rs, ro, dates, windows, periods, share_max=0.5, *, tie_abs):
     if total <= tie_abs:
         conc["reason"] = "total_excess_not_positive"
     elif shares:
-        conc.update({"status": "defined", "flag": max(shares) > share_max})
+        # A small total magnifies NAV-ratio round-off in the share. Allow one unit
+        # of round-off at 1.0 per session in return units before dividing by total.
+        share_tol = max(SHARE_ROUNDOFF, len(rs) * math.ulp(1.0) / total)
+        conc.update(
+            {"status": "defined", "flag": out["largest_window_share"] > share_max + share_tol}
+        )
     short = len([r for r in rows if r["days"] < MIN_STRESS_DAYS])
     if short:
         out["reason"] = (

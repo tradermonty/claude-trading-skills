@@ -30,6 +30,19 @@ def by_id(analysis):
     return {s["id"]: s for s in analysis.report["scenarios"]}
 
 
+@pytest.mark.parametrize("amount", [5e-7, 5e-14])
+def test_a_positive_move_is_visible_in_both_reports(tmp_path, amount):
+    ws = issue_workspace(tmp_path)
+    ws.manifest["scenarios"][1]["moves"][0]["weight"] = amount
+    ws.save()
+    _, analysis = build(ws)
+    row = by_id(analysis)["funded"]
+    assert row["weights"]["cand"] == row["moves"][0]["weight"] == amount
+    text = analysis.files["analysis.md"].decode()
+    assert f"{amount * 100:.3g}% from equity to cand" in text
+    assert f"cand {amount * 100:.3g}%" in text
+
+
 def clone_workspace(tmp_path, bps=0.0, rebalance=None):
     eq = synthetic_returns(1, 60, 0.0006, 0.010)
     costs = {

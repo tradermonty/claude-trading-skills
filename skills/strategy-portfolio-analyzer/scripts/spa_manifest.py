@@ -163,7 +163,7 @@ def _rebalance(chk, raw):
     return None
 
 
-def _costs(chk, raw, strategies):
+def _costs(chk, raw, sleeve_ids):
     if raw is None:
         chk.err("assumption_missing:costs", "costs", "a cost convention is required")
         return None
@@ -174,7 +174,7 @@ def _costs(chk, raw, strategies):
     default = bps.get("default") if isinstance(bps, dict) else None
     by = bps.get("by_strategy", {}) if isinstance(bps, dict) else None
     ok = C.is_number(default) and 0 <= default <= MAX_BPS and isinstance(by, dict)
-    ok = ok and all(k in strategies and C.is_number(v) and 0 <= v <= MAX_BPS for k, v in by.items())
+    ok = ok and all(k in sleeve_ids and C.is_number(v) and 0 <= v <= MAX_BPS for k, v in by.items())
     if not ok:
         chk.bad(
             "costs.incremental_turnover_bps",
@@ -254,7 +254,8 @@ def _header(chk, m, model):
     if m.get("schema") != SCHEMA or m.get("schema_version") != SCHEMA_VERSION:
         chk.err("schema_mismatch", "schema", f"expected {SCHEMA} {SCHEMA_VERSION}")
     for key in sorted(set(m) - KNOWN_TOP):
-        chk.note("unknown_top_level_key", key)
+        if C.check_text(chk, key, "manifest.keys") is not None:
+            chk.note("unknown_top_level_key", key)
     aid = m.get("analysis_id")
     if not isinstance(aid, str) or not C.RUN_ID_RE.fullmatch(aid):
         chk.bad("analysis_id", "must match the run-ID rule")
@@ -451,7 +452,9 @@ def _load(path):
     model.strategy_entries = strategies
     cash_id, cash_mode, passive_id = _cash_and_passive(chk, m, strategies)
     model.cash_id, model.cash_mode, model.passive_id = cash_id, cash_mode, passive_id
-    model.costs = _costs(chk, m.get("costs"), {s["id"] for s in strategies})
+    model.sleeves = SL.sleeve_list(model)
+    model.sleeve_ids = [s["id"] for s in model.sleeves]
+    model.costs = _costs(chk, m.get("costs"), model.sleeve_ids)
     SL.load_series(chk, model, base_dir, budget)
     _extras(chk, m, model, base_dir, budget, {s["id"] for s in strategies})
     _scenarios(chk, m, model)
@@ -462,8 +465,6 @@ def _load(path):
 
 
 def _scenarios(chk, m, model):
-    model.sleeves = SL.sleeve_list(model)
-    model.sleeve_ids = [s["id"] for s in model.sleeves]
     model.strategy_sleeves = [s["id"] for s in model.sleeves if s["kind"] != "cash"]
     if model.capital is None or len(model.strategy_entries) < 1:
         model.scenarios = []

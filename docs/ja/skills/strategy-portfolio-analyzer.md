@@ -100,6 +100,8 @@ python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze
 - `audit_trail/<id>_weights.csv`: 日付と局面ごとの重み、取引、コスト。
 - 相関行列と重なりの行列は CSV で出力します。
 
+セクター別の合計が下限値かどうかは、`holdings_concentration` の `sector_lower_bound` で確認します。保有銘柄がすべて揃っていても、セクターが未登録のことがあります。`unclassified_sector_weight` は、報告された現金以外の保有銘柄のうち、セクターが未登録の銘柄がポートフォリオ全体に占める比率です。これらの銘柄も重複率の計算には含まれます。
+
 符号付きの差は `to` から `from` を引いた値です。ドローダウンが20%から15%になれば -5 パーセントポイントで、ドローダウンが小さいと表示します。保有銘柄の重なりが不明なときは、重なりゼロとは扱いません。観測が少なすぎるストレス分割は未検証とします。
 
 ## 7. ヒントとベストプラクティス

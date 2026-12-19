@@ -101,7 +101,7 @@
       "weight_sum_tolerance": 1e-09
     },
     "weight_renormalization": {
-      "note": "a declared weight total within the tolerance is accepted and every weight is divided by that total, so the simulated weights total exactly 1",
+      "note": "declared weights are divided by their total within tolerance. The normalized base sets the initial allocation. Child weights check the allocation derived from moves.",
       "rescaled": [],
       "tolerance": 1e-09
     }
@@ -644,6 +644,7 @@
         "hhi": 0.1872,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.6,
         "top1_weight": 0.36,
@@ -657,7 +658,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.24
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.6
       },
       "id": "base",
       "kind": "base",
@@ -1146,6 +1148,7 @@
         "hhi": 0.1808,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.6,
         "top1_weight": 0.32,
@@ -1159,7 +1162,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.28
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.6
       },
       "id": "funded",
       "kind": "funded_candidate",
@@ -1452,6 +1456,7 @@
         "hhi": 0.1872,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.6,
         "top1_weight": 0.36,
@@ -1465,7 +1470,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.24
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.6
       },
       "id": "trim-div",
       "kind": "user_alternative",
@@ -1960,6 +1966,7 @@
         "hhi": 0.1832,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.6,
         "top1_weight": 0.34,
@@ -1973,7 +1980,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.26
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.6
       },
       "id": "g-cg-1",
       "kind": "grid_cell",
@@ -2472,6 +2480,7 @@
         "hhi": 0.1808,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.6,
         "top1_weight": 0.32,
@@ -2485,7 +2494,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.28
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.6
       },
       "id": "g-cg-2",
       "kind": "grid_cell",
@@ -2984,6 +2994,7 @@
         "hhi": 0.18,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.6,
         "top1_weight": 0.3,
@@ -2997,7 +3008,8 @@
             "label": "inst-cb1ad211",
             "weight": 0.3
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.6
       },
       "id": "g-cg-3",
       "kind": "grid_cell",
@@ -3286,6 +3298,7 @@
         "hhi": 0.13,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.5,
         "top1_weight": 0.3,
@@ -3299,7 +3312,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.2
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.5
       },
       "id": "alt-cash-funded",
       "kind": "cash_alternative",
@@ -3588,6 +3602,7 @@
         "hhi": 0.13,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.5,
         "top1_weight": 0.3,
@@ -3601,7 +3616,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.2
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.5
       },
       "id": "alt-passive-funded",
       "kind": "passive_alternative",
@@ -3890,6 +3906,7 @@
         "hhi": 0.1573,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.55,
         "top1_weight": 0.33,
@@ -3903,7 +3920,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.22
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.55
       },
       "id": "alt-cash-g-cg-1",
       "kind": "cash_alternative",
@@ -4192,6 +4210,7 @@
         "hhi": 0.1573,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.55,
         "top1_weight": 0.33,
@@ -4205,7 +4224,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.22
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.55
       },
       "id": "alt-passive-g-cg-1",
       "kind": "passive_alternative",
@@ -4494,6 +4514,7 @@
         "hhi": 0.13,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.5,
         "top1_weight": 0.3,
@@ -4507,7 +4528,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.2
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.5
       },
       "id": "alt-cash-g-cg-2",
       "kind": "cash_alternative",
@@ -4796,6 +4818,7 @@
         "hhi": 0.13,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.5,
         "top1_weight": 0.3,
@@ -4809,7 +4832,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.2
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.5
       },
       "id": "alt-passive-g-cg-2",
       "kind": "passive_alternative",
@@ -5098,6 +5122,7 @@
         "hhi": 0.1053,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.45,
         "top1_weight": 0.27,
@@ -5111,7 +5136,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.18
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.45
       },
       "id": "alt-cash-g-cg-3",
       "kind": "cash_alternative",
@@ -5400,6 +5426,7 @@
         "hhi": 0.1053,
         "lower_bound": true,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.45,
         "top1_weight": 0.27,
@@ -5413,7 +5440,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.18
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.45
       },
       "id": "alt-passive-g-cg-3",
       "kind": "passive_alternative",
@@ -5702,11 +5730,13 @@
         "hhi": null,
         "lower_bound": true,
         "name_count": 0,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": null,
         "top1_weight": null,
         "top5_weight": null,
-        "top_names": []
+        "top_names": [],
+        "unclassified_sector_weight": 0.0
       },
       "id": "loo-equity",
       "kind": "leave_one_out",
@@ -6017,6 +6047,7 @@
         "hhi": 0.4212,
         "lower_bound": false,
         "name_count": 2,
+        "sector_lower_bound": true,
         "sectors": {},
         "top10_weight": 0.9,
         "top1_weight": 0.54,
@@ -6030,7 +6061,8 @@
             "label": "inst-dcdb7041",
             "weight": 0.36
           }
-        ]
+        ],
+        "unclassified_sector_weight": 0.9
       },
       "id": "loo-div",
       "kind": "leave_one_out",
@@ -6370,6 +6402,7 @@
     "missing_evidence": [
       "90 aligned return days, below the auditor's minimum of 126 for an export",
       "hindsight scenarios are diagnostic only: trim-div",
+      "Some holdings lack sector labels, so affected sector totals are lower bounds. See unclassified_sector_weight for each scenario.",
       "embedded leverage and shorts unknown for: equity, div, cand, spy"
     ],
     "scenario_ids": [

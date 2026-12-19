@@ -217,6 +217,10 @@ def _validate_one(chk, model, s, raw):
     if failed or rows is None:
         return None
     if meta["value_column"] == "net_return":
+        # Alignment can replace the original anchor with a later row from the series.
+        if not model.calendar.is_session(S.parse_date(meta["start_date"])):
+            chk.err("anchor_not_session", path + ".start_date", meta["start_date"])
+            return None
         meta["initial_capital"] = float(meta["initial_capital"])
     return meta, rows, len(data.rows)
 
@@ -461,6 +465,8 @@ def read_sectors(chk, raw, strategy_ids):
                 path, "needs a known strategy_id, as_of and exposures in [0, 1] totaling at most 1"
             )
             continue
+        for sector in exposures:
+            C.check_text(chk, sector, path + ".exposures", required=True)
         if (sid, as_of) in seen:
             chk.err(
                 "duplicate_snapshot",

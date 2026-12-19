@@ -168,3 +168,51 @@ def test_report_unknown_without_holdings(tmp_path):
     assert errors == []
     report = R.build_analysis(model).report
     assert report["redundancy"]["holdings"]["overlap_matrix"]["a"]["b"] == "unknown"
+
+
+@pytest.mark.parametrize(
+    "second", ["instrument_id,weight\nAAA,1\n", "instrument_id,weight,sector\nAAA,1, \n"]
+)
+def test_missing_sector_preserves_complete_name_evidence(tmp_path, second):
+    ws = holdings_workspace(tmp_path)
+    for item, text in zip(
+        ws.manifest["holdings"], ["instrument_id,weight,sector\nAAA,1,Tech\n", second]
+    ):
+        path = tmp_path / item["path"]
+        path.write_text(text, encoding="utf-8")
+        item["sha256"] = sha256_file(path)
+    ws.save()
+    model, errors = M.load(str(ws.path))
+    assert errors == []
+    analysis = R.build_analysis(model)
+    report = analysis.report
+    assert report["redundancy"]["holdings"]["overlap_matrix"]["a"]["b"] == 1.0
+    conc = report["scenarios"][0]["holdings_concentration"]
+    assert conc["top1_weight"] == conc["hhi"] == 1.0
+    assert conc["lower_bound"] is False
+    assert conc["sectors"] == {"Tech": 0.5}
+    assert conc["sector_lower_bound"] is True
+    assert conc["unclassified_sector_weight"] == 0.5
+    assert b"sector totals are lower bounds" in analysis.files["analysis.md"]
+    assert b"AAA" not in analysis.files["analysis.json"]
+
+
+def test_cash_and_zero_weight_holdings_do_not_need_sector_labels():
+    entries = [
+        entry("a", ANCHOR, "instrument_id,weight,sector\nAAA,0.6,Tech\nBBB,0,\nCASH,0.4,\n"),
+        entry("b", ANCHOR, CSV_6040),
+    ]
+    selected = H.select_snapshots(entries, ["a", "b"], ANCHOR, 31, 0.98)
+    conc = H.concentration({"a": 0.8, "b": 0.0, "cash": 0.2}, selected, {}, {"cash"})
+    assert conc["cash_weight"] == pytest.approx(0.52)
+    assert conc["sector_lower_bound"] is False
+    assert conc["unclassified_sector_weight"] == 0.0
+
+
+@pytest.mark.parametrize("weight, incomplete", [(1.0, False), (0.8, True)])
+def test_sector_only_data_has_independent_coverage(weight, incomplete):
+    conc = H.concentration({"a": 1.0}, {}, {"a": {"Tech": weight}}, set())
+    assert conc["lower_bound"] is True
+    assert conc["sector_lower_bound"] is incomplete
+    assert conc["unclassified_sector_weight"] == 0.0
+    assert conc["sectors"] == {"Tech": weight}

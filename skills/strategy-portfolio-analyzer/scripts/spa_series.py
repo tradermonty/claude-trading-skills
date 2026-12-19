@@ -1,8 +1,8 @@
 """Daily series validation, calendar handling, alignment and metric formulas.
 
-Copied from skills/trading-strategy-auditor/scripts/auditor_series.py at commit 10f69461 so that this
-skill package is self-contained; test_auditor_parity.py guards against drift. The only addition is
-Calendar.next_session_after (used for the look-ahead-free rebalance schedule).
+Derived from skills/trading-strategy-auditor/scripts/auditor_series.py at commit 10f69461.
+test_auditor_parity.py checks shared behavior. The analyzer guards date arithmetic at the
+calendar bounds and adds Calendar.next_session_after for the rebalance schedule.
 
 Float rule: never use builtin ``sum`` on floats; use ``math.fsum`` or index-order loops.
 """
@@ -123,10 +123,9 @@ class Calendar:
             while idx < len(self.sessions) and self.sessions[idx] in skip:
                 idx += 1
             return self.sessions[idx] if idx < len(self.sessions) else None
+        # Even a long run of holidays or explained gaps can cross a rebalance boundary.
         cur = d
-        for _ in range(60):
-            if cur == date.max:
-                break
+        while cur < date.max:
             cur += timedelta(days=1)
             if self.is_session(cur) and cur not in skip:
                 return cur

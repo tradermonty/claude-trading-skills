@@ -9,7 +9,7 @@ rejection into a silent acceptance or the other way round.
 | R04 missing move destination | reject as field_invalid on moves[j].to | test_r04_* |
 | R05 explained gap that has a row | reject, and the engine never skips a date it has | test_r05_* |
 | R07 competing or empty snapshots | reject duplicates, empty is unknown, partial is a lower bound | test_r07_* |
-| R10 duplicate grid sources, cash id clash, residuals | reject; residual absorbed by the last move | test_r10_* |
+| R10 duplicate grid sources, cash id clash, residuals | reject duplicates and clashes, largest move absorbs residual | test_r10_* |
 | R13 rows after the cut-off | whole-file hash and structure; period checks on rows up to the end | test_r13_* |
 """
 
@@ -441,7 +441,7 @@ def zero_tolerance_workspace(tmp_path):
     return ws
 
 
-def test_r10_pro_rata_residual_lands_in_the_last_move_so_zero_tolerance_works(tmp_path):
+def test_r10_pro_rata_removes_the_entire_sleeve_with_zero_tolerance(tmp_path):
     ws = zero_tolerance_workspace(tmp_path)
     an = analysis(ws)
     loo_rows = [s for s in an.model.scenarios if s["kind"] == "leave_one_out"]

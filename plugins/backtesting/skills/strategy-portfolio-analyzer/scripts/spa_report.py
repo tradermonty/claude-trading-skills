@@ -217,7 +217,7 @@ def _diversification(model, sc, parent, classes):
         s
         for s in model.sleeve_ids
         if s != cand
-        and parent["weights"][s] > model.tolerances["weight_sum_tolerance"]
+        and parent["weights"][s] > 0.0
         and classes.get((cand, s)) in ("identical", "near_identical")
     ]
     if dup:
@@ -507,8 +507,8 @@ def _renormalization_block(model):
         "tolerance": model.tolerances["weight_sum_tolerance"],
         "rescaled": rows,
         "note": (
-            "a declared weight total within the tolerance is accepted and every weight is divided "
-            "by that total, so the simulated weights total exactly 1"
+            "declared weights are divided by their total within tolerance. The normalized base "
+            "sets the initial allocation. Child weights check the allocation derived from moves."
         ),
     }
 
@@ -521,6 +521,14 @@ def round_report(report):
     }
     out = round_floats(report)
     out["assumptions"].update(exact)
+    # A positive allocation or transfer must remain distinguishable from an absent one.
+    for row, shown in zip(report["scenarios"], out["scenarios"]):
+        for sid, weight in row["weights"].items():
+            if weight and not shown["weights"][sid]:
+                shown["weights"][sid] = weight
+        for move, displayed in zip(row["moves"], shown["moves"]):
+            if not displayed["weight"]:
+                displayed["weight"] = move["weight"]
     return out
 
 

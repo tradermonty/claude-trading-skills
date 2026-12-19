@@ -6,11 +6,13 @@ Formulas follow the auditor's conventions (spa_series.compute_metrics).
 
 from __future__ import annotations
 
+import heapq
 import math
 
 import spa_series as S
 
 MAX_EPISODES = 5
+PEAK_REL_TOL = 1e-14  # round-off from reconstructing NAV via returns
 
 # metric name -> (display label, unit, higher_is_better or None, decimal share)
 METRIC_INFO = {
@@ -36,51 +38,51 @@ def window_from(dates, navs):
     }
 
 
+def drawdown_depths(navs):
+    """Yield the loss from the running high, counting a recovery within round-off as zero."""
+    peak = navs[0]
+    for nav in navs:
+        # A near tie restarts the episode clock without ratcheting the high downward.
+        peak = max(peak, nav)
+        yield 0.0 if math.isclose(nav, peak, rel_tol=PEAK_REL_TOL) else 1.0 - nav / peak
+
+
 def _episodes(dates, navs):
-    """Drawdown episodes (peak to recovery), deepest first, at most MAX_EPISODES."""
+    """Return the deepest episodes and any open drawdown, even outside the top five."""
     out = []
-    peak_i, peak = 0, navs[0]
-    trough_i, trough = 0, navs[0]
-    open_ep = False
-    for i in range(1, len(navs)):
-        nav = navs[i]
-        if nav >= peak:
-            if open_ep:
-                out.append(_episode(dates, navs, peak_i, trough_i, i))
-                open_ep = False
-            peak_i, peak = i, nav
-            trough_i, trough = i, nav
-            continue
-        if not open_ep:
-            open_ep = True
-            trough_i, trough = i, nav
-        if nav < trough:
-            trough_i, trough = i, nav
-    if open_ep:
-        out.append(_episode(dates, navs, peak_i, trough_i, None))
-    out.sort(key=lambda e: (-e["depth"], e["peak_date"]))
-    return out
+    peak_i, trough_i, worst = 0, 0, 0.0
+    for i, depth in enumerate(drawdown_depths(navs)):
+        if depth > worst:
+            trough_i, worst = i, depth
+        if depth == 0.0:
+            if worst:
+                out.append(_episode(dates, worst, peak_i, trough_i, i))
+            peak_i, worst = i, 0.0
+    unrecovered = None
+    if worst:
+        out.append(_episode(dates, worst, peak_i, trough_i, None))
+        unrecovered = {"drawdown": depth, "peak_date": dates[peak_i].isoformat()}
+    # Stable on equal depths, and linear for a fixed number of retained episodes.
+    return heapq.nlargest(MAX_EPISODES, out, key=lambda e: e["depth"]), unrecovered
 
 
-def _episode(dates, navs, peak_i, trough_i, recovery_i):
+def _episode(dates, depth, peak_i, trough_i, recovery_i):
     return {
-        "depth": 1.0 - navs[trough_i] / navs[peak_i],
+        "depth": depth,
         "peak_date": dates[peak_i].isoformat(),
         "trough_date": dates[trough_i].isoformat(),
         "recovery_date": dates[recovery_i].isoformat() if recovery_i is not None else "unrecovered",
-        "_peak_i": peak_i,
-        "_end_i": recovery_i,
     }
 
 
 def _underwater(dates, navs):
-    peak_i, peak = 0, navs[0]
+    peak_i = 0
     under = 0
     best_sessions, best_days = 0, 0
     run, run_start = 0, None
-    for i in range(1, len(navs)):
-        if navs[i] >= peak:
-            peak_i, peak = i, navs[i]
+    for i, depth in enumerate(drawdown_depths(navs)):
+        if depth == 0.0:
+            peak_i = i
             if run:
                 best_sessions, best_days = _longer(
                     best_sessions, best_days, run, dates, run_start, i
@@ -135,17 +137,10 @@ def scenario_metrics(dates, navs, periods):
     sd = S._finite_or_none(lambda: S.sample_stdev(rets))
     vol = None if sd is None else S._finite_or_none(lambda: sd * math.sqrt(periods))
     under, longest = _underwater(dates, navs)
-    episodes = _episodes(dates, navs)
-    final_peak_i = max(range(len(navs)), key=lambda k: (navs[k], k))
-    unrecovered = None
-    if navs[-1] < navs[final_peak_i]:
-        unrecovered = {
-            "drawdown": 1.0 - navs[-1] / navs[final_peak_i],
-            "peak_date": dates[final_peak_i].isoformat(),
-        }
-    kept = []
-    for e in episodes[:MAX_EPISODES]:
-        kept.append({k: v for k, v in e.items() if not k.startswith("_")})
+    episodes, unrecovered = _episodes(dates, navs)
+    # Keep the headline and the episode list on the same recovery and equal-peak rules.
+    deepest = episodes[0] if episodes else {}
+    recovery = deepest.get("recovery_date")
     out = {
         "start_anchor": base["start_anchor"],
         "end_date": base["end_date"],
@@ -159,14 +154,13 @@ def scenario_metrics(dates, navs, periods):
         "volatility": vol,
         "sharpe": base["sharpe"],
         "sharpe_note": "risk-free rate zero",
-        "max_drawdown": base["max_drawdown"],
-        # The auditor keeps the first equal high. Portfolio episodes restart at recovery.
-        "peak_date": kept[0]["peak_date"] if kept else None,
-        "trough_date": base["trough_date"],
-        "recovery_date": base["recovery_date"],
+        "max_drawdown": deepest.get("depth", 0.0),
+        "peak_date": deepest.get("peak_date"),
+        "trough_date": deepest.get("trough_date"),
+        "recovery_date": None if recovery == "unrecovered" else recovery,
         "underwater_sessions": under,
         "longest_underwater": longest,
-        "episodes": kept,
+        "episodes": episodes,
         "unrecovered_at_end": unrecovered,
         "worst_day": _worst_day(dates, rets),
         "worst_month": _worst_month(dates, rets),

@@ -6,7 +6,7 @@ Conventions follow the auditor's `daily-series-schema.md`. The Sharpe ratio uses
 
 Cumulative net return `NAV_T / NAV_0 - 1`; CAGR only when the window spans at least 365 calendar days (otherwise null with `period_under_one_year`); annualized return; annualized volatility `sample_sd * sqrt(P)`; Sharpe `mean / sd * sqrt(P)`, null when the volatility is numerical noise; positive max drawdown with peak, trough and recovery dates, the running peak including `NAV_0`; sessions underwater and the longest underwater spell in sessions and calendar days; up to five drawdown episodes with depth and recovery date or `unrecovered`; `unrecovered_at_end` with the drawdown and the peak date; incremental costs in currency, as a fraction of capital, and turnover; worst day and worst calendar month (compounded); realized weights (mean, min, max per sleeve).
 
-Reaching the previous high ends a drawdown. The portfolio report measures the next decline from the latest date at that high, consistent with the episode list and drawdown overlap. If two declines are equally deep, the report uses the first one. The underlying auditor calculation retains the first date at an equal high, so its peak date can differ even when the depth, trough and recovery agree.
+Reaching the previous high ends a drawdown. A NAV within 1e-14 of the running high in relative terms counts as recovered, allowing for round-off when NAV is reconstructed from returns. The latest such date anchors the next decline, while the highest NAV remains the reference level. The headline, episode list, underwater durations and joint drawdowns all use this rule. If two declines are equally deep, the report uses the first one. The underlying auditor uses exact comparisons and retains the first date at an equal high, so its episode dates can differ.
 
 ## Signed differences
 
@@ -29,7 +29,9 @@ One sample covariance (n - 1) over the aligned sleeve returns serves every scena
 
 ## Stress behavior
 
-For each comparison and each declared window: sessions inside, cumulative return of each side, the difference and its share of the total excess. Outside the windows: sessions and the annualized difference. The split is `unverified`, with a reason, when any window or the normal period has fewer than 5 sessions; zero observations is the extreme case. Otherwise `crisis_benefit` holds the per-window differences and `normal_period_drag` the annualized outside difference. `single_episode_concentration` is flagged when the largest window share exceeds `single_window_share_max`, and is undefined when the total excess is not positive.
+For each comparison and each declared window: sessions inside, cumulative return of each side, the difference and its share of the total excess. Outside the windows: sessions and the annualized difference. The split is `unverified`, with a reason, when any window or the normal period has fewer than 5 sessions; zero observations is the extreme case. Otherwise `crisis_benefit` holds the per-window differences and `normal_period_drag` the annualized outside difference. The shares and `single_episode_concentration` flag are undefined when total excess is at or below `tie_abs`.
+
+The flag requires the largest window share to exceed `single_window_share_max` by more than `max(1e-12, n * eps / total_excess)`. Here `n` is the count of all aligned returns and `eps` is float64 machine epsilon. This allows for round-off in daily NAV ratios, which a small total excess can amplify when computing the shares.
 
 ## Risk limits
 

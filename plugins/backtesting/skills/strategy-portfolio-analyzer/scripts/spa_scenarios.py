@@ -19,9 +19,8 @@ SELECTIONS = ("predeclared", "chosen_after_outcomes")
 SPLITS = ("pro_rata", "equal")
 FUNDING_RULES = ("pro_rata", "to_cash", "to_passive")
 HINDSIGHT = "chosen_after_outcomes"
-# Allowance for float round-off when moves spend a sleeve down to zero. It is separate from the
-# manifest's weight_sum_tolerance, which may legitimately be 0 (the declared sum must be exact).
-WEIGHT_ROUNDOFF = 1e-12
+# A few floating point steps at the scale of a sleeve, independent of the declared sum tolerance.
+MOVE_ULPS = 8
 RESERVED_PREFIX = "hold-"  # generated no-trade controls; not allowed in user ids
 # A declared weight total further than this from 1 is rescaled and disclosed in the report.
 RENORMALIZATION_DISCLOSE = 1e-12
@@ -37,7 +36,6 @@ class Context:
         self.passive_id = passive_id
         self.tol = tol
         self.capital = capital
-        self.last_total = 1.0  # declared total of the weights object checked last
 
 
 def generated_id(prefix, source):
@@ -73,7 +71,7 @@ def _check_weights(chk, raw, path, ctx):
         else:
             values[sid] = float(value)
     cash_weight = raw.get("cash") if ctx.cash_id is None else None
-    if cash_weight is not None and (not C.is_number(cash_weight) or abs(cash_weight) > ctx.tol):
+    if cash_weight is not None and (not C.is_number(cash_weight) or cash_weight != 0):
         chk.err("cash_assumption_missing", path + ".cash", "weight on cash needs a cash object")
         ok = False
     if not ok:
@@ -86,7 +84,6 @@ def _check_totals(chk, values, path, ctx):
         chk.err("negative_weight", path, "weights must be non-negative")
         return None
     total = math.fsum(values.values())
-    ctx.last_total = total
     if total > LEVERAGE_CAP:
         chk.err("leverage_not_supported", path, "weights total more than 100%")
         return None
@@ -146,19 +143,40 @@ def _parse_moves(chk, raw_moves, path, ctx):
     return moves if ok else None
 
 
-def apply_moves(parent, moves, tol):
-    """Apply moves to parent weights. Returns (weights, error text or None)."""
-    allow = max(tol, WEIGHT_ROUNDOFF)
+def _transfer_leg(balances, corrections, sid, amount):
+    """Retain the rounding error so a long sequence of debits or credits stays accurate."""
+    terms = (balances[sid], corrections[sid], amount)
+    balances[sid] = math.fsum(terms)
+    corrections[sid] = math.fsum((*terms, -balances[sid]))
+
+
+def apply_moves(parent, moves, *, peaks=None):
+    """Transfer only the declared amounts and optionally track the peak of each balance."""
     out = dict(parent)
+    corrections = dict.fromkeys(parent, 0.0)
+    allowances = {}
     for mv in moves:
-        out[mv["from"]] = out[mv["from"]] - mv["weight"]
-        if out[mv["from"]] < -allow:
-            return None, "source {} holds less than the moved weight".format(mv["from"])
-        out[mv["to"]] = out[mv["to"]] + mv["weight"]
-    for key, value in out.items():
-        if abs(value) <= allow:
-            out[key] = 0.0
-    return normalized(out), None
+        src, dst, amount = mv["from"], mv["to"], mv["weight"]
+        # A partial balance still carries the error of its earlier, larger debits.
+        roundoff = max(
+            allowances.get(src, 0.0), MOVE_ULPS * math.ulp(out[src]) if out[src] else 0.0
+        )
+        allowances[src] = roundoff
+        _transfer_leg(out, corrections, src, -amount)
+        if out[src] < -roundoff:
+            return None, f"source {src} holds less than the moved weight"
+        # Retain the residual through consecutive debits, then clear it before a fresh credit.
+        if dst in allowances and out[dst] <= allowances[dst]:
+            del allowances[dst]
+            out[dst] = corrections[dst] = 0.0
+        _transfer_leg(out, corrections, dst, amount)
+        if peaks is not None:
+            peaks[dst] = max(peaks[dst], out[dst])
+    for src, allowance in allowances.items():
+        if out[src] <= allowance:
+            out[src] = 0.0
+    # The parent was normalized at declaration. Rescaling here trades untouched sleeves.
+    return out, None
 
 
 def inherit_selection(chk, rec_id, declared, parent):
@@ -240,7 +258,9 @@ def _check_candidate(chk, raw, moves, path, ctx):
 
 
 def _derived_weights(chk, raw, moves, path, ctx, parent_weights):
-    weights, why = apply_moves(parent_weights, moves, ctx.tol)
+    # Subtracting a large debit after a credit can amplify round-off relative to the remainder.
+    peaks = dict(parent_weights)
+    weights, why = apply_moves(parent_weights, moves, peaks=peaks)
     if weights is None:
         chk.bad(path + ".moves", why)
         return None
@@ -248,7 +268,11 @@ def _derived_weights(chk, raw, moves, path, ctx, parent_weights):
         given = _check_weights(chk, raw["weights"], path + ".weights", ctx)
         if given is None:
             return None
-        diff = [s for s in ctx.sleeve_ids if abs(given[s] - weights[s]) > ctx.tol]
+        diff = [
+            s
+            for s in ctx.sleeve_ids
+            if abs(given[s] - weights[s]) > max(ctx.tol, MOVE_ULPS * math.ulp(peaks[s]))
+        ]
         if diff:
             chk.err(
                 "undeclared_funding",
@@ -280,12 +304,8 @@ def _user_scenario(chk, raw, i, done, ctx):
             chk.bad(path, "the base scenario has no parent or moves")
             return None
         _check_capital(chk, raw, path, ctx)
-        total = ctx.last_total
         selection = _user_selection(chk, raw, path)
-        extra = {}
-        if abs(total - 1.0) > RENORMALIZATION_DISCLOSE:
-            extra["declared_weight_total"] = total
-        return _scenario_record(raw, "user", "base", weights, None, [], selection, extra)
+        return _scenario_record(raw, "user", "base", weights, None, [], selection)
     parent_ref = raw.get("parent")
     parent = done.get(parent_ref) if isinstance(parent_ref, str) else None
     if parent is None:
@@ -356,6 +376,10 @@ def _user_scenarios(chk, raw_list, ctx):
         before = chk.total
         rec = _user_scenario(chk, raw, i, done, ctx)
         if rec is not None:
+            if "weights" in raw:
+                total = math.fsum(raw["weights"][s] for s in ctx.sleeve_ids)
+                if abs(total - 1.0) > RENORMALIZATION_DISCLOSE:
+                    rec["declared_weight_total"] = total
             done[sid] = rec
             out.append(rec)
         elif chk.total == before:
@@ -428,7 +452,7 @@ def _grid_cells(chk, grids, done, ctx, seen):
             moves = _grid_moves(grid, parent["weights"], float(amount))
             weights = None
             if moves is not None:
-                weights, _why = apply_moves(parent["weights"], moves, ctx.tol)
+                weights, _why = apply_moves(parent["weights"], moves)
             if weights is None:
                 chk.err("grid_amount_exceeds_source", f"grids[{gi}].amounts[{k - 1}]", str(amount))
                 continue
@@ -470,7 +494,7 @@ def _control(prefix, kind, source, target, ctx, parent, derived_kind):
         if mv["from"] != target
     ]
     if moves:
-        weights, why = apply_moves(parent["weights"], moves, ctx.tol)
+        weights, why = apply_moves(parent["weights"], moves)
         if weights is None:
             return None, why
     else:
@@ -555,15 +579,16 @@ def _loo_moves(base, removed, rule, ctx):
         return [{"from": removed, "to": ctx.cash_id, "weight": weight}]
     if rule == "to_passive":
         return [{"from": removed, "to": ctx.passive_id, "weight": weight}]
-    peers = [s for s in ctx.strategy_ids if s != removed and base["weights"][s] > ctx.tol]
+    peers = [s for s in ctx.strategy_ids if s != removed and base["weights"][s] > 0.0]
     total = math.fsum(base["weights"][s] for s in peers)
     if total <= 0:
         return []
     moves = [
         {"from": removed, "to": s, "weight": weight * base["weights"][s] / total} for s in peers
     ]
-    # The last move absorbs the round-off residual, so the removed sleeve ends at exactly zero.
-    moves[-1]["weight"] = weight - math.fsum(mv["weight"] for mv in moves[:-1])
+    # The largest move can absorb the residual without wiping out a tiny last peer.
+    largest = max(moves, key=lambda mv: mv["weight"])
+    largest["weight"] = weight - math.fsum(mv["weight"] for mv in moves if mv is not largest)
     return moves
 
 
@@ -587,13 +612,13 @@ def _leave_one_out(chk, spec, base, ctx, seen):
         return []
     out = []
     for sid in ctx.strategy_ids:
-        if base["weights"][sid] <= ctx.tol or sid == ctx.passive_id and rule == "to_passive":
+        if base["weights"][sid] <= 0.0 or sid == ctx.passive_id and rule == "to_passive":
             continue
         moves = _loo_moves(base, sid, rule, ctx)
         if not moves:
             chk.note("control_skipped", f"leave-one-out for {sid}: no remaining sleeve")
             continue
-        weights, why = apply_moves(base["weights"], moves, ctx.tol)
+        weights, why = apply_moves(base["weights"], moves)
         if weights is None:
             chk.err("control_unbuildable", "leave_one_out", f"leave-one-out for {sid}: {why}")
             continue

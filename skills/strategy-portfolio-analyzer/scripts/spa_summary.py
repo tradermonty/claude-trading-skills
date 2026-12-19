@@ -11,6 +11,8 @@ RETROSPECTIVE_KEYS = ("scenarios", "grids", "leave_one_out", "stress_windows", "
 
 
 def pp(x):
+    if 0 < x < 0.0005:
+        return f"{x * 100.0:.3g}%"
     return "%.1f%%" % (x * 100.0 + 0.0)
 
 
@@ -199,6 +201,13 @@ def _missing(report, model):
     if hind:
         out.append("hindsight scenarios are diagnostic only: " + ", ".join(hind))
     out += _snapshot_gaps(holdings)
+    if any(
+        r["holdings_concentration"]["unclassified_sector_weight"] > 0 for r in report["scenarios"]
+    ):
+        out.append(
+            "Some holdings lack sector labels, so affected sector totals are lower bounds. "
+            "See unclassified_sector_weight for each scenario."
+        )
     open_limits, open_scenarios = {}, set()
     for r in report["scenarios"]:
         for x in r["limit_checks"]:

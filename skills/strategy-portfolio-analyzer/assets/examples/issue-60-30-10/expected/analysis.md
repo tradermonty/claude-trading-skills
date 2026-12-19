@@ -43,6 +43,7 @@
 
 - 90 aligned return days, below the auditor's minimum of 126 for an export
 - hindsight scenarios are diagnostic only: trim-div
+- Some holdings lack sector labels, so affected sector totals are lower bounds. See unclassified_sector_weight for each scenario.
 - embedded leverage and shorts unknown for: equity, div, cand, spy
 
 ## Scenarios

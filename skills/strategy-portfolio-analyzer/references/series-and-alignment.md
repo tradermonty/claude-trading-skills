@@ -1,12 +1,12 @@
 # Series validation and alignment
 
-The series code is copied from `trading-strategy-auditor` (`auditor_io.py` and `auditor_series.py` at commit 10f69461) so that this skill package is self-contained. `scripts/tests/test_auditor_parity.py` compares the copies with the real auditor modules and fails on drift. There is one deliberate divergence, pinned by that file: `read_csv_rows` rejects a data row whose column count differs from the header (see below). The auditor has the same defect; it is a follow-up there.
+The analyzer derives its series code from `trading-strategy-auditor` (`auditor_io.py` and `auditor_series.py` at commit 10f69461). `scripts/tests/test_auditor_parity.py` checks shared behavior against the auditor modules. It also covers the analyzer's stricter CSV row checks and date arithmetic at the calendar bounds.
 
 ## Series files
 
 A series CSV has a `date` column and exactly one of `nav` or `net_return`. A `gross_return` column is rejected. `nav` must be above zero and `net_return` above -1. Values are plain decimals: `1_000`, `nan` and `inf` are rejected. At most 200,000 rows. Every data row must have exactly as many fields as the header. A row with more or fewer is rejected with the file and the line number (`series_invalid:<strategy>:columns`, exit 2); nothing is repaired. In particular an unquoted thousands separator (`1,000.00`) is two fields, not the number 1000; a quoted `"1,000.00"` is one field and then fails as a non-numeric value (`finite`).
 
-A `net_return` series needs `initial_capital` and a `start_date` before its first row. The `start_date` is its anchor and must be the session just before the first return.
+A `net_return` series needs `initial_capital` and a `start_date` before its first row. The `start_date` is its anchor and must be the session just before the first return, allowing for explained gaps. The analyzer checks that this original anchor is a calendar session even when alignment later selects a different anchor. A non-session fails with `anchor_not_session` at `strategies[i].start_date`.
 
 ## Probes (all must pass, otherwise exit 2)
 
@@ -20,6 +20,8 @@ A `net_return` series needs `initial_capital` and a `start_date` before its firs
 ## Calendar
 
 `weekdays` minus `holidays`, `all_days`, or a `sessions_artifact` CSV with a `date` column that is bound by SHA-256. Periods per year are 365 for `all_days` and 252 otherwise. A sessions calendar must reach both ends of the window.
+
+For calendar rebalancing, the analyzer finds the next session on the calendar, skipping holidays and explained gaps even across long closures. If that session falls in a new week, month or quarter under the selected policy, the portfolio rebalances at the current close. There is no rebalance after the final return.
 
 ## Alignment
 

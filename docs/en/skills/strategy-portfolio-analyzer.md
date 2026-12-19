@@ -100,6 +100,8 @@ python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze
 - `audit_trail/<id>_weights.csv`: weights, trades, costs per date and phase.
 - Correlation and overlap matrices as CSV.
 
+In `holdings_concentration`, check `sector_lower_bound` before reading sector totals. Even a complete list of holdings can have missing sector labels. `unclassified_sector_weight` shows the share of portfolio capital in reported non-cash positions without a sector label. Those positions still count toward instrument overlap.
+
 Signed differences read `to` minus `from`: drawdown 20% to 15% is -5 percentage points, labeled lower drawdown. Unknown overlap is never zero overlap. A stress split with too few observations is unverified.
 
 ## 7. Tips & Best Practices

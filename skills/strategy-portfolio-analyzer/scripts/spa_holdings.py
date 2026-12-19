@@ -127,6 +127,8 @@ def concentration(weights, selected, sector_exposures, cash_ids):
     names, sectors = {}, {}
     cash_weight = 0.0
     lower_bound = False
+    sector_lower_bound = False
+    unclassified = 0.0
     for sid, w in sorted(weights.items()):
         if w <= 0.0:
             continue
@@ -137,6 +139,7 @@ def concentration(weights, selected, sector_exposures, cash_ids):
         if snap is not None and snap["weights"] is not None:
             if snap["partial"]:
                 lower_bound = True  # the snapshot covers only part of the strategy
+                sector_lower_bound = True
             for ident, hw in snap["weights"].items():
                 if ident == CASH_ID:
                     cash_weight += w * hw
@@ -145,15 +148,20 @@ def concentration(weights, selected, sector_exposures, cash_ids):
                 sector = snap["sectors"].get(ident)
                 if sector:
                     sectors[sector] = sectors.get(sector, 0.0) + w * hw
+                else:
+                    unclassified += w * hw
             continue
-        exposures = sector_exposures.get(sid)
-        if exposures:
-            for sector, ew in exposures.items():
-                sectors[sector] = sectors.get(sector, 0.0) + w * ew
+        exposures = sector_exposures.get(sid, {})
+        for sector, ew in exposures.items():
+            sectors[sector] = sectors.get(sector, 0.0) + w * ew
+        if math.fsum(exposures.values()) < 1.0 - 1e-12:
+            sector_lower_bound = True
         lower_bound = True
     ranked = sorted(names.items(), key=lambda kv: (-kv[1], kv[0]))
     return {
         "lower_bound": lower_bound,
+        "sector_lower_bound": sector_lower_bound or unclassified > 0.0,
+        "unclassified_sector_weight": unclassified,
         "cash_weight": cash_weight,
         "name_count": len(names),
         "top1_weight": ranked[0][1] if ranked else None,

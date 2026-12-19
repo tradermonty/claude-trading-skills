@@ -70,6 +70,7 @@ Then use `analysis.json` for detail, `scenarios/<id>_nav.csv` for the net NAV of
 - A risk contribution is undefined when portfolio volatility is zero, or when only round-off is left after offsetting sleeves. Report it as undefined. A limit that depends on it is not evaluated, and not evaluated is never a pass.
 - A comparison with doing nothing is always available: the base for a child of the base, otherwise the `hold-<parent>` no-trade control. A cash alternative whose sources are all cash holds the parent weights at zero entry cost. The difference to the parent is a separate question.
 - Holdings with coverage 0 are unknown, not zero overlap. A partial snapshot gives lower bounds. Two snapshots for one strategy and date are rejected.
+- Check `sector_lower_bound` separately from instrument coverage. A missing sector label leaves the holding in the name and overlap calculations. Report the affected weight from `unclassified_sector_weight`.
 - A CSV row with a different number of fields than its header is rejected with its line number and never repaired. Rows dated after the window end are not evaluated; the report says how many were ignored.
 - Never present a scenario as the best choice. The manifest may record a user selection; the analyzer only echoes it.
 

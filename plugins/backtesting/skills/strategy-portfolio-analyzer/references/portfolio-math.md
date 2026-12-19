@@ -15,7 +15,11 @@ Notation: capital `C`, sleeves `i` (strategies and cash), returns `r_{i,t}` on t
 
 ## Weights
 
-A declared weight total within `weight_sum_tolerance` of 1 is accepted. Every weight is divided by that total, so the simulated weights total exactly 1, and each scenario whose declared total differs from 1 by more than 1e-12 is listed under `assumptions.weight_renormalization`. Moves that spend a sleeve down to zero tolerate float round-off of 1e-12 even when `weight_sum_tolerance` is 0, because the tolerance on the declared sum is not a tolerance on float arithmetic.
+The declared weights must total 1 within `weight_sum_tolerance`. A tolerance of 0 requires an exact total. Each declared weight is divided by the total. The report lists every base or child scenario whose declared total differs from 1 by more than 1e-12 under `assumptions.weight_renormalization`.
+
+The normalized base starts the simulation. For a child scenario, moves determine the allocation. Optional normalized child weights serve as a cross-check. Only the named sources and destinations change. Even a small positive holding counts toward leave-one-out controls.
+
+For float arithmetic such as 0.3 minus 0.1, the check against declared child weights allows at least eight units in the last place at the largest balance reached by that sleeve during the transfers. A residual within eight such units of the largest pre-withdrawal balance counts as zero. The scale resets when the sleeve receives new funds after depletion.
 
 ## Reconciliation
 
