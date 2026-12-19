@@ -28,7 +28,7 @@ The first block creates a fresh temporary directory and registers an idea.
 The helper keeps every command in this practice journal, separate from your usual records.
 
 ```bash
-paper_dir=$(mktemp -d)
+paper_dir=$(mktemp -d "${TMPDIR:-/tmp}/paper-trading.XXXXXXXX")
 paper_memory() {
   local action="$1"
   shift

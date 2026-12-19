@@ -29,7 +29,7 @@ Zsh の画面を開いたまま、以下の3つのブロックを順に実行し
 この練習用フォルダを使うので、普段の取引記録と分けて管理できます。
 
 ```bash
-paper_dir=$(mktemp -d)
+paper_dir=$(mktemp -d "${TMPDIR:-/tmp}/paper-trading.XXXXXXXX")
 paper_memory() {
   local action="$1"
   shift

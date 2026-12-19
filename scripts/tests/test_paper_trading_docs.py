@@ -56,7 +56,9 @@ def test_paper_trade_records_and_reviews_the_simulated_loss(tmp_path, lang):
     )
     assert run.returncode == 0, run.stdout + run.stderr
     assert not (tmp_path / "state").exists()
-    (file,) = scratch.glob("*/theses/*.yaml")
+    practice = Path(run.stdout.splitlines()[0])
+    assert practice.parent.samefile(scratch), run.stdout + run.stderr
+    (file,) = (practice / "theses").glob("*.yaml")
     thesis = yaml.safe_load(file.read_text(encoding="utf-8"))
     assert thesis["ticker"] == "ZZPAP"
     assert [item["status"] for item in thesis["status_history"]] == [
