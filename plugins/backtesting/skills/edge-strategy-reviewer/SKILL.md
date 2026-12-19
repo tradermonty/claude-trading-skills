@@ -24,6 +24,8 @@ Deterministic quality gate for strategy drafts produced by `edge-strategy-design
 
 ## Workflow
 
+Before interpreting C2, ask **“How many distinct variants of this strategy did you test in total, including the ones you rejected?”** Report the count in your reply. Use zero only if no variant was tested, “at least N, total unknown” for partial records and “unknown” for missing history. Even one simple draft can be the best of many by chance. Discuss that risk separately from the script's score and verdict.
+
 1. Load draft YAML files from `--drafts-dir` or a single `--draft` file
 2. Evaluate each draft against 8 criteria (C1-C8) with weighted scoring
 3. Compute confidence score (weighted average of all criteria)

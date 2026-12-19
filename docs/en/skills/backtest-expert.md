@@ -91,6 +91,8 @@ This example scores **81/100** with `decision: DEPLOY` and an empty `blocking_re
 
 ## 4. How It Works
 
+In conversation, expect the question **“How many distinct variants did you test, including the ones you rejected?”** Trying five values for one stop loss gives five variants and one tunable parameter (`--num-parameters 1`). If earlier tests went unrecorded, say “at least five, total unknown.” This context helps assess selection bias without changing the script's score.
+
 1. **Collect metrics** -- The script takes 8 inputs: total trades, win rate, average win %, average loss %, max drawdown %, years tested, number of tunable parameters, and whether slippage was modeled.
 2. **Score 5 dimensions** -- Each dimension is scored independently on a 0-20 scale:
    - **Sample Size (20):** Based on total trades. 200+ trades scores highest; <30 trades scores zero.

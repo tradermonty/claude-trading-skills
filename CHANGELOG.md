@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- Backtest Expert and Edge Strategy Reviewer now ask how many strategy variants were tested, including rejected ones. They flag incomplete histories in conversation and keep the existing scores and verdicts (#1011).
 - Edge Strategy Reviewer now shows median net excess and the observed date range in empirical review summaries. Documented the median gate and tested the US market date across midnight UTC (#1069).
 - `scripts/sync_plugin_skills.py --check` (CI and the `plugin-skills-drift` pre-commit hook) now compares the "(N skills" count in each plugin description with the skills listed in its Codex manifest: both `plugin.json` files of every plugin and its entry in `.claude-plugin/marketplace.json`. Replayed on 7de330dd it reports the three backtesting descriptions that said 14 skills for 15, the drift in #1073. The hook also runs when only the marketplace file changes.
 - Claude directory edition 0.2.4: the directory refused 0.2.3 for `market-news-analyst/SKILL.md` again, so that file goes back to the live 0.1.1 text byte for byte, including its longer description. A new `live_unchanged` manifest map records its sha256; the builder skips the text policy for that file only while it still matches.
