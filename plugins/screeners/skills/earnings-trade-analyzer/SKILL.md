@@ -132,6 +132,21 @@ Based on grades:
 - `earnings_trade_analyzer_YYYY-MM-DD_HHMMSS.json` - Structured results with schema_version "1.0"
 - `earnings_trade_analyzer_YYYY-MM-DD_HHMMSS.md` - Human-readable report with tables
 
+### Evaluation coverage
+
+Read the JSON `evaluation_coverage` block alongside the ranked results. Markdown
+shows evaluated / total beside **Total Screened**. The denominator counts unique
+symbols in the earnings calendar before profile filtering or budget trimming.
+Measured rejections by market cap, exchange, gap or entry rules count as
+evaluations. Missing profiles, missing gap sessions, unavailable scoring inputs
+and symbols skipped for budget do not. The display limit `--top` has no effect.
+
+Treat zero results with `partial` or `not_evaluable` coverage as **undetermined**.
+Review `not_evaluated_reasons` before drawing conclusions. A ranked stock may
+retain a fallback score, such as a zero MA200 score on a short history. Check
+its `evaluation_unavailable` for affected components. Coverage applies to
+generated reports only. The early exits above still produce no reports.
+
 ### Unknown earnings timing
 
 FMP does not confirm a bmo/amc session for every earnings row; unconfirmed

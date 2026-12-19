@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "account_scope": "fictional_core",
+  "as_of": "2026-06-27T12:00:00-04:00",
+  "complete": true,
+  "positions": [
+    {"symbol": "FICTA", "asset_type": "equity", "direction": "LONG", "quantity": "300"},
+    {"symbol": "FICTB", "asset_type": "equity", "direction": "LONG", "quantity": "400"},
+    {"symbol": "FICTC", "asset_type": "equity", "direction": "LONG", "quantity": "600"}
+  ]
+}

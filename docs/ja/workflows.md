@@ -54,6 +54,7 @@ permalink: /ja/workflows/
 | 成果物 | 生成ステップ | 必須 | 下流ヒント |
 |---|---|---|---|
 | `holdings_snapshot` | 1 | あり | `monthly-performance-review` |
+| `reconciliation_report` | 2 | あり | — |
 | `allocation_report` | 2 | あり | — |
 | `dividend_review_findings` | 3 | なし | — |
 | `rebalance_actions` | 4 | あり | — |
@@ -65,11 +66,11 @@ permalink: /ja/workflows/
 
 - 出力: `holdings_snapshot`
 
-**ステップ 2: 資産配分と集中度を確認する** （判断ゲート） → `portfolio-manager`
+**ステップ 2: 保有残高を照合してから資産配分と集中度を確認する** （判断ゲート） → `portfolio-manager`
 
 - 入力: `holdings_snapshot`
-- 出力: `allocation_report`
-- **判断:** 資産配分の確認前に、同一口座の完全なブローカー保有情報とACTIVE・ PARTIALLY_CLOSEDのメモリ残数量をreconcile_positions.pyで照合し、 JSON・Markdownのreconciliation_reportを保存する。can_continueがfalse、または網羅性・口座帰属・鮮度が未確認ならここで停止する。一致を確認後、セクター別および個別銘柄の集中度は目標範囲内か。範囲外の場合、トレーダーはどのような具体的な再配分を提案するか。
+- 出力: `reconciliation_report`, `allocation_report`
+- **判断:** export_memory_positions.pyでメモリの保有残高を読み出す。資産配分の確認前に、同一口座の完全なブローカー保有情報とACTIVE・ PARTIALLY_CLOSEDのメモリ残数量をreconcile_positions.pyで照合し、 JSON・Markdownのreconciliation_reportを保存する。can_continueがfalse、または網羅性・口座帰属・鮮度が未確認ならここで停止する。一致を確認後、セクター別および個別銘柄の集中度は目標範囲内か。範囲外の場合、トレーダーはどのような具体的な再配分を提案するか。
 
 **ステップ 3: 配当の健全性を確認する（T1-T5異常チェック）** （任意） → `kanchi-dividend-review-monitor`
 
@@ -78,9 +79,9 @@ permalink: /ja/workflows/
 
 **ステップ 4: リバランス対応を決定する** （判断ゲート） → `portfolio-manager`
 
-- 入力: `allocation_report`, `dividend_review_findings`
+- 入力: `holdings_snapshot`, `reconciliation_report`, `allocation_report`, `dividend_review_findings`
 - 出力: `rebalance_actions`
-- **判断:** 来週実行するリバランス対応はあるか。ポジションサイズを含む具体的な買い・売り・保有継続の一覧を確認する。
+- **判断:** 照合結果を再確認し、残高や記録に変更があれば停止する。来週実行するリバランス対応はあるか。ポジションサイズを含む具体的な買い・売り・保有継続の一覧を確認する。
 
 **ステップ 5: 週次レビューを記録する** → `trader-memory-core`
 
@@ -90,7 +91,7 @@ permalink: /ja/workflows/
 **手動レビュー:**
 
 - 資産配分・リバランスの確認前に照合レポートの一致を確認し、不一致は手動で解決して再照合する。
-- 照合は現時点で手動ゲートであり、既存replayのfixtureはこのゲートを実行・強制しない。
+- オフライン再生ではサンプルの残高を配分確認前とリバランス判断前に照合する。実際の口座では、口座の対応付け、取得時点、網羅性を人が確認する。
 - 保有銘柄のスナップショットが実際の証券口座（AlpacaまたはCSV）の状態を反映していることを確認する。
 - リバランス注文はブローカーで手動入力し、自動執行されないことを確認する。
 - dividend_review_findings がT1-T5の問題を示した場合、解決するまで買い増しを見送る。
@@ -340,6 +341,7 @@ permalink: /ja/workflows/
 | 入力 | 必須 | 使用ステップ | スキーマ参照 | 説明 |
 |---|---|---|---|---|
 | `prior_rule_adherence` | なし | 6 | `skills/pre-trade-discipline-gate/references/rule_adherence.md` | 終了した月について review_rule_adherence.py が出力する任意のローカル報告で、承認済みルールごとのゲート確認記録を集計したもの。人がステップ6で読む。 trader-memory-core は読み込まず、replay も検証しない。 |
+| `prior_rule_experiment` | なし | 6 | `skills/pre-trade-discipline-gate/references/rule_experiment.md` | 承認済みルール1件について、14日間の自己申告の判断を `review_rule_experiment.py review` で集計したローカルの `summary.json`。ステップ6で人が確認する。trader-memory-core と replay はいずれもこの集計結果を読み込まず、検証もしない。 |
 
 **成果物一覧:**
 
@@ -398,6 +400,7 @@ permalink: /ja/workflows/
 - 新しいルールを追加するだけでなく、機能していないルールの削除や格下げも検討する。
 - ステップ6の成果物はルールを有効化しない。有効化は pre-trade-discipline-gate の `manage_approved_rules.py activate` で明示的に行う。
 - ステップ6の前に、終了した月、つまり承認済みルールが適用されていた月について `review_rule_adherence.py --month <月>`（pre-trade-discipline-gate）を実行する。見直し理由が付いたルールごとに、維持、延長、廃止、置き換えのいずれかを決め、ステップ6の判断記録に残し、`manage_approved_rules.py` でのみ反映する。集計値は自己申告のゲート確認記録であり、遵守率が出ていないことだけを理由にルールを変更しない。
+- ステップ6で `prior_rule_experiment` を使う場合は、`window_status` が `ended` で、`rule_id` と `rule_review_after` が台帳の `rule_id` と `review_after` にそれぞれ一致するものだけを参照する。`monthly_decision_log` にルールID、見直し期日、実験期間、ルールに従った見送りを含む各件数と、維持・修正・廃止の判断を記録する。ゲートの確認件数とは合算しない。遵守率が非表示なら、割合を記載せず `rate_suppressed_reason` を残す。変更は承認後に `manage_approved_rules.py` でのみ反映する。
 
 **最終出力:**
 

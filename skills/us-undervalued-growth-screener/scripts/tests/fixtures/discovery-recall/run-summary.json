@@ -1,0 +1,20 @@
+{
+  "analysis_as_of": "2026-08-29T17:00:00+00:00",
+  "estimate_acquisition_mode": "bounded_per_symbol_fallback",
+  "economic_attempt_count": 6,
+  "economically_evaluable_count": 5,
+  "status": "ready_for_underwriting",
+  "ranking_scope": "final_scoped",
+  "listing_universe_count": 8,
+  "estimate_seed_count": 6,
+  "valid_estimate_count": 5,
+  "quality_probe_count": 4,
+  "deep_dive_count": 2,
+  "provider_prefilter_pool_count": 4,
+  "selected_symbols": [
+    "DECK",
+    "NBIX"
+  ],
+  "candidate_pool_status": "sufficient",
+  "enrichment_queue_count": 0
+}

@@ -218,7 +218,7 @@ def _string_list(value: object, context: str) -> tuple[str, ...]:
 
 def _load_yaml(path: Path, context: str) -> object:
     try:
-        return yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
+        return yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)  # nosec B506  # SafeLoader with duplicate key checks
     except (OSError, yaml.YAMLError) as exc:
         raise MatrixError(f"cannot load {context}: {exc}") from exc
 

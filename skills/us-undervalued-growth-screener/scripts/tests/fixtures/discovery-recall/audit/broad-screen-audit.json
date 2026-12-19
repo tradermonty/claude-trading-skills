@@ -1,0 +1,40 @@
+{
+  "analysis_as_of": "2026-08-29T17:00:00+00:00",
+  "generated_at": "2026-08-29T17:02:00+00:00",
+  "candidate_generation_mode": "provider_prefilter",
+  "candidate_pool_status": "sufficient",
+  "selected_symbols": [
+    "DECK",
+    "NBIX"
+  ],
+  "deep_dive_plan": {
+    "analysis_as_of": "2026-08-29T17:00:00+00:00",
+    "max_deep_dive_candidates": 2,
+    "selected_symbols": [
+      "DECK",
+      "NBIX"
+    ],
+    "selected_set_is_committed": true,
+    "selected_count": 2,
+    "commitment_payload": {
+      "analysis_as_of": "2026-08-29T17:00:00+00:00",
+      "max_deep_dive_candidates": 2,
+      "selected_symbols": [
+        "DECK",
+        "NBIX"
+      ]
+    }
+  },
+  "universe": {
+    "artifact_path": "universe-audit-results.jsonl",
+    "row_count": 8
+  },
+  "candidate_pool": {
+    "artifact_path": "broad-screen-results.jsonl",
+    "row_count": 4,
+    "selected_count": 2
+  },
+  "enrichment": {
+    "unresolved_count": 0
+  }
+}

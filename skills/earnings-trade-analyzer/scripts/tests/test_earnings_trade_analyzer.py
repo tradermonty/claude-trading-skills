@@ -10,7 +10,7 @@ import json
 import os
 import sys
 import tempfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 
@@ -91,12 +91,15 @@ def _make_earnings_prices(
     earnings_day_idx = 30
 
     for i in range(num_days):
+        bar_date = (
+            date.fromisoformat(earnings_date) + timedelta(days=i - earnings_day_idx)
+        ).isoformat()
         if i < earnings_day_idx - 1:
             # Days before the day before earnings
             base = pre_close * (1 - 0.001 * (earnings_day_idx - 1 - i))
             prices.append(
                 {
-                    "date": f"2025-{(i // 22) + 1:02d}-{(i % 22) + 1:02d}",
+                    "date": bar_date,
                     "open": round(base * 0.999, 2),
                     "high": round(base * 1.01, 2),
                     "low": round(base * 0.99, 2),
@@ -108,7 +111,7 @@ def _make_earnings_prices(
             # Day before earnings
             prices.append(
                 {
-                    "date": f"2025-{(i // 22) + 1:02d}-{(i % 22) + 1:02d}",
+                    "date": bar_date,
                     "open": round(pre_close * 0.999, 2),
                     "high": round(pre_close * 1.01, 2),
                     "low": round(pre_close * 0.99, 2),
@@ -132,7 +135,7 @@ def _make_earnings_prices(
             # Day after earnings
             prices.append(
                 {
-                    "date": f"2025-{(i // 22) + 1:02d}-{(i % 22) + 1:02d}",
+                    "date": bar_date,
                     "open": round(post_open, 2),
                     "high": round(post_open * 1.01, 2),
                     "low": round(post_open * 0.99, 2),
@@ -145,7 +148,7 @@ def _make_earnings_prices(
             base = post_open * (1 + 0.001 * (i - earnings_day_idx - 1))
             prices.append(
                 {
-                    "date": f"2025-{(i // 22) + 1:02d}-{(i % 22) + 1:02d}",
+                    "date": bar_date,
                     "open": round(base * 0.999, 2),
                     "high": round(base * 1.01, 2),
                     "low": round(base * 0.99, 2),

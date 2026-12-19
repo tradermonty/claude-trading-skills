@@ -16,6 +16,9 @@ Scoring (25% weight):
   |gap| < 1%:    15
 """
 
+import math
+from datetime import date
+
 
 def _find_index_by_date(daily_prices: list[dict], target_date: str) -> int:
     """Find the index of target_date in daily_prices (most-recent-first).
@@ -108,8 +111,7 @@ def calculate_gap(daily_prices: list[dict], earnings_date: str, timing: str) -> 
                 "score": 0.0,
                 "warning": "No previous trading day available for BMO gap calculation",
             }
-        base_price = daily_prices[prev_idx]["close"]
-        gap_price = daily_prices[earnings_idx]["open"]
+        base_bar, gap_bar = daily_prices[prev_idx], daily_prices[earnings_idx]
     else:
         # AMC or unknown: gap = open[next_day] / close[earnings_date] - 1
         # In most-recent-first order, next_day is at index earnings_idx - 1
@@ -124,10 +126,18 @@ def calculate_gap(daily_prices: list[dict], earnings_date: str, timing: str) -> 
                 "score": 0.0,
                 "warning": "No next trading day available for AMC gap calculation",
             }
-        base_price = daily_prices[earnings_idx]["close"]
-        gap_price = daily_prices[next_idx]["open"]
+        base_bar, gap_bar = daily_prices[earnings_idx], daily_prices[next_idx]
 
-    if base_price == 0:
+    base_date, gap_date = base_bar.get("date"), gap_bar.get("date")
+    try:
+        ordered = date.fromisoformat(base_date) < date.fromisoformat(gap_date)
+    except (TypeError, ValueError):
+        ordered = False
+    base_price, gap_price = base_bar.get("close"), gap_bar.get("open")
+    if not ordered or not all(
+        type(price) in (int, float) and math.isfinite(price) and price > 0
+        for price in (base_price, gap_price)
+    ):
         return {
             "gap_pct": 0.0,
             "gap_type": "up",
@@ -135,7 +145,10 @@ def calculate_gap(daily_prices: list[dict], earnings_date: str, timing: str) -> 
             "gap_price": gap_price,
             "timing_used": timing_lower,
             "score": 0.0,
-            "warning": "Base price is zero, cannot calculate gap",
+            "warning": "Missing or invalid gap sessions or prices",
+            "reason": "missing_data"
+            if None in (base_date, gap_date, base_price, gap_price)
+            else "invalid_data",
         }
 
     gap_pct = ((gap_price / base_price) - 1.0) * 100.0

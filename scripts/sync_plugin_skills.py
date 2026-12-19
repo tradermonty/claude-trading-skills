@@ -9,7 +9,9 @@ assets/logo.png into each plugin's assets/ directory so plugins/ contains no
 symlinks.
 
 Membership source of truth: plugins/<theme>/.codex-plugin/plugin.json
-``skills`` entries (must be ``./skills/<name>``).
+``skills`` entries (must be ``./skills/<name>``). ``--check`` also compares the
+"(N skills" count in each plugin description (Codex and Claude manifests, and
+the plugin's entry in .claude-plugin/marketplace.json) with that list (#1073).
 
 Usage::
 
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -32,6 +35,9 @@ DEFAULT_PLUGINS_DIR = PROJECT_ROOT / "plugins"
 DEFAULT_SKILLS_DIR = PROJECT_ROOT / "skills"
 DEFAULT_LOGO = PROJECT_ROOT / "assets" / "logo.png"
 CODEX_MANIFEST = ".codex-plugin/plugin.json"
+CLAUDE_MANIFEST = ".claude-plugin/plugin.json"
+MARKETPLACE = ".claude-plugin/marketplace.json"
+STATED_SKILL_COUNT = re.compile(r"\((\d+) skills\b")
 
 
 def _display_path(path: Path) -> str:
@@ -72,6 +78,59 @@ def discover_plugin_skill_map(plugins_dir: Path) -> dict[str, list[str]]:
             raise ValueError(f"Duplicate skill entries in {_display_path(manifest)}")
         mapping[theme_dir.name] = names
     return mapping
+
+
+def stated_skill_counts(plugins_dir: Path) -> list[tuple[Path, str, int]]:
+    """(file, theme, N) for each plugin description that says "(N skills".
+
+    Reads both manifests of every theme and the theme's entry (``source`` of
+    ``./plugins/<theme>``) in the marketplace file beside ``plugins/``, when
+    that file exists. A description without a count is not listed.
+    """
+    found: list[tuple[Path, str, list[str]]] = []
+    for theme_dir in sorted(plugins_dir.iterdir(), key=lambda p: p.name):
+        if not theme_dir.is_dir() or theme_dir.is_symlink():
+            continue
+        for name in (CODEX_MANIFEST, CLAUDE_MANIFEST):
+            manifest = theme_dir / name
+            if manifest.is_file() and not manifest.is_symlink():
+                data = json.loads(manifest.read_text(encoding="utf-8"))
+                found.append((manifest, theme_dir.name, [data.get("description")]))
+    marketplace = plugins_dir.parent / MARKETPLACE
+    if marketplace.is_file():
+        data = json.loads(marketplace.read_text(encoding="utf-8"))
+        for entry in data.get("plugins") or []:
+            source = entry.get("source") if isinstance(entry, dict) else None
+            if isinstance(source, str) and source.startswith("./plugins/"):
+                found.append(
+                    (marketplace, source.removeprefix("./plugins/"), [entry.get("description")])
+                )
+    counts = []
+    for path, theme, (description,) in found:
+        match = STATED_SKILL_COUNT.search(description) if isinstance(description, str) else None
+        if match:
+            counts.append((path, theme, int(match.group(1))))
+    return counts
+
+
+def check_stated_skill_counts(plugins_dir: Path, mapping: dict[str, list[str]]) -> bool:
+    """Return True when every stated "(N skills" count matches the theme's Codex list."""
+    try:
+        counts = stated_skill_counts(plugins_dir)
+    except (OSError, ValueError) as exc:
+        print(f"DRIFT: plugin descriptions: {exc}", file=sys.stderr)
+        return False
+    ok = True
+    for path, theme, stated in counts:
+        listed = len(mapping.get(theme, []))
+        if theme in mapping and stated != listed:
+            print(
+                f"DRIFT: {_display_path(path)} says {stated} skills for {theme}; "
+                f"{theme}/{CODEX_MANIFEST} lists {listed}",
+                file=sys.stderr,
+            )
+            ok = False
+    return ok
 
 
 def expected_skill_files(skill_dir: Path) -> dict[str, bytes]:
@@ -176,6 +235,9 @@ def check_plugins(
         print(f"DRIFT: missing logo source {_display_path(logo_src)}", file=sys.stderr)
         return False
     logo_bytes = logo_src.read_bytes()
+
+    if not check_stated_skill_counts(plugins_dir, mapping):
+        ok = False
 
     for theme, skill_names in mapping.items():
         theme_dir = plugins_dir / theme

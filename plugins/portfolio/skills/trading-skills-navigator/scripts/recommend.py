@@ -232,6 +232,134 @@ def resolve_metadata(
 # ---------------------------------------------------------------------------
 
 
+# A sizing risk budget mentioning "my portfolio" is not a portfolio-review goal.
+_RISK_PERCENT = (
+    r"\b\d+(?:\.\d+)?(?:%| percent)"
+    r"(?: of (?:my|our|the) (?:account|portfolio|capital|equity)\b)?"
+)
+_RISK_BUDGET = re.compile(
+    rf"\bputs? (?:{_RISK_PERCENT}|\$\d[\d,.]*) at risk\b"
+    rf"|{_RISK_PERCENT} (?:(?:is|are|will be) )?put at risk\b"
+    rf"|\brisk(?:ing|s)? {_RISK_PERCENT}"
+)
+_OPTION_INTENT = re.compile(
+    r"\boptions?\b"
+    r"|\b(?:iron\s+(?:condor|butterfly)|condor|butterfly|straddle|strangle)\b"
+    r"|\b(?:debit|credit|vertical|calendar|diagonal)\s+spreads?\b"
+    r"|\b(?:bull|bear)\s+(?:call|put)\b"
+    r"|\b(?:covered\s+calls?|cash[- ]secured\s+puts?|protective\s+puts?)\b"
+    r"|\b(?:leaps|0dte)\b"
+    r"|オプション|コール|プット|アイアンコンドル|ストラドル|ストラングル|スプレッド"
+)
+_OPTION_WORD = re.compile(r"\b(?:calls?|puts?)\b")
+_VERB_WORD_DELIMITERS = r"(?:and|then|please)"
+# A clause delimiter after "buy" is not an instrument qualifying an option noun.
+_OPTION_INSTRUMENT_WORD = rf"(?!{_VERB_WORD_DELIMITERS}\b)[\w.-]+"
+_OPTION_NOUN_BEFORE = re.compile(
+    r"\b(?:a|an|the|this|that|these|those|my|our|your|their)\s+$"
+    r"|\$\d[\d,.]*\s+$"
+    rf"|\b(?:for|on|of)\s+(?:(?:a|an|the)\s+)?{_OPTION_INSTRUMENT_WORD}"
+    r"(?:\s+\$\d[\d,.]*)?\s+$"
+    r"|\b(?:hedge|hedging|buy|buying|sell|selling|write|writing) "
+    rf"(?:(?:a|an|the) )?(?:{_OPTION_INSTRUMENT_WORD} )?$"
+)
+_OPTION_NOUN_AFTER = re.compile(
+    r"\s+(?:contracts?|options?|(?:debit|credit|vertical|calendar|diagonal)\s+spreads?)\b"
+)
+_OPTION_VERB_BEFORE = re.compile(r"\b(?:i|we|you|they|he|she) (?:(?:only|just) )?$")
+_OPTION_BASE_VERB_BEFORE = re.compile(
+    r"\b(?:can|could|should|would|will|must) (?:(?:only|just) )?$"
+    r"|\b(?:want|wants|wanted|plan|plans|planned|need|needs|needed|intend|intends|intended|"
+    r"hope|hopes|hoped|try|tries|tried|willing|able|ready|going) to (?:(?:only|just) )?$"
+)
+_CALL_VERB_AFTER = re.compile(
+    r"\s+(?:me|us|you|him|her|them)\b"
+    r"|\s+(?:(?:my|our|your|his|her|their|the|a|an)\s+)?(?:brokers?|advis[oe]rs?)\b"
+)
+_CALL_OBJECT_CONTINUATION = re.compile(
+    r"\s*(?:[.!?;:,]|$)|\s+(?:about|at|before|after|for|to|when|while|and|then)\b"
+)
+_CALL_PERSON_SUBJECT_BEFORE = re.compile(r"\b(?:brokers?|advis[oe]rs?)\s+$")
+_CALL_SUBJECT_BEFORE = re.compile(r"\b(?:my|our|your|his|her|their|the|a|an) (?:[\w-]+ ){1,3}$")
+_CALL_ACCUSATIVE_AFTER = re.compile(r"\s+(?:me|us|him|them)\b")
+_TIME_NUMBER = (
+    r"(?:\d+(?:\.\d+)?|an?|a few|a couple of|several|"
+    r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|"
+    r"fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty)"
+    r"(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?)"
+)
+_TIME_DAY = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+_CALL_TIME_ADJUNCT = re.compile(
+    rf"\s+(?:in|within|before|after) (?:the next )?{_TIME_NUMBER} "
+    r"(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b"
+    r"|\s+(?:today|tonight|tomorrow|yesterday|now|soon|later)"
+    r"(?: (?:morning|afternoon|evening|night))?\b"
+    rf"|\s+(?:this|next|last) (?:morning|afternoon|evening|night|week|month|year|{_TIME_DAY})\b"
+    rf"|\s+on {_TIME_DAY}\b"
+    r"|\s+(?:at|around|by) \d{1,2}(?::\d{2})?(?:\s*(?:am|pm))?\b"
+)
+_PUT_VERB_AFTER = re.compile(
+    r"\s+(?:my|our|your|his|her|their|the|a|an|this|that) "
+    r"(?:stop(?:[- ]loss)?|entry|limit order)\b"
+)
+_PUT_RISK_AFTER = re.compile(rf"\s+(?:{_RISK_PERCENT}|\$\d[\d,.]*) at risk\b")
+_PUT_RISK_BEFORE = re.compile(r"\b(?:stops?|shares?|trade|position)\s+$")
+_PUT_PASSIVE_BEFORE = re.compile(rf"(?:{_RISK_PERCENT}|\b(?:is|are|be|was|were|been))\s+$")
+_VERB_IMPERATIVE_BEFORE = re.compile(rf"(?:^|[.!?;:,]\s*|\b{_VERB_WORD_DELIMITERS}\s+)$")
+
+
+def _ordinary_call_object(before: str, after: str, base_form: bool) -> bool:
+    human = _CALL_VERB_AFTER.match(after)
+    if human is None:
+        return False
+    # A person after an option noun may head a relative clause. Require a
+    # local verb position as well: an imperative, a human-role subject, or a
+    # determiner-led subject with an unambiguous object-case pronoun.
+    if not (
+        (base_form and _VERB_IMPERATIVE_BEFORE.search(before))
+        or _CALL_PERSON_SUBJECT_BEFORE.search(before)
+        or (_CALL_SUBJECT_BEFORE.search(before) and _CALL_ACCUSATIVE_AFTER.match(after))
+    ):
+        return False
+    remainder = after[human.end() :]
+    while time_phrase := _CALL_TIME_ADJUNCT.match(remainder):
+        remainder = remainder[time_phrase.end() :]
+    # Recheck after the full time phrase: "calls my broker tomorrow sold"
+    # does not become a telephone verb just because it contains a time adverb.
+    return _CALL_OBJECT_CONTINUATION.match(remainder) is not None
+
+
+def _ordinary_option_verb(norm: str, word: re.Match[str]) -> bool:
+    before, after = norm[: word.start()], norm[word.end() :]
+    # Preserve noun evidence before considering any risk-budget or verb phrase.
+    if _OPTION_NOUN_BEFORE.search(before) or _OPTION_NOUN_AFTER.match(after):
+        return False
+    # A bare "to" may be a preposition ("exposure to puts"). Modal and
+    # infinitive contexts license only the base verb, not plural option nouns.
+    if _OPTION_VERB_BEFORE.search(before) or (
+        word.group() in {"put", "call"} and _OPTION_BASE_VERB_BEFORE.search(before)
+    ):
+        return True
+    if word.group().startswith("call"):
+        return _ordinary_call_object(before, after, word.group() == "call")
+    if _PUT_VERB_AFTER.match(after):
+        return True
+    if _PUT_PASSIVE_BEFORE.search(before) and re.match(r"\s+at risk\b", after):
+        return True
+    return _PUT_RISK_AFTER.match(after) is not None and (
+        _PUT_RISK_BEFORE.search(before) is not None
+        or _VERB_IMPERATIVE_BEFORE.search(before) is not None
+    )
+
+
+def _has_option_intent(norm: str) -> bool:
+    if _OPTION_INTENT.search(norm):
+        return True
+    # Inspect every occurrence on the original text: one ordinary verb must not
+    # erase a separate option noun. Unresolved bare put/call words stay options.
+    return any(not _ordinary_option_verb(norm, word) for word in _OPTION_WORD.finditer(norm))
+
+
 @dataclass(frozen=True)
 class Persona:
     name: str
@@ -245,6 +373,18 @@ class Persona:
     exclude_terms: tuple[str, ...] = ()
 
     def matches(self, q: str) -> bool:
+        if (
+            self.name == "dividend-long-term-investor"
+            and "my portfolio" in q
+            and any(term in q for term in _SIZING_EQUITY_EXPLICIT_TERMS)
+        ):
+            q = _RISK_BUDGET.sub(" ", q)
+        if (
+            self.name == "position-sizing-calculator"
+            and _has_option_intent(q)
+            and not any(pattern.search(q) for _, pattern in _SIZING_DIRECT_ID_PATTERNS)
+        ):
+            return False
         if not any(term in q for term in self.any_terms):
             return False
         for group in self.require_groups:
@@ -902,6 +1042,98 @@ PERSONAS: tuple[Persona, ...] = (
         primary="trade-memory-loop",
         rationale="trade journaling / postmortem / post-trade coaching loop after a closed position",
     ),
+    # Standalone position-sizing calculators (Issue #1101) — no dedicated
+    # sizing workflow ships; route to trade-planning standalone suggestions
+    # ordered with the matching calculator first, or a short comparison across
+    # all three calculators when sizing intent is ambiguous. Placed last so
+    # research, portfolio review, short-strategy, and full Shapiro workflows
+    # keep precedence; no-api-path remains a constraint.
+    Persona(
+        name="position-sizing-calculator",
+        any_terms=(
+            # Direct skill IDs
+            "position-sizer",
+            "futures-position-sizer",
+            "volatility-target-sizer",
+            # EN equity & general sizing
+            "position size",
+            "position sizing",
+            "size a position",
+            "size my position",
+            "size a stock",
+            "size an equity",
+            "size a trade",
+            "size my trade",
+            "how many shares",
+            "shares can i buy",
+            "shares should i buy",
+            "shares to buy",
+            "share count",
+            "number of shares",
+            "stop distance",
+            "stop-loss distance",
+            "atr sizing",
+            "atr-based sizing",
+            "kelly criterion",
+            "fractional-share sizing",
+            "fractional share sizing",
+            # EN futures sizing
+            "size a futures",
+            "size futures",
+            "futures sizing",
+            "how many futures contracts",
+            "futures contract sizing",
+            "how many contracts",
+            "contracts can i",
+            "contracts should i",
+            "contracts to trade",
+            "contract count",
+            # EN volatility-target sizing
+            "volatility target",
+            "volatility-target",
+            "target volatility",
+            "holding weight",
+            "volatility sizing",
+            "size by volatility",
+            "size with volatility",
+            # JA equity & general sizing
+            "ポジションサイズ",
+            "ポジションサイジング",
+            "株数を計算",
+            "株数計算",
+            "何株買",
+            "何株購入",
+            "購入株数",
+            "買付株数",
+            "損切り幅から",
+            "損切り幅で",
+            "ケリー基準",
+            # JA futures sizing
+            "先物の枚数",
+            "先物枚数",
+            "先物ポジションサイズ",
+            "先物のポジションサイズ",
+            "枚数を計算",
+            "枚数計算",
+            "何枚買",
+            "何枚取引",
+            "コントラクト数",
+            # JA volatility-target sizing
+            "目標ボラティリティ",
+            "ターゲットボラティリティ",
+            "ボラティリティターゲット",
+            "ボラティリティに合わせ",
+            "保有比率を決め",
+            "保有比率を計算",
+            "保有ウェイト",
+        ),
+        gap_category="trade-planning",
+        rationale=(
+            "position sizing calculator — standalone local sizing tools "
+            "(equity shares, futures contracts, or volatility-targeted holding weight); "
+            "no dedicated sizing workflow shipped"
+        ),
+    ),
 )
 
 
@@ -1218,6 +1450,218 @@ _HOLDINGS_GOAL_RE = re.compile(
     r"\b(?:holdings?|portfolio|positions?)\b|保有|ポートフォリオ|ポジション"
 )
 
+SIZING_CALCULATOR_IDS: tuple[str, ...] = (
+    "position-sizer",
+    "futures-position-sizer",
+    "volatility-target-sizer",
+)
+_SIZING_DIRECT_ID_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("position-sizer", re.compile(r"(?<![a-z0-9-])position-sizer(?![a-z0-9-])")),
+    ("futures-position-sizer", re.compile(r"(?<![a-z0-9-])futures-position-sizer(?![a-z0-9-])")),
+    (
+        "volatility-target-sizer",
+        re.compile(r"(?<![a-z0-9-])volatility-target-sizer(?![a-z0-9-])"),
+    ),
+)
+_SIZING_FUTURES_TERMS: tuple[str, ...] = (
+    "futures",
+    "future contract",
+    "tick size",
+    "tick value",
+    "contract multiplier",
+    "先物",
+    "ティック",
+    "乗数",
+)
+_SIZING_VOLATILITY_TERMS: tuple[str, ...] = (
+    "volatility target",
+    "volatility-target",
+    "target volatility",
+    "target vol",
+    "vol target",
+    "annual volatility",
+    "annualized volatility",
+    "realized volatility",
+    "volatility sizing",
+    "size by volatility",
+    "size with volatility",
+    "holding weight",
+    "target weight",
+    "price csv",
+    "no-trade band",
+    "trend multiplier",
+    "目標ボラティリティ",
+    "ターゲットボラティリティ",
+    "ボラティリティターゲット",
+    "ボラティリティに合わせ",
+    "ボラティリティ目標",
+    "保有比率",
+    "保有ウェイト",
+    "価格csv",
+)
+_SIZING_EQUITY_EXPLICIT_TERMS: tuple[str, ...] = (
+    "how many shares",
+    "shares can i",
+    "shares should i",
+    "shares to buy",
+    "share count",
+    "number of shares",
+    "stock position",
+    "equity position",
+    "equity share",
+    "long stock",
+    "size a stock",
+    "size an equity",
+    "fractional share",
+    "fractional-share",
+    "kelly",
+    "株数",
+    "何株",
+    "株式",
+    "個別株",
+    "ケリー",
+)
+_SIZING_STOP_DISTANCE_TERMS: tuple[str, ...] = (
+    "stop distance",
+    "stop-loss distance",
+    "entry and stop",
+    "entry price and stop",
+    "atr",
+    "損切り幅",
+    "ストップ幅",
+    "エントリーと損切り",
+)
+_SIZING_CALCULATOR_GUIDANCE: dict[str, dict[str, str]] = {
+    "position-sizer": {
+        "scope": "equity shares for long stock trades using stop distance or ATR (or Kelly stats)",
+        "inputs": (
+            "account size, entry price, and stop price (or ATR and multiplier, "
+            "or Kelly win/loss stats)"
+        ),
+    },
+    "futures-position-sizer": {
+        "scope": "futures contracts using verified tick and multiplier data",
+        "inputs": (
+            "symbol, direction, entry price, stop-loss, and account risk budget "
+            "(or a contrarian-setup-gate READY_FOR_PLAN JSON plus entry)"
+        ),
+    },
+    "volatility-target-sizer": {
+        "scope": (
+            "a holding weight and rebalance trade quantity using price history "
+            "and a chosen annual volatility target"
+        ),
+        "inputs": (
+            "price history CSV, chosen annual volatility target, weight cap, "
+            "no-trade band, lookback, and periods per year"
+        ),
+    },
+}
+
+
+def _skill_suggestion(skill: dict[str, Any]) -> dict[str, str]:
+    return {
+        "id": skill["id"],
+        "display_name": skill["display_name"],
+        "category": skill["category"],
+        "status": skill["status"],
+    }
+
+
+def _match_sizing_calculators(norm: str) -> list[str]:
+    """Return matching sizing calculator IDs in canonical order."""
+    direct = [skill_id for skill_id, pattern in _SIZING_DIRECT_ID_PATTERNS if pattern.search(norm)]
+    if direct:
+        return direct
+    if _has_option_intent(norm):
+        return []
+    is_futures = any(term in norm for term in _SIZING_FUTURES_TERMS)
+    is_vol_target = any(term in norm for term in _SIZING_VOLATILITY_TERMS)
+    is_equity = any(term in norm for term in _SIZING_EQUITY_EXPLICIT_TERMS)
+    is_stop_distance = any(term in norm for term in _SIZING_STOP_DISTANCE_TERMS)
+
+    matched: list[str] = []
+    if is_equity or (is_stop_distance and not is_futures and not is_vol_target):
+        matched.append("position-sizer")
+    if is_futures:
+        matched.append("futures-position-sizer")
+    if is_vol_target:
+        matched.append("volatility-target-sizer")
+    return matched
+
+
+def _sizing_calculator_summary(skill_id: str, skill: dict[str, Any]) -> str:
+    guidance = _SIZING_CALCULATOR_GUIDANCE[skill_id]
+    status_label = f" ({skill['status']})" if skill.get("status") else ""
+    return f"{skill_id}{status_label}: {guidance['scope']}; required inputs: {guidance['inputs']}"
+
+
+def _build_sizing_gap(
+    norm: str,
+    skills_by_id: dict[str, dict[str, Any]],
+    rationale: list[str],
+) -> tuple[list[dict[str, str]], str]:
+    available = {
+        sid: skills_by_id[sid]
+        for sid in SIZING_CALCULATOR_IDS
+        if sid in skills_by_id and skills_by_id[sid]["status"] != "deprecated"
+    }
+    matched_ids = [sid for sid in _match_sizing_calculators(norm) if sid in available]
+
+    if len(matched_ids) == 1:
+        target_id = matched_ids[0]
+        target = available[target_id]
+        rationale.append(
+            f"standalone sizing calculator '{target_id}' ({target['status']}) — local offline calculation"
+        )
+        note = (
+            "No dedicated sizing workflow shipped; run standalone skill "
+            f"{_sizing_calculator_summary(target_id, target)}. "
+            "Works locally with no API key. Navigator recommends the calculator only "
+            "and does not compute a trade or change calculator risk rules."
+        )
+        return [_skill_suggestion(target)], note
+
+    ordered_ids = _ordered_unique([*matched_ids, *available.keys()])
+    suggested = [_skill_suggestion(available[sid]) for sid in ordered_ids]
+    comparison = "; ".join(_sizing_calculator_summary(sid, available[sid]) for sid in ordered_ids)
+    rationale.append(
+        "ambiguous sizing intent — showing short comparison across standalone sizing calculators"
+    )
+    note = (
+        "No dedicated sizing workflow shipped and sizing intent is ambiguous. "
+        f"Compare standalone calculators (all offline, no API key): {comparison}. "
+        "Navigator recommends the calculator only and does not compute a trade "
+        "or change calculator risk rules."
+    )
+    return suggested, note
+
+
+def _build_honest_gap_suggestions(
+    matched: Persona | None,
+    gap_category: str,
+    norm: str,
+    metadata: dict[str, Any],
+    skills_by_id: dict[str, dict[str, Any]],
+    rationale: list[str],
+) -> tuple[list[dict[str, str]], str]:
+    if matched is not None and matched.name == "position-sizing-calculator":
+        return _build_sizing_gap(norm, skills_by_id, rationale)
+    suggested = sorted(
+        (
+            _skill_suggestion(s)
+            for s in metadata["skills"]
+            if s["category"] == gap_category and s["status"] != "deprecated"
+        ),
+        key=lambda s: s["id"],
+    )
+    note = (
+        f"No dedicated workflow shipped yet for this intent. Suggested "
+        f"individual skills from the '{gap_category}' category; a workflow "
+        f"manifest is deferred to a later phase."
+    )
+    return suggested, note
+
 
 def _wants_csv_portfolio_input(norm: str) -> bool:
     """True when a CSV mention should be read as the portfolio *source* (#511).
@@ -1360,22 +1804,8 @@ def recommend(
 
     # ---- honest-gap branch -------------------------------------------------
     if honest_gap and gap_category is not None:
-        suggested = sorted(
-            (
-                {
-                    "id": s["id"],
-                    "display_name": s["display_name"],
-                    "category": s["category"],
-                }
-                for s in metadata["skills"]
-                if s["category"] == gap_category and s["status"] != "deprecated"
-            ),
-            key=lambda s: s["id"],
-        )
-        note = (
-            f"No dedicated workflow shipped yet for this intent. Suggested "
-            f"individual skills from the '{gap_category}' category; a workflow "
-            f"manifest is deferred to a later phase."
+        suggested, note = _build_honest_gap_suggestions(
+            matched, gap_category, norm, metadata, skills_by_id, rationale
         )
         gap_skillset = _skillset(gap_category, skillset_ids, skillsets_by_id)
         operational_roles = _operational_role_map(
@@ -1657,7 +2087,9 @@ def render_text(result: dict[str, Any]) -> str:
             lines.append(f"Recommended workflow: (none shipped — {result['skillset']['id']})")
             lines.append("Suggested skills:")
             for s in result["suggested_skills"]:
-                lines.append(f"  - {s['display_name']} ({s['id']})")
+                status = s.get("status")
+                status_suffix = f" [{status}]" if status and status != "production" else ""
+                lines.append(f"  - {s['display_name']} ({s['id']}){status_suffix}")
         else:
             lines.append("Recommended workflow: (none usable for the requested goal)")
             lines.append(f"Skillset: {result['skillset']['id']}")

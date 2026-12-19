@@ -73,7 +73,7 @@ def _git_executable_paths(directory: Path) -> frozenset[Path]:
     Empty when git is unavailable or ``directory`` is not inside a work tree.
     """
     try:
-        listing = subprocess.run(
+        listing = subprocess.run(  # nosec B607  # use Git from the developer PATH
             ["git", "ls-files", "-s", "-z", "--", "."],
             cwd=directory,
             capture_output=True,

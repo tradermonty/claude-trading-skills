@@ -11,9 +11,11 @@ import json
 import subprocess
 import sys
 import zipfile
+from datetime import date
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILL = ROOT / "skills" / "pre-trade-discipline-gate"
@@ -126,6 +128,55 @@ def test_committed_monthly_artifact_activates_and_drives_the_gate(
     checks = [{"rule_id": rule["rule_id"], "status": "followed", "note": ""} for rule in rules]
     acked = _gate(acked_dir, ledger, checks=checks)
     assert acked["overall_decision"] == "GO"
+
+
+def test_next_month_manual_note_matches_the_generated_experiment(tmp_path, monkeypatch):
+    """Reproduce the fictional evidence a human copies at step 6, outside replay."""
+    monkeypatch.syspath_prepend(str(SKILL / "scripts"))
+    import review_rule_experiment as experiment
+
+    ledger = tmp_path / "approved_rules.json"
+    proc = _activate(ledger, SAMPLE_FULL, "--source-review-id", "monthly_sample_fictional")
+    assert proc.returncode == 0, proc.stderr
+    original = ledger.read_bytes()
+    data = json.loads(original)
+    rule = next(r for r in data["rules"] if "written confirmation" in r["text"])
+    plan = experiment.make_plan(
+        data, rule["rule_id"], "Entry review without written confirmation", date(2026, 6, 1)
+    )
+    rows = [
+        {
+            "occasion_id": f"case-{n}",
+            "date": f"2026-06-0{n}",
+            "decision": decision,
+            "assessment": assessment,
+            "session": "open",
+            "evidence_ref": f"fictional-{n}",
+        }
+        for n, decision, assessment in [(2, "pass", "followed"), (3, "enter", "exception")]
+    ]
+    report = experiment.review_plan(data, plan, rows, date(2026, 7, 4))
+    assert report["window_status"] == "ended"
+    assert report["rule_review_after"] == rule["review_after"]
+    assert report["adherence_rate_pct"] is None
+    assert report["rate_suppressed_reason"] == "small_sample"
+    assert ledger.read_bytes() == original
+
+    readme = (MONTHLY / "README.md").read_text(encoding="utf-8")
+    excerpt = readme.split("<!-- experiment-note -->", 1)[1].split("```yaml", 1)[1]
+    note = yaml.safe_load(excerpt.split("```", 1)[0])
+    assert note["decision"] == "keep"
+    assert note["prior_rule_experiment"] == {
+        key: report[key]
+        for key in (
+            "rule_id",
+            "rule_review_after",
+            "start_date",
+            "end_date",
+            "counts",
+            "rate_suppressed_reason",
+        )
+    }
 
 
 def test_required_only_replay_golden_has_nothing_to_activate_without_the_flag(tmp_path):

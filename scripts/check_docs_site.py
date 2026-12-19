@@ -145,7 +145,7 @@ def _parse_srcset(value: str) -> list[str]:
 
 def _load_yaml_mapping(path: Path) -> dict[str, Any]:
     try:
-        value = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
+        value = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueKeyLoader)  # nosec B506  # SafeLoader with duplicate key checks
     except (OSError, yaml.YAMLError) as exc:
         raise ValueError(f"{path}: invalid YAML: {exc}") from exc
     if not isinstance(value, dict):
@@ -208,7 +208,7 @@ def _frontmatter(path: Path) -> dict[str, Any] | None:
         raise ValueError(f"{path}: frontmatter has no closing delimiter")
     raw = "\n".join(lines[1:closing])
     try:
-        value = yaml.load(raw, Loader=UniqueKeyLoader)
+        value = yaml.load(raw, Loader=UniqueKeyLoader)  # nosec B506  # SafeLoader with duplicate key checks
     except yaml.YAMLError as exc:
         raise ValueError(f"{path}: invalid frontmatter YAML: {exc}") from exc
     if value is None:

@@ -24,7 +24,7 @@ PLACEHOLDERS = {"state/journal/.gitkeep", "state/theses/.gitkeep"}
 
 
 def git(*args, data=None):
-    return subprocess.run(
+    return subprocess.run(  # nosec B607  # use Git from the developer PATH
         ["git", *args], input=data, capture_output=True, check=True, timeout=30
     ).stdout
 

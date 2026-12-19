@@ -40,6 +40,10 @@ If a strategy's conditions are so restrictive that fewer than 10 opportunities p
 - Stop losses wider than 15% suggest the strategy tolerates extreme adverse moves, which often indicates poor entry timing or overfit entry conditions.
 - Risk-reward ratios below 1.5:1 require unrealistically high win rates to be profitable.
 
+### 6. Selection across many variants
+
+Ask how many distinct rule sets or parameter combinations were tested, including rejected ones. A full grid of two parameters with five values each gives 25 variants even if only one draft survives. Repeating an identical run adds no variant. C2 measures the draft's complexity and cannot recover this history.
+
 ## Mitigation Strategies
 
 1. Reduce condition count to essential filters only

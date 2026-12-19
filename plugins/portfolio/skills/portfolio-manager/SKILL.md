@@ -102,13 +102,14 @@ to compare complete broker and ACTIVE / PARTIALLY_CLOSED memory snapshots using
 `scripts/reconcile_positions.py`. Generate the JSON and Markdown reconciliation
 reports. A saved complete Alpaca positions list can be converted with
 `scripts/normalize_alpaca_positions.py`, explicitly supplying the verified account
-alias, aware capture time and `--confirm-complete`. This offline conversion needs
-no prices and does not verify those assertions; full memory export/account
-attribution is still manual. Stop allocation and rebalance review if `can_continue` is false or if
-snapshot completeness, account attribution or freshness cannot be established.
-Keep discrepancies for manual resolution; never place orders or modify theses
-through reconciliation. This is an offline, manually prepared gate; existing
-weekly replay fixtures do not yet execute it.
+alias, aware capture time and `--confirm-complete`. For memory, use Trader Memory
+Core's `export_memory_positions.py` with a verified mapping of every open thesis
+to that same account and the same snapshot instant. Compare remaining shares.
+Stop allocation and rebalance review if `can_continue` is false or if snapshot
+completeness, account attribution or freshness cannot be established.
+The offline replay checks fictional snapshots at steps 2 and 4. Resolve real
+discrepancies manually and recapture both views. Reconciliation never places
+orders or edits theses.
 
 ### Step 2: Enrich Position Data
 

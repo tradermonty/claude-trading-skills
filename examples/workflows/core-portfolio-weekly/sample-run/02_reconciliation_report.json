@@ -1,0 +1,45 @@
+{
+  "account_scope": "fictional_core",
+  "as_of": "2026-06-27T16:00:00+00:00",
+  "can_continue": true,
+  "errors": [],
+  "items": [
+    {
+      "asset_type": "equity",
+      "broker_direction": "LONG",
+      "broker_quantity": "300",
+      "memory_direction": "LONG",
+      "memory_quantity": "300",
+      "requires_review": false,
+      "status": "MATCH",
+      "symbol": "FICTA"
+    },
+    {
+      "asset_type": "equity",
+      "broker_direction": "LONG",
+      "broker_quantity": "400",
+      "memory_direction": "LONG",
+      "memory_quantity": "400",
+      "requires_review": false,
+      "status": "MATCH",
+      "symbol": "FICTB"
+    },
+    {
+      "asset_type": "equity",
+      "broker_direction": "LONG",
+      "broker_quantity": "600",
+      "memory_direction": "LONG",
+      "memory_quantity": "600",
+      "requires_review": false,
+      "status": "MATCH",
+      "symbol": "FICTC"
+    }
+  ],
+  "limitations": [
+    "Completeness, account attribution and live freshness are operator assertions.",
+    "can_continue permits manual allocation review only; it never authorizes orders."
+  ],
+  "requires_review": false,
+  "schema_version": 1,
+  "status": "MATCH"
+}

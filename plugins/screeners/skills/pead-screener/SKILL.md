@@ -88,6 +88,20 @@ Timing counts cover only retained candidates in Mode A and stay null in Mode B.
 
 ### Step 2: Review Results
 
+Read the JSON `evaluation_coverage` block alongside the Markdown and console
+counts. The denominator includes all candidates eligible for price history
+before budget trimming or `--top`. Mode A counts unique symbols passing the
+market cap filter. Mode B counts validated earnings records passing the grade
+filter, including separate events for one symbol. Check the upstream report
+separately for gaps in its own coverage. Mode B needs at least one bar on or
+after a before-open announcement date. After-close or unknown timing requires
+a later session. The announcement date itself may precede the history window.
+
+A completed analysis or a measured rejection by `--min-gap` counts as evaluated.
+Missing or unusable histories and budget omissions appear in
+`not_evaluated_reasons`. When the verdict is `partial` or `not_evaluable`,
+report an empty list as **undetermined** even if `budget_status` is `complete`.
+
 1. Read the generated JSON and Markdown reports
 2. Load `references/pead_strategy.md` for PEAD theory and pattern context
 3. Load `references/entry_exit_rules.md` for trade management rules

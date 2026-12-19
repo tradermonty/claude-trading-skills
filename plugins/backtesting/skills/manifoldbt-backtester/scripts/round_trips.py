@@ -176,7 +176,8 @@ def pair_round_trips(fills: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
                     }
                 )
 
-        if remaining != 0.0:
+        # What is left after a close can be dust too; it must not open a position.
+        if abs(remaining) > _FLAT_EPS:
             if abs(p["qty"]) <= _FLAT_EPS:
                 p["entry_qty"] = abs(remaining)
                 p["entry_value"] = abs(remaining) * price

@@ -203,6 +203,21 @@ def test_float_dust_on_close_reads_as_flat(fill):
     assert len(trips) == 1
 
 
+def test_float_dust_past_flat_does_not_open_a_reverse_position(fill):
+    """0.3 - 0.1 is just under 0.2, so the last sell overshoots flat by dust."""
+    trips = pair_round_trips(
+        [
+            fill(SIDE_BUY, 100.0, 0.3),
+            fill(SIDE_SELL, 110.0, 0.1),
+            fill(SIDE_SELL, 110.0, 0.2),
+            fill(SIDE_BUY, 120.0, 0.5),
+            fill(SIDE_SELL, 132.0, 0.5),
+        ]
+    )
+    assert [t["direction"] for t in trips] == ["long", "long"]
+    assert [t["return_pct"] for t in trips] == pytest.approx([10.0, 10.0])
+
+
 # ------------------------------------------------------------------ net of fees
 
 

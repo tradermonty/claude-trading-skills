@@ -236,8 +236,8 @@ def _validate_script_lines(
             tokens = list(lexer)
         except ValueError:
             tokens = []
-        for index, token in enumerate(tokens[:-1]):
-            if token == "<<":
+        for index, operator in enumerate(tokens[:-1]):
+            if operator == "<<":
                 raw = tokens[index + 1]
                 tabs = raw == "__HEREDOC_TABS__"
                 if tabs:
@@ -659,7 +659,7 @@ def _git_status_snapshot(root: Path) -> str | None:
     """
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B607  # use Git from the developer PATH
             ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
             capture_output=True,
             text=True,

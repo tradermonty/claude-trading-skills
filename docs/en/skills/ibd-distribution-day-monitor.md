@@ -32,7 +32,7 @@ QQQ is a Nasdaq-100 ETF proxy, not the Nasdaq Composite (`^IXIC`). SPY is an ETF
 
 ## 1. Overview
 
-IBD Distribution Day Monitor automates the single most actionable signal in William O'Neil's CAN SLIM framework: counting the days when institutions are quietly unloading positions. A cluster of Distribution Days has historically preceded most major market corrections, and this skill turns the rule into a reproducible daily workflow.
+IBD Distribution Day Monitor counts declines on increased volume and shows when they cluster. Use those observations alongside other evidence when reviewing risk.
 
 **What it solves:**
 - Removes ambiguity from a rule that traders interpret differently in practice (e.g. "is 25 sessions inclusive?", "does the DD day's intraday high count for invalidation?").
@@ -220,6 +220,14 @@ The skill writes two files plus a console summary:
 1. **JSON report** — Full schema with `market_distribution_state`, `portfolio_action`, `rule_evaluation`, and `audit` sections. UTF-8 with `ensure_ascii=False`.
 2. **Markdown report** — Human-readable summary with the active DD table per index, recommended action, and audit flags.
 
+### How unusual is today's count?
+
+The [historical index replay in #676](https://github.com/tradermonty/claude-trading-skills/issues/676) recorded a distribution day about once in five sessions. Over 26 sessions that implies about **5.2 raw detections** before invalidation. SEVERE was common in this sample from 2000 to 2026, occurring on 42% of sessions for `^GSPC` and 39% for `^IXIC`. Those rates do not establish frequencies for SPY or QQQ. The replay used index volume and an earlier version of the detector.
+
+Each symbol's `d25_percentile.value` compares its active count with its own 50 preceding sessions. Lower counts contribute one point each and ties half a point, expressed on a 0–100 scale. The JSON includes the sample size and date range. Each count uses only events known at that session's close. If the input is incomplete, the report shows `d25_percentile` as `null` and Markdown marks it unavailable. At least 77 consecutive sessions through the evaluation date are needed, sometimes more around early closes.
+
+These overlapping windows provide recent context only. The percentile does not change the classification or policy. A SEVERE reading alone cannot justify changing exposure to TQQQ or QQQ.
+
 ### Risk Level Quick Reference
 
 | Risk | Trigger (one of) | TQQQ Action | TQQQ Target | Trail Stop Cap |
@@ -260,7 +268,7 @@ The skill writes two files plus a console summary:
 ## 7. Tips & Best Practices
 
 - **Run after the close, not intraday.** The Distribution Day rule was designed for end-of-day data. Intraday volume estimates are unreliable, and an intraday "DD" can disappear if the close recovers.
-- **Watch the cluster pattern, not just the count.** Two DDs in 5 sessions (`d5 >= 2`) is more dangerous than five DDs spread over 25 sessions even though both are HIGH. The skill captures both via the d5/d15/d25 buckets.
+- **Check which rule triggered the label.** Two DDs within five elapsed sessions (`d5 >= 2`) and five within 25 elapsed sessions (`d25 >= 5`) can both trigger HIGH. Check how close together the dates were.
 - **Use `--as-of` to validate the rule against history.** Before trusting any threshold change, run the modified config against 2008, 2018, 2020, 2022, and 2025-04 to confirm it would have triggered at the right moments.
 - **Don't widen your trailing stop.** The skill's recommendation is always `min(your_base, policy_cap)`. If your existing trail is already tighter, the skill respects it. Manually widening on your own undermines the point of the rule.
 - **The `market_below_21ema_or_50ma=None` case is real.** During the first 50 sessions of an IPO or a thinly-traded index, the 50SMA filter is unavailable. The skill correctly returns `None` and skips SEVERE escalation rather than guessing.

@@ -36,14 +36,23 @@ If the 5% threshold is reached **after** the expiration window (more than 25 ses
 
 The d25 bucket and the 25-session expiration are aligned: a record at exactly age=25 is still active and still counted in d25. A record at age=26 is expired and excluded from d25.
 
+## Base rate and interpretation
+
+[Issue #676](https://github.com/tradermonty/claude-trading-skills/issues/676) reports a historical replay from January 3, 2000 through November 6, 2026. At the studied revision (`a1d65fd`), the decline and higher-volume rule fired on 19.8% of sessions for `^GSPC` and 20.5% for `^IXIC`. At roughly one in five sessions, a 26-session window yields about **5.2 raw detections** on average. The active count can be lower after invalidations.
+
+Six is close to that raw average. Other triggers, including d15 and the moving-average filter, also contributed to SEVERE, which occurred on 42% and 39% of sessions respectively. Treat SEVERE as a reason to review the distribution pattern. Its frequency in those index histories does not establish a probability of a correction. The replay used past index data and an earlier rule implementation. SPY and QQQ have their own volume, and the current detector also adjusts its volume reference around early closes.
+
+## Trailing d25 percentile
+
+For each symbol, `market_distribution_state.index_results[].d25_percentile` compares today's active d25 with the **50 previous sessions**, excluding today. Each prior observation includes DDs still active at its own close. A later invalidation or expiry cannot erase an earlier observation. The JSON includes `value` (0 to 100), `sample_size`, `first_date`, `last_date` and `tie_method` (`midrank`).
+
+For example, if 20 counts are lower and 10 tie, the percentile is `100 × (20 + 10 / 2) / 50 = 50`. All ties also give 50. Adjacent windows overlap. This short comparison describes how unusual the current count is for this symbol and does not estimate future losses.
+
+The oldest comparison needs its own 26 sessions and a preceding close and volume reference. This requires at least 77 consecutive XNYS bars through the evaluation date, sometimes more around an early close. The monitor reuses loaded data after `--as-of` slicing. If the required history or inputs are incomplete, JSON reports `null` and Markdown marks the comparison unavailable. This leaves the classification and exposure rules unchanged.
+
 ## Cluster Interpretation
-General IBD heuristics:
 
-- 4-5 distribution days in 4-5 weeks is a meaningful warning.
-- 6+ distribution days is typically a "Market in Correction" signal.
-- A cluster concentrated in the last 5-10 sessions matters more than evenly distributed days.
-
-This skill encodes a deterministic translation:
+These fixed thresholds classify the active counts independently of the percentile.
 
 | Risk | Trigger |
 |------|---------|
@@ -52,10 +61,10 @@ This skill encodes a deterministic translation:
 | HIGH | `d25 >= 5` OR `d15 >= 3` OR `d5 >= 2` |
 | SEVERE | `d25 >= 6` OR `d15 >= 4` OR (`market_below_21ema_or_50ma` AND `d25 >= 5`) |
 
-The MA filter (`market_below_21ema_or_50ma`) only escalates to SEVERE when both the 21EMA and the 50SMA are below the latest close. If either MA cannot be computed (insufficient data), the filter is `None` and SEVERE escalation is skipped — see `audit_flags = ["insufficient_data_for_moving_average"]`.
+The MA filter (`market_below_21ema_or_50ma`) only escalates to SEVERE when the latest close is at or below both the 21EMA and the 50SMA and d25 reaches its MA threshold. If either MA cannot be computed, this escalation path is unavailable.
 
 ## TQQQ Considerations
-TQQQ targets 3x daily Nasdaq returns. In drawn-out correction phases, daily compounding of negative returns produces deep drawdowns even if cumulative Nasdaq returns are mild. Holding 100% TQQQ through a HIGH/SEVERE state has historically produced material left-tail risk. The exposure policy (see `tqqq_exposure_policy.md`) cuts TQQQ exposure faster than QQQ for the same risk level.
+The [exposure policy](tqqq_exposure_policy.md) reduces the suggested TQQQ allocation more than QQQ at the same elevated risk level. The index replay does not validate this mapping for either ETF.
 
 ## What This Skill Does NOT Do
 - It does not declare a market top. Tops are confirmed by additional signals (broken 50DMA on the major index, leadership breakdown, etc.).
