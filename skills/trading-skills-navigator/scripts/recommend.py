@@ -1531,6 +1531,7 @@ _SIZING_STOP_DISTANCE_TERMS: tuple[str, ...] = (
     "ストップ幅",
     "エントリーと損切り",
 )
+_SIZING_CONTRACT_UNIT = re.compile(r"\bcontracts?\b|枚")
 _SIZING_CALCULATOR_GUIDANCE: dict[str, dict[str, str]] = {
     "position-sizer": {
         "scope": "equity shares for long stock trades using stop distance or ATR (or Kelly stats)",
@@ -1581,7 +1582,12 @@ def _match_sizing_calculators(norm: str) -> list[str]:
     is_stop_distance = any(term in norm for term in _SIZING_STOP_DISTANCE_TERMS)
 
     matched: list[str] = []
-    if is_equity or (is_stop_distance and not is_futures and not is_vol_target):
+    if is_equity or (
+        is_stop_distance
+        and not is_futures
+        and not is_vol_target
+        and not _SIZING_CONTRACT_UNIT.search(norm)
+    ):
         matched.append("position-sizer")
     if is_futures:
         matched.append("futures-position-sizer")
