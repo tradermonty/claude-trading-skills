@@ -77,6 +77,7 @@ class IndexResult:
     trend_filters: dict
     explanation: str
     skipped_sessions: list[dict] = field(default_factory=list)
+    d25_percentile: dict | None = None
 
 
 @dataclass
