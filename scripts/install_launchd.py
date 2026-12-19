@@ -97,7 +97,7 @@ def install(root, output, home, *, load=False, notify=None):
         domain = f"gui/{os.getuid()}"
         for target, data in rendered:
             try:
-                loaded = subprocess.run(
+                loaded = subprocess.run(  # nosec B607  # macOS service manager on PATH
                     ["launchctl", "print", f"{domain}/{data['Label']}"],
                     check=False,
                     capture_output=True,
@@ -106,7 +106,7 @@ def install(root, output, home, *, load=False, notify=None):
                 if loaded.returncode == 0:
                     print(f"Skipping {data['Label']} (already loaded).")
                     continue
-                subprocess.run(
+                subprocess.run(  # nosec B607  # macOS service manager on PATH
                     ["launchctl", "bootstrap", domain, str(target)],
                     check=True,
                     capture_output=True,

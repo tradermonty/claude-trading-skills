@@ -5,6 +5,36 @@ pytest matrix, temporary allowed failures, and coverage floors. The CI runner
 rejects unknown fields, unsafe paths or dependency strings, stale skill IDs,
 expired exceptions, and policy/artifact mismatches.
 
+## Security scans
+
+The pre-commit hook checks staged text with `detect-secrets`. The Security job
+rescans Git-tracked files, including Markdown, JSON and CSV in documentation,
+fixtures and plugin copies. Both use `--no-verify` to keep candidate values
+local to the scanner. Neither check guarantees detection of personal data.
+
+- The shared exclusions cover the baseline itself, local `.env` files,
+  binary ZIPs and the hash-heavy `.jsonl` and `.sha256` examples under
+  `strategy-research-journal/assets/examples/` in the source and plugin.
+  JSON files in those directories are still scanned. The private-path guard
+  blocks a root `.env` file. Keep credentials out of all tracked files.
+- CI compares the path, hash and line of each finding against entries reviewed
+  as false positives (`is_secret: false`) in `.secrets.baseline`. Existing
+  examples include placeholder keys, test doubles, file digests and commit IDs.
+  Inspect a new finding locally before updating the baseline. Remove any real
+  credential and rotate it if exposed. For a confirmed false positive, run
+  `detect-secrets scan --no-verify --baseline .secrets.baseline` and
+  `detect-secrets audit .secrets.baseline`, inspect the diff, stage the baseline
+  and run `pre-commit run detect-secrets --all-files`.
+- For each discovered skill, CI runs `python3 scripts/package_skills.py --check`
+  to compare archive members, contents and executable bits with the source.
+  This covers the same scanned text in matching `.skill` packages. It does
+  not inspect ZIP metadata, binary assets, orphan archives or excluded text.
+- Bandit checks Python under `skills/` and `scripts/` plus repository-root
+  Python files. The existing `*/tests/*` exclusion and `pyproject.toml` rule
+  settings apply. Keep any new exceptions local to the call, with the test
+  ID and reason. The CLI tools rely on a trusted developer or CI PATH for
+  Git, GitHub CLI, Ruff and macOS utilities.
+
 ## Test-presence gate
 
 Every skill with executable `skills/<id>/scripts/**/*.py` code must have at

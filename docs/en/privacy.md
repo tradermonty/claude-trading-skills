@@ -46,8 +46,8 @@ This guard checks names and Git object metadata, not file contents. Reviewed
 fictional fixtures under `examples/`, `docs/` or tests are allowed; real private
 data placed there is not detected by this guard. Ignore rules do not encrypt,
 delete tracked history, prevent uploads, or protect external absolute paths.
-The separate detect-secrets hook excludes several extensions, including Markdown,
-JSON and CSV; it is not a complete secret or PII control. If a credential is
+The separate detect-secrets hook and CI scan Markdown, JSON and CSV for potential
+credentials. They can miss secrets and personal data. If a credential is
 exposed, revoke/rotate it with its provider and assess history/artifacts separately.
 
 ## External data flow

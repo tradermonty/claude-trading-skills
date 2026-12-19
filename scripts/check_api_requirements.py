@@ -12,16 +12,17 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+ALPACA_PROVIDER = "alpaca"
 PROVIDERS = {
     "FMP_API_KEY": "fmp",  # pragma: allowlist secret - environment name, not a value
     "FINVIZ_API_KEY": "finviz",  # pragma: allowlist secret - environment name, not a value
-    "ALPACA_API_KEY": "alpaca",  # pragma: allowlist secret - environment name, not a value
-    "ALPACA_API_KEY_ID": "alpaca",  # pragma: allowlist secret - environment name, not a value
-    "ALPACA_SECRET_KEY": "alpaca",  # pragma: allowlist secret - environment name, not a value
-    "ALPACA_API_SECRET": "alpaca",  # pragma: allowlist secret - environment name, not a value
-    "ALPACA_API_SECRET_KEY": "alpaca",  # pragma: allowlist secret - environment name, not a value
-    "APCA_API_KEY_ID": "alpaca",  # pragma: allowlist secret - environment name, not a value
-    "APCA_API_SECRET_KEY": "alpaca",  # pragma: allowlist secret - environment name, not a value
+    "ALPACA_API_KEY": ALPACA_PROVIDER,
+    "ALPACA_API_KEY_ID": ALPACA_PROVIDER,
+    "ALPACA_SECRET_KEY": ALPACA_PROVIDER,
+    "ALPACA_API_SECRET": ALPACA_PROVIDER,
+    "ALPACA_API_SECRET_KEY": ALPACA_PROVIDER,
+    "APCA_API_KEY_ID": ALPACA_PROVIDER,
+    "APCA_API_SECRET_KEY": ALPACA_PROVIDER,
 }
 ACTIVE = {"required", "recommended", "optional"}
 

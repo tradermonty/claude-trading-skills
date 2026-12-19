@@ -169,7 +169,7 @@ testpaths = [
 ]
 
 [tool.bandit]
-targets = ["skills"]
+# The CI job passes skills/, scripts/ and root Python files explicitly.
 skips = [
     "B101",  # assert used (normal in non-production code)
     "B110",  # try-except-pass
