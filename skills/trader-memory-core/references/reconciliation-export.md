@@ -34,6 +34,12 @@ flag and sorted LONG equity rows with decimal-string `position.shares_remaining`
 A verified empty account needs a valid index and an empty map `{}`. Never delete
 a record or change a timestamp to make the comparison pass.
 
+The exporter starts with the original shares and subtracts each recorded sale
+in order, rounding the balance to eight decimal places after each trim. It
+requires the result to equal the saved balance exactly. A missing trim quantity
+or a discrepancy stops the export. If the export fails, stop both allocation and
+rebalance review. Do not reuse a previous snapshot.
+
 Missing or extra assignments, mixed accounts, unsupported open instruments,
 duplicate symbols, missing remaining quantities, inconsistent records and
 changes detected during export block the snapshot. Resolve these manually.

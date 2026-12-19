@@ -34,7 +34,7 @@ class _ThesisLoader(yaml.SafeLoader):
     def construct_mapping(self, node, deep=False):
         pairs = self.construct_pairs(node, deep=deep)
         for (key, value), (_, raw) in zip(pairs, node.value):
-            if key in ("shares", "shares_remaining") and type(value) in (float, int):
+            if key in ("shares", "shares_remaining", "shares_sold") and type(value) in (float, int):
                 if Decimal(raw.value) != Decimal(str(value)):
                     raise ExportError("Share count cannot be represented exactly by the store")
         return _unique(pairs)
@@ -93,6 +93,24 @@ def _theses(files: dict[str, str], cutoff: datetime):
             yield thesis
 
 
+def _validate_trim_history(thesis: dict) -> None:
+    """Verify the open equity balance against the store's ordered trim ledger."""
+    position = thesis["position"]
+    expected = position["shares"]
+    for event in thesis["status_history"]:
+        if event["status"] != "PARTIALLY_CLOSED":
+            if "shares_sold" in event:
+                raise ExportError("Unexpected sale in open equity history")
+            continue
+        sold = event.get("shares_sold")
+        if type(sold) not in (int, float) or not 0 < sold <= expected:
+            raise ExportError("Missing or invalid equity trim quantity")
+        # Match thesis_store.trim(): the rounded balance feeds the next sale.
+        expected = round(expected - sold, 8)
+    if expected != position["shares_remaining"]:
+        raise ExportError("Remaining shares disagree with equity trim history")
+
+
 def _position(thesis: dict) -> dict:
     position = thesis.get("position") or {}
     # Keep futures identification consistent with the store's validation fragment.
@@ -110,6 +128,7 @@ def _position(thesis: dict) -> dict:
     remaining = position.get("shares_remaining")
     if type(remaining) not in (int, float) or position.get("shares") is None:
         raise ExportError("Both original and remaining equity shares are required")
+    _validate_trim_history(thesis)
     quantity = Decimal(str(remaining))
     if not quantity.is_finite() or not Decimal("1e-12") <= quantity <= Decimal("1e12"):
         raise ExportError("Remaining shares outside the reconciliation range")

@@ -107,6 +107,54 @@ def test_export_complete_frozen_state(state):
     assert _contents(state) == before
 
 
+@pytest.mark.parametrize(
+    ("shares", "sales", "expected", "incorrect"),
+    [
+        (10, [4], "6", 7),
+        # Do not round away extra digits in the recorded balance.
+        (7.86, [4], "3.86", 3.860000001),
+        # Rounding only after both sales would give 0.75308643.
+        (1, [0.123456784, 0.123456784], "0.75308644", 0.75308643),
+    ],
+)
+def test_remaining_must_match_each_rounded_trim(state, capsys, shares, sales, expected, incorrect):
+    tid = _open(state, shares=shares)
+    for sold in sales:
+        store.trim(state, tid, sold, 115, TRIM)
+    args = _args(state, tid)
+    assert export.main(args) == 0
+    assert json.loads(capsys.readouterr().out)["positions"][0]["quantity"] == expected
+
+    # The index is unchanged and the wrong balance is still in the store's valid range.
+    thesis = store.get(state, tid)
+    thesis["position"]["shares_remaining"] = incorrect
+    (state / f"{tid}.yaml").write_text(yaml.safe_dump(thesis), encoding="utf-8")
+    before = _contents(state)
+    output = state.parent / "memory.json"
+    _blocked([*args, "--output", str(output)], capsys)
+    assert not output.exists()
+    assert _contents(state) == before
+
+
+@pytest.mark.parametrize("problem", ["empty", "missing", "unexpected", "lossy"])
+def test_ambiguous_trim_history_blocks_export(state, capsys, problem):
+    tid = _open(state)
+    store.trim(state, tid, 4, 115, TRIM)
+    thesis = store.get(state, tid)
+    history = thesis["status_history"]
+    if problem == "empty":
+        history.clear()
+    elif problem == "missing":
+        del history[-1]["shares_sold"]
+    elif problem == "unexpected":
+        history[-2]["shares_sold"] = 1
+    encoded = yaml.safe_dump(thesis)
+    if problem == "lossy":
+        encoded = encoded.replace("shares_sold: 4\n", "shares_sold: 4.0000000000000001\n")
+    (state / f"{tid}.yaml").write_text(encoded, encoding="utf-8")
+    _blocked(_args(state, tid), capsys)
+
+
 def test_empty_requires_existing_index_and_confirmation(state, capsys):
     args = _args(state)
     _blocked(args, capsys)

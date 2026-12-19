@@ -746,19 +746,19 @@ skills:
   overrides:
     unit_tests:
       value: passed
-      rationale: "thesis.schema.json validation, financial inputs, equity and futures lifecycles, ingest, review, CLI and concurrent store tests passed. The export checks full records against the index and account map. Tests assert the exact JSON snapshot, fractional remainders, the verified empty case, error handling, unchanged inputs and refusal to overwrite a previous export."
+      rationale: "thesis.schema.json validation, financial inputs, equity and futures lifecycles, ingest, review, CLI and concurrent store tests passed. The export checks full records against the index and account map and verifies remaining shares by rounding after each trim. Tests assert the exact JSON snapshot, fractional remainders, the verified empty case, error handling, unchanged inputs and refusal to overwrite a previous export."
       evidence:
-      - command: python -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 867 passed on Python 3.12.16 with UV_NO_SYNC=1 and UV_PROJECT_ENVIRONMENT pointing to the locked environment)
-      - tests: skills/trader-memory-core/scripts/tests/test_export_memory_positions.py (28 cases) and the existing suite including test_issue847_index_consistency.py
-      - export_memory_positions_sha256: 42bb42a11922840aa47235cd8c76a418c346155621014eb1e01716abc785c735  # pragma: allowlist secret
-      - test_export_memory_positions_sha256: 5392dc991123987f43bcd2b727cb1b5882674beebb9825c1b6eaa1bd90dc1760  # pragma: allowlist secret
+      - command: python -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 874 passed on Python 3.12.16 with pytest 9.0.3 and UV_NO_SYNC=1)
+      - tests: skills/trader-memory-core/scripts/tests/test_export_memory_positions.py (35 cases) and the existing suite including test_issue847_index_consistency.py
+      - export_memory_positions_sha256: 471e6dbdd5a1b77eafbc9f2f793ca362a0ccefb8df234d60703bf3d62d5aad09  # pragma: allowlist secret
+      - test_export_memory_positions_sha256: eab4b5592eb141bfd75da61b94595825dc4327cca5dd024091bf46d66e226235  # pragma: allowlist secret
       - thesis_store_sha256: 30f59519e6ca1253ff928cd78ed611c12ca7432424118037941876b582f1c054  # pragma: allowlist secret
       - locking_sha256: 7ea90488a29c0c790ae5d645fbd995e9dd331c702eb548e8acbd2dca573ded89  # pragma: allowlist secret
       - persistence_sha256: b6099b3d4f21b1dc2994bc66330d98b820dfb1e458e73df35b99f4c2c67cadb1  # pragma: allowlist secret
       - positions_equity_sha256: dfaed8b3843d4682187366fd192eae9b16c65fb14453003f4da170043378abe4  # pragma: allowlist secret
       - queries_sha256: 642bf9b3e3dd554238a214d6161d16588e0641b2ea6f167c0e397d7f8beca0de  # pragma: allowlist secret
-      - assessed_base_commit: 3920d5178b8a69cfb3f329306a6660acbf6ddd89  # pragma: allowlist secret
-      - assessed_change: Issue 493 worktree with the read-only open equity exporter and its tests. Source digests identify the assessed files.
+      - assessed_base_commit: 92946e0b1c2d5685914c9c8bad6a34a8a1dd3ff4  # pragma: allowlist secret
+      - assessed_change: PR 1133 with whole and fractional share checks against the trim history. Source digests identify the assessed files.
       - assessed_date: '2026-12-18'
     workflow_contract:
       value: passed
