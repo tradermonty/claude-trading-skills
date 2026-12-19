@@ -79,7 +79,7 @@ def origin_from(primary: Path) -> str:
 
 def git(checkout: Path, env: dict[str, str], *args: str) -> str:
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B607  # use Git from the developer PATH
             ["git", *args],
             cwd=checkout,
             env=env,

@@ -52,7 +52,7 @@ def _notify(message, default_mode="", root=DEFAULT_ROOT):
         return
     try:
         if mode == "macos":
-            subprocess.run(
+            subprocess.run(  # nosec B607  # macOS notification utility on PATH
                 [
                     "osascript",
                     "-e",

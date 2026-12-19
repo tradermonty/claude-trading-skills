@@ -1,10 +1,15 @@
-"""Guard the CI gate wiring from issue #503 (lint root, full package check, mypy)."""
+"""Guard CI coverage of repository sources and published files."""
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 import tomllib
+import yaml
+from detect_secrets.core.scan import scan_file
+from detect_secrets.settings import transient_settings
 
 ROOT = Path(__file__).resolve().parents[2]
 CI = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
@@ -34,3 +39,48 @@ def test_mypy_is_blocking_and_scoped() -> None:
     ):
         assert expected in files
         assert (ROOT / expected).is_dir()
+
+
+def test_secret_scan_scope_matches_hook_and_reviewed_baseline() -> None:
+    config = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
+    hook = next(
+        hook for repo in config["repos"] for hook in repo["hooks"] if hook["id"] == "detect-secrets"
+    )
+    baseline = json.loads((ROOT / ".secrets.baseline").read_text(encoding="utf-8"))
+    patterns = [
+        pattern
+        for rule in baseline["filters_used"]
+        if rule["path"].endswith(".should_exclude_file")
+        for pattern in rule["pattern"]
+    ]
+    for path in ("skills/example/SKILL.md", "examples/report.json", "docs/data.csv"):
+        assert not re.search(hook["exclude"], path), path
+    assert patterns == [hook["exclude"]]
+    assert f"--exclude-files '{hook['exclude']}'" in CI
+    assert "--no-verify" in hook["args"]
+    assert "detect-secrets scan --no-verify" in CI
+    for entries in baseline["results"].values():
+        for entry in entries:
+            assert entry.get("is_secret") is False, entry["filename"]
+
+
+def test_scanner_flags_fictional_token_in_published_formats(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    marker = "ghp_" + "ExampleStub9" * 3
+    samples = {
+        "SKILL.md": f"Example: {marker}",
+        "report.json": json.dumps({"example": marker}),
+        "fixture.csv": f"name,value\ndemo,{marker}\n",
+    }
+    baseline = json.loads((ROOT / ".secrets.baseline").read_text(encoding="utf-8"))
+    with transient_settings(baseline) as settings:
+        settings.disable_filters(
+            "detect_secrets.filters.common.is_ignored_due_to_verification_policies"
+        )
+        for filename, content in samples.items():
+            Path(filename).write_text(content, encoding="utf-8")
+            assert any(scan_file(filename)), filename
+
+
+def test_bandit_includes_repository_tools_and_root_python() -> None:
+    assert 'bandit -c pyproject.toml -r skills/ scripts/ ./*.py --exclude "*/tests/*"' in CI

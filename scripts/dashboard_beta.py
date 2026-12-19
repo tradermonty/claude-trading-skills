@@ -25,7 +25,7 @@ class _CatalogLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
 
 
 def _beta_ids(content: bytes) -> set[str]:
-    rows = yaml.load(content, Loader=_CatalogLoader)["skills"]
+    rows = yaml.load(content, Loader=_CatalogLoader)["skills"]  # nosec B506  # safe loader with duplicate key checks
     if not isinstance(rows, list):
         raise ValueError("invalid catalog")
     statuses = {}
@@ -43,7 +43,7 @@ def _beta_ids(content: bytes) -> set[str]:
 
 
 def _git(root: Path, *args: str) -> bytes:
-    return subprocess.run(
+    return subprocess.run(  # nosec B607  # use Git from the developer PATH
         ["git", *args],
         cwd=root,
         capture_output=True,

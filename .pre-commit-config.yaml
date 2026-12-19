@@ -46,9 +46,10 @@ repos:
     hooks:
       - id: detect-secrets
         args:
+          - --no-verify
           - --baseline
           - .secrets.baseline
-        exclude: '\.env$|\.json$|\.csv$|\.md$|\.zip$|^(skills|plugins/backtesting/skills)/strategy-research-journal/assets/examples/.*\.(jsonl|sha256)$'
+        exclude: '\.env$|\.zip$|^\.secrets\.baseline$|^(skills|plugins/backtesting/skills)/strategy-research-journal/assets/examples/.*\.(jsonl|sha256)$'
 
   # Project-specific pre-commit checks
   - repo: local

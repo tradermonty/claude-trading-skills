@@ -21,7 +21,7 @@ BASELINE_RELATIVE = Path("docs/dev/skill-doc-drift-baseline.json")
 
 def _git(root: Path, *args: str) -> str | None:
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B607  # use Git from the developer PATH
             ["git", "-C", str(root), *args],
             capture_output=True,
             text=True,

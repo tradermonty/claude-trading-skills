@@ -229,7 +229,7 @@ def check_actions(root):
                     raise PolicyError(f"{path}: action must use full commit SHA: {entry}")
 
     for path in sorted(paths):
-        data = yaml.load(path.read_text(), Loader=UniqueKeyLoader)
+        data = yaml.load(path.read_text(), Loader=UniqueKeyLoader)  # nosec B506  # SafeLoader with duplicate key checks
         if not isinstance(data, dict):
             raise PolicyError(f"{path}: invalid workflow/action document")
         runs = data.get("runs")
