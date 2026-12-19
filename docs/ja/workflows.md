@@ -340,6 +340,7 @@ permalink: /ja/workflows/
 | 入力 | 必須 | 使用ステップ | スキーマ参照 | 説明 |
 |---|---|---|---|---|
 | `prior_rule_adherence` | なし | 6 | `skills/pre-trade-discipline-gate/references/rule_adherence.md` | 終了した月について review_rule_adherence.py が出力する任意のローカル報告で、承認済みルールごとのゲート確認記録を集計したもの。人がステップ6で読む。 trader-memory-core は読み込まず、replay も検証しない。 |
+| `prior_rule_experiment` | なし | 6 | `skills/pre-trade-discipline-gate/references/rule_experiment.md` | 承認済みルール1件について、14日間の自己申告の判断を `review_rule_experiment.py review` で集計したローカルの `summary.json`。ステップ6で人が確認する。trader-memory-core と replay はいずれもこの集計結果を読み込まず、検証もしない。 |
 
 **成果物一覧:**
 
@@ -398,6 +399,7 @@ permalink: /ja/workflows/
 - 新しいルールを追加するだけでなく、機能していないルールの削除や格下げも検討する。
 - ステップ6の成果物はルールを有効化しない。有効化は pre-trade-discipline-gate の `manage_approved_rules.py activate` で明示的に行う。
 - ステップ6の前に、終了した月、つまり承認済みルールが適用されていた月について `review_rule_adherence.py --month <月>`（pre-trade-discipline-gate）を実行する。見直し理由が付いたルールごとに、維持、延長、廃止、置き換えのいずれかを決め、ステップ6の判断記録に残し、`manage_approved_rules.py` でのみ反映する。集計値は自己申告のゲート確認記録であり、遵守率が出ていないことだけを理由にルールを変更しない。
+- ステップ6で `prior_rule_experiment` を使う場合は、`window_status` が `ended` で、`rule_id` と `rule_review_after` が台帳の `rule_id` と `review_after` にそれぞれ一致するものだけを参照する。`monthly_decision_log` にルールID、見直し期日、実験期間、ルールに従った見送りを含む各件数と、維持・修正・廃止の判断を記録する。ゲートの確認件数とは合算しない。遵守率が非表示なら、割合を記載せず `rate_suppressed_reason` を残す。変更は承認後に `manage_approved_rules.py` でのみ反映する。
 
 **最終出力:**
 
