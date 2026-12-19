@@ -7,6 +7,7 @@ import json
 import math
 import re
 from collections.abc import Mapping
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,10 @@ def _validate_core_snapshot(payload: Any, spec: Mapping[str, Any]) -> Mapping[st
     snapshot = _validate_core_contract(payload, "holdings_snapshot")
     if snapshot["as_of"] != _core_date(spec):
         raise ReplayError("holdings snapshot as_of must match fixed_timestamp date")
+    if _parse_rfc3339(snapshot["captured_at"], "captured_at") != _parse_rfc3339(
+        spec["fixed_timestamp"], "fixed_timestamp"
+    ):
+        raise ReplayError("holdings captured_at must match the replay instant")
     account = snapshot["account"]
     if not re.fullmatch(r"SIM-\*{4}-\d{3}", account["account_id"]):
         raise ReplayError("holdings snapshot account_id must be masked and fictional")
@@ -82,6 +87,65 @@ def _validate_core_snapshot(payload: Any, spec: Mapping[str, Any]) -> Mapping[st
     return snapshot
 
 
+def _read_core_holdings(path: Path, spec: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Keep ambiguous JSON and lossy share counts out of the reconciliation gate."""
+
+    def unique_object(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ReplayError("duplicate JSON key in holdings snapshot")
+        return result
+
+    def exact_float(text):
+        number = float(text)
+        if not math.isfinite(number) or Decimal(text) != Decimal(str(number)):
+            raise ReplayError("holdings numbers must round-trip without losing decimal precision")
+        return number
+
+    try:
+        snapshot = json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=unique_object,
+            parse_float=exact_float,
+        )
+    except (OSError, ValueError, InvalidOperation, RecursionError) as exc:
+        raise ReplayError("invalid core portfolio holdings snapshot") from exc
+    return _validate_core_snapshot(snapshot, spec)
+
+
+def _reconcile_core_positions(
+    repo_root: Path, snapshot: Mapping[str, Any], memory_path: Path
+) -> tuple[dict[str, Any], str]:
+    """Compare the actual step-1 positions before any manual decision is read."""
+    native = _load_module_from_path(
+        repo_root / "skills/portfolio-manager/scripts/reconcile_positions.py",
+        "core_portfolio_reconciliation",
+    )
+    broker = {
+        "schema_version": 1,
+        "account_scope": snapshot["account_scope"],
+        "as_of": snapshot["captured_at"],
+        "complete": snapshot["complete"],
+        "positions": snapshot["positions"],
+    }
+    try:
+        # Use the same duplicate-key checks and exact decimals as the standalone CLI.
+        memory = native._read_snapshot(memory_path, "memory")
+    except native.SnapshotError as exc:
+        raise ReplayError(f"reconciliation blocked: {exc}") from exc
+    report = native.reconcile(broker, memory)
+    if (
+        report.get("can_continue") is not True
+        or report.get("requires_review") is not False
+        or report.get("status") != "MATCH"
+    ):
+        reasons = report["errors"] or sorted(
+            {item["status"] for item in report["items"] if item["requires_review"]}
+        )
+        raise ReplayError("reconciliation blocked: " + ", ".join(reasons))
+    return report, native.render_summary(report)
+
+
 def _core_consumed_path(consumed: Mapping[str, dict[str, Any]], artifact_id: str) -> Path:
     try:
         return Path(consumed[artifact_id]["files"]["canonical"])
@@ -100,9 +164,7 @@ def _core_portfolio_snapshot(
 ) -> dict[str, dict[str, Any]]:
     if consumed:
         raise ReplayError("core portfolio snapshot must not consume prior artifacts")
-    snapshot = _validate_core_snapshot(
-        _load_json(inputs["holdings_snapshot"], "core portfolio holdings snapshot"), spec
-    )
+    snapshot = _read_core_holdings(inputs["holdings_snapshot"], spec)
     artifacts = _artifact_paths(stage, step["output_files"])
     _write_json(Path(artifacts["holdings_snapshot"]["files"]["canonical"]), snapshot)
     return artifacts
@@ -187,7 +249,7 @@ def _validate_core_allocation_decision(
 
 
 def _core_portfolio_allocation(
-    _repo_root: Path,
+    repo_root: Path,
     spec: Mapping[str, Any],
     step: Mapping[str, Any],
     inputs: Mapping[str, Path],
@@ -198,11 +260,15 @@ def _core_portfolio_allocation(
     if set(consumed) != {"holdings_snapshot"}:
         raise ReplayError("core allocation requires only the holdings_snapshot handoff")
     snapshot_path = _core_consumed_path(consumed, "holdings_snapshot")
-    snapshot = _validate_core_snapshot(_load_json(snapshot_path, "holdings_snapshot handoff"), spec)
+    snapshot = _read_core_holdings(snapshot_path, spec)
+    report, summary = _reconcile_core_positions(repo_root, snapshot, inputs["memory_snapshot"])
     decision = _load_core_decision(inputs, "allocation_decision", "allocation_decision")
     _validate_core_allocation_decision(snapshot, decision)
     payload = _core_allocation_payload(snapshot, decision)
     artifacts = _artifact_paths(stage, step["output_files"])
+    gate = artifacts["reconciliation_report"]["files"]
+    _write_json(Path(gate["canonical"]), report)
+    Path(gate["companion"]).write_text(summary, encoding="utf-8", newline="\n")
     files = artifacts["allocation_report"]["files"]
     _write_json(Path(files["canonical"]), payload)
     Path(files["companion"]).write_text(
@@ -265,7 +331,7 @@ def _expected_core_dividend_report(
     if set(consumed) != {"holdings_snapshot"}:
         raise ReplayError("core dividend review requires the holdings_snapshot handoff")
     snapshot_path = _core_consumed_path(consumed, "holdings_snapshot")
-    snapshot = _validate_core_snapshot(_load_json(snapshot_path, "holdings_snapshot handoff"), spec)
+    snapshot = _read_core_holdings(snapshot_path, spec)
     enrichment = _validate_core_contract(
         _load_json(inputs["dividend_enrichment"], "dividend enrichment"),
         "dividend_enrichment",
@@ -299,9 +365,9 @@ def _validate_core_allocation_handoff(
 ) -> tuple[Mapping[str, Any], Path, Mapping[str, Any], Mapping[str, Any]]:
     allocation_path = _core_consumed_path(consumed, "allocation_report")
     allocation = _load_json(allocation_path, "allocation_report handoff")
-    snapshot = _validate_core_snapshot(
-        _load_json(inputs["holdings_snapshot"], "core portfolio holdings snapshot"), spec
-    )
+    snapshot = _read_core_holdings(_core_consumed_path(consumed, "holdings_snapshot"), spec)
+    if snapshot != _read_core_holdings(inputs["holdings_snapshot"], spec):
+        raise ReplayError("holdings snapshot changed before rebalance")
     decision = _load_core_decision(inputs, "allocation_decision", "allocation_decision")
     # The decision is sealed to the canonical step-1 bytes, not the source fixture's layout.
     if decision["snapshot_sha256"] != _core_snapshot_sha256(snapshot):
@@ -396,7 +462,7 @@ def _core_portfolio_rebalance(
     _work: Path,
     stage: Path,
 ) -> dict[str, dict[str, Any]]:
-    expected_consumed = {"allocation_report"}
+    expected_consumed = {"holdings_snapshot", "reconciliation_report", "allocation_report"}
     full_path = "dividend_review_findings" in consumed
     if full_path:
         expected_consumed.add("dividend_review_findings")
@@ -405,6 +471,13 @@ def _core_portfolio_rebalance(
     allocation, allocation_path, snapshot, _ = _validate_core_allocation_handoff(
         spec, inputs, consumed
     )
+    expected, summary = _reconcile_core_positions(repo_root, snapshot, inputs["memory_snapshot"])
+    gate = consumed["reconciliation_report"]["files"]
+    if (
+        _file_sha256(Path(gate["canonical"])) != _core_snapshot_sha256(expected)
+        or Path(gate["companion"]).read_text(encoding="utf-8") != summary
+    ):
+        raise ReplayError("reconciliation_report handoff failed native recomputation")
     input_name = "rebalance_decision_full" if full_path else "rebalance_decision_required"
     decision = _load_core_decision(inputs, input_name, "rebalance_decision")
     if decision["allocation_report_sha256"] != _file_sha256(allocation_path):
@@ -415,16 +488,7 @@ def _core_portfolio_rebalance(
         dividend_path = _core_consumed_path(consumed, "dividend_review_findings")
         dividend_report = _load_json(dividend_path, "dividend_review_findings handoff")
         expected_dividend = _expected_core_dividend_report(
-            repo_root,
-            spec,
-            inputs,
-            {
-                "holdings_snapshot": {
-                    "files": {
-                        "canonical": str(inputs["holdings_snapshot"]),
-                    }
-                }
-            },
+            repo_root, spec, inputs, {"holdings_snapshot": consumed["holdings_snapshot"]}
         )
         if dividend_report != expected_dividend:
             raise ReplayError("dividend_review_findings handoff failed native recomputation")

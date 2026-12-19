@@ -338,6 +338,17 @@ python3 skills/trader-memory-core/scripts/trader_memory_cli.py store \
   --shares-sold 0.5 --price 160.00 --date 2026-04-20
 ```
 
+### 週次レビュー前の残数量照合
+
+メモリの更新を止めた状態で `skills/trader-memory-core/scripts/export_memory_positions.py`
+を直接実行します。[出力ガイド](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/trader-memory-core/references/reconciliation-export.md)
+に従い、ACTIVE・PARTIALLY_CLOSEDの全記録のIDを確認済みの単一口座の別名に対応付け、
+証券口座の記録と同じ取得時点を指定します。メモリを変更せずに
+`position.shares_remaining` を読み出します。例えば10株から4株売却した場合、
+照合対象は残り6株です。出力が失敗した場合や
+[Portfolio Manager]({{ '/ja/skills/portfolio-manager/' | relative_url }}) の照合で
+不一致があった場合は、レビューを停止します。
+
 ### 先物ポジション
 
 商品ごとの別thesisを使います。IDEAまたはENTRY_READYの間に、確認済みのfutures-position-sizerの `SIZED` レポートを付与します。ACTIVEの先物に再付与はできません。レポートには正の整数枚数、倍率、LONG/SHORT、通貨USDが必要です。約定記録の前にENTRY_READYへ遷移してください。以下は、その状態と対応するレポートが準備済みであることを前提とします。

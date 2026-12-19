@@ -37,6 +37,9 @@ artifacts:
     required: true
     downstream_hints:
       - monthly-performance-review
+  - id: reconciliation_report
+    produced_by_step: 2
+    required: true
   - id: allocation_report
     produced_by_step: 2
     required: true
@@ -60,15 +63,17 @@ steps:
     decision_gate: false
 
   - step: 2
-    name: Review allocation and concentration
-    name_ja: 資産配分と集中度を確認する
+    name: Reconcile positions before reviewing allocation and concentration
+    name_ja: 保有残高を照合してから資産配分と集中度を確認する
     skill: portfolio-manager
     consumes:
       - holdings_snapshot
     produces:
+      - reconciliation_report
       - allocation_report
     decision_gate: true
     decision_question: >-
+      Export current memory positions with trader-memory-core/scripts/export_memory_positions.py.
       Before allocation review, run portfolio-manager/scripts/reconcile_positions.py
       on complete, same-account broker and ACTIVE / PARTIALLY_CLOSED memory snapshots
       per portfolio-manager/references/position-reconciliation.md. Retain the JSON
@@ -77,6 +82,7 @@ steps:
       match, are sector and single-name concentrations within target bands? If not,
       what specific reallocation does the trader propose?
     decision_question_ja: >-
+      export_memory_positions.pyでメモリの保有残高を読み出す。
       資産配分の確認前に、同一口座の完全なブローカー保有情報とACTIVE・
       PARTIALLY_CLOSEDのメモリ残数量をreconcile_positions.pyで照合し、
       JSON・Markdownのreconciliation_reportを保存する。can_continueがfalse、
@@ -100,15 +106,19 @@ steps:
     name_ja: リバランス対応を決定する
     skill: portfolio-manager
     consumes:
+      - holdings_snapshot
+      - reconciliation_report
       - allocation_report
       - dividend_review_findings
     produces:
       - rebalance_actions
     decision_gate: true
     decision_question: >-
+      Recheck the reconciliation report and stop if holdings or records changed.
       Which rebalance actions (if any) will be executed next week? Confirm
       explicit buy / sell / hold list with sizing.
     decision_question_ja: >-
+      照合結果を再確認し、残高や記録に変更があれば停止する。
       来週実行するリバランス対応はあるか。ポジションサイズを含む具体的な
       買い・売り・保有継続の一覧を確認する。
 
@@ -124,13 +134,13 @@ steps:
 
 manual_review:
   - Require a verified reconciliation_report before allocation or rebalance review; resolve discrepancies manually and rerun the comparison.
-  - Reconciliation is currently a manual gate; historical replay fixtures do not execute or enforce it.
+  - Offline replay verifies the fictional snapshots before allocation and again before rebalancing. For your own data, verify the account mapping, capture time and completeness before proceeding.
   - Confirm holdings snapshot reflects the actual brokerage state (Alpaca or CSV).
   - Confirm rebalance actions are entered manually at the broker, not auto-executed.
   - If dividend_review_findings flags T1-T5 issues, defer additional buys until resolved.
 manual_review_ja:
   - 資産配分・リバランスの確認前に照合レポートの一致を確認し、不一致は手動で解決して再照合する。
-  - 照合は現時点で手動ゲートであり、既存replayのfixtureはこのゲートを実行・強制しない。
+  - オフライン再生ではサンプルの残高を配分確認前とリバランス判断前に照合する。実際の口座では、口座の対応付け、取得時点、網羅性を人が確認する。
   - 保有銘柄のスナップショットが実際の証券口座（AlpacaまたはCSV）の状態を反映していることを確認する。
   - リバランス注文はブローカーで手動入力し、自動執行されないことを確認する。
   - dividend_review_findings がT1-T5の問題を示した場合、解決するまで買い増しを見送る。

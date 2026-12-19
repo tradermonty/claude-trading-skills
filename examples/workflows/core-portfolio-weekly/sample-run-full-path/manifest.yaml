@@ -23,10 +23,21 @@ artifacts:
 - step: 2
   artifact_id: allocation_report
   skill: portfolio-manager
-  execution_mode: manual_contract
+  execution_mode: composite
   files:
     canonical: 02_allocation_report.json
     companion: 02_allocation_report.md
+  executor_components: &id001
+  - native_api
+  - manual_contract
+- step: 2
+  artifact_id: reconciliation_report
+  skill: portfolio-manager
+  execution_mode: composite
+  files:
+    canonical: 02_reconciliation_report.json
+    companion: 02_reconciliation_report.md
+  executor_components: *id001
 - step: 3
   artifact_id: dividend_review_findings
   skill: kanchi-dividend-review-monitor
@@ -36,9 +47,12 @@ artifacts:
 - step: 4
   artifact_id: rebalance_actions
   skill: portfolio-manager
-  execution_mode: manual_contract
+  execution_mode: composite
   files:
     canonical: 04_rebalance_actions.yaml
+  executor_components:
+  - native_api
+  - manual_contract
 - step: 5
   artifact_id: weekly_journal_entry
   skill: trader-memory-core
@@ -46,7 +60,8 @@ artifacts:
   files:
     canonical: 05_weekly_journal_entry.yaml
 execution_evidence:
-  native_portfolio_manager_executed: false
+  native_portfolio_manager_executed: true
+  native_allocation_decision_executed: false
   native_trader_memory_append_executed: false
   native_dividend_rule_api_executed: true
   broker_or_live_api_calls: false
@@ -54,8 +69,9 @@ execution_evidence:
 execution_evidence_limitations:
 - Holdings, target allocation, rebalance, and journal decisions are fictional manual
   contracts sealed to upstream artifact SHA-256 values.
-- Allocation and projected-weight arithmetic is recomputed, but Portfolio Manager
-  has no offline native decision API and is not claimed as executed.
+- Native reconciliation compares fictional positions before manual decisions.
+- Account scope and completeness are fixture assertions.
+- Allocation and projected weights use replay arithmetic.
 - The optional full path calls the native Kanchi dividend rule API after joining enrichment
   to the step-1 snapshot identity.
 - The journal is staged transactionally; Trader Memory Core is not mutated and no
