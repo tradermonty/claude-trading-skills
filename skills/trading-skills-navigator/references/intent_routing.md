@@ -2,7 +2,7 @@
 
 `scripts/recommend.py` is the **single source of truth** for routing. This
 document explains the engine; `assets/intent_benchmark_v1.json` is the
-explicitly labeled 246-case EN/JA gold corpus, and
+explicitly labeled 259-case EN/JA gold corpus, and
 `scripts/intent_benchmark.py` is its fail-closed evaluator.
 
 ## Engine overview
@@ -54,6 +54,7 @@ otherwise encodes precedence:
 | 16 | `beginner-onramp` | "beginner / where do I start / getting started" | `market-regime-daily` |
 | 17 | `monthly-reviewer` | "monthly review / end of month / performance review" | `monthly-performance-review` |
 | 18 | `trade-journaler` | "journal / postmortem / closed trade / lessons learned" | `trade-memory-loop` |
+| 19 | `position-sizing-calculator` | "position-sizer / futures-position-sizer / volatility-target-sizer / how many shares / 先物の枚数 / 目標ボラティリティ" | honest gap → `trade-planning` (ordered standalone sizing calculator(s)) |
 
 **Critical orderings**
 
@@ -75,6 +76,10 @@ otherwise encodes precedence:
   contract covers it. Day 1 episodic-pivot phrasing stays with #6.
 - #17 before #18: specific JA monthly phrases such as 「今月の振り返り」 win
   over the generic journal term 「振り返り」.
+- #19 last: standalone sizing calculators never hijack strategy research (#2),
+  full Shapiro contrarian workflows (#3), portfolio reviews (#13), or short
+  strategies (#1), while `no-api-path` (#4) acts as a constraint on sizing
+  requests (e.g. "Size a stock position with no API key").
 
 ## Routing diagnostics and benchmark gate
 
@@ -84,7 +89,7 @@ constraints are applied. The first candidate remains the selected persona for
 backward compatibility. One match is `exact`; multiple matches are
 `ambiguous`; no matches are `fallback` with `selected_persona: null`.
 
-The versioned corpus requires all 18 personas and all 14 workflows to carry
+The versioned corpus requires all 19 personas and all 14 workflows to carry
 positive and hard-negative coverage in both English and Japanese. Its
 metamorphic cases cover EN case/punctuation/word-order/orthographic changes and
 JA punctuation/word-order/orthographic/particle/conjugation changes. Candidate
@@ -269,9 +274,30 @@ and no-API paths".
 For persona #1 (`advanced-satellite`):
 `primary_workflow: null`, `secondary_workflows: []`, `skillset.id` = the gap
 category, `suggested_skills` = that category's non-deprecated skills
-(id-sorted, `{id, display_name, category}`), `honest_gap: true`, and a `note`
-stating the workflow manifest is deferred. Exit code is still `0` — an honest
-gap is a successful, honest recommendation.
+(id-sorted, `{id, display_name, category, status}`), `honest_gap: true`, and a
+`note` stating the workflow manifest is deferred. Exit code is still `0` — an
+honest gap is a successful, honest recommendation.
+
+For persona #19 (`position-sizing-calculator`, `trade-planning`):
+No dedicated sizing workflow ships, so `primary_workflow: null`,
+`setup_bundle` is empty, `honest_gap: true`, `goal_match.runnability` is
+`unshipped`, and `suggested_skills` surfaces standalone offline calculators
+without inventing a workflow:
+
+- When a single calculator matches (by direct skill ID or EN/JA sizing cues),
+  that calculator is placed first in both JSON and text (`position-sizer` for
+  equity shares using stop distance or ATR; `futures-position-sizer` for
+  futures contracts using verified tick and multiplier data;
+  `volatility-target-sizer` for a holding weight from price history and a
+  chosen annual volatility target).
+- When sizing intent is ambiguous (generic sizing question or multiple
+  calculators named), `suggested_skills` lists all three calculators and `note`
+  provides a short comparison with required inputs while retaining the
+  `experimental` status of `volatility-target-sizer`.
+- All three calculators are local offline tools requiring no API key; no-API
+  wording is treated as a constraint rather than replacing the sizing goal.
+  Navigator recommends the calculator only and does not compute a trade or
+  change calculator risk rules.
 
 ## Goal availability (Issue #511)
 
