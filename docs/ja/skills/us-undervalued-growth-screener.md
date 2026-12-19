@@ -62,7 +62,7 @@ generated: false
 ## 3. 前提条件
 
 - Python 3.9以降。
-- 生成direct-FMPクライアント用の `requests`。確定的評価・監査スクリプトはそれ以外標準ライブラリのみ。
+- FMPへの直接アクセスには `requests`、任意の再現率チェックには `PyYAML` が必要です。どちらも `requirements.txt` に含まれます。
 - Claude Codeダイレクトモード用の環境変数 `FMP_API_KEY`。キーをコミット・出力しません。
 - 選定企業の underwriting 用に最新SEC・企業IR・マクロソースへアクセス可能。
 - 書き込み可能な `reports/` と `.cache/` ディレクトリ。
@@ -273,6 +273,21 @@ python3 skills/us-undervalued-growth-screener/scripts/bundle_run_artifacts.py \
 
 ---
 
+### 任意のオフライン再現率チェック
+
+リポジトリのルートから、APIキーなしで動作を確認できます。サンプルはIssue #345に挙がった9銘柄を使い、日付と選定結果は架空です。
+
+```bash
+python3 -m pytest -q skills/us-undervalued-growth-screener/scripts/tests/test_discovery_recall.py
+```
+
+過去の実績を調べる場合は、各銘柄が実際に候補となった日付と出典を記した正解集合（`kind: historical`）と、保存した実行結果の `run-summary.json` があるディレクトリを指定します。スクリーニングやデータ取得などが候補日（UTC）より後になった銘柄は集計対象外です。JSONには段階ごとの到達状況、対象銘柄のうち候補プールの上位30件・50件に入った割合、レーン別の件数、有効な予想値のある対象銘柄のうちプールから漏れた割合を出力します。分母が0の場合は `null` です。詳細は `references/discovery-recall.md` を参照してください。
+
+```bash
+python3 skills/us-undervalued-growth-screener/scripts/discovery_recall.py \
+  --gold-set gold.yaml --run-dir /path/to/recorded-run
+```
+
 ### 追加の CLI オプション
 
 - `run_pipeline.py --version`: ランタイムのメタデータ（スキル版、スキーマ版、契約リビジョン、ランタイムフィンガープリント）を表示して終了します。
@@ -290,6 +305,7 @@ python3 skills/us-undervalued-growth-screener/scripts/bundle_run_artifacts.py \
 - `skills/us-undervalued-growth-screener/references/checkpointing.md`
 - `skills/us-undervalued-growth-screener/references/claude-code-execution.md`
 - `skills/us-undervalued-growth-screener/references/data-contract.md`
+- `skills/us-undervalued-growth-screener/references/discovery-recall.md`
 - `skills/us-undervalued-growth-screener/references/full-universe-snapshot.md`
 - `skills/us-undervalued-growth-screener/references/manual-host-fallback.md`
 - `skills/us-undervalued-growth-screener/references/methodology-ja.md`
@@ -309,6 +325,7 @@ python3 skills/us-undervalued-growth-screener/scripts/bundle_run_artifacts.py \
 - `skills/us-undervalued-growth-screener/scripts/build_provider_prefilter_pool.py`
 - `skills/us-undervalued-growth-screener/scripts/bundle_run_artifacts.py`
 - `skills/us-undervalued-growth-screener/scripts/coverage_semantics.py`
+- `skills/us-undervalued-growth-screener/scripts/discovery_recall.py`
 - `skills/us-undervalued-growth-screener/scripts/estimate_snapshot.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluate_candidates.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_candidate.py`

@@ -1,0 +1,4 @@
+{"symbol": "DECK", "provider_prefilter_lanes": ["core_garp", "high_growth_exception"], "provider_prefilter_best_score": 90, "estimate_normalization_status": "valid", "forward_estimate_as_of": "2026-08-29T17:00:00+00:00"}
+{"symbol": "EXEL", "provider_prefilter_lanes": ["high_growth_exception"], "provider_prefilter_best_score": 89, "estimate_normalization_status": "valid", "forward_estimate_as_of": "2026-08-29T17:00:00+00:00"}
+{"symbol": "NBIX", "provider_prefilter_lanes": ["quality_near_miss"], "provider_prefilter_best_score": 88, "estimate_normalization_status": "valid", "forward_estimate_as_of": "2026-08-29T17:00:00+00:00"}
+{"symbol": "CART", "provider_prefilter_lanes": ["cyclical_normalization"], "provider_prefilter_best_score": 87, "estimate_normalization_status": "valid", "forward_estimate_as_of": "2026-08-29T17:00:00+00:00"}
