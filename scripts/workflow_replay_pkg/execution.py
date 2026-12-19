@@ -200,7 +200,10 @@ def _write_manifest(
         ]
     elif workflow["id"] == "core-portfolio-weekly":
         payload["execution_evidence"] = {
-            "native_portfolio_manager_executed": False,
+            "native_portfolio_manager_executed": any(
+                row["executor"] == "core_portfolio_allocation" for row in report["steps"]
+            ),
+            "native_allocation_decision_executed": False,
             "native_trader_memory_append_executed": False,
             "native_dividend_rule_api_executed": any(
                 row["executor"] == "core_portfolio_dividend" for row in report["steps"]
@@ -210,7 +213,9 @@ def _write_manifest(
         }
         payload["execution_evidence_limitations"] = [
             "Holdings, target allocation, rebalance, and journal decisions are fictional manual contracts sealed to upstream artifact SHA-256 values.",
-            "Allocation and projected-weight arithmetic is recomputed, but Portfolio Manager has no offline native decision API and is not claimed as executed.",
+            "Native reconciliation compares fictional positions before manual decisions.",
+            "Account scope and completeness are fixture assertions.",
+            "Allocation and projected weights use replay arithmetic.",
             "The optional full path calls the native Kanchi dividend rule API after joining enrichment to the step-1 snapshot identity.",
             "The journal is staged transactionally; Trader Memory Core is not mutated and no broker order is placed or authorized.",
         ]

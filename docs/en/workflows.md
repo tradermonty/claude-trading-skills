@@ -54,6 +54,7 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 | Artifact | Produced by step | Required | Downstream hints |
 |---|---|---|---|
 | `holdings_snapshot` | 1 | yes | `monthly-performance-review` |
+| `reconciliation_report` | 2 | yes | — |
 | `allocation_report` | 2 | yes | — |
 | `dividend_review_findings` | 3 | no | — |
 | `rebalance_actions` | 4 | yes | — |
@@ -65,11 +66,11 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 
 - produces: `holdings_snapshot`
 
-**Step 2: Review allocation and concentration** (decision gate) → `portfolio-manager`
+**Step 2: Reconcile positions before reviewing allocation and concentration** (decision gate) → `portfolio-manager`
 
 - consumes: `holdings_snapshot`
-- produces: `allocation_report`
-- **Decision:** Before allocation review, run portfolio-manager/scripts/reconcile_positions.py on complete, same-account broker and ACTIVE / PARTIALLY_CLOSED memory snapshots per portfolio-manager/references/position-reconciliation.md. Retain the JSON and Markdown reconciliation_report. Stop here if can_continue is false or completeness, account attribution or freshness is unresolved. After a verified match, are sector and single-name concentrations within target bands? If not, what specific reallocation does the trader propose?
+- produces: `reconciliation_report`, `allocation_report`
+- **Decision:** Export current memory positions with trader-memory-core/scripts/export_memory_positions.py. Before allocation review, run portfolio-manager/scripts/reconcile_positions.py on complete, same-account broker and ACTIVE / PARTIALLY_CLOSED memory snapshots per portfolio-manager/references/position-reconciliation.md. Retain the JSON and Markdown reconciliation_report. Stop here if can_continue is false or completeness, account attribution or freshness is unresolved. After a verified match, are sector and single-name concentrations within target bands? If not, what specific reallocation does the trader propose?
 
 **Step 3: Check dividend health (T1-T5 anomaly check)** (optional) → `kanchi-dividend-review-monitor`
 
@@ -78,9 +79,9 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 
 **Step 4: Decide rebalance actions** (decision gate) → `portfolio-manager`
 
-- consumes: `allocation_report`, `dividend_review_findings`
+- consumes: `holdings_snapshot`, `reconciliation_report`, `allocation_report`, `dividend_review_findings`
 - produces: `rebalance_actions`
-- **Decision:** Which rebalance actions (if any) will be executed next week? Confirm explicit buy / sell / hold list with sizing.
+- **Decision:** Recheck the reconciliation report and stop if holdings or records changed. Which rebalance actions (if any) will be executed next week? Confirm explicit buy / sell / hold list with sizing.
 
 **Step 5: Journal the weekly review** → `trader-memory-core`
 
@@ -90,7 +91,7 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 **Manual review:**
 
 - Require a verified reconciliation_report before allocation or rebalance review; resolve discrepancies manually and rerun the comparison.
-- Reconciliation is currently a manual gate; historical replay fixtures do not execute or enforce it.
+- Offline replay verifies the fictional snapshots before allocation and again before rebalancing. For your own data, verify the account mapping, capture time and completeness before proceeding.
 - Confirm holdings snapshot reflects the actual brokerage state (Alpaca or CSV).
 - Confirm rebalance actions are entered manually at the broker, not auto-executed.
 - If dividend_review_findings flags T1-T5 issues, defer additional buys until resolved.

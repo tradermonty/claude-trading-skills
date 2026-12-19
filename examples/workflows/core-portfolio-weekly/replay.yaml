@@ -4,6 +4,7 @@ fixed_timestamp: "2026-06-27T16:00:00+00:00"
 
 inputs:
   holdings_snapshot: replay-inputs/holdings-snapshot.json
+  memory_snapshot: replay-inputs/memory-snapshot.json
   allocation_decision: replay-inputs/allocation-decision.yaml
   dividend_enrichment: replay-inputs/dividend-enrichment.json
   rebalance_decision_required: replay-inputs/rebalance-decision-required.yaml
@@ -22,9 +23,13 @@ steps:
 
   - step: 2
     executor: core_portfolio_allocation
-    executor_mode: manual_contract
+    executor_mode: composite
+    executor_components: [native_api, manual_contract]
     gate_policy: record_only
     output_files:
+      reconciliation_report:
+        canonical: 02_reconciliation_report.json
+        companion: 02_reconciliation_report.md
       allocation_report:
         canonical: 02_allocation_report.json
         companion: 02_allocation_report.md
@@ -39,7 +44,8 @@ steps:
 
   - step: 4
     executor: core_portfolio_rebalance
-    executor_mode: manual_contract
+    executor_mode: composite
+    executor_components: [native_api, manual_contract]
     gate_policy: record_only
     output_files:
       rebalance_actions:

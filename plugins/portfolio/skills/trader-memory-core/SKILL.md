@@ -28,7 +28,7 @@ Phase 1 supports single-ticker theses: dividend_income, growth_momentum, mean_re
 
 ### How to invoke the CLI
 
-Use the stdlib-only launcher `trader_memory_cli.py` for all CLI work. In a repository checkout with `pyproject.toml`, it routes through `uv run --project <repo>` when `uv` is available, so project dependencies are reachable even from a foreign cwd (e.g. cron / Hermes profile runs). A plugin or extracted `.skill` uses its adjacent scripts with the current Python interpreter; having `uv` on PATH does not switch it into an unrelated project:
+Use the stdlib-only launcher `trader_memory_cli.py` for store, ingest and review commands. In a repository checkout with `pyproject.toml`, it routes through `uv run --project <repo>` when `uv` is available, so project dependencies are reachable even from a foreign cwd (e.g. cron / Hermes profile runs). A plugin or extracted `.skill` uses its adjacent scripts with the current Python interpreter; having `uv` on PATH does not switch it into an unrelated project:
 
 ```bash
 # From inside the repo
@@ -189,6 +189,14 @@ python3 skills/trader-memory-core/scripts/trader_memory_cli.py store \
 ```
 
 Filter by `--ticker`, `--status`, or `--type`.
+
+For `core-portfolio-weekly`, run the standalone
+`scripts/export_memory_positions.py` on a frozen store. Follow the
+[reconciliation export guide](references/reconciliation-export.md) to map every
+ACTIVE and PARTIALLY_CLOSED thesis to one verified account alias. The export
+uses remaining equity shares, including fractional balances after trims.
+Check the result against the broker snapshot from the same instant before
+allocation review. Stop on any discrepancy. The export leaves memory unchanged.
 
 ### 3. Update — Transition, attach position, link reports
 

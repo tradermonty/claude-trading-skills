@@ -18,11 +18,14 @@
     "holdings_snapshot": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["schema_version", "as_of", "source", "account", "positions", "warnings"],
+      "required": ["schema_version", "as_of", "source", "account_scope", "captured_at", "complete", "account", "positions", "warnings"],
       "properties": {
         "schema_version": {"const": "1.0"},
         "as_of": {"type": "string", "format": "date"},
         "source": {"const": "fictional_manual_snapshot"},
+        "account_scope": {"type": "string", "pattern": "^fictional_[A-Za-z0-9_-]{1,29}$"},
+        "captured_at": {"type": "string", "format": "date-time"},
+        "complete": {"const": true},
         "account": {
           "type": "object",
           "additionalProperties": false,
@@ -42,10 +45,12 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["symbol", "quantity", "current_price", "market_value", "portfolio_weight_pct", "sector"],
+            "required": ["symbol", "asset_type", "direction", "quantity", "current_price", "market_value", "portfolio_weight_pct", "sector"],
             "properties": {
               "symbol": {"type": "string", "pattern": "^FICT[A-Z0-9]+$"},
-              "quantity": {"type": "integer", "minimum": 0},
+              "asset_type": {"const": "equity"},
+              "direction": {"const": "LONG"},
+              "quantity": {"$ref": "#/$defs/positive_number"},
               "current_price": {"$ref": "#/$defs/positive_number"},
               "market_value": {"$ref": "#/$defs/non_negative_number"},
               "portfolio_weight_pct": {"type": "number", "minimum": 0, "maximum": 100},

@@ -7,10 +7,15 @@
     "long_market_value": 90000.0,
     "status": "ACTIVE"
   },
+  "account_scope": "fictional_core",
   "as_of": "2026-06-27",
+  "captured_at": "2026-06-27T16:00:00Z",
+  "complete": true,
   "positions": [
     {
+      "asset_type": "equity",
       "current_price": 100.0,
+      "direction": "LONG",
       "market_value": 30000.0,
       "portfolio_weight_pct": 30.0,
       "quantity": 300,
@@ -18,7 +23,9 @@
       "symbol": "FICTA"
     },
     {
+      "asset_type": "equity",
       "current_price": 75.0,
+      "direction": "LONG",
       "market_value": 30000.0,
       "portfolio_weight_pct": 30.0,
       "quantity": 400,
@@ -26,7 +33,9 @@
       "symbol": "FICTB"
     },
     {
+      "asset_type": "equity",
       "current_price": 50.0,
+      "direction": "LONG",
       "market_value": 30000.0,
       "portfolio_weight_pct": 30.0,
       "quantity": 600,

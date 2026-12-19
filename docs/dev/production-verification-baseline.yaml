@@ -746,41 +746,50 @@ skills:
   overrides:
     unit_tests:
       value: passed
-      rationale: "thesis.schema.json validation and the existing financial-validation, equity/futures, ingest/review/CLI and legacy-short safeguards are retained. Full skill-local suite rerun with Issue #847; new synthetic regressions cover corrupt JSON/nested index entries before writes, all public writers, spawn/fork/thread contention, deduplication, mixed rebuild/update, nested aliases, process termination, Windows byte-lock contracts and real CLI recovery. No live state is used."
+      rationale: "thesis.schema.json validation, financial inputs, equity and futures lifecycles, ingest, review, CLI and concurrent store tests passed. The export checks full records against the index and account map. Tests assert the exact JSON snapshot, fractional remainders, the verified empty case, error handling, unchanged inputs and refusal to overwrite a previous export."
       evidence:
-      - command: python3 -m pytest skills/trader-memory-core/scripts/tests -q
-      - tests: skills/trader-memory-core/scripts/tests; test_issue847_index_consistency.py adds persistence/concurrency coverage to the existing per-script tests
-      - assessed_base_commit: 917a9a6fa0784164728021ff93d862fc34367b56  # pragma: allowlist secret
-      - assessed_change: Issue 847 local writer locking, index preflight and legacy-short doctor/rebuild preservation; existing numerical and lifecycle semantics retained
-      - locking_sha256: 56469483ada645644d105c386b55bff62287d1f6eab322fe7ad2c68653752ff0  # pragma: allowlist secret
-      - thesis_store_sha256: 7d974ac7cbb0ca7b8cca5de52d4c88847b81d00e7ce081eef02ab3dccadfd37f  # pragma: allowlist secret
-      - persistence_sha256: 8838e2afea510ed1dc0815dee0281f8db17b608f8340f968f3d5ea3cae20aa92  # pragma: allowlist secret
+      - command: python -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 867 passed on Python 3.12.16 with UV_NO_SYNC=1 and UV_PROJECT_ENVIRONMENT pointing to the locked environment)
+      - tests: skills/trader-memory-core/scripts/tests/test_export_memory_positions.py (28 cases) and the existing suite including test_issue847_index_consistency.py
+      - export_memory_positions_sha256: 42bb42a11922840aa47235cd8c76a418c346155621014eb1e01716abc785c735  # pragma: allowlist secret
+      - test_export_memory_positions_sha256: 5392dc991123987f43bcd2b727cb1b5882674beebb9825c1b6eaa1bd90dc1760  # pragma: allowlist secret
+      - thesis_store_sha256: 30f59519e6ca1253ff928cd78ed611c12ca7432424118037941876b582f1c054  # pragma: allowlist secret
+      - locking_sha256: 7ea90488a29c0c790ae5d645fbd995e9dd331c702eb548e8acbd2dca573ded89  # pragma: allowlist secret
+      - persistence_sha256: b6099b3d4f21b1dc2994bc66330d98b820dfb1e458e73df35b99f4c2c67cadb1  # pragma: allowlist secret
       - positions_equity_sha256: dfaed8b3843d4682187366fd192eae9b16c65fb14453003f4da170043378abe4  # pragma: allowlist secret
       - queries_sha256: 642bf9b3e3dd554238a214d6161d16588e0641b2ea6f167c0e397d7f8beca0de  # pragma: allowlist secret
-      - assessed_date: '2026-11-21'
+      - assessed_base_commit: 3920d5178b8a69cfb3f329306a6660acbf6ddd89  # pragma: allowlist secret
+      - assessed_change: Issue 493 worktree with the read-only open equity exporter and its tests. Source digests identify the assessed files.
+      - assessed_date: '2026-12-18'
     workflow_contract:
       value: passed
-      rationale: The multi-asset registration handoff executes native thesis_ingest.ingest and thesis_store.link_report, validates the actionable/rejected partition, and verifies that registered theses remain in IDEA status. Other replayed workflows include schema-validated manual-contract handoffs, such as the stockbee-fluency-loop and stockbee-20pct-study-daily lesson logs; those fixtures do not execute the native trader-memory-core append API.
+      rationale: "The core portfolio replay checks same-account holdings and memory before allocation and again before rebalancing. Tests cover changed inputs, mismatches, fractional quantities and report tampering. The multi-asset replay also validates the partition of accepted and rejected ideas and the resulting thesis state."
       evidence:
-      - command: python3 scripts/validate_skills_index.py --strict-metadata --strict-workflows; exit 0
-      - workflows: workflows/core-portfolio-weekly.yaml; workflows/kanchi-dividend-weekly.yaml; workflows/monthly-performance-review.yaml; workflows/multi-asset-opportunity-daily.yaml; workflows/shapiro-contrarian.yaml; workflows/stockbee-20pct-study-daily.yaml; workflows/stockbee-ep-daily.yaml; workflows/stockbee-fluency-loop.yaml; workflows/swing-opportunity-daily.yaml; workflows/trade-memory-loop.yaml
-      - spec: examples/workflows/multi-asset-opportunity-daily/replay.yaml
-      - schema: examples/workflows/multi-asset-opportunity-daily/replay-contract.schema.json
-      - tests: scripts/tests/test_workflow_replay_multi_asset.py; scripts/tests/test_workflow_replay.py; scripts/tests/test_workflow_replay_trade_memory.py
-      - assessed_base_commit: 917a9a6fa0784164728021ff93d862fc34367b56  # pragma: allowlist secret
-      - assessed_change: Issue 847 persistence locking and index validation; recorded commands rerun with this change
-      - assessed_date: '2026-11-21'
+      - command: python scripts/validate_skills_index.py --strict-metadata --strict-workflows (exit 0)
+      - workflows: workflows/core-portfolio-weekly.yaml, workflows/earnings-weekly.yaml, workflows/kanchi-dividend-weekly.yaml, workflows/monthly-performance-review.yaml, workflows/multi-asset-opportunity-daily.yaml, workflows/shapiro-contrarian.yaml, workflows/stockbee-20pct-study-daily.yaml, workflows/stockbee-ep-daily.yaml, workflows/stockbee-fluency-loop.yaml, workflows/swing-opportunity-daily.yaml, workflows/trade-memory-loop.yaml
+      - tests: python -m pytest -q scripts/tests/test_workflow_replay_core_portfolio.py (exit 0, 55 passed)
+      - tests: python -m pytest -q scripts/tests/test_production_verification_baseline.py scripts/tests/test_workflow_replay_multi_asset.py scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py (exit 0, 102 passed)
+      - tests: python -m pytest -q scripts/tests/test_workflow_replay_{earnings_weekly,ep,kanchi,market_regime,monthly,shapiro,swing,twenty_pct}.py (exit 0, 272 passed)
+      - core_portfolio_weekly_sha256: a4dc5d58c44e8d82cef363e1ee1f61cbde29610e3194a99a31358efb3c978ad8  # pragma: allowlist secret
+      - core_replay_spec_sha256: 5ecadbbdccc5bc7c81441166933854869b033fdebeaee48d82a47e281748f28c  # pragma: allowlist secret
+      - core_replay_schema_sha256: b02de8baeeca879eb940520b7fd8e05b6a58141d5e6026894bb8a40e8aa11157  # pragma: allowlist secret
+      - test_workflow_replay_core_portfolio_sha256: a450d688e4a25891342a07f96fc2ce966af0af051a10af40928011329b865a53  # pragma: allowlist secret
+      - assessed_base_commit: 3920d5178b8a69cfb3f329306a6660acbf6ddd89  # pragma: allowlist secret
+      - assessed_change: Issue 493 worktree with required reconciliation_report at step 2 and its checked handoff at step 4.
+      - assessed_date: '2026-12-18'
     end_to_end_replay:
       value: passed
-      rationale: Multi-asset step 6 combines manual_contract registration decisions with native_api thesis_ingest.ingest and thesis_store.link_report on temporary state in both replay variants; stored theses remain IDEA. Stockbee fluency and 20pct-study lesson logs are manual_contract fixtures without native append execution. The separate trade-memory-loop includes native persistence within its composite lesson step.
+      rationale: "Both core portfolio variants run the native comparator against fictional normalized snapshots. They test the gate separately from memory export. Allocation and rebalancing remain human decisions. The multi-asset replay still runs thesis ingestion and report linking on temporary state. No live brokerage access, orders or real memory edits are exercised."
       evidence:
-      - command: python3 scripts/workflow_replay.py check; exit 0; all current workflow golden variants match (not per-skill native coverage)
-      - tests: scripts/tests/test_workflow_replay_multi_asset.py; test_workflow_replay.py; test_workflow_replay_trade_memory.py; these suites plus test_production_verification_baseline.py pass 102 tests
-      - execution: scripts/workflow_replay.py _multi_register; composite manual_contract + native_api; skills/trader-memory-core/scripts/thesis_ingest.py and thesis_store.py
-      - spec + schema: examples/workflows/multi-asset-opportunity-daily/replay.yaml with replay-contract.schema.json and both golden trees
-      - assessed_base_commit: 917a9a6fa0784164728021ff93d862fc34367b56  # pragma: allowlist secret
-      - assessed_change: Issue 847 persistence locking and index validation; recorded commands rerun with this change
-      - assessed_date: '2026-11-21'
+      - command: python scripts/workflow_replay.py check (exit 0, 28 variants across 14 workflows, aggregate replay coverage)
+      - tests: scripts/tests/test_workflow_replay_core_portfolio.py covers both variants, rejected and altered inputs, and failure before publishing partial results
+      - execution: scripts/workflow_replay_pkg/steps_core_portfolio.py calls skills/portfolio-manager/scripts/reconcile_positions.py at steps 2 and 4. The memory input is examples/workflows/core-portfolio-weekly/replay-inputs/memory-snapshot.json.
+      - execution: examples/workflows/multi-asset-opportunity-daily/replay.yaml step 6 runs thesis_ingest.ingest and thesis_store.link_report. Stockbee lesson fixtures remain manual contracts.
+      - steps_core_portfolio_sha256: 25daa31ca67d09af57a322b166f17c578d56185e1e026faabe5a53a6dba2f676  # pragma: allowlist secret
+      - memory_snapshot_sha256: 5d01daef58cf0e2d1881d1e6e4ad3c88452fa223ff4e723b4a01a6fb7aa93099  # pragma: allowlist secret
+      - reconcile_positions_sha256: 47526e931b2d1c5734796349f03c7e0ba1684574478e2316fb0a1d81733122f7  # pragma: allowlist secret
+      - assessed_base_commit: 3920d5178b8a69cfb3f329306a6660acbf6ddd89  # pragma: allowlist secret
+      - assessed_change: Issue 493 worktree with the core portfolio gate and updated replay fixtures.
+      - assessed_date: '2026-12-18'
     security_review:
       value: not_verified
       rationale: "Issue #847 adds local lock-file coordination and index preflight to the prior #495 transport surface. Targeted regressions and independent code review do not establish a complete skill-specific security certification; this axis remains unverified."
