@@ -223,6 +223,7 @@ Use this checklist when evaluating any backtest:
 
 ### Bias Prevention
 - [ ] Strategy defined before testing?
+- [ ] Recorded how many distinct variants were tested, including rejected ones, and flagged any gaps in the history?
 - [ ] Hypothesis has economic logic?
 - [ ] Results aren't "too good to be true"?
 - [ ] Out-of-sample testing performed?

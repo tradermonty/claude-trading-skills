@@ -15,6 +15,9 @@ browse the [Skill Catalog](skill-catalog.md) or [Workflows](workflows.md)
 page, this page maps your situation to the right starting workflow in one
 short scan.
 
+**New to trading?** [Practice without risking money]({{ '/en/paper-trading/' | relative_url }}).
+Plan one fictional trade, record it in a separate journal and review your decision.
+
 If your situation does not match any line below, jump to
 [**`trading-skills-navigator`**](skills/trading-skills-navigator.md) and
 describe your goal in natural language — it returns the same workflow

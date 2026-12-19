@@ -58,11 +58,30 @@ def _generate_summary(results: list[dict]) -> dict:
     return summary
 
 
+def coverage_summary(coverage: dict, total: int) -> str:
+    """Describe coverage next to the post-filter count, before the display limit."""
+    message = (
+        f"Evaluated: {coverage['evaluated']} / {coverage['universe_size']} ({coverage['verdict']})."
+    )
+    if coverage["verdict"] != "complete":
+        if not total:
+            message += " The result is undetermined because evaluation is incomplete."
+        else:
+            message += " Coverage is incomplete. Ranked rows may include fallback scores."
+    reasons = coverage["not_evaluated_reasons"]
+    if reasons:
+        message += " Not evaluated: " + ", ".join(
+            f"{name} ({count})" for name, count in reasons.items()
+        )
+    return message
+
+
 def generate_json_report(
     results: list[dict],
     metadata: dict,
     output_path: str,
     all_results: list[dict] = None,
+    evaluation_coverage: dict = None,
 ) -> str:
     """Generate JSON report with schema_version "1.0".
 
@@ -71,6 +90,7 @@ def generate_json_report(
         metadata: Metadata dict (generated_at, lookback_days, etc.)
         output_path: Path to write JSON file
         all_results: All results for summary counts (defaults to results)
+        evaluation_coverage: Outcomes across the full calendar universe
 
     Returns:
         Path to the generated JSON file.
@@ -102,12 +122,19 @@ def generate_json_report(
                 "market_cap": r.get("market_cap"),
                 "sector": r.get("sector"),
                 "components": r.get("components", {}),
+                **(
+                    {"evaluation_unavailable": r["evaluation_unavailable"]}
+                    if "evaluation_unavailable" in r
+                    else {}
+                ),
             }
             for r in results
         ],
         "summary": summary,
         "sector_distribution": sector_distribution,
     }
+    if evaluation_coverage is not None:
+        report["evaluation_coverage"] = evaluation_coverage
 
     os.makedirs(
         os.path.dirname(output_path) if os.path.dirname(output_path) else ".", exist_ok=True
@@ -124,6 +151,7 @@ def generate_markdown_report(
     metadata: dict,
     output_path: str,
     all_results: list[dict] = None,
+    evaluation_coverage: dict = None,
 ) -> str:
     """Generate Markdown report with tables.
 
@@ -132,6 +160,7 @@ def generate_markdown_report(
         metadata: Metadata dict
         output_path: Path to write Markdown file
         all_results: All results for summary counts (defaults to results)
+        evaluation_coverage: Outcomes across the full calendar universe
 
     Returns:
         Path to the generated Markdown file.
@@ -148,7 +177,10 @@ def generate_markdown_report(
     lines.append("")
     lines.append(f"**Generated:** {now}")
     lines.append(f"**Lookback:** {lookback_days} days")
-    lines.append(f"**Total Screened:** {summary['total']}")
+    headline = f"**Total Screened:** {summary['total']}"
+    if evaluation_coverage is not None:
+        headline += " · " + coverage_summary(evaluation_coverage, summary["total"])
+    lines.append(headline)
     timing_unknown_count = metadata.get("timing_unknown_count")
     timing_candidates_total = metadata.get("timing_candidates_total")
     if timing_unknown_count is not None and timing_candidates_total is not None:
@@ -207,6 +239,12 @@ def generate_markdown_report(
         )
 
     lines.append("")
+
+    for row in results:
+        if row.get("evaluation_unavailable"):
+            components = ", ".join(row["evaluation_unavailable"])
+            lines.append(f"- **{row['symbol']}** used fallback scores for {components}.")
+            lines.append("")
 
     # Detailed cards for Grade A and B
     grade_ab = [r for r in results if r.get("grade") in ("A", "B")]

@@ -110,6 +110,13 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
 
 ### ステップ2: 結果のレビュー
 
+JSONの `evaluation_coverage` またはMarkdownの「評価済み銘柄数 / 全銘柄数」を確認します。
+分母は、絞り込みやAPI予算による件数制限を適用する前の決算カレンダーにある銘柄の重複を除いた数です。
+実測値に基づいて条件から外れた銘柄は評価済みに含めます。株価履歴や判定に必要な指標が
+不足した銘柄は含めません。`partial` または `not_evaluable` で候補が0件の場合は
+**判定不能** です。ランキングに入った銘柄も、代替スコアを使った指標がないか
+`evaluation_unavailable` で確認してください。
+
 1. 生成されたJSONおよびマークダウンレポートを読む
 2. スコアリングの解釈コンテキストとして `references/scoring_methodology.md` を読み込む
 3. アクション可能なセットアップとしてグレードAおよびBの銘柄に注目
@@ -143,6 +150,7 @@ python3 skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py \
 **スクリプト:**
 
 - `skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py`
+- `skills/earnings-trade-analyzer/scripts/evaluation_coverage.py`
 - `skills/earnings-trade-analyzer/scripts/fmp_client.py`
 - `skills/earnings-trade-analyzer/scripts/report_generator.py`
 - `skills/earnings-trade-analyzer/scripts/scorer.py`

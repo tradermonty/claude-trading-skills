@@ -15,10 +15,16 @@ from __future__ import annotations
 
 import math
 
-from _market_calendar import previous_full_session_index
+from _market_calendar import (
+    CalendarUnavailableError,
+    _schedule,
+    parse_session_date,
+    previous_full_session_index,
+)
 from models import DDRecord, DistributionDayRule
 
 EPSILON = 1e-12
+D25_PRIOR_SESSIONS = 50
 
 
 def detect_distribution_days(
@@ -129,6 +135,67 @@ def count_active_in_window(
     (which would be age 0..N-1).
     """
     return sum(1 for r in records if r.status == "active" and r.age_sessions <= max_age_sessions)
+
+
+def _complete_d25_history(history: list[dict], rule: DistributionDayRule) -> bool:
+    """Check all 26-bar windows and the oldest detection's volume reference."""
+    oldest = D25_PRIOR_SESSIONS + 25
+    if len(history) < oldest + 2:
+        return False
+    days = [parse_session_date(row["date"]) for row in history]
+    try:
+        reference, _ = previous_full_session_index("XNYS", days, oldest)
+        if reference is None:
+            return False
+        # Match the whole sequence. A holiday placeholder can mask a missing
+        # session even when the number of rows appears correct.
+        _, _, schedule = _schedule("XNYS", days[reference], days[0])
+    except CalendarUnavailableError:
+        return False
+    if days[: reference + 1] != list(schedule.index.date[::-1]):
+        return False
+    for i, row in enumerate(history[: reference + 1]):
+        if not _has_valid_volume(row) or isinstance(row["volume"], bool):
+            return False
+        if i <= oldest and not _has_valid_detection_pair(row, history[i + 1]):
+            return False
+        if i < oldest and rule.invalidation_price_source == "high":
+            high = row.get("high")
+            if type(high) not in (int, float) or not row["close"] <= high < math.inf:
+                return False
+    return True
+
+
+def d25_percentile(
+    current: int, history: list[dict], records: list[DDRecord], rule: DistributionDayRule
+) -> dict | None:
+    """Midrank against the same symbol's previous 50 complete d25 counts."""
+    if not _complete_d25_history(history, rule):
+        return None
+    # Today's active list loses DDs that were active on a comparison date.
+    # Use all detections and apply their first invalidation only from that day.
+    days = [str(row["date"])[:10] for row in history[: D25_PRIOR_SESSIONS + 1]]
+    relevant = [r for r in records if r.dd_index <= D25_PRIOR_SESSIONS + 25]
+    if any(r.invalidation_price is None for r in relevant):
+        return None
+    max_age = min(rule.expiration_sessions, 25)
+    counts = [
+        sum(
+            1
+            for r in relevant
+            if 0 <= r.dd_index - i <= max_age
+            and (r.invalidation_date is None or str(r.invalidation_date)[:10] > day)
+        )
+        for i, day in enumerate(days[1:], start=1)
+    ]
+    below = sum(count < current for count in counts)
+    return {
+        "value": 100 * (below + 0.5 * counts.count(current)) / len(counts),
+        "sample_size": len(counts),
+        "tie_method": "midrank",
+        "first_date": days[-1],
+        "last_date": days[1],
+    }
 
 
 def _has_valid_detection_pair(today: dict, yesterday: dict) -> bool:

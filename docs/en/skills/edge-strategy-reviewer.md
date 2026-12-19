@@ -86,6 +86,8 @@ python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
 
 ## 5. Workflow
 
+When discussing overfitting, expect the question **“How many distinct variants did you test, including the ones you rejected?”** A single draft may be the survivor of many tests. Report zero if nothing was tested and “unknown” if the history is missing. This context stays separate from the C2 score and verdict.
+
 1. Load draft YAML files from `--drafts-dir` or a single `--draft` file
 2. Evaluate each draft against 8 criteria (C1-C8) with weighted scoring
 3. Compute confidence score (weighted average of all criteria)
