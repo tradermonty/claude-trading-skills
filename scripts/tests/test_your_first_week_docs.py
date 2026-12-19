@@ -87,6 +87,13 @@ def test_guides_cover_all_seven_days_and_readmes_link_them() -> None:
     assert "[最初の1週間](docs/ja/your-first-week.md)" in _read(ROOT / "README.ja.md")
 
 
+@pytest.mark.parametrize("language", ["en", "ja"])
+@pytest.mark.parametrize("page", ["getting-started.md", "your-first-week.md"])
+def test_onboarding_guides_show_repository_python_range(language: str, page: str) -> None:
+    support = json.loads(_read(ROOT / "config/python-support.json"))
+    assert support["root_project"] in _read(ROOT / "docs" / language / page)
+
+
 @pytest.mark.parametrize("guide", [EN_GUIDE, JA_GUIDE])
 def test_navigator_command_returns_the_documented_no_api_workflow(guide: Path) -> None:
     documented = _command_tokens(NAVIGATOR_COMMAND_RE, guide)
