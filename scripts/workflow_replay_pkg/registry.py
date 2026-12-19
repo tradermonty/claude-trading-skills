@@ -169,10 +169,12 @@ EXECUTORS: dict[str, ExecutorRegistration] = {
     "market_regime_exposure": ExecutorRegistration("native_cli", _market_regime_exposure),
     "core_portfolio_snapshot": ExecutorRegistration("manual_contract", _core_portfolio_snapshot),
     "core_portfolio_allocation": ExecutorRegistration(
-        "manual_contract", _core_portfolio_allocation
+        "composite", _core_portfolio_allocation, ("native_api", "manual_contract")
     ),
     "core_portfolio_dividend": ExecutorRegistration("native_api", _core_portfolio_dividend),
-    "core_portfolio_rebalance": ExecutorRegistration("manual_contract", _core_portfolio_rebalance),
+    "core_portfolio_rebalance": ExecutorRegistration(
+        "composite", _core_portfolio_rebalance, ("native_api", "manual_contract")
+    ),
     "core_portfolio_journal": ExecutorRegistration("manual_contract", _core_portfolio_journal),
     "monthly_aggregate": ExecutorRegistration("manual_contract", _monthly_aggregate),
     "monthly_postmortem": ExecutorRegistration(

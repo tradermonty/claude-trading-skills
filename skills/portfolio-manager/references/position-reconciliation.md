@@ -1,7 +1,7 @@
 # Read-only broker / trader-memory reconciliation
 
-Run this manual gate after fetching holdings and **before** allocation or rebalance
-review in `core-portfolio-weekly`. Compare actual remaining positions with the
+Compare snapshots after fetching holdings and **before** allocation or rebalance
+review in `core-portfolio-weekly`. Check actual remaining positions against the
 trader's recorded lifecycle. Never place orders, edit theses, or silently repair
 mismatches through this tool.
 
@@ -36,12 +36,10 @@ Create two local JSON files with this contract (fictional example):
   agrees before taking the absolute value. Resolve inconsistent signs manually.
   Omit cash; do not omit unsupported options, crypto or futures to get a pass:
   any such instrument makes this equity-only gate unsuitable and requires review.
-- Obtain **both ACTIVE and PARTIALLY_CLOSED** memory records. `thesis_store.py list`
-  (or `query()` / `list_active()`) returns lightweight index entries, not complete
-  position records; `list_active()` alone also misses partial closes. First run
-  the read-only `doctor` command to check file/index consistency, then enumerate
-  both statuses and load each full thesis with `get` / `get()` and validate it
-  using `validate_thesis()`. Do not run `rebuild-index` as part of this gate.
+- Export **both ACTIVE and PARTIALLY_CLOSED** records from a frozen memory
+  directory using the procedure below. The lightweight index alone lacks
+  quantities, and `list_active()` also misses partial closes. If the index and
+  thesis files disagree, stop. Do not run `rebuild-index` as part of this gate.
 - For memory equities, map `ticker` to symbol, direction to **LONG** (the current
   equity lifecycle is long-only), and `position.shares_remaining` to quantity.
   Never use original `position.shares` for a trimmed position. Missing remaining
@@ -114,7 +112,29 @@ python3 skills/portfolio-manager/scripts/normalize_alpaca_positions.py \
 The bundled native fixture includes a short position. It demonstrates conversion,
 not a successful match against current long-only memory. Review its direction
 mismatch manually; it never authorizes orders. After normalization, prepare the
-complete ACTIVE/PARTIALLY_CLOSED memory snapshot above and run the comparison.
+complete ACTIVE/PARTIALLY_CLOSED memory snapshot and run the comparison.
+
+## Export remaining shares from trader memory
+
+Use Trader Memory Core's standalone exporter in the same Python environment as
+the thesis store. Freeze the store and the broker view at the same instant.
+Privately verify each open thesis against the account and prepare a local JSON
+object mapping **every** open thesis ID to the same account alias. For example,
+`{"th_aapl_div_20260314_a3f1": "paper_demo"}` covers a single open thesis.
+Replace the ID, alias, paths and capture time with your verified values.
+
+```bash
+python3 skills/trader-memory-core/scripts/export_memory_positions.py \
+  --state-dir state/theses --account-map reports/thesis-accounts.json \
+  --account-scope paper_demo --as-of 2026-10-20T12:00:00Z \
+  --confirm-complete --output reports/memory-normalized.json
+```
+
+Choose a new private output path outside the store. The exporter checks the
+index against the full records and uses `position.shares_remaining`. Missing
+or extra IDs, mixed account aliases, duplicate symbols or unsupported open
+positions block export. Stop on any error. Keep the account map private.
+See `trader-memory-core/references/reconciliation-export.md` for details.
 
 ## Compare and stop on unresolved differences
 
@@ -169,15 +189,11 @@ export. `can_continue` permits only the **manual allocation review**, never orde
 or automatic thesis changes. Repair discrepancies through separately reviewed
 broker or trader-memory lifecycle actions, then capture and compare again.
 
-## Preparation status
+## Offline weekly replay
 
-This is an offline comparison tool plus a documented manual workflow gate.
-Saved native broker lists can now be normalized locally with the explicit
-operator assertions above. Live broker capture, automatic complete memory
-export/account attribution, and machine-enforced replay gating remain follow-up
-work under Issue #493.
-The existing `core-portfolio-weekly` replay fixtures demonstrate the earlier
-holdings/allocation/dividend/rebalance/journal contracts; they do **not** execute
-or verify this new reconciliation gate. Passing those historical replays is
-regression evidence only. Keep Issue #493 open until those remaining integration
-and end-to-end requirements are verified.
+Both variants of `core-portfolio-weekly` compare the fictional broker and
+memory snapshots before allocation in step 2. Step 4 repeats the comparison
+and verifies the report before reviewing rebalance actions. An unresolved
+mismatch blocks further review. The replay exercises the comparator with
+saved inputs. It cannot establish live account ownership, completeness or
+freshness. Verify these yourself each time you prepare a real comparison.

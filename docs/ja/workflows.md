@@ -54,6 +54,7 @@ permalink: /ja/workflows/
 | 成果物 | 生成ステップ | 必須 | 下流ヒント |
 |---|---|---|---|
 | `holdings_snapshot` | 1 | あり | `monthly-performance-review` |
+| `reconciliation_report` | 2 | あり | — |
 | `allocation_report` | 2 | あり | — |
 | `dividend_review_findings` | 3 | なし | — |
 | `rebalance_actions` | 4 | あり | — |
@@ -65,11 +66,11 @@ permalink: /ja/workflows/
 
 - 出力: `holdings_snapshot`
 
-**ステップ 2: 資産配分と集中度を確認する** （判断ゲート） → `portfolio-manager`
+**ステップ 2: 保有残高を照合してから資産配分と集中度を確認する** （判断ゲート） → `portfolio-manager`
 
 - 入力: `holdings_snapshot`
-- 出力: `allocation_report`
-- **判断:** 資産配分の確認前に、同一口座の完全なブローカー保有情報とACTIVE・ PARTIALLY_CLOSEDのメモリ残数量をreconcile_positions.pyで照合し、 JSON・Markdownのreconciliation_reportを保存する。can_continueがfalse、または網羅性・口座帰属・鮮度が未確認ならここで停止する。一致を確認後、セクター別および個別銘柄の集中度は目標範囲内か。範囲外の場合、トレーダーはどのような具体的な再配分を提案するか。
+- 出力: `reconciliation_report`, `allocation_report`
+- **判断:** export_memory_positions.pyでメモリの保有残高を読み出す。資産配分の確認前に、同一口座の完全なブローカー保有情報とACTIVE・ PARTIALLY_CLOSEDのメモリ残数量をreconcile_positions.pyで照合し、 JSON・Markdownのreconciliation_reportを保存する。can_continueがfalse、または網羅性・口座帰属・鮮度が未確認ならここで停止する。一致を確認後、セクター別および個別銘柄の集中度は目標範囲内か。範囲外の場合、トレーダーはどのような具体的な再配分を提案するか。
 
 **ステップ 3: 配当の健全性を確認する（T1-T5異常チェック）** （任意） → `kanchi-dividend-review-monitor`
 
@@ -78,9 +79,9 @@ permalink: /ja/workflows/
 
 **ステップ 4: リバランス対応を決定する** （判断ゲート） → `portfolio-manager`
 
-- 入力: `allocation_report`, `dividend_review_findings`
+- 入力: `holdings_snapshot`, `reconciliation_report`, `allocation_report`, `dividend_review_findings`
 - 出力: `rebalance_actions`
-- **判断:** 来週実行するリバランス対応はあるか。ポジションサイズを含む具体的な買い・売り・保有継続の一覧を確認する。
+- **判断:** 照合結果を再確認し、残高や記録に変更があれば停止する。来週実行するリバランス対応はあるか。ポジションサイズを含む具体的な買い・売り・保有継続の一覧を確認する。
 
 **ステップ 5: 週次レビューを記録する** → `trader-memory-core`
 
@@ -90,7 +91,7 @@ permalink: /ja/workflows/
 **手動レビュー:**
 
 - 資産配分・リバランスの確認前に照合レポートの一致を確認し、不一致は手動で解決して再照合する。
-- 照合は現時点で手動ゲートであり、既存replayのfixtureはこのゲートを実行・強制しない。
+- オフライン再生ではサンプルの残高を配分確認前とリバランス判断前に照合する。実際の口座では、口座の対応付け、取得時点、網羅性を人が確認する。
 - 保有銘柄のスナップショットが実際の証券口座（AlpacaまたはCSV）の状態を反映していることを確認する。
 - リバランス注文はブローカーで手動入力し、自動執行されないことを確認する。
 - dividend_review_findings がT1-T5の問題を示した場合、解決するまで買い増しを見送る。

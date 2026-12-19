@@ -23,12 +23,21 @@ holdings, allocation, rebalance plan, and journal entry use identical values so
 the focused contract test can recompute totals and detect hand-off drift.
 Nothing here places or schedules an order.
 
-## Reconciliation preparation (Issue #493)
+## Reconciliation gate (Issue #493)
 
-The current workflow requires a manual broker / trader-memory reconciliation
-before allocation review. Follow the
-[normalization and comparison guide](../../../skills/portfolio-manager/references/position-reconciliation.md)
-(from the repository root, under `skills/portfolio-manager/references/`).
-These historical replay fixtures do not execute or enforce the new gate; their
-passing status is regression evidence for the earlier contracts only. Automatic
-exports, account attribution and replay gating remain follow-up work.
+Both variants call Portfolio Manager's [native comparator](../../../skills/portfolio-manager/scripts/reconcile_positions.py)
+before reading the allocation decision. The broker side comes from the step 1
+holdings, including explicit long equity positions, a complete snapshot assertion,
+a fictional account alias and a capture instant. The independent [memory snapshot](replay-inputs/memory-snapshot.json)
+represents the remaining shares of ACTIVE and PARTIALLY_CLOSED theses. The two
+timestamps express the same instant in different time zones.
+
+Inspect the [JSON report](sample-run/02_reconciliation_report.json) and
+[Markdown summary](sample-run/02_reconciliation_report.md). Step 4 repeats
+the comparison and checks both files before reading the proposed rebalance.
+Missing, stale, ambiguous or mismatched inputs stop replay and leave any previous
+output directory untouched. For a manual check, follow the
+[normalization and comparison guide](../../../skills/portfolio-manager/references/position-reconciliation.md).
+
+The fixtures assume verified attribution and completeness. They do not access a
+broker or a personal thesis store. A match only allows manual allocation review.
