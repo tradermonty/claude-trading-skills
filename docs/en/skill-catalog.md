@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 86 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 87 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -115,6 +115,7 @@ A comprehensive catalog of all 86 Claude Trading Skills organized by category. B
 | `stockbee-momentum-burst-screener` | `workflow_step` | — |
 | `stockbee-setup-fluency-trainer` | `workflow_step` | — |
 | `strategy-pivot-designer` | `research_only` | — |
+| `strategy-portfolio-analyzer` | `research_only` | — |
 | `strategy-research-journal` | `research_only` | — |
 | `technical-analyst` | `workflow_step` | — |
 | `theme-detector` | `workflow_step` | — |
@@ -195,6 +196,7 @@ A comprehensive catalog of all 86 Claude Trading Skills organized by category. B
 | **Pair Trade Screener** | Statistical arbitrage via cointegration testing. Calculates hedge ratios, mean-reversion speed (half-life), and z-score entry/exit signals | <span class="badge badge-api">FMP Required</span> |
 | **Stanley Druckenmiller Investment** | Encodes Druckenmiller's macro positioning philosophy: liquidity analysis, asymmetric risk/reward, conviction sizing, and loss-cutting discipline | <span class="badge badge-free">No API</span> |
 | **Strategy Pivot Designer** | Detects backtest stagnation and generates structurally different pivot proposals. 4 deterministic triggers, 3 pivot techniques across 8 strategy archetypes | <span class="badge badge-free">No API</span> |
+| **[Strategy Portfolio Analyzer]({{ '/en/skills/strategy-portfolio-analyzer/' | relative_url }})** | Compares explicit, fully funded, long-only allocations of one capital across strategies: a candidate funded from named sources, same-capital cash and passive alternatives, leave-one-out and a fixed grid. Reports returns-based and holdings-based redundancy separately, risk contributions, signed metric differences, crisis benefit versus normal-period drag and limit breaches. Never optimizes weights or authorizes trading. Beta; first increment. The auditor pair export and journal export arrive later | <span class="badge badge-free">No API</span> |
 
 ---
 
@@ -324,6 +326,7 @@ A comprehensive catalog of all 86 Claude Trading Skills organized by category. B
 - **[Backtest Expert]({{ '/en/skills/backtest-expert/' | relative_url }})** -- Professional-grade backtesting framework
 - **[manifoldbt Backtester]({{ '/en/skills/manifoldbt-backtester/' | relative_url }})** -- Executes a strategy spec and produces the metrics backtest-expert scores
 - **Strategy Pivot Designer** -- Generate new approaches when optimization stalls
+- **[Strategy Portfolio Analyzer]({{ '/en/skills/strategy-portfolio-analyzer/' | relative_url }})** -- Compare what funding a candidate does to a multi-strategy portfolio, against cash and passive controls
 - **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** -- Keep an append-only record of every trial, revision, rejection and holdout view
 
 ---
@@ -402,6 +405,7 @@ A comprehensive catalog of all 86 Claude Trading Skills organized by category. B
 | Stockbee Momentum Burst Screener | Required | -- | -- |
 | Stockbee Setup Fluency Trainer | Optional | -- | -- |
 | Strategy Pivot Designer | -- | -- | -- |
+| Strategy Portfolio Analyzer | -- | -- | -- |
 | Technical Analyst | Optional | -- | -- |
 | Theme Detector | Optional | Recommended | -- |
 | Trade Hypothesis Ideator | -- | -- | -- |
