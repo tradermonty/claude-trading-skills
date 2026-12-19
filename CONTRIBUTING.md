@@ -52,25 +52,31 @@ it needs and what to do if they are missing. For a new skill, follow the
 [creation checklist](CLAUDE.md#creating-a-new-skill).
 
 1. Register the skill in [skills-index.yaml](skills-index.yaml), including its
-   API requirements. Add tests and a `scripts/requirements.txt` for executable
-   helpers. Register new test paths in `pyproject.toml` where appropriate.
-2. Run `uv run --no-sync python scripts/generate_catalog_from_index.py`.
+   API requirements. Add tests and register new test paths in `pyproject.toml`
+   where appropriate. For executable Python helpers, declare dependencies in
+   `skills/<skill-name>/requirements.txt`. Use `# stdlib-only` when the helpers
+   use only the standard library.
+2. Update the skill count, category entry and API Requirements Matrix row in
+   both the [English](docs/en/skill-catalog.md) and [Japanese](docs/ja/skill-catalog.md)
+   catalogs. If adding a category, include it in both catalogs and both READMEs.
+3. Run `uv run --no-sync python scripts/generate_catalog_from_index.py`.
    Check the English and Japanese README descriptions and API sections.
    For skills requiring keys, check the provider entries against the actual
    modes and prerequisites. Edit the index to correct generated blocks.
-3. Add the category entry and API Requirements Matrix row in both the
-   [English](docs/en/skill-catalog.md) and [Japanese](docs/ja/skill-catalog.md)
-   catalogs. If adding a category, include it in both catalogs and both READMEs.
-4. Run `uv run --no-sync python scripts/generate_skill_docs.py --skill <skill-name>`
-   with the directory name in place of `<skill-name>`. Review the generated English page,
-   Japanese stub and indexes. Update [handwritten guides](docs/README.md)
-   directly.
-5. After index or workflow changes, run
-   `uv run --no-sync python skills/trading-skills-navigator/scripts/build_snapshot.py`. Run
-   `uv run --no-sync python scripts/package_skills.py --skill <skill-name>`
+4. After index or workflow changes, run
+   `uv run --no-sync python skills/trading-skills-navigator/scripts/build_snapshot.py`.
+   Run `uv run --no-sync python scripts/generate_quality_dashboard.py` when its
+   inputs change, including the skill index.
+5. Run `uv run --no-sync python scripts/package_skills.py --skill <skill-name>`
    for each changed skill and repeat with `--check`. For plugin skills run
    `uv run --no-sync python scripts/sync_plugin_skills.py` and repeat with
-   `--check`. Include the corresponding generated changes in your PR.
+   `--check`. Replace `<skill-name>` with the directory name in these commands.
+6. With the package in place, run
+   `uv run --no-sync python scripts/generate_skill_docs.py --skill <skill-name> --overwrite`.
+   Review the generated English page, Japanese stub and indexes. Update
+   [handwritten guides](docs/README.md) directly. Run
+   `uv run --no-sync python scripts/generate_skill_docs.py --check` and
+   include the corresponding generated changes in your PR.
 
 The [maintenance runbook](docs/dev/maintenance-runbook.md) maps changes to
 generators and validation commands.

@@ -106,7 +106,8 @@ def test_community_guides_are_reachable_from_both_readmes() -> None:
             assert f"]({guide})" in readme, (filename, guide)
             assert (ROOT / guide).is_file(), guide
     guide = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
-    assert "financial advice" in guide.lower()
+    assert "no financial advice" in guide.lower()
+    assert "skills/<skill-name>/requirements.txt" in guide
     assert "contributor-covenant.org/" in (ROOT / "CODE_OF_CONDUCT.md").read_text(encoding="utf-8")
 
 
