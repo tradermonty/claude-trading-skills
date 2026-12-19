@@ -100,21 +100,26 @@ Claude Trading Skillsのインストール方法、APIキーの設定、最初�
 
 ### Claude Web App で試す: TraderMonty Research プラグイン
 
-TraderMonty Research は、このリポジトリのスキルの一部を Claude のプラグインディレクトリに載せた版です。Python も API キーも不要で、Claude の Web 検索を使って動きます。今入っているスキルは、個別銘柄の分析（`us-stock-analysis`）、相場を動かしたニュースの順位付け（`market-news-analyst`）、トレード研究の統計手法の選び方（`quant-method-selector`）の3つです。
+TraderMonty Research は、このリポジトリのスキルの一部を Claude のプラグインディレクトリに載せた版です。Python も API キーも不要で、Claude の Web 検索を使って動きます。最初に公開された版のスキルは、個別銘柄の分析（`us-stock-analysis`）、相場を動かしたニュースの順位付け（`market-news-analyst`）、トレード研究の統計手法の選び方（`quant-method-selector`）の3つです。現在のソースはこれにニュース見出しからの18か月シナリオ（`scenario-analyzer`）を加えたもので、0.2.0 以降の版には4つ入っています。この版の元になっているリストは `directory/edition.json` です。スキルを追加する更新はディレクトリ側で拒否されることがあるため、リスティングはソースより1版古いことがあります。シナリオ分析を頼んで `scenario-analyzer` が答えなければ3つの版なので、次の節の `.skill` アップロードで追加できます。
 
 1. [claude.ai](https://claude.ai) にサインインし、**Customize > Plugins** を開きます。
 2. `TraderMonty` で検索し、**TraderMonty Research** を開きます。[プラグインのページ](https://claude.ai/customize/plugins/id/e1541e8f-0710-4566-945e-448eb1ae5f72%40anthropic-plugin-directory)を直接開いてもかまいません。
 3. **Add** を押します。ボタンが **Added** に変わります。
 4. **Try in chat** を押すか新しいチャットを始め、「AAPL を分析して」や「今週の相場を動かしたニュースは？」のように頼みます。
 
+この検索が利用可否の確認です。アカウントやプランで TraderMonty Research が見つからない場合は、その版は利用できないので、次の節の `.skill` 個別アップロードが代替手段になります。
+
 このリポジトリのほかのスキルは、まだこの版に入っていません。Web App でほかのスキルを使うには、次の節の方法で1つずつアップロードします。
 
 ### Claude Web App で個別のスキルをアップロードする
 
-1. `skill-packages/` ディレクトリから使いたいスキルの `.skill` ファイル（ZIP形式）をダウンロードします。
+1. [GitHub Releases](https://github.com/tradermonty/claude-trading-skills/releases/latest) が空の場合は、[スキル一覧](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages)で使いたいファイル（例 `position-sizer.skill`）を開き、**Download raw file** を押します。`main` は開発版です。複数のファイルを組み合わせる場合は同じコミットから取得してください。
+   タグ付きのリリースがある場合はそちらを優先し、同じタグの `.skill` と `SHA256SUMS` を取得して[ハッシュを確認](https://github.com/tradermonty/claude-trading-skills/blob/main/docs/dev/release-compatibility.md)します。他のコミットのファイルにこのチェックサムは使えません。
 2. 個人アカウントでは **Settings > Capabilities** を開き、**Code execution and file creation** を有効にします。Team/Enterpriseでは組織オーナーによるSkillsの有効化が必要な場合があります。
 3. **Customize > Skills** を開き、ダウンロードした `.skill` ファイルをアップロードします。
 4. スキルが Customize > Skills に表示されることを確認し、必要に応じて有効化します。
+
+GitHub の **Code > Download ZIP** はリポジトリ全体を保存するため、アップロードには使えません。
 
 > アカウント別の設定とトラブルシューティングは、Anthropicの[最新のSkillsヘルプ](https://support.claude.com/en/articles/12512180-use-skills-in-claude)を参照してください。
 {: .note }

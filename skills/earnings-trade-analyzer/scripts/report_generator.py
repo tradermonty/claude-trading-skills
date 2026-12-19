@@ -10,6 +10,8 @@ import json
 import os
 from datetime import datetime
 
+from _report_provenance import documented
+
 
 def _format_market_cap(market_cap):
     """Format market cap in human-readable format."""
@@ -112,7 +114,7 @@ def generate_json_report(
     )
 
     with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2)
+        json.dump(documented(report), f, indent=2)
 
     return output_path
 

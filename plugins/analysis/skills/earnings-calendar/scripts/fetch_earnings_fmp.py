@@ -13,10 +13,14 @@ Usage:
     # With API key as argument
     python fetch_earnings_fmp.py 2025-11-03 2025-11-09 YOUR_API_KEY
 
+    # Include acquisition details for a saved report
+    python fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
+
     # Help
     python fetch_earnings_fmp.py --help
 """
 
+import argparse
 import json
 import math
 import os
@@ -24,6 +28,7 @@ import sys
 from datetime import datetime
 from typing import Optional
 
+from _report_provenance import capture, documented
 from fmp_client import FMPClient
 
 # Machine-readable zero-result reasons (Issue #969). One ZERO_RESULT_REASON=<code> line on
@@ -66,7 +71,7 @@ def _usable_market_cap(profile) -> Optional[float]:
 
 
 def _classify_symbol(profile, min_cap: float, us_only: bool, us_exchanges) -> str:
-    """Decision for one symbol: a rejecting filter, or why it could not be evaluated."""
+    """Identify a pass, a measured rejection or a reason the symbol could not be evaluated."""
     if not isinstance(profile, dict) or not profile:
         return "no_profile"
     cap = _usable_market_cap(profile)
@@ -77,33 +82,26 @@ def _classify_symbol(profile, min_cap: float, us_only: bool, us_exchanges) -> st
     if not us_only:
         return "passed"
     exchange = profile.get("exchange")
-    if not isinstance(exchange, str):
+    if not isinstance(exchange, str) or not exchange.strip():
         return "no_exchange"
     return "passed" if exchange in us_exchanges else "non_us"
 
 
-def explain_empty_filter(earnings, profiles, min_cap, us_only, us_exchanges) -> str:
-    """Reason code for a run whose market-cap/exchange filter left zero rows.
-
-    Inverse accounting: a symbol counts as evaluated only if a named criterion rejected it
-    on usable data. Any symbol that could not be evaluated (no profile, no usable
-    marketCap, missing exchange) makes the run a data failure (exit 1), never a quiet day.
-    """
-    symbols = {e.get("symbol") for e in earnings if isinstance(e, dict) and e.get("symbol")}
-    if not symbols:
+def _no_output_reason(decisions: dict[str, str]) -> Optional[str]:
+    """Return None only when at least one symbol passed and every symbol was evaluated."""
+    outcomes = set(decisions.values())
+    if not outcomes:
         return "no_earnings_rows"
-    decisions = {
-        s: _classify_symbol(profiles.get(s), min_cap, us_only, us_exchanges) for s in symbols
-    }
-    unevaluated = {d for d in decisions.values() if d in _UNEVALUATED_CODES}
+    unevaluated = outcomes.intersection(_UNEVALUATED_CODES)
     if unevaluated:
-        if len(unevaluated) == 1 and all(d in unevaluated for d in decisions.values()):
+        if len(outcomes) == 1:
             return _UNEVALUATED_CODES[next(iter(unevaluated))]
         return "incomplete_profile_evaluation"
-    rejected = set(decisions.values())
-    if rejected == {"below_cap"}:
+    if "passed" in outcomes:
+        return None
+    if outcomes == {"below_cap"}:
         return "all_below_market_cap_floor"
-    if rejected == {"non_us"}:
+    if outcomes == {"non_us"}:
         return "all_non_us_exchange"
     return "mixed_filters_rejected_all"
 
@@ -150,7 +148,7 @@ class FMPEarningsCalendar:
                 )
             elif "HTTP 429" in error or "rate limit" in error.lower():
                 print("❌ ERROR: Rate limit exceeded", file=sys.stderr)
-                print("Free tier: 250 calls/day. Consider upgrading.", file=sys.stderr)
+                print("Check your plan's remaining quota before retrying.", file=sys.stderr)
             else:
                 print(f"❌ ERROR: Unexpected error: {error}", file=sys.stderr)
             return None
@@ -207,58 +205,37 @@ class FMPEarningsCalendar:
         return profiles
 
     def filter_by_market_cap(self, earnings: list[dict], profiles: dict[str, dict]) -> list[dict]:
-        """
-        Filter earnings by minimum market cap and enrich with company data
+        """Return the matching rows for callers that only need the filter."""
+        filtered, _ = self.evaluate_profiles(earnings, profiles)
+        return filtered
 
-        Args:
-            earnings: List of earnings announcements
-            profiles: Dictionary of company profiles
-
-        Returns:
-            Filtered and enriched list of earnings
-        """
+    def evaluate_profiles(
+        self, earnings: list[dict], profiles: dict[str, dict]
+    ) -> tuple[list[dict], dict[str, str]]:
+        """Keep each matching announcement, with one filter decision per distinct symbol."""
         filtered = []
+        decisions = {}
 
         for earning in earnings:
             symbol = earning.get("symbol")
             if not symbol:
                 continue
+            if symbol not in decisions:
+                decisions[symbol] = _classify_symbol(
+                    profiles.get(symbol), self.MIN_MARKET_CAP, self.us_only, self.US_EXCHANGES
+                )
+            if decisions[symbol] != "passed":
+                continue
 
-            profile = profiles.get(symbol)
+            profile = profiles[symbol]
+            earning["marketCap"] = profile["marketCap"]
+            earning["companyName"] = profile.get("companyName", symbol)
+            earning["sector"] = profile.get("sector", "N/A")
+            earning["industry"] = profile.get("industry", "N/A")
+            earning["exchange"] = profile.get("exchange", "N/A")
+            filtered.append(earning)
 
-            # Filter by market cap and exchange
-            if profile:
-                market_cap = _usable_market_cap(profile)
-                if market_cap is None or market_cap < self.MIN_MARKET_CAP:
-                    continue
-
-                exchange = profile.get("exchange", "N/A")
-
-                # Filter by US exchanges if us_only is True
-                if self.us_only and exchange not in self.US_EXCHANGES:
-                    continue
-
-                # Enrich with profile data
-                earning["marketCap"] = market_cap
-                earning["companyName"] = profile.get("companyName", symbol)
-                earning["sector"] = profile.get("sector", "N/A")
-                earning["industry"] = profile.get("industry", "N/A")
-                earning["exchange"] = exchange
-
-                filtered.append(earning)
-
-        if self.us_only:
-            print(
-                f"✓ Filtered to {len(filtered)} US mid-cap+ companies (>${self.MIN_MARKET_CAP / 1e9:.0f}B)",
-                file=sys.stderr,
-            )
-        else:
-            print(
-                f"✓ Filtered to {len(filtered)} mid-cap+ companies (>${self.MIN_MARKET_CAP / 1e9:.0f}B)",
-                file=sys.stderr,
-            )
-
-        return filtered
+        return filtered, decisions
 
     def normalize_timing(self, time_value: Optional[str]) -> str:
         """
@@ -363,7 +340,22 @@ class FMPEarningsCalendar:
         )
 
 
-def get_api_key() -> Optional[str]:
+def _parse_cli():
+    """Keep usage errors on stderr and never echo unrecognized arguments (possibly keys)."""
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("start_date", nargs="?")
+    parser.add_argument("end_date", nargs="?")
+    parser.add_argument("api_key", nargs="?")
+    parser.add_argument("--with-provenance", action="store_true")
+    args, unknown = parser.parse_known_args()
+    if unknown:
+        print("❌ ERROR: Unexpected arguments", file=sys.stderr)
+        print_usage()
+        sys.exit(1)
+    return args
+
+
+def get_api_key(args=None) -> Optional[str]:
     """
     Get API key from environment or command line
 
@@ -371,8 +363,10 @@ def get_api_key() -> Optional[str]:
         API key or None
     """
     # Method 1: Command line argument (position 3)
-    if len(sys.argv) >= 4:
-        api_key = sys.argv[3]
+    if args is None:
+        args = _parse_cli()
+    if args.api_key is not None:
+        api_key = args.api_key
         print("✓ API key provided via command line argument", file=sys.stderr)
         return api_key
 
@@ -415,7 +409,10 @@ def validate_date(date_str: str) -> bool:
 def print_usage():
     """Print usage instructions"""
     print("Usage:", file=sys.stderr)
-    print("  python fetch_earnings_fmp.py START_DATE END_DATE [API_KEY]", file=sys.stderr)
+    print(
+        "  python fetch_earnings_fmp.py START_DATE END_DATE [API_KEY] [--with-provenance]",
+        file=sys.stderr,
+    )
     print("", file=sys.stderr)
     print("Arguments:", file=sys.stderr)
     print("  START_DATE  Start date in YYYY-MM-DD format", file=sys.stderr)
@@ -429,10 +426,15 @@ def print_usage():
     print("  python fetch_earnings_fmp.py 2025-11-03 2025-11-09 your-key", file=sys.stderr)
     print("", file=sys.stderr)
     print("Output:", file=sys.stderr)
-    print("  JSON data is written to stdout", file=sys.stderr)
+    print("  stdout contains a JSON array by default", file=sys.stderr)
+    print(
+        "  --with-provenance wraps it in an object with results and data_provenance",
+        file=sys.stderr,
+    )
     print("  Progress messages are written to stderr", file=sys.stderr)
 
 
+@capture
 def main():
     """Main execution"""
     # Check for help flag
@@ -441,14 +443,14 @@ def main():
         sys.exit(0)
 
     # Validate arguments
-    if len(sys.argv) < 3:
+    args = _parse_cli()
+    if args.start_date is None or args.end_date is None:
         print("❌ ERROR: Missing required arguments", file=sys.stderr)
         print("", file=sys.stderr)
         print_usage()
         sys.exit(1)
 
-    start_date = sys.argv[1]
-    end_date = sys.argv[2]
+    start_date, end_date = args.start_date, args.end_date
 
     # Validate dates
     if not validate_date(start_date):
@@ -462,7 +464,7 @@ def main():
         sys.exit(1)
 
     # Get API key
-    api_key = get_api_key()
+    api_key = get_api_key(args)
     if not api_key:
         sys.exit(1)
 
@@ -473,6 +475,9 @@ def main():
     # Initialize client
     client = FMPEarningsCalendar(api_key)
 
+    def write_rows(rows):
+        print(json.dumps(documented(rows) if args.with_provenance else rows, indent=2))
+
     # Step 1: Fetch earnings calendar
     print("Step 1: Fetching earnings calendar...", file=sys.stderr)
     earnings = client.fetch_earnings_calendar(start_date, end_date)
@@ -481,27 +486,36 @@ def main():
 
     if len(earnings) == 0:
         print("⚠️  Warning: No earnings announcements found for date range", file=sys.stderr)
-        print(json.dumps([], indent=2))
+        write_rows([])
         sys.exit(_emit_zero_result("earnings_calendar_empty_unverified"))
 
     # Step 2: Fetch company profiles
     print("", file=sys.stderr)
     print("Step 2: Fetching company profiles...", file=sys.stderr)
-    symbols = list(set([e.get("symbol") for e in earnings if e.get("symbol")]))
+    symbols = list(dict.fromkeys(e["symbol"] for e in earnings if e.get("symbol")))
     profiles = client.fetch_company_profiles(symbols)
 
     # Step 3: Filter by market cap
     print("", file=sys.stderr)
     print("Step 3: Filtering by market cap...", file=sys.stderr)
-    filtered_earnings = client.filter_by_market_cap(earnings, profiles)
-
-    if len(filtered_earnings) == 0:
-        print("⚠️  Warning: No companies with market cap >$2B found", file=sys.stderr)
-        print(json.dumps([], indent=2))
-        reason = explain_empty_filter(
-            earnings, profiles, client.MIN_MARKET_CAP, client.us_only, client.US_EXCHANGES
-        )
+    filtered_earnings, decisions = client.evaluate_profiles(earnings, profiles)
+    reason = _no_output_reason(decisions)
+    if reason:
+        missing = sum(d in _UNEVALUATED_CODES for d in decisions.values())
+        if missing:
+            print(
+                f"⚠️  Warning: {missing}/{len(decisions)} symbols could not be evaluated. "
+                "Do not generate a report. Check profile access and retry the full range.",
+                file=sys.stderr,
+            )
+        else:
+            print("⚠️  Warning: No companies matched the filters", file=sys.stderr)
+        # Preserve the empty-result contract (#969). Never publish a partial list (#1095).
+        if not filtered_earnings:
+            write_rows([])
         sys.exit(_emit_zero_result(reason))
+
+    print(f"✓ Filtered to {len(filtered_earnings)} US mid-cap+ companies", file=sys.stderr)
 
     # Step 4: Process earnings data
     print("", file=sys.stderr)
@@ -518,7 +532,7 @@ def main():
     # Output JSON to stdout
     print("", file=sys.stderr)
     print("✓ Complete! Writing JSON output...", file=sys.stderr)
-    print(json.dumps(sorted_earnings, indent=2))
+    write_rows(sorted_earnings)
 
 
 if __name__ == "__main__":

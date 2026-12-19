@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from dashboard_beta import beta_since
 from generate_quality_dashboard import (
     DEFAULT_SNAPSHOT_PATH,
     NOT_YET_MEASURED,
@@ -54,11 +55,15 @@ class GitHub:
         except (ValueError, UnicodeError) as exc:
             raise RefreshError("invalid GitHub JSON") from exc
 
-    def pages(self, endpoint: str) -> list[Any]:
+    def pages(self, endpoint: str, *, key: str | None = None) -> list[Any]:
         try:
             pages = json.loads(
                 command(["gh", "api", "--paginate", "--slurp", f"{self.base}/{endpoint}"])
             )
+            if key is not None:
+                if not isinstance(pages, list) or not all(isinstance(p, dict) for p in pages):
+                    raise ValueError("expected objects")
+                pages = [p.get(key) for p in pages]
             if not isinstance(pages, list) or not all(isinstance(p, list) for p in pages):
                 raise ValueError("expected arrays")
             return [row for page in pages for row in page]
@@ -102,6 +107,132 @@ def coverage_values(archive: bytes, skill_ids: set[str]) -> dict[str, float]:
         return values
     except (ValueError, KeyError, TypeError, AttributeError, zipfile.BadZipFile) as exc:
         raise RefreshError(f"invalid coverage artifact: {exc}") from exc
+
+
+def latest_run(github: GitHub, workflow: str, event: str, status: str) -> dict | None:
+    runs = github.get(
+        f"actions/workflows/{workflow}/runs?branch=main&event={event}&status={status}&per_page=1"
+    )["workflow_runs"]
+    if not runs:
+        return None
+    run = runs[0]
+    if (
+        run.get("head_branch") != "main"
+        or run.get("event") != event
+        or run.get("status") != "completed"
+        or (status == "success" and run.get("conclusion") != "success")
+        or not re.fullmatch(r"[0-9a-f]{40}", run.get("head_sha", ""))
+        or type(run.get("id")) is not int
+    ):
+        raise RefreshError(f"unexpected {workflow} run identity")
+    return run
+
+
+def run_source(run: dict) -> dict[str, str]:
+    return {"commit": run["head_sha"], "measured_at": run["updated_at"], "source": run["html_url"]}
+
+
+def report_artifact(github: GitHub, run: dict, name: str) -> dict | None:
+    # Filter by name on the server. Additional test matrix rows must not hide the report.
+    listing = github.get(f"actions/runs/{run['id']}/artifacts?name={name}&per_page=100")
+    if listing["total_count"] != len(listing["artifacts"]):
+        raise RefreshError("artifact list is truncated")
+    candidates = [
+        a for a in listing["artifacts"] if a["name"] == name and a.get("expired") is False
+    ]
+    if not candidates:
+        return None
+    if len(candidates) != 1:
+        raise RefreshError(f"ambiguous artifacts for {name}")
+    artifact = candidates[0]
+    identity = artifact.get("workflow_run") or {}
+    if identity.get("id") != run["id"] or identity.get("head_sha") != run["head_sha"]:
+        raise RefreshError("artifact run identity mismatch")
+    return artifact
+
+
+DRIFT_STEPS = {
+    "package": ("Skill package drift check (all skills)",),
+    "docs": (
+        "Skillset docs drift check",
+        "Skill docs drift check",
+        "Workflow docs drift check",
+        "README catalog drift check",
+        "Quality dashboard drift check",
+    ),
+    "navigator": ("Navigator snapshot drift check",),
+}
+
+
+def drift_checks(github: GitHub, run: dict) -> dict[str, str]:
+    jobs = github.pages(f"actions/runs/{run['id']}/jobs?filter=latest&per_page=100", key="jobs")
+    metadata = [j for j in jobs if j["name"] == "Metadata + Workflow checks"]
+    if not metadata:
+        return {}
+    if len(metadata) != 1:
+        raise RefreshError("ambiguous metadata jobs")
+    job = metadata[0]
+    if job.get("run_id") != run["id"] or job.get("head_sha") != run["head_sha"]:
+        raise RefreshError("metadata job run identity mismatch")
+    checks = {}
+    expected = {name for group in DRIFT_STEPS.values() for name in group}
+    for step in job.get("steps") or []:
+        name = step["name"]
+        if name not in expected:
+            continue
+        if name in checks:
+            raise RefreshError("ambiguous CI step name")
+        checks[name] = step.get("conclusion") if step.get("status") == "completed" else None
+    result = {}
+    for key, names in DRIFT_STEPS.items():
+        outcomes = {checks.get(name) for name in names}
+        if "failure" in outcomes:
+            result[key] = "check failed"
+        elif outcomes == {"success"}:
+            result[key] = "clean"
+    return result
+
+
+def smoke_count(archive: bytes) -> int | None:
+    """Count observed commands only. A declaration report alone proves no execution."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+            entries = [m for m in zf.infolist() if m.filename == "deps-nightly-smoke.json"]
+            if not entries:
+                return None
+            if len(entries) != 1 or entries[0].file_size > 5_000_000:
+                raise RefreshError("expected one bounded smoke report")
+            report = json.loads(zf.read(entries[0]))
+    except (ValueError, zipfile.BadZipFile) as exc:
+        raise RefreshError(f"invalid nightly artifact: {exc}") from exc
+    if not isinstance(report, dict) or not isinstance(report.get("skills"), list):
+        raise RefreshError("expected a nightly skill array")
+    if report.get("table_problems"):
+        return None
+    count = 0
+    seen = set()
+    for row in report["skills"]:
+        if not isinstance(row, dict) or not isinstance(row.get("contracts"), list):
+            raise RefreshError("invalid nightly skill")
+        sid = row.get("id")
+        if not isinstance(sid, str) or not sid or sid in seen:
+            raise RefreshError("invalid or duplicate nightly skill ID")
+        seen.add(sid)
+        # A harness error (e.g. command timeout) can lose earlier results for that skill.
+        if row.get("contracts_status") == "not_run":
+            return None
+        for entry in row["contracts"]:
+            if not isinstance(entry, dict) or type(entry.get("skipped")) is not bool:
+                raise RefreshError("invalid smoke contract")
+            if entry["skipped"]:
+                continue
+            if not entry.get("script") or not all(
+                type(entry.get(field)) is bool
+                for field in ("expect_exit_match", "expect_out_match")
+            ):
+                raise RefreshError("incomplete smoke command evidence")
+            count += 1
+    return count
 
 
 def collect(root: Path, github: GitHub, measured_at: str, commit: str) -> dict[str, Any]:
@@ -158,49 +289,47 @@ def collect(root: Path, github: GitHub, measured_at: str, commit: str) -> dict[s
         "measured_at": measured_at,
         "source": f"https://github.com/{github.base.removeprefix('repos/')}/issues",
     }
-    runs = github.get(
-        "actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1"
-    )["workflow_runs"]
-    if not runs:
+    dates = beta_since(root, commit, {s["id"] for s in skills if s.get("status") == "beta"})
+    if dates:
+        snapshot["beta_since"] = dates
+        provenance["beta_since"] = {
+            "commit": commit,
+            "measured_at": measured_at,
+            "source": "skills-index.yaml (first-parent Git history)",
+        }
+
+    nightly = latest_run(github, "packaged-deps-nightly.yml", "schedule", "completed")
+    if nightly:
+        artifact = report_artifact(github, nightly, "packaged-deps-nightly-report")
+        if artifact:
+            count = smoke_count(github.artifact(artifact["id"]))
+            if count is not None:
+                snapshot["executed_smoke_count"] = count
+                provenance["executed_smoke_count"] = {
+                    **run_source(nightly),
+                    "source": f"{nightly['html_url']}/artifacts/{artifact['id']}",
+                }
+
+    # A failed push may have the newest drift evidence. Never substitute an older green run.
+    latest = latest_run(github, "ci.yml", "push", "completed")
+    if latest:
+        checks = drift_checks(github, latest)
+        if checks:
+            snapshot["drift_status"] = checks
+            provenance["drift_status"] = run_source(latest)
+
+    run = latest_run(github, "ci.yml", "push", "success")
+    if not run:
         return snapshot
-    run = runs[0]
-    if (
-        run.get("conclusion") != "success"
-        or run.get("head_branch") != "main"
-        or run.get("event") != "push"
-        or not re.fullmatch(r"[0-9a-f]{40}", run.get("head_sha", ""))
-    ):
-        raise RefreshError("CI evidence must be a successful main push run")
-    run_id = run["id"]
-    ci_source = {
-        "commit": run["head_sha"],
-        "measured_at": run["updated_at"],
-        "source": run["html_url"],
-    }
     snapshot["last_successful_ci_timestamp"] = run["updated_at"]
-    provenance["last_successful_ci_timestamp"] = ci_source
-    artifacts = github.get(f"actions/runs/{run_id}/artifacts?per_page=100")
-    # The combined report is one of at most 100 CI artifacts (one per matrix row).
-    # Refuse truncation rather than silently treating later artifacts as missing.
-    if artifacts["total_count"] > len(artifacts["artifacts"]):
-        raise RefreshError("CI artifact list is truncated")
-    candidates = [
-        a
-        for a in artifacts["artifacts"]
-        if a["name"] == "executable-code-coverage-report" and not a.get("expired", True)
-    ]
-    if len(candidates) > 1:
-        raise RefreshError("ambiguous coverage artifacts")
-    if candidates:
-        artifact = candidates[0]
-        workflow_run = artifact.get("workflow_run", {})
-        if workflow_run.get("id") != run_id or workflow_run.get("head_sha") != run["head_sha"]:
-            raise RefreshError("coverage artifact run identity mismatch")
+    provenance["last_successful_ci_timestamp"] = run_source(run)
+    artifact = report_artifact(github, run, "executable-code-coverage-report")
+    if artifact:
         snapshot["per_skill_coverage_pct"] = coverage_values(
             github.artifact(artifact["id"]), skill_ids
         )
         provenance["per_skill_coverage_pct"] = {
-            **ci_source,
+            **run_source(run),
             "source": f"{run['html_url']}/artifacts/{artifact['id']}",
         }
     return snapshot

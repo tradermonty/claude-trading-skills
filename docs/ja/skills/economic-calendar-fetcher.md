@@ -30,6 +30,8 @@ FMP APIを使用して、今後の経済イベントやデータ発表を取得�
 
 ## 1. 概要
 
+JSONレポートは、行の配列を `results`、取得情報を `data_provenance` に格納します。旧形式の配列だけを読む場合は、保存したファイルに `jq .results` を使ってください。監査用には元のレポートを保存します。
+
 Financial Modeling Prep (FMP) Economic Calendar APIから、今後の経済イベントやデータ発表を取得するスキルです。中央銀行の金融政策決定、雇用統計、インフレデータ（CPI/PPI）、GDP発表、小売売上高、製造業データなど、金融市場に影響を与える予定された経済指標を取得します。
 
 Pythonスクリプトを使用してFMP APIにクエリを実行し、生のJSON/textを返します。アシスタントがそのデータを受け取り、フィルタリング・影響度評価・時系列マークダウンレポートの生成を行います。ファイルの自動保存はありません。
@@ -108,16 +110,9 @@ python3 skills/economic-calendar-fetcher/scripts/get_economic_calendar.py \
 
 経済カレンダーの取得と分析には以下のステップに従います：
 
-### ステップ1: FMP APIキーの取得
+### ステップ1: 経済カレンダーの利用可否を確認
 
-**APIキーの利用可能性を確認:**
-
-1. まず FMP_API_KEY 環境変数が設定されているか確認
-2. 利用不可の場合、チャットでAPIキーの提供をユーザーに依頼
-3. ユーザーがAPIキーを持っていない場合、手順を案内：
-   - https://financialmodelingprep.com にアクセス
-   - 無料アカウントに登録（250リクエスト/日のリミット）
-   - APIダッシュボードでキーを取得
+契約で `economic-calendar` が使えることを確認します。ローカルの環境変数 `FMP_API_KEY` は値を表示せずに設定の有無を確認し、未設定なら実行前にシェルで設定します。キーはチャットに貼り付けないでください。
 
 ### ステップ2: 日付範囲の決定
 
@@ -287,4 +282,4 @@ python3 skills/economic-calendar-fetcher/scripts/get_economic_calendar.py \
 
 イベントの必須フィールド、型、UTC日時、有限の数値を検証してから表示や出力ファイルの書き込みを行います。通常の null の指標値は受け入れます。不正な行は標準エラーに `ZERO_RESULT_REASON=economic_calendar_schema_drift` を出し、終了コード1で停止します。取得失敗は `ZERO_RESULT_REASON=calendar_fetch_failed` です。HTTP 200 の null や、生成クライアントの回数制限付き再試行後も不正なJSONの場合も取得失敗に含みます。
 
-空の配列は `ZERO_RESULT_REASON=empty_calendar_unverified` を出して終了コード1で停止します。予定イベントがないことを証明する結果ではありません。提供元と取得期間を確認してからイベントなしと報告してください。これらの失敗では既存の出力ファイルを保持します。正常時のJSON・テキスト形式は従来どおりです。
+空の配列は `ZERO_RESULT_REASON=empty_calendar_unverified` を出して終了コード1で停止します。予定イベントがないことを証明する結果ではありません。提供元と取得期間を確認してからイベントなしと報告してください。これらの失敗では既存の出力ファイルを保持します。

@@ -30,6 +30,8 @@ Use this skill to track institutional investor ownership changes and portfolio f
 
 ## 1. Overview
 
+JSON reports now contain the row array under `results` and acquisition details under `data_provenance`. Use `jq .results` on the saved report for legacy array consumers. Keep the full report for audit.
+
 This skill tracks institutional investor activity through 13F SEC filings to identify "smart money" flows into and out of stocks. By analyzing quarterly changes in institutional ownership, you can discover stocks that sophisticated investors are accumulating before major price moves, or identify potential risks when institutions are reducing positions.
 
 **Key Insight:** Institutional investors (hedge funds, pension funds, mutual funds) manage trillions of dollars and conduct extensive research. Their collective buying/selling patterns often precede significant price movements by 1-3 quarters.
@@ -55,7 +57,7 @@ Use this skill when:
 
 ## 3. Prerequisites
 
-- **FMP API Key:** Set `FMP_API_KEY` environment variable or pass `--api-key` to scripts. 13F institutional-ownership data is not served on the free FMP plan, so a paid plan is required (see [FMP plans]({{ '/en/getting-started/' | relative_url }}#fmp-plans))
+- **FMP API Key:** Set `FMP_API_KEY` environment variable or pass `--api-key` to scripts. Check that your plan includes 13F institutional ownership data. The dataset was unavailable on the tested free key (see [FMP plans]({{ '/en/getting-started/' | relative_url }}#fmp-plans))
 - **Python 3.8+:** Required for running analysis scripts
 - **Dependencies:** `pip install requests` (scripts handle missing dependencies gracefully)
 

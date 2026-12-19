@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          fetch-depth: 0  # first-parent catalog history for beta entry dates
       - name: Set up Python 3.11
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -39,9 +40,9 @@ jobs:
       # GITHUB_TOKEN-created PRs do not normally trigger other workflows.
       - name: Validate refresh code
         run: |
-          uv run --locked --no-sync pytest scripts/tests/test_propose_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py
-          uv run --locked --no-sync ruff check scripts/refresh_quality_dashboard.py scripts/generate_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py scripts/tests/test_propose_quality_dashboard.py
-          uv run --locked --no-sync ruff format --check scripts/refresh_quality_dashboard.py scripts/generate_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py scripts/tests/test_propose_quality_dashboard.py
+          uv run --locked --no-sync pytest scripts/tests/test_dashboard_beta.py scripts/tests/test_propose_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py
+          uv run --locked --no-sync ruff check scripts/dashboard_beta.py scripts/tests/test_dashboard_beta.py scripts/refresh_quality_dashboard.py scripts/generate_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py scripts/tests/test_propose_quality_dashboard.py
+          uv run --locked --no-sync ruff format --check scripts/dashboard_beta.py scripts/tests/test_dashboard_beta.py scripts/refresh_quality_dashboard.py scripts/generate_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py scripts/tests/test_propose_quality_dashboard.py
       - name: Validate publication script syntax
         run: bash -n scripts/propose_quality_dashboard.sh
       - name: Collect evidence and regenerate both pages

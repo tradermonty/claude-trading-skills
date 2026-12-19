@@ -22,6 +22,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from _report_provenance import capture, documented
 from downtrend_fmp_client import FMPClient, client_scope
 from evaluation_coverage import build_evaluation_coverage
 
@@ -587,6 +588,7 @@ def generate_markdown_report(analysis_result: dict[str, Any], output_path: Path)
     output_path.write_text("\n".join(lines), encoding="utf-8")
 
 
+@capture
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Analyze historical downtrend durations by sector and market cap"
@@ -755,7 +757,7 @@ def main() -> None:
     # Write JSON
     json_path = output_dir / f"downtrend_analysis_{timestamp}.json"
     with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(result, f, indent=2)
+        json.dump(documented(result), f, indent=2)
     print(f"JSON report saved to: {json_path}")
 
     # Write Markdown

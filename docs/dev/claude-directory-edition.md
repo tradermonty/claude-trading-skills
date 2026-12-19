@@ -21,7 +21,7 @@ and a generated edition on the `claude-directory` branch.
 |---|---|---|
 | Manifest | `directory/edition.json` | Plugin name, display name, version, description, keywords, the list of skills, one summary and one example prompt per skill, the edition notice, per-skill `exclude` lists, `overrides_base` and `content_sha256`. JSON only, so the builder stays stdlib-only. |
 | Overrides | `directory/overrides/<skill>/...` | Files that replace or add files in the edition copy of a skill. |
-| Builder | `scripts/build_directory_edition.py` | Copies the listed skills, applies exclusions and overrides, appends the edition notice, writes `plugin.json`, `marketplace.json` and both READMEs, copies `LICENSE` and the logo to `.claude-plugin/icon.png`, where the directory listing reads it, and to `assets/logo.png`, the icon path the portal kept from the first submission, then validates the result. |
+| Builder | `scripts/build_directory_edition.py` | Copies the listed skills, applies exclusions and overrides, appends the edition notice, writes `plugin.json`, `marketplace.json` and both READMEs, copies `LICENSE` and the logo to `.claude-plugin/icon.png`, where the directory listing reads it, then validates the result. It ships no other copy of the logo: the directory refuses an update that adds, removes or changes any image or font relative to the live version. |
 | Publisher | `scripts/publish_directory_edition.sh` | Replaces the content of the `claude-directory` branch with a built tree and pushes one commit. |
 | Workflow | `.github/workflows/claude-directory-edition.yml` | On push to `main` and on manual dispatch: build, then publish. |
 | CI gate | `Claude directory edition validation` step in `.github/workflows/ci.yml` | Runs `--validate-only`, so a pull request that breaks the edition fails before merge. |
@@ -34,7 +34,6 @@ plugins/<name>/.claude-plugin/plugin.json
 plugins/<name>/README.md
 plugins/<name>/skills/<skill>/...
 plugins/<name>/.claude-plugin/icon.png
-plugins/<name>/assets/logo.png
 README.md
 LICENSE
 ```
@@ -86,8 +85,9 @@ branch. Two builds from the same sources are byte-identical.
   or port the override, or remove the entry, deliberately.
 - Every Markdown link to a relative path must resolve inside the edition copy.
   A link to an excluded or missing file fails, so removing a file also means
-  removing the links to it, usually through an override. Fenced code blocks,
-  `http(s):` links and `#fragment` links are ignored.
+  removing the links to it, usually through an override. This check itself ignores
+  fenced code blocks, `http(s):` links and `#fragment` links, but the directory text
+  policy under Validations rejects all links and fences in skill text.
 - The builder appends a short "Edition notice" section to every `SKILL.md`, after
   any override. The text is `edition_notice` in the manifest. It tells Claude to
   present outputs as AI-generated general research and never to give personalized
@@ -103,13 +103,37 @@ Current overrides and exclusions:
   what to monitor, and the ATR note says it gauges typical price swings. The margin of
   safety line in `fundamental-analysis.md` stays upstream, because it is a standard
   valuation concept and does not frame a buy decision. The other references stay upstream.
+- `scenario-analyzer`: the upstream `SKILL.md` hands the analysis and the review to two
+  repo-level agents through the Task tool, which the edition cannot bundle. The
+  `SKILL.md` override runs both as passes in one conversation: a primary scenario
+  analysis, then a critical review pass that challenges the first. It also replaces
+  the recommended-stocks lists and the final investment judgment with
+  companies most exposed in each direction, what changed after the review, key risks
+  and what to monitor, and presents the report in the conversation, saving a file only
+  when asked. The references stay upstream.
 - `quant-method-selector`: `references/integration.md` is excluded because it
   points to skills that are not in the edition, and the `SKILL.md` override says
   that other trading skills are not part of this edition. The override also removes the
   routes to other skills and the claim that the plugin continues with tools: a missing
   hypothesis goes back to the user, and a plan to run goes to the user's own tools.
 - `market-news-analyst`: `references/report_template.md` renames the Market Positioning
-  Insights block to Market Signals, described at the market level.
+  Insights block to Market Signals, described at the market level. The `SKILL.md`
+  override is the live 0.1.1 text byte for byte: the directory refused every edited
+  version of this file (0.2.2 and 0.2.3) as "text changed in a plugin with commands", so
+  it stays unchanged and is listed in `live_unchanged` (see Validations).
+  `references/trusted_news_sources.md` names
+  organisations instead of domains.
+- Directory text policy overrides: `quant-method-selector` (`SKILL.md`,
+  `references/method-cards.md`, `references/sources.md`) drops every web address and
+  markdown link, keeping author, year and title as plain text, and points to its own
+  files with backticked paths. `scenario-analyzer` (`SKILL.md`,
+  `references/scenario_playbooks.md`) has no fenced blocks: the report and scenario
+  templates sit between a "Template begins" line and an "End of template" line, short
+  lists become bullets, and the workflow diagram is an indented block.
+  `us-stock-analysis` writes "USD 1.2B for billions" instead of a dollar sign form, and its
+  `SKILL.md` says only that there are no executable scripts, without a file name.
+  The `method-cards.md` label "Stop/misuse" is "Misuse limits".
+  Keep these in step with upstream through `--update-override-base`.
 
 ### Version policy and content hash
 
@@ -165,6 +189,40 @@ Each one fails the build. Nothing is only a warning.
   start of a line or after whitespace, and a fenced block that opens with three
   backticks and `!` all fail, in every copied Markdown file.
 - An SVG that contains `<script` or an `on*=` event attribute fails.
+- Directory text policy. The Claude plugin directory refused edition 0.2.1 with "Text
+  changed in a plugin with commands": a plugin that has code blocks, install or download
+  words, package manager names, settings or credentials file names, variables such as
+  `$TOKEN` or web addresses may not change its text, and links must be plain
+  `[text](target)`. Rather than rely on a plugin that carries those, every `.md`, `.txt`,
+  `.json`, `.yaml` and `.yml` file under the plugin's `skills/` tree is scanned
+  (`DIRECTORY_TEXT_PATTERNS`) and each hit is printed as `path:line` with the reason.
+  Rejected: `http://`, `https://` and `www.`; domain-like names ending in com, org, gov,
+  io, net, edu, ai, int, co.uk, or.jp, eu, co, jp, uk or cn (file names such as `SKILL.md`
+  and abbreviations such as "e.g." and "U.S." are fine); markdown inline, reference and
+  definition links; code fence lines opened with three backticks or three tildes; `$NAME`
+  and `${...}`; HTML character codes such as `&#39;`; the file names `CLAUDE.md`,
+  `AGENTS.md`, `requirements.txt`, `settings.json` and `.env`; the hook names
+  SessionStart, PreToolUse, PostToolUse, UserPromptSubmit, SubagentStop and PreCompact;
+  option flags such as `--name` after whitespace or at the start of a line (horizontal
+  rules and table separators are fine); `window.` and `document.` followed by a name;
+  `subagent` and `sub-agent`; the HTML tags `<script` and `<a `; the tool name
+  WebFetch and the words URL and URLs; and the whole words
+  install, installed, installing, installation, installs, download, downloads,
+  downloaded, downloading, npm, npx, pip, pip3, yarn, pnpm, curl, wget and brew in any
+  letter case. Use plain organisation names, backticked relative paths and plain or
+  indented text instead. `plugin.json` and the READMEs are generated outside the skills
+  tree and keep their support, privacy and homepage addresses. SVG files are outside this
+  policy: the edition ships the unchanged live image assets, and the directory refuses
+  any change to them.
+- `live_unchanged` in `directory/edition.json` maps `<skill>/<path>` to the sha256 of
+  the built file, edition notice included, as published in the live version. Such a
+  file skips the directory text policy only while
+  the built bytes still match; any edit fails the build until the text is restored or
+  the entry is removed, and an entry for a file the edition does not ship also fails.
+  The directory does not re-check text that did not change, so this keeps an older
+  file that predates the policy. The other scans still run on it. Never update an entry
+  just to make the build pass: change the file only when the directory accepts text
+  edits to it, then remove the entry.
 
 ## Adding a skill
 
@@ -186,9 +244,6 @@ right for the full edition. Otherwise leave the skill out of the edition.
 
 ## Future candidates
 
-- `scenario-analyzer`: depends on the repo-level agents in `agents/` through the
-  Task tool, so it fails the scan. It becomes a candidate once those agents are
-  bundled inside the skill.
 - Skills that use the official FMP connector instead of Python scripts.
 
 ## Submission

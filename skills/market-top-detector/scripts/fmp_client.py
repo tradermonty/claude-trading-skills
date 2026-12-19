@@ -240,7 +240,10 @@ class FMPClient:
 
             if response.status_code == 200:
                 self.retry_count = 0
-                return response.json()
+                payload = response.json()
+                if "_report_provenance" in sys.modules:
+                    sys.modules["_report_provenance"].observe(url)
+                return payload
             elif response.status_code == 429:
                 self.retry_count += 1
                 if self.retry_count <= self.max_retries:

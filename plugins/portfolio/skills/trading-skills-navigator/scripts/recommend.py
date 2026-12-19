@@ -233,9 +233,14 @@ def resolve_metadata(
 
 
 _OPTION_INTENT = re.compile(
-    r"\boptions?\b|\b(?:calls?|puts?)\s+(?:contracts?|spreads?)\b|"
-    r"\b(?:covered calls?|cash[- ]secured puts?|how many (?:calls|puts))\b|"
-    r"オプション|コール|プット"
+    r"\boptions?\b"
+    r"|\b(?:calls?|puts?)\b"
+    r"|\b(?:iron\s+(?:condor|butterfly)|condor|butterfly|straddle|strangle)\b"
+    r"|\b(?:debit|credit|vertical|calendar|diagonal)\s+spreads?\b"
+    r"|\b(?:bull|bear)\s+(?:call|put)\b"
+    r"|\b(?:covered\s+calls?|cash[- ]secured\s+puts?|protective\s+puts?)\b"
+    r"|\b(?:leaps|0dte)\b"
+    r"|オプション|コール|プット|アイアンコンドル|ストラドル|ストラングル|スプレッド"
 )
 
 
@@ -1339,17 +1344,10 @@ _SIZING_DIRECT_ID_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 _SIZING_FUTURES_TERMS: tuple[str, ...] = (
     "futures",
     "future contract",
-    "contract count",
-    "how many contracts",
-    "contracts can i",
-    "contracts should i",
-    "contracts to trade",
     "tick size",
     "tick value",
-    "multiplier",
+    "contract multiplier",
     "先物",
-    "枚数",
-    "コントラクト",
     "ティック",
     "乗数",
 )
@@ -1395,7 +1393,6 @@ _SIZING_EQUITY_EXPLICIT_TERMS: tuple[str, ...] = (
     "fractional share",
     "fractional-share",
     "kelly",
-    "atr",
     "株数",
     "何株",
     "株式",
@@ -1407,6 +1404,7 @@ _SIZING_STOP_DISTANCE_TERMS: tuple[str, ...] = (
     "stop-loss distance",
     "entry and stop",
     "entry price and stop",
+    "atr",
     "損切り幅",
     "ストップ幅",
     "エントリーと損切り",
@@ -1451,23 +1449,21 @@ def _skill_suggestion(skill: dict[str, Any]) -> dict[str, str]:
 def _match_sizing_calculators(norm: str) -> list[str]:
     """Return matching sizing calculator IDs in canonical order."""
     direct = [skill_id for skill_id, pattern in _SIZING_DIRECT_ID_PATTERNS if pattern.search(norm)]
-    if _OPTION_INTENT.search(norm):
+    if direct:
         return direct
+    if _OPTION_INTENT.search(norm):
+        return []
     is_futures = any(term in norm for term in _SIZING_FUTURES_TERMS)
     is_vol_target = any(term in norm for term in _SIZING_VOLATILITY_TERMS)
     is_equity = any(term in norm for term in _SIZING_EQUITY_EXPLICIT_TERMS)
     is_stop_distance = any(term in norm for term in _SIZING_STOP_DISTANCE_TERMS)
 
     matched: list[str] = []
-    if (
-        "position-sizer" in direct
-        or is_equity
-        or (is_stop_distance and not is_futures and not is_vol_target)
-    ):
+    if is_equity or (is_stop_distance and not is_futures and not is_vol_target):
         matched.append("position-sizer")
-    if "futures-position-sizer" in direct or is_futures:
+    if is_futures:
         matched.append("futures-position-sizer")
-    if "volatility-target-sizer" in direct or is_vol_target:
+    if is_vol_target:
         matched.append("volatility-target-sizer")
     return matched
 

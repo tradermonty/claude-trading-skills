@@ -47,7 +47,7 @@ class TestCalendarValidation(unittest.TestCase):
             code, _, err = run(
                 ["--events", f"{tmp}/ev.csv", "--calendar", f"{tmp}/cal.csv", "--output-dir", tmp]
             )
-            self.assertEqual(code, 2)
+            self.assertEqual(code, 1)
             self.assertIn("exchange calendar", err)
 
     def test_offline_calendar_missing_a_session_is_rejected(self):
@@ -59,7 +59,7 @@ class TestCalendarValidation(unittest.TestCase):
             code, _, err = run(
                 ["--events", f"{tmp}/ev.csv", "--calendar", f"{tmp}/cal.csv", "--output-dir", tmp]
             )
-            self.assertEqual(code, 2)
+            self.assertEqual(code, 1)
             self.assertIn("missing exchange sessions", err)
 
     def test_missing_calendar_library_exits_2_with_requirements_hint(self):
@@ -210,6 +210,16 @@ class TestScopedReasons(unittest.TestCase):
             ("rate (applies to every date in this run)", None),
         ]
         return loaded
+
+    def test_early_position_skips_unknown_sessions(self):
+        loaded = self._loaded()
+        outside = date(1900, 1, 1)
+        loaded.fetch_incomplete = [
+            ("outside", [outside]),
+            ("mixed", [outside, loaded.calendar[0]]),
+            ("global", None),
+        ]
+        self.assertEqual(cli.scoped_fetch_reasons(loaded, 1), ["mixed", "global"])
 
     def test_session_bound_reason_only_applies_inside_the_span(self):
         loaded = self._loaded()

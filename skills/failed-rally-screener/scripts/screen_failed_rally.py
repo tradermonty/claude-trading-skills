@@ -5,13 +5,22 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 from dataclasses import asdict
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import numpy as np
-import pandas as pd
+try:
+    import numpy as np
+    import pandas as pd
+except ImportError as exc:
+    if __name__ != "__main__":
+        raise
+    print(f"Error: {exc}. Install dependencies from requirements.txt", file=sys.stderr)
+    sys.exit(2)
+
+
 from failed_rally import EVENTS, STATUS, Rules, scan
 from fmp_data import fetch
 
@@ -286,8 +295,11 @@ def main():
         run(p.parse_args())
     except (ValueError, RuntimeError, OSError) as e:
         key = os.environ.get("FMP_API_KEY")
-        p.error(str(e).replace(key, "***") if key else str(e))
+        message = str(e).replace(key, "***") if key else str(e)
+        print(f"Error: {message}", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

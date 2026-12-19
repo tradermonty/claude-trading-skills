@@ -81,7 +81,7 @@ def calculate_institutional_sponsorship(
             - score: 0-100 points
             - num_holders: Number of institutional holders
             - ownership_pct: Institutional ownership percentage
-            - superinvestor_present: True if superinvestor detected
+            - superinvestor_present: True if detected, None if incomplete names prevent a decision
             - superinvestors: List of superinvestors holding the stock
             - total_shares_held: Total shares held by institutions
             - shares_outstanding: Total shares outstanding (from profile)
@@ -109,7 +109,9 @@ def calculate_institutional_sponsorship(
 
     # Accept either the /stable aggregate shape (dict from get_institutional_holders)
     # or a legacy v3 holder list.
+    top_holders_error = None
     if isinstance(institutional_holders, dict):
+        top_holders_error = institutional_holders.get("top_holders_error")
         num_holders = institutional_holders.get("num_holders") or 0
         preset_ownership_pct = institutional_holders.get("ownership_pct")
         holder_list = institutional_holders.get("top_holders") or []
@@ -209,11 +211,21 @@ def calculate_institutional_sponsorship(
         num_holders, ownership_pct, superinvestor_present, superinvestors_found
     )
 
+    reported_presence: Optional[bool] = superinvestor_present
+    if top_holders_error:
+        # A valid match establishes presence even if another entry was malformed.
+        if superinvestor_present:
+            warning = "Top holder names incomplete"
+        else:
+            warning = "Superinvestor status unknown. Top holder names unavailable or incomplete"
+            reported_presence = None
+        quality_warning = f"{quality_warning} {warning} ({top_holders_error}).".strip()
+
     return {
         "score": score,
         "num_holders": num_holders,
         "ownership_pct": ownership_pct,
-        "superinvestor_present": superinvestor_present,
+        "superinvestor_present": reported_presence,
         "superinvestors": superinvestors_found,
         "total_shares_held": total_shares_held,
         "shares_outstanding": shares_outstanding,

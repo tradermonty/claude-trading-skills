@@ -104,9 +104,11 @@ python3 skills/edge-candidate-agent/scripts/validate_candidate.py \
 
 - Keep `validation.method: full_sample`.
 - Keep `validation.oos_ratio` omitted or `null`.
-- Export only supported entry families for v1:
+- The local v1 vocabulary contains four families. Verify detector support at the downstream revision before export:
   - `pivot_breakout` with `vcp_detection`
   - `gap_up_continuation` with `gap_up_detection`
+  - `panic_reversal` with the same-named block and matching exit risk
+  - `news_reaction` has no detector and stays research-only
 - Mark unsupported hypothesis families as research-only in ticket notes, not as export candidates.
 
 ## Guardrails

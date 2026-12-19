@@ -100,21 +100,26 @@ From a terminal, the same commands are `claude plugin marketplace add ...` and `
 
 ### Claude web app: TraderMonty Research plugin (try it in the browser)
 
-TraderMonty Research is a small edition of these skills, listed in Claude's plugin directory. It needs no Python and no API key, and uses Claude's web search. It currently has three skills: single-stock analysis (`us-stock-analysis`), ranking of market-moving news (`market-news-analyst`) and choosing statistical methods for trading research (`quant-method-selector`).
+TraderMonty Research is a small edition of these skills, listed in Claude's plugin directory. It needs no Python and no API key, and uses Claude's web search. The first published edition has three skills: single-stock analysis (`us-stock-analysis`), ranking of market-moving news (`market-news-analyst`) and choosing statistical methods for trading research (`quant-method-selector`). The current source adds 18-month scenarios from a news headline (`scenario-analyzer`), from edition 0.2.0 on, so a listing updated since then shows four; `directory/edition.json` is the list the source is built from. The directory can refuse an update that adds a skill, so your listing can be one edition behind the source. Asking for a scenario analysis is the check: if `scenario-analyzer` does not answer, you have the three-skill edition, and the `.skill` upload in the next section adds it.
 
 1. Sign in to [claude.ai](https://claude.ai) and open **Customize > Plugins**.
 2. Search for `TraderMonty` and open **TraderMonty Research**. You can also open the [plugin page](https://claude.ai/customize/plugins/id/e1541e8f-0710-4566-945e-448eb1ae5f72%40anthropic-plugin-directory) directly.
 3. Click **Add**. The button changes to **Added**.
 4. Click **Try in chat**, or start a new chat, and ask, for example, "Analyze AAPL" or "What moved the markets this week?"
 
+The search is the availability check: if TraderMonty Research does not appear for your account or plan, this edition is not open to it, and the individual `.skill` upload in the next section is the working alternative.
+
 The other skills in this repository are not in this edition yet. To use them in the web app, upload them one at a time as described in the next section.
 
 ### Claude web app: upload individual skills
 
-1. Download the `.skill` file (ZIP format) for the skill you want from the [`skill-packages/`](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages) directory.
+1. If [GitHub Releases](https://github.com/tradermonty/claude-trading-skills/releases/latest) is empty, open [skill-packages/](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages), choose one file such as `position-sizer.skill`, and click **Download raw file**. This is a development snapshot of `main`. Use the same commit for any related files.
+   When a tagged release is available, prefer its `.skill` asset and [verify the download](https://github.com/tradermonty/claude-trading-skills/blob/main/docs/dev/release-compatibility.md) with `SHA256SUMS` from the same tag. That checksum does not cover other revisions.
 2. For an individual account, open **Settings > Capabilities** and enable **Code execution and file creation**. Team and Enterprise users may need an organization owner to enable Skills.
 3. Open **Customize > Skills** and upload the downloaded `.skill` file.
 4. Confirm that the skill appears in Customize > Skills, and enable it if needed.
+
+The repository archive from GitHub’s **Code > Download ZIP** cannot be uploaded as an individual skill.
 
 > See Anthropic's [current Skills help](https://support.claude.com/en/articles/12512180-use-skills-in-claude) for account-specific setup and troubleshooting.
 {: .note }

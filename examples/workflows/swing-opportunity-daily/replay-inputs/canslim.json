@@ -13,5 +13,17 @@
   ],
   "warnings": [
     "Fictional fundamentals; not sourced from a real filing."
-  ]
+  ],
+  "data_provenance": {
+    "schema_version": "1.0",
+    "provider": "fictional",
+    "endpoint": "fixture/canslim",
+    "retrieved_at": "2026-06-29T12:00:00+00:00",
+    "as_of": "2026-06-29",
+    "timezone": "America/New_York",
+    "adjusted": false,
+    "point_in_time": false,
+    "survivorship_free": false,
+    "corporate_actions_handled": false
+  }
 }

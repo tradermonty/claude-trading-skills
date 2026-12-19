@@ -1902,12 +1902,91 @@ def test_sizing_persona_preserves_research_portfolio_and_shapiro_workflows(
         "How many options contracts should I buy?",
         "How many call contracts should I buy?",
         "How many put contracts can I trade?",
+        "How many contracts for SPY puts?",
+        "How many contracts should I buy for an iron condor?",
+        "How many contracts should I buy for a bull call debit spread?",
         "SPYのコールの枚数を計算したい",
         "プットの枚数計算",
+        "アイアンコンドルの枚数を計算したい",
         "What is a futures contract?",
         "オプションの枚数を計算したい",
     ],
 )
-def test_non_futures_sizing_intent(query, repo_metadata):
+def test_non_futures_sizing_intent(
+    query: str,
+    repo_metadata: dict[str, Any],
+    bundled_metadata: dict[str, Any],
+) -> None:
     result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
     assert result["goal_match"]["persona"] != "position-sizing-calculator"
+    assert result["suggested_skills"] == []
+
+
+@pytest.mark.parametrize(
+    "query,expected_id,expected_status",
+    [
+        ("futures-position-sizer with an ATR stop", "futures-position-sizer", "production"),
+        ("先物の枚数をATRで計算したい", "futures-position-sizer", "production"),
+        (
+            "volatility-target-sizer with a trend multiplier",
+            "volatility-target-sizer",
+            "experimental",
+        ),
+        ("How many futures contracts should I buy?", "futures-position-sizer", "production"),
+    ],
+    ids=[
+        "direct-futures-id-beats-atr",
+        "ja-futures-beats-atr",
+        "direct-vol-id-beats-trend-multiplier",
+        "explicit-futures-contracts",
+    ],
+)
+def test_explicit_sizing_id_and_instrument_beat_modifiers(
+    repo_metadata: dict[str, Any],
+    bundled_metadata: dict[str, Any],
+    query: str,
+    expected_id: str,
+    expected_status: str,
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert result["suggested_skills"]
+    first = result["suggested_skills"][0]
+    assert first["id"] == expected_id
+    assert first["status"] == expected_status
+
+    rendered = render_text(result)
+    suggested_lines = [line for line in rendered.splitlines() if line.startswith("  - ")]
+    assert f"({expected_id})" in suggested_lines[0]
+    if expected_status == "experimental":
+        assert "[experimental]" in suggested_lines[0]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "How many contracts should I buy?",
+        "枚数を計算したい",
+    ],
+    ids=[
+        "en-generic-contract-count",
+        "ja-generic-contract-count",
+    ],
+)
+def test_ambiguous_generic_contract_count_shows_comparison(
+    repo_metadata: dict[str, Any],
+    bundled_metadata: dict[str, Any],
+    query: str,
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert len(result["suggested_skills"]) == 3
+    assert [s["id"] for s in result["suggested_skills"]] == [
+        "position-sizer",
+        "futures-position-sizer",
+        "volatility-target-sizer",
+    ]
+    assert result["note"] and "ambiguous" in result["note"]

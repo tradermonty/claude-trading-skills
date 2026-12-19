@@ -306,7 +306,9 @@ class TestMain:
                 main()
 
         assert exc.value.code == 0
-        assert json.loads(output_path.read_text(encoding="utf-8")) == SAMPLE_EVENTS
+        report = json.loads(output_path.read_text(encoding="utf-8"))
+        assert "data_provenance" in report
+        assert report["results"] == SAMPLE_EVENTS
         assert "Retrieved 2 events" in capsys.readouterr().err
 
     def test_fetch_failure_exits_one(self, monkeypatch, capsys):

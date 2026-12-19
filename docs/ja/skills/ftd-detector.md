@@ -77,9 +77,9 @@ NO_SIGNAL → CORRECTION → RALLY_ATTEMPT → FTD_WINDOW → FTD_CONFIRMED
 
 ## 3. 前提条件
 
-- **FMP API キー:** 必須。環境変数 `FMP_API_KEY` を設定するか、`--api-key` フラグで渡してください
+- **FMP API キー:** ライブ取得では対象銘柄の履歴とクォートを取得できるキーを `FMP_API_KEY` に設定します。`--input-dir` では別途取得したスナップショットを使用します。
 - **Python 3.9+:** `requests` ライブラリが必要（プロジェクト依存に含まれます）
-- **API使用量:** 1回の実行で約4コール（FMP無料枠 250コール/日の範囲内）
+- **API使用量:** ライブ取得は再試行を除いて約4回。保存済みのデータを読む場合は0回。
 
 > FMP APIキーは選択した指数・ETFの価格データとクォート取得に使用されます。利用可能なエンドポイントは契約プランによります。
 {: .api_required }
@@ -134,6 +134,8 @@ python3 skills/ftd-detector/scripts/ftd_detector.py --api-key $FMP_API_KEY
 
 - `data_gap`（真偽値）: いずれかの指数のリプレイが、再開できない不正なバー（終値・出来高・安値の欠損）に当たった場合、または FTD 後のチェックで不正なバーがあれば true になります。不正なバーがあるとその後ろから再開し、クリーンな60営業日が必要です。トップレベルと `market_state` の両方に入ります。
 - `data_quality`: 指数ごとの直近60営業日の終値・出来高の検査結果です。`window_sessions`、`bad_bars`、`bad_dates`、`latest_bad` を含みます。S&P 500 にはパワートレンド入力の `power_trend_bad_bars` も入りますが、数えるのはパワートレンドを計算する50本以上のときだけです。分析できなかった指数には `error` が付きます。
+
+両系列の最終取引日が異なる場合、`market_state.session_mismatch` に両日付と遅れている銘柄、理由を記録します。銘柄ごとの状態と `last_session_date` は残し、総合判定は `NO_SIGNAL`、`data_gap: true`、市場ステータスは null、品質は判定不能とします。遅れている履歴を更新してから再判定してください。過去のスナップショットは両系列の最終日が一致すれば、判定の上限日より前でも利用できます。
 
 必要な終値・出来高に欠損がある指数は `NO_SIGNAL` となり、価格は null です。その指数では FTD 判定を行いません。Day 1やFTD後の安値の根拠だけが欠ける場合も、指数別stateは `data_gap: true` 付きの `NO_SIGNAL` です。ただし、既知の価格や確認済みの過去イベント情報は透明性のため残る場合があり、有効性を判定できるという意味ではありません。このとき全体の `combined_state` は `data_gap: true` 付きの `NO_SIGNAL` として出力されます。これは上昇トレンドではなく「状態を判定できない」という意味です。FTD 指数は null となり、FTD 後のチェックも行いません。もう一方の指数の状態を繰り上げて使うことはしません。欠損が、欠損側の指数の FTD やその無効化を隠している可能性があるためです。各指数の分析結果は JSON に残り、Markdown の見出しは「State unavailable (data gap)」と表示されます。いずれかの指数、または FTD 後のチェックに欠損があると、品質スコアは **Unavailable** になります。`total_score` は常に整数の 0 で、シグナルは `Unavailable: data gap`、エクスポージャーは `Not assessed` です。Markdown には「Unavailable (理由)」と、行動指針「Data gap: confirmation unavailable — do not increase exposure on this signal」が表示されます。欠損がパワートレンドの入力だけにある場合は、パワートレンドのみが Unavailable となり、スコアは変わりません。出来高 0 は欠損として扱います。^GSPC や QQQ では出来高 0 はデータ提供元の欠損であるためです。以前のバージョンでは 0 を実際の値として扱っていたため、これは挙動の変更です。米国市場の早期終了（半日）当日とその翌セッションでは、出来高の比較にベンダー化した XNYS カレンダーから求めた直近の通常取引時間セッションを使います。該当する FTD または FTD 後 Distribution のレコードには、basis `previous_full_session` と基準日を持つ `volume_reference` が入ります。
 

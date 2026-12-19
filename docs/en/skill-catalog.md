@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 85 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 86 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -115,6 +115,7 @@ A comprehensive catalog of all 85 Claude Trading Skills organized by category. B
 | `stockbee-momentum-burst-screener` | `workflow_step` | — |
 | `stockbee-setup-fluency-trainer` | `workflow_step` | — |
 | `strategy-pivot-designer` | `research_only` | — |
+| `strategy-research-journal` | `research_only` | — |
 | `technical-analyst` | `workflow_step` | — |
 | `theme-detector` | `workflow_step` | — |
 | `trade-hypothesis-ideator` | `workflow_step` | — |
@@ -250,6 +251,7 @@ A comprehensive catalog of all 85 Claude Trading Skills organized by category. B
 | **[Event Edge Miner]({{ '/en/skills/event-edge-miner/' | relative_url }})** | Compare post-earnings returns against industry peers by surprise, reaction and reporting density | <span class="badge badge-free">No API</span> |
 | **[Quant Method Selector]({{ '/en/skills/quant-method-selector/' | relative_url }})** | Chooses statistical tests, feature diagnostics, machine learning, and validation for a trading research question. Returns a simple baseline, a rejected alternative, leakage-aware validation, and a first experiment. Research design only: no data fetching, model training, or backtest engine; experimental | <span class="badge badge-free">No API</span> |
 | **[Trading Strategy Auditor]({{ '/en/skills/trading-strategy-auditor/' | relative_url }})** | Audits a completed backtest before forward testing: binds evidence files to the run by SHA-256, recomputes metrics from dated NAV or return series, and ends with one research disposition (INVALID_BACKTEST, INSUFFICIENT_EVIDENCE, ARCHIVE, HOLD, SHADOW_REVIEW_CANDIDATE). Beta; SHADOW_REVIEW_CANDIDATE needs complete, predeclared evidence, so most runs end INSUFFICIENT_EVIDENCE or HOLD, and it never authorizes live trading | <span class="badge badge-free">No API</span> |
+| **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** | Keeps an offline, append-only research journal for a strategy family: hypothesis revisions, every trial and run, holdout views, selections and rejections with reasons. Counts attempts transparently, flags validation periods already seen, and never authorizes trading. Beta; first increment. The auditor ledger export, quant-plan linking and the discovery ledger mapping arrive later | <span class="badge badge-free">No API</span> |
 
 ---
 
@@ -322,10 +324,13 @@ A comprehensive catalog of all 85 Claude Trading Skills organized by category. B
 - **[Backtest Expert]({{ '/en/skills/backtest-expert/' | relative_url }})** -- Professional-grade backtesting framework
 - **[manifoldbt Backtester]({{ '/en/skills/manifoldbt-backtester/' | relative_url }})** -- Executes a strategy spec and produces the metrics backtest-expert scores
 - **Strategy Pivot Designer** -- Generate new approaches when optimization stalls
+- **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** -- Keep an append-only record of every trial, revision, rejection and holdout view
 
 ---
 
 ## API Requirements Matrix
+
+[Check FMP access by mode, including saved files, alternatives and request estimates]({{ '/en/fmp-access/' | relative_url }}).
 
 | Skill | FMP | FINVIZ Elite | Alpaca |
 |-------|-----|--------------|--------|
@@ -414,5 +419,6 @@ A comprehensive catalog of all 85 Claude Trading Skills organized by category. B
 | Weekly Performance Digest | -- | -- | -- |
 | Exit Manager | -- | -- | -- |
 | Trading Strategy Auditor | -- | -- | -- |
+| Strategy Research Journal | -- | -- | -- |
 
 "--" means not required. "Required" means the skill cannot run without that provider; "Recommended" means the provider is the preferred path but a fallback exists; "Optional" means it only enhances functionality.

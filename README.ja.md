@@ -43,6 +43,16 @@ English README is available at [`README.md`](README.md).
 
 完全自動売買、売買シグナルの丸投げ、短期スキャルピングを主目的にする人向けではありません。
 
+## 環境ごとの始め方
+
+手元にあるものに合わせて1行選んでください。詳しい手順はここに繰り返さず、各行からリンクしています。
+
+| やりたいこと | 始める場所 | 必要なもの |
+| --- | --- | --- |
+| まずブラウザで一部のスキルを見たい | [TraderMonty Research プラグイン](docs/ja/getting-started.md#claude-web-app-で試す-tradermonty-research-プラグイン)を入れ、「AAPL を分析して」「今週の相場を動かしたニュースは？」と頼む | Claude Web アカウント。[`directory/edition.json`](directory/edition.json) にある調査系スキルのみで、Python・APIキー・スクリプトは不要 |
+| 市場データのAPIキーなしで、手元で判断とリスクを見直したい | [オフライン・クイックスタート](docs/ja/offline-quickstart.md)の架空データ実習、続いて[APIキー不要の入口](#api-キー不要の入口) | Python 3.11.5+、`uv`、自分で用意する公開CSVやローカルファイル。有料APIは不要だが「外部データなし」ではない |
+| Claude Code で全スキルを使いたい | [プラグイン一式](docs/ja/getting-started.md#claude-code-のプラグインとして入れるおすすめ)と[スキル別のAPI要件](docs/ja/skill-catalog.md#api要件マトリクス)。1つだけなら[`.skill` の個別アップロード](#claudeウェブアプリで使う場合) | Claude Code アカウント、Python、スキルごとに書かれたAPIキー |
+
 ## おすすめの始め方
 
 初めて使う場合は、以下のいずれかの運用ワークフローから始めてください。各リンクは [`workflows/`](workflows/) 以下の機械可読 manifest を指していて、使うスキル・判断ゲート・artifact の流れを順番通りに記述しています。
@@ -122,9 +132,10 @@ FMP / FINVIZ / Alpaca の有料サブスクをまだ持っていない場合は�
 更新時は [変更履歴](CHANGELOG.md) と [リリース互換性・移行ポリシー](docs/dev/release-compatibility.md) を確認してください。
 
 ### Claudeウェブアプリで使う場合
-1. [最新のGitHub Release](https://github.com/tradermonty/claude-trading-skills/releases/latest)から利用したいスキルの`.skill`アセットと`SHA256SUMS`をダウンロードし、[リリースポリシー](docs/dev/release-compatibility.md)に従ってハッシュを確認します。Releasesページが空の場合は、下記のソースフォルダの導入方法を使うか、`scripts/package_skills.py`でローカルパッケージを生成してください。
+1. [GitHub Releases](https://github.com/tradermonty/claude-trading-skills/releases/latest) が空の場合は、[スキル一覧](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages)で使いたいファイル（例 `position-sizer.skill`）を開き、**Download raw file** を押します。`main` は開発版です。複数のファイルを組み合わせる場合は同じコミットから取得してください。
+   タグ付きのリリースがある場合はそちらを優先し、同じタグの `.skill` と `SHA256SUMS` を取得して[ハッシュを確認](docs/dev/release-compatibility.md)します。他のコミットのファイルにこのチェックサムは使えません。
 2. 個人アカウントでは**Settings > Capabilities**を開き、**Code execution and file creation**を有効にします。Team/Enterpriseでは組織オーナーによる有効化が必要な場合があります。
-3. **Customize > Skills**でZIPをアップロードし、一覧への表示を確認して、必要に応じて有効化します（Anthropicの[最新のSkillsヘルプ](https://support.claude.com/en/articles/12512180-use-skills-in-claude)も参照）。
+3. **Customize > Skills**でダウンロードした `.skill` ファイルをアップロードし、一覧への表示を確認して、必要に応じて有効化します（Anthropicの[最新のSkillsヘルプ](https://support.claude.com/en/articles/12512180-use-skills-in-claude)も参照）。
 
 > 注意: GitHubの**Code > Download ZIP**で得られるリポジトリ全体のZIPは、スキルやプラグインのパッケージではなく、アップロードには使えません。スキルごとの`.skill`ファイルをアップロードするか、[エージェント向けスキルマーケットプレイスの導入](#エージェント向けスキルマーケットプレイスの導入)の手順でテーマ別プラグインを導入してください。
 
@@ -312,6 +323,7 @@ portfolio パックには、仮説エクスポート時に必要な `edge-candid
 | **Stanley Druckenmiller Investment** (`stanley-druckenmiller-investment`) | Druckenmiller Strategy Synthesizer - Integrates 8 upstream skill outputs (Market Breadth, Uptrend Analysis, Market Top, Macro Regime, FTD Detector, VCP Screener, Theme Detector, CANSLIM Screener) into a unified conviction score (0-100),... | `local_calculation` — | workflow_step | production |
 | **Stockbee 20% Study** (`stockbee-20pct-study`) | Build a daily Stockbee-style +20%/-20% mover event study, classify catalysts and setup context, update forward outcomes, and export evidence-backed edge hints without treating movers as buy/sell signals. | `fmp` **required**, `prices_json` optional, `news_events_json` optional, `websearch` optional, `local_calculation` — | workflow_step | beta |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | Detect backtest iteration stagnation and generate structurally different strategy pivot proposals when parameter tuning reaches a local optimum. | `local_calculation` — | research_only | production |
+| **Strategy Research Journal** (`strategy-research-journal`) | Keep an offline append-only journal of hypotheses, revisions, trials, rejections and holdout access across backtest rounds; counts attempts transparently and never authorizes trading. | `local_calculation` —, `user_input` **required** | research_only | beta |
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | Audit a completed backtest by binding evidence files to the run, recomputing metrics from dated series, and ending with one research disposition; never authorizes live trading. | `local_calculation` —, `csv_input` **required** | research_only | beta |
 
 ### アドバンスト・サテライト（Advanced Satellite）

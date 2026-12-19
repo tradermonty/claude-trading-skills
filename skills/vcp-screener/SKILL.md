@@ -19,8 +19,8 @@ Screen S&P 500 stocks for Mark Minervini's Volatility Contraction Pattern (VCP),
 ## Prerequisites
 
 - FMP API key (set `FMP_API_KEY` environment variable or pass `--api-key`)
-- The 250 calls/day free-plan budget covers default screening (top 100 candidates), but the free plan can refuse quote requests (HTTP 402/403); the run then reports a plan restriction instead of VCP candidates, and a paid plan may be needed (see `docs/en/getting-started.md#fmp-plans`)
-- Paid tier recommended for full S&P 500 screening (`--full-sp500`)
+- Live screening needs quotes and daily histories. The free plan can refuse quotes (HTTP 402/403) even with requests remaining. See `docs/en/getting-started.md#fmp-plans`.
+- `--full-sp500` fetches histories for every pre-filter passer, so check the available call budget first.
 - `--universe-us` screens US-listed common stocks and ADRs (NYSE, NASDAQ, AMEX; price > $10,
   daily volume > 200,000) from the FMP `stable/company-screener` endpoint, about 2,300 names.
   It analyzes every pre-filter pass: about 2,300 API calls and 10-15 minutes per run. Use it
@@ -46,7 +46,7 @@ python3 skills/vcp-screener/scripts/screen_vcp.py --output-dir skills/vcp-screen
 # Custom universe
 python3 skills/vcp-screener/scripts/screen_vcp.py --universe AAPL NVDA MSFT AMZN META --output-dir skills/vcp-screener/scripts
 
-# Full S&P 500 (paid API tier)
+# Full S&P 500 (no candidate cap)
 python3 skills/vcp-screener/scripts/screen_vcp.py --full-sp500 --output-dir skills/vcp-screener/scripts
 
 # US-listed common stocks and ADRs (about 2,300 API calls)
@@ -220,8 +220,8 @@ them. Offer these links so the user can check the charts.
 
 ## 3-Phase Pipeline
 
-1. **Pre-Filter** - Quote-based screening (price, volume, 52w position) ~101 API calls
-2. **Trend Template** - 7-point Stage 2 filter with 260-day histories ~100 API calls
+1. **Pre-Filter** - One constituents request plus quotes in groups of five (~101 calls for 500 symbols).
+2. **Trend Template** - Apply the 7-point Stage 2 filter using 260-day histories for SPY and each selected candidate (101 calls for 100 candidates before retries or fallbacks).
 3. **VCP Detection** - Pattern analysis, scoring, report generation (no additional API calls)
 
 ### Consumed price-bar data quality

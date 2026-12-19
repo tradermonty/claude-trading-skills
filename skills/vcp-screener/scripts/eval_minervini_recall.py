@@ -26,6 +26,8 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from _report_provenance import capture, documented  # noqa: E402
+
 DEFAULT_ENTRIES = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "..",
@@ -212,6 +214,7 @@ def _render_md(results: list[dict], summary: dict, args) -> str:
     return "\n".join(lines) + "\n"
 
 
+@capture
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--entries", default=DEFAULT_ENTRIES)
@@ -254,10 +257,10 @@ def main(argv=None) -> int:
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     base = os.path.join(args.output_dir, f"vcp_minervini_recall_{stamp}")
     with open(base + ".json", "w") as f:
-        json.dump({"summary": summary, "results": results}, f, indent=1)
+        json.dump(documented({"summary": summary, "results": results}), f, indent=1)
     with open(base + ".md", "w") as f:
         f.write(_render_md(results, summary, args))
-    print(json.dumps(summary))
+    print(json.dumps(documented(summary)))
     print(f"wrote {base}.md / .json")
     return 0
 

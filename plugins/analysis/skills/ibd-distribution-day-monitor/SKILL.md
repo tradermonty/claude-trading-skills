@@ -59,7 +59,9 @@ Today's DD is never invalidated immediately because there are no post-DD session
 | HIGH | `d25 >= 5` OR `d15 >= 3` OR `d5 >= 2` |
 | SEVERE | `d25 >= 6` OR `d15 >= 4` OR (`market_below_21ema_or_50ma` AND `d25 >= 5`) |
 
-When both QQQ and SPY are loaded, QQQ-weighted overall logic applies (TQQQ-aware): a single SEVERE escalates to SEVERE; QQQ HIGH escalates to overall HIGH; QQQ NORMAL + SPY HIGH still escalates to HIGH (broad-market spillover).
+If session dates differ, `overall_risk_level` is `UNAVAILABLE` and `as_of` is null. Check `audit.session_dates` and `audit.lagging_symbols`. The monitor blocks increases and retains reductions and stop limits from the highest individual risk. Use the latest session for each symbol by default. If a loaded history lacks the requested `--as-of YYYY-MM-DD` session, the CLI names the symbol and date and exits 1 without writing reports.
+
+When QQQ and SPY share an evaluation date, QQQ-weighted overall logic applies (TQQQ-aware): a single SEVERE escalates to SEVERE; QQQ HIGH escalates to overall HIGH; QQQ NORMAL + SPY HIGH still escalates to HIGH (broad-market spillover).
 
 ## TQQQ Exposure Policy
 | Risk | Action | Target Exposure | Trailing Stop |
@@ -78,7 +80,7 @@ QQQ uses a less aggressive policy (HIGH=75%, SEVERE=50%) since it lacks 3x lever
 4. Detect raw Distribution Days; enrich with `high_since`, invalidation event, and status.
 5. Count `d5` / `d15` / `d25` active records.
 6. Compute 21EMA and 50SMA filters; flag `market_below_21ema_or_50ma` (None if data insufficient).
-7. Classify each index, then combine using QQQ-weighted policy.
+7. Classify each index and combine only same-session readings using the QQQ-weighted policy.
 8. Generate portfolio action for the configured instrument.
 9. Write JSON + Markdown reports to `--output-dir` with API keys redacted.
 

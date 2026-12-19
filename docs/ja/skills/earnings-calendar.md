@@ -30,6 +30,8 @@ Financial Modeling Prep (FMP) APIを使用して、米国株式の今後の決�
 
 ## 1. 概要
 
+従来の呼び出しではJSON配列を返します。取得情報も保存するには `--with-provenance` を付けてください。行の配列は `results`、取得情報は `data_provenance` に格納されます。Markdown生成はどちらの形式にも対応しています。
+
 Financial Modeling Prep (FMP) APIを使用して、米国株式の今後の決算発表を取得するスキルです。市場動向に影響を与える可能性のある、中型株以上の時価総額（20億ドル超）を持つ企業に焦点を当てます。翌週に決算を発表する企業を日付とタイミング（寄り前、引け後、未発表）別にグループ化したマークダウンレポートを生成します。
 
 **主な機能:**
@@ -46,13 +48,9 @@ Financial Modeling Prep (FMP) APIを使用して、米国株式の今後の決�
 
 ### FMP APIキー
 
-このスキルにはFinancial Modeling Prep APIキーが必要です。
+[FMPのAPIキー](https://site.financialmodelingprep.com/developer/docs)を取得し、決算カレンダーと企業プロフィールの両方にアクセスできるか確認してください。2026年11月10〜11日の[動作確認（#707）](https://github.com/tradermonty/claude-trading-skills/issues/707)では、無料のBasicキーで少量のデータを取得できました。1週間分を取得できるかどうかは、キーの利用権限、残りのリクエスト枠、対象銘柄数によって変わります。
 
-**無料APIキーの取得方法:**
-1. アクセス: https://site.financialmodelingprep.com/developer/docs
-2. 無料アカウントに登録
-3. APIキーを即座に受領
-4. 無料枠: 250 APIコール/日（週次の決算カレンダーには十分）
+**必要なリクエスト数** ＝ 開始日と終了日を含む日数 ＋ 絞り込み前の重複を除いた銘柄数 ＋ 再試行回数。土日も各1回、時価総額や取引所の条件で除外される銘柄も各1回と数えます。例えば、7日間に244銘柄があれば、再試行を含めずに251回必要です。仮に残りの枠が250回なら足りません。同じキーを使う他のツールの利用分も考慮してください。
 
 **環境別APIキー設定:**
 
@@ -73,11 +71,11 @@ export FMP_API_KEY="your-api-key-here"
 
 ```bash
 # 日付範囲を位置引数 START_DATE END_DATE で指定。APIキーは FMP_API_KEY から取得
-python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 
 # APIキーは任意の第3位置引数としても渡せる
 python3 skills/earnings-calendar/scripts/fetch_earnings_fmp.py \
-  2025-11-03 2025-11-09 YOUR_KEY
+  2025-11-03 2025-11-09 YOUR_KEY --with-provenance
 ```
 
 ---
@@ -139,25 +137,42 @@ fi
 
 ### ステップ4: FMP APIによる決算データの取得
 
-Pythonスクリプトを使用してFMP APIから決算データを取得します。
+`FMP_API_KEY` を設定し、取得に成功したときだけ `&&` でレポート作成に進みます。
 
 ```bash
-python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python skills/earnings-calendar/scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance > earnings_data.json &&
+  python skills/earnings-calendar/scripts/generate_report.py earnings_data.json earnings_calendar_2025-11-02.md
 ```
 
 **スクリプトのワークフロー**（自動）：
 1. APIキーと日付パラメータの検証
-2. FMP Earnings Calendar APIを日付範囲で呼び出し
-3. 企業プロファイル（時価総額、セクター、業種）の取得
-4. 時価総額20億ドル超の企業でフィルタリング
+2. 決算カレンダーを1日ずつ取得
+3. 企業プロフィールを銘柄ごとに1回ずつ取得
+4. 各銘柄の判定に必要な情報を確認し、時価総額20億ドル以上の米国上場銘柄を抽出
 5. タイミングの正規化（BMO/AMC/TAS）
 6. 日付→タイミング→時価総額（降順）でソート
 7. JSONをstdoutに出力
 
+**一部の銘柄を判定できなかった場合**
+
+- 終了コードが1ならレポートの作成を中止し、標準エラー出力を確認してください。条件を満たす銘柄があっても、プロフィール、時価総額、判定に必要な取引所情報のいずれかが欠けた銘柄が残る場合は、`ZERO_RESULT_REASON=incomplete_profile_evaluation` が表示され、標準出力は空になります。どの銘柄のプロフィールも取得できなかった場合は、`no_profiles_returned` が表示されます。この場合、既定の出力は `[]` で、`--with-provenance` を指定すると `results` が空配列になります。いずれも週の合計件数は確定できません。
+- HTTP 429 の場合は、再試行後も失敗したら残りの枠を確認し、必要な回数を確保してから対象期間の全日分を取り直してください。情報の欠落や接続エラーの場合も原因を解消してから再実行します。
+- 終了コードが0で、既定の配列または `results` が空の場合は、`ZERO_RESULT_REASON` で全銘柄が条件から外れたのか、カレンダー自体が空だったのかを確認できます。
+
 ### ステップ5: データの処理と整理
 
-決算データ（JSON形式）を取得後、処理・整理します：
-- JSONデータのパース
+取得スクリプトの終了コードが0の場合のみ、保存したJSONファイルを読み込みます。
+
+```python
+import json
+
+with open("earnings_data.json", encoding="utf-8") as f:
+    report = json.load(f)
+earnings_data = report["results"] if isinstance(report, dict) else report
+```
+
+次の手順でデータを整理します。
+
 - データ構造の検証
 - 日付別グループ化
 - タイミング別サブグループ化（BMO/AMC/TAS）

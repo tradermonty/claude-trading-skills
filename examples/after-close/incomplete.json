@@ -1,0 +1,8 @@
+{
+  "ftd_session": null,
+  "dd_session": "2026-11-27",
+  "^GSPC": {"last_bar": "2026-11-27", "final": true, "state": "FTD_CONFIRMED", "ftd_date": "2026-11-20", "warning_date": "2026-11-27", "invalidation_date": null},
+  "^IXIC": {"last_bar": "2026-11-25", "final": true, "state": "FTD_WINDOW"},
+  "QQQ": {"unavailable": "plan_gated"},
+  "SPY": {"last_bar": "2026-11-27", "final": true, "active": ["2026-11-27"], "removed": {"2026-10-21": "expired"}}
+}

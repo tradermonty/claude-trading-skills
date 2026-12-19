@@ -295,3 +295,113 @@ def test_main_check_and_sync_round_trip(tmp_path: Path, monkeypatch: pytest.Monk
         ],
     )
     assert sync.main() == 0
+
+
+def test_plugin_check_rejects_local_files_even_when_in_source(tmp_path: Path) -> None:
+    source = _make_skill(tmp_path, "demo")
+    _write_plugin(tmp_path, "analysis", ["demo"])
+    logo = tmp_path / "logo.png"
+    logo.write_bytes(b"logo")
+    args = dict(plugins_dir=tmp_path / "plugins", skills_dir=tmp_path / "skills", logo_src=logo)
+    for name in (".env", "scripts/.coverage.worker", ".env.example"):
+        (source / name).write_text("fixture")
+    sync.sync_plugins(**args)
+    dest = tmp_path / "plugins/analysis/skills/demo"
+    assert not (dest / ".env").exists()
+    assert not (dest / "scripts/.coverage.worker").exists()
+    assert (dest / ".env.example").read_text() == "fixture"
+    assert sync.check_plugins(**args)
+    (dest / ".env").write_text("fixture")
+    assert not sync.check_plugins(**args)
+    assert (source / ".env").read_text() == "fixture"
+
+
+def _set_description(path: Path, description: str) -> None:
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    data["description"] = description
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_check_rejects_a_stale_skill_count_in_any_description(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    """#1073: the backtesting descriptions said 14 skills while the plugin had 15."""
+    _make_skill(tmp_path, "demo-skill")
+    _make_skill(tmp_path, "other-skill")
+    logo = tmp_path / "assets" / "logo.png"
+    logo.parent.mkdir()
+    logo.write_bytes(b"logo")
+    theme_dir = _write_plugin(tmp_path, "analysis", ["demo-skill", "other-skill"])
+    args = {
+        "plugins_dir": tmp_path / "plugins",
+        "skills_dir": tmp_path / "skills",
+        "logo_src": logo,
+    }
+    sync.sync_plugins(**args)
+    assert sync.check_plugins(**args)
+
+    codex = theme_dir / ".codex-plugin" / "plugin.json"
+    claude = theme_dir / ".claude-plugin" / "plugin.json"
+    marketplace = tmp_path / ".claude-plugin" / "marketplace.json"
+    _set_description(
+        codex, "Analysis skills. Part of Claude Trading Skills (2 skills bundled from skills/)."
+    )
+    _set_description(
+        claude, "Analysis skills. Part of Claude Trading Skills (2 skills bundled from skills/)."
+    )
+    marketplace.parent.mkdir()
+    marketplace.write_text(
+        json.dumps(
+            {
+                "plugins": [
+                    {
+                        "source": "./plugins/analysis",
+                        "description": "Analysis (2 skills referenced from skills/).",
+                    },
+                    # A plugin with no Codex manifest here has no listed count to compare.
+                    {"source": "./plugins/elsewhere", "description": "Elsewhere (9 skills)."},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert sync.check_plugins(**args)
+    capsys.readouterr()
+
+    for path in (codex, claude):
+        _set_description(
+            path, "Analysis skills. Part of Claude Trading Skills (1 skills bundled from skills/)."
+        )
+        assert not sync.check_plugins(**args)
+        err = capsys.readouterr().err
+        assert f"{path} says 1 skills for analysis" in err
+        assert "lists 2" in err
+        _set_description(
+            path, "Analysis skills. Part of Claude Trading Skills (2 skills bundled from skills/)."
+        )
+        assert sync.check_plugins(**args)
+
+    data = json.loads(marketplace.read_text(encoding="utf-8"))
+    data["plugins"][0]["description"] = "Analysis (3 skills referenced from skills/)."
+    marketplace.write_text(json.dumps(data), encoding="utf-8")
+    assert not sync.check_plugins(**args)
+    assert f"{marketplace} says 3 skills for analysis" in capsys.readouterr().err
+
+    # A description that states no count has nothing to check.
+    data["plugins"][0]["description"] = "Analysis skills."
+    marketplace.write_text(json.dumps(data), encoding="utf-8")
+    assert sync.check_plugins(**args)
+
+    marketplace.write_text("{not json", encoding="utf-8")
+    assert not sync.check_plugins(**args)
+    assert "DRIFT: plugin descriptions:" in capsys.readouterr().err
+
+
+def test_repository_plugin_descriptions_state_their_listed_skill_counts() -> None:
+    """Every theme states its count in three places: both manifests and the marketplace."""
+    mapping = sync.discover_plugin_skill_map(sync.DEFAULT_PLUGINS_DIR)
+    counts = sync.stated_skill_counts(sync.DEFAULT_PLUGINS_DIR)
+    assert len(counts) == 3 * len(mapping)
+    assert {theme for _, theme, _ in counts} == set(mapping)
+    assert sync.check_stated_skill_counts(sync.DEFAULT_PLUGINS_DIR, mapping)

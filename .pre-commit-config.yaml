@@ -48,7 +48,7 @@ repos:
         args:
           - --baseline
           - .secrets.baseline
-        exclude: '\.env$|\.json$|\.csv$|\.md$|\.zip$'
+        exclude: '\.env$|\.json$|\.csv$|\.md$|\.zip$|^(skills|plugins/backtesting/skills)/strategy-research-journal/assets/examples/.*\.(jsonl|sha256)$'
 
   # Project-specific pre-commit checks
   - repo: local
@@ -291,7 +291,7 @@ repos:
         name: Plugin skill copy drift check
         entry: python3 scripts/sync_plugin_skills.py --check
         language: system
-        files: '^(skills/[^/]+/.*|plugins/.+|scripts/sync_plugin_skills\.py)$'
+        files: '^(skills/[^/]+/.*|plugins/.+|\.claude-plugin/marketplace\.json|scripts/sync_plugin_skills\.py)$'
         pass_filenames: false
 
       - id: fmp-package-drift

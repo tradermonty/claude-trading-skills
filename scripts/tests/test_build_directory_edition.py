@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -44,6 +45,12 @@ def _write_manifest(path: Path, skills: list[str], **extra: object) -> Path:
         "example_prompts": {s: f"What drives the research question about {s}?" for s in skills},
         "edition_notice": NOTICE,
     }
+    source_root = path.parent.parent
+    if OTHER_SKILL in skills and (source_root / "skills" / OTHER_SKILL / "SKILL.md").is_file():
+        # Mirror the real edition: market-news-analyst/SKILL.md stays the live text.
+        data["live_unchanged"] = {
+            f"{OTHER_SKILL}/SKILL.md": _built_skill_md_sha(source_root, OTHER_SKILL)
+        }
     data.update(extra)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return path
@@ -59,15 +66,32 @@ def src(tmp_path: Path) -> Path:
             root / "skills" / name,
             ignore=shutil.ignore_patterns("__pycache__"),
         )
+    # The upstream text of both skills carries domains, code fences or $ names that the
+    # directory text policy rejects, so the throwaway copy takes the real edition text.
+    for name in (SKILL, OTHER_SKILL):
+        overrides = REAL_ROOT / "directory" / "overrides" / name
+        shutil.copytree(overrides, root / "skills" / name, dirs_exist_ok=True)
     shutil.copy2(REAL_ROOT / "LICENSE", root / "LICENSE")
     (root / "assets").mkdir()
     shutil.copy2(REAL_ROOT / "assets" / "logo.png", root / "assets" / "logo.png")
     return root
 
 
+def _built_skill_md_sha(src: Path, skill: str) -> str:
+    """sha256 of a skill's SKILL.md after the builder appends the test notice."""
+    body = (src / "skills" / skill / "SKILL.md").read_text(encoding="utf-8").rstrip()
+    text = f"{body}\n\n{bde.NOTICE_HEADING}\n\n{NOTICE.strip()}\n"
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 @pytest.fixture
 def manifest(src: Path) -> Path:
-    return _write_manifest(src / "directory" / "edition.json", [SKILL, OTHER_SKILL])
+    # The real edition keeps market-news-analyst/SKILL.md byte-identical to the live version,
+    # which predates the directory text policy, so the test edition exempts it the same way.
+    live = {f"{OTHER_SKILL}/SKILL.md": _built_skill_md_sha(src, OTHER_SKILL)}
+    return _write_manifest(
+        src / "directory" / "edition.json", [SKILL, OTHER_SKILL], live_unchanged=live
+    )
 
 
 def _prepare(manifest: Path, src: Path) -> None:
@@ -383,7 +407,6 @@ def test_text_scan_rejects(text: str, manifest: Path, src: Path, tmp_path: Path)
 @pytest.mark.parametrize(
     "text",
     [
-        "Python: No executable scripts, so no `requirements.txt`.",
         "Learn Python for finance.",
         "This is the transcripts/ folder.",
         "Pythonic style.",
@@ -560,10 +583,11 @@ def test_generated_metadata_fields(manifest: Path, src: Path, tmp_path: Path) ->
     assert plugin["author"] == {"name": "tradermonty"}
     assert (plugin_root / "skills" / SKILL / "SKILL.md").is_file()
     assert (plugin_root / ".claude-plugin" / "icon.png").is_file()
-    # The portal listing still points at the first submission path.
-    assert (plugin_root / "assets" / "logo.png").read_bytes() == (
+    assert (plugin_root / ".claude-plugin" / "icon.png").read_bytes() == (
         src / "assets" / "logo.png"
     ).read_bytes()
+    # Images must match the live version, which ships only the icon.
+    assert not (plugin_root / "assets").exists()
 
 
 def test_plugin_json_matches_existing_plugin_field_shape(
@@ -684,7 +708,7 @@ def test_rejects_allowed_tools_with_bash(
 
 
 def test_accepts_allowed_tools_without_bash(manifest: Path, src: Path, tmp_path: Path) -> None:
-    _insert_frontmatter(src, "allowed-tools: Read, WebSearch, WebFetch\n")
+    _insert_frontmatter(src, "allowed-tools: Read, WebSearch\n")
     _build(manifest, src, tmp_path / "out")
 
 
@@ -1047,7 +1071,6 @@ def test_text_scan_additions_reject(text: str, manifest: Path, src: Path, tmp_pa
     [
         "Python is a programming language.",
         "Learn Python.",
-        "See docs.python.org for the language reference.",
         "Pythonic code reads well.",
         "The python-based tools are not used.",
         "Node.js is a runtime.",
@@ -1056,15 +1079,217 @@ def test_text_scan_additions_reject(text: str, manifest: Path, src: Path, tmp_pa
         "Use a shell prompt.",
         "Show the result.",
         "A | separator in a table",
-        "No requirements.txt is needed.",
-        "so no `requirements.txt`.",
-        "There is no requirements.txt here",
     ],
 )
 def test_text_scan_additions_accept(text: str, manifest: Path, src: Path, tmp_path: Path) -> None:
     ref = src / "skills" / SKILL / "references" / "report-template.md"
     ref.write_text(f"intro\n{text}\n")
     _build(manifest, src, tmp_path / "out")
+
+
+# --- directory text policy ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("See http://example.org/page for details.", "web address"),
+        ("See https://example.org/page for details.", "web address"),
+        ("Visit www.example.org today.", "web address"),
+        ("Source: Reuters.com reports daily.", "domain"),
+        ("Check FederalReserve.gov for the statement.", "domain"),
+        ("Filings on SEC.gov/edgar are primary.", "domain"),
+        ("Data from English.pbc.gov.cn is official.", "domain"),
+        ("See [the guide](references/guide.md) first.", "link"),
+        ("See [the guide](https://example.org/x) first.", "link"),
+        ("[ref]: references/guide.md", "link"),
+        ("See [the guide][ref] first.", "link"),
+        ("```", "code fence"),
+        ("```markdown", "code fence"),
+        ("  ```text", "code fence"),
+        ("~~~", "code fence"),
+        ("Set $TOKEN before running.", "variable"),
+        ("Use ${HOME}/data.", "variable"),
+        ("It&#39;s fine.", "character code"),
+        ("It&#x27;s fine.", "character code"),
+        ("Install the package.", "word"),
+        ("Download the file.", "word"),
+        ("Run npm now.", "word"),
+        ("Run npx now.", "word"),
+        ("Use pip for it.", "word"),
+        ("Use curl for it.", "word"),
+        ("Use wget for it.", "word"),
+        ("Use brew for it.", "word"),
+        ("DOWNLOAD the data.", "word"),
+        ("It was installed earlier.", "word"),
+        ("The installation step.", "word"),
+        ("Installing it now.", "word"),
+        ("Two downloads happened.", "word"),
+        ("It downloaded fine.", "word"),
+        ("Use pip3 for it.", "word"),
+        ("Use yarn for it.", "word"),
+        ("Use pnpm for it.", "word"),
+        ("Read CLAUDE.md first.", "file name"),
+        ("Read AGENTS.md first.", "file name"),
+        ("Edit requirements.txt now.", "file name"),
+        ("Edit settings.json now.", "file name"),
+        ("Edit .env now.", "file name"),
+        ("A SessionStart handler.", "hook"),
+        ("A PreToolUse handler.", "hook"),
+        ("A PostToolUse handler.", "hook"),
+        ("A UserPromptSubmit handler.", "hook"),
+        ("A SubagentStop handler.", "hook"),
+        ("A PreCompact handler.", "hook"),
+        ("Run it with --verbose.", "option flag"),
+        ("--verbose at line start.", "option flag"),
+        ("Call window.open now.", "browser"),
+        ("Read document.cookie now.", "browser"),
+        ("Spawn a subagent.", "subagent"),
+        ("Spawn a sub-agent.", "subagent"),
+        ("<script>x</script>", "HTML tag"),
+        ('<a href="x">y</a>', "HTML tag"),
+        ("Visit bbc.co.uk daily.", "domain"),
+        ("Visit boj.or.jp daily.", "domain"),
+        ("Visit ecb.eu daily.", "domain"),
+        ("Visit example.co today.", "domain"),
+        ("Visit example.jp today.", "domain"),
+        ("Visit example.uk today.", "domain"),
+        ("Visit example.cn today.", "domain"),
+        ("Use WebFetch for news.", "fetch tool or URL word"),
+        ("Fetch specific URLs from sources.", "fetch tool or URL word"),
+        ("Open the URL.", "fetch tool or URL word"),
+    ],
+)
+def test_directory_text_policy_rejects(
+    text: str, reason: str, manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    ref = src / "skills" / SKILL / "references" / "report-template.md"
+    ref.write_text(f"intro\n{text}\n")
+    errors = _errors(manifest, src, tmp_path / "out")
+    hits = [e for e in errors if "report-template.md:2" in e]
+    assert hits, errors
+    assert any(reason in e for e in hits), hits
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Sources: Reuters, Federal Reserve, SEC EDGAR, IMF and People's Bank of China.",
+        "See references/method-cards.md and assets/research-plan-template.json.",
+        "Read `SKILL.md` and `config.json` first.",
+        "Costs rose $5 billion, about $100 per share.",
+        "The base is in place and the figure is reported.",
+        "Use e.g. a ratio, i.e. a plain number, in the U.S. market.",
+        "Node.js is a runtime and Chart.js draws charts.",
+        "Price is $5 or $1.2B.",
+        "---",
+        "| --- | --- |",
+        "Review the document. Then close the window.",
+        "A dash -- in prose is fine.",
+        "Brewer and Pipette are names, not tools.",
+        "| a | b |",
+        "Array index [0] and [1] shown.",
+        "Use web search tools and open specific articles from official sources.",
+    ],
+)
+def test_directory_text_policy_accepts_plain_text(
+    text: str, manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    ref = src / "skills" / SKILL / "references" / "report-template.md"
+    ref.write_text(f"intro\n{text}\n")
+    _build(manifest, src, tmp_path / "out")
+
+
+def test_directory_text_policy_covers_json_and_yaml(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    refs = src / "skills" / SKILL / "references"
+    (refs / "cfg.yaml").write_text("url: https://example.org\n")
+    (refs / "cfg.json").write_text('{"host": "api.example.com"}\n')
+    errors = _errors(manifest, src, tmp_path / "out")
+    assert any("cfg.yaml:1" in e for e in errors)
+    assert any("cfg.json:1" in e for e in errors)
+
+
+def test_live_unchanged_file_skips_text_policy_only_while_identical(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    skill_md = src / "skills" / OTHER_SKILL / "SKILL.md"
+    assert "WebFetch" in skill_md.read_text(encoding="utf-8")
+    _build(manifest, src, tmp_path / "ok")
+    skill_md.write_text(skill_md.read_text(encoding="utf-8") + "\nOne more line.\n")
+    errors = _errors(manifest, src, tmp_path / "changed")
+    assert any("differs from the live version" in e for e in errors), errors
+    assert not any("directory text policy" in e for e in errors), errors
+    # Without the entry, the same edited file meets the text policy.
+    data = json.loads(manifest.read_text())
+    data["live_unchanged"] = {}
+    manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    errors = _errors(manifest, src, tmp_path / "unlisted")
+    assert any("SKILL.md" in e and "fetch tool" in e for e in errors), errors
+
+
+def test_live_unchanged_does_not_exempt_other_files(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    ref = src / "skills" / OTHER_SKILL / "references" / "report_template.md"
+    ref.write_text("intro\nUse WebFetch here.\n")
+    errors = _errors(manifest, src, tmp_path / "out")
+    assert any("report_template.md:2" in e and "fetch tool" in e for e in errors), errors
+
+
+def test_live_unchanged_entry_for_missing_file_fails(src: Path, tmp_path: Path) -> None:
+    manifest = _write_manifest(
+        src / "directory" / "edition.json",
+        [SKILL, OTHER_SKILL],
+        live_unchanged={
+            f"{OTHER_SKILL}/SKILL.md": _built_skill_md_sha(src, OTHER_SKILL),
+            f"{SKILL}/references/missing.md": "0" * 64,
+        },
+    )
+    errors = _errors(manifest, src, tmp_path / "out")
+    assert any("live_unchanged entry us-stock-analysis/references/missing.md" in e for e in errors)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"market-news-analyst/SKILL.md": "not-a-sha"},
+        {"unknown-skill/SKILL.md": "0" * 64},
+        {"market-news-analyst": "0" * 64},
+        ["market-news-analyst/SKILL.md"],
+    ],
+)
+def test_live_unchanged_manifest_shape_is_validated(value: object, src: Path) -> None:
+    path = _write_manifest(
+        src / "directory" / "edition.json", [SKILL, OTHER_SKILL], live_unchanged=value
+    )
+    with pytest.raises(bde.EditionError) as excinfo:
+        bde.load_manifest(path)
+    assert any("live_unchanged" in e for e in excinfo.value.errors)
+
+
+def test_real_market_news_skill_md_is_the_live_text() -> None:
+    data = json.loads((REAL_ROOT / "directory" / "edition.json").read_text())
+    # Only this one file is exempt; its built bytes are checked against the recorded
+    # sha256 in test_market_news_analyst_skill_md_is_the_live_version.
+    assert list(data["live_unchanged"]) == ["market-news-analyst/SKILL.md"]
+
+
+def test_directory_text_policy_scan_function_names_line_and_reason() -> None:
+    hits = bde.scan_directory_text_lines(["fine", "see https://x.org", "```"])
+    assert {n for n, _ in hits} == {2, 3}
+    assert all(label for _, label in hits)
+
+
+def test_plugin_json_and_readme_are_outside_the_text_policy(
+    manifest: Path, src: Path, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+    _build(manifest, src, out)
+    plugin = out / "plugins" / "test-edition"
+    assert "https://" in (plugin / ".claude-plugin" / "plugin.json").read_text()
+    assert "https://" in (plugin / "README.md").read_text()
 
 
 # --- pins for surviving mutants ------------------------------------------------
@@ -1344,15 +1569,20 @@ def test_link_to_missing_path_fails(manifest: Path, src: Path, tmp_path: Path) -
 
 
 def test_links_that_are_not_relative_files_are_ignored(
-    manifest: Path, src: Path, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
-    ref = src / "skills" / SKILL / "references" / "report-template.md"
+    # The link check itself; the directory text policy rejects most of these links anyway.
+    skill_root = tmp_path / "skill"
+    (skill_root / "references").mkdir(parents=True)
+    (skill_root / "SKILL.md").write_text("x\n")
+    (skill_root / "references" / "technical-analysis.md").write_text("x\n")
+    ref = skill_root / "references" / "report-template.md"
     ref.write_text(
         "[web](https://example.com/a.md) [mail](mailto:a@b.c) [top](#intro)\n"
         "[ok](../SKILL.md#overview) [ok2](technical-analysis.md)\n"
         "```\n[example](not-a-real-file.md)\n```\n"
     )
-    _build(manifest, src, tmp_path / "out")
+    assert bde.scan_links(ref, skill_root, "x.md") == []
 
 
 # --- publish script ------------------------------------------------------------------------------
@@ -1381,8 +1611,10 @@ requires_git_orphan = pytest.mark.skipif(
 
 class _Publish:
     def __init__(self, root: Path, edition: Path) -> None:
+        # Hook selectors override cwd. Keep every Git and publisher subprocess
+        # local to this disposable fixture, including during pre-push.
         self.env = {
-            **os.environ,
+            **{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
             "GIT_CONFIG_GLOBAL": str(root / "gitconfig"),
             "GIT_CONFIG_NOSYSTEM": "1",
         }
@@ -1620,17 +1852,32 @@ def test_quant_method_selector_drops_the_integration_reference(real_out: Path) -
     assert "backtest-expert" not in text
 
 
-def test_market_news_analyst_is_upstream_plus_the_notice(real_out: Path) -> None:
-    # The override only shortens the frontmatter description; the body is upstream.
-    upstream = (REAL_ROOT / "skills" / "market-news-analyst" / "SKILL.md").read_text()
-    built = (_real_skill(real_out, "market-news-analyst") / "SKILL.md").read_text()
-    up_lines = upstream.rstrip().split("\n")
-    built_lines = _before_notice(built).rstrip().split("\n")
-    assert up_lines[2].startswith("description: This skill should be used")
-    description = built_lines[2]
-    assert description.startswith("description: Ranks recent market-moving news by impact")
-    assert len(description) < len(up_lines[2])
-    assert built_lines[:2] + built_lines[3:] == up_lines[:2] + up_lines[3:]
+def _changed_lines(upstream: list[str], built: list[str]) -> tuple[list[str], list[str]]:
+    """Lines removed from ``upstream`` and added in ``built``, in order."""
+    import difflib
+
+    removed: list[str] = []
+    added: list[str] = []
+    matcher = difflib.SequenceMatcher(None, upstream, built, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag != "equal":
+            removed.extend(upstream[i1:i2])
+            added.extend(built[j1:j2])
+    return removed, added
+
+
+def test_market_news_analyst_skill_md_is_the_live_version(real_out: Path) -> None:
+    # The directory refused every text change to this file, so the edition ships the live
+    # 0.1.1 text byte for byte; live_unchanged records its sha256.
+    built = (_real_skill(real_out, "market-news-analyst") / "SKILL.md").read_bytes()
+    # Pinned to the published file at claude-directory 071b914, so the override and the
+    # manifest entry cannot be changed together without editing this test.
+    live_sha = "a5f214725321112f81e7fe2d9385f4f0847129c8a81fb8e90dbaf0e709ebb899"  # pragma: allowlist secret
+    assert hashlib.sha256(built).hexdigest() == live_sha
+    data = json.loads((REAL_ROOT / "directory" / "edition.json").read_text())
+    assert data["live_unchanged"]["market-news-analyst/SKILL.md"] == live_sha
+    text = built.decode("utf-8")
+    assert text.split("\n")[2].startswith("description: This skill should be used")
 
 
 def test_real_plugin_readme_and_example_prompts(real_out: Path) -> None:
@@ -1841,9 +2088,25 @@ def test_real_market_news_override_changes_only_the_positioning_block(real_out: 
     rel = "references/report_template.md"
     upstream = (REAL_ROOT / "skills/market-news-analyst" / rel).read_text().splitlines()
     built = (_real_skill(real_out, "market-news-analyst") / rel).read_text().splitlines()
-    assert len(upstream) == len(built)
-    changed = [i for i, (a, b) in enumerate(zip(upstream, built, strict=True)) if a != b]
-    assert changed and max(changed) - min(changed) <= 3
+    removed, added = _changed_lines(upstream, built)
+    assert removed == [
+        "```markdown",
+        "### Market Positioning Insights",
+        "[What the news suggests for current market positioning]",
+        "- [Overvaluation or undervaluation indications]",
+        "- **Official Sources:** [e.g., FederalReserve.gov, SEC.gov]",
+        "```",
+    ]
+    assert added == [
+        'Template begins on the next line and ends at the line "End of template".',
+        "",
+        "### Market Signals",
+        "[What the news suggests about the state of the market, described at the market level]",
+        "- [Valuation signals at the index or sector level]",
+        "- **Official Sources:** [e.g., Federal Reserve, SEC]",
+        "",
+        "End of template",
+    ]
     text = "\n".join(built)
     assert "### Market Signals" in text and "Market Positioning Insights" not in text
     assert "current market positioning" not in text
@@ -1858,6 +2121,30 @@ def test_real_quant_override_has_no_dangling_routes_or_execution_claims(real_out
     assert "continue with available tools" not in text
 
 
+def test_real_scenario_override_runs_both_passes_without_agents(real_out: Path) -> None:
+    skill = _real_skill(real_out, "scenario-analyzer")
+    text = _before_notice((skill / "SKILL.md").read_text())
+    # The upstream skill delegates to repo-level agents; the edition runs both passes itself.
+    assert "scenario-analyst" not in text
+    assert "strategy-reviewer" not in text
+    assert "Task tool" not in text
+    assert "#### Pass A: Primary Scenario Analysis" in text
+    assert "#### Pass B: Critical Review" in text
+    for name in (
+        "headline_event_patterns.md",
+        "sector_sensitivity_matrix.md",
+        "scenario_playbooks.md",
+    ):
+        assert f"references/{name}" in text
+        assert (skill / "references" / name).is_file()
+    # No recommendation framing from the upstream report.
+    assert "### Research, Not Advice" in text
+    assert "not personalized investment advice" in text
+    assert "Never invent sources" in " ".join(text.split())
+    for phrase in ("Recommended Actions", "Final Investment Judgment", "Stocks Expected to"):
+        assert phrase not in text
+
+
 def test_real_overrides_base_is_recorded_for_every_replaced_file() -> None:
     manifest = json.loads(REAL_MANIFEST.read_text())
     expected = {
@@ -1866,8 +2153,51 @@ def test_real_overrides_base_is_recorded_for_every_replaced_file() -> None:
             "references/report-template.md",
             "references/technical-analysis.md",
         },
-        "market-news-analyst": {"SKILL.md", "references/report_template.md"},
-        "quant-method-selector": {"SKILL.md"},
+        "market-news-analyst": {
+            "SKILL.md",
+            "references/report_template.md",
+            "references/trusted_news_sources.md",
+        },
+        "scenario-analyzer": {"SKILL.md", "references/scenario_playbooks.md"},
+        "quant-method-selector": {
+            "SKILL.md",
+            "references/method-cards.md",
+            "references/sources.md",
+        },
     }
     assert {skill: set(files) for skill, files in manifest["overrides_base"].items()} == expected
     assert manifest["content_version"] == manifest["version"]
+
+
+@requires_git_orphan
+def test_publish_isolated_from_hook_repository(
+    publisher: _Publish, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    outer = publisher.work
+    git_dir = outer / ".git"
+    sentinel = outer / "f.txt"
+    sentinel.write_text("staged")
+    publisher.git("add", "f.txt")
+    sentinel.write_text("unstaged")
+
+    def snapshot():
+        return (
+            publisher.git("show-ref"),
+            publisher.git("remote", "-v"),
+            (git_dir / "config").read_bytes(),
+            (git_dir / "index").read_bytes(),
+            sentinel.read_bytes(),
+            sorted(path.name for path in outer.iterdir()),
+        )
+
+    before = snapshot()
+    monkeypatch.setenv("GIT_DIR", str(git_dir))
+    monkeypatch.setenv("GIT_WORK_TREE", str(outer))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(git_dir / "index"))
+    root = tmp_path / "nested"
+    root.mkdir()
+    nested = _Publish(root, publisher.edition)
+    result = nested.publish("aaaa111")
+    assert result.returncode == 0, result.stderr
+    assert len(nested.remote_log()) == 1
+    assert snapshot() == before

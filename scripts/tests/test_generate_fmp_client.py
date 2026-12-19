@@ -222,11 +222,11 @@ def test_special_templates_preserve_public_surface(gen):
         "def get_institutional_holders(self, symbol: str)",
         "def calculate_ema(self, prices: list[float], period: int = 50)",
         "def clear_cache(self)",
+        '"api_calls_made": self.api_calls_made',
         '"retry_count": self.retry_count',
         'p["mktCap"] = p["marketCap"]',
     ):
         assert needle in canslim
-    assert '"api_calls_made"' not in canslim
 
     macro = gen.render_fmp_client(skills["macro-regime-detector"])
     for needle in (

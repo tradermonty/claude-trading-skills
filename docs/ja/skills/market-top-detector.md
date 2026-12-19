@@ -58,6 +58,18 @@ permalink: /ja/skills/market-top-detector/
 
 ## 4. クイックスタート
 
+ライブ実行で `--as-of` を省略すると、ニューヨーク時間（`America/New_York`）の当日が評価日になります。次のBashコマンドは同じ日付を `YYYY-MM-DD` 形式で明示し、環境変数 `FMP_API_KEY` を使ってFMPに接続します。
+
+<!-- exec: api -->
+```bash
+python3 skills/market-top-detector/scripts/market_top_detector.py \
+  --as-of "$(TZ=America/New_York date +%Y-%m-%d)" --output-dir reports/
+```
+
+週末も含め、指定できるのはニューヨークの当日だけです。過去日、未来日、時刻付きの値、形式が不正な日付を指定すると、データ取得前に終了コード2を返します。取得する気配値は現在のものです。過去の評価を再現するには、当時の気配値を保存したデータが別途必要です。
+
+この最小構成の例では手動入力を省略しています。フェーズ2で全体を評価するには、下記の必須項目（50日移動平均を上回る銘柄の割合とプット・コール比率）をそれぞれの観測日とともに用意してください。
+
 ```bash
 1. S&P 500 ブレッドス (200DMA超え %)
    TraderMonty CSVから自動取得（WebSearch不要）
@@ -152,8 +164,8 @@ python3 skills/market-top-detector/scripts/market_top_detector.py \
 ```
 
 スクリプトは以下を実行します:
-1. FMP APIからS&P 500、QQQ、VIXのクオートと履歴を取得
-2. 先導ETF（ARKK, WCLD, IGV, XBI, SOXX, SMH, KWEB, TAN）データを取得
+1. S&P 500とQQQのクオートと日足、VIXのクオートを取得。`--vix-term` が未指定ならVIX3Mも照会
+2. ETF20本のクオートから上位10本までの日足を取得。`--static-basket` では固定の8本を使用
 3. セクターETF（XLU, XLP, XLV, VNQ, XLK, XLC, XLY）データを取得
 4. 全6コンポーネントを計算
 5. コンポジットスコアとレポートを生成

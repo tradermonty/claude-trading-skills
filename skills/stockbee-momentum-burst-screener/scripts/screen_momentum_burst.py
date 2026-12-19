@@ -32,6 +32,13 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+# Standalone callers can load this module by file path without adding scripts/.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from _report_provenance import capture, documented
+finally:
+    sys.path.pop(0)
+
 try:
     import requests
 except ImportError:  # pragma: no cover - environment guard
@@ -1292,7 +1299,9 @@ def generate_json_report(
     }
     if evaluation_coverage is not None:
         payload["evaluation_coverage"] = evaluation_coverage
-    Path(output_path).write_text(json.dumps(payload, indent=2, sort_keys=False), encoding="utf-8")
+    Path(output_path).write_text(
+        json.dumps(documented(payload), indent=2, sort_keys=False), encoding="utf-8"
+    )
 
 
 def coverage_incomplete(coverage: dict[str, Any] | None) -> bool:
@@ -1420,6 +1429,7 @@ def generate_markdown_report(
     Path(output_path).write_text("\n".join(lines), encoding="utf-8")
 
 
+@capture
 def main() -> None:
     args = parse_arguments()
     print("=" * 72)

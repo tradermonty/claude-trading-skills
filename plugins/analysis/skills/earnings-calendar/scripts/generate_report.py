@@ -57,6 +57,8 @@ def load_earnings_data(filepath: str) -> list[dict]:
                     except json.JSONDecodeError:
                         search_start = bracket + 1
 
+            if isinstance(data, dict) and "data_provenance" in data:
+                data = data.get("results")
             if not isinstance(data, list):
                 print("ERROR: JSON file must contain an array of earnings data", file=sys.stderr)
                 sys.exit(1)

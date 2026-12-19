@@ -216,6 +216,8 @@ def load_universe(rows: Iterable[dict]) -> list:
     """Sorted snapshots. Contradictory rows or a shared ticker raise ConflictError."""
     grouped: dict = {}
     for row in rows:
+        if "snapshot_date" not in row or "security_id" not in row:
+            _require_columns(row.keys(), ("snapshot_date", "security_id"), "universe")
         day = parse_date(row["snapshot_date"])
         sid = str(row["security_id"]).strip()
         symbol = str(row.get("symbol") or "").strip()

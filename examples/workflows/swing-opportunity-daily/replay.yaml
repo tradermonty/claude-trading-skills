@@ -26,6 +26,7 @@ steps:
     executor: swing_vcp_screen
     executor_mode: manual_contract
     gate_policy: continue
+    required_provenance: [vcp_candidates]
     output_files:
       vcp_candidates:
         canonical: 02_vcp_candidates.json
@@ -34,6 +35,7 @@ steps:
     executor: swing_momentum_burst
     executor_mode: manual_contract
     gate_policy: continue
+    required_provenance: [momentum_burst_candidates]
     output_files:
       momentum_burst_candidates:
         canonical: 03_momentum_burst_candidates.json
@@ -42,6 +44,7 @@ steps:
     executor: swing_exhaustion_hammer
     executor_mode: manual_contract
     gate_policy: continue
+    required_provenance: [exhaustion_hammer_candidates]
     output_files:
       exhaustion_hammer_candidates:
         canonical: 04_exhaustion_hammer_candidates.json
@@ -50,6 +53,7 @@ steps:
     executor: swing_canslim
     executor_mode: manual_contract
     gate_policy: continue
+    required_provenance: [canslim_candidates]
     output_files:
       canslim_candidates:
         canonical: 05_canslim_candidates.json

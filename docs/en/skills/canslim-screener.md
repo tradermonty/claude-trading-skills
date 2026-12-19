@@ -84,11 +84,11 @@ reports to apply these corrections.
 
 ## 2. Prerequisites
 
-> FMP API key is required. The free tier (250 calls/day) supports up to 35 stocks per run. Use `--max-candidates 35` to stay within the limit.
+> An FMP API key is required. Verify your remaining quota and endpoint permissions separately. Access to institutional ownership data may be restricted even when requests remain.
 {: .api_required }
 
 **API Requirements:**
-- **FMP API key** -- Free tier: 250 calls/day. Full 40-stock screening needs a paid plan; see [FMP plans]({{ '/en/getting-started/' | relative_url }}#fmp-plans) for current prices and limits.
+- Check the current limits in [FMP plans]({{ '/en/getting-started/' | relative_url }}#fmp-plans).
 - Sign up: [https://site.financialmodelingprep.com/developer/docs](https://site.financialmodelingprep.com/developer/docs)
 
 **Python Dependencies:**
@@ -101,11 +101,20 @@ reports to apply these corrections.
 pip install requests beautifulsoup4 lxml
 ```
 
-**API Budget (Phase 3):**
-- 40 stocks x 7 FMP calls/stock = 280 FMP calls
-- Market data (S&P 500 quote, VIX, 52-week history): 3 calls
-- Total: ~283 FMP calls per run (exceeds 250 free tier)
-- **Recommendation:** Use `--max-candidates 35` for free tier (248 calls), or use a paid FMP plan
+### Estimating FMP requests
+
+With an empty cache and distinct symbols, the following estimates assume all requests succeed on the first attempt, including the first 13F quarter.
+
+| Configuration | Estimated requests |
+|---|---:|
+| 35 stocks, default RS | 3 + 35 × 8 = 283 |
+| 40 stocks, default RS | 3 + 40 × 8 = 323 |
+| 35 stocks, `--disable-rs` | 3 + 35 × 7 = 248 |
+| 35 stocks, `--rs-benchmark QQQ` | 4 + 35 × 8 = 284 |
+
+The screener shares the S&P 500 and VIX quotes and S&P 500 history. A custom RS benchmark adds one history request. Disabling RS skips that extra request and each stock's longer history, setting L to 50.
+
+Older 13F quarters, fallbacks and retries can increase usage. Cache hits and early exits can reduce it. The CLI shows the estimate before screening and counts FMP request attempts at exit. Both reports include these figures (JSON `metadata.fmp_requests`). Attempts include failures and exclude Finviz requests. Check billing in your FMP account and review `evaluation_coverage` for missing data.
 
 ---
 
@@ -118,15 +127,15 @@ export FMP_API_KEY=your_key_here
 # Run with default S&P 500 universe (top 40 by market cap)
 python3 skills/canslim-screener/scripts/screen_canslim.py --output-dir reports/
 
-# Free tier optimization (35 stocks max)
+# Try a smaller universe and check actual usage
 python3 skills/canslim-screener/scripts/screen_canslim.py \
-  --max-candidates 35 --output-dir reports/
+  --max-candidates 20 --output-dir reports/
 ```
 
 Or simply tell Claude:
 
 ```
-Run a CANSLIM screen on the top 35 S&P 500 stocks
+Run a CANSLIM screen on the first 20 stocks in the default universe
 ```
 
 ---
@@ -137,7 +146,7 @@ The screener operates in a two-stage pipeline:
 
 **Stage 1 -- Data Collection & Scoring (FMP API + Finviz):**
 1. Fetch S&P 500 historical data for M component (market direction) and L component (relative strength benchmark)
-2. For each stock, make 7 FMP API calls: profile, quote, income statement (2 periods), 90-day history, 365-day history, institutional holders
+2. For each stock, fetch its profile, quote, quarterly and annual statements, 90-bar and 365-bar histories, ownership summary and top holders.
 3. Calculate all 7 component scores using dedicated calculator modules
 4. When FMP institutional data is incomplete, automatically fall back to Finviz web scraping for ownership percentage
 
@@ -147,10 +156,10 @@ The screener operates in a two-stage pipeline:
 3. Generate JSON output for programmatic use and Markdown report for human review
 
 **Finviz fallback behavior:**
-- Triggers automatically when FMP `sharesOutstanding` is unavailable
+- Runs when FMP data cannot establish the ownership percentage
 - Scrapes institutional ownership % from Finviz.com (free, no API key needed)
 - Rate-limited at 2.0 seconds per request
-- Improves I component accuracy from 35/100 (partial data) to 60-100/100 (full data)
+- If ownership remains unknown, the report flags I as unavailable.
 
 ---
 
@@ -182,15 +191,15 @@ python3 skills/canslim-screener/scripts/screen_canslim.py \
 
 ---
 
-### Example 3: Free Tier Optimization
+### Example 3: Screening with a limited request budget
 
 **Command:**
 ```bash
 python3 skills/canslim-screener/scripts/screen_canslim.py \
-  --max-candidates 35 --top 10 --output-dir reports/
+  --max-candidates 20 --top 10 --output-dir reports/
 ```
 
-**Why useful:** Stays within the FMP free tier limit (250 calls/day) while still analyzing a meaningful universe. The `--top 10` flag keeps the report focused on the strongest candidates.
+With a 250-request allowance, 20 stocks have a first-attempt estimate of 163, leaving room for extra requests. Actual usage can exceed the estimate. `--top 10` limits only the report.
 
 ---
 
@@ -269,10 +278,10 @@ The screener generates two files:
 
 - **Always check the M component first.** If M = 0, the rest of the scores are irrelevant from a CANSLIM perspective. Raise cash and wait.
 - **Look for broad strength.** A score of 85 with all components above 70 is more reliable than a score of 85 with one component at 100 and another at 40.
-- **Use `--max-candidates 35` for free tier.** This is the sweet spot for the 250 calls/day FMP free tier limit.
+- **Check usage after a small run.** Adjust `--max-candidates` according to your remaining quota.
 - **Run weekly, not daily.** CANSLIM is a weekly screening methodology. Earnings data updates quarterly, and most components are stable week-to-week.
 - **Cross-reference with charts.** CANSLIM identifies fundamentally strong stocks, but entry timing matters. Use the Technical Analyst skill for chart-based entry confirmation.
-- **Finviz fallback is reliable.** Testing showed 100% success rate (39/39 stocks) with ~2.5 seconds per request. The data quality is equivalent to FMP.
+- **Check ownership coverage.** Review the I component’s data source and quality warning if Finviz was used.
 
 ---
 
@@ -294,7 +303,7 @@ The screener generates two files:
 
 The script automatically retries after 60 seconds. If the error persists:
 - Reduce the universe: `--max-candidates 30`
-- Check daily usage: free tier resets at midnight UTC
+- Check remaining quota and the reset time for your account
 - For higher limits, see [FMP plans]({{ '/en/getting-started/' | relative_url }}#fmp-plans)
 
 ### Missing Python libraries
@@ -331,7 +340,7 @@ This may indicate bear market conditions or a universe lacking growth stocks:
 | Argument | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `--api-key` | No | `$FMP_API_KEY` | FMP API key |
-| `--max-candidates` | No | `40` | Max stocks to analyze (use 35 for free tier) |
+| `--max-candidates` | No | `40` | Maximum stocks to analyze. Request counts vary. |
 | `--top` | No | `20` | Number of top results in the report |
 | `--output-dir` | No | `reports/` | Output directory for JSON and Markdown reports |
 | `--universe` | No | S&P 500 top 40 | Custom list of ticker symbols |

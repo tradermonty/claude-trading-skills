@@ -67,9 +67,9 @@ FTD Detector identifies market bottom signals using William O'Neil's Follow-Thro
 
 ## 3. Prerequisites
 
-- **FMP API Key:** Required. Set `FMP_API_KEY` environment variable or pass via `--api-key` flag.
+- **FMP API Key:** Live runs need a key with history and quote access for the selected symbols. With `--input-dir`, supply a previously obtained snapshot instead.
 - **Python 3.8+:** With `requests` library installed.
-- **API Budget:** 4 calls per execution (well within FMP free tier of 250/day).
+- **API Budget:** About 4 live calls before retries. Saved snapshots use 0 calls.
 
 ---
 
@@ -99,7 +99,7 @@ The script will:
 5. Calculate quality score (0-100)
 6. Generate JSON and Markdown reports
 
-**API Budget:** 4 calls (well within free tier of 250/day)
+**API Budget:** About 4 live calls before retries. Check access for both symbols. `--input-dir` reads an existing snapshot without API calls.
 
 ### Phase 2: Present Results
 
@@ -115,6 +115,8 @@ Present the generated Markdown report to the user, highlighting:
 
 - `data_gap` (bool, top level and in `market_state`): true when an index replay hit a bad bar it could not restart past (a bad close, volume or low restarts the replay after it, which needs 60 clean sessions) or a post-FTD check hit a bad bar.
 - `data_quality`: per index, the window check (`window_sessions`, `bad_bars`, `bad_dates`, `latest_bad`), plus `sp500.power_trend_bad_bars` for the power-trend input (counted only when the power trend runs, 50+ bars). Each index block also has `error` when its analysis failed ("Insufficient data" or "Data gap: ...").
+
+When the two histories end on different sessions, `market_state.session_mismatch` records both dates, the lagging instrument and the reason. Each index retains its own state and `last_session_date`. The combined state is `NO_SIGNAL` with `data_gap: true`, a null market status and unavailable quality. Refresh the lagging history before acting. Aligned historical snapshots remain valid even when the cutoff is later.
 
 An index with missing required close/volume is reported as `NO_SIGNAL` with null prices, and no FTD logic runs for it. A lifecycle-low gap also makes the per-index state unavailable (`NO_SIGNAL`, `data_gap: true`), but known prices and already-established event evidence may remain visible for transparency. The run's `combined_state` is then reported as `NO_SIGNAL` with `data_gap: true`, meaning state unavailable rather than uptrend, with no FTD index and no post-FTD checks. The other index is never promoted, because the gap could hide the gapped index's own, possibly invalidated, FTD. Each index's own analysis stays in the JSON, and the Markdown headline reads "State unavailable (data gap)". If any index or a post-FTD check is gapped, the quality score is **Unavailable**: `total_score` 0 (always an int), signal `Unavailable: data gap`, exposure `Not assessed`. The Markdown shows "Unavailable (reason)" and an Action Guidance line "Data gap: confirmation unavailable — do not increase exposure on this signal". A power-trend-only gap shows the power trend as Unavailable without changing the score. A zero volume counts as missing data (for the selected index/ETF instruments it is a provider gap), unlike earlier versions. On an early-close (half-day) session and the session after it, the volume comparison uses the most recent full-length session from the vendored XNYS calendar; the affected FTD or post-FTD distribution record carries `volume_reference` with basis `previous_full_session` and the reference date.
 

@@ -152,3 +152,11 @@ def make_long_ftd_history(lead_in=56, post_days=0, peak=100.0, confirmed=True, f
         last *= 1.001
         bars.append(make_bar(last, low=last * 0.997))
     return assign_session_dates(bars), ftd_idx
+
+
+def align_session_dates(*histories):
+    """Give synthetic histories of different lengths a common last session."""
+    calendar = assign_session_dates([{} for _ in range(max(map(len, histories)))])
+    for bars in histories:
+        for bar, session in zip(reversed(bars), reversed(calendar)):
+            bar["date"] = session["date"]

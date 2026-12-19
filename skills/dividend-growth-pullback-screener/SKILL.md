@@ -282,6 +282,17 @@ some candidate never reached an explicit threshold rejection: a failed, empty or
 A plan-restricted endpoint exits 1 with the code of the stage that failed. The FINVIZ pre-screen
 failure keeps its existing ERROR and exit 1. See `docs/dev/provider-contracts.md`.
 
+JSON carries a top-level `evaluation_coverage` block (`docs/dev/evaluation-coverage-contract.md`)
+over the requested symbols: the FINVIZ symbols, or the FMP screener candidates after
+`--max-candidates`. A symbol is evaluated when a threshold rejected it on usable data, or when it
+qualified with measured revenue and EPS growth and usable ROE, net profit margin, P/E and P/B.
+Growth uses the first four annual statements. A malformed row cannot be replaced by an older year.
+Each unevaluated symbol counts once under `rate_limited`, `plan_gated`, `provider_error`,
+`missing_data`, `invalid_data`, `insufficient_history` or `analysis_failed`. Qualified rows still
+rank with the usual scoring rules. Check `evaluation_unavailable` for gaps in `revenue_eps_growth`
+and `key_metrics`. When both are missing, the summary counts the growth reason. Markdown and the
+console show evaluated / total. An empty report with incomplete coverage is **undetermined**.
+
 ### API Rate Limit Reached
 
 **FMP Free Tier Limits:**

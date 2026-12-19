@@ -136,7 +136,10 @@ def history(ledger, names):
             raise ValueError("invalid history status")
         if item["evidence"] is not None:
             label(item["evidence"])
-        for value in rows(item, "blockers") + rows(item, "seen_periods"):
+        periods = rows(item, "seen_periods")
+        if item["status"] == "tested" and not periods:
+            raise ValueError("tested entries require nonempty seen_periods")
+        for value in rows(item, "blockers") + periods:
             label(value)
         previous[variant] = family
         groups[family].append(item)

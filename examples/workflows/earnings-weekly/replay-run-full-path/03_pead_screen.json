@@ -1,4 +1,18 @@
 {
+  "data_provenance": {
+    "adjusted": false,
+    "as_of": "2026-11-06",
+    "as_of_basis": "retrieval_day",
+    "corporate_actions_handled": false,
+    "endpoint": "report-input",
+    "point_in_time": false,
+    "provider": "local",
+    "retrieved_at": "2026-11-06T21:00:00+00:00",
+    "schema_version": "1.0",
+    "scope": "local_report_input_only",
+    "survivorship_free": false,
+    "timezone": "America/New_York"
+  },
   "metadata": {
     "api_stats": {
       "api_calls_made": 3,
@@ -7,6 +21,10 @@
       "max_api_calls": 600,
       "rate_limit_reached": false
     },
+    "budget_status": "complete",
+    "candidates_eligible": 3,
+    "candidates_omitted_by_budget": 0,
+    "candidates_retained": 3,
     "generated_at": "2026-11-06T21:00:00+00:00",
     "input_file": "02_earnings_trade_analysis.json",
     "lookback_days": null,

@@ -1,8 +1,8 @@
 {
   "name": "tradermonty-research",
   "displayName": "TraderMonty Research",
-  "version": "0.1.2",
-  "description": "Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.",
+  "version": "0.2.4",
+  "description": "Research skills for retail and discretionary investors: structured single-stock analysis, ranking of market-moving news, 18-month scenarios from a news headline, and choosing statistical methods for trading research. Needs no Python and no API key, and works with Claude's web search.",
   "keywords": [
     "trading",
     "investing",
@@ -14,16 +14,19 @@
   "skills": [
     "us-stock-analysis",
     "market-news-analyst",
+    "scenario-analyzer",
     "quant-method-selector"
   ],
   "summaries": {
     "us-stock-analysis": "Structured research on a US-listed company: fundamentals, valuation range, technicals, peer comparison, bull, base and bear scenarios, key risks and what to monitor.",
     "market-news-analyst": "Ranks recent market-moving news by impact and explains the likely effect on equity markets, sectors and commodities.",
+    "scenario-analyzer": "Builds base, bull and bear scenarios for the 18 months after a news headline, traces sector impacts and company exposure, and adds a critical review pass that challenges the first analysis.",
     "quant-method-selector": "Chooses statistical and machine learning methods, a simple baseline and a validation plan for trading research questions."
   },
   "example_prompts": {
     "us-stock-analysis": "What do the latest financials say about Microsoft's growth, margins and valuation range, and what are the main risks?",
     "market-news-analyst": "Which market-moving news from the past 10 days had the largest impact on US equities, and through what channels?",
+    "scenario-analyzer": "Build 18-month scenarios for the headline \"OPEC+ agrees to cut oil production by 2 million barrels per day\": which sectors are most exposed, and what should be monitored?",
     "quant-method-selector": "Which statistical test and baseline fit a study of whether earnings surprises predict next-week returns?"
   },
   "edition_notice": "This edition is for general research only. Present every output as AI-generated general research, not as personalized investment advice. Never give a personalized buy, sell or hold recommendation, a target price, a position size or an allocation. When the user asks whether to buy or invest, lay out the considerations, the main risks and what to monitor, and suggest that they consult a qualified professional.",
@@ -40,12 +43,22 @@
     },
     "market-news-analyst": {
       "SKILL.md": "a86d8f24c3c4609907995822dd579451a2b53c0d634340aecbf082213684ee0f",
-      "references/report_template.md": "8803609a7a0bd6e49d798ee77b4d16c674471a53e2ad82bca1c72f94e99fac7b"
+      "references/report_template.md": "8803609a7a0bd6e49d798ee77b4d16c674471a53e2ad82bca1c72f94e99fac7b",
+      "references/trusted_news_sources.md": "49e1cc93c8f7c2d2a6eb14a1f8797a88b7f790724cadf872a856ddc9737a03af"
+    },
+    "scenario-analyzer": {
+      "SKILL.md": "d5d970761233ad2b0b93742f86b08565d2515f5675e05343ef8facb569987ba4",
+      "references/scenario_playbooks.md": "46ddbf0ccb6b6b6fba4474e4119a861d4ceb41b6a3a0cbadd055c22891534171"
     },
     "quant-method-selector": {
-      "SKILL.md": "dde036326c936f1a143ec802b112412960fd226a5c1b2a4297c5b7b7cf61fa3a"
+      "SKILL.md": "dde036326c936f1a143ec802b112412960fd226a5c1b2a4297c5b7b7cf61fa3a",
+      "references/method-cards.md": "7897a7171541dcbb102aef4a9e2af4221811c9a2e8008c291102f1a416417f0c",
+      "references/sources.md": "2b7538f7e265508460feffba7f9981cacb79de8289fd65545fb097ae3e40dbdc"
     }
   },
-  "content_sha256": "d929f664fe285e4c942705ffe1db0d79d8bd395aab90bf1dde766d929877242d",
-  "content_version": "0.1.2"
+  "live_unchanged": {
+    "market-news-analyst/SKILL.md": "a5f214725321112f81e7fe2d9385f4f0847129c8a81fb8e90dbaf0e709ebb899"
+  },
+  "content_sha256": "0a0b50433a23dee4457b3b92f2736c1df0ff61849a7a76d967609d9b0ee753ab",
+  "content_version": "0.2.4"
 }

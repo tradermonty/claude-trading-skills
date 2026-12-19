@@ -18,7 +18,7 @@ excluded before ranking. JSON `metadata.price_bar_gap_exclusions` and Markdown r
 the symbol and affected bar dates. The check covers earnings-gap endpoints,
 weekly aggregation (including red-candle highs/lows used for trade levels), and
 the latest 20 liquidity bars. No sessions are dropped or replaced with zero;
-zero volume remains valid. Healthy candidates and their report format are unchanged.
+zero volume remains valid. Healthy candidate scores are unchanged.
 When the earnings week is present, pre-earnings OHLC is not used. Pre-earnings
 volume is validated only if consumed by red-candle surrounding-week averages,
 the breakout's prior-four-week baseline, or the latest 20 daily liquidity bars.
@@ -59,7 +59,7 @@ Screen post-earnings gap-up stocks for PEAD (Post-Earnings Announcement Drift) p
 ## 3. Prerequisites
 
 - FMP API key (set `FMP_API_KEY` environment variable or pass `--api-key`)
-- Free tier (250 calls/day) is sufficient for default screening
+- `--max-api-calls` limits requests per run (default 200). FMP account quotas apply separately.
 - For Mode B: earnings-trade-analyzer JSON output file with schema_version "1.0"
 
 ---
@@ -108,6 +108,21 @@ python3 skills/pead-screener/scripts/screen_pead.py \
   --min-grade B \
   --output-dir reports/
 ```
+
+If the local budget runs out before the CLI can evaluate even one eligible
+candidate using historical prices, it exits 1 without writing reports and prints
+`ZERO_RESULT_REASON=history_budget_exhausted` to stderr. This includes
+a blocked retry or fallback on the first lookup.
+The final request can still return usable prices and produce a successful report,
+even when the gap filter removes all candidates.
+
+Mode A requests prices by descending market cap, breaking ties by ascending
+symbol. Mode B preserves input order after grade filtering. JSON `metadata`
+and Markdown show `candidates_eligible`, `candidates_retained` and
+`candidates_omitted_by_budget` before gap filtering and `--top`. If any
+candidate is omitted, `budget_status` is `partial` and the full result is
+undetermined. A `complete` budget status can still include missing prices.
+Timing counts cover only retained candidates in Mode A and stay null in Mode B.
 
 ### Step 2: Review Results
 

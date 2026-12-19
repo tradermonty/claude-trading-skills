@@ -5,6 +5,10 @@ description: This skill retrieves upcoming earnings announcements for US stocks 
 
 # Earnings Calendar
 
+## JSON report migration
+
+The default CLI output remains a JSON array. Use `--with-provenance` to save a report containing the rows in `results` and acquisition details in `data_provenance`. The Markdown generator accepts either format. Check the exit code and stderr before interpreting an empty result.
+
 ## Overview
 
 This skill retrieves upcoming earnings announcements for US stocks using the Financial Modeling Prep (FMP) API. It focuses on companies with significant market capitalization (mid-cap and above, over $2B) that are likely to impact market movements. The skill generates organized markdown reports showing which companies are reporting earnings over the next week, grouped by date and timing (before market open, after market close, or time not announced).
@@ -21,13 +25,9 @@ This skill retrieves upcoming earnings announcements for US stocks using the Fin
 
 ### FMP API Key
 
-This skill requires a Financial Modeling Prep API key.
+Get an [FMP API key](https://site.financialmodelingprep.com/developer/docs) and check access to both the earnings calendar and company profiles. A small Basic-key run succeeded on November 10–11, 2026 ([#707](https://github.com/tradermonty/claude-trading-skills/issues/707)). Whether a full week fits depends on your key's access, remaining quota and the number of companies reporting.
 
-**Get Free API Key**:
-1. Visit: https://site.financialmodelingprep.com/developer/docs
-2. Sign up for free account
-3. Receive API key immediately
-4. Free tier: 250 API calls/day (sufficient for weekly earnings calendar)
+**Request budget** = calendar days including both endpoints + distinct symbols before filtering + retries. Each date costs one request, including weekends. Each symbol costs one profile request even if it later fails the market-cap or exchange filter. Repeated symbols share a profile. For example, 7 days and 244 symbols require 251 requests before retries, exceeding a hypothetical 250-request budget. Allow for other tools using the same key.
 
 **API Key Setup by Environment**:
 
@@ -103,24 +103,24 @@ scripts/fetch_earnings_fmp.py
 
 **Option A: With Environment Variable (CLI)**:
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance
 ```
 
 **Option B: With Session API Key (Desktop/Web)**:
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" --with-provenance
 ```
 
 **Script Workflow** (automatic):
 1. Validates API key and date parameters
-2. Calls FMP Earnings Calendar API for date range
-3. Fetches company profiles (market cap, sector, industry)
-4. Filters companies with market cap >$2B
+2. Requests the earnings calendar one day at a time
+3. Fetches one company profile per distinct symbol
+4. Checks profile coverage and selects US listings with market cap of at least $2B
 5. Normalizes timing (BMO/AMC/TAS)
 6. Sorts by date → timing → market cap (descending)
 7. Outputs JSON to stdout
 
-**Expected Output Format** (JSON):
+**Rows in the JSON report's `results` field**
 ```json
 [
   {
@@ -141,23 +141,18 @@ python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}"
 ]
 ```
 
-**Save to file** (recommended for use with report generator):
+**Run the report only after a successful fetch**. With `FMP_API_KEY` set, use `&&` to check the exit status.
+
 ```bash
-python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}" > earnings_data.json
+python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 --with-provenance > earnings_data.json &&
+  python scripts/generate_report.py earnings_data.json earnings_calendar_2025-11-02.md
 ```
 
-Or capture to variable:
-```bash
-earnings_data=$(python scripts/fetch_earnings_fmp.py 2025-11-03 2025-11-09 "${API_KEY}")
-```
+**Handling incomplete weeks**
 
-**Error Handling**:
-
-If script returns errors:
-- **401 Unauthorized**: Invalid API key → Verify key or re-enter
-- **429 Rate Limit**: Exceeded 250 calls/day → Wait or upgrade plan
-- **Empty Result**: No earnings in date range → Expand date range or note in report
-- **Connection Error**: Network issue → Retry or use cached data if available
+- On exit 1, stop and check stderr. If some symbols pass while others lack a profile, usable market cap or required exchange, the fetcher emits `ZERO_RESULT_REASON=incomplete_profile_evaluation` and leaves stdout empty. If no profile was returned, it emits `no_profiles_returned` with an empty array or an empty `results` field. Neither failure supports a weekly total.
+- For HTTP 429, check the remaining quota and rerun the full range when it fits. For HTTP 401, verify the key. For missing fields or connection errors, check access and retry the full range after resolving the cause.
+- On exit 0, read the default array or the report’s `results` field. For empty rows, inspect `ZERO_RESULT_REASON` to distinguish measured filter exclusions from an unverified empty calendar.
 
 ### Step 5: Process and Organize Data
 
@@ -335,12 +330,7 @@ Read `references/use_cases.md` for four worked use cases: weekly review, a speci
 
 ### Problem: Rate limit hit (429 error)
 
-**Solutions**:
-- Free tier: 250 calls/day
-- Each weekly report uses ~3-5 API calls
-- Check if other tools/scripts are using same API key
-- Wait 24 hours for rate limit reset
-- Consider upgrading to paid tier if needed frequently
+The client waits 60 seconds and retries once after HTTP 429. If the fetch still fails, skip report generation. Check your remaining quota against the request budget above and rerun the full date range once capacity is available. A shorter run covers only those dates and cannot serve as the weekly report.
 
 ### Problem: Script execution error
 

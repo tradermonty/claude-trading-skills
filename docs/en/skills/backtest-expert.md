@@ -28,14 +28,14 @@ Expert guidance for systematic backtesting of trading strategies. Scores backtes
 
 ## 1. Overview
 
-Backtest Expert applies a systematic, adversarial methodology to evaluate trading strategies. Instead of asking "how much does this strategy profit?", it asks "what breaks this strategy?" Strategies that survive pessimistic conditions are far more likely to work in live trading.
+Backtest Expert evaluates reported backtest metrics and highlights what might break a strategy. Its decisions are for research only. Even `DEPLOY` requires independent human review and paper validation before risking capital. The score never authorizes live trading.
 
 **What it solves:**
 - Replaces subjective "looks good" backtest evaluations with a quantitative 5-dimension scoring framework
 - Detects common red flags that indicate fragile or misleading backtests
 - Provides a decision and explicit blocking reasons alongside the quality score
 - Forces honest assessment of parameter sensitivity, sample size, and execution costs
-- Prevents the most dangerous backtesting pitfalls: curve-fitting, look-ahead bias, and survivorship bias
+- Identifies questions for independent checks of curve-fitting, look-ahead bias and survivorship bias
 
 **Key capabilities:**
 - 5-dimension scoring (0-100): Sample Size, Expectancy, Risk Management, Robustness, Execution Realism
@@ -85,7 +85,7 @@ python3 skills/backtest-expert/scripts/evaluate_backtest.py \
   --output-dir reports/
 ```
 
-The script scores across 5 dimensions and returns `decision` plus `blocking_reasons`. Read those before considering the legacy `verdict` or the numeric score.
+This example scores **81/100** with `decision: DEPLOY` and an empty `blocking_reasons` list. Only the evaluator's checks have passed. Read both fields before considering the legacy `verdict` or the numeric score.
 
 ---
 
@@ -128,7 +128,7 @@ python3 skills/backtest-expert/scripts/evaluate_backtest.py \
   --output-dir reports/
 ```
 
-**Why useful:** This is a solid strategy with good sample size, positive expectancy, manageable drawdown, few parameters, and tested execution costs. The evaluation quantifies exactly how solid it is and identifies any remaining concerns.
+**Interpretation** — The reported expectancy is positive (0.66% per trade). The inputs cannot show whether the signal used only data available at the time or beat a comparable strategy after costs.
 
 ---
 
@@ -153,7 +153,7 @@ python3 skills/backtest-expert/scripts/evaluate_backtest.py \
   --output-dir reports/
 ```
 
-**Why useful:** This strategy has a low win rate but high payoff ratio (2.33:1). The evaluation determines whether the expectancy is strong enough to compensate, flags the missing slippage test as a concern, and notes the moderate parameter count.
+**Interpretation** — Despite the 2.33:1 payoff ratio, the missing slippage test triggers `VALIDATION_REQUIRED` with `no_slippage_test`.
 
 ---
 
@@ -178,7 +178,7 @@ python3 skills/backtest-expert/scripts/evaluate_backtest.py \
   --output-dir reports/
 ```
 
-**Why useful:** This backtest screams "curve-fitting." Despite impressive-looking returns, the evaluation flags multiple critical red flags: too few trades (25 < 30), too many parameters (9 triggers over-optimization), short test period (2 years), and untested slippage. The verdict is Abandon or a strong Refine at best. Results that look "too good to be true" almost always are.
+**Interpretation** — With 25 trades, `NOT_EVALUABLE` takes precedence. The report retains `small_sample`, `no_slippage_test` and `short_test_period` as blockers. Nine parameters also trigger an over-optimization warning.
 
 ---
 
@@ -277,10 +277,24 @@ Fewer than 30 trades or a profit-factor ratio overflow cause `NOT_EVALUABLE`, an
 | Workflow | How to Combine |
 |----------|---------------|
 | **Strategy development pipeline** | Design strategy with domain knowledge, then run Backtest Expert to score it. Use `decision` and `blocking_reasons` for the next action |
-| **Earnings momentum validation** | After Earnings Trade Analyzer identifies a pattern, backtest it systematically and use Backtest Expert to evaluate robustness before committing capital |
-| **Position sizing calibration** | Only after the result has `decision: DEPLOY`, consider feeding win rate and payoff ratio into Position Sizer; retain independent human risk review |
+| **Earnings momentum validation** | After Earnings Trade Analyzer identifies a pattern, backtest it systematically and evaluate the reported results |
+| **PEAD Screener → Backtest Expert** | Backtest the PEAD signals separately. Even `DEPLOY` only identifies a research candidate. Check earnings publication times independently and validate with paper trades before risking capital |
+| **Position sizing calibration** | For paper validation, model hypothetical sizes with Position Sizer. A `DEPLOY` score never sets a live allocation |
 | **Screener validation** | CANSLIM, VCP, and Dividend screener strategies should be backtested periodically. Run the historical results through Backtest Expert to confirm the edge persists |
 | **Risk management review** | If max drawdown from the backtest exceeds your tolerance, use Position Sizer to reduce risk per trade until the expected drawdown is acceptable |
+
+### Optional independent audit after step 4
+
+Before scoring in `strategy-research-pipeline` step 4, link the separate backtest's metrics to the final ticket, strategy version, universe, period and costs. If any evidence is missing or unlinked, or slippage testing is uncertain, **HOLD without scoring**. Independently check point-in-time data, survivorship bias and out-of-sample results. Keep HOLD while these questions remain open.
+
+After step 4, [`trading-strategy-auditor`](https://github.com/tradermonty/claude-trading-skills/tree/main/skills/trading-strategy-auditor) is an optional follow-up. Retain the original `decision` and all `blocking_reasons`. An audit cannot override them or authorize a trade.
+
+- **Quick Review** — A summary JSON alone, including `manifoldbt-backtester`'s `--json-out` or `backtest_eval_*.json`, supports only a review of reported claims. No numbers are verified. The result is `INSUFFICIENT_EVIDENCE`.
+- **Standard Audit** — For numerical verification, copy the auditor's [manifest template](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/trading-strategy-auditor/assets/manifest-template.json). Supply daily `date,nav` or `date,net_return` CSVs for the strategy and a suitable comparator on identical dates. For net returns, use decimals and specify `initial_capital` and the preceding session's `start_date`. To test added value, use an exposure-matched control and set `claim.comparator_series_id` to its series ID.
+
+Record the same run's commissions and slippage in `claim.costs`, already deducted from the series. Bind each file by relative path, SHA-256, producer/version and scope (run ID, strategy version, ticket, period, universe, units, cost basis and benchmark). Link each series by `artifact_id` and import the evaluation JSON through `upstream_evidence` as `backtest_expert_assessment`.
+
+In `claim.provenance`, mark only predeclared inputs with `fixed_before_testing: true`. A metric, comparator or threshold chosen after seeing the results or left undocumented is retrospective. Attach a trial ledger if available. Flag unknown trial history as unknown and leave `trial_history` null. The parameter count cannot tell you how many variants were tried.
 
 ---
 
@@ -343,7 +357,7 @@ Fewer than 30 trades or a profit-factor ratio overflow cause `NOT_EVALUABLE`, an
 
 | Verdict | Meaning | Typical Action |
 |---------|---------|---------------|
-| Deploy | Legacy summary for `decision: DEPLOY` | Consider paper validation and independent human risk review |
+| Deploy | Legacy summary for `decision: DEPLOY` | Research only. Independent human risk review and paper validation are required |
 | Refine | Legacy summary for a refinement, personal cap, missing evidence, or unevaluable result whose score is not in the Abandon range (a score-based Abandon stays Abandon) | Read `decision` and `blocking_reasons` before acting |
 | Abandon | Legacy summary for a rejection or low-score result | Read `decision` and `blocking_reasons` before acting |
 

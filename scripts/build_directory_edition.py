@@ -121,6 +121,53 @@ TEXT_SCAN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("reference to an agent that is not bundled (agents/)", re.compile(r"(?<![\w-])agents/")),
 )
 
+# Directory text policy. The Claude plugin directory refuses a text change in a plugin
+# that carries code blocks, install or download words, package manager names, variables,
+# web addresses or links that are not plain text. The skill text of the edition therefore
+# holds none of these. ``plugin.json`` and the READMEs are generated outside the skills
+# tree and keep their support, privacy and homepage addresses.
+DIRECTORY_TEXT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("web address (http://, https:// or www.)", re.compile(r"https?://|\bwww\.", re.IGNORECASE)),
+    (
+        "domain name; use the organisation name instead",
+        re.compile(
+            r"\b[\w-]+\.(?:com|org|gov|io|net|edu|ai|int|co\.uk|or\.jp|eu|co|jp|uk|cn)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    ("markdown link; use plain text", re.compile(r"\[[^\]]*\]\([^)]*\)|\[[^\]]+\]\[[^\]]*\]")),
+    ("markdown link reference definition; use plain text", re.compile(r"^\s{0,3}\[[^\]]+\]:\s*\S")),
+    ("code fence (``` or ~~~); use plain text", re.compile(r"^[\s>]*(?:`{3,}|~{3,})")),
+    ("variable such as $NAME or ${...}", re.compile(r"\$(?:[A-Za-z_]\w*|\{)")),
+    ("HTML character code such as &#39;", re.compile(r"&#(?:\d+|[xX][0-9a-fA-F]+);")),
+    (
+        "install, download or package manager word",
+        re.compile(
+            r"\b(?:install(?:s|ed|ing|ation)?|download(?:s|ed|ing)?"
+            r"|npm|npx|pip3?|yarn|pnpm|curl|wget|brew)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "agent, settings or dependency file name",
+        re.compile(
+            r"\b(?:CLAUDE|AGENTS)\.md\b|\brequirements\.txt\b|\bsettings\.json\b|(?<!\w)\.env\b"
+        ),
+    ),
+    (
+        "hook name",
+        re.compile(
+            r"\b(?:SessionStart|PreToolUse|PostToolUse|UserPromptSubmit|SubagentStop|PreCompact)\b"
+        ),
+    ),
+    ("command line option flag such as --name", re.compile(r"(?:^|\s)--[a-z]")),
+    ("browser script object (window. or document.)", re.compile(r"\b(?:window|document)\.\w")),
+    ("subagent word", re.compile(r"sub-?agent", re.IGNORECASE)),
+    ("HTML tag (<script or <a )", re.compile(r"<script|<a\s", re.IGNORECASE)),
+    # The directory refused 0.2.2 for "WebFetch ... URLs" (download, web address).
+    ("fetch tool or URL word", re.compile(r"\bWebFetch\b|\bURLs?\b", re.IGNORECASE)),
+)
+
 # Executable content that Markdown itself can carry.
 INJECTION_RE = re.compile(r"!`")
 INJECTION_FENCE_RE = re.compile(r"^\s*(?:`{3,}|~{3,})!")
@@ -216,6 +263,19 @@ def _check_per_skill_maps(data: dict, skills: list[str], errors: list[str]) -> N
     digest = data.get("content_sha256")
     if digest is not None and not (isinstance(digest, str) and SHA256_RE.fullmatch(digest)):
         errors.append("manifest: 'content_sha256' must be a lowercase hex sha256")
+    live = data.get("live_unchanged", {})
+    if not isinstance(live, dict) or not all(
+        isinstance(k, str)
+        and k.split("/", 1)[0] in skills
+        and "/" in k
+        and isinstance(v, str)
+        and SHA256_RE.fullmatch(v)
+        for k, v in live.items()
+    ):
+        errors.append(
+            "manifest: 'live_unchanged' must map '<skill>/<path>' of a listed skill to the "
+            "sha256 of that file in the live version"
+        )
 
 
 def load_manifest(path: Path) -> dict:
@@ -390,6 +450,25 @@ def scan_text(path: Path, display: str) -> list[str]:
     return [f"{display}:{n}: {label}" for n, label in scan_text_lines(text.splitlines())]
 
 
+def scan_directory_text_lines(lines: list[str]) -> list[tuple[int, str]]:
+    """Return ``(line number, label)`` for each line that breaks the directory text policy."""
+    hits: list[tuple[int, str]] = []
+    for number, line in enumerate(lines, start=1):
+        for label, pattern in DIRECTORY_TEXT_PATTERNS:
+            if pattern.search(line):
+                hits.append((number, label))
+    return hits
+
+
+def scan_directory_text(path: Path, display: str) -> list[str]:
+    """Return ``display:line: message`` for each directory text policy violation."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return [
+        f"{display}:{n}: directory text policy: {label}"
+        for n, label in scan_directory_text_lines(text.splitlines())
+    ]
+
+
 def parse_frontmatter_keys(text: str) -> dict[str, str]:
     """Top-level YAML frontmatter keys with their raw values (continuations joined)."""
     match = FRONTMATTER_RE.match(text.removeprefix(BOM))
@@ -511,8 +590,17 @@ def validate_tree(root: Path) -> list[str]:
     return errors
 
 
-def validate_skill_text(root: Path, plugin_name: str, skills: list[str]) -> list[str]:
+def validate_skill_text(
+    root: Path,
+    plugin_name: str,
+    skills: list[str],
+    live_unchanged: dict[str, str] | None = None,
+) -> list[str]:
+    """Scan every skill file. A file listed in ``live_unchanged`` skips the directory text
+    policy only while its bytes still match the live version's sha256: the directory does
+    not re-check text that did not change."""
     errors: list[str] = []
+    live = dict(live_unchanged or {})
     for skill in skills:
         skill_root = root / "plugins" / plugin_name / "skills" / skill
         if not skill_root.is_dir():
@@ -522,11 +610,22 @@ def validate_skill_text(root: Path, plugin_name: str, skills: list[str]) -> list
                 continue
             display = path.relative_to(root).as_posix()
             suffix = path.suffix.lower()
+            key = f"{skill}/{path.relative_to(skill_root).as_posix()}"
+            expected = live.pop(key, None)
+            if expected is not None and _sha256_file(path) != expected:
+                errors.append(
+                    f"{display}: differs from the live version recorded in 'live_unchanged'; "
+                    "restore the live text or remove the entry"
+                )
             if suffix in TEXT_EXTENSIONS:
                 errors.extend(scan_text(path, display))
+                if expected is None:
+                    errors.extend(scan_directory_text(path, display))
             if suffix == ".md":
                 errors.extend(scan_executable_markdown(path, display))
                 errors.extend(scan_links(path, skill_root, display))
+    for key in sorted(live):
+        errors.append(f"live_unchanged entry {key} names a file that is not in the edition")
     return errors
 
 
@@ -712,10 +811,6 @@ def _write_generated(manifest: dict, source_root: Path, stage: Path, errors: lis
     if logo.is_file():
         # The directory listing reads the icon from .claude-plugin/icon.png.
         shutil.copyfile(logo, plugin_root / ".claude-plugin" / "icon.png")
-        # The portal's listing kept the first submission's icon path,
-        # ./assets/logo.png, so ship the logo there as well.
-        (plugin_root / "assets").mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(logo, plugin_root / "assets" / "logo.png")
 
 
 def _version_tuple(version: str) -> tuple[int, int, int]:
@@ -754,7 +849,11 @@ def _stage(
         _stage_skill(skill, source_root, overrides_root, plugin_root, manifest, errors)
     _write_generated(manifest, source_root, stage, errors)
     errors.extend(validate_tree(stage))
-    errors.extend(validate_skill_text(stage, manifest["name"], manifest["skills"]))
+    errors.extend(
+        validate_skill_text(
+            stage, manifest["name"], manifest["skills"], manifest.get("live_unchanged")
+        )
+    )
     if verify_hash and not errors:
         errors.extend(_hash_errors(manifest, plugin_root))
     return errors

@@ -112,7 +112,7 @@ Claude Code 内では会話形式でも呼び出せます: 「今日の IBD Dist
 ```
 
 1. **OHLCV 取得** — 各シンボルに対して `lookback_days + 5` の余裕を持たせて取得。50SMA フィルタが計算可能になるよう確保。`fmp_client.py` は Issue #64 修正版で正しく truncate。
-2. **`as_of` 正規化** — 当日（デフォルト）または `--as-of YYYY-MM-DD` 指定日を、`effective_history[0]` が常に評価セッションになるよう slice。`as_of_index` を後段モジュールに引き回さないため、トラッカーの実装がシンプルに保たれる。
+2. **`as_of` 正規化** — 既定では各銘柄の最新取引日を使います。取得した履歴に `--as-of YYYY-MM-DD` の指定日がない場合は、銘柄と日付を表示し、レポートを作らず終了コード1を返します。
 3. **DD 検出** — 連続するペアごとに `pct_change <= -0.002 + EPSILON` かつ出来高増加を判定。close/volume が欠損または非正値のセッションはスキップし、`audit.skipped_sessions` に記録。
 4. **拡充** — 各 raw DD を完全なレコードに変換:
     - 表示用 `high_since` = `max(history[0:k+1] の high)`（DD 当日 high を含む）
@@ -121,7 +121,7 @@ Claude Code 内では会話形式でも呼び出せます: 「今日の IBD Dist
     - 25 セッション**経過後**の 5% 上昇は `expired_25_sessions` 扱いで、無効化扱いにはならない
 5. **カウント** — `count_active_in_window(records, N)` は `active` かつ `age_sessions <= N` のレコード数を返す。つまり `d25_count` は age 0..25（26 セッション）を含む。`expiration_sessions = 25` と境界が揃っており、age=25 の DD は active で d25 にもカウント、age=26 で expired となり d25 から外れる。
 6. **指数別分類** — しきい値（SEVERE は `d25 >= 6` または `d15 >= 4` 等）は config（`RiskThresholds`）から読み込み。21EMA / 50SMA フィルタは終値が**両方の**MA を下回り、かつ `d25 >= 5` の場合のみ SEVERE へエスカレート。データ不足で MA が計算できない場合、フィルタは `None` となり SEVERE エスカレートはスキップ。
-7. **統合** — 統合リスクは TQQQ 重視: いずれかの指数で SEVERE、または QQQ で HIGH の場合は即座にエスカレート。`QQQ NORMAL + SPY HIGH` も HIGH に引き上げ（広範な市場劣化が TQQQ に波及するため）。それ以外は最大リスクを採用。
+7. **統合** — 評価日が一致しない場合、`overall_risk_level` は `UNAVAILABLE`、`as_of` は null です。`audit.session_dates` と `audit.lagging_symbols` で各日付と遅れている銘柄を確認してください。買い増しを抑止し、個別判定で最も高いリスクに応じた縮小とストップの制限を維持します。 同日の場合は QQQ を重視した統合判定を行います。一方が SEVERE なら総合も SEVERE です。QQQ または SPY が HIGH で、他方が NORMAL の場合も総合は HIGH です。
 8. **エクスポージャポリシー** — TQQQ はリスクに応じて {100, 75, 50, 25}% を目標とし、トレーリングストップも段階的に絞る。QQQ は控えめなバリアント {100, 100, 75, 50}%。推奨はユーザー既存のトレーリングストップを**広げない**—絞ることのみ。
 9. **出力** — JSON は `ensure_ascii=False` で書き出し、日本語の説明文がそのまま round-trip 可能。機微キー（`api_key`, `fmp_api_key`, `token` 等）は両ファイル書き出し前に lowercase 比較でリダクション。
 

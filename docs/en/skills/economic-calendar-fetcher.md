@@ -30,6 +30,8 @@ Fetch upcoming economic events and data releases using FMP API. The script retri
 
 ## 1. Overview
 
+JSON reports now contain the row array under `results` and acquisition details under `data_provenance`. Use `jq .results` on the saved report for legacy array consumers. Keep the full report for audit.
+
 Retrieve upcoming economic events and data releases from the Financial Modeling Prep (FMP) Economic Calendar API. This skill fetches scheduled economic indicators including central bank monetary policy decisions, employment reports, inflation data (CPI/PPI), GDP releases, retail sales, manufacturing data, and other market-moving events that impact financial markets.
 
 The skill uses a Python script to query the FMP API and returns raw JSON or text output. The assistant then filters events, assesses market impact, and generates a chronological Markdown report for each scheduled event. No files are generated automatically.
@@ -108,22 +110,9 @@ python3 skills/economic-calendar-fetcher/scripts/get_economic_calendar.py \
 
 Follow these steps to fetch and analyze the economic calendar:
 
-### Step 1: Obtain FMP API Key
+### Step 1: Check economic calendar access
 
-**Check for API key availability:**
-
-1. First check if FMP_API_KEY environment variable is set
-2. If not available, ask user to provide API key via chat
-3. If user doesn't have API key, provide instructions:
-   - Visit https://financialmodelingprep.com
-   - Sign up and choose a plan that includes the economic calendar (the free plan does not)
-   - Navigate to API dashboard to obtain key
-
-**Example user interaction:**
-```
-User: "Show me economic events for next week"
-Assistant: "I'll fetch the economic calendar. Do you have an FMP API key? I can use the FMP_API_KEY environment variable, or you can provide your API key now."
-```
+Confirm that the account includes `economic-calendar`. Check whether `FMP_API_KEY` is set locally without displaying its value. If missing, configure it in the shell before running the script. Keep the key out of chat.
 
 ### Step 2: Determine Date Range
 
@@ -366,4 +355,4 @@ If the user requested specific filters, note at the top:
 
 The script validates event fields, types, UTC timestamps and finite numeric readings before reporting or opening an output file. Normal null readings are accepted. Invalid rows emit `ZERO_RESULT_REASON=economic_calendar_schema_drift` on stderr and exit 1. Acquisition failures emit `ZERO_RESULT_REASON=calendar_fetch_failed` (including HTTP-200 null or invalid JSON after the generated client's bounded retry).
 
-A clean empty array emits `ZERO_RESULT_REASON=empty_calendar_unverified` and exits 1. It does not prove that no events are scheduled. Check the provider and date window before reporting a quiet calendar. These failures preserve existing output files. Successful JSON/text output is unchanged.
+A clean empty array emits `ZERO_RESULT_REASON=empty_calendar_unverified` and exits 1. It does not prove that no events are scheduled. Check the provider and date window before reporting a quiet calendar. These failures preserve existing output files.

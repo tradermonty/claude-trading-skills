@@ -380,10 +380,12 @@ def test_canslim_special_surface_and_stats(monkeypatch):
     ):
         assert hasattr(mod.FMPClient, method)
     client = mod.FMPClient(api_key="test_key")  # pragma: allowlist secret
-    assert set(client.get_api_stats()) == {
-        "cache_entries",
-        "rate_limit_reached",
-        "retry_count",
+    # CANSLIM counts actual outbound attempts without imposing a local cap (#1094).
+    assert client.get_api_stats() == {
+        "api_calls_made": 0,
+        "cache_entries": 0,
+        "rate_limit_reached": False,
+        "retry_count": 0,
     }
 
 

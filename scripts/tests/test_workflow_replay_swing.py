@@ -391,3 +391,25 @@ def test_runtime_output_cannot_overlap_repo_sources_or_goldens(
         execute_replay(ROOT, SPEC, "required-only", output_dir)
 
     assert {path: path.read_bytes() for path in protected_files} == before
+
+
+@pytest.mark.parametrize("case", ["missing", "stale", "old_retrieval", "future", "invalid"])
+def test_swing_screen_requires_same_day_provenance(tmp_path, case):
+    scenario = tmp_path / "scenario"
+    shutil.copytree(SPEC.parent, scenario)
+    path = scenario / "replay-inputs" / "vcp-scan.json"
+    fixture = json.loads(path.read_text())
+    block = fixture["data_provenance"]
+    if case == "missing":
+        del fixture["data_provenance"]
+    elif case == "stale":
+        block["as_of"] = "2026-06-28"
+    elif case == "old_retrieval":
+        block["retrieved_at"] = "2026-06-28T00:00:00Z"
+    elif case == "future":
+        block["retrieved_at"] = "2026-06-30T00:00:00Z"
+    else:
+        block["point_in_time"] = "false"
+    path.write_text(json.dumps(fixture))
+    with pytest.raises(ReplayError, match="data_provenance"):
+        execute_replay(ROOT, scenario / "replay.yaml", "required-only", tmp_path / "out")
