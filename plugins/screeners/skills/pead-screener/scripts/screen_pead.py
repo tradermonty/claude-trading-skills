@@ -29,7 +29,7 @@ import os
 import sys
 from datetime import datetime, timedelta
 from numbers import Real
-from typing import Optional
+from typing import NoReturn, Optional
 
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
@@ -198,6 +198,9 @@ def validate_input_json(data: dict) -> list[dict]:
     Raises:
         ValueError: If schema_version != "1.0" or all records are invalid
     """
+    if not isinstance(data, dict):
+        raise ValueError("Input JSON must be an object")
+
     # Check schema version
     schema_version = data.get("schema_version", "")
     if schema_version != "1.0":
@@ -217,14 +220,16 @@ def validate_input_json(data: dict) -> list[dict]:
     validated = []
 
     for i, record in enumerate(results):
+        if not isinstance(record, dict):
+            logger.warning("Skipping record %d: expected an object", i)
+            continue
         # Check required field existence
         missing = [f for f in required_fields if f not in record]
         if missing:
             logger.warning(
-                "Skipping record %d: missing required fields %s (has keys: %s)",
+                "Skipping record %d: missing required fields %s",
                 i,
                 missing,
-                list(record.keys()),
             )
             continue
 
@@ -234,18 +239,20 @@ def validate_input_json(data: dict) -> list[dict]:
             errors.append("symbol must be a non-empty string")
         if not isinstance(record["earnings_date"], str) or len(record["earnings_date"]) != 10:
             errors.append("earnings_date must be YYYY-MM-DD string")
-        if record["earnings_timing"] not in valid_timings:
-            errors.append(f"earnings_timing '{record['earnings_timing']}' not in {valid_timings}")
+        if (
+            not isinstance(record["earnings_timing"], str)
+            or record["earnings_timing"] not in valid_timings
+        ):
+            errors.append("earnings_timing must be bmo, amc, or unknown")
         if not isinstance(record["gap_pct"], (int, float)):
-            errors.append(f"gap_pct must be numeric, got {type(record['gap_pct']).__name__}")
-        if record["grade"] not in valid_grades:
-            errors.append(f"grade '{record['grade']}' not in {valid_grades}")
+            errors.append("gap_pct must be numeric")
+        if not isinstance(record["grade"], str) or record["grade"] not in valid_grades:
+            errors.append("grade must be A, B, C, or D")
 
         if errors:
             logger.warning(
-                "Skipping record %d (%s): %s",
+                "Skipping record %d: %s",
                 i,
-                record.get("symbol", "?"),
                 "; ".join(errors),
             )
             continue
@@ -966,6 +973,39 @@ def _get_candidates_mode_a(client: FMPClient, args) -> tuple[list[dict], Optiona
     return [], "all_below_market_cap_floor"
 
 
+def _mode_b_input_error(json_path: str, reason: str) -> NoReturn:
+    """Keep input/exception contents out of CLI diagnostics."""
+    print(f"ERROR: Invalid Mode B input {json_path}: {reason}", file=sys.stderr)
+    sys.exit(1)
+
+
+def _load_mode_b_input(json_path: str) -> list[dict]:
+    try:
+        with open(json_path, encoding="utf-8") as f:
+            data = json.load(f)
+    except json.JSONDecodeError as exc:
+        _mode_b_input_error(
+            json_path, f"invalid JSON syntax at line {exc.lineno}, column {exc.colno}"
+        )
+    except UnicodeError:
+        _mode_b_input_error(json_path, "input must be valid UTF-8 JSON")
+    except OSError:
+        _mode_b_input_error(json_path, "cannot read file; check the path and read permissions")
+    except ValueError:
+        _mode_b_input_error(json_path, "JSON value cannot be decoded; check numeric value limits")
+    except RecursionError:
+        _mode_b_input_error(json_path, "JSON nesting exceeds decoder limits")
+
+    try:
+        return validate_input_json(data)
+    except ValueError:
+        _mode_b_input_error(
+            json_path,
+            "expected a JSON object with schema_version '1.0' "
+            "and a non-empty results list of valid records",
+        )
+
+
 def _get_candidates_mode_b(args) -> tuple[list[dict], Optional[str]]:
     """Get candidates from earnings-trade-analyzer JSON (Mode B).
 
@@ -984,11 +1024,8 @@ def _get_candidates_mode_b(args) -> tuple[list[dict], Optional[str]]:
         print(f"  ERROR: File not found: {json_path}", file=sys.stderr)
         sys.exit(1)
 
-    with open(json_path) as f:
-        data = json.load(f)
-
-    # Validation errors are fatal in Mode B (bad input should not silently succeed)
-    validated = validate_input_json(data)
+    # Validation errors are fatal in Mode B (bad input should not silently succeed).
+    validated = _load_mode_b_input(json_path)
 
     print(f"  Validated records: {len(validated)}")
 

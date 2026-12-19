@@ -596,9 +596,17 @@ skills:
       - provenance: skills/<id>/scripts/tests (skill-local) validate this skill's own output schema and fail-closed behavior; repo-level tests are NOT cited as schema evidence
       - assessed_commit: 52c932329e25a614eea9e55f7aa8e7677e8c0b84  # pragma: allowlist secret
       - assessed_date: '2026-10-25'
+      - refresh_date: '2026-12-19'
+      - refresh_scope: "Issue #1146 Mode B JSON read/parse/validation boundary; existing 240 tests plus 60 input-error and compatibility cases."
+      - refresh_environment: "Python 3.11.15 with locked dev/ci dependencies; requirements.txt and uv.lock unchanged."
+      - refresh_dependency_check: "python3 scripts/ci_test_matrix.py install --check pead-screener; exit 0 (declared dependencies already installed)."
+      - refresh_command: "python3 scripts/ci_test_matrix.py run pead-screener; exit 0, 300 passed."
+      - refresh_tests: "skills/pead-screener/scripts/tests/test_mode_b_input_errors.py plus the complete existing PEAD suite."
+      - refresh_source_sha256: c96a9fcbe8de932f694bbd6aba7e357d100ffcedbbfd301caf75292e7a065e9f  # pragma: allowlist secret
+      - refresh_lock_sha256: 86b5e694157ae0f090531ee5b67294b0de756cc2e554dfbc67bd525a851bf02f  # pragma: allowlist secret
     security_review:
-      value: passed
-      rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/pead-screener/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
+      value: not_verified
+      rationale: "Issue #1146 changes the local JSON input and diagnostic boundary. The automated scan below is historical evidence, not a skill-specific security review of this revision. That evidence has not been re-established under production-verification.md; unit tests and green aggregate checks alone do not establish a security_review pass."
       evidence:
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
