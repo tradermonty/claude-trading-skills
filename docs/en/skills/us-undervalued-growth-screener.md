@@ -62,7 +62,7 @@ Do not use it for:
 ## 3. Prerequisites
 
 - Python 3.9 or later.
-- `requests` for the generated direct-FMP client; deterministic evaluation and audit scripts otherwise use the standard library.
+- `requests` for direct FMP access and `PyYAML` for the optional discovery recall check. Both are in `requirements.txt`.
 - `FMP_API_KEY` in the environment for Claude Code direct mode. Never commit or print the key.
   ```bash
   export FMP_API_KEY=your_key_here
@@ -172,6 +172,21 @@ python3 skills/us-undervalued-growth-screener/scripts/bundle_run_artifacts.py \
 
 Both commands must exit `0`. Present the self-contained ZIP together with the report.
 
+### Optional offline discovery regression check
+
+From the repository root, replay the fictional fixture without an API key. Its nine symbols come from issue #345. The dates and outcomes are synthetic.
+
+```bash
+python3 -m pytest -q skills/us-undervalued-growth-screener/scripts/tests/test_discovery_recall.py
+```
+
+For historical analysis, supply a dated gold set and the directory containing `run-summary.json` from a recorded direct or full-snapshot screen. Use the date each symbol was a live candidate and cite its source. The JSON shows each discovery stage, provider-pool Recall@30 and Recall@50, lane counts and the fraction of valid gold estimates missing from the pool. A later screen cannot be used for an earlier candidate. See `references/discovery-recall.md` for the cutoffs and denominators.
+
+```bash
+python3 skills/us-undervalued-growth-screener/scripts/discovery_recall.py \
+  --gold-set gold.yaml --run-dir /path/to/recorded-run
+```
+
 ---
 
 ## 6. Resources
@@ -183,6 +198,7 @@ Both commands must exit `0`. Present the self-contained ZIP together with the re
 - `skills/us-undervalued-growth-screener/references/claude-code-execution.md`
 - `skills/us-undervalued-growth-screener/references/data-acquisition-layers.md`
 - `skills/us-undervalued-growth-screener/references/data-contract.md`
+- `skills/us-undervalued-growth-screener/references/discovery-recall.md`
 - `skills/us-undervalued-growth-screener/references/full-universe-snapshot.md`
 - `skills/us-undervalued-growth-screener/references/manual-host-fallback.md`
 - `skills/us-undervalued-growth-screener/references/methodology-ja.md`
@@ -203,6 +219,7 @@ Both commands must exit `0`. Present the self-contained ZIP together with the re
 - `skills/us-undervalued-growth-screener/scripts/build_provider_prefilter_pool.py`
 - `skills/us-undervalued-growth-screener/scripts/bundle_run_artifacts.py`
 - `skills/us-undervalued-growth-screener/scripts/coverage_semantics.py`
+- `skills/us-undervalued-growth-screener/scripts/discovery_recall.py`
 - `skills/us-undervalued-growth-screener/scripts/estimate_snapshot.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluate_candidates.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_candidate.py`
