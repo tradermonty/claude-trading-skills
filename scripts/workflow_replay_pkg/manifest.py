@@ -289,9 +289,12 @@ def validate_spec(repo_root: Path, spec_path: Path) -> dict[str, Any]:
         },
         "core_portfolio_snapshot": {"holdings_snapshot"},
         "portfolio_holdings_review": {"holdings_csv", "review_context"},
-        "core_portfolio_allocation": {"allocation_decision"},
+        "core_portfolio_allocation": {"memory_snapshot", "allocation_decision"},
         "core_portfolio_dividend": {"dividend_enrichment"},
         "core_portfolio_rebalance": {
+            "holdings_snapshot",
+            "memory_snapshot",
+            "allocation_decision",
             "rebalance_decision_required",
             "rebalance_decision_full",
         },

@@ -47,6 +47,7 @@ from data_loader import (
 )  # noqa: E402
 from distribution_day_tracker import (  # noqa: E402
     count_active_in_window,
+    d25_percentile,
     detect_distribution_days,
     enrich_records,
 )
@@ -385,6 +386,7 @@ def analyze_index(
         trend_filters=trend_filters,
         explanation=explanation,
         skipped_sessions=skipped,
+        d25_percentile=d25_percentile(d25, effective_history, records, rule),
     )
     return result, audit_flags
 

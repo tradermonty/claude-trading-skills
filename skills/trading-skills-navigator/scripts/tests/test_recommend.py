@@ -1916,6 +1916,42 @@ def test_sizing_persona_preserves_research_portfolio_and_shapiro_workflows(
         "How many shares should I buy if 1% is put at risk?",
         "I want to put my stop at $95. How many shares should I buy?",
         "How many shares should I buy if I call my broker?",
+        "Put my stop at $95 and calculate how many shares I should buy.",
+        "Please put the stop loss at $95, then calculate how many shares I can buy.",
+        "Calculate how many shares I should buy. Put a stop at $95.",
+        "How many shares should I buy if she puts her stop at $95?",
+        "How many shares should I buy if my stop puts $100 at risk?",
+        "Calculate how many shares I can buy before my broker calls me.",
+        "Calculate how many shares I can buy before our brokers call us.",
+        "How many shares should I buy? Call the adviser before placing the trade.",
+        "Call my broker, put my stop at $95, then calculate how many shares I can buy.",
+        "Put the stop at $95, calculate how many shares I can buy, then call my broker.",
+        "How many shares can I buy if she calls me after I put 1% at risk?",
+        "How many shares can I buy if I put 1% at risk before the broker calls me?",
+        "How many shares should I buy if I need to put $100 at risk?",
+        "How many shares can I buy before my broker calls me about the stop?",
+        "How many shares can I buy before the adviser calls us to discuss the entry?",
+        "How many shares can I buy if I hedge currency risk? Call my broker.",
+        "Calculate how many shares I can buy before my broker calls me in five minutes.",
+        "Calculate how many shares I can buy before my colleague calls me in 20 minutes.",
+        "Calculate how many shares I can buy before our brokers call us within an hour.",
+        "Call my broker tomorrow and calculate how many shares I should buy.",
+        "Call my broker tomorrow morning and calculate how many shares I should buy.",
+        "Call my broker later and calculate how many shares I should buy.",
+        "Call my broker in a few minutes and calculate how many shares I should buy.",
+        "Call my broker within fifteen minutes and calculate how many shares I should buy.",
+        "Call my broker in twenty-five minutes and calculate how many shares I should buy.",
+        "Call my broker next Tuesday and calculate how many shares I should buy.",
+        "Call my broker on Monday and calculate how many shares I should buy.",
+        "Call my broker this afternoon and calculate how many shares I should buy.",
+        "Call my broker at 9:30 am tomorrow and calculate how many shares I should buy.",
+        "Calculate how many shares I should buy and call my broker.",
+        "Calculate how many shares I should buy then call my broker tomorrow.",
+        "Calculate how many shares I can sell and call my broker.",
+        "Calculate how many shares I can sell then call my broker tomorrow.",
+        "Calculate how many shares I can hedge and call my broker.",
+        "Calculate how many shares I should buy please call my broker.",
+        "Calculate how many shares I should buy and put my stop at $95.",
     ],
 )
 def test_equity_sizing_with_ordinary_verbs(
@@ -1925,6 +1961,9 @@ def test_equity_sizing_with_ordinary_verbs(
     assert dumps(result) == dumps(recommend(query, bundled_metadata, no_api=True))
     assert result["goal_match"]["persona"] == "position-sizing-calculator"
     assert [s["id"] for s in result["suggested_skills"]] == ["position-sizer"]
+    assert result["primary_workflow"] is None
+    assert result["honest_gap"] is True
+    assert set(result["operational_roles"]) == {"position-sizer"}
     assert "Position Sizer (position-sizer)" in render_text(result)
 
 
@@ -1941,6 +1980,48 @@ def test_equity_sizing_with_ordinary_verbs(
         "How many contracts for a SPY $500 put at risk of assignment?",
         "If I put 1% at risk, how many shares do I need to hedge a put?",
         "How many contracts for a SPY call?",
+        "Call my broker, then calculate how many shares I need to hedge a SPY call.",
+        "How many shares do I need to hedge a SPY call before I call my broker?",
+        "Put my stop at $95 and calculate how many contracts for a SPY put.",
+        "How many contracts for a SPY put? Put my stop at $95.",
+        "How many shares do I need for covered calls before the broker calls me?",
+        "The broker calls me: how many shares do I need for covered calls?",
+        "How many shares hedge a put if I put 1% at risk and call my broker?",
+        "Call my broker, put 1% at risk, and calculate how many shares hedge a put.",
+        "How many shares do I need for a SPY put 1% of my portfolio at risk?",
+        "How many shares do I need for a SPY $500 put 1% at risk?",
+        "How many shares do I need to hedge the call?",
+        "How many shares do I need to hedge puts?",
+        "Calculate how many shares I need for put contracts before I call the broker.",
+        "Calculate how many shares I need for call options before the broker calls me.",
+        "Put my stop at $95. SPYのコールの枚数を計算したい",
+        "Call my broker. プットの枚数計算",
+        "How many shares do I need to hedge exposure to puts?",
+        "How many shares do I need to hedge exposure to calls?",
+        "How many shares do I need to hedge exposure to a put?",
+        "How many shares do I need to hedge exposure to a call?",
+        "How many shares can calls hedge?",
+        "How many shares could puts hedge?",
+        "How many shares do I need to hedge a SPY call my broker sold?",
+        "How many shares do I need to hedge calls my broker sold?",
+        "How many shares do I need to hedge calls you sold?",
+        "How many shares do I need to hedge calls my adviser recommended?",
+        "How many shares do I need to hedge calls my broker at the firm sold?",
+        "Call my broker, then calculate how many shares hedge exposure to puts.",
+        "How many shares hedge exposure to calls? Call my broker.",
+        "Put my stop at $95 and calculate how many shares hedge calls my broker sold.",
+        "How many shares hedge a SPY call you sold before I put my stop at $95?",
+        "Calculate how many shares offset calls my broker tomorrow sells.",
+        "Calculate how many shares offset calls you yesterday sold.",
+        "Calculate how many shares offset calls my broker in five minutes sells.",
+        "Calculate how many shares offset calls my broker at the firm sold.",
+        "How many shares hedge calls my broker in five minutes will sell?",
+        "Call my broker tomorrow and calculate how many shares hedge exposure to puts.",
+        "How many shares hedge a SPY call you sold? Call my broker in five minutes.",
+        "How many shares should I buy to hedge SPY calls my broker sold?",
+        "Calculate how many shares I should buy and call my broker; I need to hedge a put.",
+        "How many shares hedge SPY calls my broker sold? Buy shares and call my broker.",
+        "Calculate how many shares I should buy then call my broker tomorrow about the calls you sold.",
         "How many contracts should I buy for an iron condor?",
         "How many contracts should I buy for a bull call debit spread?",
         "SPYのコールの枚数を計算したい",
@@ -1959,6 +2040,46 @@ def test_non_futures_sizing_intent(
     assert dumps(result) == dumps(recommend(query, bundled_metadata))
     assert result["goal_match"]["persona"] != "position-sizing-calculator"
     assert result["suggested_skills"] == []
+
+
+@pytest.mark.parametrize(
+    "query,expected_id",
+    [
+        ("position-sizer with a protective put", "position-sizer"),
+        ("futures-position-sizer before I call my broker", "futures-position-sizer"),
+        ("volatility-target-sizer and call options", "volatility-target-sizer"),
+    ],
+)
+def test_direct_sizing_ids_keep_explicit_override(
+    query: str, expected_id: str, repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any]
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert [s["id"] for s in result["suggested_skills"]] == [expected_id]
+
+
+@pytest.mark.parametrize(
+    "query,is_equity",
+    [
+        ("Put my stop at $95 and calculate how many shares I should buy.", True),
+        ("Calculate how many shares I can buy before my broker calls me.", True),
+        ("How many shares hedge a SPY put before I put my stop at $95?", False),
+        ("Call my broker. How many shares hedge a SPY call?", False),
+    ],
+)
+def test_sizing_verb_cli_json_and_text(
+    query: str, is_equity: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = ["--query", query, "--no-api"]
+    assert main([*args, "--format", "json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert [s["id"] for s in result["suggested_skills"]] == (
+        ["position-sizer"] if is_equity else []
+    )
+    assert main([*args, "--format", "text"]) == 0
+    rendered = capsys.readouterr().out
+    assert ("Position Sizer (position-sizer)" in rendered) is is_equity
 
 
 @pytest.mark.parametrize(

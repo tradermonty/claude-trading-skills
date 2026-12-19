@@ -195,20 +195,22 @@ WebSearchまたは利用可能なマーケットデータAPIで取得：
 `--positions-json`、確認済みの口座別名`--account-scope`、タイムゾーン付き取得時刻
 `--as-of`、`--confirm-complete`を明示し、`--output`で既存の非公開フォルダー内の
 新規ファイルを指定します。価格を必要とせず、未対応資産を除外せず、数量の精度を
-維持するローカル処理です。網羅性・口座帰属・鮮度は利用者の確認事項であり、
-メモリの完全な出力とワークフローの強制は引き続き手動です。契約と個人情報の
-扱いは下記の照合ガイドを確認してください。
+維持するローカル処理です。網羅性・口座帰属・鮮度は利用者が確認してください。
+入力形式と個人情報の扱いは下記の照合ガイドを参照してください。
 
 ## 週次レビュー前の読み取り専用照合
 
 `core-portfolio-weekly`では、同一口座の完全なブローカー保有情報と
 ACTIVE・PARTIALLY_CLOSEDのメモリ残数量を、
 [照合ガイド](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/portfolio-manager/references/position-reconciliation.md)
-に従って準備します。`skills/portfolio-manager/scripts/reconcile_positions.py`を
-ローカル実行し、JSON・Markdownのレポートを確認します。`can_continue`がfalse、
-または網羅性・口座帰属・鮮度が未確認なら資産配分・リバランスの確認を停止します。
-この手動ゲートは注文を許可せず、メモリを変更しません。自動exportとreplayへの
-組込みは#493の残作業です。
+に従って準備します。保有中の全銘柄について口座との対応を確認し、
+[Trader Memory Core]({{ '/ja/skills/trader-memory-core/' | relative_url }}) で
+証券口座の記録と同じ時点の残数量を出力します。
+`skills/portfolio-manager/scripts/reconcile_positions.py` をローカルで実行し、
+JSON・Markdownのレポートを確認します。`can_continue` がfalse、または網羅性・
+口座帰属・鮮度が未確認なら、資産配分とリバランスの確認を停止します。
+オフライン再生ではステップ2と4で架空の残高を照合します。
+照合による発注やメモリの変更はありません。
 
 ## 6. リソース
 

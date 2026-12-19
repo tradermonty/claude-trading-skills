@@ -54,6 +54,7 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 | Artifact | Produced by step | Required | Downstream hints |
 |---|---|---|---|
 | `holdings_snapshot` | 1 | yes | `monthly-performance-review` |
+| `reconciliation_report` | 2 | yes | — |
 | `allocation_report` | 2 | yes | — |
 | `dividend_review_findings` | 3 | no | — |
 | `rebalance_actions` | 4 | yes | — |
@@ -65,11 +66,11 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 
 - produces: `holdings_snapshot`
 
-**Step 2: Review allocation and concentration** (decision gate) → `portfolio-manager`
+**Step 2: Reconcile positions before reviewing allocation and concentration** (decision gate) → `portfolio-manager`
 
 - consumes: `holdings_snapshot`
-- produces: `allocation_report`
-- **Decision:** Before allocation review, run portfolio-manager/scripts/reconcile_positions.py on complete, same-account broker and ACTIVE / PARTIALLY_CLOSED memory snapshots per portfolio-manager/references/position-reconciliation.md. Retain the JSON and Markdown reconciliation_report. Stop here if can_continue is false or completeness, account attribution or freshness is unresolved. After a verified match, are sector and single-name concentrations within target bands? If not, what specific reallocation does the trader propose?
+- produces: `reconciliation_report`, `allocation_report`
+- **Decision:** Export current memory positions with trader-memory-core/scripts/export_memory_positions.py. Before allocation review, run portfolio-manager/scripts/reconcile_positions.py on complete, same-account broker and ACTIVE / PARTIALLY_CLOSED memory snapshots per portfolio-manager/references/position-reconciliation.md. Retain the JSON and Markdown reconciliation_report. Stop here if can_continue is false or completeness, account attribution or freshness is unresolved. After a verified match, are sector and single-name concentrations within target bands? If not, what specific reallocation does the trader propose?
 
 **Step 3: Check dividend health (T1-T5 anomaly check)** (optional) → `kanchi-dividend-review-monitor`
 
@@ -78,9 +79,9 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 
 **Step 4: Decide rebalance actions** (decision gate) → `portfolio-manager`
 
-- consumes: `allocation_report`, `dividend_review_findings`
+- consumes: `holdings_snapshot`, `reconciliation_report`, `allocation_report`, `dividend_review_findings`
 - produces: `rebalance_actions`
-- **Decision:** Which rebalance actions (if any) will be executed next week? Confirm explicit buy / sell / hold list with sizing.
+- **Decision:** Recheck the reconciliation report and stop if holdings or records changed. Which rebalance actions (if any) will be executed next week? Confirm explicit buy / sell / hold list with sizing.
 
 **Step 5: Journal the weekly review** → `trader-memory-core`
 
@@ -90,7 +91,7 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 **Manual review:**
 
 - Require a verified reconciliation_report before allocation or rebalance review; resolve discrepancies manually and rerun the comparison.
-- Reconciliation is currently a manual gate; historical replay fixtures do not execute or enforce it.
+- Offline replay verifies the fictional snapshots before allocation and again before rebalancing. For your own data, verify the account mapping, capture time and completeness before proceeding.
 - Confirm holdings snapshot reflects the actual brokerage state (Alpaca or CSV).
 - Confirm rebalance actions are entered manually at the broker, not auto-executed.
 - If dividend_review_findings flags T1-T5 issues, defer additional buys until resolved.
@@ -340,6 +341,7 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 | Input | Required | Used by steps | Schema reference | Description |
 |---|---|---|---|---|
 | `prior_rule_adherence` | no | 6 | `skills/pre-trade-discipline-gate/references/rule_adherence.md` | Optional local report from review_rule_adherence.py for the month that just ended, counting gate acknowledgements of each approved rule. The human reads it at step 6; trader-memory-core does not consume it and the replay does not validate it. |
+| `prior_rule_experiment` | no | 6 | `skills/pre-trade-discipline-gate/references/rule_experiment.md` | Local `summary.json` from `review_rule_experiment.py review` for one approved rule over 14 days. A human reviews these self-reported decisions at step 6. Neither trader-memory-core nor replay reads or validates the summary. |
 
 **Artifacts:**
 
@@ -398,6 +400,7 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 - Be willing to delete or downgrade rules that aren't working — not just add new ones.
 - The step-6 artifact does not activate rules; activation is the explicit `manage_approved_rules.py activate` follow-up in pre-trade-discipline-gate.
 - Before step 6, run `review_rule_adherence.py --month <month>` (pre-trade-discipline-gate) for the month that just ended, the month the approved rules were in force. For each rule with reconsider reasons, decide keep, extend, retire, or supersede, record it in the step-6 decision log, and apply it only with `manage_approved_rules.py`. The counts are self-reported gate acknowledgements, and a withheld rate is not by itself a reason to change a rule.
+- If you have a `prior_rule_experiment` summary, use it at step 6 only when `window_status` is `ended` and `rule_id` and `rule_review_after` match the ledger's `rule_id` and `review_after`. Otherwise set it aside. In `monthly_decision_log`, record the rule ID, review date, experiment dates, counts (including compliant passes) and your decision to keep, modify or retire the rule. Keep these counts separate from gate acknowledgements. If the rate is withheld, record `rate_suppressed_reason` and omit the percentage. Apply changes only after approval with `manage_approved_rules.py`.
 
 **Final outputs:**
 

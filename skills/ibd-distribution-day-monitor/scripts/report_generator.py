@@ -81,6 +81,13 @@ def render_markdown(payload: dict) -> str:
         lines.append(
             f"- d5 / d15 / d25 = {idx.get('d5_count')} / {idx.get('d15_count')} / {idx.get('d25_count')}"
         )
+        if context := idx.get("d25_percentile"):
+            lines.append(
+                f"- d25 percentile = {context['value']:g} "
+                f"({context['sample_size']} prior sessions, {context['tie_method']})"
+            )
+        elif "d25_percentile" in idx:
+            lines.append("- d25 percentile unavailable (requires 50 complete prior counts)")
         cluster = idx.get("cluster_state") or {}
         if cluster:
             lines.append(f"- Cluster: {cluster.get('cluster_description', '')}")

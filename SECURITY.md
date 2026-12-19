@@ -7,14 +7,18 @@ It documents local storage, external providers, redaction limits, retention and
 
 ## Reporting a vulnerability
 
-At the 2026-11-14 capability check, GitHub private vulnerability reporting was
-**disabled** for this repository. There is no documented private security mailbox.
+GitHub private vulnerability reporting was **disabled** for this repository
+when checked on 2026-12-19. There is no documented private security mailbox.
 Do not post vulnerability details, exploit payloads, credentials or personal data
-in public Issues or PRs. If GitHub's private reporting form is available when you
-report, use it; otherwise open only a minimal contact request without sensitive
-details to arrange a private channel with the maintainer. That request is public
-and is not itself a confidential report. Private reporting/scanning setup remains
-separate work (#611); this document does not enable it or promise a response SLA.
+in public Issues or PRs.
+
+If GitHub's private reporting form is available when you report, use it.
+Otherwise, if you are comfortable making a public request, use the
+[contact request form](https://github.com/tradermonty/claude-trading-skills/issues/new?template=contact_request.yml)
+to ask how to reach a maintainer privately. The request and your username are
+public. Keep details out of the title, body and comments. Share them only through
+an agreed private channel. Private reporting setup remains separate work (#611).
+This process does not guarantee a response time.
 
 If a key has leaked, revoke/rotate it with its provider promptly. Removing a file
 from the latest commit does not erase copies, Git history or published artifacts.
@@ -29,8 +33,8 @@ Do not include the key in a report.
 
 Security fixes target the current `main` branch. Older snapshots and independently
 copied skill packages have no separate maintained security-fix branch commitment;
-update and revalidate before use. No GitHub Releases were listed at the above
-check; do not infer a maintained version line from that observation.
+update and revalidate before use. No GitHub Releases were listed at the
+2026-11-14 check. This observation does not imply a maintained version line.
 
 The canonical [Python support configuration](config/python-support.json) defines
 root development/CI as Python `>=3.11.5,<3.14` and standalone skill compatibility

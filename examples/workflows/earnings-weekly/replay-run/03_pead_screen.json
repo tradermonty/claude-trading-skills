@@ -13,6 +13,14 @@
     "survivorship_free": false,
     "timezone": "America/New_York"
   },
+  "evaluation_coverage": {
+    "evaluated": 3,
+    "not_evaluated": 0,
+    "not_evaluated_reasons": {},
+    "schema_version": "1.0",
+    "universe_size": 3,
+    "verdict": "complete"
+  },
   "metadata": {
     "api_stats": {
       "api_calls_made": 3,

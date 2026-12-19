@@ -1850,16 +1850,7 @@ class TestTimingMetadata:
             "MSFT": {"marketCap": 2e12, "exchange": "NASDAQ"},
             "GOOG": {"marketCap": 1.5e12, "exchange": "NASDAQ"},
         }
-        prices = [
-            {
-                "date": "2026-09-03",
-                "open": 100.0,
-                "high": 101.0,
-                "low": 99.0,
-                "close": 100.5,
-                "volume": 1_000_000,
-            }
-        ] * 10
+        prices = _make_daily_prices(3, start_date="2026-09-02")
         client.get_historical_prices.return_value = {"historical": prices}
         client.get_api_stats.return_value = {
             "api_calls_made": 4,
@@ -1922,16 +1913,7 @@ class TestTimingMetadata:
             None,
         )
         client = mock_client_class.return_value
-        prices = [
-            {
-                "date": "2026-09-03",
-                "open": 100.0,
-                "high": 101.0,
-                "low": 99.0,
-                "close": 100.5,
-                "volume": 1_000_000,
-            }
-        ] * 10
+        prices = _make_daily_prices(3, start_date="2026-09-02")
         client.get_historical_prices.return_value = {"historical": prices}
         # budget_remaining (2) is lower than the candidate count (4), so the
         # Phase 1.5 trim branch executes and keeps only the first 2 (A, B).
@@ -1971,16 +1953,7 @@ class TestTimingMetadata:
 
         with patch("screen_pead.FMPClient") as mock_client_class:
             client = mock_client_class.return_value
-            prices = [
-                {
-                    "date": "2026-09-03",
-                    "open": 100.0,
-                    "high": 101.0,
-                    "low": 99.0,
-                    "close": 100.5,
-                    "volume": 1_000_000,
-                }
-            ] * 10
+            prices = _make_daily_prices(3, start_date="2026-09-02")
             client.get_historical_prices.return_value = {"historical": prices}
             client.get_api_stats.return_value = {
                 "api_calls_made": 1,

@@ -431,7 +431,7 @@ Core + Satellite の主導線は上記の「おすすめの始め方」にまと
 
 ## カスタマイズと貢献
 - トリガー説明や機能メモを調整する場合は、各フォルダ内の`SKILL.md`を更新してください。ZIP化する際はフロントマター`name`がフォルダ名と一致しているか確認してください。
-- 参照資料の追記や新規スクリプト追加でワークフローを拡張できます。
+- 環境構築、テスト、スキル追加の手順は[貢献ガイド](CONTRIBUTING.md)をご覧ください。投稿前に[行動規範](CODE_OF_CONDUCT.md)と[セキュリティ方針](SECURITY.md)もご確認ください。
 - 変更を配布する場合は、最新の内容を反映した`.skill`ファイルを`skill-packages/`に再生成してください。
   ```bash
   python3 scripts/package_skills.py --skill <skill-name>

@@ -14,6 +14,7 @@ Scoring (30% weight):
   return < -5%:   15
 """
 
+import math
 from typing import Optional
 
 
@@ -102,15 +103,18 @@ def calculate_pre_earnings_trend(
             "warning": "Insufficient data for 20-day pre-earnings trend calculation",
         }
 
-    close_before_earnings = daily_prices[end_idx]["close"]
-    close_20d_before = daily_prices[lookback_idx]["close"]
-
-    if close_20d_before == 0:
+    close_before_earnings = daily_prices[end_idx].get("close")
+    close_20d_before = daily_prices[lookback_idx].get("close")
+    closes = (close_before_earnings, close_20d_before)
+    if not all(
+        type(value) in (int, float) and math.isfinite(value) and value > 0 for value in closes
+    ):
         return {
             "return_20d_pct": 0.0,
             "trend_direction": "up",
             "score": 0.0,
-            "warning": "Price 20 days before earnings is zero",
+            "warning": "Missing or invalid close in the pre-earnings window",
+            "reason": "missing_data" if None in closes else "invalid_data",
         }
 
     return_20d_pct = ((close_before_earnings / close_20d_before) - 1.0) * 100.0

@@ -356,6 +356,17 @@ python3 skills/trader-memory-core/scripts/trader_memory_cli.py store \
   --shares-sold 0.5 --price 160.00 --date 2026-04-20
 ```
 
+### Reconcile remaining shares before weekly review
+
+Run `skills/trader-memory-core/scripts/export_memory_positions.py` directly on
+a frozen thesis store. Follow the [export guide](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/trader-memory-core/references/reconciliation-export.md)
+to map every ACTIVE and PARTIALLY_CLOSED thesis ID to one verified account alias.
+Use the same capture instant as the broker snapshot. The exporter reads
+`position.shares_remaining` without changing memory. For example, a trim of
+4 shares from 10 leaves 6 to compare. Stop if the export fails or the
+[Portfolio Manager]({{ '/en/skills/portfolio-manager/' | relative_url }}) comparison
+finds a discrepancy.
+
 ### Futures positions
 
 Use a separate single-instrument thesis. Attach a verified futures-position-sizer `SIZED` report while it is IDEA or ENTRY_READY; an ACTIVE futures position cannot be re-attached. The report must contain a positive integer contract count, multiplier, LONG/SHORT direction, and USD currency. Transition the thesis to ENTRY_READY before recording a confirmed fill. This sequence assumes that prerequisite, a thesis history starting no later than the example entry date, and a matching SHORT report file. Set all dates to your actual fills; use `--event-date` to keep backfilled history chronological.

@@ -232,8 +232,7 @@ def resolve_metadata(
 # ---------------------------------------------------------------------------
 
 
-# In normalized queries, "put 1% of my portfolio at risk" describes a budget.
-# Keep option names and portfolio review requests outside that phrase visible.
+# A sizing risk budget mentioning "my portfolio" is not a portfolio-review goal.
 _RISK_PERCENT = (
     r"\b\d+(?:\.\d+)?(?:%| percent)"
     r"(?: of (?:my|our|the) (?:account|portfolio|capital|equity)\b)?"
@@ -243,14 +242,8 @@ _RISK_BUDGET = re.compile(
     rf"|{_RISK_PERCENT} (?:(?:is|are|will be) )?put at risk\b"
     rf"|\brisk(?:ing|s)? {_RISK_PERCENT}"
 )
-_OPTION_VERB_USE = re.compile(
-    r"\b(?:i|we|you|they|can|could|should|would|will|must|want to|plan to) "
-    r"(?:(?:only|just) )?(?:put|call)\b"
-    r"|\b(?:is|are|be) put(?= at risk\b)"
-)
 _OPTION_INTENT = re.compile(
     r"\boptions?\b"
-    r"|\b(?:calls?|puts?)\b"
     r"|\b(?:iron\s+(?:condor|butterfly)|condor|butterfly|straddle|strangle)\b"
     r"|\b(?:debit|credit|vertical|calendar|diagonal)\s+spreads?\b"
     r"|\b(?:bull|bear)\s+(?:call|put)\b"
@@ -258,12 +251,113 @@ _OPTION_INTENT = re.compile(
     r"|\b(?:leaps|0dte)\b"
     r"|オプション|コール|プット|アイアンコンドル|ストラドル|ストラングル|スプレッド"
 )
+_OPTION_WORD = re.compile(r"\b(?:calls?|puts?)\b")
+_VERB_WORD_DELIMITERS = r"(?:and|then|please)"
+# A clause delimiter after "buy" is not an instrument qualifying an option noun.
+_OPTION_INSTRUMENT_WORD = rf"(?!{_VERB_WORD_DELIMITERS}\b)[\w.-]+"
+_OPTION_NOUN_BEFORE = re.compile(
+    r"\b(?:a|an|the|this|that|these|those|my|our|your|their)\s+$"
+    r"|\$\d[\d,.]*\s+$"
+    rf"|\b(?:for|on|of)\s+(?:(?:a|an|the)\s+)?{_OPTION_INSTRUMENT_WORD}"
+    r"(?:\s+\$\d[\d,.]*)?\s+$"
+    r"|\b(?:hedge|hedging|buy|buying|sell|selling|write|writing) "
+    rf"(?:(?:a|an|the) )?(?:{_OPTION_INSTRUMENT_WORD} )?$"
+)
+_OPTION_NOUN_AFTER = re.compile(
+    r"\s+(?:contracts?|options?|(?:debit|credit|vertical|calendar|diagonal)\s+spreads?)\b"
+)
+_OPTION_VERB_BEFORE = re.compile(r"\b(?:i|we|you|they|he|she) (?:(?:only|just) )?$")
+_OPTION_BASE_VERB_BEFORE = re.compile(
+    r"\b(?:can|could|should|would|will|must) (?:(?:only|just) )?$"
+    r"|\b(?:want|wants|wanted|plan|plans|planned|need|needs|needed|intend|intends|intended|"
+    r"hope|hopes|hoped|try|tries|tried|willing|able|ready|going) to (?:(?:only|just) )?$"
+)
+_CALL_VERB_AFTER = re.compile(
+    r"\s+(?:me|us|you|him|her|them)\b"
+    r"|\s+(?:(?:my|our|your|his|her|their|the|a|an)\s+)?(?:brokers?|advis[oe]rs?)\b"
+)
+_CALL_OBJECT_CONTINUATION = re.compile(
+    r"\s*(?:[.!?;:,]|$)|\s+(?:about|at|before|after|for|to|when|while|and|then)\b"
+)
+_CALL_PERSON_SUBJECT_BEFORE = re.compile(r"\b(?:brokers?|advis[oe]rs?)\s+$")
+_CALL_SUBJECT_BEFORE = re.compile(r"\b(?:my|our|your|his|her|their|the|a|an) (?:[\w-]+ ){1,3}$")
+_CALL_ACCUSATIVE_AFTER = re.compile(r"\s+(?:me|us|him|them)\b")
+_TIME_NUMBER = (
+    r"(?:\d+(?:\.\d+)?|an?|a few|a couple of|several|"
+    r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|"
+    r"fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty)"
+    r"(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?)"
+)
+_TIME_DAY = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+_CALL_TIME_ADJUNCT = re.compile(
+    rf"\s+(?:in|within|before|after) (?:the next )?{_TIME_NUMBER} "
+    r"(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b"
+    r"|\s+(?:today|tonight|tomorrow|yesterday|now|soon|later)"
+    r"(?: (?:morning|afternoon|evening|night))?\b"
+    rf"|\s+(?:this|next|last) (?:morning|afternoon|evening|night|week|month|year|{_TIME_DAY})\b"
+    rf"|\s+on {_TIME_DAY}\b"
+    r"|\s+(?:at|around|by) \d{1,2}(?::\d{2})?(?:\s*(?:am|pm))?\b"
+)
+_PUT_VERB_AFTER = re.compile(
+    r"\s+(?:my|our|your|his|her|their|the|a|an|this|that) "
+    r"(?:stop(?:[- ]loss)?|entry|limit order)\b"
+)
+_PUT_RISK_AFTER = re.compile(rf"\s+(?:{_RISK_PERCENT}|\$\d[\d,.]*) at risk\b")
+_PUT_RISK_BEFORE = re.compile(r"\b(?:stops?|shares?|trade|position)\s+$")
+_PUT_PASSIVE_BEFORE = re.compile(rf"(?:{_RISK_PERCENT}|\b(?:is|are|be|was|were|been))\s+$")
+_VERB_IMPERATIVE_BEFORE = re.compile(rf"(?:^|[.!?;:,]\s*|\b{_VERB_WORD_DELIMITERS}\s+)$")
+
+
+def _ordinary_call_object(before: str, after: str, base_form: bool) -> bool:
+    human = _CALL_VERB_AFTER.match(after)
+    if human is None:
+        return False
+    # A person after an option noun may head a relative clause. Require a
+    # local verb position as well: an imperative, a human-role subject, or a
+    # determiner-led subject with an unambiguous object-case pronoun.
+    if not (
+        (base_form and _VERB_IMPERATIVE_BEFORE.search(before))
+        or _CALL_PERSON_SUBJECT_BEFORE.search(before)
+        or (_CALL_SUBJECT_BEFORE.search(before) and _CALL_ACCUSATIVE_AFTER.match(after))
+    ):
+        return False
+    remainder = after[human.end() :]
+    while time_phrase := _CALL_TIME_ADJUNCT.match(remainder):
+        remainder = remainder[time_phrase.end() :]
+    # Recheck after the full time phrase: "calls my broker tomorrow sold"
+    # does not become a telephone verb just because it contains a time adverb.
+    return _CALL_OBJECT_CONTINUATION.match(remainder) is not None
+
+
+def _ordinary_option_verb(norm: str, word: re.Match[str]) -> bool:
+    before, after = norm[: word.start()], norm[word.end() :]
+    # Preserve noun evidence before considering any risk-budget or verb phrase.
+    if _OPTION_NOUN_BEFORE.search(before) or _OPTION_NOUN_AFTER.match(after):
+        return False
+    # A bare "to" may be a preposition ("exposure to puts"). Modal and
+    # infinitive contexts license only the base verb, not plural option nouns.
+    if _OPTION_VERB_BEFORE.search(before) or (
+        word.group() in {"put", "call"} and _OPTION_BASE_VERB_BEFORE.search(before)
+    ):
+        return True
+    if word.group().startswith("call"):
+        return _ordinary_call_object(before, after, word.group() == "call")
+    if _PUT_VERB_AFTER.match(after):
+        return True
+    if _PUT_PASSIVE_BEFORE.search(before) and re.match(r"\s+at risk\b", after):
+        return True
+    return _PUT_RISK_AFTER.match(after) is not None and (
+        _PUT_RISK_BEFORE.search(before) is not None
+        or _VERB_IMPERATIVE_BEFORE.search(before) is not None
+    )
 
 
 def _has_option_intent(norm: str) -> bool:
-    # Mask only the verb phrase. "I put 1% at risk on a SPY put" still names an option.
-    text = _RISK_BUDGET.sub(" ", norm)
-    return _OPTION_INTENT.search(_OPTION_VERB_USE.sub(" ", text)) is not None
+    if _OPTION_INTENT.search(norm):
+        return True
+    # Inspect every occurrence on the original text: one ordinary verb must not
+    # erase a separate option noun. Unresolved bare put/call words stay options.
+    return any(not _ordinary_option_verb(norm, word) for word in _OPTION_WORD.finditer(norm))
 
 
 @dataclass(frozen=True)

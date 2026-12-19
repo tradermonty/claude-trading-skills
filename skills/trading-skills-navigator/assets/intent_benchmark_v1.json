@@ -6052,6 +6052,218 @@
         "issue-1101",
         "sizing"
       ]
+    },
+    {
+      "id": "sizing-verb-imperative-put",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Put my stop at $95 and calculate how many shares I should buy.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs"
+      ]
+    },
+    {
+      "id": "sizing-verb-third-person-calls",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Calculate how many shares I can buy before my broker calls me.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs"
+      ]
+    },
+    {
+      "id": "sizing-verb-multiple-verbs",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Call my broker, put my stop at $95, then calculate how many shares I can buy.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs"
+      ]
+    },
+    {
+      "id": "sizing-verb-risk-budget-verb",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "How many shares should I buy if I put 1% of my account at risk?",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs"
+      ]
+    },
+    {
+      "id": "sizing-verb-duration-adjunct",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Calculate how many shares I can buy before my broker calls me in five minutes.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs",
+        "time-adjunct"
+      ]
+    },
+    {
+      "id": "sizing-verb-day-adjunct",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Call my broker tomorrow and calculate how many shares I should buy.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs",
+        "time-adjunct"
+      ]
+    },
+    {
+      "id": "sizing-verb-buy-and-call",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Calculate how many shares I should buy and call my broker.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs",
+        "clause-delimiter"
+      ]
+    },
+    {
+      "id": "sizing-verb-buy-then-call",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Calculate how many shares I should buy then call my broker tomorrow.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs",
+        "clause-delimiter"
+      ]
     }
   ]
 }

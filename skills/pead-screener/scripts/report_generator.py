@@ -11,6 +11,7 @@ Outputs:
 """
 
 import json
+from typing import Optional
 
 from _report_provenance import documented
 from price_bar_utils import require_price
@@ -26,10 +27,25 @@ STAGE_DESCRIPTIONS = {
 }
 
 
+def format_coverage(coverage: dict) -> str:
+    """Describe the same eligible universe in the report and final console summary."""
+    line = (
+        f"Evaluated: {coverage['evaluated']} / {coverage['universe_size']} ({coverage['verdict']})."
+    )
+    reasons = coverage["not_evaluated_reasons"]
+    if reasons:
+        line += " Full result undetermined. Not evaluated: " + ", ".join(
+            f"{reason} {count}" for reason, count in reasons.items()
+        )
+    return line
+
+
 def generate_json_report(
     results: list[dict],
     metadata: dict,
     output_file: str,
+    *,
+    evaluation_coverage: Optional[dict] = None,
 ) -> None:
     """Generate JSON report with PEAD screening results.
 
@@ -37,6 +53,7 @@ def generate_json_report(
         results: All screening results
         metadata: Screening metadata
         output_file: Output file path
+        evaluation_coverage: Decisions across all history-eligible candidates before --top
     """
     # Group and sort by stage
     sorted_results = _sort_by_stage(results)
@@ -49,6 +66,8 @@ def generate_json_report(
         "results": sorted_results,
         "summary": summary,
     }
+    if evaluation_coverage is not None:
+        report["evaluation_coverage"] = evaluation_coverage
 
     with open(output_file, "w", encoding="utf-8") as f:
         json.dump(documented(report), f, indent=2, default=str)
@@ -60,6 +79,8 @@ def generate_markdown_report(
     results: list[dict],
     metadata: dict,
     output_file: str,
+    *,
+    evaluation_coverage: Optional[dict] = None,
 ) -> None:
     """Generate Markdown report with PEAD screening results.
 
@@ -67,6 +88,7 @@ def generate_markdown_report(
         results: All screening results
         metadata: Screening metadata
         output_file: Output file path
+        evaluation_coverage: Decisions across all history-eligible candidates before --top
     """
     lines = []
 
@@ -104,12 +126,18 @@ def generate_markdown_report(
             f"{metadata['candidates_retained']} retained, "
             f"{metadata['candidates_omitted_by_budget']} omitted by budget)"
         )
-        if metadata["budget_status"] == "partial":
+        if metadata["budget_status"] == "partial" and evaluation_coverage is None:
             lines.append("Results cover only the retained subset. The full screen is undetermined.")
+        lines.append("")
+    if evaluation_coverage is not None:
+        lines.append(
+            f"**Results shown:** {summary['total_screened']} · {format_coverage(evaluation_coverage)}"
+        )
         lines.append("")
     lines.append("| Stage | Count |")
     lines.append("|-------|-------|")
-    lines.append(f"| Total Screened | {summary['total_screened']} |")
+    if evaluation_coverage is None:
+        lines.append(f"| Total Screened | {summary['total_screened']} |")
     lines.append(f"| BREAKOUT | {summary['breakout']} |")
     lines.append(f"| SIGNAL_READY | {summary['signal_ready']} |")
     lines.append(f"| MONITORING | {summary['monitoring']} |")
@@ -132,6 +160,8 @@ def generate_markdown_report(
     # Render each stage section
     for stage in STAGE_ORDER:
         group = stage_groups.get(stage, [])
+        if not group and evaluation_coverage and evaluation_coverage["verdict"] != "complete":
+            continue
         # Sort by composite score within each stage
         group.sort(key=lambda x: x.get("composite_score", 0), reverse=True)
 

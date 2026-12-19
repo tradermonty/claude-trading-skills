@@ -196,19 +196,20 @@ A complete saved Alpaca positions list can be converted with
 and `--confirm-complete`; `--output` creates a new file in an existing private
 folder. This local conversion needs no prices, skips no unsupported positions,
 and preserves exact quantities. Completeness, account attribution and freshness
-remain operator assertions. Full memory export and workflow enforcement remain
-manual; see the reconciliation guide below for the input and privacy contract.
+remain operator assertions. The guide below covers inputs and privacy.
 
 ## Read-only reconciliation before weekly review
 
 For `core-portfolio-weekly`, prepare complete, same-account broker and ACTIVE /
 PARTIALLY_CLOSED memory snapshots using the
 [position reconciliation guide](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/portfolio-manager/references/position-reconciliation.md).
-Run `skills/portfolio-manager/scripts/reconcile_positions.py` locally to obtain
-JSON and Markdown reports. Stop allocation and rebalance review when
-`can_continue` is false or completeness, account attribution or freshness is
-unresolved. This offline manual gate does not authorize orders or modify theses;
-automatic exports and replay enforcement remain follow-up work under #493.
+Use [Trader Memory Core]({{ '/en/skills/trader-memory-core/' | relative_url }}) to export
+remaining shares at the same instant as the broker capture. Verify the account
+alias for every open thesis. Run `skills/portfolio-manager/scripts/reconcile_positions.py`
+locally to obtain JSON and Markdown reports. Stop allocation and rebalance review
+when `can_continue` is false or completeness, account attribution or freshness is
+unresolved. Offline replay checks fictional snapshots at steps 2 and 4. This
+comparison never places orders or modifies theses.
 
 ---
 
