@@ -297,6 +297,7 @@ Changes merged to `main` since the release process landed in #505 (2026-10-10). 
 
 ### Workflows
 
+- Turn a weekly review into a fictional practice case with an offline validator, a collapsed outcome and English and Japanese sharing guides (#713).
 - Add a tag-driven release process. No GitHub Release has been published by this change.
 - The release workflow sets `releases/latest` from SemVer ordering, so an older-line patch tag no longer moves it. Prerelease tags start no run, and release runs are serialized (#597). Metadata and archive validation are hardened (#537).
 - `monthly-performance-review`: the final review step consumes the coach artifacts, so the accept/modify/defer decision reaches the decision log and next-month rules (#584).
