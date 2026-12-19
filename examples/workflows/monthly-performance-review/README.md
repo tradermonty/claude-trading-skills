@@ -50,3 +50,36 @@ gate acknowledgements of each approved rule from the gate journal into a local r
 human reads it at step 6. The replay does not consume or validate that report, and it never
 changes the ledger.
 Neither a successful replay nor its final approval places trades or writes broker state.
+
+## Optional experiment evidence at the next monthly review
+
+In this fictional follow-up, the trader activated the
+[May sample's written confirmation rule](sample-run-full-path/06_rule_changes_for_next_month.yaml)
+for June. The [two-week experiment](../../../skills/pre-trade-discipline-gate/references/rule_experiment.md)
+covered entry reviews without written confirmation. The trader passed on June 2
+and entered on June 3. Each decision took place at the open.
+
+On July 4 the trader ran `review_rule_experiment.py review` and brought the local
+`summary.json` to step 6. The window had ended. The rule ID and review date
+matched the approved ledger. With only two applicable decisions, the trader
+kept the rule pending more observations and copied the following note into the
+monthly decision log. The note illustrates a human entry outside the replay.
+
+<!-- experiment-note -->
+```yaml
+prior_rule_experiment:
+  rule_id: rule_e0c00af1796c
+  rule_review_after: "2026-06-30"
+  start_date: "2026-06-01"
+  end_date: "2026-06-14"
+  counts:
+    recorded: 2
+    applicable: 2
+    followed: 1
+    followed_passes: 1
+    exceptions: 1
+    not_applicable: 0
+    unassessed: 0
+  rate_suppressed_reason: small_sample
+decision: keep
+```

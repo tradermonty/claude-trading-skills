@@ -112,6 +112,13 @@ even when the gap filter removes all candidates.
 
 ### Step 2: Review Results
 
+Check `evaluation_coverage` in JSON or the evaluated / total count in Markdown.
+The total counts unique calendar symbols before filtering and budget trimming.
+A measured filter rejection counts as evaluated. A missing price history or
+an unavailable factor does not. With `partial` or `not_evaluable` coverage,
+zero results mean the outcome is **undetermined**. For ranked stocks, check
+`evaluation_unavailable` for factors that used a fallback score.
+
 1. Read the generated JSON and Markdown reports
 2. Load `references/scoring_methodology.md` for scoring interpretation context
 3. Focus on Grade A and B stocks for actionable setups
@@ -145,6 +152,7 @@ Based on grades:
 **Scripts:**
 
 - `skills/earnings-trade-analyzer/scripts/analyze_earnings_trades.py`
+- `skills/earnings-trade-analyzer/scripts/evaluation_coverage.py`
 - `skills/earnings-trade-analyzer/scripts/fmp_client.py`
 - `skills/earnings-trade-analyzer/scripts/report_generator.py`
 - `skills/earnings-trade-analyzer/scripts/scorer.py`

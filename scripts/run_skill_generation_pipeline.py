@@ -419,7 +419,7 @@ def git_safe_check(project_root: Path) -> bool:
     pipeline when only output files are dirty.
     """
     try:
-        status = subprocess.run(
+        status = subprocess.run(  # nosec B607  # use Git from the developer PATH
             ["git", "status", "--porcelain"],
             cwd=project_root,
             capture_output=True,
@@ -435,7 +435,7 @@ def git_safe_check(project_root: Path) -> bool:
                 [line[3:].strip() for line in status.stdout.strip().splitlines()],
             )
 
-        branch = subprocess.run(
+        branch = subprocess.run(  # nosec B607  # use Git from the developer PATH
             ["git", "rev-parse", "--abbrev-ref", "HEAD"],
             cwd=project_root,
             capture_output=True,
@@ -469,7 +469,7 @@ def check_existing_pr(project_root: Path, branch_name: str) -> str | None:
     """
     if not shutil.which("gh"):
         return None
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B607  # use the installed GitHub CLI from PATH
         ["gh", "pr", "list", "--head", branch_name, "--state", "open", "--json", "number,url"],
         cwd=project_root,
         capture_output=True,
@@ -496,7 +496,7 @@ def cleanup_merged_branches(project_root: Path, prefix: str = "skill-improvement
     if not shutil.which("gh"):
         return
 
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B607  # use Git from the developer PATH
         ["git", "branch", "--list", f"{prefix}*"],
         cwd=project_root,
         capture_output=True,
@@ -510,7 +510,7 @@ def cleanup_merged_branches(project_root: Path, prefix: str = "skill-improvement
         branch = line.strip().lstrip("* ")
         if not branch:
             continue
-        pr_state = subprocess.run(
+        pr_state = subprocess.run(  # nosec B607  # use the installed GitHub CLI from PATH
             ["gh", "pr", "view", branch, "--json", "state"],
             cwd=project_root,
             capture_output=True,
@@ -523,7 +523,7 @@ def cleanup_merged_branches(project_root: Path, prefix: str = "skill-improvement
             data = json.loads(pr_state.stdout)
             state_val = data.get("state", "").upper()
             if state_val in ("MERGED", "CLOSED"):
-                subprocess.run(
+                subprocess.run(  # nosec B607  # use Git from the developer PATH
                     ["git", "branch", "-D", branch],
                     cwd=project_root,
                     capture_output=True,
@@ -665,7 +665,7 @@ def register_testpaths(project_root: Path, skill_name: str) -> bool:
 
 def _get_staged_files(project_root: Path, skill_name: str) -> list[str]:
     """Return list of staged files under the skill directory, docs, and pyproject.toml."""
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B607  # use Git from the developer PATH
         [
             "git",
             "diff",
@@ -821,14 +821,14 @@ def update_backlog_status(
 def _check_unexpected_changes(project_root: Path, skill_name: str) -> bool:
     """Check if files outside allowed paths were modified. Returns True if clean."""
     # Get all modified/untracked files
-    diff_result = subprocess.run(
+    diff_result = subprocess.run(  # nosec B607  # use Git from the developer PATH
         ["git", "diff", "--name-only", "HEAD"],
         cwd=project_root,
         capture_output=True,
         text=True,
         check=False,
     )
-    ls_result = subprocess.run(
+    ls_result = subprocess.run(  # nosec B607  # use Git from the developer PATH
         ["git", "ls-files", "--others", "--exclude-standard"],
         cwd=project_root,
         capture_output=True,
@@ -1117,7 +1117,7 @@ def _rollback_skill(project_root: Path, skill_name: str, branch_name: str) -> No
     # tracked paths — notably docs/{en,ja}/skills/index.md — dirty and blocking
     # the next day's clean-tree gate. Per-path restore is independent.
     for path in rollback_paths:
-        subprocess.run(
+        subprocess.run(  # nosec B607  # use Git from the developer PATH
             ["git", "checkout", "--", path],
             cwd=project_root,
             capture_output=True,
@@ -1129,7 +1129,7 @@ def _rollback_skill(project_root: Path, skill_name: str, branch_name: str) -> No
         f"docs/en/skills/{skill_name}.md",
         f"docs/ja/skills/{skill_name}.md",
     ]:
-        subprocess.run(
+        subprocess.run(  # nosec B607  # use Git from the developer PATH
             ["git", "clean", "-fd", clean_path],
             cwd=project_root,
             capture_output=True,
@@ -1155,28 +1155,28 @@ def _rollback_skill(project_root: Path, skill_name: str, branch_name: str) -> No
         for ln in leftover:
             status, path = ln[:2], ln[3:].strip().strip('"')
             if "?" in status:
-                subprocess.run(
+                subprocess.run(  # nosec B607  # use Git from the developer PATH
                     ["git", "clean", "-fd", "--", path],
                     cwd=project_root,
                     capture_output=True,
                     check=False,
                 )
             else:
-                subprocess.run(
+                subprocess.run(  # nosec B607  # use Git from the developer PATH
                     ["git", "restore", "--", path],
                     cwd=project_root,
                     capture_output=True,
                     check=False,
                 )
     # Return to main
-    subprocess.run(
+    subprocess.run(  # nosec B607  # use Git from the developer PATH
         ["git", "checkout", "main"],
         cwd=project_root,
         capture_output=True,
         check=False,
     )
     # Delete the feature branch
-    subprocess.run(
+    subprocess.run(  # nosec B607  # use Git from the developer PATH
         ["git", "branch", "-D", branch_name],
         cwd=project_root,
         capture_output=True,
@@ -1204,13 +1204,13 @@ def create_skill_pr(
     # flags such rules when applying them is runtime-safe, and the result is
     # re-verified by pre-commit + human PR review + CI.
     if shutil.which("ruff"):
-        subprocess.run(
+        subprocess.run(  # nosec B607  # use Ruff from the active environment
             ["ruff", "check", "--fix", "--unsafe-fixes", f"skills/{skill_name}/"],
             cwd=project_root,
             capture_output=True,
             check=False,
         )
-        subprocess.run(
+        subprocess.run(  # nosec B607  # use Ruff from the active environment
             ["ruff", "format", f"skills/{skill_name}/"],
             cwd=project_root,
             capture_output=True,
@@ -1325,7 +1325,7 @@ def create_skill_pr(
         score = report.get("auto_review", {}).get("score", 0)
 
     commit_msg = f"Add {skill_name} skill (auto-generated, score {score})"
-    commit = subprocess.run(
+    commit = subprocess.run(  # nosec B607  # use Git from the developer PATH
         ["git", "commit", "-m", commit_msg],
         cwd=project_root,
         capture_output=True,
@@ -1362,7 +1362,7 @@ def create_skill_pr(
         f"- [ ] Confirm testpaths entry is correct if tests were skipped\n\n"
         f"Generated by skill auto-generation pipeline."
     )
-    pr = subprocess.run(
+    pr = subprocess.run(  # nosec B607  # use the installed GitHub CLI from PATH
         [
             "gh",
             "pr",
@@ -1566,7 +1566,7 @@ def run_daily(project_root: Path, dry_run: bool = False) -> int:
             return 0
 
         # Fix #3: delete stale local branch if present
-        subprocess.run(
+        subprocess.run(  # nosec B607  # use Git from the developer PATH
             ["git", "branch", "-D", branch_name],
             cwd=project_root,
             capture_output=True,
@@ -1574,7 +1574,7 @@ def run_daily(project_root: Path, dry_run: bool = False) -> int:
         )
 
         # Create branch
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B607  # use Git from the developer PATH
             ["git", "checkout", "-b", branch_name],
             cwd=project_root,
             capture_output=True,
@@ -1644,7 +1644,7 @@ def run_daily(project_root: Path, dry_run: bool = False) -> int:
             return 1
 
         # Step 15: Return to main (before marking completed)
-        checkout_main = subprocess.run(
+        checkout_main = subprocess.run(  # nosec B607  # use Git from the developer PATH
             ["git", "checkout", "main"],
             cwd=project_root,
             capture_output=True,
@@ -1699,7 +1699,7 @@ def run_daily(project_root: Path, dry_run: bool = False) -> int:
     finally:
         # Fix R#2: only checkout main if we created a branch and haven't returned to main yet
         if created_branch:
-            subprocess.run(
+            subprocess.run(  # nosec B607  # use Git from the developer PATH
                 ["git", "checkout", "main"],
                 cwd=project_root,
                 capture_output=True,

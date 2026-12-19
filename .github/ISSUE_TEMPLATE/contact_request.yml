@@ -1,0 +1,25 @@
+name: Request a contact method / 連絡方法の問い合わせ
+description: Public request to arrange private contact. Omit all details. / 公開の問い合わせです。相談内容は書かないでください。
+title: "Request a way to contact a maintainer privately / 非公開での連絡方法を教えてください"
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue and your username will be public.** Leave the title as written.
+        Do not include the topic, names, contact information, attachments or incident
+        details in the issue or comments. Wait for a maintainer to arrange a private channel.
+
+        **このIssueとユーザー名は公開されます。** タイトルは変更せず、相談内容、氏名、
+        連絡先、添付ファイルなどを本文やコメントに載せないでください。
+        メンテナーから非公開の連絡方法が案内されるまでお待ちください。
+  - type: checkboxes
+    id: acknowledgements
+    attributes:
+      label: Contact request / 連絡方法の問い合わせ
+      description: Confirm before posting. / 投稿前にご確認ください。
+      options:
+        - label: I am asking publicly for a private contact method. I have omitted all details, secrets, API keys and personal data. / 連絡方法だけを公開で尋ね、詳細、秘密情報、APIキー、個人情報は記載していません。
+          required: true
+        - label: I am seeking no financial advice, buy/sell recommendations, profit guarantees or broker execution. / 金融助言、売買推奨、利益保証、発注実行の依頼ではありません。
+          required: true

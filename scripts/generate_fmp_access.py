@@ -72,7 +72,7 @@ def validate_modes(skill_id: str, rows: list) -> None:
 def load_data(root: Path) -> tuple[dict[str, str], dict]:
     skills, _ = _load_skills(root / "skills-index.yaml")
     requirements = {k: v.requirements["fmp"] for k, v in skills.items() if "fmp" in v.requirements}
-    data = yaml.load(
+    data = yaml.load(  # nosec B506  # SafeLoader with duplicate key checks
         (root / "config/fmp-access.yaml").read_text(encoding="utf-8"), Loader=UniqueKeyLoader
     )
     if not isinstance(data, dict) or set(data) != set(requirements):

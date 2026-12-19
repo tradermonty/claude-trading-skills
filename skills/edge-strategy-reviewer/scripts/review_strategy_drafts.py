@@ -777,6 +777,13 @@ def build_markdown_summary(output: dict) -> str:
         lines.append(f"### {r['draft_id']} — {verdict_icon} (confidence: {r['confidence_score']})")
         if evidence := r.get("empirical_review"):
             limits = evidence["thresholds"]
+            median = evidence.get("median_net_bps")
+            median_text = "unavailable" if median is None else f"{median} bps"
+            span = "unavailable"
+            days = evidence.get("date_span_days")
+            if days is not None and evidence.get("first_date") and evidence.get("last_date"):
+                unit = "day" if days == 1 else "days"
+                span = f"{evidence['first_date']} to {evidence['last_date']} ({days} {unit})"
             shares = "unavailable"
             if evidence["unique_events"]:
                 shares = f"{evidence['max_date_share']:.1%} / {evidence['max_security_share']:.1%}"
@@ -789,9 +796,12 @@ def build_markdown_summary(output: dict) -> str:
                     f"Unique events: {evidence['unique_events']} across {evidence['distinct_dates']} dates. "
                     f"Complete / expected: {evidence['complete_events']} / {evidence['expected_events']}.",
                     "",
+                    f"Median net excess: {median_text}. Observed date span: {span}.",
+                    "",
                     f"Largest date / security shares: {shares}.",
                     f"Require full coverage, at least {limits['min_events']} events on "
-                    f"{limits['min_dates']} or more dates and at most {limits['max_share']:.0%} per date or security.",
+                    f"{limits['min_dates']} or more dates, at most {limits['max_share']:.0%} per date or security, "
+                    "and positive median net excess.",
                     "",
                 ]
             )

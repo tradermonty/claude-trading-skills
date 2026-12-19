@@ -51,6 +51,12 @@ Today's DD is never invalidated immediately because there are no post-DD session
 - `d5_count` / `d15_count` / `d25_count` count active records with `age_sessions <= N`.
 - This means **N+1 sessions** are inspected (age 0..N inclusive). Reports therefore say "within N elapsed sessions" rather than "直近 N 取引日" to avoid ambiguity.
 
+### Reading d25 in context
+
+In the historical index replay reported in [#676](https://github.com/tradermonty/claude-trading-skills/issues/676), the decline and volume rule fired about once in five sessions. That suggests about 5.2 raw detections in 26 sessions before invalidation. SEVERE was common in that sample. The frequencies for `^GSPC` and `^IXIC` do not establish rates for SPY or QQQ, which have their own volume series.
+
+Read the per-symbol `d25_percentile` alongside the counts. It compares the current active count with the 50 preceding sessions, giving ties half weight. Incomplete evidence yields `null`. The percentile describes recent history only. It does not change the risk level or the exposure policy. Use the report as one input to a risk review. See [the methodology](references/ibd_distribution_methodology.md) before interpreting an alert.
+
 ## Risk Classification
 | Risk | Trigger |
 |------|---------|

@@ -1,0 +1,13 @@
+# Issue #345 supplies the names only. These are fictional test dates.
+version: discovery-v1
+kind: synthetic
+symbols:
+  - {symbol: DECK, as_of: "2026-08-29"}
+  - {symbol: EXEL, as_of: "2026-08-30"}
+  - {symbol: NBIX, as_of: "2026-08-31"}
+  - {symbol: CART, as_of: "2026-08-29"}
+  - {symbol: EXLS, as_of: "2026-08-29"}
+  - {symbol: ADMA, as_of: "2026-08-31"}
+  - {symbol: SFM, as_of: "2026-08-30"}
+  - {symbol: DOCS, as_of: "2026-08-29"}
+  - {symbol: TSN, as_of: "2026-08-28"}

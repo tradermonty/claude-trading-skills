@@ -1,0 +1,26 @@
+{
+  "analysis_as_of": "2026-08-29T17:00:00+00:00",
+  "estimate_acquisition_mode": "bounded_per_symbol_fallback",
+  "economic_attempt_count": 6,
+  "economically_evaluable_count": 5,
+  "artifact_path": "provider-prefilter-pool.jsonl",
+  "valid": true,
+  "input_row_count": 8,
+  "selected_count": 4,
+  "selected_symbols": [
+    "CART",
+    "DECK",
+    "EXEL",
+    "NBIX"
+  ],
+  "lane_selected_counts": {
+    "core_garp": 1,
+    "high_growth_exception": 2,
+    "quality_near_miss": 1,
+    "cyclical_normalization": 1
+  },
+  "lane_coverage_count": 4,
+  "quality_probe": {
+    "attempted": 4
+  }
+}

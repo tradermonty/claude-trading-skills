@@ -85,6 +85,8 @@ python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
 
 ## 5. ワークフロー
 
+過剰適合を検討するときは、**「採用しなかった案も含めて、全部で何通りの戦略を試しましたか？」** と確認します。ドラフトが1件でも、多くの案を試して絞り込んだ可能性があります。まだ何も試していなければ「0件」、履歴がわからなければ「不明」と伝えてください。この情報はC2の点数や判定とは別に扱います。
+
 1. `--drafts-dir` または単一の `--draft` ファイルからドラフト YAML ファイルを読み込む
 2. 各ドラフトを 8 つの基準（C1-C8）に対して重み付きスコアリングで評価
 3. 信頼度スコア（全基準の加重平均）を算出
@@ -92,6 +94,13 @@ python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
 5. エクスポート適格性を評価（PASS + export_ready_v1 + エクスポート可能なファミリー）
 6. `--bias-checklist` 指定時は、各ドラフトをバージョン管理されたストラテジー研究バイアスチェックリスト（issue #297）で採点。ドラフトの `bias_checklist` ブロックで宣言されていない必須項目があると PASS → REVISE に格下げされ、エクスポート適格性を失う
 7. レビュー出力（YAML または JSON）とオプションの Markdown サマリーを書き出す
+
+`--evidence` で渡す観測日は米国東部時間（`America/New_York`、
+タイムゾーン情報がなければ固定UTC−4）の当日までです。
+平均値の条件を満たしても、各イベントの要因調整後の超過収益から
+往復コストを引いた値の中央値（`median_net_bps`）が0以下なら
+`outlier_driven` と判定します。レポートと `review_summary.md` には
+最初と最後の観測日（`first_date`、`last_date`）とその間の暦日数（`date_span_days`）も表示します。
 
 ---
 

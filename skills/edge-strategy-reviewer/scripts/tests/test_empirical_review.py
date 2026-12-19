@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+from datetime import datetime, timezone
 
+import empirical_review
 import pytest
 import review_strategy_drafts as rsd
 import yaml
@@ -101,18 +103,24 @@ def test_reports_date_span(tmp_path, panel):
     assert result["median_net_bps"] == 4
 
 
-def test_accepts_current_us_market_date(tmp_path, panel):
-    from empirical_review import _market_today
+def test_accepts_current_us_market_date(tmp_path, panel, monkeypatch):
+    class FrozenClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            instant = cls(2026, 6, 15, 1, tzinfo=timezone.utc)
+            return instant.astimezone(tz) if tz else instant.replace(tzinfo=None)
 
-    today = _market_today().isoformat()
-    panel["observations"][0]["date"] = today
-    assess(tmp_path, panel)
+    monkeypatch.setattr(empirical_review, "datetime", FrozenClock)
+    # At 01:00 UTC on June 15 it is still 21:00 EDT on June 14.
+    panel["observations"][0]["date"] = "2026-06-14"
+    assert assess(tmp_path, panel)["last_date"] == "2026-06-14"
+    panel["observations"][0]["date"] = "2026-06-15"
+    with pytest.raises(ValueError, match="Expected a non-future YYYY-MM-DD date"):
+        assess(tmp_path, panel)
 
 
 def test_without_timezone_database(tmp_path, panel, monkeypatch):
     from zoneinfo import ZoneInfoNotFoundError
-
-    import empirical_review
 
     def missing(key):
         raise ZoneInfoNotFoundError(key)
@@ -144,6 +152,34 @@ def test_conflict(tmp_path, panel):
         assess(tmp_path, panel)
 
 
+@pytest.mark.parametrize(
+    "count,adjusted,median,span",
+    [
+        (30, 1, "-1.0 bps", "2020-01-01 to 2020-01-10 (9 days)"),
+        (30, 2, "0.0 bps", "2020-01-01 to 2020-01-10 (9 days)"),
+        (4, 1, "unavailable", "2020-01-01 to 2020-01-02 (1 day)"),
+        (1, 1, "unavailable", "2020-01-01 to 2020-01-01 (0 days)"),
+        (0, 1, "unavailable", "unavailable"),
+    ],
+)
+def test_review_summary_includes_median_and_date_span(
+    tmp_path, panel, well_formed_breakout_draft, count, adjusted, median, span
+):
+    # A single gain lifts the mean even when the median is zero or negative.
+    for row in panel["observations"][1:]:
+        row["factor_adjusted_bps"] = adjusted
+    panel["observations"][0]["factor_adjusted_bps"] = 100
+    del panel["observations"][count:]
+    evidence = assess(tmp_path, panel)
+    output = rsd.build_output("drafts", 1, [rsd.review_draft(well_formed_breakout_draft)])
+    output["reviews"][0]["empirical_review"] = evidence
+    summary = rsd.build_markdown_summary(output)
+    if count == 30:
+        assert "outlier_driven" in summary
+    assert f"Median net excess: {median}. Observed date span: {span}." in summary
+    assert "positive median net excess" in summary
+
+
 @pytest.mark.parametrize("flag", ["", "--strict-export", "--bias-checklist"])
 def test_cli(tmp_path, panel, well_formed_breakout_draft, no_volume_filter_draft, flag):
     draft = tmp_path / "draft.yaml"
@@ -162,6 +198,7 @@ def test_cli(tmp_path, panel, well_formed_breakout_draft, no_volume_filter_draft
     assert rsd.main(args) == 0
     legacy = yaml.safe_load(output.read_text())["reviews"][0]
     assert "empirical_review" not in legacy
+    assert "Median net excess" not in (tmp_path / "review_summary.md").read_text()
     panel["draft_sha256"] = hashlib.sha256(draft.read_bytes()).hexdigest()
     evidence.write_text(json.dumps(panel))
     args.extend(["--evidence", str(evidence)])
@@ -171,7 +208,9 @@ def test_cli(tmp_path, panel, well_formed_breakout_draft, no_volume_filter_draft
     assert review == legacy
     assert result["decision"] == ("design_blocked" if flag else "ready_for_backtest")
     assert result["mean_net_bps"] == 4
-    assert result["decision"] in (tmp_path / "review_summary.md").read_text()
+    summary = (tmp_path / "review_summary.md").read_text()
+    assert result["decision"] in summary
+    assert "Median net excess: 4.0 bps" in summary
     draft.write_text(draft.read_text() + "\n")
     assert rsd.main(args) == 1
     assert rsd.main(["--drafts-dir", str(tmp_path), "--evidence", str(evidence)]) == 1

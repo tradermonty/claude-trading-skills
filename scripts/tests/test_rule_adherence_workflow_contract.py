@@ -62,6 +62,25 @@ def test_monthly_review_declares_the_prior_rule_adherence_report() -> None:
         assert any("review_rule_adherence.py" in item for item in workflow[key]), key
 
 
+def test_monthly_review_takes_experiment_evidence_only_at_the_human_gate() -> None:
+    workflow = _load("monthly-performance-review")
+    entry = _inputs(workflow)["prior_rule_experiment"]
+    assert entry["required"] is False
+    assert entry["used_by_steps"] == [6]
+    assert entry["schema_ref"] == f"skills/{GATE_SKILL}/references/rule_experiment.md"
+    assert (ROOT / entry["schema_ref"]).is_file()
+    final = next(step for step in workflow["steps"] if step["step"] == 6)
+    assert final["decision_gate"] is True
+    assert "monthly_decision_log" in final["produces"]
+    assert all(entry["id"] not in step.get("consumes", []) for step in workflow["steps"])
+    for suffix in ("", "_ja"):
+        assert "review_rule_experiment.py review" in entry[f"description{suffix}"]
+        checklist = workflow[f"manual_review{suffix}"]
+        item = next(line for line in checklist if entry["id"] in line)
+        for field in ("rule_id", "rule_review_after", "review_after", "monthly_decision_log"):
+            assert f"`{field}`" in item
+
+
 def test_package_ships_the_adherence_script_and_reference() -> None:
     with zipfile.ZipFile(PACKAGE) as archive:
         names = archive.namelist()

@@ -1,0 +1,4 @@
+{"symbol": "DECK", "decision": {"status": "selected"}, "metrics": {"forward_estimate_as_of": "2026-08-29T17:00:00+00:00"}}
+{"symbol": "EXEL", "decision": {"status": "screened_out"}, "metrics": {"forward_estimate_as_of": "2026-08-29T17:00:00+00:00"}}
+{"symbol": "NBIX", "decision": {"status": "selected"}, "metrics": {"forward_estimate_as_of": "2026-08-29T17:00:00+00:00"}}
+{"symbol": "CART", "decision": {"status": "deferred_by_budget"}, "metrics": {"forward_estimate_as_of": "2026-08-29T17:00:00+00:00"}}

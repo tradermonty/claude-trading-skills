@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import analyze_earnings_trades as analyzer
 import pytest
 import requests
+from evaluation_coverage import validate_evaluation_coverage
 
 
 def _prices(gap, base=100, count=250):
@@ -71,7 +72,15 @@ def cli(monkeypatch, tmp_path):
         for row in calendar
     }
     profiles["TINY"]["marketCap"] = 100_000_000
-    state = {"history_calls": [], "calendar_calls": [], "init": [], "profiles": profiles}
+    state = {
+        "history_calls": [],
+        "calendar_calls": [],
+        "init": [],
+        "profiles": profiles,
+        "calendar": calendar,
+        "histories": histories,
+        "failures": {},
+    }
 
     class Client:
         US_EXCHANGES = analyzer.FMPClient.US_EXCHANGES
@@ -94,6 +103,7 @@ def cli(monkeypatch, tmp_path):
         def get_historical_prices(self, symbol, days):
             state["history_calls"].append((symbol, days))
             self.api_calls_made += 1
+            self._last_failure_kind, self._last_error = state["failures"].get(symbol, (None, None))
             return copy.deepcopy(histories[symbol])
 
         def get_api_stats(self):
@@ -132,7 +142,10 @@ def cli(monkeypatch, tmp_path):
         files = sorted(output.iterdir())
         assert [path.suffix for path in files] == [".json", ".md"]
         assert all("2026-10-02_183000" in path.name for path in files)
-        return json.loads(files[0].read_text()), files[1].read_text()
+        report = json.loads(files[0].read_text())
+        assert validate_evaluation_coverage(report["evaluation_coverage"]) == []
+        assert "data_provenance" in report
+        return report, files[1].read_text()
 
     return run, state, output
 
@@ -145,6 +158,9 @@ def test_cli_top_limit_preserves_full_summary_and_real_reports(cli, capsys):
     assert report["results"][0]["gap_pct"] == pytest.approx(9)
     assert report["results"][0]["current_price"] == 100
     assert report["summary"]["total"] == 3
+    # TINY (market cap) and FLAT (measured gap) were evaluated, unlike SHORT.
+    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {"insufficient_history": 1}
+    assert "**Total Screened:** 3 · Evaluated: 5 / 6 (partial)" in markdown
     assert report["sector_distribution"] == {"Technology": 3}
     metadata = report["metadata"]
     assert metadata["generated_at"] == "2026-10-02T18:30:00"
@@ -177,6 +193,7 @@ def test_cli_entry_filter_removes_low_price_and_updates_summary(cli):
     assert report["summary"]["total"] == 2
     assert report["metadata"]["total_screened"] == 2
     assert report["metadata"]["entry_filter_applied"] is True
+    assert report["evaluation_coverage"]["evaluated"] == 5
     assert "| 2 | **ALPHA** |" in markdown
     assert "LOW" not in markdown
 
@@ -191,7 +208,203 @@ def test_cli_budget_trims_to_largest_candidate_before_analysis(cli, capsys):
     assert report["metadata"]["api_stats"]["budget_remaining"] == 0
     assert report["metadata"]["timing_candidates_total"] == 1
     assert report["metadata"]["timing_unknown_count"] == 0
+    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {"not_requested": 4}
     assert "Trimmed to 1 candidates (by market cap)." in capsys.readouterr().err
+
+
+def test_all_history_fetches_fail_is_undetermined(cli, capsys):
+    run, state, _ = cli
+    state["calendar"].pop()  # Leave only symbols eligible for history.
+    for symbol in state["histories"]:
+        state["histories"][symbol] = None
+    state["failures"] = {
+        "ALPHA": ("http_4xx", "HTTP 402 - secret-response"),
+        "BETA": ("transport", "request exception: secret-response"),
+        "LOW": ("response_contract", None),
+        "SHORT": ("http_429", "HTTP 429"),
+    }
+    report, markdown = run()
+    assert report["results"] == []
+    assert report["evaluation_coverage"] == {
+        "schema_version": "1.0",
+        "universe_size": 5,
+        "evaluated": 0,
+        "not_evaluated": 5,
+        "not_evaluated_reasons": {
+            "invalid_data": 1,
+            "missing_data": 1,
+            "plan_gated": 1,
+            "provider_error": 1,
+            "rate_limited": 1,
+        },
+        "verdict": "not_evaluable",
+    }
+    assert "secret-response" not in json.dumps(report)
+    for text in (markdown, capsys.readouterr().err):
+        assert "Evaluated: 0 / 5 (not_evaluable)" in text
+        assert "undetermined" in text
+        assert "provider_error (1)" in text
+        assert "secret-response" not in text
+
+
+def test_generated_client_reports_plan_gating_after_both_endpoints_fail(monkeypatch, tmp_path):
+    """Exercise the stable and legacy history calls with a real offline client."""
+    failed = []
+
+    def get(self, url, params, timeout):
+        if url.endswith("/earnings-calendar"):
+            body = [{"symbol": symbol, "date": "2026-10-02"} for symbol in ("AAA", "BBB")]
+        elif url.endswith("/profile"):
+            body = [{"symbol": params["symbol"], "marketCap": 1_000_000_000, "exchange": "NYSE"}]
+        else:
+            assert "historical-price" in url
+            failed.append(url)
+            return SimpleNamespace(status_code=402, text="plan restriction: private response")
+        return SimpleNamespace(status_code=200, json=lambda: body)
+
+    monkeypatch.setattr(requests.Session, "get", get)
+    monkeypatch.setattr(analyzer.FMPClient, "RATE_LIMIT_DELAY", 0)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "analyzer",
+            "--api-key",
+            "offline",
+            "--as-of",
+            "2026-10-02",
+            "--lookback-days",
+            "0",
+            "--output-dir",
+            str(tmp_path),
+        ],
+    )
+    analyzer.main()
+    assert len(failed) == 4
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    coverage = report["evaluation_coverage"]
+    assert validate_evaluation_coverage(coverage) == []
+    assert coverage["verdict"] == "not_evaluable"
+    assert coverage["not_evaluated_reasons"] == {"plan_gated": 2}
+    assert "private response" not in json.dumps(report)
+    assert "undetermined" in next(tmp_path.glob("*.md")).read_text()
+
+
+def test_missing_profiles_and_duplicate_symbols_cannot_hide_partial_zero(cli):
+    run, state, _ = cli
+    state["calendar"].append(state["calendar"][0])
+    del state["profiles"]["ALPHA"]
+    state["profiles"]["BETA"]["marketCap"] = float("nan")
+    state["profiles"]["LOW"]["exchange"] = "TSX"
+    state["profiles"]["SHORT"].pop("exchange")
+    report, markdown = run()
+    assert report["results"] == []
+    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {
+        "missing_data": 2,
+        "invalid_data": 1,
+    }
+    assert "**Total Screened:** 0 · Evaluated: 3 / 6 (partial)" in markdown
+    assert "undetermined" in markdown
+
+
+def test_completed_filter_rejections_are_a_measured_zero(cli, capsys):
+    run, state, _ = cli
+    # A measured gap or price can reject a stock even without a 200-day average.
+    state["histories"]["SHORT"] = _prices(0, count=60)
+    state["histories"]["LOW"] = _prices(3, base=20, count=60)
+    state["histories"]["ALPHA"] = _prices(0)
+    state["histories"]["BETA"] = _prices(0)
+    report, markdown = run("--apply-entry-filter")
+    assert report["results"] == []
+    assert report["evaluation_coverage"]["verdict"] == "complete"
+    assert "Evaluated: 6 / 6 (complete)" in markdown
+    assert "undetermined" not in markdown + capsys.readouterr().err
+
+
+def test_fallback_scores_remain_ranked_without_implying_full_evidence(cli):
+    run, state, _ = cli
+    state["histories"]["SHORT"] = _prices(3, count=100)
+    for bar in state["histories"]["SHORT"]:
+        bar["volume"] = 0
+    report, markdown = run()
+    row = next(r for r in report["results"] if r["symbol"] == "SHORT")
+    assert row["evaluation_unavailable"] == {
+        "volume_trend": "invalid_data",
+        "ma200_position": "insufficient_history",
+    }
+    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {"invalid_data": 1}
+    assert "**SHORT** used fallback scores for volume_trend, ma200_position" in markdown
+
+
+def test_only_consumed_price_windows_affect_coverage(cli):
+    run, state, _ = cli
+    state["histories"]["ALPHA"][240]["close"] = None  # Beyond all measured windows.
+    state["histories"]["ALPHA"][60]["volume"] = None  # Outside 60-bar volume.
+    state["histories"]["BETA"][199]["close"] = None  # Inside MA200.
+    state["histories"]["LOW"][59]["volume"] = None  # Inside 60-bar volume.
+    state["histories"]["SHORT"] = _prices(3, count=100)
+    state["histories"]["SHORT"][50]["close"] = None  # Outside MA50. No MA200.
+    report, _ = run()
+    assert {row["symbol"] for row in report["results"]} == {"ALPHA", "SHORT"}
+    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {
+        "missing_data": 2,
+        "insufficient_history": 1,
+    }
+
+
+def test_trend_close_outside_ma200_still_matters(cli):
+    run, state, _ = cli
+    prices = state["histories"]["ALPHA"]
+    state["calendar"][0]["date"] = prices[220]["date"]
+    prices[219]["open"] = prices[220]["close"] * 1.05
+    prices[240]["close"] = float("nan")
+    report, _ = run()
+    assert "ALPHA" not in {row["symbol"] for row in report["results"]}
+    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {
+        "invalid_data": 1,
+        "insufficient_history": 1,
+    }
+
+
+@pytest.mark.parametrize(
+    "timing,adjacent,day,reason",
+    [
+        ("bmo", 1, None, "missing_data"),
+        ("bmo", 1, "2026-10-03", "invalid_data"),
+        ("amc", 0, "invalid", "invalid_data"),
+        ("unknown", 0, "2026-09-30", "invalid_data"),
+    ],
+)
+def test_gap_needs_dated_ordered_sessions(cli, timing, adjacent, day, reason):
+    run, state, _ = cli
+    state["calendar"][:] = [
+        {
+            "symbol": "ALPHA",
+            "time": timing,
+            "date": "2026-10-02" if timing == "bmo" else "2026-10-01",
+        }
+    ]
+    state["histories"]["ALPHA"][adjacent]["date"] = day
+    report, markdown = run("--min-gap", "0")
+    assert report["results"] == []
+    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {reason: 1}
+    assert "undetermined" in markdown
+
+
+def test_invalid_prices_never_count_as_measured_decisions(cli):
+    run, state, _ = cli
+    state["histories"]["ALPHA"][0]["open"] = None
+    state["histories"]["BETA"][1]["close"] = 0
+    state["histories"]["LOW"][0]["volume"] = float("nan")
+    state["histories"]["FLAT"][0]["open"] = float("inf")
+    report, markdown = run()
+    assert report["results"] == []
+    assert report["evaluation_coverage"]["not_evaluated_reasons"] == {
+        "missing_data": 1,
+        "invalid_data": 3,
+        "insufficient_history": 1,
+    }
+    assert "undetermined" in markdown
 
 
 def test_cli_filtered_universe_exits_without_report_artifacts(cli, capsys):
@@ -273,6 +486,10 @@ def test_history_budget_boundary(monkeypatch, tmp_path, capsys, budget, count, s
         report = json.loads(next(tmp_path.glob("*.json")).read_text())
         if scenario == "default_mixed":
             assert [r["symbol"] for r in report["results"]] == ["TST1"]
+            assert report["evaluation_coverage"]["not_evaluated_reasons"] == {"missing_data": 1}
+        if scenario == "flat_then_fallback":
+            assert report["evaluation_coverage"]["not_evaluated_reasons"] == {"not_requested": 1}
+            assert "undetermined" in next(tmp_path.glob("*.md")).read_text()
         assert report["metadata"]["api_stats"]["budget_remaining"] == 0
         assert len(report["results"]) == (0 if scenario.startswith("flat") else 1)
         assert next(tmp_path.glob("*.md")).is_file()

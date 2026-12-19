@@ -74,7 +74,7 @@ class JobResult:
 
 
 def _load_yaml_text(path: Path) -> dict:
-    return yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)  # nosec B506  # BaseLoader keeps scalars as strings
 
 
 def _load_workflow(path: Path) -> dict:
@@ -248,7 +248,7 @@ def _parse_doc_declared(path: Path | None = None) -> dict:
     text = (path if path.is_absolute() else ROOT / path).read_text(encoding="utf-8")
     blocks = re.findall(r"```yaml\s*\n(.*?)```", text, re.DOTALL)
     for block in blocks:
-        parsed = yaml.load(block, Loader=yaml.BaseLoader)
+        parsed = yaml.load(block, Loader=yaml.BaseLoader)  # nosec B506  # BaseLoader keeps scalars as strings
         if isinstance(parsed, dict) and "compat_matrix" in parsed:
             return parsed["compat_matrix"]
     return {}

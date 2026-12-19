@@ -102,6 +102,8 @@ This is where 80% of testing time should be spent.
 
 ### 6. Evaluate Results
 
+Ask **“How many distinct variants of this strategy did you test in total, including the ones you rejected?”** Count each parameter combination or rule change once, even if you reran it. Report the count in your reply, using “at least N, total unknown” for partial records or “unknown” for missing history. Explain that selecting the best of many can reward chance. Keep `--num-parameters` for tunable parameters and leave the evaluator's score unchanged.
+
 **Questions to answer**:
 - Does edge survive pessimistic assumptions?
 - Is performance stable across parameter variations?

@@ -1,0 +1,11 @@
+{
+  "version": "case-v1",
+  "decided_on": "2026-05-04",
+  "market": {"as_of": "2026-05-01", "state": "follow_through"},
+  "leadership": {"as_of": "2026-05-04", "state": "narrow"},
+  "setup": {"as_of": "2026-05-04", "state": "near_pivot"},
+  "risk_budget": "limited",
+  "horizon": "days",
+  "priority": "leadership",
+  "outcome": {"observed_on": "2026-05-11", "choice": "wait", "result": "faded"}
+}

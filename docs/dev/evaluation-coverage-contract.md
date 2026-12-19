@@ -5,7 +5,8 @@ Source: issue #711. Shared implementation: `scripts/evaluation_coverage.py`;
 identical standalone copies ship in VCP Screener, Exposure Coach,
 Downtrend Duration Analyzer, Stockbee Momentum Burst Screener,
 Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer,
-Uptrend Analyzer, CANSLIM Screener and Dividend Growth Pullback Screener.
+Uptrend Analyzer, CANSLIM Screener, Dividend Growth Pullback Screener,
+Earnings Trade Analyzer and PEAD Screener.
 
 ```json
 {
@@ -208,6 +209,45 @@ console summary show evaluated / total under the qualified count. An empty
 report with incomplete coverage says the result is **undetermined**. Existing
 plan-restricted exits without a report, `ZERO_RESULT_REASON` codes and exit
 codes are unchanged.
+
+## Ninth producer: earnings trade analysis
+
+`earnings-trade-analyzer` counts each named symbol in the earnings calendar
+once, before profile filters and the history budget. A measured market cap,
+exchange, minimum gap or entry rejection counts as evaluated. A ranked result
+needs usable data for all five factors to count as evaluated. For example,
+a stock with a fallback MA200 score can still appear in the rankings. Its
+`evaluation_unavailable` identifies the affected components, and only the first
+unavailable component contributes a reason to the symbol counts. A missing
+batch profile is `missing_data` because a batch error cannot be attributed to
+an individual ticker.
+
+## Tenth producer: post-earnings drift screening
+
+`pead-screener` measures the price-history stage. Mode A starts with unique
+symbols passing the market cap filter. Mode B starts with validated records
+passing the grade filter. Two earnings events for one symbol count separately.
+Consult the upstream report for coverage of earlier filters. A measured
+Mode A minimum-gap rejection or a completed analysis counts as evaluated.
+Mode B needs at least one bar after the event. An earnings-day close suffices
+for a pre-market announcement. After-hours and unknown timing require a
+later bar, otherwise the record counts as `insufficient_history`.
+
+Both producers count the universe before history budget trimming and before
+`--top`. Unrequested histories count as `not_requested`. A requested history
+can be unavailable due to `rate_limited`, `plan_gated`, `provider_error`,
+`missing_data`, `invalid_data` or `insufficient_history`. Budget status alone
+cannot establish complete coverage. Markdown and console summaries show
+evaluated / total and label empty results with incomplete coverage as
+**undetermined**. Existing no-report exits and `ZERO_RESULT_REASON` codes
+remain unchanged, including when no usable gap can be evaluated within a
+truncated budget.
+
+The remaining #923 producers are pending separate batches. Value Dividend,
+US Undervalued Growth and Kanchi Dividend SOP need accounting across their
+multi-stage filters. Parabolic Short, Pair Trade, Theme Detector and Stockbee
+20% Study need definitions for their distinct screening units and modes.
+Their reports do not yet provide this guarantee.
 
 ## Consumers and replay
 
