@@ -25,7 +25,7 @@ def _offline_main(scenario):
     prices = [
         {
             "date": (date(2026, 10, 16) - timedelta(days=i)).isoformat(),
-            "open": 115 if i == 14 and scenario != "flat" else 105,
+            "open": 115 if i == 14 and scenario != "flat_bmo" else 105,
             "close": 105,
             "high": 117,
             "low": 99,
@@ -34,7 +34,15 @@ def _offline_main(scenario):
         for i in range(90)
     ]
 
-    if scenario == "bad_date":
+    timing = "amc" if scenario.endswith("_amc") else "bmo"
+    if scenario == "duplicate_bmo":
+        # No earlier session. The event close cannot serve as the prior close.
+        prices = prices[:15] + [prices[14].copy()]
+    elif scenario == "duplicate_amc":
+        prices.insert(13, prices[13].copy())  # Two opens for the next session.
+    elif scenario in {"reversed_bmo", "reversed_amc"}:
+        prices[13], prices[15] = prices[15], prices[13]
+    elif scenario == "bad_date":
         prices[0]["date"] = "2026-10-32"
 
     def profile(symbol):
@@ -49,7 +57,7 @@ def _offline_main(scenario):
         status = 200
         if endpoint == "earnings-calendar":
             body = (
-                [{"symbol": s, "date": "2026-10-02", "time": "bmo"} for s in symbols]
+                [{"symbol": s, "date": "2026-10-02", "time": timing} for s in symbols]
                 if len(calls) == 1
                 else []
             )
@@ -128,7 +136,7 @@ def _zero_result_reasons(stderr):
         (17, "no_prior", "history_budget_exhausted"),
         (18, "no_prior", "history_budget_exhausted"),
         (16, "small", "all_below_market_cap_floor"),
-        (17, "flat", None),
+        (17, "flat_bmo", None),
     ],
 )
 def test_history_budget_boundary(tmp_path, budget, scenario, reason):
@@ -141,7 +149,7 @@ def test_history_budget_boundary(tmp_path, budget, scenario, reason):
     else:
         report = json.loads(next(tmp_path.glob("*.json")).read_text())
         assert report["metadata"]["api_stats"]["budget_remaining"] == 0
-        assert len(report["results"]) == (0 if scenario == "flat" else 1)
+        assert len(report["results"]) == (0 if scenario == "flat_bmo" else 1)
         _assert_coverage(report, "complete", 1, 1, {})
         assert "undetermined" not in run.stdout
         assert "undetermined" not in next(tmp_path.glob("*.md")).read_text()
@@ -262,7 +270,12 @@ def test_all_history_fetches_fail(tmp_path, scenario, mode, reason):
 
 
 @pytest.mark.parametrize(
-    "scenario,reason", [("bad_date", "invalid_data"), ("short", "insufficient_history")]
+    "scenario,reason",
+    [
+        ("bad_date", "invalid_data"),
+        ("duplicate_bmo", "invalid_data"),
+        ("short", "insufficient_history"),
+    ],
 )
 def test_mode_b_unusable_history(tmp_path, scenario, reason):
     source = _mode_b_source(tmp_path, ["TST0"])
@@ -317,9 +330,25 @@ def test_disabled_threshold_still_requires_observation(tmp_path):
     run = _run(tmp_path, 17, "no_prior", "--min-gap", "0")
     assert run.returncode == 1
     assert _zero_result_reasons(run.stderr) == ["history_budget_exhausted"]
-    run = _run(tmp_path, 17, "flat", "--min-gap", "0")
+
+
+@pytest.mark.parametrize("timing", ["bmo", "amc"])
+@pytest.mark.parametrize("problem", ["duplicate", "reversed"])
+def test_mode_a_rejects_ambiguous_sessions(tmp_path, problem, timing):
+    run = _run(tmp_path, 17, f"{problem}_{timing}", "--min-gap", "0")
     assert run.returncode == 0, run.stderr
     report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    assert report["results"] == []
+    _assert_coverage(report, "not_evaluable", 0, 1, {"invalid_data": 1})
+
+
+@pytest.mark.parametrize("timing", ["bmo", "amc"])
+def test_mode_a_measured_zero_gap(tmp_path, timing):
+    run = _run(tmp_path, 17, f"flat_{timing}", "--min-gap", "0")
+    assert run.returncode == 0, run.stderr
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    _assert_coverage(report, "complete", 1, 1, {})
+    assert report["results"][0]["earnings_timing"] == timing
     assert report["results"][0]["gap_pct"] == 0
 
 

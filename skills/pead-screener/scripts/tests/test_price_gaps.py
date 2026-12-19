@@ -62,6 +62,13 @@ def test_gap_endpoints_unavailable(timing, date, index, field, bad):
         calculate_price_gap(prices, date, timing)
 
 
+def test_gap_rejects_duplicate_event_before_using_its_close():
+    prices = history()[:2]
+    prices.append(prices[-1].copy())
+    with pytest.raises(PriceBarGap, match="strictly descending"):
+        calculate_price_gap(prices, "2026-02-12", "bmo")
+
+
 def test_healthy_and_empty_contract():
     prices = history()
     original = deepcopy(prices)

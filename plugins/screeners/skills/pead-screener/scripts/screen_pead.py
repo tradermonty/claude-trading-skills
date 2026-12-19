@@ -50,6 +50,7 @@ logger = logging.getLogger(__name__)
 
 def calculate_price_gap(daily_prices: list[dict], earnings_date: str, timing: str) -> float:
     """Preserve the public helper's 0.0 fallback for an absent session."""
+    _require_dates(daily_prices, earnings_date)
     value = _measured_gap(daily_prices, earnings_date, timing)
     return 0.0 if value is None else value
 
@@ -459,10 +460,13 @@ def _require_dates(daily_prices: list[dict], earnings_date: str) -> None:
     """Reject unusable session dates before gap matching and weekly aggregation."""
     try:
         datetime.strptime(earnings_date, "%Y-%m-%d")
-        for bar in daily_prices:
-            datetime.strptime(bar["date"], "%Y-%m-%d")
+        sessions = [datetime.strptime(bar["date"], "%Y-%m-%d") for bar in daily_prices]
     except (KeyError, TypeError, ValueError) as exc:
         raise PriceBarGap("Unavailable: missing or invalid earnings or price-bar date") from exc
+
+    # Gap calculations use adjacent rows as distinct trading sessions.
+    if any(newer <= older for newer, older in zip(sessions, sessions[1:])):
+        raise PriceBarGap("Unavailable: price-bar dates must be strictly descending")
 
 
 def _fit_history_budget(candidates: list[dict], remaining: int) -> list[dict]:
