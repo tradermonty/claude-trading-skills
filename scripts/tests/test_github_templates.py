@@ -14,6 +14,7 @@ EXPECTED_FORM_LABELS = {
     "skill_improvement.yml": ["enhancement"],
     "workflow_recipe.yml": ["documentation"],
     "real_use_pitfall.yml": ["documentation"],
+    "contact_request.yml": ["question"],
 }
 EXPECTED_CHOOSER_FILES = set(EXPECTED_FORM_LABELS) | {"config.yml"}
 
@@ -96,6 +97,27 @@ def assert_nonblank_string(value: object, context: tuple[object, ...]) -> str:
     assert isinstance(value, str), context
     assert value.strip(), context
     return value
+
+
+def test_community_guides_are_reachable_from_both_readmes() -> None:
+    for filename in ("README.md", "README.ja.md"):
+        readme = (ROOT / filename).read_text(encoding="utf-8")
+        for guide in ("CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md"):
+            assert f"]({guide})" in readme, (filename, guide)
+            assert (ROOT / guide).is_file(), guide
+    guide = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "financial advice" in guide.lower()
+    assert "contributor-covenant.org/" in (ROOT / "CODE_OF_CONDUCT.md").read_text(encoding="utf-8")
+
+
+def test_public_contact_request_does_not_solicit_incident_details() -> None:
+    form = load_yaml(ISSUE_TEMPLATE_DIR / "contact_request.yml")
+    assert {item["type"] for item in form["body"]} == {"markdown", "checkboxes"}
+    assert "public" in form["description"].lower()
+    for guide in ("CODE_OF_CONDUCT.md", "SECURITY.md"):
+        assert "issues/new?template=contact_request.yml" in (ROOT / guide).read_text(
+            encoding="utf-8"
+        )
 
 
 def test_issue_template_directory_has_exact_chooser_files() -> None:
