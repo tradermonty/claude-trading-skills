@@ -1,6 +1,20 @@
 # Report Template
 
-Step 4 report structure, moved verbatim from `SKILL.md`.
+Step 4 report structure used by `SKILL.md`.
+
+Use the supplied `evaluation_coverage` block for the headline and reason counts.
+For `partial` or `not_evaluable`, state that screening is incomplete. A retained
+row with `evaluation_unavailable` may use fallback scores and is not fully
+evaluated. If coverage is incomplete and the result count is zero, say **undetermined**
+rather than "no opportunities". A legacy zero exit does not establish complete
+evaluation, and a no-report run supplies console diagnostics, not a new JSON
+artifact.
+
+If the block is absent, replace the evaluated headline below with
+`**Total Results:** [N] stocks · **Evaluation coverage:** not reported / unknown`.
+Omit unavailable reason counts and do not invent a denominator or verdict from
+the number of rows. Copy per-row gaps when supplied; an absent gap mapping does
+not independently verify the inputs. Omit conditional notes that do not apply.
 
 ```markdown
 # Value Dividend Stock Screening Report
@@ -14,7 +28,13 @@ Step 4 report structure, moved verbatim from `SKILL.md`.
 - Revenue Trend: Positive over 3 years
 - EPS Trend: Positive over 3 years
 
-**Total Results:** [N] stocks
+**Total Results:** [N] stocks · **Evaluated:** [E] / [U] symbols ([verdict])
+**Not evaluated:** [reason: count; omit when there are no unavailable members]
+
+[For incomplete coverage: Screening is incomplete. The ranking describes the
+returned rows; rows with input gaps keep fallback scores and were not fully evaluated.]
+[For zero results with incomplete coverage: **Result: undetermined.** Required
+evidence was unavailable; this does not establish that no opportunities exist.]
 
 ---
 
@@ -34,6 +54,9 @@ Step 4 report structure, moved verbatim from `SKILL.md`.
 **Sector:** [Sector Name]
 **Market Cap:** $[X.XX]B
 **Current Price:** $[XX.XX]
+
+**Input gaps:** [component: reason from evaluation_unavailable; none reported if empty]
+[When gaps are present: Scores/ranking are retained, but this row was not fully evaluated.]
 
 **Valuation Metrics:**
 - Dividend Yield: [X.X]%

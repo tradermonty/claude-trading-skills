@@ -33,6 +33,7 @@ from typing import Optional
 from _price_bars import read_price
 from _report_provenance import capture, documented
 from dividend_history import annual_totals, regular_dividends
+from evaluation_coverage import build_evaluation_coverage
 
 try:
     import requests
@@ -227,6 +228,388 @@ def _is_plan_restriction(error: Optional[str]) -> bool:
     return any(marker in text for marker in _PLAN_RESTRICTION_MARKERS)
 
 
+def _coverage_symbol(value):
+    return value.strip().upper() if isinstance(value, str) and value.strip() else None
+
+
+def _fetch_coverage_reason(client, component, symbol, data):
+    if getattr(client, "rate_limit_reached", False):
+        return "rate_limited"
+    if data:
+        return None
+    error = getattr(client, "_last_error", None)
+    kind = getattr(client, "_last_failure_kind", None)
+    skipped = getattr(client, "_skipped_symbols", ())
+    if component == "rsi" and any(s.endswith(":" + symbol) for s in skipped):
+        return "provider_error"  # No HTTP call occurred; client error state can be unrelated.
+    if _is_plan_restriction(error):
+        return "plan_gated"
+    if kind in {"invalid_json", "response_contract"}:
+        return "invalid_data"
+    if error or kind:
+        return "provider_error"
+    return "missing_data"
+
+
+class _CoverageLedger:
+    """Unique observed members, independent of legacy empty-result decisions."""
+
+    def __init__(self):
+        self.outcomes = {}
+        self.fetches = {}
+        self.active = None
+        self.last_requested = None
+
+    def include(self, symbols):
+        for symbol in symbols:
+            key = _coverage_symbol(symbol)
+            if key:
+                self.outcomes.setdefault(key, "not_requested")
+
+    def key(self, symbol):
+        if self.active and self.active[0] == symbol:
+            return self.active[1]
+        return _coverage_symbol(symbol)
+
+    def record(self, symbol, reason):
+        key = self.key(symbol)
+        if key in self.outcomes and self.outcomes[key] is not None:
+            invalid_identity = self.active and self.active[0] == symbol and not self.active[2]
+            self.outcomes[key] = "invalid_data" if invalid_identity else reason
+
+    def reason(self, symbol, component, fallback):
+        return self.fetches.get(self.key(symbol), {}).get(component) or fallback
+
+
+def _coverage(client):
+    ledger = getattr(client, "_evaluation_coverage", None)
+    if not isinstance(ledger, _CoverageLedger):
+        ledger = client._evaluation_coverage = _CoverageLedger()
+    return ledger
+
+
+def _observe_fetch(client, symbol, component, data):
+    ledger = _coverage(client)
+    key = ledger.key(symbol)
+    ledger.last_requested = key
+    ledger.fetches.setdefault(key, {})[component] = _fetch_coverage_reason(
+        client, component, str(symbol), data
+    )
+    return data
+
+
+def _coverage_export(client, stats):
+    if stats is not None:
+        stats["evaluation_coverage"] = build_evaluation_coverage(_coverage(client).outcomes)
+
+
+def _coverage_begin(client, stock):
+    requested = stock.get("_coverage_requested", stock.get("symbol"))
+    _coverage(client).active = (
+        stock.get("symbol", ""),
+        _coverage_symbol(requested),
+        stock.get("_coverage_identity", True),
+    )
+
+
+def _coverage_rate_stop(client, symbol):
+    ledger = _coverage(client)
+    if ledger.last_requested == ledger.key(symbol):
+        ledger.record(symbol, "rate_limited")
+
+
+def _field_reason(row, fields):
+    if not isinstance(row, dict):
+        return "missing_data" if row is None else "invalid_data"
+    for field in fields:
+        value = row.get(field)
+        if value is None:
+            return "missing_data"
+        if not _usable_number(value):
+            return "invalid_data"
+    return None
+
+
+def _annual_reason(rows, fields):
+    if not isinstance(rows, list):
+        return "invalid_data"
+    if not rows:
+        return "missing_data"
+    reasons = [_field_reason(row, fields) for row in rows[:4]]
+    return next((reason for reason in reasons if reason), None) or (
+        "insufficient_history" if len(rows) < 4 else None
+    )
+
+
+def _first_row_reason(rows, fields):
+    if not isinstance(rows, list):
+        return "invalid_data"
+    return _field_reason(rows[0] if rows else None, fields)
+
+
+def _coverage_universe(client, rows):
+    named_rows = [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+    _coverage(client).include(
+        row.get("symbol") for row in named_rows if not row.get("isEtf") and not row.get("isFund")
+    )
+    return named_rows
+
+
+def _coverage_yield(client, item, minimum):
+    reason = _field_reason(item, ("price", "lastAnnualDividend"))
+    if reason or item["price"] <= 0:
+        _coverage(client).record(item.get("symbol"), reason or "invalid_data")
+    elif math.isfinite(item["lastAnnualDividend"] / item["price"] * 100):
+        if item["lastAnnualDividend"] / item["price"] * 100 < minimum:
+            _coverage(client).record(item.get("symbol"), None)
+    else:
+        _coverage(client).record(item.get("symbol"), "invalid_data")
+
+
+def _coverage_cap(client, rows, cap):
+    kept = {_coverage_symbol(row.get("symbol")) for row in rows[:cap]}
+    for row in rows[cap:]:
+        if _coverage_symbol(row.get("symbol")) not in kept:
+            _coverage(client).record(row.get("symbol"), "candidate_limit")
+
+
+def _coverage_ratios(client, symbol, ratios, pe_max, pb_max):
+    reason = _first_row_reason(ratios, ("priceToEarningsRatio", "priceToBookRatio"))
+    if reason:
+        _coverage(client).record(symbol, _coverage(client).reason(symbol, "valuation", reason))
+    elif not (
+        0 < ratios[0]["priceToEarningsRatio"] <= pe_max
+        and 0 < ratios[0]["priceToBookRatio"] <= pb_max
+    ):
+        _coverage(client).record(symbol, None)
+
+
+def _coverage_initial_candidates(client, max_candidates, stats):
+    try:
+        return client.screen_stocks(
+            dividend_yield_min=3.0, pe_max=20, pb_max=2, max_candidates=max_candidates
+        )
+    except FMPPlanRestrictedError:
+        _coverage_export(client, stats)
+        raise
+
+
+def _usable_quote(quote):
+    return isinstance(quote, list) and bool(quote) and isinstance(quote[0], dict)
+
+
+def _coverage_quote(client, symbol, quote):
+    if not _usable_quote(quote):
+        reason = "invalid_data" if quote else "missing_data"
+        _coverage(client).record(symbol, _coverage(client).reason(symbol, "quote", reason))
+        return
+    if _coverage_symbol(quote[0].get("symbol")) != _coverage_symbol(symbol):
+        _coverage(client).record(symbol, "invalid_data")
+
+
+def _coverage_quote_row(symbol, row):
+    row["_coverage_requested"] = symbol
+    row["_coverage_identity"] = _coverage_symbol(row.get("symbol")) == _coverage_symbol(symbol)
+    return row
+
+
+def _enrich_ratios(stock, ratios):
+    if isinstance(ratios, list) and ratios and isinstance(ratios[0], dict):
+        stock["pe"] = ratios[0].get("priceToEarningsRatio")
+        stock["priceToBook"] = ratios[0].get("priceToBookRatio")
+
+
+def _coverage_rejection(client, symbol, component, reason):
+    _coverage(client).record(
+        symbol, _coverage(client).reason(symbol, component, reason) if reason else None
+    )
+
+
+def _dividend_reason(history, cagr, annual):
+    rows = regular_dividends(history, date.today())
+    if rows is None or annual_totals(rows) is None:
+        return "invalid_data"
+    if not rows:
+        return "missing_data"
+    if not (_usable_number(cagr) and _usable_number(annual) and annual > 0):
+        return "insufficient_history"
+    return None
+
+
+def _rsi_reason(prices, rsi):
+    if not isinstance(prices, list):
+        return "invalid_data"
+    if not prices:
+        return "missing_data"
+    if any(read_price(row, "close") is None for row in prices):
+        return "invalid_data"
+    if len(prices) < 20:
+        return "insufficient_history"
+    return None if _usable_number(rsi) and 0 <= rsi <= 100 else "invalid_data"
+
+
+def _growth_reason(rows, field, cagr):
+    reason = _annual_reason(rows, (field,))
+    if reason:
+        return reason
+    return None if rows[3][field] > 0 and _usable_number(cagr) else "invalid_data"
+
+
+def _actual_yield_reason(stock, actual_yield):
+    reason = _field_reason(stock, ("price",))
+    return reason or (
+        None if stock["price"] > 0 and _usable_number(actual_yield) else "invalid_data"
+    )
+
+
+def _classification_reason(stock):
+    if type(stock.get("isReit")) is bool:
+        return None
+    industry = stock.get("industry")
+    if isinstance(industry, str):
+        return "missing_data" if industry.strip().casefold() in {"", "n/a", "unknown"} else None
+    return "missing_data" if industry is None else "invalid_data"
+
+
+def _stability_reason(history, stability):
+    rows = regular_dividends(history, date.today(), completed_only=True)
+    if rows is None or annual_totals(rows) is None:
+        return "invalid_data"
+    if len(annual_totals(rows)) < 3:
+        return "insufficient_history"
+    return None if _usable_number(stability.get("volatility_pct")) else "invalid_data"
+
+
+def _sustainability_reason(stock, income, flows, sustainability):
+    classification = _classification_reason(stock)
+    if classification:
+        return classification
+    if sustainability["fcf_coverage_status"] == "NO_DIVIDEND":
+        return None
+    if StockAnalyzer.is_reit(stock):
+        reason = _first_row_reason(
+            flows, ("netIncome", "depreciationAndAmortization", "dividendsPaid")
+        )
+        return reason or (
+            None if _usable_number(sustainability["payout_ratio"]) else "invalid_data"
+        )
+    if _usable_number(sustainability["payout_ratio"]) and sustainability["payout_ratio"] >= 80:
+        return None
+    if sustainability["fcf_coverage_status"] in {
+        "NEGATIVE_FCF",
+        "ZERO_FCF",
+        "INSUFFICIENT_FCF",
+        "AT_LIMIT",
+    }:
+        return None
+    fields = ("dividendsPaid", "operatingCashFlow", "capitalExpenditure")
+    reason = _first_row_reason(flows, fields) or _first_row_reason(income, ("netIncome",))
+    if reason:
+        return reason
+    return (
+        None
+        if all(
+            _usable_number(sustainability[field])
+            for field in ("payout_ratio", "fcf_amount", "fcf_payout_ratio")
+        )
+        else "invalid_data"
+    )
+
+
+def _health_reason(rows, health):
+    debt = _first_row_reason(rows, ("totalDebt", "totalStockholdersEquity"))
+    current = _first_row_reason(rows, ("totalCurrentAssets", "totalCurrentLiabilities"))
+    debt_valid = (
+        not debt
+        and rows[0]["totalStockholdersEquity"] > 0
+        and _usable_number(health["debt_to_equity"])
+    )
+    current_valid = (
+        not current
+        and rows[0]["totalCurrentLiabilities"] > 0
+        and _usable_number(health["current_ratio"])
+    )
+    if debt_valid and health["debt_to_equity"] >= 2:
+        return None
+    if current_valid and health["current_ratio"] <= 1:
+        return None
+    return debt or current or (None if debt_valid and current_valid else "invalid_data")
+
+
+def _quality_reason(metrics, income, quality):
+    reason = _first_row_reason(metrics, ("roe",)) or _first_row_reason(
+        income, ("revenue", "netIncome")
+    )
+    if reason:
+        return reason
+    converted = (metrics[0]["roe"] * 100, quality["profit_margin"], quality["quality_score"])
+    return (
+        None
+        if income[0]["revenue"] > 0 and all(_usable_number(v) for v in converted)
+        else "invalid_data"
+    )
+
+
+def _coverage_ranked(client, symbol, stock, inputs, calculated):
+    ledger = _coverage(client)
+    local = {
+        "quote_identity": None if stock.get("_coverage_identity", True) else "invalid_data",
+        "valuation": _field_reason(stock, ("pe", "priceToBook")),
+        "rsi": _rsi_reason(inputs["prices"], calculated["rsi"]),
+        "dividend_growth": _dividend_reason(inputs["dividends"], *calculated["dividend_growth"]),
+        "dividend_yield": _actual_yield_reason(stock, calculated["dividend_yield"]),
+        "revenue_growth": _growth_reason(inputs["income"], "revenue", calculated["revenue_growth"]),
+        "eps_growth": _growth_reason(inputs["income"], "eps", calculated["eps_growth"]),
+        "dividend_stability": _stability_reason(inputs["dividends"], calculated["stability"]),
+        "reit_classification": _classification_reason(stock),
+        "sustainability": _sustainability_reason(
+            stock, inputs["income"], inputs["cashflow"], calculated["sustainability"]
+        ),
+        "financial_health": _health_reason(inputs["balance"], calculated["health"]),
+        "quality": _quality_reason(inputs["metrics"], inputs["income"], calculated["quality"]),
+    }
+    components = {
+        "dividend_growth": "dividends",
+        "dividend_stability": "dividends",
+        "revenue_growth": "income",
+        "eps_growth": "income",
+        "reit_classification": "profile",
+        "sustainability": "cashflow",
+        "financial_health": "balance",
+        "quality": "key_metrics",
+    }
+    gaps = {
+        name: ledger.reason(symbol, components.get(name, name), reason)
+        for name, reason in local.items()
+        if reason
+    }
+    ledger.record(symbol, next(iter(gaps.values()), None))
+    return {"evaluation_unavailable": gaps} if gaps else {}
+
+
+def _coverage_console(stats):
+    block = stats.get("evaluation_coverage")
+    if block:
+        reasons = ", ".join(
+            f"{key}={value}" for key, value in block["not_evaluated_reasons"].items()
+        )
+        print(
+            f"Evaluation coverage: {block['evaluated']} / {block['universe_size']} "
+            f"({block['verdict']})" + (f"; {reasons}" if reasons else ""),
+            file=sys.stderr,
+        )
+        if block["verdict"] != "complete":
+            print(
+                "Incomplete evaluation: results are undetermined; ranked rows may retain fallback scores.",
+                file=sys.stderr,
+            )
+
+
+def _coverage_json(output, stats):
+    if "evaluation_coverage" in stats:
+        output["evaluation_coverage"] = stats["evaluation_coverage"]
+
+
 class FMPClient(SharedFMPClient):
     """Domain adapters backed by the generated shared FMP transport."""
 
@@ -274,7 +657,7 @@ class FMPClient(SharedFMPClient):
         # Read by screen_value_dividend_stocks to explain an empty result.
         self.universe_rows = raw_universe if isinstance(raw_universe, list) else None
         self.screen_incomplete = False
-        universe = self.universe_rows or []
+        universe = _coverage_universe(self, self.universe_rows)
 
         if not universe and _is_plan_restriction(self._last_error):
             raise FMPPlanRestrictedError(
@@ -290,6 +673,7 @@ class FMPClient(SharedFMPClient):
         for item in universe:
             if item.get("isEtf") or item.get("isFund"):
                 continue  # not an operating company; no statements to analyze
+            _coverage_yield(self, item, dividend_yield_min)
             price = item.get("price")
             last_div = item.get("lastAnnualDividend")
             if not (_usable_number(price) and _usable_number(last_div)):
@@ -306,6 +690,7 @@ class FMPClient(SharedFMPClient):
         # Prioritize the largest dividend payers (liquid, with price history)
         # and cap to bound the per-candidate ratios calls.
         yield_candidates.sort(key=lambda s: s.get("marketCap") or 0, reverse=True)
+        _coverage_cap(self, yield_candidates, max_candidates)
         yield_candidates = yield_candidates[:max_candidates]
 
         # Gate 2 + 3: P/E and P/B via /stable/ratios (one call per candidate).
@@ -318,7 +703,10 @@ class FMPClient(SharedFMPClient):
             symbol = item.get("symbol")
             if not symbol:
                 continue
-            ratios = self._get(f"ratios/{symbol}", {"limit": 1})
+            ratios = _observe_fetch(
+                self, symbol, "valuation", self._get(f"ratios/{symbol}", {"limit": 1})
+            )
+            _coverage_ratios(self, symbol, ratios, pe_max, pb_max)
             first = ratios[0] if isinstance(ratios, list) and ratios else None
             first = first if isinstance(first, dict) else {}
             pe = first.get("priceToEarningsRatio")
@@ -1140,6 +1528,7 @@ def _record_empty_analysis(stats, results, client, expected: set, decided: set) 
 def _finish_empty_run(stats: dict) -> None:
     """Emit the reason line for a run with no stocks; exit when its code is non-zero."""
     print("\nNo stocks found matching all criteria.", file=sys.stderr)
+    _coverage_console(stats)
     code = _emit_zero_result(stats.get("zero_result_reason", "unknown"))
     if code:
         sys.exit(code)
@@ -1167,6 +1556,7 @@ def screen_value_dividend_stocks(
         List of stocks with detailed analysis, sorted by composite score
     """
     client = FMPClient(fmp_api_key)
+    _coverage(client).include(finviz_symbols or ())
     analyzer = StockAnalyzer()
     rsi_calc = RSICalculator()
 
@@ -1187,11 +1577,14 @@ def screen_value_dividend_stocks(
         plan_restricted = False
         print("Fetching quote and profile data from FMP for FINVIZ symbols...", file=sys.stderr)
         for symbol in finviz_symbols:
-            quote = client._get(f"quote/{symbol}")
-            if quote and isinstance(quote, list) and len(quote) > 0:
-                stock_data = quote[0].copy()
+            quote = _observe_fetch(client, symbol, "quote", client._get(f"quote/{symbol}"))
+            _coverage_quote(client, symbol, quote)
+            if _usable_quote(quote):
+                stock_data = _coverage_quote_row(symbol, quote[0].copy())
                 # Fetch profile for sector information
-                profile = client.get_company_profile(symbol)
+                profile = _observe_fetch(
+                    client, symbol, "profile", client.get_company_profile(symbol)
+                )
                 if profile:
                     stock_data["sector"] = profile.get("sector", "N/A")
                     stock_data["industry"] = profile.get("industry", "")
@@ -1201,10 +1594,10 @@ def screen_value_dividend_stocks(
                 # /stable quote omits P/E and P/B (v3 quote carried them); pull
                 # them from /stable/ratios so the report's pe_ratio / pb_ratio
                 # stay populated for FINVIZ-sourced candidates too.
-                ratios = client._get(f"ratios/{symbol}", {"limit": 1})
-                if isinstance(ratios, list) and ratios:
-                    stock_data["pe"] = ratios[0].get("priceToEarningsRatio")
-                    stock_data["priceToBook"] = ratios[0].get("priceToBookRatio")
+                ratios = _observe_fetch(
+                    client, symbol, "valuation", client._get(f"ratios/{symbol}", {"limit": 1})
+                )
+                _enrich_ratios(stock_data, ratios)
                 candidates.append(stock_data)
 
             if _is_plan_restriction(getattr(client, "_last_error", None)):
@@ -1218,6 +1611,7 @@ def screen_value_dividend_stocks(
                 break
 
         if not candidates and plan_restricted:
+            _coverage_export(client, stats)
             raise FMPPlanRestrictedError(
                 "FMP plan does not include the quote endpoint required to enrich "
                 "FINVIZ candidates (HTTP 402/403); the ratios/profile lookups that "
@@ -1236,15 +1630,14 @@ def screen_value_dividend_stocks(
             file=sys.stderr,
         )
         print("Criteria: Div Yield >= 3.0%, Div Growth >= 4.0% CAGR", file=sys.stderr)
-        candidates = client.screen_stocks(
-            dividend_yield_min=3.0, pe_max=20, pb_max=2, max_candidates=max_candidates
-        )
+        candidates = _coverage_initial_candidates(client, max_candidates, stats)
         gate2_plan_gated = getattr(client, "plan_restricted_ratios_skipped", 0)
         print(f"Found {len(candidates)} initial candidates", file=sys.stderr)
 
     if not candidates:
         print("No stocks found matching initial criteria", file=sys.stderr)
         _set_zero_reason(stats, _explain_no_candidates(client, bool(finviz_symbols)))
+        _coverage_export(client, stats)
         return []
 
     results = []
@@ -1263,6 +1656,7 @@ def screen_value_dividend_stocks(
             plan_gated_symbols.add(symbol)
 
     for i, stock in enumerate(candidates, 1):  # Analyze all candidates until rate limit
+        _coverage_begin(client, stock)
         symbol = stock.get("symbol", "")
         company_name = stock.get("name", stock.get("companyName", ""))
 
@@ -1270,6 +1664,7 @@ def screen_value_dividend_stocks(
 
         # Check if rate limit reached
         if client.rate_limit_reached:
+            _coverage_rate_stop(client, symbol)
             print(f"\n⚠️  API rate limit reached after analyzing {i - 1} stocks.", file=sys.stderr)
             print(
                 f"Returning results collected so far: {len(results)} qualified stocks",
@@ -1278,35 +1673,53 @@ def screen_value_dividend_stocks(
             break
 
         # Fetch detailed data
-        income_stmts = client.get_income_statement(symbol, limit=5)
+        income_stmts = _observe_fetch(
+            client, symbol, "income", client.get_income_statement(symbol, limit=5)
+        )
         _note_plan_restriction(symbol)
         if client.rate_limit_reached:
+            _coverage_rate_stop(client, symbol)
             break
 
-        balance_sheets = client.get_balance_sheet(symbol, limit=5)
+        balance_sheets = _observe_fetch(
+            client, symbol, "balance", client.get_balance_sheet(symbol, limit=5)
+        )
         _note_plan_restriction(symbol)
         if client.rate_limit_reached:
+            _coverage_rate_stop(client, symbol)
             break
 
-        cash_flows = client.get_cash_flow(symbol, limit=5)
+        cash_flows = _observe_fetch(
+            client, symbol, "cashflow", client.get_cash_flow(symbol, limit=5)
+        )
         _note_plan_restriction(symbol)
         if client.rate_limit_reached:
+            _coverage_rate_stop(client, symbol)
             break
 
-        key_metrics = client.get_key_metrics(symbol, limit=5)
+        key_metrics = _observe_fetch(
+            client, symbol, "key_metrics", client.get_key_metrics(symbol, limit=5)
+        )
         _note_plan_restriction(symbol)
         if client.rate_limit_reached:
+            _coverage_rate_stop(client, symbol)
             break
 
-        dividend_history = client.get_dividend_history(symbol)
+        dividend_history = _observe_fetch(
+            client, symbol, "dividends", client.get_dividend_history(symbol)
+        )
         _note_plan_restriction(symbol)
         if client.rate_limit_reached:
+            _coverage_rate_stop(client, symbol)
             break
 
         # Fetch historical prices for RSI calculation
-        historical_prices = client.get_historical_prices(symbol, days=30)
+        historical_prices = _observe_fetch(
+            client, symbol, "rsi", client.get_historical_prices(symbol, days=30)
+        )
         _note_plan_restriction(symbol)
         if client.rate_limit_reached:
+            _coverage_rate_stop(client, symbol)
             break
 
         # Calculate RSI for technical analysis
@@ -1316,6 +1729,7 @@ def screen_value_dividend_stocks(
             prices = [read_price(p, "close") for p in reversed(historical_prices)]
             if any(price is None for price in prices):
                 print("  ⚠️  RSI unavailable: missing or invalid close data", file=sys.stderr)
+                _coverage_rejection(client, symbol, "rsi", "invalid_data")
                 continue
             rsi = rsi_calc.calculate_rsi(prices, period=14)
 
@@ -1323,6 +1737,7 @@ def screen_value_dividend_stocks(
             print(
                 "  ⚠️  RSI calculation failed (insufficient or invalid price data)", file=sys.stderr
             )
+            _coverage_rejection(client, symbol, "rsi", _rsi_reason(historical_prices, rsi))
             continue
 
         # Store RSI for later filtering
@@ -1330,16 +1745,20 @@ def screen_value_dividend_stocks(
 
         # Fetch profile for sector information if not already present
         if not stock.get("sector") or stock.get("sector") == "N/A":
-            profile = client.get_company_profile(symbol)
+            profile = _observe_fetch(client, symbol, "profile", client.get_company_profile(symbol))
             _note_plan_restriction(symbol)
             if profile:
                 stock["sector"] = profile.get("sector", "N/A")
                 stock["industry"] = profile.get("industry", "")
             if client.rate_limit_reached:
+                _coverage_rate_stop(client, symbol)
                 break
 
         # Skip if insufficient data
         if len(income_stmts) < 4:
+            _coverage_rejection(
+                client, symbol, "income", _annual_reason(income_stmts, ("revenue",))
+            )
             print("  ⚠️  Insufficient income statement data", file=sys.stderr)
             # A decision only when every short-history period carries a measured revenue.
             _decide(
@@ -1360,6 +1779,12 @@ def screen_value_dividend_stocks(
             dividend_history, diagnostics=div_diagnostics
         )
         if not div_cagr or div_cagr < 4.0:
+            _coverage_rejection(
+                client,
+                symbol,
+                "dividends",
+                _dividend_reason(dividend_history, div_cagr, annual_dividend),
+            )
             print("  ⚠️  Dividend CAGR < 4% (or no data)", file=sys.stderr)
             _decide(decided, symbol, _well_formed_dividends(dividend_history))
             continue
@@ -1367,6 +1792,9 @@ def screen_value_dividend_stocks(
         # Calculate actual dividend yield
         current_price = stock.get("price", 0)
         if current_price <= 0 or not annual_dividend:
+            _coverage_rejection(
+                client, symbol, "quote", _field_reason(stock, ("price",)) or "invalid_data"
+            )
             print(
                 "  ⚠️  Cannot calculate dividend yield (price or dividend data missing)",
                 file=sys.stderr,
@@ -1378,6 +1806,12 @@ def screen_value_dividend_stocks(
 
         # Verify dividend yield >= 3.0%
         if actual_dividend_yield < 3.0:
+            _coverage_rejection(
+                client,
+                symbol,
+                "quote",
+                None if _usable_number(actual_dividend_yield) else "invalid_data",
+            )
             print(f"  ⚠️  Dividend yield {actual_dividend_yield:.2f}% < 3.0%", file=sys.stderr)
             _decide(decided, symbol, True)
             continue
@@ -1385,6 +1819,9 @@ def screen_value_dividend_stocks(
         # Analyze revenue growth
         revenue_positive, revenue_cagr = analyzer.analyze_revenue_growth(income_stmts)
         if not revenue_positive:
+            _coverage_rejection(
+                client, symbol, "income", _annual_reason(income_stmts, ("revenue",))
+            )
             print("  ⚠️  Revenue trend not positive or unavailable", file=sys.stderr)
             _decide(decided, symbol, _usable_revenue_history(income_stmts))
             continue
@@ -1392,6 +1829,7 @@ def screen_value_dividend_stocks(
         # Analyze EPS growth
         eps_positive, eps_cagr = analyzer.analyze_eps_growth(income_stmts)
         if not eps_positive:
+            _coverage_rejection(client, symbol, "income", _annual_reason(income_stmts, ("eps",)))
             print("  ⚠️  EPS trend not positive", file=sys.stderr)
             _decide(decided, symbol, True)
             continue
@@ -1401,6 +1839,12 @@ def screen_value_dividend_stocks(
         if dividend_stability["volatility_pct"] and dividend_stability["volatility_pct"] > 100:
             # Allow if consistently growing despite volatility
             if not dividend_stability["is_growing"] or dividend_stability["years_of_growth"] < 3:
+                _coverage_rejection(
+                    client,
+                    symbol,
+                    "dividends",
+                    _stability_reason(dividend_history, dividend_stability),
+                )
                 print(
                     f"  ⚠️  Dividend too volatile ({dividend_stability['volatility_pct']:.1f}%) and not consistently growing",
                     file=sys.stderr,
@@ -1496,12 +1940,39 @@ def screen_value_dividend_stocks(
             "composite_score": round(composite_score, 1),
         }
 
+        result.update(
+            _coverage_ranked(
+                client,
+                symbol,
+                stock,
+                {
+                    "income": income_stmts,
+                    "balance": balance_sheets,
+                    "cashflow": cash_flows,
+                    "metrics": key_metrics,
+                    "dividends": dividend_history,
+                    "prices": historical_prices,
+                },
+                {
+                    "rsi": rsi,
+                    "dividend_growth": (div_cagr, annual_dividend),
+                    "dividend_yield": actual_dividend_yield,
+                    "revenue_growth": revenue_cagr,
+                    "eps_growth": eps_cagr,
+                    "stability": dividend_stability,
+                    "sustainability": sustainability,
+                    "health": financial_health,
+                    "quality": quality,
+                },
+            )
+        )
         results.append(result)
         print(
             f"  ✅ Passed all criteria (RSI: {rsi:.1f}, Score: {result['composite_score']})",
             file=sys.stderr,
         )
 
+    _coverage_export(client, stats)
     # Plan gating in the analysis stage (issue #777): when every candidate
     # was blocked, the run is plan-gated, not a "no matches" result; when only
     # some were blocked, report how many were skipped. A symbol counts as
@@ -1671,6 +2142,7 @@ Environment Variables:
         # Keep the CLI boundary independent of exception/request text. The
         # library exception retains detailed endpoint/count diagnostics.
         _emit_zero_result(exc.reason)
+        _coverage_console(stats)
         print(
             "ERROR: FMP plan does not include the stock screener endpoint or a "
             "required per-symbol analysis endpoint (quotes, ratios, dividends, "
@@ -1714,6 +2186,7 @@ Environment Variables:
     }
     if stats.get("plan_gated_skipped"):
         output_data["metadata"]["plan_gated_skipped"] = stats["plan_gated_skipped"]
+    _coverage_json(output_data, stats)
 
     print(
         "Dividend basis: latest N regular payments at a validated annual cadence; "
@@ -1727,6 +2200,7 @@ Environment Variables:
 
     print(f"\n{'=' * 60}", file=sys.stderr)
     print(f"✅ Screening complete! Found {len(results)} stocks.", file=sys.stderr)
+    _coverage_console(stats)
     print(f"📄 Results saved to: {args.output}", file=sys.stderr)
     print(f"{'=' * 60}\n", file=sys.stderr)
 

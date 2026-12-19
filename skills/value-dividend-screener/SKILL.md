@@ -176,7 +176,35 @@ with open('reports/dividend_screener_results.json', 'r') as f:
 
 metadata = data['metadata']
 stocks = data['stocks']
+coverage = data.get('evaluation_coverage')
 ```
+
+When `evaluation_coverage` is present, show its `evaluated / universe_size`
+and `verdict` beside the result count, followed by `not_evaluated_reasons`.
+The universe contains unique named FMP company-screener symbols before the
+yield/valuation gates and candidate cap (excluding ETFs/funds), or every
+requested FINVIZ pre-screen symbol before enrichment. `--top` and the RSI
+output preference do not reduce that universe. A measured rejection counts
+as evaluated; missing required evidence does not.
+
+Keep ranked rows and their scores when `evaluation_unavailable` names input
+gaps. Show each component and reason, and explain that the row retains fallback
+scores and was not fully evaluated. Finite P/E and P/B observations are required
+for complete coverage in both screening modes; a FINVIZ pre-screen alone does
+not establish the ratios reported by FMP. Coverage does not certify provider
+accuracy, freshness or future performance.
+
+For zero results with `partial` or `not_evaluable` coverage, say **undetermined**,
+not that no opportunities exist. Existing empty-result, plan and credential
+exits still produce no JSON report; use the current run's console diagnostics
+instead. An existing file at `--output` may belong to an earlier run. Short
+income history or clean empty dividend history can retain a legacy exit code
+of zero while coverage is unavailable: exit success does not mean complete
+evaluation.
+
+Legacy JSON without the block remains readable. Label its coverage **not
+reported / unknown**; never derive evaluated counts, reasons or a complete
+verdict from the number of stocks, a score or the exit code.
 
 **Key data points per stock:**
 - Basic info: `symbol`, `company_name`, `sector`, `market_cap`, `price`
@@ -186,6 +214,7 @@ stocks = data['stocks']
 - Financial health: `debt_to_equity`, `current_ratio`, `financially_healthy`
 - Quality: `roe`, `profit_margin`, `quality_score`
 - Overall ranking: `composite_score`
+- Input gaps: `evaluation_unavailable` (component-to-reason mapping; additive)
 
 ### Step 4: Generate Markdown Report
 
@@ -194,6 +223,13 @@ Create structured markdown report for user with following sections:
 #### Report Structure
 
 Read `references/report_template.md` for the full markdown report template.
+
+Carry the supplied coverage counts/verdict beside **Total Results**, list
+unavailable reasons and qualify partial rankings. If no block was supplied,
+use the template's **not reported / unknown** wording without inventing counts.
+An incomplete zero-result conclusion is **undetermined**, including when the
+legacy CLI returned zero without writing a report. Generate Markdown in this
+step; the screening CLI itself writes JSON only.
 
 In the human report, keep observed FCF and dividend coverage separate. Negative FCF means an observed shortfall; zero FCF means no cash coverage; `MISSING_DATA` means the source fields were unavailable. None proves a future dividend cut. `AT_LIMIT` means FCF equals dividends with no buffer and earns no bonus. For confirmed REITs, use FFO as the decision basis and show FCF status as context even when it is negative; do not apply FFO treatment to a company solely because its sector is Real Estate. Copy `sustainability_note` into the explanation rather than replacing an unknown status with a sustainability claim.
 
