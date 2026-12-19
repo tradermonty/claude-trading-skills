@@ -460,7 +460,7 @@ not beginner trading steps. See the [Skill Automation Quickstart](docs/dev/skill
 
 ## Customization & Contribution
 - Update `SKILL.md` files to tweak trigger descriptions or capability notes; ensure the frontmatter name matches the folder name when zipping.
-- Extend reference documents or add scripts inside each skill folder to support new workflows.
+- See the [contribution guide](CONTRIBUTING.md) for setup, tests and adding skills. Read the [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md) before posting.
 - When distributing updates, regenerate the matching `.skill` file in `skill-packages/` so web-app users get the latest version:
   ```bash
   python3 scripts/package_skills.py --skill <skill-name>
