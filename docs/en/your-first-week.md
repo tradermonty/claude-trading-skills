@@ -25,9 +25,9 @@ and first weekly review.
 
 ## Before You Start
 
-This guide needs a Claude plan that supports Skills, Python 3.11.5+, `git`, `uv`, and
-internet access to public CSV files. It needs **no paid market-data API** and no FMP,
-FINVIZ Elite, or broker credentials.
+You need a Claude plan that supports Skills and internet access to public CSV files.
+To run the commands in this repository, use Python `>=3.11.5,<3.14`, `git`, and `uv`.
+You need **no paid market-data API** and no FMP, FINVIZ Elite, or broker credentials.
 
 > "No paid API" does not mean "offline." The two market analyzers download public CSV
 > files. The journal and weekly review stay local. Nothing in this guide places an order
