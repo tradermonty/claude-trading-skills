@@ -340,6 +340,7 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 | Input | Required | Used by steps | Schema reference | Description |
 |---|---|---|---|---|
 | `prior_rule_adherence` | no | 6 | `skills/pre-trade-discipline-gate/references/rule_adherence.md` | Optional local report from review_rule_adherence.py for the month that just ended, counting gate acknowledgements of each approved rule. The human reads it at step 6; trader-memory-core does not consume it and the replay does not validate it. |
+| `prior_rule_experiment` | no | 6 | `skills/pre-trade-discipline-gate/references/rule_experiment.md` | Local `summary.json` from `review_rule_experiment.py review` for one approved rule over 14 days. A human reviews these self-reported decisions at step 6. Neither trader-memory-core nor replay reads or validates the summary. |
 
 **Artifacts:**
 
@@ -398,6 +399,7 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 - Be willing to delete or downgrade rules that aren't working — not just add new ones.
 - The step-6 artifact does not activate rules; activation is the explicit `manage_approved_rules.py activate` follow-up in pre-trade-discipline-gate.
 - Before step 6, run `review_rule_adherence.py --month <month>` (pre-trade-discipline-gate) for the month that just ended, the month the approved rules were in force. For each rule with reconsider reasons, decide keep, extend, retire, or supersede, record it in the step-6 decision log, and apply it only with `manage_approved_rules.py`. The counts are self-reported gate acknowledgements, and a withheld rate is not by itself a reason to change a rule.
+- If you have a `prior_rule_experiment` summary, use it at step 6 only when `window_status` is `ended` and `rule_id` and `rule_review_after` match the ledger's `rule_id` and `review_after`. Otherwise set it aside. In `monthly_decision_log`, record the rule ID, review date, experiment dates, counts (including compliant passes) and your decision to keep, modify or retire the rule. Keep these counts separate from gate acknowledgements. If the rate is withheld, record `rate_suppressed_reason` and omit the percentage. Apply changes only after approval with `manage_approved_rules.py`.
 
 **Final outputs:**
 
