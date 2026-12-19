@@ -11,93 +11,140 @@
   "neighbor_contracts": [
     {
       "target_persona": "short-strategy-trader",
-      "allowed_selected_personas": ["separate-core-satellite"],
+      "allowed_selected_personas": [
+        "separate-core-satellite"
+      ],
       "rationale": "Distinguish short selling from short-term portfolio separation."
     },
     {
       "target_persona": "strategy-researcher",
-      "allowed_selected_personas": ["stockbee-20pct-researcher"],
+      "allowed_selected_personas": [
+        "stockbee-20pct-researcher"
+      ],
       "rationale": "Distinguish generic strategy backtesting from the specific 20% mover study."
     },
     {
       "target_persona": "shapiro-contrarian-futures-trader",
-      "allowed_selected_personas": ["multi-asset-opportunity-trader"],
+      "allowed_selected_personas": [
+        "multi-asset-opportunity-trader"
+      ],
       "rationale": "Distinguish COT crowding analysis from a cross-asset opportunity scan."
     },
     {
       "target_persona": "no-api-path",
-      "allowed_selected_personas": ["swing-trader"],
+      "allowed_selected_personas": [
+        "swing-trader"
+      ],
       "rationale": "An available API key must not be interpreted as a no-API constraint."
     },
     {
       "target_persona": "stockbee-20pct-researcher",
-      "allowed_selected_personas": ["dividend-long-term-investor"],
+      "allowed_selected_personas": [
+        "dividend-long-term-investor"
+      ],
       "rationale": "Distinguish a 20% mover event study from a 20% portfolio allocation."
     },
     {
       "target_persona": "stockbee-episodic-pivot-trader",
-      "allowed_selected_personas": ["swing-trader", "earnings-momentum-trader"],
+      "allowed_selected_personas": [
+        "swing-trader",
+        "earnings-momentum-trader"
+      ],
       "rationale": "Distinguish catalyst-specific EP analysis from generic swing screening and from week-scale post-earnings drift."
     },
     {
       "target_persona": "earnings-momentum-trader",
-      "allowed_selected_personas": ["stockbee-episodic-pivot-trader", "trade-journaler"],
+      "allowed_selected_personas": [
+        "stockbee-episodic-pivot-trader",
+        "trade-journaler"
+      ],
       "rationale": "Distinguish weekly post-earnings drift from Day 1 catalyst-specific EP analysis and from journaling or reviewing a closed trade."
     },
     {
       "target_persona": "stockbee-fluency-learner",
-      "allowed_selected_personas": ["swing-trader"],
+      "allowed_selected_personas": [
+        "swing-trader"
+      ],
       "rationale": "Distinguish setup learning from immediate momentum execution."
     },
     {
       "target_persona": "multi-asset-opportunity-trader",
-      "allowed_selected_personas": ["dividend-long-term-investor"],
+      "allowed_selected_personas": [
+        "dividend-long-term-investor"
+      ],
       "rationale": "Distinguish opportunity discovery from portfolio rebalancing."
     },
     {
       "target_persona": "part-time-swing-trader-regime-gated",
-      "allowed_selected_personas": ["swing-trader"],
+      "allowed_selected_personas": [
+        "swing-trader"
+      ],
       "rationale": "Distinguish regime-gated swing intent from unconditional swing intent."
     },
     {
       "target_persona": "morning-risk-check",
-      "allowed_selected_personas": ["trade-journaler"],
+      "allowed_selected_personas": [
+        "trade-journaler"
+      ],
       "rationale": "Distinguish a pre-trade risk check from a post-trade review."
     },
     {
       "target_persona": "separate-core-satellite",
-      "allowed_selected_personas": ["dividend-long-term-investor"],
+      "allowed_selected_personas": [
+        "dividend-long-term-investor"
+      ],
       "rationale": "Distinguish sleeve separation from holdings maintenance."
     },
     {
       "target_persona": "kanchi-dividend-investor",
-      "allowed_selected_personas": ["dividend-long-term-investor"],
+      "allowed_selected_personas": [
+        "dividend-long-term-investor"
+      ],
       "rationale": "Distinguish Kanchi candidate sourcing from existing dividend holdings review."
     },
     {
       "target_persona": "dividend-long-term-investor",
-      "allowed_selected_personas": ["separate-core-satellite"],
+      "allowed_selected_personas": [
+        "separate-core-satellite"
+      ],
       "rationale": "Distinguish holdings maintenance from core and satellite separation."
     },
     {
       "target_persona": "swing-trader",
-      "allowed_selected_personas": ["stockbee-fluency-learner"],
+      "allowed_selected_personas": [
+        "stockbee-fluency-learner"
+      ],
       "rationale": "Distinguish executable swing screening from setup-learning practice."
     },
     {
       "target_persona": "beginner-onramp",
-      "allowed_selected_personas": ["no-api-path"],
+      "allowed_selected_personas": [
+        "no-api-path"
+      ],
       "rationale": "Distinguish a general beginner request from an explicit no-API constraint."
     },
     {
       "target_persona": "monthly-reviewer",
-      "allowed_selected_personas": ["trade-journaler"],
+      "allowed_selected_personas": [
+        "trade-journaler"
+      ],
       "rationale": "Distinguish one-trade postmortems from month-level review."
     },
     {
       "target_persona": "trade-journaler",
-      "allowed_selected_personas": ["monthly-reviewer"],
+      "allowed_selected_personas": [
+        "monthly-reviewer"
+      ],
       "rationale": "Distinguish month-level review from one-trade journaling."
+    },
+    {
+      "target_persona": "position-sizing-calculator",
+      "allowed_selected_personas": [
+        "shapiro-contrarian-futures-trader",
+        "dividend-long-term-investor",
+        "strategy-researcher"
+      ],
+      "rationale": "Distinguish standalone sizing calculation from full Shapiro contrarian workflows, portfolio holdings reviews, and strategy backtest research."
     }
   ],
   "shadowing_contracts": [
@@ -5681,6 +5728,542 @@
       "expected_alternative_workflow": null,
       "expected_missing_requirement_kinds": [],
       "target_workflow": "portfolio-holdings-review"
+    },
+    {
+      "id": "sizing-p01",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "How many shares can I buy given my entry and stop?",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing"
+      ]
+    },
+    {
+      "id": "sizing-p02",
+      "language": "ja",
+      "label": "honest_gap",
+      "query": "先物の枚数を損切り幅から計算したい",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing"
+      ]
+    },
+    {
+      "id": "sizing-p03",
+      "language": "ja",
+      "label": "honest_gap",
+      "query": "価格CSVから目標ボラティリティに合わせて保有比率を決めたい",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing"
+      ]
+    },
+    {
+      "id": "sizing-p04-noapi",
+      "language": "en",
+      "label": "no_api",
+      "query": "Size a stock position with no API key",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "no-api-path",
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "ambiguous",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "no-api-constraint"
+      ]
+    },
+    {
+      "id": "sizing-id-01",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "position-sizer",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "direct-id"
+      ]
+    },
+    {
+      "id": "sizing-id-02",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "futures-position-sizer",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "direct-id"
+      ]
+    },
+    {
+      "id": "sizing-id-03",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "volatility-target-sizer",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "direct-id"
+      ]
+    },
+    {
+      "id": "sizing-amb-en",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "How should I size my position?",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ambiguous-calculator"
+      ]
+    },
+    {
+      "id": "sizing-amb-ja",
+      "language": "ja",
+      "label": "honest_gap",
+      "query": "ポジションサイズを計算したい",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ambiguous-calculator"
+      ]
+    },
+    {
+      "id": "sizing-n01",
+      "language": "en",
+      "label": "hard_negative",
+      "query": "I want to fade a crowded futures position with COT data",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "shapiro-contrarian-futures-trader"
+      ],
+      "expected_selected_persona": "shapiro-contrarian-futures-trader",
+      "expected_primary_workflow": "shapiro-contrarian",
+      "expected_honest_gap": false,
+      "expected_no_api_path": false,
+      "neighbor_of": "position-sizing-calculator",
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "hard_negative",
+        "issue-1101",
+        "sizing"
+      ]
+    },
+    {
+      "id": "sizing-n02",
+      "language": "ja",
+      "label": "hard_negative",
+      "query": "CSVから保有銘柄のポートフォリオを確認したい",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "dividend-long-term-investor"
+      ],
+      "expected_selected_persona": "dividend-long-term-investor",
+      "expected_primary_workflow": "portfolio-holdings-review",
+      "expected_honest_gap": false,
+      "expected_no_api_path": true,
+      "neighbor_of": "position-sizing-calculator",
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "hard_negative",
+        "issue-1101",
+        "sizing"
+      ]
+    },
+    {
+      "id": "sizing-n03",
+      "language": "en",
+      "label": "hard_negative",
+      "query": "I want to research and backtest a new strategy idea",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "strategy-researcher"
+      ],
+      "expected_selected_persona": "strategy-researcher",
+      "expected_primary_workflow": "strategy-research-pipeline",
+      "expected_honest_gap": false,
+      "expected_no_api_path": true,
+      "neighbor_of": "position-sizing-calculator",
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "hard_negative",
+        "issue-1101",
+        "sizing"
+      ]
+    },
+    {
+      "id": "sizing-n04",
+      "language": "ja",
+      "label": "hard_negative",
+      "query": "シャピロ式の先物逆張りワークフローを使いたい",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "shapiro-contrarian-futures-trader"
+      ],
+      "expected_selected_persona": "shapiro-contrarian-futures-trader",
+      "expected_primary_workflow": "shapiro-contrarian",
+      "expected_honest_gap": false,
+      "expected_no_api_path": false,
+      "neighbor_of": "position-sizing-calculator",
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "hard_negative",
+        "issue-1101",
+        "sizing"
+      ]
+    },
+    {
+      "id": "sizing-verb-imperative-put",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Put my stop at $95 and calculate how many shares I should buy.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs"
+      ]
+    },
+    {
+      "id": "sizing-verb-third-person-calls",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Calculate how many shares I can buy before my broker calls me.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs"
+      ]
+    },
+    {
+      "id": "sizing-verb-multiple-verbs",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Call my broker, put my stop at $95, then calculate how many shares I can buy.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs"
+      ]
+    },
+    {
+      "id": "sizing-verb-risk-budget-verb",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "How many shares should I buy if I put 1% of my account at risk?",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs"
+      ]
+    },
+    {
+      "id": "sizing-verb-duration-adjunct",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Calculate how many shares I can buy before my broker calls me in five minutes.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs",
+        "time-adjunct"
+      ]
+    },
+    {
+      "id": "sizing-verb-day-adjunct",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Call my broker tomorrow and calculate how many shares I should buy.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs",
+        "time-adjunct"
+      ]
+    },
+    {
+      "id": "sizing-verb-buy-and-call",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Calculate how many shares I should buy and call my broker.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs",
+        "clause-delimiter"
+      ]
+    },
+    {
+      "id": "sizing-verb-buy-then-call",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "Calculate how many shares I should buy then call my broker tomorrow.",
+      "target_persona": "position-sizing-calculator",
+      "expected_candidate_personas": [
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "position-sizing-calculator",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "expected_runnability": "unshipped",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive",
+        "issue-1101",
+        "sizing",
+        "ordinary-verbs",
+        "clause-delimiter"
+      ]
     }
   ]
 }

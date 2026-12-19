@@ -132,6 +132,14 @@ Parse the JSON and explain, in the user's language:
   `trade-hypothesis-ideator` as a separate, optional skill to invoke directly.
   Keep the workflow recommendation and setup bundle unchanged. This option
   does not run a backtest, export strategy YAML, or place orders.
+- **Position-sizing requests** — when `goal_match.persona` is
+  `position-sizing-calculator`, present the top standalone calculator(s) in
+  `suggested_skills` without inventing a workflow. On ambiguous sizing queries,
+  relay the short comparison distinguishing equity shares (`position-sizer`),
+  futures contracts (`futures-position-sizer`), and volatility-targeted holding
+  weight (`volatility-target-sizer`, retaining its `experimental` status),
+  along with each calculator's required inputs. Do not compute a trade or alter
+  calculator risk rules.
 - **Operational roles** — narrate the `operational_roles` entry for every
   skill in the setup bundle or honest-gap suggestion. Explain standalone
   rationale when present; keep enum values unchanged.
@@ -192,5 +200,5 @@ The JSON the recommender emits (stable, idempotent, `sort_keys`):
 - `references/setup_paths.md` — Claude Web App vs Claude Code setup steps.
 - `assets/metadata_snapshot.json` — generated SSoT digest for the Web App
   fallback. Never edit by hand; run `build_snapshot.py`.
-- `assets/intent_benchmark_v1.json` — 246 explicitly labeled EN/JA routing
+- `assets/intent_benchmark_v1.json` — 267 explicitly labeled EN/JA routing
   cases with 1.0 precision/recall and per-persona/workflow coverage gates.

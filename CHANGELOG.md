@@ -4,6 +4,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- trading-skills-navigator: keep generic contract counts with entry/stop or ATR inputs ambiguous instead of implying equity shares; show the existing calculator comparison unless the instrument or calculator is explicit (#1112).
+- trading-skills-navigator: preserve equity sizing for ordinary `put` and `call` verbs, including imperative and third-person forms. Inspect each occurrence separately so mixed requests still exclude actual options; retain direct calculator IDs and portfolio/research precedence (#1112).
 - manifoldbt-backtester: a closing fill that overshoots flat by float dust (buy 0.3, sell 0.1, sell 0.2) no longer opens a dust-sized reverse position, which the next entry closed as an extra round trip and which distorted the trade count, win rate and average loss.
 
 - Backtest Expert and Edge Strategy Reviewer now ask how many strategy variants were tested, including rejected ones. They flag incomplete histories in conversation and keep the existing scores and verdicts (#1011).

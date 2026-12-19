@@ -1712,3 +1712,485 @@ def test_negated_alpaca_saved_input_without_output(
 def test_json_output_destination_is_not_an_input(repo_metadata: dict[str, Any], query: str) -> None:
     result = recommend(query, repo_metadata)
     assert result["primary_workflow"]["id"] == "core-portfolio-weekly"
+
+
+# ---------------------------------------------------------------------------
+# Position-sizing calculator routing (Issue #1101)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "query,expected_id,expected_status,expected_no_api",
+    [
+        (
+            "How many shares can I buy given my entry and stop?",
+            "position-sizer",
+            "production",
+            False,
+        ),
+        (
+            "先物の枚数を損切り幅から計算したい",
+            "futures-position-sizer",
+            "production",
+            False,
+        ),
+        (
+            "価格CSVから目標ボラティリティに合わせて保有比率を決めたい",
+            "volatility-target-sizer",
+            "experimental",
+            False,
+        ),
+        (
+            "Size a stock position with no API key",
+            "position-sizer",
+            "production",
+            True,
+        ),
+        ("position-sizer", "position-sizer", "production", False),
+        ("futures-position-sizer", "futures-position-sizer", "production", False),
+        ("volatility-target-sizer", "volatility-target-sizer", "experimental", False),
+    ],
+    ids=[
+        "en-equity-entry-stop",
+        "ja-futures-stop-distance",
+        "ja-vol-target-csv",
+        "en-stock-no-api-constraint",
+        "direct-id-position-sizer",
+        "direct-id-futures-position-sizer",
+        "direct-id-volatility-target-sizer",
+    ],
+)
+def test_sizing_queries_and_ids_route_to_standalone_calculator(
+    repo_metadata: dict[str, Any],
+    bundled_metadata: dict[str, Any],
+    query: str,
+    expected_id: str,
+    expected_status: str,
+    expected_no_api: bool,
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["primary_workflow"] is None
+    assert result["secondary_workflows"] == []
+    assert result["honest_gap"] is True
+    assert result["no_api"] is expected_no_api
+    assert result["no_api_path"] is None
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert result["goal_match"]["workflow"] is None
+    assert result["goal_match"]["runnability"] == "unshipped"
+    assert result["goal_match"]["missing_requirements"] == []
+    assert result["skillset"]["id"] == "trade-planning"
+    assert result["skillset"]["manifest_status"] == "deferred"
+    assert result["setup_bundle"] == {
+        "required": [],
+        "recommended": [],
+        "optional": [],
+        "sources": [],
+    }
+    assert result["suggested_skills"]
+    first = result["suggested_skills"][0]
+    assert first["id"] == expected_id
+    assert first["status"] == expected_status
+    assert set(result["operational_roles"]) == {s["id"] for s in result["suggested_skills"]}
+    assert result["note"] and "required inputs:" in result["note"]
+    if expected_status == "experimental":
+        assert "experimental" in result["note"]
+
+    rendered = render_text(result)
+    assert "Suggested skills:" in rendered
+    suggested_lines = [line for line in rendered.splitlines() if line.startswith("  - ")]
+    assert f"({expected_id})" in suggested_lines[0]
+    if expected_status == "experimental":
+        assert "[experimental]" in suggested_lines[0]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "How should I size my position?",
+        "I need a position sizing calculator",
+        "ポジションサイズを計算したい",
+        "Compare position-sizer and futures-position-sizer",
+        "How many ES contracts can I trade given my entry and stop?",
+        "How many contracts can I trade given my entry and stop?",
+        "何枚買うか損切り幅から計算したい",
+        "How many contracts should I buy with an ATR stop?",
+    ],
+    ids=[
+        "en-ambiguous-position-size",
+        "en-ambiguous-calculator",
+        "ja-ambiguous-position-size",
+        "en-two-direct-ids",
+        "en-contract-unit-with-symbol-and-stop",
+        "en-contract-unit-with-stop",
+        "ja-contract-unit-with-stop",
+        "en-contract-unit-with-atr",
+    ],
+)
+def test_ambiguous_sizing_intent_shows_short_comparison(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["honest_gap"] is True
+    assert result["primary_workflow"] is None
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert result["goal_match"]["runnability"] == "unshipped"
+    assert [s["id"] for s in result["suggested_skills"]] == [
+        "position-sizer",
+        "futures-position-sizer",
+        "volatility-target-sizer",
+    ]
+    vol_item = result["suggested_skills"][2]
+    assert vol_item["status"] == "experimental"
+    assert set(result["operational_roles"]) == {
+        "position-sizer",
+        "futures-position-sizer",
+        "volatility-target-sizer",
+    }
+    note = result["note"] or ""
+    assert "equity shares" in note and "stop distance or ATR" in note
+    assert "futures contracts" in note and "tick and multiplier" in note
+    assert "holding weight" in note and "annual volatility target" in note
+    assert "experimental" in note
+    assert "required inputs:" in note
+
+    rendered = render_text(result)
+    assert "Volatility Target Sizer (volatility-target-sizer) [experimental]" in rendered
+
+
+def test_sizing_cli_json_and_text_preserve_first_calculator(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    args = ["--query", "How many shares can I buy given my entry and stop?"]
+    assert main([*args, "--format", "json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["suggested_skills"][0]["id"] == "position-sizer"
+    assert payload["primary_workflow"] is None
+    assert payload["honest_gap"] is True
+    assert main([*args, "--format", "text"]) == 0
+    output = capsys.readouterr().out
+    assert "Position Sizer (position-sizer)" in output
+
+
+@pytest.mark.parametrize(
+    "query,expected_workflow",
+    [
+        (
+            "I want to research and backtest a volatility target strategy",
+            "strategy-research-pipeline",
+        ),
+        ("Review my portfolio from a CSV file", "portfolio-holdings-review"),
+        (
+            "Review my portfolio and calculate how many shares put 1% of my portfolio at risk.",
+            "core-portfolio-weekly",
+        ),
+        ("Review my holdings and dividend candidates this week", "core-portfolio-weekly"),
+        ("I want to fade a crowded futures position", "shapiro-contrarian"),
+        ("Shapiro contrarian futures workflow with position sizing", "shapiro-contrarian"),
+        ("シャピロ式の先物逆張りワークフローでサイズまで見たい", "shapiro-contrarian"),
+    ],
+    ids=[
+        "research-preserved",
+        "csv-portfolio-preserved",
+        "explicit-review-with-risk-budget-preserved",
+        "core-portfolio-preserved",
+        "shapiro-crowded-futures-preserved",
+        "shapiro-with-sizing-preserved",
+        "ja-shapiro-preserved",
+    ],
+)
+def test_sizing_persona_preserves_research_portfolio_and_shapiro_workflows(
+    repo_metadata: dict[str, Any], query: str, expected_workflow: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert result["primary_workflow"] is not None
+    assert result["primary_workflow"]["id"] == expected_workflow
+    assert result["honest_gap"] is False
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "How many shares should I buy if I risk 1% of my account?",
+        "How many shares should I buy if I put 1% of my account at risk?",
+        "Calculate my equity position size with a 2 dollar stop distance; I put 1% at risk.",
+        "How many shares can I buy if I can only put $100 at risk?",
+        "How many shares should I buy if I am willing to put 0.5% of my account at risk?",
+        "How many shares should I buy if I am willing to put 1% of my portfolio at risk?",
+        "How many shares should I buy if I risk 1% of my portfolio?",
+        "How many shares can I buy if my stop puts 1% of my account at risk?",
+        "How many shares should I buy with 1% of my account put at risk?",
+        "How many shares should I buy if 1% is put at risk?",
+        "I want to put my stop at $95. How many shares should I buy?",
+        "How many shares should I buy if I call my broker?",
+        "Put my stop at $95 and calculate how many shares I should buy.",
+        "Please put the stop loss at $95, then calculate how many shares I can buy.",
+        "Calculate how many shares I should buy. Put a stop at $95.",
+        "How many shares should I buy if she puts her stop at $95?",
+        "How many shares should I buy if my stop puts $100 at risk?",
+        "Calculate how many shares I can buy before my broker calls me.",
+        "Calculate how many shares I can buy before our brokers call us.",
+        "How many shares should I buy? Call the adviser before placing the trade.",
+        "Call my broker, put my stop at $95, then calculate how many shares I can buy.",
+        "Put the stop at $95, calculate how many shares I can buy, then call my broker.",
+        "How many shares can I buy if she calls me after I put 1% at risk?",
+        "How many shares can I buy if I put 1% at risk before the broker calls me?",
+        "How many shares should I buy if I need to put $100 at risk?",
+        "How many shares can I buy before my broker calls me about the stop?",
+        "How many shares can I buy before the adviser calls us to discuss the entry?",
+        "How many shares can I buy if I hedge currency risk? Call my broker.",
+        "Calculate how many shares I can buy before my broker calls me in five minutes.",
+        "Calculate how many shares I can buy before my colleague calls me in 20 minutes.",
+        "Calculate how many shares I can buy before our brokers call us within an hour.",
+        "Call my broker tomorrow and calculate how many shares I should buy.",
+        "Call my broker tomorrow morning and calculate how many shares I should buy.",
+        "Call my broker later and calculate how many shares I should buy.",
+        "Call my broker in a few minutes and calculate how many shares I should buy.",
+        "Call my broker within fifteen minutes and calculate how many shares I should buy.",
+        "Call my broker in twenty-five minutes and calculate how many shares I should buy.",
+        "Call my broker next Tuesday and calculate how many shares I should buy.",
+        "Call my broker on Monday and calculate how many shares I should buy.",
+        "Call my broker this afternoon and calculate how many shares I should buy.",
+        "Call my broker at 9:30 am tomorrow and calculate how many shares I should buy.",
+        "Calculate how many shares I should buy and call my broker.",
+        "Calculate how many shares I should buy then call my broker tomorrow.",
+        "Calculate how many shares I can sell and call my broker.",
+        "Calculate how many shares I can sell then call my broker tomorrow.",
+        "Calculate how many shares I can hedge and call my broker.",
+        "Calculate how many shares I should buy please call my broker.",
+        "Calculate how many shares I should buy and put my stop at $95.",
+    ],
+)
+def test_equity_sizing_with_ordinary_verbs(
+    query: str, repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any]
+) -> None:
+    result = recommend(query, repo_metadata, no_api=True)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata, no_api=True))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert [s["id"] for s in result["suggested_skills"]] == ["position-sizer"]
+    assert result["primary_workflow"] is None
+    assert result["honest_gap"] is True
+    assert set(result["operational_roles"]) == {"position-sizer"}
+    assert "Position Sizer (position-sizer)" in render_text(result)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "How many options contracts should I buy?",
+        "How many call contracts should I buy?",
+        "How many put contracts can I trade?",
+        "How many contracts for SPY puts?",
+        "How many contracts for a SPY put if I put 1% at risk?",
+        "How many contracts for a SPY put 1% out of the money?",
+        "How many shares do I need for a SPY put at risk of assignment?",
+        "How many contracts for a SPY $500 put at risk of assignment?",
+        "If I put 1% at risk, how many shares do I need to hedge a put?",
+        "How many contracts for a SPY call?",
+        "Call my broker, then calculate how many shares I need to hedge a SPY call.",
+        "How many shares do I need to hedge a SPY call before I call my broker?",
+        "Put my stop at $95 and calculate how many contracts for a SPY put.",
+        "How many contracts for a SPY put? Put my stop at $95.",
+        "How many shares do I need for covered calls before the broker calls me?",
+        "The broker calls me: how many shares do I need for covered calls?",
+        "How many shares hedge a put if I put 1% at risk and call my broker?",
+        "Call my broker, put 1% at risk, and calculate how many shares hedge a put.",
+        "How many shares do I need for a SPY put 1% of my portfolio at risk?",
+        "How many shares do I need for a SPY $500 put 1% at risk?",
+        "How many shares do I need to hedge the call?",
+        "How many shares do I need to hedge puts?",
+        "Calculate how many shares I need for put contracts before I call the broker.",
+        "Calculate how many shares I need for call options before the broker calls me.",
+        "Put my stop at $95. SPYのコールの枚数を計算したい",
+        "Call my broker. プットの枚数計算",
+        "How many shares do I need to hedge exposure to puts?",
+        "How many shares do I need to hedge exposure to calls?",
+        "How many shares do I need to hedge exposure to a put?",
+        "How many shares do I need to hedge exposure to a call?",
+        "How many shares can calls hedge?",
+        "How many shares could puts hedge?",
+        "How many shares do I need to hedge a SPY call my broker sold?",
+        "How many shares do I need to hedge calls my broker sold?",
+        "How many shares do I need to hedge calls you sold?",
+        "How many shares do I need to hedge calls my adviser recommended?",
+        "How many shares do I need to hedge calls my broker at the firm sold?",
+        "Call my broker, then calculate how many shares hedge exposure to puts.",
+        "How many shares hedge exposure to calls? Call my broker.",
+        "Put my stop at $95 and calculate how many shares hedge calls my broker sold.",
+        "How many shares hedge a SPY call you sold before I put my stop at $95?",
+        "Calculate how many shares offset calls my broker tomorrow sells.",
+        "Calculate how many shares offset calls you yesterday sold.",
+        "Calculate how many shares offset calls my broker in five minutes sells.",
+        "Calculate how many shares offset calls my broker at the firm sold.",
+        "How many shares hedge calls my broker in five minutes will sell?",
+        "Call my broker tomorrow and calculate how many shares hedge exposure to puts.",
+        "How many shares hedge a SPY call you sold? Call my broker in five minutes.",
+        "How many shares should I buy to hedge SPY calls my broker sold?",
+        "Calculate how many shares I should buy and call my broker; I need to hedge a put.",
+        "How many shares hedge SPY calls my broker sold? Buy shares and call my broker.",
+        "Calculate how many shares I should buy then call my broker tomorrow about the calls you sold.",
+        "How many contracts for a SPY put can I trade given my entry and stop?",
+        "プットを何枚買うか損切り幅から計算したい",
+        "How many contracts should I buy for an iron condor?",
+        "How many contracts should I buy for a bull call debit spread?",
+        "SPYのコールの枚数を計算したい",
+        "プットの枚数計算",
+        "アイアンコンドルの枚数を計算したい",
+        "What is a futures contract?",
+        "オプションの枚数を計算したい",
+    ],
+)
+def test_non_futures_sizing_intent(
+    query: str,
+    repo_metadata: dict[str, Any],
+    bundled_metadata: dict[str, Any],
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] != "position-sizing-calculator"
+    assert result["suggested_skills"] == []
+
+
+@pytest.mark.parametrize(
+    "query,expected_id",
+    [
+        ("position-sizer with a protective put", "position-sizer"),
+        ("futures-position-sizer before I call my broker", "futures-position-sizer"),
+        ("volatility-target-sizer and call options", "volatility-target-sizer"),
+    ],
+)
+def test_direct_sizing_ids_keep_explicit_override(
+    query: str, expected_id: str, repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any]
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert [s["id"] for s in result["suggested_skills"]] == [expected_id]
+
+
+@pytest.mark.parametrize(
+    "query,expected_id",
+    [
+        (
+            "How many futures contracts can I trade given my entry and stop?",
+            "futures-position-sizer",
+        ),
+        ("How many shares can I buy given my entry and stop?", "position-sizer"),
+        ("何株買うか損切り幅から計算したい", "position-sizer"),
+        ("Size an equity position with an ATR stop; contract details follow.", "position-sizer"),
+        (
+            "futures-position-sizer for contract sizing from entry and stop",
+            "futures-position-sizer",
+        ),
+        ("volatility-target-sizer for contracts with an ATR stop", "volatility-target-sizer"),
+        ("position-sizer for contracts given my entry and stop", "position-sizer"),
+        (
+            "How many contracts should I trade with an ATR stop and a target volatility?",
+            "volatility-target-sizer",
+        ),
+        (
+            "Calculate my position size from entry and stop; contractual limits apply.",
+            "position-sizer",
+        ),
+    ],
+)
+def test_contract_unit_keeps_explicit_calculator(
+    query: str, expected_id: str, repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any]
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert [s["id"] for s in result["suggested_skills"]] == [expected_id]
+
+
+@pytest.mark.parametrize(
+    "query,is_equity",
+    [
+        ("Put my stop at $95 and calculate how many shares I should buy.", True),
+        ("Calculate how many shares I can buy before my broker calls me.", True),
+        ("How many shares hedge a SPY put before I put my stop at $95?", False),
+        ("Call my broker. How many shares hedge a SPY call?", False),
+    ],
+)
+def test_sizing_verb_cli_json_and_text(
+    query: str, is_equity: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = ["--query", query, "--no-api"]
+    assert main([*args, "--format", "json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert [s["id"] for s in result["suggested_skills"]] == (
+        ["position-sizer"] if is_equity else []
+    )
+    assert main([*args, "--format", "text"]) == 0
+    rendered = capsys.readouterr().out
+    assert ("Position Sizer (position-sizer)" in rendered) is is_equity
+
+
+@pytest.mark.parametrize(
+    "query,expected_id,expected_status",
+    [
+        ("futures-position-sizer with an ATR stop", "futures-position-sizer", "production"),
+        ("先物の枚数をATRで計算したい", "futures-position-sizer", "production"),
+        (
+            "volatility-target-sizer with a trend multiplier",
+            "volatility-target-sizer",
+            "experimental",
+        ),
+        ("How many futures contracts should I buy?", "futures-position-sizer", "production"),
+    ],
+    ids=[
+        "direct-futures-id-beats-atr",
+        "ja-futures-beats-atr",
+        "direct-vol-id-beats-trend-multiplier",
+        "explicit-futures-contracts",
+    ],
+)
+def test_explicit_sizing_id_and_instrument_beat_modifiers(
+    repo_metadata: dict[str, Any],
+    bundled_metadata: dict[str, Any],
+    query: str,
+    expected_id: str,
+    expected_status: str,
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert result["suggested_skills"]
+    first = result["suggested_skills"][0]
+    assert first["id"] == expected_id
+    assert first["status"] == expected_status
+
+    rendered = render_text(result)
+    suggested_lines = [line for line in rendered.splitlines() if line.startswith("  - ")]
+    assert f"({expected_id})" in suggested_lines[0]
+    if expected_status == "experimental":
+        assert "[experimental]" in suggested_lines[0]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "How many contracts should I buy?",
+        "枚数を計算したい",
+    ],
+    ids=[
+        "en-generic-contract-count",
+        "ja-generic-contract-count",
+    ],
+)
+def test_ambiguous_generic_contract_count_shows_comparison(
+    repo_metadata: dict[str, Any],
+    bundled_metadata: dict[str, Any],
+    query: str,
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert len(result["suggested_skills"]) == 3
+    assert [s["id"] for s in result["suggested_skills"]] == [
+        "position-sizer",
+        "futures-position-sizer",
+        "volatility-target-sizer",
+    ]
+    assert result["note"] and "ambiguous" in result["note"]
