@@ -160,7 +160,8 @@ def scenario_metrics(dates, navs, periods):
         "sharpe": base["sharpe"],
         "sharpe_note": "risk-free rate zero",
         "max_drawdown": base["max_drawdown"],
-        "peak_date": base["peak_date"],
+        # The auditor keeps the first equal high. Portfolio episodes restart at recovery.
+        "peak_date": kept[0]["peak_date"] if kept else None,
         "trough_date": base["trough_date"],
         "recovery_date": base["recovery_date"],
         "underwater_sessions": under,

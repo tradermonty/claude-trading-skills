@@ -63,9 +63,9 @@ def window(mod, navs):
     }
 
 
-def test_drawdown_vector_matches(auditor):
+@pytest.mark.parametrize("navs", [[100.0, 120.0, 90.0, 108.0], [100.0, 95.0, 100.0, 75.0]])
+def test_drawdown_vector_matches(auditor, navs):
     _aio, aser = auditor
-    navs = [100.0, 120.0, 90.0, 108.0]
     mine = spa_series.max_drawdown(window(spa_series, navs))
     theirs = aser.max_drawdown(window(aser, navs))
     assert mine == theirs

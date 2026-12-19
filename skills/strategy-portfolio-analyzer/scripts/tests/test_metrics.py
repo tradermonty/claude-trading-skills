@@ -16,6 +16,7 @@ from datetime import date, timedelta
 
 import pytest
 import spa_metrics as MT
+import spa_redundancy as RD
 
 
 def dates(n, start=date(2024, 1, 2)):
@@ -119,7 +120,30 @@ def test_underwater_restarts_at_latest_equal_peak():
     assert longest == {"sessions": 2, "calendar_days": (d[6] - d[3]).days}
 
 
-def test_equal_high_resets_active_peak():
+@pytest.mark.parametrize("recovered", [False, True])
+def test_deeper_drawdown_starts_at_latest_equal_peak(recovered):
+    navs = [100, 95, 100, 80] + ([100] if recovered else [])
+    ds = dates(len(navs), start=date(2024, 1, 1))
+    metrics = MT.scenario_metrics(ds, navs, 252)
+    deepest = metrics["episodes"][0]
+    assert RD._dd_interval(navs) == (2, 3)
+    assert metrics["max_drawdown"] == deepest["depth"] == pytest.approx(0.20)
+    assert metrics["peak_date"] == deepest["peak_date"] == ds[2].isoformat()
+    assert metrics["trough_date"] == deepest["trough_date"] == ds[3].isoformat()
+    if recovered:
+        assert metrics["recovery_date"] == deepest["recovery_date"] == ds[4].isoformat()
+        assert metrics["unrecovered_at_end"] is None
+    else:
+        assert metrics["recovery_date"] is None
+        assert deepest["recovery_date"] == "unrecovered"
+        assert metrics["unrecovered_at_end"]["peak_date"] == metrics["peak_date"]
+
+
+@pytest.mark.parametrize("last_nav", [90, 50])
+def test_equal_high_resets_active_peak(last_nav):
     ds = dates(4)
-    metrics = MT.scenario_metrics(ds, [100, 50, 100, 90], 252)
+    metrics = MT.scenario_metrics(ds, [100, 50, 100, last_nav], 252)
+    assert metrics["peak_date"] == metrics["episodes"][0]["peak_date"] == ds[0].isoformat()
+    assert metrics["trough_date"] == ds[1].isoformat()
+    assert metrics["recovery_date"] == ds[2].isoformat()
     assert metrics["unrecovered_at_end"]["peak_date"] == ds[2].isoformat()
