@@ -149,6 +149,7 @@ testpaths = [
     "skills/stockbee-momentum-burst-screener/scripts/tests",
     "skills/stockbee-setup-fluency-trainer/scripts/tests",
     "skills/strategy-pivot-designer/scripts/tests",
+    "skills/strategy-portfolio-analyzer/scripts/tests",
     "skills/technical-analyst/scripts/tests",
     "skills/theme-detector/scripts/tests",
     "skills/trade-hypothesis-ideator/scripts/tests",
