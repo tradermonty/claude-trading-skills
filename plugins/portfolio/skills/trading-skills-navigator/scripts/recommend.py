@@ -232,11 +232,21 @@ def resolve_metadata(
 # ---------------------------------------------------------------------------
 
 
+# In normalized queries, "put 1% of my portfolio at risk" describes a budget.
+# Keep option names and portfolio review requests outside that phrase visible.
+_RISK_PERCENT = (
+    r"\b\d+(?:\.\d+)?(?:%| percent)"
+    r"(?: of (?:my|our|the) (?:account|portfolio|capital|equity)\b)?"
+)
+_RISK_BUDGET = re.compile(
+    rf"\bputs? (?:{_RISK_PERCENT}|\$\d[\d,.]*) at risk\b"
+    rf"|{_RISK_PERCENT} (?:(?:is|are|will be) )?put at risk\b"
+    rf"|\brisk(?:ing|s)? {_RISK_PERCENT}"
+)
 _OPTION_VERB_USE = re.compile(
-    r"\b(?:i|we|you|they|can|could|should|would|will|must|want to|plan to)\s+"
-    r"(?:(?:only|just)\s+)?(?:put|call)\b"
-    r"|\b(?:is|are|be)\s+put(?=\s+at risk\b)"
-    r"|\bput(?= (?:\d+(?:\.\d+)?%|\$[\d,.]+) (?:of (?:my|our|the) account )?at risk\b)"
+    r"\b(?:i|we|you|they|can|could|should|would|will|must|want to|plan to) "
+    r"(?:(?:only|just) )?(?:put|call)\b"
+    r"|\b(?:is|are|be) put(?= at risk\b)"
 )
 _OPTION_INTENT = re.compile(
     r"\boptions?\b"
@@ -252,7 +262,8 @@ _OPTION_INTENT = re.compile(
 
 def _has_option_intent(norm: str) -> bool:
     # Mask only the verb phrase. "I put 1% at risk on a SPY put" still names an option.
-    return _OPTION_INTENT.search(_OPTION_VERB_USE.sub(" ", norm)) is not None
+    text = _RISK_BUDGET.sub(" ", norm)
+    return _OPTION_INTENT.search(_OPTION_VERB_USE.sub(" ", text)) is not None
 
 
 @dataclass(frozen=True)
@@ -268,6 +279,12 @@ class Persona:
     exclude_terms: tuple[str, ...] = ()
 
     def matches(self, q: str) -> bool:
+        if (
+            self.name == "dividend-long-term-investor"
+            and "my portfolio" in q
+            and any(term in q for term in _SIZING_EQUITY_EXPLICIT_TERMS)
+        ):
+            q = _RISK_BUDGET.sub(" ", q)
         if (
             self.name == "position-sizing-calculator"
             and _has_option_intent(q)
