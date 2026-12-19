@@ -383,6 +383,13 @@ def load_series(chk, model, base_dir, budget):
         return
     model.dates = [first["anchor_date"]] + list(first["dates"])
     model.returns = {sid: S.window_returns(w) for sid, w in wins.items()}
+    # Keep the aligned NAV observations for drift and drawdowns. Converting a
+    # small NAV ratio to a return near -1 and back can erase a later recovery.
+    model.nav_paths = {}
+    for entry in model.strategy_entries:
+        if entry["value_column"] == "nav":
+            w = wins[entry["id"]]
+            model.nav_paths[entry["id"]] = [w["nav0"], *w["navs"]]
     if model.cash_mode == "declared_zero":
         model.returns["cash"] = [0.0] * len(first["dates"])
     if natural is not None:

@@ -169,6 +169,65 @@ def test_partially_spent_source_keeps_its_roundoff_scale_across_credits(tmp_path
     assert analyze(ws).model.scenarios[1]["weights"]["a"] == 0.0
 
 
+def test_child_and_grid_can_spend_parent_remainder_including_controls(tmp_path):
+    ws = issue_workspace(tmp_path)
+    ws.manifest["scenarios"][1]["moves"] = [{"from": "div", "to": "cand", "weight": 0.28}]
+    ws.manifest["scenarios"].append(
+        funded("child", "cand", [{"from": "div", "to": "cand", "weight": 0.02}], "funded")
+    )
+    ws.manifest["grids"] = [
+        {
+            "id": "rest",
+            "parent": "funded",
+            "to": "cand",
+            "from": ["div"],
+            "amounts": [0.02],
+            "split": "equal",
+            "selection": "predeclared",
+        }
+    ]
+    rows = {s["id"]: s["weights"] for s in analyze(ws).model.scenarios}
+    for sid in ("child", "g-rest-1"):
+        assert rows[sid]["div"] == rows["alt-cash-" + sid]["div"] == 0.0
+        assert rows[sid]["cand"] == pytest.approx(0.3)
+        assert rows["alt-cash-" + sid]["cash"] == pytest.approx(0.12)
+    assert rows["hold-funded"]["div"] == pytest.approx(0.02)
+
+    ws.manifest["scenarios"][2]["moves"][0]["weight"] = 0.0200001
+    ws.save()
+    _, errors = M.load(str(ws.path))
+    assert any(e["path"] == "scenarios[2].moves" for e in errors)
+
+
+def test_inherited_roundoff_covers_unchanged_sleeves_in_child_weight_check(tmp_path):
+    ws = issue_workspace(tmp_path)
+    ws.manifest["tolerances"] = {"weight_sum_tolerance": 0}
+    ws.manifest["scenarios"][1]["moves"] = [{"from": "div", "to": "cand", "weight": 0.28}]
+    ws.manifest["scenarios"].append(
+        funded(
+            "child",
+            "cand",
+            [{"from": "equity", "to": "cand", "weight": 0.02}],
+            "funded",
+            weights={"equity": 0.58, "div": 0.02, "cand": 0.3, "cash": 0.1},
+        )
+    )
+    rows = analyze(ws).model.scenarios
+    assert rows[2]["weights"]["div"] == rows[1]["weights"]["div"]
+
+
+def test_replenished_child_does_not_inherit_depleted_balance_roundoff(tmp_path):
+    ws = small_sleeve(tmp_path, weight=0.0)
+    ws.manifest["scenarios"][1]["moves"][0]["weight"] = 1.0
+    ws.manifest["scenarios"].append(
+        funded("refill", "a", [{"from": "c", "to": "a", "weight": 1e-16}], "f")
+    )
+    ws.manifest["scenarios"].append(
+        funded("child", "c", [{"from": "a", "to": "c", "weight": 5e-17}], "refill")
+    )
+    assert analyze(ws).model.scenarios[3]["weights"]["a"] == 5e-17
+
+
 def test_replenished_source_uses_the_new_balance_for_roundoff(tmp_path):
     ws = small_sleeve(tmp_path, weight=0.0)
     ws.manifest["scenarios"][1].update(

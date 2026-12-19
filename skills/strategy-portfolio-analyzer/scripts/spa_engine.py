@@ -31,9 +31,10 @@ def assert_reconciled(sleeves_post, nav_post, weights, rel_tol, t):
         raise ReconciliationError("weights do not sum to 1 at t=" + str(t))
 
 
-def assert_identity_three(nav_pre, prev_nav, prev_weights, rets, t, rel_tol):
-    """Plan identity 3: N-_t = N_{t-1} * (1 + sum of post-trade weights times the returns)."""
-    expected = prev_nav * (1.0 + math.fsum(w * r for w, r in zip(prev_weights, rets)))
+def assert_identity_three(nav_pre, prev_nav, prev_weights, rets, t, rel_tol, *, nav_paths=None):
+    """Plan identity 3, using weighted growth factors to avoid cancellation near a total loss."""
+    factors = _growth_factors(rets, t, nav_paths)
+    expected = prev_nav * math.fsum(w * f for w, f in zip(prev_weights, factors))
     if abs(nav_pre - expected) > rel_tol * abs(nav_pre):
         raise ReconciliationError("pre-trade NAV breaks the return identity at t=" + str(t))
 
@@ -101,13 +102,31 @@ def _fund(weights, parent, fees, capital):
     return trades, _cost(fees, trades)
 
 
+def _growth_factors(rets, t, nav_paths):
+    factors = [1.0 + r for r in rets]
+    if nav_paths:
+        for i, path in nav_paths.items():
+            factors[i] = path[t] / path[t - 1]
+    return factors
+
+
 def simulate(
-    weights, returns, fees, schedule, capital, parent_weights=None, record=False, rel_tol=RECON_REL
+    weights,
+    returns,
+    fees,
+    schedule,
+    capital,
+    parent_weights=None,
+    record=False,
+    rel_tol=RECON_REL,
+    *,
+    nav_paths=None,
 ):
     """Simulate one fixed-weight policy and reconcile every date.
 
     ``returns[i][t-1]`` is sleeve i's return on return date t (t = 1..T). Weights are target
     weights; ``schedule`` holds the t values that rebalance back to them at the close.
+    ``nav_paths`` maps sleeve indices to observed NAVs, including the aligned anchor.
     """
     n = len(weights)
     horizon = len(returns[0])
@@ -127,14 +146,24 @@ def simulate(
     nav_pre = []
     nav_now = n0
     prev_weights = list(weights)
+    nav_paths = nav_paths or {}
+    # Between trades the units held are constant. Revalue from that anchor
+    # to avoid accumulating rounding error over a long sequence of returns.
+    anchors = {i: (sleeves[i], path[0]) for i, path in nav_paths.items()}
     for t in range(1, horizon + 1):
-        drifted = [sleeves[i] * (1.0 + returns[i][t - 1]) for i in range(n)]
+        rets = [r[t - 1] for r in returns]
+        drifted = [sleeves[i] * (1.0 + rets[i]) for i in range(n)]
+        for i, path in nav_paths.items():
+            value, level = anchors[i]
+            ratio = path[t] / level
+            if 0.0 < ratio < math.inf:
+                drifted[i] = value * ratio
+            else:
+                drifted[i] = sleeves[i] * (path[t] / path[t - 1])
         pre = math.fsum(drifted)
         if not math.isfinite(pre) or pre <= 0.0:
             raise ReconciliationError("non-positive NAV at t=" + str(t))
-        assert_identity_three(
-            pre, nav_now, prev_weights, [returns[i][t - 1] for i in range(n)], t, rel_tol
-        )
+        assert_identity_three(pre, nav_now, prev_weights, rets, t, rel_tol, nav_paths=nav_paths)
         v = [x / pre for x in drifted]
         for i in range(n):
             sum_w[i] += v[i]
@@ -150,6 +179,9 @@ def simulate(
             k = _cost(fees, trades)
             nav_now = pre - k
             sleeves = [w * nav_now for w in weights]
+            for i, path in nav_paths.items():
+                if sleeves[i] != drifted[i]:
+                    anchors[i] = sleeves[i], path[t]
             tau = 0.5 * math.fsum(_abs_trades(trades)) / pre
             if k > 0.0:
                 ledger.append((t, k))
@@ -191,7 +223,17 @@ def net_returns(nav):
 
 
 def run_scenario(
-    weights, parent_weights, returns, fees, schedule, capital, funding, rel_tol, record=False
+    weights,
+    parent_weights,
+    returns,
+    fees,
+    schedule,
+    capital,
+    funding,
+    rel_tol,
+    record=False,
+    *,
+    nav_paths=None,
 ):
     """Simulate a scenario with incremental costs, and again with every cost set to zero.
 
@@ -199,9 +241,13 @@ def run_scenario(
     is the manifest's ``tolerances.reconciliation_rel`` and has no default here.
     """
     parent = parent_weights if funding == "from_parent" else None
-    with_costs = simulate(weights, returns, fees, schedule, capital, parent, record, rel_tol)
+    with_costs = simulate(
+        weights, returns, fees, schedule, capital, parent, record, rel_tol, nav_paths=nav_paths
+    )
     zero = [0.0] * len(fees)
-    before = simulate(weights, returns, zero, schedule, capital, parent, False, rel_tol)
+    before = simulate(
+        weights, returns, zero, schedule, capital, parent, False, rel_tol, nav_paths=nav_paths
+    )
     with_costs["nav_before_costs"] = before["nav"]
     with_costs["net_returns"] = net_returns(with_costs["nav"])
     return with_costs

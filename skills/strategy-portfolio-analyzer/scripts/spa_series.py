@@ -132,17 +132,16 @@ class Calendar:
         return None
 
     def last_session_on_or_before(self, d):
+        """Most recent session through d, including across long holiday closures."""
         if self.kind == "sessions_artifact":
             idx = bisect.bisect_right(self.sessions, d)
             return self.sessions[idx - 1] if idx else None
         cur = d
-        for _ in range(60):
-            if self.is_session(cur):
-                return cur
+        while not self.is_session(cur):
             if cur == date.min:
-                break
+                return None
             cur -= timedelta(days=1)
-        return None
+        return cur
 
 
 def parse_calendar_csv(raw):

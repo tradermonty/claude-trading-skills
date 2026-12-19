@@ -72,6 +72,7 @@ def _vector(weights, sleeve_ids):
 def _simulate_all(model, trail):
     ids = model.sleeve_ids
     rets = [model.returns[s] for s in ids]
+    nav_paths = {i: model.nav_paths[s] for i, s in enumerate(ids) if s in model.nav_paths}
     fees = _fee_vector(model)
     schedule = E.rebalance_schedule(
         model.rebalance, model.dates, model.calendar, set(model.explained)
@@ -90,6 +91,7 @@ def _simulate_all(model, trail):
             model.costs["initial_funding"],
             model.tolerances["reconciliation_rel"],
             record=trail,
+            nav_paths=nav_paths,
         )
     return sims, sorted(schedule)
 
@@ -122,7 +124,12 @@ def _scenario_metrics(model, sc, sim):
     m["turnover_annualized"] = m["turnover_cumulative"] * periods / horizon
     m["excess_vs_cash"] = None
     if model.cash_id is not None and m["annualized_return"] is not None:
-        cash_ann = _annualized(model.returns[model.cash_id], periods)
+        cash_nav = model.nav_paths.get(model.cash_id)
+        cash_ann = (
+            MT.annualized_nav_return(cash_nav, periods)
+            if cash_nav is not None
+            else _annualized(model.returns[model.cash_id], periods)
+        )
         m["excess_vs_cash"] = None if cash_ann is None else m["annualized_return"] - cash_ann
     m["realized_weights"] = {
         sid: {
@@ -203,7 +210,9 @@ def _pair_table(model, ids):
                 "class": cls or "none",
                 "rolling": X.rolling_summary(roll, window, n),
                 "joint_losses": X.joint_losses(ra, rb),
-                "joint_drawdown": X.joint_drawdown(ra, rb),
+                "joint_drawdown": X.joint_drawdown(
+                    ra, rb, nav_a=model.nav_paths.get(a), nav_b=model.nav_paths.get(b)
+                ),
             }
         )
     return pairs, classes, rolling
@@ -266,6 +275,8 @@ def _compare(model, sc, other_id, sims, metrics):
         model.calendar.periods_per_year,
         model.tolerances["single_window_share_max"],
         tie_abs=model.tolerances["tie_abs"],
+        scenario_nav=sims[sc["id"]]["nav"],
+        other_nav=sims[other_id]["nav"],
     )
     return {"scenario_id": other_id, "differences": diffs, "stress": stress}
 

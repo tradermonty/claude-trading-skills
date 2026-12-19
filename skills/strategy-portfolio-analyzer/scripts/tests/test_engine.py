@@ -52,6 +52,25 @@ def test_fee_applied_once_daily():
     assert math.fsum(res["costs"]) == pytest.approx(0.005, abs=1e-12)
 
 
+def test_observed_nav_drift_restarts_from_post_fee_sleeves_after_trades():
+    result = E.run_scenario(
+        [0.5, 0.5],
+        None,
+        [[0.20, -0.25, 0.0], [0.0] * 3],
+        [0.001, 0.001],
+        {1, 2},
+        100,
+        "none",
+        E.RECON_REL,
+        nav_paths={0: [100, 120, 90, 90]},
+    )
+    # Day 1 trades 10 notional. On day 2 the first sleeve falls 25% from its
+    # new allocation, generating trades equal to 12.5% of day 1 net NAV.
+    final = 109.99 * (0.875 - 0.001 * 0.125)
+    assert result["nav"] == pytest.approx([100, 109.99, final, final])
+    assert result["nav_before_costs"] == pytest.approx([100, 110, 96.25, 96.25])
+
+
 def test_no_trade_after_the_last_return():
     res = run([A, B], [0.5, 0.5], fees=(0.001, 0.001), schedule={1, 2})
     assert [t for t, _k in res["ledger"]] == [1]

@@ -6,7 +6,6 @@ Formulas follow the auditor's conventions (spa_series.compute_metrics).
 
 from __future__ import annotations
 
-import heapq
 import math
 
 import spa_series as S
@@ -47,23 +46,40 @@ def drawdown_depths(navs):
         yield 0.0 if math.isclose(nav, peak, rel_tol=PEAK_REL_TOL) else 1.0 - nav / peak
 
 
+def deepest_interval(depths: list[float]):
+    """Pick the first trough within NAV round-off of the actual maximum loss."""
+    # Depth is a fraction of the high. Compare to a fixed maximum, since pairwise
+    # approximate equality is not transitive and cannot define a stable sort order.
+    worst = max(depths)
+    if worst == 0.0:
+        return None
+    peak_i = 0
+    for i, depth in enumerate(depths):
+        if depth == 0.0:
+            peak_i = i
+        elif worst - depth <= PEAK_REL_TOL:
+            return peak_i, i
+
+
 def _episodes(dates, navs):
     """Return the deepest episodes and any open drawdown, even outside the top five."""
-    out = []
-    peak_i, trough_i, worst = 0, 0, 0.0
-    for i, depth in enumerate(drawdown_depths(navs)):
-        if depth > worst:
-            trough_i, worst = i, depth
-        if depth == 0.0:
-            if worst:
-                out.append(_episode(dates, worst, peak_i, trough_i, i))
-            peak_i, worst = i, 0.0
+    depths = list(drawdown_depths(navs))
     unrecovered = None
-    if worst:
-        out.append(_episode(dates, worst, peak_i, trough_i, None))
-        unrecovered = {"drawdown": depth, "peak_date": dates[peak_i].isoformat()}
-    # Stable on equal depths, and linear for a fixed number of retained episodes.
-    return heapq.nlargest(MAX_EPISODES, out, key=lambda e: e["depth"]), unrecovered
+    if depths[-1]:
+        peak_i = max(i for i, depth in enumerate(depths) if depth == 0.0)
+        unrecovered = {"drawdown": depths[-1], "peak_date": dates[peak_i].isoformat()}
+    out = []
+    # Each pass removes a whole episode. The fixed cap keeps ranking linear.
+    for _ in range(MAX_EPISODES):
+        interval = deepest_interval(depths)
+        if interval is None:
+            break
+        peak_i, trough_i = interval
+        recovery_i = next((i for i in range(trough_i + 1, len(depths)) if not depths[i]), None)
+        out.append(_episode(dates, depths[trough_i], peak_i, trough_i, recovery_i))
+        for i in range(peak_i + 1, recovery_i or len(depths)):
+            depths[i] = 0.0
+    return out, unrecovered
 
 
 def _episode(dates, depth, peak_i, trough_i, recovery_i):
@@ -111,22 +127,23 @@ def _worst_day(dates, rets):
     return {"date": dates[i + 1].isoformat(), "value": rets[i]}
 
 
-def _worst_month(dates, rets):
-    months = {}
-    order = []
-    for i, r in enumerate(rets):
-        d = dates[i + 1]
-        key = f"{d.year:04d}-{d.month:02d}"
-        if key not in months:
-            months[key] = []
-            order.append(key)
-        months[key].append(1.0 + r)
-    best_key, best_val = None, None
-    for key in order:
-        val = S.product(months[key]) - 1.0
-        if best_val is None or val < best_val:
-            best_key, best_val = key, val
-    return {"month": best_key, "value": best_val, "sessions": len(months[best_key])}
+def _worst_month(dates, navs):
+    """Use the NAV just before the month's first return as its starting value."""
+    best = None
+    start = 0
+    for i in range(1, len(dates)):
+        d = dates[i]
+        if i + 1 < len(dates) and (d.year, d.month) == (dates[i + 1].year, dates[i + 1].month):
+            continue
+        change = navs[i] / navs[start] - 1.0
+        if best is None or change < best["value"]:
+            best = {"month": f"{d.year:04d}-{d.month:02d}", "value": change, "sessions": i - start}
+        start = i
+    return best
+
+
+def annualized_nav_return(navs, periods):
+    return S._finite_or_none(lambda: (navs[-1] / navs[0]) ** (periods / (len(navs) - 1)) - 1.0)
 
 
 def scenario_metrics(dates, navs, periods):
@@ -150,7 +167,7 @@ def scenario_metrics(dates, navs, periods):
         "total_return": base["total_return"],
         "cagr": base["cagr"],
         "cagr_note": None if base["cagr"] is not None else "period_under_one_year",
-        "annualized_return": base["annualized_return"],
+        "annualized_return": annualized_nav_return(navs, periods),
         "volatility": vol,
         "sharpe": base["sharpe"],
         "sharpe_note": "risk-free rate zero",
@@ -163,7 +180,7 @@ def scenario_metrics(dates, navs, periods):
         "episodes": episodes,
         "unrecovered_at_end": unrecovered,
         "worst_day": _worst_day(dates, rets),
-        "worst_month": _worst_month(dates, rets),
+        "worst_month": _worst_month(dates, navs),
     }
     if base["cagr"] is None and base["calendar_days"] >= 365:
         out["cagr_note"] = "not_finite"

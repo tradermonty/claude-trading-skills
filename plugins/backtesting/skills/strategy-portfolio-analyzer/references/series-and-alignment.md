@@ -19,7 +19,7 @@ A `net_return` series needs `initial_capital` and a `start_date` before its firs
 
 ## Calendar
 
-`weekdays` minus `holidays`, `all_days`, or a `sessions_artifact` CSV with a `date` column that is bound by SHA-256. Periods per year are 365 for `all_days` and 252 otherwise. A sessions calendar must reach both ends of the window.
+`weekdays` minus `holidays`, `all_days`, or a `sessions_artifact` CSV with a `date` column that is bound by SHA-256. Periods per year are 365 for `all_days` and 252 otherwise. A sessions calendar must reach both ends of the window. On a weekdays calendar, the coverage check looks back through all declared holidays and weekends to find the final session, even if the closure lasts 60 days or more.
 
 For calendar rebalancing, the analyzer finds the next session on the calendar, skipping holidays and explained gaps even across long closures. If that session falls in a new week, month or quarter under the selected policy, the portfolio rebalances at the current close. There is no rebalance after the final return.
 

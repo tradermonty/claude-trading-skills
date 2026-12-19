@@ -143,38 +143,50 @@ def _parse_moves(chk, raw_moves, path, ctx):
     return moves if ok else None
 
 
-def _transfer_leg(balances, corrections, sid, amount):
-    """Retain the rounding error so a long sequence of debits or credits stays accurate."""
-    terms = (balances[sid], corrections[sid], amount)
-    balances[sid] = math.fsum(terms)
-    corrections[sid] = math.fsum((*terms, -balances[sid]))
+class _Balances(dict):
+    """Carry each sleeve's rounding history down its own branch during expansion."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        if isinstance(parent, _Balances):
+            self.corrections = parent.corrections.copy()
+            self.allowances = parent.allowances.copy()
+        else:
+            self.corrections = dict.fromkeys(parent, 0.0)
+            self.allowances = {}
+
+    def transfer_leg(self, sid, amount):
+        """Retain the rounding error through long sequences of debits or credits."""
+        terms = (self[sid], self.corrections[sid], amount)
+        self[sid] = math.fsum(terms)
+        self.corrections[sid] = math.fsum((*terms, -self[sid]))
+
+    def clear_if_depleted(self, sid):
+        if sid in self.allowances and self[sid] <= self.allowances[sid]:
+            self[sid] = self.corrections[sid] = 0.0
+            del self.allowances[sid]
 
 
 def apply_moves(parent, moves, *, peaks=None):
     """Transfer only the declared amounts and optionally track the peak of each balance."""
-    out = dict(parent)
-    corrections = dict.fromkeys(parent, 0.0)
-    allowances = {}
+    out = _Balances(parent)
     for mv in moves:
         src, dst, amount = mv["from"], mv["to"], mv["weight"]
         # A partial balance still carries the error of its earlier, larger debits.
         roundoff = max(
-            allowances.get(src, 0.0), MOVE_ULPS * math.ulp(out[src]) if out[src] else 0.0
+            out.allowances.get(src, 0.0), MOVE_ULPS * math.ulp(out[src]) if out[src] else 0.0
         )
-        allowances[src] = roundoff
-        _transfer_leg(out, corrections, src, -amount)
+        out.allowances[src] = roundoff
+        out.transfer_leg(src, -amount)
         if out[src] < -roundoff:
             return None, f"source {src} holds less than the moved weight"
         # Retain the residual through consecutive debits, then clear it before a fresh credit.
-        if dst in allowances and out[dst] <= allowances[dst]:
-            del allowances[dst]
-            out[dst] = corrections[dst] = 0.0
-        _transfer_leg(out, corrections, dst, amount)
+        out.clear_if_depleted(dst)
+        out.transfer_leg(dst, amount)
         if peaks is not None:
             peaks[dst] = max(peaks[dst], out[dst])
-    for src, allowance in allowances.items():
-        if out[src] <= allowance:
-            out[src] = 0.0
+    for src in list(out.allowances):
+        out.clear_if_depleted(src)
     # The parent was normalized at declaration. Rescaling here trades untouched sleeves.
     return out, None
 
@@ -271,7 +283,8 @@ def _derived_weights(chk, raw, moves, path, ctx, parent_weights):
         diff = [
             s
             for s in ctx.sleeve_ids
-            if abs(given[s] - weights[s]) > max(ctx.tol, MOVE_ULPS * math.ulp(peaks[s]))
+            if abs(given[s] - weights[s])
+            > max(ctx.tol, MOVE_ULPS * math.ulp(peaks[s]), weights.allowances.get(s, 0.0))
         ]
         if diff:
             chk.err(
@@ -650,6 +663,9 @@ def expand(chk, raw_scenarios, grids, loo_spec, ctx):
     """Return every scenario in the fixed order: user, grid cells, then generated controls."""
     started = chk.total
     out = _expand(chk, raw_scenarios, grids, loo_spec, ctx)
+    # Children and controls have been derived. Expose only ordinary weights to the model.
+    for scenario in out:
+        scenario["weights"] = dict(scenario["weights"])
     if chk.total == started:
         _assert_complete(chk, raw_scenarios, grids, out)
     return out

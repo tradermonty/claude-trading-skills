@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 
 import spa_series as S
-from spa_metrics import drawdown_depths
+from spa_metrics import deepest_interval, drawdown_depths
 
 MIN_STRESS_DAYS = 5
 SHARE_ROUNDOFF = 1e-12
@@ -115,17 +115,12 @@ def joint_losses(a, b):
 
 
 def _dd_interval(navs):
-    peak_i, best, best_peak, best_trough = 0, 0.0, 0, 0
-    for i, dd in enumerate(drawdown_depths(navs)):
-        if dd == 0.0:
-            peak_i = i
-        if dd > best:
-            best, best_peak, best_trough = dd, peak_i, i
-    return (best_peak, best_trough) if best > 0 else None
+    return deepest_interval(list(drawdown_depths(navs)))
 
 
-def joint_drawdown(a, b):
-    na, nb = _nav_path(a), _nav_path(b)
+def joint_drawdown(a, b, *, nav_a=None, nav_b=None):
+    na = _nav_path(a) if nav_a is None else nav_a
+    nb = _nav_path(b) if nav_b is None else nav_b
     joint = 0
     for da, db in zip(drawdown_depths(na), drawdown_depths(nb)):
         if da > 0 and db > 0:
@@ -137,15 +132,20 @@ def joint_drawdown(a, b):
     return {"joint_drawdown_days": joint, "max_drawdown_interval_overlap_days": overlap}
 
 
-def _window_rows(rs, ro, dates, windows, tie_abs):
-    diffs = [x - y for x, y in zip(rs, ro)]
+def _growth(returns, navs):
+    if navs is None:
+        return [1.0 + r for r in returns]
+    return [navs[i + 1] / navs[i] for i in range(len(returns))]
+
+
+def _window_rows(diffs, factors_s, factors_o, dates, windows, tie_abs):
     total = math.fsum(diffs)
     rows, covered = [], set()
     for w in windows:
         idx = [i for i, d in enumerate(dates) if w["start"] <= d <= w["end"]]
         covered.update(idx)
-        s_cum = S.compound([rs[i] for i in idx]) if idx else None
-        o_cum = S.compound([ro[i] for i in idx]) if idx else None
+        s_cum = S.product(factors_s[i] for i in idx) - 1.0 if idx else None
+        o_cum = S.product(factors_o[i] for i in idx) - 1.0 if idx else None
         excess = math.fsum(diffs[i] for i in idx) if idx else 0.0
         rows.append(
             {
@@ -160,7 +160,9 @@ def _window_rows(rs, ro, dates, windows, tie_abs):
     return rows, covered, total
 
 
-def stress_split(rs, ro, dates, windows, periods, share_max=0.5, *, tie_abs):
+def stress_split(
+    rs, ro, dates, windows, periods, share_max=0.5, *, tie_abs, scenario_nav=None, other_nav=None
+):
     """Crisis benefit versus normal-period drag, with observation counts on both sides."""
     out = {
         "status": "unverified",
@@ -176,16 +178,18 @@ def stress_split(rs, ro, dates, windows, periods, share_max=0.5, *, tie_abs):
     if not windows:
         out["reason"] = "no stress windows declared"
         return out
-    rows, covered, total = _window_rows(rs, ro, dates, windows, tie_abs)
+    diffs = [x - y for x, y in zip(rs, ro)]
+    factors_s, factors_o = _growth(rs, scenario_nav), _growth(ro, other_nav)
+    rows, covered, total = _window_rows(diffs, factors_s, factors_o, dates, windows, tie_abs)
     normal = [i for i in range(len(rs)) if i not in covered]
     out["windows"], out["normal_days"] = rows, len(normal)
     if normal:
         n = len(normal)
         a = S._finite_or_none(
-            lambda: S.product([1.0 + rs[i] for i in normal]) ** (periods / n) - 1.0
+            lambda: S.product(factors_s[i] for i in normal) ** (periods / n) - 1.0
         )
         b = S._finite_or_none(
-            lambda: S.product([1.0 + ro[i] for i in normal]) ** (periods / n) - 1.0
+            lambda: S.product(factors_o[i] for i in normal) ** (periods / n) - 1.0
         )
         if a is not None and b is not None:
             out["normal_period_drag"] = a - b

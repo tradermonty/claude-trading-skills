@@ -5,7 +5,7 @@ Notation: capital `C`, sleeves `i` (strategies and cash), returns `r_{i,t}` on t
 ## Timing
 
 1. **Anchor.** The NAV row shows `NAV_0 = C`. With `initial_funding = from_parent` and a parent, trades are `(w_i - p_i) * C` and the cost is `K_0 = sum_i f_i * |trade_i|`. The base, or `initial_funding = none`, has `K_0 = 0`. Sleeves after funding are `w_i * (C - K_0)`. The internal post-funding NAV is `N_0 = C - K_0`, and the reconciliation on `d_1` starts from `N_0`. Only the reported NAV at `t = 0` is `C`.
-2. **Each return date `d_t`.** Drift each sleeve: `V_{i,t} = V+_{i,t-1} * (1 + r_{i,t})`. Pre-trade NAV `N-_t` is their sum; realized weights are `V_{i,t} / N-_t`.
+2. **Each return date `d_t`.** Each sleeve drifts according to `V_{i,t} = V+_{i,t-1} * (1 + r_{i,t})`. For NAV inputs, the engine revalues each sleeve from its last change in units using the ratio of observed NAVs. It checks each day independently using consecutive NAVs. This preserves precision across long holds and recoveries from deep declines. Pre-trade NAV `N-_t` is their sum; realized weights are `V_{i,t} / N-_t`.
 3. **Rebalance at the close of `d_t`**, only on a scheduled date and only when `t < T`. Trades are `w_i * N-_t - V_{i,t}`, cost `K_t = sum f_i * |trade_i|`, `N_t = N-_t - K_t`, sleeves `w_i * N_t`. No trade follows the last return.
 4. **Reported values.** `NAV_t = N_t`; `net_return_t = NAV_t / NAV_{t-1} - 1`, so a cost lands on the date it is incurred and `K_0` lands in the first return.
 5. **Cost basis.** Trades are sized on the pre-cost NAV and the cost is then taken pro rata, so post-trade weights equal the targets exactly. The second-order cost on the cost is not traded.
@@ -19,7 +19,7 @@ The declared weights must total 1 within `weight_sum_tolerance`. A tolerance of 
 
 The normalized base starts the simulation. For a child scenario, moves determine the allocation. Optional normalized child weights serve as a cross-check. Only the named sources and destinations change. Even a small positive holding counts toward leave-one-out controls.
 
-For float arithmetic such as 0.3 minus 0.1, the check against declared child weights allows at least eight units in the last place at the largest balance reached by that sleeve during the transfers. A residual within eight such units of the largest pre-withdrawal balance counts as zero. The scale resets when the sleeve receives new funds after depletion.
+For float arithmetic such as 0.3 minus 0.1, the check against declared child weights allows at least eight units in the last place at the largest balance reached by that sleeve during the transfers. A residual within eight such units of the largest pre-withdrawal balance counts as zero. Each child, grid cell and generated control inherits the rounding history of its parent's remaining balance. For example, after a parent moves 0.28 from a 0.30 sleeve, a child can move the remaining 0.02. Once a sleeve reaches zero, the next deposit starts a new rounding scale.
 
 ## Reconciliation
 

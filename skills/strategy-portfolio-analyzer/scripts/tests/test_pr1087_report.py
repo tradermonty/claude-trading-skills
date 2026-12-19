@@ -617,9 +617,9 @@ def test_r12_the_reconciliation_tolerance_reaches_every_engine_check(tmp_path, m
         seen.append(rel_tol)
         return real_rec(sleeves, nav, weights, rel_tol, t)
 
-    def id3(nav_pre, prev_nav, prev_weights, rets, t, rel_tol):
+    def id3(nav_pre, prev_nav, prev_weights, rets, t, rel_tol, **kwargs):
         seen.append(rel_tol)
-        return real_id3(nav_pre, prev_nav, prev_weights, rets, t, rel_tol)
+        return real_id3(nav_pre, prev_nav, prev_weights, rets, t, rel_tol, **kwargs)
 
     monkeypatch.setattr(E, "assert_reconciled", rec)
     monkeypatch.setattr(E, "assert_identity_three", id3)

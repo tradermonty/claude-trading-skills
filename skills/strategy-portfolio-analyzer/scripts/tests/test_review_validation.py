@@ -46,6 +46,29 @@ def test_month_end_across_more_than_sixty_days_without_returns(tmp_path, absence
     assert an.sims["base"]["nav"][-1] == pytest.approx(99.75)
 
 
+@pytest.mark.parametrize("closed_days", [59, 60, 90])
+def test_coverage_through_long_weekday_closure(tmp_path, closed_days):
+    ws = F.make_workspace(
+        tmp_path, {"equity": [0.01, 0.02]}, {"equity": 1.0}, first=date(2024, 1, 30)
+    )
+    last = date(2024, 1, 31)
+    end = last + timedelta(days=closed_days)
+    ws.manifest["window"]["end"] = ws.manifest["as_of"] = end.isoformat()
+    holidays = [
+        day.isoformat()
+        for day in (last + timedelta(days=i) for i in range(1, closed_days + 1))
+        if day.weekday() < 5
+    ]
+    ws.manifest["calendar"]["holidays"] = holidays
+    assert analysis(ws).model.dates[-1] == last
+
+    # If Feb 1 was a session, the same series really is missing its final return.
+    holidays.remove("2024-02-01")
+    ws.save()
+    _, errors = M.load(str(ws.path))
+    assert [e["code"] for e in errors] == ["series_invalid:equity:coverage"]
+
+
 @pytest.mark.parametrize(("overrides", "cost"), [({}, 0.01), ({"cash": 5}, 0.015)])
 def test_declared_zero_cash_has_its_own_turnover_rate(tmp_path, overrides, cost):
     ws = F.issue_workspace(tmp_path)
