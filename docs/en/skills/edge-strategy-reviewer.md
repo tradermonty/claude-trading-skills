@@ -94,6 +94,14 @@ python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
 6. When `--bias-checklist` is set, score each draft against the versioned strategy-research bias checklist (issue #297); any required item not declared in the draft's `bias_checklist` block downgrades PASS → REVISE and clears export eligibility
 7. Write review output (YAML or JSON) and optional markdown summary
 
+With `--evidence`, observation dates cannot be later than today in US/Eastern
+(`America/New_York`, with a fixed UTC−4 fallback if timezone data is missing).
+After the mean checks pass, the median of each event’s factor-adjusted excess
+less round-trip costs (`median_net_bps`) must be positive. A zero or negative
+median gives `outlier_driven`. The report and `review_summary.md` show the
+first and last observed dates (`first_date`, `last_date`) and the elapsed
+calendar days between them (`date_span_days`) to help spot clustered events.
+
 ---
 
 ## 6. Resources
