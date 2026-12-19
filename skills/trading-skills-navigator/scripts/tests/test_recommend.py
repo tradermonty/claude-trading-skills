@@ -1899,10 +1899,37 @@ def test_sizing_persona_preserves_research_portfolio_and_shapiro_workflows(
 @pytest.mark.parametrize(
     "query",
     [
+        "How many shares should I buy if I risk 1% of my account?",
+        "How many shares should I buy if I put 1% of my account at risk?",
+        "Calculate my equity position size with a 2 dollar stop distance; I put 1% at risk.",
+        "How many shares can I buy if I can only put $100 at risk?",
+        "How many shares should I buy if I am willing to put 0.5% of my account at risk?",
+        "How many shares should I buy if 1% is put at risk?",
+        "I want to put my stop at $95. How many shares should I buy?",
+        "How many shares should I buy if I call my broker?",
+    ],
+)
+def test_equity_sizing_with_ordinary_verbs(
+    query: str, repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any]
+) -> None:
+    result = recommend(query, repo_metadata, no_api=True)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata, no_api=True))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert [s["id"] for s in result["suggested_skills"]] == ["position-sizer"]
+    assert "Position Sizer (position-sizer)" in render_text(result)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
         "How many options contracts should I buy?",
         "How many call contracts should I buy?",
         "How many put contracts can I trade?",
         "How many contracts for SPY puts?",
+        "How many contracts for a SPY put if I put 1% at risk?",
+        "How many contracts for a SPY put 1% out of the money?",
+        "If I put 1% at risk, how many shares do I need to hedge a put?",
+        "How many contracts for a SPY call?",
         "How many contracts should I buy for an iron condor?",
         "How many contracts should I buy for a bull call debit spread?",
         "SPYのコールの枚数を計算したい",

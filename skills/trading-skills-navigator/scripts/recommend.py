@@ -232,6 +232,12 @@ def resolve_metadata(
 # ---------------------------------------------------------------------------
 
 
+_OPTION_VERB_USE = re.compile(
+    r"\b(?:i|we|you|they|can|could|should|would|will|must|want to|plan to)\s+"
+    r"(?:(?:only|just)\s+)?(?:put|call)\b"
+    r"|\b(?:is|are|be)\s+put(?=\s+at risk\b)"
+    r"|\bput(?= (?:\d+(?:\.\d+)?%|\$[\d,.]+) (?:of (?:my|our|the) account )?at risk\b)"
+)
 _OPTION_INTENT = re.compile(
     r"\boptions?\b"
     r"|\b(?:calls?|puts?)\b"
@@ -242,6 +248,11 @@ _OPTION_INTENT = re.compile(
     r"|\b(?:leaps|0dte)\b"
     r"|オプション|コール|プット|アイアンコンドル|ストラドル|ストラングル|スプレッド"
 )
+
+
+def _has_option_intent(norm: str) -> bool:
+    # Mask only the verb phrase. "I put 1% at risk on a SPY put" still names an option.
+    return _OPTION_INTENT.search(_OPTION_VERB_USE.sub(" ", norm)) is not None
 
 
 @dataclass(frozen=True)
@@ -259,7 +270,7 @@ class Persona:
     def matches(self, q: str) -> bool:
         if (
             self.name == "position-sizing-calculator"
-            and _OPTION_INTENT.search(q)
+            and _has_option_intent(q)
             and not any(pattern.search(q) for _, pattern in _SIZING_DIRECT_ID_PATTERNS)
         ):
             return False
@@ -1451,7 +1462,7 @@ def _match_sizing_calculators(norm: str) -> list[str]:
     direct = [skill_id for skill_id, pattern in _SIZING_DIRECT_ID_PATTERNS if pattern.search(norm)]
     if direct:
         return direct
-    if _OPTION_INTENT.search(norm):
+    if _has_option_intent(norm):
         return []
     is_futures = any(term in norm for term in _SIZING_FUTURES_TERMS)
     is_vol_target = any(term in norm for term in _SIZING_VOLATILITY_TERMS)
