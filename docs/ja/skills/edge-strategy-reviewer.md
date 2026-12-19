@@ -93,6 +93,13 @@ python3 skills/edge-strategy-reviewer/scripts/review_strategy_drafts.py \
 6. `--bias-checklist` 指定時は、各ドラフトをバージョン管理されたストラテジー研究バイアスチェックリスト（issue #297）で採点。ドラフトの `bias_checklist` ブロックで宣言されていない必須項目があると PASS → REVISE に格下げされ、エクスポート適格性を失う
 7. レビュー出力（YAML または JSON）とオプションの Markdown サマリーを書き出す
 
+`--evidence` で渡す観測日は米国東部時間（`America/New_York`、
+タイムゾーン情報がなければ固定UTC−4）の当日までです。
+平均値の条件を満たしても、各イベントの要因調整後の超過収益から
+往復コストを引いた値の中央値（`median_net_bps`）が0以下なら
+`outlier_driven` と判定します。レポートと `review_summary.md` には
+最初と最後の観測日（`first_date`、`last_date`）とその間の暦日数（`date_span_days`）も表示します。
+
 ---
 
 ## 6. リソース
