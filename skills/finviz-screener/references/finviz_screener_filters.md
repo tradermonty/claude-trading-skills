@@ -16,7 +16,7 @@ Checked 2026-12-20 against the signed-out [stock](https://finviz.com/screener/st
 - `o=` controls order. Use `--order=-marketcap` for descending market cap.
 - `t=` limits tickers (`--tickers AAPL,MSFT`). Stock signals use `s=` (`--signal ta_topgainers`).
 - Public screens use listed presets, including `sh_price_10to50`. Custom values like `fa_div_3to8` and `fa_pe_10to20` can be displayed while the entire universe is returned. For yield above 3% through 8%, apply `fa_div_o3` then check the ceiling. For P/E of 10 to below 20, apply `fa_pe_u20` then check the floor. Strict inequalities exclude the boundary. High/low distances have separate syntax below.
-- Elite-only controls include trades (`sh_trades`), after-hours price and change (`ah_close`, `ah_change`), news keywords (`news_keywords`) and ETF constituents (`etf_heldby`). Confirm values and permissions in your signed-in session. The CLI supports only token-safe values.
+- Elite-only controls include trades (`sh_trades`), after-hours price and change (`ah_close`, `ah_change`), news keywords (`news_keywords`) and ETF constituents (`etf_heldby`). Some public rows also have Elite-only values: short-sale restriction and halt status (`sh_opt_shortsalerestricted`, `sh_opt_halted` and their `not` forms), 1-year ETF fund flows (`etf_fundflows_1yo10`) and 10-year or since-inception ETF returns (`etf_return_10yo10`, `etf_return_sio10`). The CLI accepts these, listed under `elite_values` in `presets.json`, only with `--elite`. Confirm values and permissions in your signed-in session. The CLI supports only token-safe values.
 - Compare the final URL, selected filters and actual rows against a control without the condition. A visible chip alone does not establish that a filter ran.
 
 ### Maintainer drift check
