@@ -45,7 +45,7 @@ A scored run or a view **without a period** is an `unknown_period` record. It ov
 | `holdout_contained_in_seen_period` | the holdout lies fully inside seen periods |
 | `holdout_overlap_unknown` | an `unknown_period` run or view exists in the family |
 | `holdout_reused_across_branches` | viewed by two or more distinct hypotheses |
-| `holdout_used_for_redesign` | a view with purpose `redesign`, or a revision or pivot triggered by, or recorded after, a view of an overlapping holdout in the same lineage. The lineage test uses ancestry and record order (`seq`), so a pivot or revision after a view is flagged even when `triggering_event_ids` is omitted. A pivot is judged against the lineage of its destination, which includes its source, across families |
+| `holdout_used_for_redesign` | a view with purpose `redesign`, or a revision or pivot triggered by, or recorded after, a view of an overlapping holdout in the same lineage. The lineage test uses ancestry and record order (`seq`), so a pivot or revision after a view is flagged even when `triggering_event_ids` is omitted; a corrected revision or pivot is judged by its latest version's sequence. A pivot is judged against the lineage of its destination, which includes its source, across families |
 | `pivot_retracted_seen_periods_kept` | info: a retracted pivot links into the lineage; its seen periods are kept |
 | `pivot_corrected_seen_periods_kept` | info: an earlier version of a corrected pivot linked into the lineage; its seen periods are kept |
 | `membership_corrected_seen_periods_kept` | info: a trial, revision or hypothesis moved out of the lineage by a correction; its seen periods are kept |

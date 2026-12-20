@@ -1910,6 +1910,68 @@ def test_sizing_persona_preserves_research_portfolio_and_shapiro_workflows(
 
 
 @pytest.mark.parametrize(
+    "query,expected_id",
+    [
+        (
+            "How many futures contracts can I trade with 1% of my portfolio at risk?",
+            "futures-position-sizer",
+        ),
+        ("position-sizer with 1% of my portfolio at risk", "position-sizer"),
+    ],
+    ids=["futures-risk-budget", "direct-id-risk-budget"],
+)
+def test_portfolio_risk_budget_keeps_sizing_routing(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str, expected_id: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+    assert result["goal_match"]["workflow"] is None
+    assert result["goal_match"]["runnability"] == "unshipped"
+    assert result["primary_workflow"] is None
+    assert result["secondary_workflows"] == []
+    assert result["honest_gap"] is True
+    assert [s["id"] for s in result["suggested_skills"]] == [expected_id]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Review my portfolio",
+        "Review my portfolio allocation",
+        "Review my portfolio with 1% at risk",
+        "Review my portfolio and calculate how many shares put 1% of my portfolio at risk.",
+    ],
+    ids=["plain", "allocation", "no-sizing-intent", "explicit-review-with-risk-budget"],
+)
+def test_portfolio_reviews_keep_dividend_persona(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "dividend-long-term-investor"
+    assert result["primary_workflow"]["id"] == "core-portfolio-weekly"
+    assert result["honest_gap"] is False
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "How many contracts for a SPY put 1% of my portfolio at risk?",
+        "How many shares do I need for a SPY put 1% of my portfolio at risk?",
+    ],
+    ids=["put-contract-risk-budget", "hedge-shares-risk-budget"],
+)
+def test_option_intent_excludes_portfolio_risk_budget_sizing(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] != "position-sizing-calculator"
+    assert result["suggested_skills"] == []
+
+
+@pytest.mark.parametrize(
     "query",
     [
         "How many shares should I buy if I risk 1% of my account?",

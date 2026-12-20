@@ -79,7 +79,11 @@ otherwise encodes precedence:
 - #19 last: standalone sizing calculators never hijack strategy research (#2),
   full Shapiro contrarian workflows (#3), portfolio reviews (#13), or short
   strategies (#1), while `no-api-path` (#4) acts as a constraint on sizing
-  requests (e.g. "Size a stock position with no API key").
+  requests (e.g. "Size a stock position with no API key"). A sizing goal with
+  portfolio risk-budget wording ("…with 1% of my portfolio at risk") still
+  routes to #19 when a sizing term or direct skill ID is present; a genuine
+  portfolio review keeps #13, and an option noun without a direct ID stays
+  excluded from sizing.
 
 ## Routing diagnostics and benchmark gate
 

@@ -240,6 +240,7 @@ _RISK_PERCENT = (
 _RISK_BUDGET = re.compile(
     rf"\bputs? (?:{_RISK_PERCENT}|\$\d[\d,.]*) at risk\b"
     rf"|{_RISK_PERCENT} (?:(?:is|are|will be) )?put at risk\b"
+    rf"|{_RISK_PERCENT} at risk\b"
     rf"|\brisk(?:ing|s)? {_RISK_PERCENT}"
 )
 _OPTION_INTENT = re.compile(
@@ -376,7 +377,7 @@ class Persona:
         if (
             self.name == "dividend-long-term-investor"
             and "my portfolio" in q
-            and any(term in q for term in _SIZING_EQUITY_EXPLICIT_TERMS)
+            and _has_sizing_intent(q)
         ):
             q = _RISK_BUDGET.sub(" ", q)
         if (
@@ -1532,6 +1533,7 @@ _SIZING_STOP_DISTANCE_TERMS: tuple[str, ...] = (
     "エントリーと損切り",
 )
 _SIZING_CONTRACT_UNIT = re.compile(r"\bcontracts?\b|枚")
+
 _SIZING_CALCULATOR_GUIDANCE: dict[str, dict[str, str]] = {
     "position-sizer": {
         "scope": "equity shares for long stock trades using stop distance or ATR (or Kelly stats)",
@@ -1594,6 +1596,25 @@ def _match_sizing_calculators(norm: str) -> list[str]:
     if is_vol_target:
         matched.append("volatility-target-sizer")
     return matched
+
+
+def _has_sizing_intent(norm: str) -> bool:
+    """A sizing goal, including risk-budget phrasing that names a portfolio.
+
+    Direct skill IDs always win. Otherwise sizing intent must not swallow the
+    separate option-intent exclusions, so an option noun (without a direct ID)
+    is not sizing.
+    """
+    if any(pattern.search(norm) for _, pattern in _SIZING_DIRECT_ID_PATTERNS):
+        return True
+    if _has_option_intent(norm):
+        return False
+    return (
+        any(term in norm for term in _SIZING_EQUITY_EXPLICIT_TERMS)
+        or any(term in norm for term in _SIZING_FUTURES_TERMS)
+        or any(term in norm for term in _SIZING_VOLATILITY_TERMS)
+        or any(term in norm for term in _SIZING_STOP_DISTANCE_TERMS)
+    )
 
 
 def _sizing_calculator_summary(skill_id: str, skill: dict[str, Any]) -> str:

@@ -580,3 +580,96 @@ def test_history_circuit_breaker_preserves_plan_restriction_reason(monkeypatch, 
     assert (
         session.stock_calls < 20 * 8
     )  # breaker skips calls; later annual successes reset _last_error
+
+
+def test_missing_holder_count_marks_i_unavailable_and_preserves_names_ownership(
+    monkeypatch, tmp_path
+):
+    def answer(url, blob):
+        if "symbol-positions-summary" in url and "S000" in blob:
+            return _Resp([{"ownershipPercent": 65}])
+        if "extract-analytics" in url and "S000" in blob:
+            return _Resp(
+                [
+                    {
+                        "investorName": "Berkshire Hathaway",
+                        "sharesNumber": 1000,
+                        "changeInSharesNumber": 0,
+                    }
+                ]
+            )
+        return _valid_answer(url, blob)
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 19, {"missing_data": 1})
+    row = next(row for row in payload["results"] if row["symbol"] == "S000")
+    result = row["i_component"]
+    assert result["num_holders"] is None
+    assert result["holder_count_error"] == "missing_data"
+    assert result["ownership_pct"] == 65
+    assert result["superinvestor_present"] is True
+    assert result["superinvestors"] == ["Berkshire Hathaway"]
+    assert result["total_shares_held"] == 1000
+    assert result["score"] == 0
+    assert "0 holders" not in result["interpretation"]
+    assert "holder count unavailable" in result["interpretation"]
+    assert row["evaluation_unavailable"] == {"I": "missing_data"}
+    assert "holders unavailable" in md
+
+
+@pytest.mark.parametrize(
+    ("raw_count", "reason"),
+    [
+        (None, "missing_data"),
+        ("200", "invalid_data"),
+        (True, "invalid_data"),
+        (200.5, "invalid_data"),
+        (-1, "invalid_data"),
+    ],
+)
+def test_null_or_malformed_holder_count_is_unavailable(monkeypatch, tmp_path, raw_count, reason):
+    def answer(url, blob):
+        if "symbol-positions-summary" in url and "S000" in blob:
+            return _Resp([{"investorsHolding": raw_count, "ownershipPercent": 65}])
+        return _valid_answer(url, blob)
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 19, {reason: 1})
+    row = next(row for row in payload["results"] if row["symbol"] == "S000")
+    assert row["i_component"]["num_holders"] is None
+    assert row["i_component"]["holder_count_error"] == reason
+    assert row["i_component"]["ownership_pct"] == 65
+    assert row["evaluation_unavailable"] == {"I": reason}
+
+
+def test_malformed_count_reason_wins_over_names_page_reason(monkeypatch, tmp_path):
+    def answer(url, blob):
+        if "symbol-positions-summary" in url and "S000" in blob:
+            return _Resp([{"investorsHolding": "200", "ownershipPercent": 65}])
+        if "extract-analytics" in url and "S000" in blob:
+            return _Resp([])
+        return _valid_answer(url, blob)
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 19, {"invalid_data": 1})
+    row = next(row for row in payload["results"] if row["symbol"] == "S000")
+    assert row["i_component"]["num_holders"] is None
+    assert row["i_component"]["holder_count_error"] == "invalid_data"
+    assert row["evaluation_unavailable"] == {"I": "invalid_data"}
+
+
+def test_genuine_zero_holder_count_with_empty_page_is_measured(monkeypatch, tmp_path):
+    def answer(url, blob):
+        if "symbol-positions-summary" in url and "S000" in blob:
+            return _Resp([{"investorsHolding": 0, "ownershipPercent": 65}])
+        if "extract-analytics" in url and "S000" in blob:
+            return _Resp([])
+        return _valid_answer(url, blob)
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 20, {})
+    row = next(row for row in payload["results"] if row["symbol"] == "S000")
+    assert row["i_component"]["num_holders"] == 0
+    assert row["i_component"]["holder_count_error"] is None
+    assert row["evaluation_unavailable"] == {}
+    assert "0 holders" in row["i_component"]["interpretation"]

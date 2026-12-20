@@ -425,6 +425,17 @@ class State:
         self._drop_names(ent)
         ent["versions"].append(self._version(ev))
         ent["event_id"] = ev["event_id"]
+        # A correction that omits occurred_at (a retrospective import normalizes
+        # it to None, a contemporaneous append to recorded_at) does not change
+        # the effective date; only an explicitly restated date moves it.
+        prior_occurred_at = ent["occurred_at"]
+        if ev["occurred_at"] is None or (
+            ev["capture"] == "contemporaneous" and ev["occurred_at"] == ev["recorded_at"]
+        ):
+            ent["occurred_at"] = prior_occurred_at
+        else:
+            ent["occurred_at"] = ev["occurred_at"]
+        ent["recorded_at"] = ev["recorded_at"]
         if ev["type"] == "event_retracted":
             ent["retracted"] = True
         else:

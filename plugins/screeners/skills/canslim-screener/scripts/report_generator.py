@@ -396,7 +396,12 @@ def format_stock_entry(rank: int, stock: dict) -> list[str]:
     # I component
     i_details = stock.get("i_component", {})
     i_score = i_details.get("score", 0)
-    i_holders = i_details.get("num_holders", "N/A")
+    i_holders = i_details.get("num_holders")
+    i_holders_str = (
+        f"{i_holders} holders"
+        if isinstance(i_holders, int) and not isinstance(i_holders, bool)
+        else ("holders unavailable" if i_details.get("holder_count_error") else "N/A holders")
+    )
     i_ownership = i_details.get("ownership_pct", "N/A")
     i_ownership_str = (
         f"{i_ownership:.1f}%" if isinstance(i_ownership, (int, float)) else str(i_ownership)
@@ -404,7 +409,7 @@ def format_stock_entry(rank: int, stock: dict) -> list[str]:
     i_superinvestor = "⭐ Superinvestor" if i_details.get("superinvestor_present") else ""
     lines.append(
         f"| 🅸 Institutional | {i_score}/100 | "
-        f"{i_holders} holders, {i_ownership_str} ownership {i_superinvestor} |"
+        f"{i_holders_str}, {i_ownership_str} ownership {i_superinvestor} |"
     )
 
     # M component

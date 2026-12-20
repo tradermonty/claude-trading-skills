@@ -417,7 +417,9 @@ def analyze_stock(
             institutional_holders, profile[0], symbol=symbol, use_finviz_fallback=True
         )
 
-        if isinstance(institutional_holders, dict) and institutional_holders.get(
+        if i_result.get("holder_count_error"):
+            unavailable["I"] = i_result["holder_count_error"]
+        elif isinstance(institutional_holders, dict) and institutional_holders.get(
             "top_holders_error"
         ):
             unavailable["I"] = institutional_holders["top_holders_error"]

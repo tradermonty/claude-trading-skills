@@ -314,8 +314,9 @@ def _redesign_hit(state, fam_id, overlapping_views):
         lineage = {rev["payload"]["hypothesis_id"]} | set(
             state.ancestors(rev["payload"]["hypothesis_id"])
         )
+        effective_seq = rev["versions"][-1]["seq"]
         if any(
-            v["payload"]["hypothesis_id"] in lineage and v["seq"] < rev["seq"]
+            v["payload"]["hypothesis_id"] in lineage and v["seq"] < effective_seq
             for v in overlapping_views
         ):
             hits.append(rev["id"])
@@ -327,8 +328,9 @@ def _redesign_hit(state, fam_id, overlapping_views):
             # A pivot that follows a view of its own lineage counts as a redesign even when
             # it does not cite the view. The lineage of the destination includes the source.
             lineage = {p["to_hypothesis_id"]} | set(state.ancestors(p["to_hypothesis_id"]))
+            effective_seq = dec["versions"][-1]["seq"]
             if any(
-                v["payload"]["hypothesis_id"] in lineage and v["seq"] < dec["seq"]
+                v["payload"]["hypothesis_id"] in lineage and v["seq"] < effective_seq
                 for v in overlapping_views
             ):
                 hits.append(dec["id"])

@@ -35,7 +35,7 @@ A replay is **identical** only when both runs have non-null equal code fingerpri
 
 Completeness comes from the family's latest effective `history_scope_declared`. No declaration means `unknown`. A `complete` declaration covers the existing log and all records in the **same import batch**, including dated and undated runs in either order.
 
-Only a later batch can contradict that declaration. A newly imported retrospective run with no occurrence date or a date on or after `covers_since` downgrades completeness to `partial` and raises `completeness_contradicted`. The journal uses sequence numbers to distinguish batches recorded in the same second.
+Only a later batch can contradict that declaration. A newly imported retrospective run with no occurrence date or a date on or after `covers_since` downgrades completeness to `partial` and raises `completeness_contradicted`. The journal uses sequence numbers to distinguish batches recorded in the same second. A correction that restates or changes a run's occurrence date is judged by that date: the effective run record keeps its original import position, and an as-of snapshot taken before the correction keeps the earlier completeness. A correction that omits `occurred_at` keeps the superseded event's date.
 
 When completeness is not `complete`, **every count** is reported as `{"observed_lower_bound": n, "total": "unknown"}` and `budget.remaining` is `null` with the reason `history_incomplete`. A bare total never appears.
 
