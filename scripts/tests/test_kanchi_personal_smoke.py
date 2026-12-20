@@ -41,6 +41,20 @@ else:
 """
 
 
+# Use the same skill ID to resolve the CLI under test and check the #507 inventory.
+def personal_cli(skill_id):
+    def register(test):
+        test.skill_id = skill_id
+        return test
+
+    return register
+
+
+@pytest.fixture
+def skill(request):
+    return Path(request.function.skill_id)
+
+
 def child(tmp_path, script, args=(), attempted=False, *, with_dependencies=False):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
@@ -125,7 +139,8 @@ def run_report(tmp_path, script, args, *, with_dependencies=False):
     return json.loads(report.read_text(encoding="utf-8"))
 
 
-def test_portfolio_offline_long_short(tmp_path):
+@personal_cli("portfolio-manager")
+def test_portfolio_offline_long_short(tmp_path, skill):
     source = tmp_path / "positions.csv"
     source.write_text(
         "symbol,asset_type,quantity,direction,price,currency\n"
@@ -134,7 +149,7 @@ def test_portfolio_offline_long_short(tmp_path):
     )
     report = run_report(
         tmp_path,
-        "portfolio-manager/scripts/review_csv.py",
+        skill / "scripts/review_csv.py",
         [
             "--input",
             str(source),
@@ -147,8 +162,9 @@ def test_portfolio_offline_long_short(tmp_path):
     assert report["provenance"]["source"] == "local_csv"
 
 
-def test_coach_offline_rule_violation(tmp_path):
-    scripts = Path("trade-performance-coach/scripts")
+@personal_cli("trade-performance-coach")
+def test_coach_offline_rule_violation(tmp_path, skill):
+    scripts = skill / "scripts"
     source = tmp_path / "trade.json"
     shutil.copyfile(
         ROOT / "skills" / scripts / "tests/fixtures/single_trade_rule_violation_loss.json", source
@@ -158,7 +174,8 @@ def test_coach_offline_rule_violation(tmp_path):
     assert {"stop_moved", "size_creep"} <= {t["tag"] for t in report["behavioral_pattern_tags"]}
 
 
-def test_drawdown_offline_partial_close(tmp_path):
+@personal_cli("drawdown-circuit-breaker")
+def test_drawdown_offline_partial_close(tmp_path, skill):
     state = tmp_path / "theses"
     state.mkdir()
     thesis = {
@@ -179,7 +196,7 @@ def test_drawdown_offline_partial_close(tmp_path):
     (state / f"{thesis['thesis_id']}.yaml").write_text(yaml.safe_dump(thesis), encoding="utf-8")
     report = run_report(
         tmp_path,
-        "drawdown-circuit-breaker/scripts/check_circuit_breaker.py",
+        skill / "scripts/check_circuit_breaker.py",
         [
             "--state-dir",
             str(state),
@@ -194,7 +211,8 @@ def test_drawdown_offline_partial_close(tmp_path):
     assert report["recommendation"] == "TRADING_ALLOWED"
 
 
-def test_memory_manual_ingest_persists_idea(tmp_path):
+@personal_cli("trader-memory-core")
+def test_memory_manual_ingest_persists_idea(tmp_path, skill):
     state = tmp_path / "theses"
     source = tmp_path / "idea.json"
     idea = {
@@ -209,7 +227,7 @@ def test_memory_manual_ingest_persists_idea(tmp_path):
     # Use the ingest CLI directly so no launcher can re-exec outside the socket guard.
     result = child(
         tmp_path,
-        ROOT / "skills/trader-memory-core/scripts/thesis_ingest.py",
+        ROOT / "skills" / skill / "scripts/thesis_ingest.py",
         ["--source", "manual", "--input", str(source), "--state-dir", str(state)],
         with_dependencies=True,
     )
@@ -222,7 +240,8 @@ def test_memory_manual_ingest_persists_idea(tmp_path):
     assert thesis["exit"]["stop_loss"] == 95
 
 
-def test_gate_journals_over_budget_order(tmp_path):
+@personal_cli("pre-trade-discipline-gate")
+def test_gate_journals_over_budget_order(tmp_path, skill):
     source, journal = tmp_path / "answers.json", tmp_path / "journal"
     candidate = {
         "symbol": "FICTA",
@@ -236,7 +255,7 @@ def test_gate_journals_over_budget_order(tmp_path):
     source.write_text(json.dumps({"candidates": [candidate]}), encoding="utf-8")
     report = run_report(
         tmp_path,
-        "pre-trade-discipline-gate/scripts/check_pre_trade_discipline.py",
+        skill / "scripts/check_pre_trade_discipline.py",
         ["--answers-file", str(source), "--journal-dir", str(journal), "--as-of", "2026-07-02"],
         with_dependencies=True,
     )
@@ -246,7 +265,8 @@ def test_gate_journals_over_budget_order(tmp_path):
     assert json.loads(entry.read_text(encoding="utf-8")) == report
 
 
-def test_weekly_digest_separates_open_trims_from_closed_pnl(tmp_path):
+@personal_cli("weekly-performance-digest")
+def test_weekly_digest_separates_open_trims_from_closed_pnl(tmp_path, skill):
     state = tmp_path / "theses"
     state.mkdir()
     for ticker, status, realized in [("FICTA", "CLOSED", 10), ("FICTB", "PARTIALLY_CLOSED", 5)]:
@@ -264,7 +284,7 @@ def test_weekly_digest_separates_open_trims_from_closed_pnl(tmp_path):
         (state / f"{thesis['thesis_id']}.yaml").write_text(yaml.safe_dump(thesis), encoding="utf-8")
     digest = run_report(
         tmp_path,
-        "weekly-performance-digest/scripts/generate_weekly_digest.py",
+        skill / "scripts/generate_weekly_digest.py",
         ["--state-dir", str(state), "--from-date", "2026-06-29", "--to-date", "2026-07-05"],
         with_dependencies=True,
     )
@@ -274,8 +294,8 @@ def test_weekly_digest_separates_open_trims_from_closed_pnl(tmp_path):
     assert digest["partial_trims"]["total_realized_pnl"] == 5
 
 
-def test_ideator_extracts_fictional_journal_evidence(tmp_path):
-    skill = Path("trade-hypothesis-ideator")
+@personal_cli("trade-hypothesis-ideator")
+def test_ideator_extracts_fictional_journal_evidence(tmp_path, skill):
     source = tmp_path / "input.json"
     shutil.copyfile(ROOT / "skills" / skill / "examples/example_input.json", source)
     report = run_report(
@@ -291,8 +311,8 @@ def test_ideator_extracts_fictional_journal_evidence(tmp_path):
     assert rejected in report["prompt_ready_text"]
 
 
-def test_ideator_recomputes_priority_from_fictional_card(tmp_path):
-    skill = Path("trade-hypothesis-ideator")
+@personal_cli("trade-hypothesis-ideator")
+def test_ideator_recomputes_priority_from_fictional_card(tmp_path, skill):
     examples = ROOT / "skills" / skill / "examples"
     sample = json.loads((examples / "example_output.json").read_text(encoding="utf-8"))
     (card,) = sample["hypotheses"]
@@ -312,7 +332,8 @@ def test_ideator_recomputes_priority_from_fictional_card(tmp_path):
     assert ranked["title"] in markdown
 
 
-def test_postmortem_classifies_manual_short_exit(tmp_path):
+@personal_cli("signal-postmortem")
+def test_postmortem_classifies_manual_short_exit(tmp_path, skill):
     source = tmp_path / "signals.json"
     signal = {
         "signal_id": "sig_ficta",
@@ -326,7 +347,7 @@ def test_postmortem_classifies_manual_short_exit(tmp_path):
     output = tmp_path / "reports"
     result = child(
         tmp_path,
-        ROOT / "skills/signal-postmortem/scripts/postmortem_recorder.py",
+        ROOT / "skills" / skill / "scripts/postmortem_recorder.py",
         [
             "--signals-file",
             str(source),

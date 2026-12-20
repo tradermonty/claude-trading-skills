@@ -583,6 +583,37 @@ See [packaged smoke outcomes](packaged-deps-smoke.md#evidence-outcomes-issue-507
 for the schema and remaining acceptance gaps. Issue #507 remains open until
 its full set of layers and coverage requirements is met.
 
+### Smoke and sample inventory
+
+[Smoke and sample coverage](smoke-sample-coverage.csv) gives each skill in
+`skills-index.yaml` one row. It records **definitions**. For actual outcomes
+check the PR test results and the nightly `deps-nightly-smoke.json` artifact.
+
+- `smoke` requires a nightly command selected by the runner, a synthetic CLI
+  test, or both. The current nightly commands check `--help` in a clean room.
+  They do not exercise data retrieval or analysis. The synthetic column names
+  the tests in `scripts/tests/test_kanchi_personal_smoke.py`.
+- `excluded` requires a reason. The nightly selects skills with required
+  third-party dependencies. A command outside that scope (`ineligible`),
+  a deferred command (`pending`), any skipped commands (`partial` or `skipped`)
+  or a skill with no executable script receives no nightly credit. A separate
+  synthetic CLI test still counts. For example, `portfolio-manager` exercises
+  CSV holdings in PR CI while its live broker probe is skipped.
+- Weekly samples are `unavailable` until #506 supplies reviewed definitions.
+  The personal skills are `excluded-personal` from that live layer. Before
+  claiming `sample` or `both`, connect the inventory check to the reviewed
+  sample manifest. Workflow replays, ordinary unit tests, imports and static
+  examples are outside these counts.
+
+When adding or renaming a skill, update the CSV in the same PR. Match the
+nightly field to the command(s) in `scripts/check_skill_deps.py`, or record
+the applicable gap. For new synthetic cases, bind the test to its CLI with
+`@personal_cli("skill-id")` and the `skill` fixture, or use the Kanchi manifest.
+Join multiple commands or tests with ` + `. Run
+`python3 -m pytest -q scripts/tests/test_smoke_sample_coverage.py scripts/tests/test_kanchi_personal_smoke.py`.
+The existing `repo-scripts` CI row rejects missing, duplicate and retired IDs,
+unsupported coverage claims and exclusions without reasons.
+
 ### Offline personal CLI checks
 
 Run `python3 -m pytest scripts/tests/test_kanchi_personal_smoke.py -q`
