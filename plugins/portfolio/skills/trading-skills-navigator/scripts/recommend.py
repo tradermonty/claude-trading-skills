@@ -240,7 +240,8 @@ _RISK_PERCENT = (
 _RISK_BUDGET = re.compile(
     rf"\bputs? (?:{_RISK_PERCENT}|\$\d[\d,.]*) at risk\b"
     rf"|{_RISK_PERCENT} (?:(?:is|are|will be) )?put at risk\b"
-    rf"|{_RISK_PERCENT} (?:(?:is|are|will be) )?at risk\b"
+    # "with/if N% ... at risk" is a budget; "now that N% is at risk" is a state.
+    rf"|\b(?:with|if) {_RISK_PERCENT} (?:(?:is|are|will be) )?at risk\b"
     rf"|\brisk(?:ing|s)? {_RISK_PERCENT}"
 )
 _OPTION_INTENT = re.compile(
@@ -1132,6 +1133,7 @@ PERSONAS: tuple[Persona, ...] = (
         ),
     ),
 )
+_SIZING_PERSONA = next(p for p in PERSONAS if p.name == "position-sizing-calculator")
 
 
 # ---------------------------------------------------------------------------
@@ -1600,12 +1602,17 @@ def _without_sizing_risk_budget(q: str) -> str:
     review. The budget is removed only if the position-sizing persona (which
     owns the direct sizer IDs and sizing phrases) matches what remains, so a
     plain question such as "Is 1% of my portfolio at risk?" keeps its routing.
+    Option intent is judged on the original text, because the budget pattern
+    can consume the word "put".
     """
+    if _has_option_intent(q) and not any(
+        pattern.search(q) for _, pattern in _SIZING_DIRECT_ID_PATTERNS
+    ):
+        return q
     stripped = _RISK_BUDGET.sub(" ", q)
     if stripped == q:
         return q
-    sizing = next(p for p in PERSONAS if p.name == "position-sizing-calculator")
-    return stripped if sizing.matches(stripped) else q
+    return stripped if _SIZING_PERSONA.matches(stripped) else q
 
 
 def _sizing_calculator_summary(skill_id: str, skill: dict[str, Any]) -> str:

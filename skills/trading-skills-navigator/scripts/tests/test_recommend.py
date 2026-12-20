@@ -1957,8 +1957,17 @@ def test_portfolio_risk_budget_variants_route_to_sizing(
     [
         "Is 1% of my portfolio at risk with a high-ATR stock?",
         "Is 1% of my portfolio at risk with futures exposure?",
+        "Should I cut position size now that 5% of my portfolio is at risk from a market top?",
+        "Is 5% of my portfolio at risk from concentration? How many shares should I trim?",
+        "How many contracts for a SPY put 1% of my portfolio at risk?",
     ],
-    ids=["high-atr-substring", "futures-exposure"],
+    ids=[
+        "high-atr-substring",
+        "futures-exposure",
+        "risk-state-not-budget",
+        "risk-question-then-trim",
+        "put-option-keeps-route",
+    ],
 )
 def test_portfolio_risk_question_without_sizing_persona_stays_dividend(
     repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str

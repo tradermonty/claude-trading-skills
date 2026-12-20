@@ -80,12 +80,14 @@ otherwise encodes precedence:
   full Shapiro contrarian workflows (#3), portfolio reviews (#13), or short
   strategies (#1), while `no-api-path` (#4) acts as a constraint on sizing
   requests (e.g. "Size a stock position with no API key"). A sizing goal with
-  portfolio risk-budget wording ("…with 1% of my portfolio at risk") still
-  routes to #19 when the rest of the query matches the sizing persona's own
-  terms or a direct skill ID. Otherwise the budget is not stripped, so "Is 1%
-  of my portfolio at risk with a high-ATR stock?" keeps #13. A genuine
-  portfolio review keeps #13, and an option noun without a direct ID stays
-  excluded from sizing.
+  portfolio risk-budget wording ("…with 1% of my portfolio at risk", "…if 1%
+  of my portfolio is at risk") still routes to #19 when the rest of the query
+  matches the sizing persona's own terms or a direct skill ID. Otherwise the
+  budget is not stripped, so "Is 1% of my portfolio at risk with a high-ATR
+  stock?" keeps #13. A risk state without "with" or "if" ("now that 5% of my
+  portfolio is at risk") is not a budget and keeps #13. A genuine portfolio
+  review keeps #13, and an option noun without a direct ID keeps the query
+  out of sizing, so it is never stripped down to an unmatched query.
 
 ## Routing diagnostics and benchmark gate
 
