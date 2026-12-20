@@ -573,6 +573,35 @@ def _validate_equity_actual_prices(thesis: dict, *, allow_legacy_short: bool = F
             )
 
 
+def _validate_invalidated_remainder(thesis: dict, position: dict) -> None:
+    """An INVALIDATED position may keep open quantity only when it is recorded unpriced.
+
+    The final ledger entry or outcome must carry ``unpriced_shares`` (equity) or
+    ``unpriced_contracts`` (futures) equal to the open remainder. A terminal thesis
+    must not silently keep shares or contracts that were never priced.
+    """
+    history = thesis.get("status_history") or []
+    last = history[-1] if history else {}
+    outcome = thesis.get("outcome") or {}
+    if _is_futures(thesis):
+        remaining = position.get("quantity_remaining")
+        marker = outcome.get("unpriced_contracts")
+        if marker is None:
+            marker = last.get("unpriced_contracts")
+        field = "quantity_remaining"
+    else:
+        remaining = position.get("shares_remaining")
+        marker = outcome.get("unpriced_shares")
+        if marker is None:
+            marker = last.get("unpriced_shares")
+        field = "shares_remaining"
+    if remaining is not None and remaining > 0 and marker != remaining:
+        raise ValueError(
+            f"INVALIDATED thesis keeps {field}={remaining} without recording the "
+            "remainder as unpriced"
+        )
+
+
 def _validate_thesis(thesis: dict, *, allow_legacy_short: bool = False) -> None:
     """JSON Schema + business invariants. Called by _save_thesis()."""
     schema = _get_schema()
@@ -706,6 +735,7 @@ def _validate_thesis(thesis: dict, *, allow_legacy_short: bool = False) -> None:
         exit_date = exit_data.get("actual_date")
         if entry_date and exit_date and _parse_dt(exit_date) < _parse_dt(entry_date):
             raise ValueError("exit.actual_date must be >= entry.actual_date")
+        _validate_invalidated_remainder(thesis, position)
 
     # -- status_history monotonic check --
     history = thesis.get("status_history", [])

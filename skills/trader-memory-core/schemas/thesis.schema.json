@@ -77,7 +77,9 @@
           "quantity_sold": {"type": "integer", "exclusiveMinimum": 0},
           "price": {"type": "number"},
           "proceeds": {"type": "number"},
-          "realized_pnl": {"type": "number"}
+          "realized_pnl": {"type": "number"},
+          "unpriced_shares": {"type": "number", "exclusiveMinimum": 0},
+          "unpriced_contracts": {"type": "integer", "exclusiveMinimum": 0}
         }
       }
     },
@@ -254,7 +256,9 @@
         "mae_pct": {"type": ["number", "null"]},
         "mfe_pct": {"type": ["number", "null"]},
         "mae_mfe_source": {"type": ["string", "null"]},
-        "lessons_learned": {"type": ["string", "null"]}
+        "lessons_learned": {"type": ["string", "null"]},
+        "unpriced_shares": {"type": ["number", "null"]},
+        "unpriced_contracts": {"type": ["integer", "null"]}
       }
     }
   },

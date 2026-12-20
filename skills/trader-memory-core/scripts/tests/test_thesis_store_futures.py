@@ -350,6 +350,47 @@ def test_futures_terminate_never_returns_per_unit_value(tmp_path: Path):
     assert t["outcome"]["pnl_dollars"] == 1500.0
 
 
+def test_futures_terminate_partially_closed_price_without_date_uses_cumulative_path(
+    tmp_path: Path,
+):
+    """#1189: priced futures INVALIDATED without --actual-date uses the cumulative path."""
+    tid = _active_futures(tmp_path, contracts=4, multiplier=50, entry_price=5000.0)
+    thesis_store.trim(tmp_path, tid, 2, 5100.0, "2026-05-10")  # realized +10000
+    t = thesis_store.terminate(
+        tmp_path, tid, "INVALIDATED", "broke", actual_price=4950.0
+    )  # remaining 2 @ 4950 → −5000
+    assert t["status"] == "INVALIDATED"
+    assert t["outcome"]["pnl_dollars"] == 5000.0
+    assert t["outcome"]["pnl_pct"] == 0.5  # 5000 / (5000 × 50 × 4) × 100
+    assert t["position"]["quantity_remaining"] == 0
+
+
+def test_futures_terminate_partially_closed_without_price_keeps_realized_and_marks_unpriced(
+    tmp_path: Path,
+):
+    """#1189: no-price futures invalidation keeps trim P&L and records open contracts."""
+    tid = _active_futures(tmp_path, contracts=4, multiplier=50, entry_price=5000.0)
+    thesis_store.trim(tmp_path, tid, 2, 4950.0, "2026-05-10")  # realized −5000
+    t = thesis_store.terminate(tmp_path, tid, "INVALIDATED", "broke")
+    assert t["status"] == "INVALIDATED"
+    assert t["outcome"]["pnl_dollars"] == -5000.0
+    assert t["outcome"]["pnl_pct"] == -0.5
+    assert t["outcome"]["unpriced_contracts"] == 2
+    assert t["position"]["quantity_remaining"] == 2
+    assert t["status_history"][-1]["unpriced_contracts"] == 2
+    assert "realized_pnl" not in t["status_history"][-1]
+
+
+def test_futures_invalidated_with_open_contracts_requires_unpriced_marker(tmp_path: Path):
+    tid = _active_futures(tmp_path, contracts=4, multiplier=50, entry_price=5000.0)
+    thesis_store.trim(tmp_path, tid, 2, 4950.0, "2026-05-10")
+    t = thesis_store.terminate(tmp_path, tid, "INVALIDATED", "broke")
+    t["outcome"].pop("unpriced_contracts")
+    t["status_history"][-1].pop("unpriced_contracts")
+    with pytest.raises(ValueError, match="remainder as unpriced"):
+        thesis_store.validate_thesis(t)
+
+
 def test_futures_trim_never_touches_shares_key(tmp_path: Path):
     """trim() on a futures thesis succeeds without ever touching
     position['shares'] (which doesn't exist on a futures thesis — the

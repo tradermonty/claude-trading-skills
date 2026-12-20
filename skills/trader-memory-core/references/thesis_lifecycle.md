@@ -79,7 +79,12 @@ Any non-terminal status can transition to `INVALIDATED`:
 - Use `close()` (from `ACTIVE` or `PARTIALLY_CLOSED`), `trim()` selling the
   whole remainder, or `terminate(terminal_status="CLOSED")` to reach `CLOSED`.
 - Use `terminate(terminal_status="INVALIDATED")` to reach `INVALIDATED`
-  (cumulative P&L when price+date supplied; otherwise the legacy no-P&L path).
+  (cumulative P&L when a price is supplied; a missing `--actual-date` defaults to
+  the event date). Without a price, P&L already realized by trims stays in
+  `outcome` and the open remainder is recorded as `unpriced_shares` (or
+  `unpriced_contracts` for futures) on the final ledger entry and in `outcome`.
+  A terminal `INVALIDATED` record may keep an open remainder only when it is
+  recorded as unpriced.
 
 ## CLI Access
 
