@@ -294,9 +294,33 @@ def test_grade_filtered_empty_remains_quiet_and_does_not_fetch(tmp_path, monkeyp
     assert not output.exists()
 
 
-@pytest.mark.parametrize("gap", [True, float("nan"), float("inf"), -float("inf")])
-def test_existing_numeric_and_date_policy_is_not_tightened(gap):
-    record = {**GOOD, "gap_pct": gap, "earnings_date": "2026-99-99", "extra": {"kept": True}}
+@pytest.mark.parametrize("gap", [True, False, float("nan"), float("inf"), -float("inf"), "5", None])
+def test_invalid_gap_pct_is_rejected(gap, caplog):
+    record = {**GOOD, "gap_pct": gap}
+    assert mod.validate_input_json({"schema_version": "1.0", "results": [record, GOOD]}) == [GOOD]
+    assert "gap_pct must be a finite number" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "earnings_date",
+    [
+        "2026-02-30",
+        "2026-99-99",
+        "2026-9-3",
+        "20260903",
+        "2026-W01-1",
+        "2026-01-01T00:00",
+        20260101,
+    ],
+)
+def test_invalid_earnings_date_is_rejected(earnings_date, caplog):
+    record = {**GOOD, "earnings_date": earnings_date}
+    assert mod.validate_input_json({"schema_version": "1.0", "results": [record, GOOD]}) == [GOOD]
+    assert "earnings_date" in caplog.text
+
+
+def test_valid_extra_fields_are_kept():
+    record = {**GOOD, "extra": {"kept": True}}
     assert mod.validate_input_json({"schema_version": "1.0", "results": [record]})[0] is record
 
 

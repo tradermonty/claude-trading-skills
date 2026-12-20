@@ -27,7 +27,7 @@ import logging
 import math
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from numbers import Real
 from typing import NoReturn, Optional
 
@@ -237,15 +237,27 @@ def validate_input_json(data: dict) -> list[dict]:
         errors = []
         if not isinstance(record["symbol"], str) or not record["symbol"].strip():
             errors.append("symbol must be a non-empty string")
-        if not isinstance(record["earnings_date"], str) or len(record["earnings_date"]) != 10:
+        earnings_date = record["earnings_date"]
+        if not isinstance(earnings_date, str) or len(earnings_date) != 10:
             errors.append("earnings_date must be YYYY-MM-DD string")
+        else:
+            try:
+                if date.fromisoformat(earnings_date).isoformat() != earnings_date:
+                    raise ValueError
+            except ValueError:
+                errors.append("earnings_date must be a valid YYYY-MM-DD date")
         if (
             not isinstance(record["earnings_timing"], str)
             or record["earnings_timing"] not in valid_timings
         ):
             errors.append("earnings_timing must be bmo, amc, or unknown")
-        if not isinstance(record["gap_pct"], (int, float)):
-            errors.append("gap_pct must be numeric")
+        gap_pct = record["gap_pct"]
+        if (
+            isinstance(gap_pct, bool)
+            or not isinstance(gap_pct, (int, float))
+            or (isinstance(gap_pct, float) and not math.isfinite(gap_pct))
+        ):
+            errors.append("gap_pct must be a finite number")
         if not isinstance(record["grade"], str) or record["grade"] not in valid_grades:
             errors.append("grade must be A, B, C, or D")
 
