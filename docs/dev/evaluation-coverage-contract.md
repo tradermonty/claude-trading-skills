@@ -188,6 +188,15 @@ symbol needs both growth and key metrics to count as evaluated.
   eligible history is `missing_data`, and fewer than four eligible years (or no
   four consecutive years) are `insufficient_history`; none of these is a measured
   rejection. A finite CAGR below `--min-div-growth` is a measured rejection.
+  Four consecutive eligible years whose CAGR is not finite (overflow) are
+  `invalid_data`.
+- Exit-code consequence: a zero-result run that includes a `missing_data` or
+  `insufficient_history` dividend symbol exits 1 with `incomplete_evaluation`
+  instead of exit 0. This is not a provider failure; the screener cannot tell a
+  non-payer from a missing response. FMP-only mode has no dividend pre-filter,
+  so non-payers are common there and such runs usually report partial coverage;
+  `--use-finviz` pre-filters on yield and dividend growth. With
+  `--min-div-growth 0`, a 0.0% CAGR passes the dividend gate.
 - Growth uses the first four annual income statements in their original order.
   A non-object in those four positions is `invalid_data`. An older row cannot
   replace it, and that window cannot trigger a growth rejection. The first and

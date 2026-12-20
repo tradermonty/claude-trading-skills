@@ -194,14 +194,20 @@ def _dividend_reason(history, cagr, annual) -> Optional[str]:
 
     Malformed payments or an unusable sum are invalid_data; an empty eligible history is
     missing_data; fewer than four eligible years (or no four consecutive years) is
-    insufficient_history. A finite CAGR returns None: the caller applies the threshold.
+    insufficient_history. Four consecutive eligible years with an unusable CAGR (overflow)
+    are invalid_data. A finite CAGR returns None: the caller applies the threshold.
     """
     rows = regular_dividends(history, date.today(), completed_only=True)
-    if rows is None or annual_totals(rows) is None:
+    totals = None if rows is None else annual_totals(rows)
+    if totals is None:
         return "invalid_data"
     if not rows:
         return "missing_data"
     if not (_finite_number(cagr) and _finite_number(annual) and annual > 0):
+        years = sorted(totals)[-4:]
+        if len(years) == 4 and years == list(range(years[0], years[0] + 4)):
+            # Four consecutive eligible years exist, so the CAGR itself was unusable.
+            return "invalid_data"
         return "insufficient_history"
     return None
 
@@ -1200,9 +1206,8 @@ def screen_dividend_growth_pullbacks(
         )
         if div_cagr is None or not annual_dividend:
             print("  ⚠️  Dividend CAGR or annual dividend not measurable", file=sys.stderr)
-            not_evaluated[symbol] = (
-                _dividend_reason(dividend_history, div_cagr, annual_dividend) or "invalid_data"
-            )
+            # Always a reason here: a missing CAGR or annual amount is never "measurable".
+            not_evaluated[symbol] = _dividend_reason(dividend_history, div_cagr, annual_dividend)
             continue
 
         if div_cagr < min_div_growth:
