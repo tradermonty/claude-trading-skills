@@ -5,7 +5,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 ## [Unreleased]
 
 - Finviz Screener checks public presets and duplicate fields, corrects dividend, VCP and recovery screens, and adds ETF routing, signals and ticker lists. Run separate public searches for multiple themes (#1175).
-
+- CANSLIM Screener flags missing or invalid 13F holder counts as unavailable, keeps confirmed ownership and holder evidence, and distinguishes an unknown count from a reported zero. The composite uses a 0-point placeholder for an incomplete count in the FMP summary (#1169).
+- The English and Japanese READMEs now link directly to the skill catalogs, explain how to use an individual skill when the browser plugin is unavailable, and distinguish the offline demo from public CSV downloads (#1104).
 - Quality dashboard: measure the `dual_axis_score_distribution` metric from a new weekly `dual-axis-score-report.yml` artifact. The collector runs the deterministic auto axis for every catalog skill with tests skipped, validates exact catalog coverage and run/artifact identity, and renders the 90-100 / 80-89 / 70-79 / below-70 counts with an explicit auto-axis label. Missing, expired or catalog-mismatched reports stay `not-yet-measured`; malformed reports fail the refresh. Snapshot schema version is 3 (Refs #298).
 - Quality dashboard: the English and Japanese pages now show how many workflows completed both offline replay paths in CI, alongside the inventory count and a link to the measured run (#298).
 - Value Dividend Screener excludes FINVIZ quotes with a missing or mismatched ticker before enrichment and ranking. These requests still count as invalid data in evaluation coverage (#1153).
@@ -17,6 +18,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 - manifoldbt-backtester: a closing fill that overshoots flat by float dust (buy 0.3, sell 0.1, sell 0.2) no longer opens a dust-sized reverse position, which the next entry closed as an extra round trip and which distorted the trade count, win rate and average loss.
 
 - Backtest Expert and Edge Strategy Reviewer now ask how many strategy variants were tested, including rejected ones. They flag incomplete histories in conversation and keep the existing scores and verdicts (#1011).
+- Strategy Research Journal uses corrected run dates to check history completeness and remaining trial budgets. It also flags design changes recorded after an overlapping holdout view, even when the change corrects an earlier revision (#1167, #1168).
 - Edge Strategy Reviewer now shows median net excess and the observed date range in empirical review summaries. Documented the median gate and tested the US market date across midnight UTC (#1069).
 - `scripts/sync_plugin_skills.py --check` (CI and the `plugin-skills-drift` pre-commit hook) now compares the "(N skills" count in each plugin description with the skills listed in its Codex manifest: both `plugin.json` files of every plugin and its entry in `.claude-plugin/marketplace.json`. Replayed on 7de330dd it reports the three backtesting descriptions that said 14 skills for 15, the drift in #1073. The hook also runs when only the marketplace file changes.
 - Claude directory edition 0.2.4: the directory refused 0.2.3 for `market-news-analyst/SKILL.md` again, so that file goes back to the live 0.1.1 text byte for byte, including its longer description. A new `live_unchanged` manifest map records its sha256; the builder skips the text policy for that file only while it still matches.

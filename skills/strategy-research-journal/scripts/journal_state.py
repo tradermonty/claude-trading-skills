@@ -429,6 +429,9 @@ class State:
             ent["retracted"] = True
         else:
             ent["payload"] = ev["payload"]
+            # The occurrence date follows the effective payload. Keep the original
+            # capture, sequence and batch for deciding when a run was imported.
+            ent["occurred_at"] = ev["occurred_at"]
             self._add_refs(ev["event_id"], ent["type"], ev["payload"])
             self._register_names(ent)
 

@@ -23,11 +23,6 @@
   ],
   "exceptions": [
     {
-      "path": "skills/canslim-screener/scripts/calculators/institutional_calculator.py",
-      "line": "# ownership endpoints return 402 \"Restricted\" and the legacy /api/v3",
-      "reason": "Historical schema/endpoint explanation only; no legacy request or fallback is executed by this reference."
-    },
-    {
       "path": "skills/crypto-regime-analyzer/scripts/data_client.py",
       "line": "COINGECKO_BASE = \"https://api.coingecko.com/api/v3\"",
       "reason": "CoinGecko API version 3, a different provider; not an FMP legacy endpoint."
