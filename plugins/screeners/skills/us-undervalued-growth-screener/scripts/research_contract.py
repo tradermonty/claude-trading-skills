@@ -25,6 +25,7 @@ try:
         CONTRACT_REVISION,
         RUNTIME_FINGERPRINT,
         SCHEMA_VERSION,
+        SELECTION_LOGIC_VERSION,
         SKILL_VERSION,
         runtime_metadata,
     )
@@ -40,6 +41,7 @@ except ModuleNotFoundError:  # Supports importlib-based unit loading.
     CONTRACT_REVISION = _version_module.CONTRACT_REVISION
     RUNTIME_FINGERPRINT = _version_module.RUNTIME_FINGERPRINT
     SCHEMA_VERSION = _version_module.SCHEMA_VERSION
+    SELECTION_LOGIC_VERSION = _version_module.SELECTION_LOGIC_VERSION
     SKILL_VERSION = _version_module.SKILL_VERSION
     runtime_metadata = _version_module.runtime_metadata
 
@@ -443,7 +445,7 @@ def validate_market_context(
         review.append("market_context.sector_cycle_notes must be an array")
 
     source_ids = context.get("source_ids")
-    if not _sources_resolve(source_ids, source_index) or len(source_ids) < 2:
+    if not _sources_resolve(source_ids, source_index) or len(set(source_ids)) < 2:
         review.append("market_context.source_ids must resolve to at least two sources")
         source_ids = []
 
@@ -611,6 +613,42 @@ def _load_jsonl_artifact(
             continue
         rows.append(dict(value))
     return rows, digest, review
+
+
+def _validate_selection_commitment(
+    deep_plan: Mapping[str, Any],
+    audit: Mapping[str, Any],
+    selected_symbols: Sequence[str],
+    max_deep_dives: int | None,
+    review: list[str],
+) -> None:
+    commitment_payload = _mapping(deep_plan.get("commitment_payload"))
+    payload_version = _text(commitment_payload.get("selection_logic_version"))
+    version_mismatch = payload_version != SELECTION_LOGIC_VERSION
+    expected_payload = {
+        "analysis_as_of": _text(audit.get("analysis_as_of")),
+        "max_deep_dive_candidates": max_deep_dives,
+        "selection_logic_version": SELECTION_LOGIC_VERSION,
+        "selected_symbols": sorted(selected_symbols),
+    }
+    if version_mismatch:
+        review.append(
+            "screening_audit.deep_dive_plan.commitment_payload.selection_logic_version must be "
+            f"{SELECTION_LOGIC_VERSION!r} (got {payload_version!r}); "
+            "rerun the broad screen with the current runtime"
+        )
+        return
+    if commitment_payload != expected_payload:
+        review.append(
+            "screening_audit.deep_dive_plan.commitment_payload does not match selected set"
+        )
+    expected_commitment_sha = hashlib.sha256(
+        json.dumps(expected_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    if (_text(deep_plan.get("selected_set_sha256")) or "").lower() != expected_commitment_sha:
+        review.append(
+            "screening_audit.deep_dive_plan.selected_set_sha256 does not match commitment payload"
+        )
 
 
 def validate_screening_audit(
@@ -976,23 +1014,7 @@ def validate_screening_audit(
     max_deep_dives = _integer(deep_plan.get("max_deep_dive_candidates"))
     if max_deep_dives != _integer(_mapping(audit.get("filters")).get("max_deep_dive_candidates")):
         review.append("screening_audit.deep_dive_plan.max_deep_dive_candidates must match filters")
-    commitment_payload = _mapping(deep_plan.get("commitment_payload"))
-    expected_payload = {
-        "analysis_as_of": _text(audit.get("analysis_as_of")),
-        "max_deep_dive_candidates": max_deep_dives,
-        "selected_symbols": sorted(selected_symbols),
-    }
-    if commitment_payload != expected_payload:
-        review.append(
-            "screening_audit.deep_dive_plan.commitment_payload does not match selected set"
-        )
-    expected_commitment_sha = hashlib.sha256(
-        json.dumps(expected_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
-    if (_text(deep_plan.get("selected_set_sha256")) or "").lower() != expected_commitment_sha:
-        review.append(
-            "screening_audit.deep_dive_plan.selected_set_sha256 does not match commitment payload"
-        )
+    _validate_selection_commitment(deep_plan, audit, selected_symbols, max_deep_dives, review)
     declared_not_in_universe = sorted(
         str(value).upper() for value in _list(candidate_section.get("symbols_not_in_universe"))
     )
@@ -1642,6 +1664,95 @@ def validate_cash_consistency(
     )
 
 
+def _fmp_entries_with_conflicts(
+    sources: Any, label: str
+) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    entries: dict[str, dict[str, Any]] = {}
+    seen_canonical: dict[str, str] = {}
+    conflicts: list[str] = []
+    for raw in _list(sources):
+        if not isinstance(raw, Mapping):
+            continue
+        source_id = _text(raw.get("id"))
+        if not source_id or not source_id.startswith("fmp-"):
+            continue
+        canonical = _canonical_source_json(raw)
+        if source_id in seen_canonical:
+            if seen_canonical[source_id] != canonical and _normalized_source_definition(
+                entries[source_id]
+            ) == _normalized_source_definition(raw):
+                conflicts.append(
+                    f"{label} has conflicting fmp-* source definitions for {source_id!r}"
+                )
+            continue
+        seen_canonical[source_id] = canonical
+        entries[source_id] = dict(raw)
+    return entries, conflicts
+
+
+def _canonical_source_json(entry: Mapping[str, Any]) -> str:
+    return json.dumps(dict(entry), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _normalized_source_definition(source: Mapping[str, Any]) -> dict[str, Any]:
+    normalized = deepcopy(dict(source))
+    source_id = _text(source.get("id"))
+    if source_id:
+        normalized["id"] = source_id
+    normalized["kind"] = (_text(source.get("kind")) or "").lower()
+    normalized["tier"] = _integer(source.get("tier"))
+    return normalized
+
+
+def _fmp_cross_candidate_conflicts(
+    candidates: Any, global_sources: Any, global_index: Mapping[str, Any]
+) -> list[str]:
+    """Raw canonical ``fmp-*`` conflicts across candidate and global ledgers.
+
+    Normalized global-vs-candidate conflicts and normalized within-ledger
+    duplicates are already reported by ``validate_source_ledger``. This
+    additionally catches raw within-ledger duplicates, candidates that disagree
+    with each other, and global-vs-candidate entries whose raw canonical JSON
+    differs even when normalization would equate them.
+    """
+    global_entries, global_conflicts = _fmp_entries_with_conflicts(global_sources, "global_sources")
+    conflicts: list[str] = list(global_conflicts)
+    seen: dict[str, tuple[str, str]] = {}
+    for position, raw in enumerate(_list(candidates)):
+        candidate = _mapping(raw)
+        symbol = (
+            _text(_mapping(candidate.get("identity")).get("symbol")) or f"candidates[{position}]"
+        ).upper()
+        candidate_entries, candidate_conflicts = _fmp_entries_with_conflicts(
+            candidate.get("sources"), f"candidate {symbol}"
+        )
+        conflicts.extend(candidate_conflicts)
+        for source_id, entry in candidate_entries.items():
+            canonical = _canonical_source_json(entry)
+            if source_id in global_index:
+                global_entry = global_entries.get(source_id)
+                if global_entry is None:
+                    continue
+                if _canonical_source_json(global_entry) == canonical:
+                    continue
+                if _normalized_source_definition(global_entry) == _normalized_source_definition(
+                    entry
+                ):
+                    conflicts.append(
+                        f"shared fmp-* source {source_id!r} differs in raw form between "
+                        f"global_sources and candidate {symbol}"
+                    )
+                continue
+            if source_id not in seen:
+                seen[source_id] = (symbol, canonical)
+            elif seen[source_id][1] != canonical:
+                conflicts.append(
+                    f"shared fmp-* source {source_id!r} differs between "
+                    f"candidate {seen[source_id][0]} and candidate {symbol}"
+                )
+    return list(dict.fromkeys(conflicts))
+
+
 def validate_and_normalize_snapshot(
     payload_raw: Mapping[str, Any],
     *,
@@ -1687,7 +1798,10 @@ def validate_and_normalize_snapshot(
         config,
     )
 
-    global_review = source_review + market_review + audit_review
+    cross_fmp_review = _fmp_cross_candidate_conflicts(
+        payload.get("candidates"), payload.get("global_sources"), global_index
+    )
+    global_review = source_review + market_review + audit_review + cross_fmp_review
     global_warnings = source_warnings + market_warnings + audit_warnings
     selected_symbols = set(screening_audit.get("actual_selected_symbols") or [])
 

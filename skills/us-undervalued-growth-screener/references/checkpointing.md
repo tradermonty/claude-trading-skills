@@ -25,7 +25,18 @@ Write state atomically. Every state and audit carries v3.5 runtime metadata.
 
 ## Initialize
 
-Use `manage_run_state.py init` with live market context, source ledger, price basis, and optional base repository commit.
+Build `market-context.json` and `global-sources.json` before running the pipeline, then pre-check them:
+
+```bash
+python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py precheck \
+  --analysis-as-of 2026-08-22T14:00:00-07:00 \
+  --market-context market-context.json \
+  --global-sources global-sources.json
+```
+
+`precheck` (and `init`, `set-screening-audit`, `assemble`) require `market_context.as_of`, timezone-aware ISO-8601 timestamps, every source `retrieved_at` (plus `published_at` and `data_as_of` when present) at or before `analysis_as_of`, and `market_context.source_ids` resolving to at least two distinct global source IDs. A passing pre-check is not full contract validity: it does not check summary text, required numeric fields, staleness windows, or the source-ledger tier/kind/URL/supports schema.
+
+Use `manage_run_state.py init` with live market context, source ledger, price basis, and optional base repository commit. The audit's `deep_dive_plan.commitment_payload` records `selection_logic_version` (the current selection logic token) as part of the hashed selected set; a missing or different token blocks both attachment and resumption. Rerun the broad screen with the current runtime. If no candidates are verified, attach the new audit with `set-screening-audit`. Otherwise initialize a new run directory and verify candidates against the new audit.
 
 ## Attach the Audit
 
@@ -55,6 +66,8 @@ Limits that are documented rather than handled:
 ## Save Every Selected Candidate
 
 For each selected symbol, save a draft early and replace it with a verified record after primary-source review. A selected company that becomes an M&A exclusion still receives a verified `excluded` candidate record.
+
+Shared `fmp-*` source entries must be identical across the global ledger and every stored candidate ledger. `save-candidate` and `assemble` compare them as canonical JSON (sorted keys, compact separators, ordering-independent rather than literal bytes) and reject a conflicting definition with the source ID and both origins. Duplicate conflicting `fmp-*` IDs within one ledger are also rejected; non-`fmp-` IDs are not checked by this gate. Re-saving a symbol may replace its own previous checkpoint; it is still compared against the global ledger and the other candidates. A missing stored candidate file is a hard error. `research_contract.validate_and_normalize_snapshot` repeats the cross-candidate `fmp-*` check at the publication gate for hand-assembled snapshots.
 
 ## Funnel Counts
 

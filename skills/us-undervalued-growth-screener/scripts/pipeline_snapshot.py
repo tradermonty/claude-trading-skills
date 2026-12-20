@@ -26,6 +26,7 @@ from pipeline_common import (
     _text,
     _write_json,
     _write_jsonl,
+    quality_probe_income_statement_enabled,
 )
 from pipeline_enrichment import (
     _is_foreign_private_issuer,
@@ -219,6 +220,7 @@ def execute_screen_full_snapshot(
         raise ValueError("execute_screen_full_snapshot requires a prepared verified snapshot")
 
     _require_fresh_screen_output_dir(output_dir)
+    include_income_statement = quality_probe_income_statement_enabled(config)
     output_dir.mkdir(parents=True, exist_ok=True)
     audit_dir = output_dir / "audit"
     packet_dir = output_dir / "candidate-packets"
@@ -324,6 +326,7 @@ def execute_screen_full_snapshot(
         analysis_as_of=analysis_as_of,
         actual_source_id=f"fmp-income-statement-annual-{analysis_as_of.date().isoformat()}",
         return_partial_on_budget=True,
+        include_income_statement=include_income_statement,
     )
     if quality_probe_audit.get("budget_exhausted"):
         _write_json(audit_dir / "quality-probe-audit.json", quality_probe_audit)

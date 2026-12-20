@@ -153,6 +153,16 @@ def _bad_pool_status(item: Replacement) -> None:
     item.audit["candidate_pool_status"] = "unknown"
 
 
+def _missing_selection_logic_version(item: Replacement) -> None:
+    del item.audit["deep_dive_plan"]["commitment_payload"]["selection_logic_version"]
+
+
+def _wrong_selection_logic_version(item: Replacement) -> None:
+    item.audit["deep_dive_plan"]["commitment_payload"]["selection_logic_version"] = (
+        "ug-selection-999"
+    )
+
+
 REJECTIONS = {
     "bad-second-artifact-sha": (_bad_candidate_sha, "candidate-pool artifact SHA-256"),
     "selected-symbols-wrong-type": (_selected_wrong_type, "selected_symbols"),
@@ -162,6 +172,11 @@ REJECTIONS = {
     "funnel-count-not-numeric": (_funnel_count_not_numeric, "malformed"),
     "bad-enrichment-sha": (_bad_enrichment_sha, "enrichment artifact SHA-256"),
     "bad-pool-status": (_bad_pool_status, "candidate_pool_status"),
+    "missing-selection-logic-version": (
+        _missing_selection_logic_version,
+        "selection_logic_version",
+    ),
+    "wrong-selection-logic-version": (_wrong_selection_logic_version, "selection_logic_version"),
 }
 
 
