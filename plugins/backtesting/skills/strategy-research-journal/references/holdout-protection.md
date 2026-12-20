@@ -39,6 +39,8 @@ A scored run or a view **without a period** is an `unknown_period` record. It ov
 
 ## Findings
 
+For the redesign check, a correction that changes a revision's `content` counts at the sequence of that change, including for the initial revision. Editing only the reason leaves that sequence unchanged. Each version of a view contributes its own period at the sequence when it was recorded.
+
 | Code | Condition |
 |---|---|
 | `holdout_overlaps_seen_period` | partial overlap with periods seen in the family, excluding views of this holdout. Reports the interval and the day count |

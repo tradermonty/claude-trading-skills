@@ -37,6 +37,8 @@ Completeness comes from the family's latest effective `history_scope_declared`. 
 
 Only a later batch can contradict that declaration. A newly imported retrospective run with no occurrence date or a date on or after `covers_since` downgrades completeness to `partial` and raises `completeness_contradicted`. The journal uses sequence numbers to distinguish batches recorded in the same second.
 
+After a date correction, this check uses the run's corrected occurrence date and its original import batch. An as-of snapshot before the correction still uses the earlier date.
+
 When completeness is not `complete`, **every count** is reported as `{"observed_lower_bound": n, "total": "unknown"}` and `budget.remaining` is `null` with the reason `history_incomplete`. A bare total never appears.
 
 ## Predeclaration
