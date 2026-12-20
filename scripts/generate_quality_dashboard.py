@@ -232,6 +232,7 @@ def compute_metrics(project_root: Path) -> dict[str, Any]:
         "provider_counts": provider_counts,
         "replay_workflows_total": replay_total,
         "replay_workflows_covered": replay_covered,
+        "workflow_replay": snapshot_value("workflow_replay"),
         "replay_deferred_count": len(deferred),
         "allowed_failures_count": len(allowed_failures),
         "aggregate_coverage_target": agg_target,
@@ -258,6 +259,21 @@ def _fmt_pct(value: Any) -> str:
     if value is NOT_YET_MEASURED or value is None or not isinstance(value, (int, float)):
         return "not yet measured"
     return f"{value:.1f}%"
+
+
+def _fmt_replay(value: Any, source: dict[str, Any]) -> str:
+    if not isinstance(value, dict) or not all(
+        source.get(k) for k in ("commit", "measured_at", "source")
+    ):
+        return NOT_YET_MEASURED
+    passed, covered = value.get("passed"), value.get("covered")
+    if (
+        type(passed) is not int
+        or type(covered) is not int
+        or not (0 <= passed <= covered and covered > 0)
+    ):
+        return NOT_YET_MEASURED
+    return f"{passed} / {covered}"
 
 
 def _fmt_days(value: Any) -> str:
@@ -335,6 +351,7 @@ L = {
         "allowed_failures": "Allowed failures",
         "target_zero": "target 0",
         "covered_workflows": "Workflows listed in replay inventory (not an execution measurement)",
+        "passed_workflows": "Workflows passing both offline replays in CI (required-only and full-path)",
         "provider": "Provider",
         "count": "Count",
         "none_provider": "offline (no external data source)",
@@ -382,6 +399,7 @@ L = {
         "allowed_failures": "許容失敗",
         "target_zero": "目標 0",
         "covered_workflows": "リプレイ一覧のワークフロー数（実行結果の測定ではありません）",
+        "passed_workflows": "CIで両方のオフラインリプレイ（必須手順のみ・全手順）に合格したワークフロー数",
         "provider": "プロバイダ",
         "count": "件数",
         "none_provider": "オフライン（外部データなし）",
@@ -465,6 +483,10 @@ def render_page(metrics: dict[str, Any], lang: str) -> str:
         f"- {t['covered_workflows']}: "
         f"{metrics['replay_workflows_covered']} / {metrics['replay_workflows_total']}"
     )
+    result = _fmt_replay(
+        metrics["workflow_replay"], metrics["input_provenance"].get("workflow_replay") or {}
+    )
+    buf.append(f"- {t['passed_workflows']}: {result}")
     buf.append("")
 
     # Dependencies
@@ -553,6 +575,7 @@ def render_page(metrics: dict[str, Any], lang: str) -> str:
         "drift_status",
         "production_verification_declarations",
         "executed_smoke_count",
+        "workflow_replay",
         "latest_successful_live_sample",
     ):
         source = metrics["input_provenance"].get(key) or {}

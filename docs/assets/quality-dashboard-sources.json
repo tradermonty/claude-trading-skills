@@ -62,6 +62,11 @@
       "content_sha256": "71757e67b2974d662b294ccf37a0edd41e628f03f997f2f5eadd8cbfeddf3b48",
       "measured_at": "2026-12-18T03:41:01Z",
       "source": "skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml"
+    },
+    "workflow_replay": {
+      "commit": "405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb",
+      "measured_at": "2026-12-17T16:51:39Z",
+      "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50102669279/artifacts/17139563070"
     }
   },
   "last_successful_ci_timestamp": "2026-12-17T16:51:39Z",
@@ -192,5 +197,9 @@
       "passed": 4
     }
   },
-  "schema_version": 2
+  "schema_version": 2,
+  "workflow_replay": {
+    "covered": 14,
+    "passed": 14
+  }
 }

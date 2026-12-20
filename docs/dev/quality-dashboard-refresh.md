@@ -50,6 +50,16 @@ the catalog declarations; collecting them does not re-run skill audits.
   check is reported explicitly. A missing or skipped check leaves the group
   unmeasured unless another check in the group failed. Coverage can come from
   a different, successful run.
+- **Workflow replays.** Read `workflow-replay-report.json` from the
+  `workflow-replay-report` artifact of the latest completed main push to
+  `ci.yml`, even if the run failed. Count a workflow once when its
+  `required-only` and `full-path` variants both completed and matched their
+  golden files. Drift, execution errors and halted runs do not pass. The
+  denominator comes from that report's covered workflows. The inventory row
+  uses the current checkout and can differ. Missing, expired or incomplete
+  results leave the measurement unknown. Duplicate variants or conflicting
+  execution identities stop the refresh. Replays use offline inputs and
+  include fixture and manual steps. They cannot verify live provider access.
 - **Executed smoke commands.** The latest completed scheduled main run of
   `packaged-deps-nightly.yml` supplies `deps-nightly-smoke.json` from the
   `packaged-deps-nightly-report` artifact. Count command observations, including

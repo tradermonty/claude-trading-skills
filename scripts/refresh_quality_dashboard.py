@@ -26,6 +26,7 @@ from generate_quality_dashboard import (
     load_index,
 )
 from validate_skills_index import VERIFICATION_AXES
+from workflow_replay_pkg.constants import VARIANTS
 
 
 class RefreshError(ValueError):
@@ -193,6 +194,82 @@ def drift_checks(github: GitHub, run: dict) -> dict[str, str]:
     return result
 
 
+def _valid_replay_steps(steps: object) -> bool:
+    if not isinstance(steps, list) or not steps:
+        return False
+    previous = 0
+    for step in steps:
+        if not isinstance(step, dict) or type(step.get("step")) is not int:
+            return False
+        if step["step"] <= previous or not step.get("executor"):
+            return False
+        previous = step["step"]
+    return True
+
+
+def _replay_passed(row: dict) -> bool:
+    if row.get("status") in ("error", "drift"):
+        return False
+    execution = row.get("execution")
+    if (
+        row.get("status") != "pass"
+        or row.get("differences") != []
+        or not isinstance(execution, dict)
+        or execution.get("workflow_id") != row["workflow_id"]
+        or execution.get("variant") != row["variant"]
+        or execution.get("status") not in ("completed", "halted")
+        or not _valid_replay_steps(execution.get("steps"))
+    ):
+        raise RefreshError("invalid replay execution evidence")
+    return execution["status"] == "completed"
+
+
+def replay_results(archive: bytes) -> dict[str, int] | None:
+    """Count completed workflows, using the inventory from the measured run."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+            entries = [m for m in zf.infolist() if m.filename == "workflow-replay-report.json"]
+            if len(entries) != 1 or entries[0].file_size > 5_000_000:
+                raise RefreshError("expected one bounded workflow replay report")
+            report = json.loads(zf.read(entries[0]))
+    except (ValueError, zipfile.BadZipFile) as exc:
+        raise RefreshError("invalid replay artifact") from exc
+    if (
+        not isinstance(report, dict)
+        or type(report.get("schema_version")) is not int
+        or report["schema_version"] != 1
+    ):
+        raise RefreshError("unsupported replay schema")
+    coverage, rows = report.get("coverage"), report.get("rows")
+    if not isinstance(coverage, dict) or not isinstance(rows, list):
+        raise RefreshError("invalid replay report")
+    covered, total = coverage.get("covered"), coverage.get("total")
+    if type(covered) is not int or type(total) is not int or not 0 <= covered <= total:
+        raise RefreshError("invalid replay coverage counts")
+
+    results: dict[str, dict[str, bool]] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise RefreshError("invalid workflow replay row")
+        if row.get("stage") == "validation" and row.get("status") == "error":
+            return None
+        workflow, variant = row.get("workflow_id"), row.get("variant")
+        if not isinstance(workflow, str) or not workflow.strip() or variant not in VARIANTS:
+            raise RefreshError("invalid replay workflow or variant")
+        variants = results.setdefault(workflow, {})
+        if variant in variants:
+            raise RefreshError("duplicate workflow replay variant")
+        variants[variant] = _replay_passed(row)
+
+    if (
+        not covered
+        or len(results) != covered
+        or any(len(v) != len(VARIANTS) for v in results.values())
+    ):
+        return None
+    return {"passed": sum(all(v.values()) for v in results.values()), "covered": covered}
+
+
 def smoke_count(archive: bytes) -> int | None:
     """Count observed commands only. A declaration report alone proves no execution."""
     try:
@@ -248,6 +325,7 @@ def collect(root: Path, github: GitHub, measured_at: str, commit: str) -> dict[s
         "open_high_severity_issues": NOT_YET_MEASURED,
         "last_successful_ci_timestamp": NOT_YET_MEASURED,
         "executed_smoke_count": NOT_YET_MEASURED,
+        "workflow_replay": NOT_YET_MEASURED,
         "latest_successful_live_sample": NOT_YET_MEASURED,
         "drift_status": {},
         "input_provenance": {},
@@ -317,6 +395,15 @@ def collect(root: Path, github: GitHub, measured_at: str, commit: str) -> dict[s
         if checks:
             snapshot["drift_status"] = checks
             provenance["drift_status"] = run_source(latest)
+        artifact = report_artifact(github, latest, "workflow-replay-report")
+        if artifact:
+            replay = replay_results(github.artifact(artifact["id"]))
+            if replay is not None:
+                snapshot["workflow_replay"] = replay
+                provenance["workflow_replay"] = {
+                    **run_source(latest),
+                    "source": f"{latest['html_url']}/artifacts/{artifact['id']}",
+                }
 
     run = latest_run(github, "ci.yml", "push", "success")
     if not run:

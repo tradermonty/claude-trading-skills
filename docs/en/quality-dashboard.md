@@ -30,6 +30,7 @@ Snapshot as of: `2026-12-18T03:41:01Z`
 ## End-to-end replay
 
 - Workflows listed in replay inventory (not an execution measurement): 14 / 14
+- Workflows passing both offline replays in CI (required-only and full-path): 14 / 14
 
 ## Dependencies
 
@@ -173,6 +174,7 @@ Collection time above is not the measurement time of every input. A matching gen
 | drift\_status | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-17T16:51:39Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50102669279 |
 | production\_verification\_declarations | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-18T03:41:01Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
 | executed\_smoke\_count | not-yet-measured | not-yet-measured | not-yet-measured |
+| workflow\_replay | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-17T16:51:39Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50102669279/artifacts/17139563070 |
 | latest\_successful\_live\_sample | not-yet-measured | not-yet-measured | not-yet-measured |
 
 ## Production verification declarations

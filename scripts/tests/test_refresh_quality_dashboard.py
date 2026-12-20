@@ -60,6 +60,7 @@ class FakeGitHub:
         self.jobs = []
         self.nightly = []
         self.nightly_artifacts = []
+        self.replay_artifacts = []
 
     def pages(self, endpoint, *, key=None):
         if key == "jobs":
@@ -79,6 +80,8 @@ class FakeGitHub:
             return {"workflow_runs": self.nightly}
         if endpoint.startswith("actions/runs/103/artifacts?name=packaged-deps-nightly-report"):
             return {"total_count": len(self.nightly_artifacts), "artifacts": self.nightly_artifacts}
+        if endpoint == "actions/runs/102/artifacts?name=workflow-replay-report&per_page=100":
+            return {"total_count": len(self.replay_artifacts), "artifacts": self.replay_artifacts}
         if endpoint.startswith("actions/workflows/ci.yml/runs?"):
             if "status=completed" in endpoint:
                 return {"workflow_runs": self.latest}
@@ -91,6 +94,8 @@ class FakeGitHub:
 
     def artifact(self, artifact_id):
         self.downloaded.append(artifact_id)
+        if artifact_id == 204:
+            return self.replay_payload
         return self.nightly_payload if artifact_id == 203 else self.payload
 
 
@@ -133,6 +138,7 @@ def test_collected_evidence_keeps_historical_measurement_separate(root):
         "not_verified": 0,
         "not_applicable": 0,
     }
+    assert snapshot["workflow_replay"] == refresh.NOT_YET_MEASURED
     assert snapshot["executed_smoke_count"] == refresh.NOT_YET_MEASURED
     assert snapshot["latest_successful_live_sample"] == refresh.NOT_YET_MEASURED
 
@@ -356,6 +362,8 @@ def test_newer_failed_ci_does_not_borrow_green_drift_results_from_coverage(root)
             step["conclusion"] = "skipped"
     gh.jobs[0]["steps"].extend([{"name": "Run setup"}] * 2)
     snapshot = refresh.collect(root, gh, NOW, SHA)
+    assert snapshot["workflow_replay"] == refresh.NOT_YET_MEASURED
+    assert "workflow_replay" not in snapshot["input_provenance"]
     assert snapshot["drift_status"] == {"docs": "check failed", "package": "clean"}
     assert snapshot["input_provenance"]["drift_status"]["commit"] == "b" * 40
     assert snapshot["input_provenance"]["per_skill_coverage_pct"]["commit"] == SHA
@@ -473,3 +481,108 @@ def test_smoke_rejects_malformed_or_duplicate_evidence(rows):
 def test_nightly_harness_failure_does_not_publish_an_undercount():
     failed = {"id": "a", "contracts_status": "not_run", "outcome": "fail", "contracts": []}
     assert refresh.smoke_count(nightly_zip([failed])) is None
+
+
+def replay_zip(rows, covered=1):
+    data = {
+        "schema_version": 1,
+        "coverage": {"covered": covered, "total": covered},
+        "rows": rows,
+    }
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as zf:
+        zf.writestr("workflow-replay-report.json", json.dumps(data))
+    return output.getvalue()
+
+
+def replay_rows(workflow):
+    return [
+        {
+            "workflow_id": workflow,
+            "variant": variant,
+            "status": "pass",
+            "differences": [],
+            "execution": {
+                "workflow_id": workflow,
+                "variant": variant,
+                "steps": [{"step": 1, "executor": "example"}],
+                "status": "completed",
+            },
+        }
+        for variant in ("required-only", "full-path")
+    ]
+
+
+def test_replay_reports_both_variants_from_latest_completed_push_even_after_failure(root):
+    gh = FakeGitHub()
+    latest = {
+        **RUN,
+        "id": 102,
+        "head_sha": "b" * 40,
+        "html_url": "https://github.com/owner/repo/actions/runs/102",
+        "conclusion": "failure",
+    }
+    gh.latest = [latest]
+    gh.replay_artifacts = [
+        {
+            "id": 204,
+            "name": "workflow-replay-report",
+            "expired": False,
+            "workflow_run": {"id": 102, "head_sha": latest["head_sha"]},
+        }
+    ]
+    rows = replay_rows("alpha") + replay_rows("beta")
+    rows[-1].update(status="drift", differences=["content drift"])
+    gh.replay_payload = replay_zip(rows, covered=2)
+    snapshot = refresh.collect(root, gh, NOW, SHA)
+    assert snapshot["workflow_replay"] == {"passed": 1, "covered": 2}
+    assert snapshot["input_provenance"]["workflow_replay"] == {
+        "commit": latest["head_sha"],
+        "measured_at": RUN_TIME,
+        "source": latest["html_url"] + "/artifacts/204",
+    }
+    gh.replay_artifacts[0]["expired"] = True
+    assert refresh.collect(root, gh, NOW, SHA)["workflow_replay"] == refresh.NOT_YET_MEASURED
+
+
+@pytest.mark.parametrize("outcome", ["error", "halted"])
+def test_replay_failure_is_a_measured_zero(outcome):
+    rows = replay_rows("alpha")
+    if outcome == "error":
+        rows[0].pop("execution")
+        rows[0]["status"] = "error"
+    else:
+        rows[0]["execution"]["status"] = "halted"
+    assert refresh.replay_results(replay_zip(rows)) == {"passed": 0, "covered": 1}
+
+
+def test_partial_or_unvalidated_replay_report_is_not_a_measurement():
+    rows = replay_rows("alpha")
+    assert refresh.replay_results(replay_zip(rows[:-1])) is None
+    assert refresh.replay_results(replay_zip(rows, covered=2)) is None
+    assert refresh.replay_results(replay_zip([{"stage": "validation", "status": "error"}])) is None
+
+
+@pytest.mark.parametrize("bad", ["variant", "duplicate", "identity", "missing", "difference"])
+def test_malformed_replay_never_counts_as_success(bad):
+    rows = replay_rows("alpha")
+    if bad == "variant":
+        rows[0]["variant"] = "wrong"
+    elif bad == "duplicate":
+        rows.append(rows[0])
+    elif bad == "identity":
+        rows[0]["execution"]["workflow_id"] = "beta"
+    elif bad == "missing":
+        rows[0].pop("execution")
+    else:
+        rows[0]["differences"] = ["unexpected drift"]
+    with pytest.raises(refresh.RefreshError, match="replay"):
+        refresh.replay_results(replay_zip(rows))
+
+
+@pytest.mark.parametrize("steps", [[None], [{"step": 1}], [{"step": True, "executor": "example"}]])
+def test_malformed_step_cannot_prove_execution(steps):
+    rows = replay_rows("alpha")
+    rows[0]["execution"]["steps"] = steps
+    with pytest.raises(refresh.RefreshError, match="execution"):
+        refresh.replay_results(replay_zip(rows))
