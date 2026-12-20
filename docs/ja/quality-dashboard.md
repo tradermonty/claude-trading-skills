@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 86 | 63 | 17 | 3 | 83 | 83 | 0 |
+| 87 | 63 | 18 | 3 | 84 | 84 | 0 |
 
 ## テストカバレッジ
 
@@ -39,7 +39,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 41 |
+| オフライン（外部データなし） | 42 |
 
 ## ベータパイプライン
 
@@ -59,6 +59,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | `stockbee-exhaustion-hammer-screener` | 172 days |
 | `stockbee-momentum-burst-screener` | 180 days |
 | `stockbee-setup-fluency-trainer` | 173 days |
+| `strategy-portfolio-analyzer` | not yet measured |
 | `strategy-research-journal` | not yet measured |
 | `trade-performance-coach` | 207 days |
 | `trading-strategy-auditor` | 2 days |
@@ -138,6 +139,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | ベータ | はい | はい | 86.2% |
 | **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | ベータ | はい | はい | 89.3% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | 本番 | はい | はい | 95.9% |
+| **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | ベータ | はい | はい | not yet measured |
 | **Strategy Research Journal** (`strategy-research-journal`) | ベータ | はい | はい | not yet measured |
 | **Technical Analyst** (`technical-analyst`) | 本番 | はい | はい | 79.5% |
 | **Theme Detector** (`theme-detector`) | 本番 | はい | はい | 86.1% |

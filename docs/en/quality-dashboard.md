@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-18T03:41:01Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 86 | 63 | 17 | 3 | 83 | 83 | 0 |
+| 87 | 63 | 18 | 3 | 84 | 84 | 0 |
 
 ## Test coverage
 
@@ -39,7 +39,7 @@ Snapshot as of: `2026-12-18T03:41:01Z`
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 41 |
+| offline (no external data source) | 42 |
 
 ## Beta pipeline
 
@@ -59,6 +59,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | `stockbee-exhaustion-hammer-screener` | 172 days |
 | `stockbee-momentum-burst-screener` | 180 days |
 | `stockbee-setup-fluency-trainer` | 173 days |
+| `strategy-portfolio-analyzer` | not yet measured |
 | `strategy-research-journal` | not yet measured |
 | `trade-performance-coach` | 207 days |
 | `trading-strategy-auditor` | 2 days |
@@ -138,6 +139,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | beta | yes | yes | 86.2% |
 | **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | beta | yes | yes | 89.3% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | production | yes | yes | 95.9% |
+| **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | beta | yes | yes | not yet measured |
 | **Strategy Research Journal** (`strategy-research-journal`) | beta | yes | yes | not yet measured |
 | **Technical Analyst** (`technical-analyst`) | production | yes | yes | 79.5% |
 | **Theme Detector** (`theme-detector`) | production | yes | yes | 86.1% |

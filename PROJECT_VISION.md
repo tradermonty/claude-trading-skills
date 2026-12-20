@@ -1,13 +1,16 @@
 # Claude Trading Skills Project Vision
 
-Version: 0.2
-Last updated: 2026-07-01
+Version: 0.3
+Last updated: 2026-12-19
 
 Japanese version: [PROJECT_VISION.ja.md](PROJECT_VISION.ja.md)
 
-Claude Trading Skills is a Claude Skills-based trading process OS for time-constrained individual investors.
+Claude Trading Skills is a Claude Skills-based decision and research OS for individual investors and traders.
 
-It helps investors use long-term investing as their foundation, take disciplined swing-trading opportunities only when market conditions allow, and improve continuously through risk management, journaling, and review.
+It has two pillars that share one risk, record, and review layer:
+
+- **Investing and discretionary trading**: use long-term investing as the foundation, take disciplined swing-trading opportunities only when market conditions allow, and improve through journaling and review.
+- **Quant and strategy research**: record each hypothesis and its test plan before testing, check the data, test with realistic costs, audit the results, and log every trial as it happens, all before any capital is put at risk.
 
 ## 1. Mantra
 
@@ -35,6 +38,8 @@ The project is first and foremost a practical tool that the author uses daily an
 
 The stance is **first for self, open for others**. The first user is the author. Even when outside feedback is limited, the project should keep improving as a tool the author actually uses. On top of that, the project aims to let workflows, reviews, and improvement practices accumulate as shared practical knowledge for individual traders.
 
+The author's interest has since grown from discretionary decisions toward systematic, quantitative strategy research. Under the same **first for self** stance, the project grows with that practice: quant research is now a second pillar of this repository, not a separate project.
+
 Claude Trading Skills does not provide a finished formula for winning. The author is also a trader still learning. This repository is not a place to hand out "answers." It is a place to share practical workflows that help individual traders strengthen their judgment, manage risk, learn from records, and improve gradually.
 
 ## 4. Core Thesis
@@ -55,11 +60,21 @@ The core loop is:
 Plan -> Trade -> Record -> Review -> Improve
 ```
 
+The research pillar follows the same idea with its own loop:
+
+```text
+Declare -> Data check -> Test -> Validate -> Decide
+```
+
+The research record starts at Declare, before any test: the hypothesis, the evaluation protocol, the holdout, and the search plan. Every trial, revision, and holdout view is then appended as it happens, and the final step reviews that record. A record written after the fact does not count as a predeclaration.
+
+Here the product is not a strategy that looks good in one backtest. It is evidence that a researcher can trust and revisit later. A rejected hypothesis is a valid result.
+
 Claude Trading Skills is not a signal engine. It aims to be a **decision-process OS** that helps individual traders use AI to build a more resilient decision process while consistently managing judgment, risk, records, and improvement.
 
 ## 5. Purpose
 
-Claude Trading Skills is a repository of Claude Skills focused on US stocks, ETFs, dividend investing, swing trading, macro analysis, and strategy research, with options and event-driven strategies included where appropriate.
+Claude Trading Skills is a repository of Claude Skills focused on US stocks, ETFs, dividend investing, swing trading, macro analysis, and systematic (quant) strategy research, with options and event-driven strategies included where appropriate.
 
 The skills support decisions such as:
 
@@ -71,10 +86,13 @@ The skills support decisions such as:
 - Recording trade hypotheses
 - Reviewing outcomes and identifying improvements
 - Testing new strategy ideas
+- Designing research and choosing statistical and machine-learning methods
+- Testing systematic strategies with costs and out-of-sample checks
+- Auditing backtest results and recording every trial, including rejected ones
 
 The project is not merely a collection of useful analysis tools. It aims to be a **decision-support system** for individual traders.
 
-In particular, it aims to help individual investors who use long-term investing as their base and want to use limited time efficiently for swing trading when market conditions allow, without taking excessive risk and while improving through records and review.
+In particular, it aims to help individual investors who use long-term investing as their base and want to use limited time efficiently for swing trading when market conditions allow, without taking excessive risk and while improving through records and review. It also aims to help individuals research systematic strategies with the discipline of a professional research process: explicit hypotheses, checked data, honest validation, and a full record of what was tried.
 
 ## 6. What This Project Is / Is Not
 
@@ -85,6 +103,9 @@ In particular, it aims to help individual investors who use long-term investing 
 | A risk management and review framework | A profit guarantee system |
 | A Claude Skills repository | A broker execution platform |
 | A system that supports the trader's learning loop | A fully automated trading bot |
+| A systematic strategy research workbench | A live order-execution or always-on trading system |
+
+Research work may be automated: data checks, backtests, metrics, and audits can run without a human at each step. The decision to trade a strategy, and every live order, stays with the user.
 
 This project does not replace the trader's judgment. It helps make the trader's decision process explicit, repeatable, reviewable, and improvable.
 
@@ -92,9 +113,11 @@ Final decisions and risk responsibility always remain with the user. The detaile
 
 ## 7. Target Users
 
-The primary audience is **time-constrained individual investors and swing traders**.
+The project serves two primary groups: **time-constrained individual investors and swing traders**, and **individual researchers of systematic strategies**.
 
-More specifically, the project is designed for people who use long-term investing and dividend investing as the foundation for wealth building, while seeking additional return through short- to medium-term swing trades when market conditions are favorable. They have work, family, or life constraints, so they need to make daily decisions more efficient and systematize risk management and journaling.
+The first group uses long-term investing and dividend investing as the foundation for wealth building, while seeking additional return through short- to medium-term swing trades when market conditions are favorable. They have work, family, or life constraints, so they need to make daily decisions more efficient and systematize risk management and journaling.
+
+The second group researches systematic strategies on their own: they want to test ideas with realistic costs and honest validation, and to keep a record of every trial before trading anything.
 
 ### Primary Users
 
@@ -105,6 +128,7 @@ The first users to prioritize are:
 | Part-time swing trader | Daily market review, candidate generation, trade planning | `market-regime-daily` / `swing-opportunity-daily` |
 | Growth investor who wants stronger risk control | Separate offensive markets from defensive markets | `market-regime` / `exposure` workflow |
 | Dividend and long-term investor | Find dividend stocks, review holdings, check portfolio structure | `core-portfolio` / `dividend-income` |
+| Individual quant / systematic researcher | Turn an idea into evidence that a strategy works or does not | `strategy-research` / `strategy-research-pipeline` |
 
 ### Secondary / Advanced Users
 
@@ -114,19 +138,21 @@ The project can also support:
 | --- | --- | --- |
 | Event / earnings trader | Find opportunities after earnings, news, or economic events | `advanced-satellite` / `earnings-event` |
 | Short-strategy trader | Monitor weak stocks or overextended stocks in risk-off environments | `advanced-satellite` / `risk-off-short` |
-| Strategy researcher / developer | Test hypotheses and improve strategies | `strategy-research` |
+| Algo strategy developer | Validate a simple rule or an existing Expert Advisor in an external engine (manifoldbt; MT5 Strategy Tester on Windows) | `manifoldbt-backtester` / `mt5-robot-tester` |
 | Advanced user | Extend custom workflows, YAML manifests, and CLI tools | manifests / scripts / API matrix |
 
 This project is not primarily designed for:
 
-- Users expecting fully automated trading
+- Users expecting a live auto-trading bot from this repository
 - Users who want guaranteed profit or outsourced trading signals
 - Users who do not want to manage risk or keep records
 - Users focused only on short-term scalping
 
-## 8. Core + Satellite Operating Philosophy
+## 8. Two Pillars
 
-The primary user of this project operates with a **Core + Satellite** structure:
+### Pillar 1: Core + Satellite
+
+Investors and traders in the first pillar operate with a **Core + Satellite** structure:
 
 - **Core**: Long-term investing, dividend stocks, ETFs, portfolio management
 - **Satellite**: Swing trading, themes, breakouts, post-earnings momentum
@@ -135,9 +161,33 @@ The primary user of this project operates with a **Core + Satellite** structure:
 
 The key is not to mix the purpose, timeframe, and risk profile of Core and Satellite activities.
 
-This project provides an operating process for individual investors who use long-term wealth building as the foundation and seek disciplined short- to medium-term trading opportunities only when market conditions allow.
+This pillar provides an operating process for individual investors who use long-term wealth building as the foundation and seek disciplined short- to medium-term trading opportunities only when market conditions allow.
 
-Advanced Satellite includes areas with higher risk, more complex assumptions, or additional execution constraints. Short strategies, event strategies, and options strategies should only be used with sufficient experience, explicit loss limits, manual review, understanding of API and broker constraints, and pre-validated workflows. A heavily implemented skill is not necessarily part of the first recommended path for the primary user.
+Advanced Satellite includes areas with higher risk, more complex assumptions, or additional execution constraints. Short strategies, event strategies, and options strategies should only be used with sufficient experience, explicit loss limits, manual review, understanding of API and broker constraints, and pre-validated workflows. A heavily implemented skill is not necessarily part of the first recommended path for the first pillar's primary user.
+
+### Pillar 2: Quant and Strategy Research
+
+The second pillar supports systematic research from idea to evidence:
+
+- **Hypothesis and iteration**: `trade-hypothesis-ideator`, the `edge-*` skills, `stockbee-20pct-study` (needs FMP), `strategy-pivot-designer`
+- **Research design and methods**: `quant-method-selector`
+- **Data check**: `data-quality-checker` (research panel structural check)
+- **Evidence**: `cross-sectional-edge-miner`, `event-edge-miner`
+- **Testing**: `manifoldbt-backtester`, `backtest-expert`, `mt5-robot-tester`
+- **Audit**: `trading-strategy-auditor`, `residual-edge-analyzer`
+- **Research record, from the first step**: `strategy-research-journal`, started before any test and appended at every step
+
+Most of these skills are still experimental or beta.
+
+Quant research and automated execution are separate choices. Where the first pillar's skills support the instrument and position structure, research results can inform a manual trade plan through their planning, sizing, and journaling skills. Many of those skills assume long US equity positions; FX strategies tested in MT5, for example, are outside their scope.
+
+### What Belongs in This Repository
+
+| Work | Where |
+| --- | --- |
+| Hypothesis generation, data checks, statistical analysis, backtests, strategy audits | This repository |
+| Designing strategy specs and blueprints; operating and validating external backtest engines | This repository |
+| Always-on systems, live orders, order reconciliation, recovery and incident handling | A separate repository |
 
 ## 9. Current State
 
@@ -147,7 +197,7 @@ This repository already contains many skills. Broadly, they cover:
 - **Screening**: CANSLIM, VCP, dividend stocks, post-earnings momentum, themes, institutional flows
 - **Trade planning**: Breakouts, Parabolic Short, position sizing, exposure management
 - **Portfolio and records**: Portfolio management, hypothesis tracking, trade records, postmortems
-- **Strategy research**: Backtesting, strategy idea generation, edge research pipeline
+- **Strategy and quant research**: Edge research pipeline, strategy ideation, method selection, cross-sectional and event studies, backtest engines, audits, residual analysis, research journal
 - **Quality and meta-skills**: Skill design, review, integration testing, improvement loops
 
 Individual skills have become substantial. From a user's perspective, several problems remain:
@@ -157,6 +207,7 @@ Individual skills have become substantial. From a user's perspective, several pr
 - The full before-and-after trade workflow is not yet clearly packaged
 - GitHub and `.skill` files can be intimidating for less technical users
 - Skill outputs are not yet fully connected to a continuous learning loop
+- The quant research skills are not yet connected end to end. The current `strategy-research-pipeline` workflow leaves the backtest to a separate run, and the newer research skills are not in any workflow yet
 
 The next stage is less about adding more skills and more about **bundling skills into usable forms**, **guiding users to the right path**, and **turning them into operational workflows**.
 
@@ -166,7 +217,7 @@ The next direction of the project can be summarized as:
 
 > From a skill collection to a Trading OS for solo traders.
 
-By Trading OS, we mean a workflow layer that connects market context, risk budgeting, strategy selection, candidate generation, trade planning, manual execution gates, journaling, review, and improvement for daily and weekly investment decisions.
+By Trading OS, we mean a workflow layer that connects market context, risk budgeting, strategy selection, candidate generation, trade planning, manual execution gates, journaling, review, and improvement for daily and weekly investment decisions. The same OS also covers the research loop, from hypothesis to audited and recorded evidence.
 
 This Trading OS is not meant to make individual traders win easily. It is meant to help them stay in the game, manage risk, learn from records, and improve their decision process gradually, even with limited time.
 
@@ -400,6 +451,7 @@ Initial observable metrics:
 - Trading Skills Navigator v0 returns reasonable skillset / workflow recommendations for 10 representative user questions under human review
 - At least 80% of primary-path skills used by `core-portfolio`, `market-regime`, `swing-opportunity`, and `trade-memory-loop` pass the initial quality gate
 - At least 1 public sample operating example tracks Plan -> Trade -> Record -> Review -> Improve
+- At least 1 public end-to-end research example (research record opened before testing, data check, backtest, audit, record review) whose artifacts actually connect
 
 Future external metrics:
 
@@ -418,7 +470,7 @@ Future development should follow these principles:
    - Review market conditions and risk budget before candidates or signals.
 
 3. **Human judgment stays central**
-   - The project supports human judgment; it does not automate trading decisions.
+   - The project supports human judgment; it does not automate trading decisions. Research computations may be automated; the decision to trade and every live order stay with the human.
 
 4. **Recommendations must be explainable**
    - The system should explain why a skill, workflow, or risk setting is suggested.
@@ -434,6 +486,9 @@ Future development should follow these principles:
 
 8. **Maintain a single source of truth**
    - Skill metadata should live in as few canonical places as possible. Catalogs, API matrices, Navigator recommendations, and workflow manifests should be generated from or validated against shared metadata where possible.
+
+9. **Evidence before conviction**
+   - A strategy claim needs realistic costs, an out-of-sample or holdout check, and a count of the trials behind it. Rejecting a hypothesis is a successful outcome, not a failure.
 
 ## 15. Near-Term Priorities
 
@@ -451,6 +506,9 @@ Near-term work should proceed in this order:
 - ✅ **Done (2026-05-24)**: Create "Find Your Workflow" documentation ([EN](docs/en/find-your-workflow.md) / [JA](docs/ja/find-your-workflow.md), PR #142)
 - ✅ **Done (2026-05-24)**: Public end-to-end sample operating examples — both `sample-run/` (required-only) and `sample-run-full-path/` (with optional step) under [`examples/workflows/`](examples/workflows/) for `market-regime-daily` and `trade-memory-loop` (PR #141; required-only path shipped earlier in PR #118)
 - ✅ **Done (2026-05-24)**: Companion work package — [Hermes Trading Research Agent](https://github.com/tradermonty/hermes-trading-research-agent-work-package) link added to README (PR #140)
+- **Next (2026-12)**: Split the entry points into the two pillars in the README and the Trading Skills Navigator
+- **Next (2026-12)**: Add a quant research skillset and bring the newer research skills into the research workflow
+- **Next (2026-12)**: Publish one small end-to-end research example (research record opened before testing, data check, backtest, audit, record review) whose inputs and outputs actually connect
 - **Later**: Add bundle builder or recommender CLI if needed
 - **Later**: Explore a web app proof of concept
 
@@ -522,6 +580,7 @@ Long term, this project should become a place where:
 - Market regime can guide risk exposure
 - Trade plans are explicit before execution
 - Results are recorded after trades and used for learning
+- Systematic ideas are tested, audited, and recorded before any capital is put at risk
 - Skills and workflows improve through practice
 - Beginners have approachable entry points and advanced users have room to extend
 

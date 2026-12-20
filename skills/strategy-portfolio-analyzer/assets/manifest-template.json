@@ -1,0 +1,59 @@
+{
+  "schema": "strategy_portfolio_analysis_manifest",
+  "schema_version": "1.0",
+  "analysis_id": "example-analysis",
+  "as_of": "2024-12-31",
+  "currency": "USD",
+  "initial_capital": 100000.0,
+  "window": {"start": "2024-01-02", "end": "2024-12-31"},
+  "alignment": {"mode": "strict"},
+  "calendar": {"kind": "weekdays", "holidays": []},
+  "strategies": [
+    {
+      "id": "equity",
+      "name": "Equity strategy",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {"producer": "my-backtest", "producer_version": null, "note": null},
+      "path": "series/equity.csv",
+      "sha256": "<64 lowercase hex characters of the CSV file>",
+      "value_column": "net_return",
+      "flow_treatment": "none",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 100000.0,
+      "start_date": "2024-01-02",
+      "exposure": {"embedded_leverage": "unknown", "shorts": "unknown"}
+    }
+  ],
+  "cash": {"mode": "declared_zero", "note": "Uninvested capital earns zero yield."},
+  "passive_control": null,
+  "rebalance": {"policy": "calendar", "frequency": "month_end"},
+  "costs": {
+    "incremental_turnover_bps": {"default": 5.0, "by_strategy": {}},
+    "turnover_convention": "sum_abs_traded_notional",
+    "initial_funding": "from_parent",
+    "internal_strategy_costs": "included_in_net_returns"
+  },
+  "scenarios": [
+    {
+      "id": "base",
+      "label": "Base allocation",
+      "kind": "base",
+      "weights": {"equity": 0.9, "cash": 0.1},
+      "selection": "predeclared"
+    }
+  ],
+  "leave_one_out": null,
+  "grids": [],
+  "selection": null,
+  "holdings": [],
+  "sector_exposures": [],
+  "stress_windows": [],
+  "risk_limits": null,
+  "provenance": {}
+}
