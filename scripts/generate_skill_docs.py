@@ -99,14 +99,20 @@ def _split_sections(body: str) -> dict[str, str]:
     current_key = ""
     lines: list[str] = []
 
+    fence = ""
     for line in body.splitlines():
-        if line.startswith("## "):
+        if fence:
+            if re.fullmatch(r" {0,3}" + fence + fence[0] + r"*[ \t]*", line):
+                fence = ""
+        elif match := re.match(r" {0,3}(`{3,}|~{3,})", line):
+            fence = match.group(1)
+        elif line.startswith("## "):
             if current_key:
                 sections[current_key] = "\n".join(lines).strip()
             current_key = line.lstrip("# ").strip().lower()
             lines = []
-        else:
-            lines.append(line)
+            continue
+        lines.append(line)
 
     if current_key:
         sections[current_key] = "\n".join(lines).strip()

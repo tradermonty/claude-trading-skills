@@ -253,8 +253,7 @@ Create structured markdown report for user with following sections:
 - EPS Trend: Positive over 3 years
 
 **Total Results:** [N] stocks
-
----
+```
 
 ---
 

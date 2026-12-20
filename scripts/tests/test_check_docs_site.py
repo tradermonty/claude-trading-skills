@@ -892,3 +892,22 @@ def test_scoped_cli_exit_and_report(tmp_path, monkeypatch, statuses, exit_code):
         ]
     )
     assert result == exit_code
+
+
+@pytest.mark.parametrize("language", ["en", "ja"])
+def test_skill_pages_close_code_fences(language):
+    pages = sorted((ROOT / "docs" / language / "skills").glob("*.md"))
+    assert pages
+    for page in pages:
+        opening = None
+        for number, line in enumerate(page.read_text(encoding="utf-8").splitlines(), 1):
+            text = line.lstrip(" ")
+            if len(line) - len(text) > 3:
+                continue
+            if opening is None:
+                if text.startswith(("```", "~~~")):
+                    fence = text[: len(text) - len(text.lstrip(text[0]))]
+                    opening = number
+            elif text.startswith(fence) and not text.rstrip().strip(fence[0]):
+                opening = None
+        assert opening is None, f"{page}:{opening}: unclosed code fence"
