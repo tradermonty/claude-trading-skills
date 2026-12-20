@@ -617,6 +617,39 @@ def test_honest_gap_returns_suggested_skills(repo_metadata: dict[str, Any]) -> N
         assert r["note"] and "deferred" in r["note"]
 
 
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I want to short",
+        "I want to short a stock",
+        "how to short a stock",
+        "short TSLA",
+        "I want to short sell",
+        "help me short TSLA with 1% of my portfolio at risk",
+        "I want to short stocks in my portfolio",
+    ],
+)
+def test_plain_short_requests_reach_the_short_strategy_gap(
+    repo_metadata: dict[str, Any], query: str
+) -> None:
+    r = recommend(query, repo_metadata)
+    assert r["routing_diagnostics"]["selected_persona"] == "short-strategy-trader"
+    assert r["routing_diagnostics"]["candidate_personas"][0] == "short-strategy-trader"
+    assert r["primary_workflow"] is None
+    assert r["honest_gap"] is True
+
+
+def test_short_term_phrases_keep_their_neighbouring_routes(repo_metadata: dict[str, Any]) -> None:
+    for query, workflow in [
+        ("Separate portfolio risk from short-term trading", "market-regime-daily"),
+        ("I want to short-term trade", "market-regime-daily"),
+        ("Plan a short-term swing", "swing-opportunity-daily"),
+    ]:
+        r = recommend(query, repo_metadata)
+        assert "short-strategy-trader" not in r["routing_diagnostics"]["candidate_personas"]
+        assert r["primary_workflow"]["id"] == workflow
+
+
 # ---------------------------------------------------------------------------
 # Credential-aware --no-api filter
 # ---------------------------------------------------------------------------

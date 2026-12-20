@@ -582,6 +582,155 @@
       ]
     },
     {
+      "id": "short-p09",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "I want to short",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "short-strategy-trader"
+      ],
+      "expected_selected_persona": "short-strategy-trader",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive"
+      ]
+    },
+    {
+      "id": "short-p10",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "how to short a stock",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "short-strategy-trader"
+      ],
+      "expected_selected_persona": "short-strategy-trader",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive"
+      ]
+    },
+    {
+      "id": "short-p11",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "short TSLA",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "short-strategy-trader"
+      ],
+      "expected_selected_persona": "short-strategy-trader",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive"
+      ]
+    },
+    {
+      "id": "short-p12",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "I want to short a stock",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "short-strategy-trader"
+      ],
+      "expected_selected_persona": "short-strategy-trader",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive"
+      ]
+    },
+    {
+      "id": "short-p13",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "I want to short sell",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "short-strategy-trader"
+      ],
+      "expected_selected_persona": "short-strategy-trader",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive"
+      ]
+    },
+    {
+      "id": "short-p14",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "help me short TSLA with 1% of my portfolio at risk",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "short-strategy-trader",
+        "dividend-long-term-investor"
+      ],
+      "expected_selected_persona": "short-strategy-trader",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive"
+      ]
+    },
+    {
+      "id": "short-p15",
+      "language": "en",
+      "label": "honest_gap",
+      "query": "I want to short stocks in my portfolio",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "short-strategy-trader",
+        "dividend-long-term-investor"
+      ],
+      "expected_selected_persona": "short-strategy-trader",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "positive"
+      ]
+    },
+    {
       "id": "short-n01",
       "language": "en",
       "label": "hard_negative",

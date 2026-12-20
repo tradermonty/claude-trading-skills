@@ -60,10 +60,11 @@ otherwise encodes precedence:
 
 - #1/#2 before everything so "short strategies" / "backtest" are not
   swallowed by accidental keyword overlap. Only #1 remains an honest gap.
-- #1 triggers only on short-**selling** phrases ("short strateg", "shorting",
-  "go short", "short position"…) — it deliberately does **not** match
-  "short-term", so #6 ("separate long-term holdings from short-term risk")
-  still routes to the regime layer.
+- #1 triggers on short-**selling** phrases ("short strateg", "shorting",
+  "go short", "short position"…) and plain verb forms ("I want to short",
+  "how to short a stock", "short TSLA") — it deliberately does **not** match
+  "short-term" or "short term", so #6 ("separate long-term holdings from
+  short-term risk") still routes to the regime layer.
 - #9 (swing **and** regime-conditional) before #14 (generic swing): Q1
   ("swing trade only when the market is favorable") → regime first; Q5
   ("do swing trading") → swing directly.

@@ -362,6 +362,36 @@ def _has_option_intent(norm: str) -> bool:
     return any(not _ordinary_option_verb(norm, word) for word in _OPTION_WORD.finditer(norm))
 
 
+# Plain short-selling requests ("I want to short", "how to short a stock",
+# "short TSLA"). "short-term" and "short term" are not short-side intent: they
+# belong to the core/satellite and swing personas.
+_SHORT_NOT_TERM = r"short(?![\w-])(?!\s+term\b)"
+_SHORT_INTENT_VERB = re.compile(
+    r"\b(?:want|wanna|wants|wanted|need|needs|plan|planning|going|gonna|try|trying|learn|"
+    r"learning|help|ready|wish|how|when|where|should|can|could|will|would|might|may|shall|"
+    r"must|let'?s|i'?d|i|we|they)\b"
+    r"(?:\s+(?:me|us|to|do|i|we|can|should|a|the)){0,3}\s+" + _SHORT_NOT_TERM
+)
+_SHORT_INTENT_OBJECT = re.compile(
+    r"^"
+    + _SHORT_NOT_TERM
+    + r"\s+(?:a\s+stock|stocks?|it|this|that|the\s+(?:market|stock|ticker)|sell)\b"
+)
+_SHORT_INTENT_TICKER = re.compile(r"\bshort\s+[A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?\b")
+_SHORT_TERM_PHRASE = re.compile(r"\bshort[\s-]+term\b")
+
+
+def _has_short_intent(norm: str, raw: str | None = None) -> bool:
+    """A plain short request matched by a verb, an object, or an uppercase ticker."""
+    if _SHORT_INTENT_VERB.search(norm) or _SHORT_INTENT_OBJECT.search(norm):
+        return True
+    return (
+        raw is not None
+        and _SHORT_INTENT_TICKER.search(raw) is not None
+        and _SHORT_TERM_PHRASE.search(norm) is None
+    )
+
+
 @dataclass(frozen=True)
 class Persona:
     name: str
@@ -374,7 +404,7 @@ class Persona:
     require_groups: tuple[tuple[str, ...], ...] = ()
     exclude_terms: tuple[str, ...] = ()
 
-    def matches(self, q: str) -> bool:
+    def matches(self, q: str, raw: str | None = None) -> bool:
         if self.name == "dividend-long-term-investor" and "my portfolio" in q:
             q = _without_sizing_risk_budget(q)
         if (
@@ -383,7 +413,10 @@ class Persona:
             and not any(pattern.search(q) for _, pattern in _SIZING_DIRECT_ID_PATTERNS)
         ):
             return False
-        if not any(term in q for term in self.any_terms):
+        if not (
+            any(term in q for term in self.any_terms)
+            or (self.name == "short-strategy-trader" and _has_short_intent(q, raw))
+        ):
             return False
         for group in self.require_groups:
             if not any(term in q for term in group):
@@ -1154,7 +1187,7 @@ def normalize_query(query: str) -> str:
 def match_personas(query: str) -> list[Persona]:
     """Return all matching personas in deterministic first-match order."""
     norm = normalize_query(query)
-    return [persona for persona in PERSONAS if persona.matches(norm)]
+    return [persona for persona in PERSONAS if persona.matches(norm, query)]
 
 
 def _routing_diagnostics(matches: list[Persona]) -> dict[str, Any]:
@@ -1746,7 +1779,7 @@ def recommend(
     primary_id: str | None = None
     secondary_ids: list[str] = []
 
-    matches = [persona for persona in PERSONAS if persona.matches(norm)]
+    matches = [persona for persona in PERSONAS if persona.matches(norm, query)]
     matched = matches[0] if matches else None
     routing_diagnostics = _routing_diagnostics(matches)
     no_api_intent = any(persona.name == "no-api-path" for persona in matches)
