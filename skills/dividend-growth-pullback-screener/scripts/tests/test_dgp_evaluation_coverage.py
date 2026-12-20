@@ -198,6 +198,44 @@ def test_mixed_run_counts_each_symbol_once(mod, contract, fake):
     assert rows["THIN"]["evaluation_unavailable"] == {"revenue_eps_growth": "insufficient_history"}
 
 
+def _dividend_years(amounts):
+    year = date.today().year
+    return {
+        "historical": [
+            {"date": f"{year - len(amounts) + i}-06-01", "dividend": amount}
+            for i, amount in enumerate(amounts)
+        ]
+    }
+
+
+@pytest.mark.parametrize(
+    ("history", "reason"),
+    [
+        ({"historical": []}, "missing_data"),
+        (_dividend_years([1.0, 1.1, 1.2]), "insufficient_history"),
+    ],
+)
+def test_short_or_empty_dividend_history_is_not_evaluated(mod, contract, fake, history, reason):
+    fake.registry = {"screen": [_stock("AAA")], "div": {"AAA": history}}
+    results, block = _screen(mod, contract)
+    assert results == []
+    assert block["evaluated"] == 0
+    assert block["not_evaluated_reasons"] == {reason: 1}
+    assert block["verdict"] == "not_evaluable"
+
+
+def test_measured_flat_dividend_cagr_is_evaluated(mod, contract, fake):
+    fake.registry = {
+        "screen": [_stock("AAA")],
+        "div": {"AAA": _dividend_years([1.0, 1.0, 1.0, 1.0])},
+    }
+    results, block = _screen(mod, contract)
+    assert results == []
+    assert block["evaluated"] == 1
+    assert block["not_evaluated_reasons"] == {}
+    assert block["verdict"] == "complete"
+
+
 @pytest.mark.parametrize(
     ("income", "reason"),
     [
@@ -345,9 +383,9 @@ def test_cli_quiet_day_keeps_no_stocks_qualified(mod, contract, monkeypatch, tmp
     def get(self, endpoint, params=None):
         self._last_error = self._last_failure_kind = None
         if endpoint == "stock-screener":
-            return [dict(row) for row in UNIVERSE]
-        # A clean dividend answer with no payments: a threshold rejection.
-        return {"historical": []} if endpoint.startswith("historical-price-full") else None
+            # A high price puts the measured yield below the threshold for every symbol.
+            return [dict(row, price=1000.0) for row in UNIVERSE]
+        return GOOD_DIVIDENDS if endpoint.startswith("historical-price-full") else None
 
     code, payload, markdown, err = _run_cli(mod, monkeypatch, tmp_path, capsys, get)
     assert payload["evaluation_coverage"]["verdict"] == "complete"
@@ -356,6 +394,26 @@ def test_cli_quiet_day_keeps_no_stocks_qualified(mod, contract, monkeypatch, tmp
     assert "**Evaluated:** 3 / 3 symbols (complete)" in markdown
     assert "No Stocks Qualified" in markdown
     assert "undetermined" not in markdown
+
+
+def test_cli_empty_dividend_history_is_not_evaluable(mod, contract, monkeypatch, tmp_path, capsys):
+    def get(self, endpoint, params=None):
+        self._last_error = self._last_failure_kind = None
+        if endpoint == "stock-screener":
+            return [dict(row) for row in UNIVERSE]
+        # A clean dividend answer with no payments: no threshold was measured.
+        return {"historical": []} if endpoint.startswith("historical-price-full") else None
+
+    code, payload, markdown, err = _run_cli(mod, monkeypatch, tmp_path, capsys, get)
+    block = payload["evaluation_coverage"]
+    assert contract.validate_evaluation_coverage(block) == []
+    assert block["verdict"] == "not_evaluable"
+    assert block["not_evaluated_reasons"] == {"missing_data": 3}
+    assert code == 1
+    assert "ZERO_RESULT_REASON=incomplete_evaluation" in err
+    assert "Evaluated: 0 / 3 symbols (not_evaluable); not evaluated: missing_data 3" in err
+    assert "undetermined" in markdown
+    assert "No Stocks Qualified" not in markdown
 
 
 @pytest.fixture

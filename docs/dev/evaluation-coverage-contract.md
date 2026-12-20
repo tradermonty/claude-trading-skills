@@ -183,6 +183,11 @@ candidates after `--max-candidates`. Rows without a symbol name no member.
 A rejection based on a measured threshold counts as evaluated. A qualifying
 symbol needs both growth and key metrics to count as evaluated.
 
+- Dividend growth needs a finite three-year CAGR over four consecutive completed
+  calendar years of regular cash. Malformed payments are `invalid_data`, an empty
+  eligible history is `missing_data`, and fewer than four eligible years (or no
+  four consecutive years) are `insufficient_history`; none of these is a measured
+  rejection. A finite CAGR below `--min-div-growth` is a measured rejection.
 - Growth uses the first four annual income statements in their original order.
   A non-object in those four positions is `invalid_data`. An older row cannot
   replace it, and that window cannot trigger a growth rejection. The first and
@@ -200,8 +205,9 @@ or transport failure, or a symbol the endpoint breaker skipped), `plan_gated`
 `missing_data` (no rows). A FINVIZ symbol without a usable quote takes its quote
 fetch's reason. A missing price is `missing_data` and a nonpositive or
 non-finite one is `invalid_data`; malformed dividend payments and unusable
-closes for RSI are `invalid_data`; fewer than 20 price rows or fewer than four
-income statements are `insufficient_history`; a financial-health check with no
+closes for RSI are `invalid_data`; fewer than 20 price rows, fewer than four
+dividend years or fewer than four income statements are `insufficient_history`;
+a financial-health check with no
 measured failure takes the balance-sheet fetch's reason, else `missing_data`.
 When the rate limit stops the run, the current symbol and every later one are
 `rate_limited`.

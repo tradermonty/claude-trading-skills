@@ -4,10 +4,18 @@ Each test drives main() with a faked FMP transport (no network) and asserts the 
 line plus the exit code.
 """
 
+from datetime import date
+
 import pytest
 import screen_dividend_growth_rsi as mod
 
 GOOD_ROW = {"symbol": "AAA", "companyName": "AAA Inc", "price": 20.0, "marketCap": 5e10}
+
+
+def _flat_dividends():
+    """Four completed calendar years of regular cash: a measured 0% CAGR rejection."""
+    year = date.today().year
+    return [{"date": f"{year - k}-06-01", "dividend": 1.0} for k in (4, 3, 2, 1)]
 
 
 def _fake_get(universe, error=None, fetch_error=None, quote=None):
@@ -28,8 +36,8 @@ def _fake_get(universe, error=None, fetch_error=None, quote=None):
             return quote
         if fetch_error:
             return None
-        # A clean, well-formed answer: a dividend response with no payments.
-        return {"historical": []} if family == "historical-price-full" else None
+        # A clean, measured rejection: four flat completed calendar years of regular cash.
+        return {"historical": _flat_dividends()} if family == "historical-price-full" else None
 
     return _get
 
@@ -89,7 +97,7 @@ def test_per_symbol_fetch_failure_is_incomplete_evaluation(monkeypatch, tmp_path
 
 
 def test_complete_evaluation_with_every_candidate_rejected_is_exit_0(monkeypatch, tmp_path, capsys):
-    # Per-symbol calls succeed but return no dividend history: rejected, not failed.
+    # Per-symbol calls succeed and measure a 0% dividend CAGR: rejected, not failed.
     code, lines = _run(monkeypatch, tmp_path, capsys, _fake_get([GOOD_ROW]))
     assert code == 0
     assert lines == ["ZERO_RESULT_REASON=all_candidates_rejected"]
@@ -169,7 +177,7 @@ def _finviz_transport(bbb_quote, bbb_error=None):
             return [{"symbol": "AAA", "price": 20.0}], None
         return bbb_quote, bbb_error
 
-    return _transport({"quote": quote, "dividends": lambda sym: ([], None)})
+    return _transport({"quote": quote, "dividends": lambda sym: (_flat_dividends(), None)})
 
 
 def _run_finviz(monkeypatch, tmp_path, capsys, transport):
@@ -225,8 +233,9 @@ def test_unusable_dividends_body_is_incomplete_not_quiet(
     assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
 
 
-def test_well_formed_empty_dividend_history_is_a_decision(monkeypatch, tmp_path, capsys):
-    # A non-payer answers {"historical": []}: rejected by the dividend-growth criterion.
+def test_well_formed_empty_dividend_history_is_not_a_decision(monkeypatch, tmp_path, capsys):
+    # A non-payer answers {"historical": []}: no dividend CAGR was measured, so the run is
+    # not a complete evaluation and cannot be reported as a quiet day.
     transport = _transport(
         {
             "company-screener": lambda sym: ([GOOD_ROW], None),
@@ -234,8 +243,8 @@ def test_well_formed_empty_dividend_history_is_a_decision(monkeypatch, tmp_path,
         }
     )
     code, lines = _run(monkeypatch, tmp_path, capsys, None, transport=transport)
-    assert code == 0
-    assert lines == ["ZERO_RESULT_REASON=all_candidates_rejected"]
+    assert code == 1
+    assert lines == ["ZERO_RESULT_REASON=incomplete_evaluation"]
 
 
 @pytest.mark.parametrize("amount", [None, "bad", True, float("nan")])
