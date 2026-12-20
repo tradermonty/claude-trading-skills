@@ -83,6 +83,9 @@ otherwise encodes precedence:
   - Ticker: "short" or "Short" (not all-caps "SHORT") followed by an
     uppercase ticker of 1-5 letters with an optional class suffix ("short
     TSLA", "Short BRK.B"), or any-case ticker after "$" ("short $tsla").
+    An unprefixed acronym before a report noun ("a short RSI summary") or
+    a slash ("short P/E") does not indicate a trade. Explicit "$" tickers
+    still count as trade requests.
     Common uppercase non-ticker words are skipped (A, AND, ETF, PDF, FOMC,
     US, IT, AI, TERM, …; see `_SHORT_TICKER_STOPLIST`).
   Known limits: lowercase "short tsla" and all-caps queries ("SHORT TSLA")

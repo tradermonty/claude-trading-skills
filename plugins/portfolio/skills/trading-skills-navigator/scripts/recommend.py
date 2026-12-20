@@ -402,11 +402,22 @@ _SHORT_TICKER_STOPLIST = frozenset(
 )  # fmt: skip
 
 
+# "A short RSI summary" requests a brief report even when the acronym
+# could also be a symbol. Avoid treating the first leg of P/E as a ticker.
+_SHORT_REPORT_NOUN = re.compile(
+    r"\s+(?:summary|summaries|reports?|lists?|overviews?|updates?|briefs?|explanations?|"
+    r"analys[ie]s|reviews?|notes?|checklists?|charts?)\b",
+    re.IGNORECASE,
+)
+
+
 def _has_short_ticker(raw: str) -> bool:
     for match in _SHORT_INTENT_TICKER.finditer(raw):
         sym = match.group("sym")
         if match.group("dollar"):
             return True
+        if raw.startswith("/", match.end()) or _SHORT_REPORT_NOUN.match(raw, match.end()):
+            continue
         if sym.isupper() and sym.split(".")[0] not in _SHORT_TICKER_STOPLIST:
             return True
     return False
