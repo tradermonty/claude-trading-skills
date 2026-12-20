@@ -88,6 +88,7 @@ def calculate_institutional_sponsorship(
         Dict with:
             - score: 0-100 points
             - num_holders: Number of institutional holders, or None if unknown
+            - top_holder_names: Confirmed names in the returned holder data
             - ownership_pct: Institutional ownership percentage
             - superinvestor_present: True if detected, None if incomplete names prevent a decision
             - superinvestors: List of superinvestors holding the stock
@@ -119,12 +120,17 @@ def calculate_institutional_sponsorship(
         num_holders = len(holder_list) if institutional_holders is not None else None
         preset_ownership_pct = None
 
-    # Check for superinvestors (the top holders carry the names)
+    # Keep the returned names even when the summary cannot supply a total.
+    top_holder_names = [
+        name.strip()
+        for entry in holder_list
+        if isinstance(name := entry.get("holder"), str) and name.strip()
+    ]
     superinvestors_found = []
-    for holder_entry in holder_list:
-        holder_name = (holder_entry.get("holder") or "").upper()
-        if any(name in holder_name for name in SUPERINVESTORS):
-            superinvestors_found.append(holder_entry["holder"])
+    for name in top_holder_names:
+        holder_name = name.upper()
+        if any(investor in holder_name for investor in SUPERINVESTORS):
+            superinvestors_found.append(name)
 
     superinvestor_present = len(superinvestors_found) > 0
 
@@ -229,6 +235,7 @@ def calculate_institutional_sponsorship(
     return {
         "score": score,
         "num_holders": num_holders,
+        "top_holder_names": top_holder_names,
         "ownership_pct": ownership_pct,
         "superinvestor_present": reported_presence,
         "superinvestors": superinvestors_found,

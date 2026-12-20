@@ -503,6 +503,7 @@ def test_unavailable_holder_count_preserves_ownership_and_names(
     assert detail["num_holders"] is None
     assert detail["score"] == 0  # placeholder, never score a fabricated holder count
     assert detail["ownership_pct"] == 65
+    assert detail["top_holder_names"] == (["Berkshire Hathaway"] if fields else ["FUND"])
     assert detail["superinvestors"] == (["Berkshire Hathaway"] if fields else [])
     assert detail["superinvestor_present"] is bool(fields)
     assert detail["total_shares_held"] == 1000
@@ -511,6 +512,24 @@ def test_unavailable_holder_count_preserves_ownership_and_names(
     assert "N/A holders, 65.0% ownership" in md
     assert "**Evaluation coverage:** 19/20 evaluated (partial)" in md
     json.dumps(payload, allow_nan=False)
+
+
+def test_malformed_holder_count_with_empty_page_is_invalid(monkeypatch, tmp_path):
+    def answer(url, blob):
+        if "S000" in blob:
+            if "symbol-positions-summary" in url:
+                return _Resp([{"ownershipPercent": 65, "investorsHolding": -1}])
+            if "extract-analytics" in url:
+                return _Resp([])
+        return _valid_answer(url, blob)
+
+    payload, md, _ = _run(monkeypatch, tmp_path, answer, ("--top", "20"))
+    _assert_coverage(payload, md, 19, {"invalid_data": 1})
+    row = next(r for r in payload["results"] if r["symbol"] == "S000")
+    assert row["evaluation_unavailable"] == {"I": "invalid_data"}
+    assert row["i_component"]["num_holders"] is None
+    assert row["i_component"]["top_holder_names"] == []
+    assert row["i_component"]["superinvestor_present"] is None
 
 
 def test_successful_finviz_recovery_counts_as_evaluated(monkeypatch, tmp_path):
