@@ -44,6 +44,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import yaml  # noqa: E402  (ci_test_matrix already requires PyYAML)
+from validate_skills_index import unit_test_inputs_sha256  # noqa: E402
 
 INDEX_PATH = ROOT / "skills-index.yaml"
 
@@ -290,6 +291,7 @@ def main(argv: list[str] | None = None) -> int:
         entry: dict[str, object] = {
             "skill_id": skill_id,
             "current_value": current,
+            "inputs_sha256": unit_test_inputs_sha256(skill_dir),
             "proposed_value": proposed,
             "unmatched_scripts": unmatched,
             "script_test_mapping": mapping,

@@ -194,6 +194,9 @@ def test_main_respects_skill_filter(tmp_path: Path, monkeypatch):
     report = run(mod, ["--skill", "position-sizer", "--skip-run"], tmp_path / "reports_filter")
     assert [item["skill_id"] for item in report["results"]] == ["position-sizer"]
     assert report["results"][0]["current_value"] in {"not_verified", "passed"}
+    assert report["results"][0]["inputs_sha256"] == mod.unit_test_inputs_sha256(
+        ROOT / "skills" / "position-sizer"
+    )
 
 
 def test_main_runs_recorded_row_and_cites_it(tmp_path: Path, monkeypatch):

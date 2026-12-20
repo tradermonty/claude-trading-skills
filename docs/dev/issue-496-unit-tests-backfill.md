@@ -1,4 +1,110 @@
-# Issue #496 step 1 — `unit_tests` verification backfill (assessed 2026-10-26)
+# Production unit-test evidence for issue #496
+
+## Assessment on 2026-12-19
+
+At `f081990fb2c65bd2a823ad5dc7addb09e3fd2f86`, 60 of 63 production skills had
+executable helpers. Four additional skills met the unit-test criteria. The index
+now records **16 passed, 44 not verified and 3 not applicable**. The twelve prior
+passes retain their original assessment history. The input fingerprints introduced
+here track future changes from this revision. They do not renew past assessments.
+
+Run each row with the locked dev and CI environment. Replace `SKILL_ID` with a
+skill below. Both commands exited 0 on Python 3.12.14, with 560 passes and no skips.
+
+```bash
+python3 scripts/ci_test_matrix.py install --check SKILL_ID
+python3 scripts/ci_test_matrix.py run SKILL_ID
+```
+
+| Skill | Passed | Reviewed evidence under the skill's scripts/tests directory |
+|---|---:|---|
+| contrarian-setup-gate | 312 | `test_inputs_block_shape_for_all_three_steps`, `test_cli_full_trio_ready_for_plan`, `test_normalize_crowding_stale_beyond_max_age`, `test_cli_extreme_nesting_beyond_decoder_limit_produces_parse_error_report` |
+| drawdown-circuit-breaker | 130 | `test_json_only_cli_creates_json_without_markdown`, `test_review_inclusive_loss_limits`, `test_out_of_range_derived_threshold_fails_without_report`, `test_count_session_boundaries`, `test_provider_failure_is_not_treated_as_a_holiday` |
+| edge-strategy-designer | 76 | `test_main_generates_drafts_tickets_and_manifest`, `test_resolve_variants_limit_one_and_clamped_to_one`, `test_main_missing_concepts_file` |
+| weekly-performance-digest | 42 | `test_full_digest`, `test_sections`, `test_same_day_range_is_accepted`, `test_inverted_date_range_exits_nonzero`, `test_invalid_date_exits_nonzero` |
+
+The [baseline](production-verification-baseline.yaml) maps the tests to each helper.
+The other seven verification axes are unchanged. The three script-free skills are
+market-news-analyst, scenario-analyzer and us-stock-analysis.
+
+### Review of the twelve earlier passes
+
+The original evidence, including script counts and assertions, describes each
+assessment at its recorded revision. The following checks explain which tests
+support retaining those declarations at `f081990f`. Run the same commands above
+for each ID and for `repo-scripts` to include shared contract tests. File names
+refer to the skill's `scripts/tests/` directory unless a repository path is given.
+
+| Skill | Evidence reviewed on 2026-12-19 |
+|---|---|
+| backtest-expert | `test_evaluate_backtest.py` now checks exact output keys, zero expectancy, gate boundaries and refusal to publish invalid inputs. |
+| breakout-trade-planner | `test_plan_breakout_trades.py` checks schema 1.0 and order templates. Calendar, order builder and risk tests cover missing dependencies, early closes, invalid brackets and tick boundaries. |
+| earnings-trade-analyzer | `test_cli_reports.py` checks the produced report, budget limits, unavailable history and measured zero. The coverage validator also has shared tests in `scripts/tests/test_evaluation_coverage.py`. |
+| edge-candidate-agent | `test_auto_detect_main.py` checks emitted artifacts. Candidate and export tests reject invalid payloads and accidental overwrite. `test_price_bars_contract.py` covers the added bar helper. |
+| exit-manager | `test_decision_contract.py` checks precedence and batch rejection. `test_input_validation.py` checks persisted JSON against stdout and fractional-cent stops. |
+| futures-position-sizer | `test_futures_sizing.py` covers tick and geometry boundaries. `test_futures_position_sizer.py` checks output for sized and rejected trades, strict JSON and refusal to publish invalid geometry. |
+| macro-regime-detector | `test_main_cli.py` checks JSON metadata and no publication for zero available components. Calculator, scorer and price-gap tests cover missing data, fallback prices and classification boundaries. |
+| market-breadth-analyzer | `test_main_provenance.py` checks complete and partial row accounting and invalid dates. The added coverage helper is exercised through those reports and `scripts/tests/test_evaluation_coverage.py`. |
+| pead-screener | `test_mode_b_input_errors.py` covers read, parse and validation failures. `test_price_gaps.py` compares healthy output with a fixture and distinguishes zero volume from unusable bars. |
+| position-sizer | `test_position_sizer.py` checks the JSON schema, nonfinite CLI input, exact Kelly budgets, fractional floors and file collisions. |
+| technical-analyst | `test_check_weekly_price_action.py` checks required fields and lookbacks. `test_generated_transport.py` and `test_price_bars_contract.py` cover retry exhaustion, redaction, missing prices and ordering. |
+| trader-memory-core | `test_export_memory_positions.py` and `test_issue847_index_consistency.py` check snapshot contents, remaining quantities after trims and rejection of inconsistent records. |
+
+### Remaining unit-test evidence
+
+Run `python3 scripts/backfill_unit_tests_evidence.py --skip-run` to inspect the
+candidate mappings. A missing name match can mean indirect coverage, and a missing
+schema signal can mean the assertion uses different wording. The table lists what
+still needs verification. It makes no claim that those tests failed or are absent.
+
+| Skill | Evidence still needed |
+|---|---|
+| breadth-chart-analyst | Verify the CSV fetch and chart extraction paths alongside the ratio detector. The schema signal comes from test_detect_uptrend_ratio.py. |
+| canslim-screener | Confirm the produced output schema in local fixtures. |
+| cot-contrarian-detector | Confirm the produced output schema in local fixtures. |
+| data-quality-checker | Map tests to `research_panel_checks.py`, `research_panel_io.py`. Confirm the produced output schema in local fixtures. |
+| dividend-growth-pullback-screener | Confirm the produced output schema in local fixtures. |
+| downtrend-duration-analyzer | Map tests to `downtrend_fmp_client.py`. Confirm the produced output schema in local fixtures. |
+| dual-axis-skill-reviewer | Confirm the produced output schema in local fixtures. |
+| earnings-calendar | Confirm the produced output schema in local fixtures. |
+| economic-calendar-fetcher | Confirm the produced output schema in local fixtures. |
+| edge-concept-synthesizer | Confirm the produced output schema in local fixtures. Confirm failure handling on invalid input. |
+| edge-hint-extractor | Confirm the produced output schema in local fixtures. |
+| edge-pipeline-orchestrator | Confirm the produced output schema in local fixtures. |
+| edge-signal-aggregator | Confirm the produced output schema in local fixtures. |
+| edge-strategy-reviewer | Confirm the produced output schema in local fixtures. |
+| exposure-coach | Confirm the produced output schema in local fixtures. |
+| finviz-screener | Confirm the produced output schema in local fixtures. |
+| ftd-detector | Confirm the produced output schema in local fixtures. |
+| ibd-distribution-day-monitor | Confirm the produced output schema in local fixtures. |
+| institutional-flow-tracker | Confirm coverage of track_institution_portfolio.py. A name match cannot establish the behavior of a placeholder. |
+| kanchi-dividend-review-monitor | Confirm the produced output schema in local fixtures. |
+| kanchi-dividend-sop | Map tests to `thresholds.py`. Confirm the produced output schema in local fixtures. |
+| kanchi-dividend-us-tax-accounting | Check every emitted CSV header and column mapping in the planning sheet. |
+| market-environment-analysis | Confirm the produced output schema in local fixtures. |
+| market-top-detector | Map tests to `price_bar_utils.py`. Confirm the produced output schema in local fixtures. |
+| news-reaction-failure-analyzer | Reassess the generated transport and provenance helper after the #495 migration. The prior unit evidence predates that work. |
+| options-strategy-advisor | Confirm the produced output schema in local fixtures. |
+| pair-trade-screener | Map tests to `pair_fmp_client.py`. Confirm the produced output schema in local fixtures. |
+| parabolic-short-trade-planner | Map tests to `market_data_adapter.py`, `atr_calculator.py`, `vwap.py`. |
+| portfolio-manager | Confirm the output contracts of the CSV, normalization and reconciliation helpers. The schema signal comes from test_review_alpaca.py. |
+| pre-trade-discipline-gate | Confirm the produced output schema in local fixtures. |
+| sector-analyst | Confirm the produced output schema in local fixtures. |
+| signal-postmortem | Confirm the produced output schema in local fixtures. |
+| skill-designer | Confirm the produced output schema in local fixtures. |
+| skill-idea-miner | Confirm the produced output schema in local fixtures. |
+| skill-integration-tester | Confirm failure handling on invalid input. |
+| stanley-druckenmiller-investment | Confirm the produced output schema in local fixtures. |
+| strategy-pivot-designer | Confirm the produced output schema in local fixtures. |
+| theme-detector | Confirm the CLI output contract and provider fallback paths across the full helper set. Individual ranking tests alone do not cover them. |
+| trade-hypothesis-ideator | Map tests to `ideator_blueprint.py`, `ideator_provenance.py`, `ideator_review.py`. |
+| trading-skills-navigator | Confirm the produced output schema in local fixtures. |
+| uptrend-analyzer | Confirm the produced output schema in local fixtures. |
+| us-market-bubble-detector | Check the full CLI score report shape. A single JSON key assertion does not cover the output contract. |
+| value-dividend-screener | Confirm the produced output schema in local fixtures. |
+| vcp-screener | Map tests to `price_bar_utils.py`. Confirm the produced output schema in local fixtures. |
+
+## Historical assessment on 2026-10-26
 
 Assessed commit convention: `assessed_commit` pins `52c93232...`, the last revision common
 to origin/main and this PR branch (an ancestor of the PR head, reachable after squash-merge;
