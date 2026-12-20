@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- Quality dashboard: the English and Japanese pages now show how many workflows completed both offline replay paths in CI, alongside the inventory count and a link to the measured run (#298).
 - pead-screener: Mode B rejects unreadable, malformed or invalid JSON with a concise stderr error and exit 1, without a traceback or report. Invalid records are skipped with safe field/index warnings; valid records, ordering and grade-filtered empty runs keep their existing behavior (#1146).
 - trading-skills-navigator: keep generic contract counts with entry/stop or ATR inputs ambiguous instead of implying equity shares; show the existing calculator comparison unless the instrument or calculator is explicit (#1112).
 - trading-skills-navigator: preserve equity sizing for ordinary `put` and `call` verbs, including imperative and third-person forms. Inspect each occurrence separately so mixed requests still exclude actual options; retain direct calculator IDs and portfolio/research precedence (#1112).
