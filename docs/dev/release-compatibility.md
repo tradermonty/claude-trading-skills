@@ -37,13 +37,13 @@ Add a concrete `vX.Y.Z` row before creating each tag, with that exact tag in the
 
 ## Repository prerequisite: tag ruleset
 
-Before the first release, a maintainer must create a repository tag ruleset. The workflow runs the YAML found at the tagged commit, so a check written inside that YAML can be removed by whoever creates the tag. Only repository settings can enforce the policy.
+The repository has an active tag ruleset named `protect-release-tags`. A maintainer creates it before the first release. The workflow runs the YAML found at the tagged commit, so a check written inside that YAML can be removed by whoever creates the tag. Only repository settings can enforce the policy.
 
 - Target: tags matching `refs/tags/v*`.
 - Rules: restrict creation, updates, and deletion.
 - Bypass list: maintainers and admins only. The Write role must not be a bypass actor.
 - Enforcement: Active.
-- Verify with `gh api repos/tradermonty/claude-trading-skills/rulesets`; the response must list this ruleset.
+- Verify with `gh api repos/tradermonty/claude-trading-skills/rulesets`; the response must list `protect-release-tags`.
 
 Branch protection on `main` is the other half of the trust chain, because the workflow requires the tag commit to be an ancestor of `main`.
 
