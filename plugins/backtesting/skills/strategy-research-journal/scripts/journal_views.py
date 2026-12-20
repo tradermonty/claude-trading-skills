@@ -237,12 +237,10 @@ def _aliases(state, target_id):
 
 
 def _status_of(state, target_id):
-    status = "active"
-    for ent in state.of_kind("decision"):
-        p = ent["payload"]
-        if p.get("target_id") == target_id:
-            status = {"paused": "paused", "resumed": "active", "archived": "archived"}[ent["type"]]
-    return status
+    ent = state.latest_effective("decision", lambda d: d["payload"].get("target_id") == target_id)
+    if ent is None:
+        return "active"
+    return {"paused": "paused", "resumed": "active", "archived": "archived"}[ent["type"]]
 
 
 def _run_view(state, run):

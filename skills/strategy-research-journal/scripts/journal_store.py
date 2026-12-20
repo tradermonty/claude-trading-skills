@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import errno
+import math
 import os
 import time
 from contextlib import contextmanager
@@ -36,6 +37,7 @@ from journal_model import (
     SCHEMA,
     SCHEMA_VERSION,
     WRITER_FIELDS,
+    check_stored_event,
     normalize_event,
 )
 from journal_rules import check_event, dependent_violations
@@ -44,6 +46,27 @@ from journal_state import State, fold
 LOG_NAME = "events.jsonl"
 LOCK_NAME = ".journal.lock"
 DEFAULT_LOCK_TIMEOUT = 30.0
+STORED_KEYS = frozenset(
+    {
+        "schema",
+        "schema_version",
+        "event_id",
+        "type",
+        "occurred_at",
+        "actor",
+        "source",
+        "supersedes",
+        "correction_reason",
+        "payload",
+        "content_sha256",
+        "seq",
+        "batch",
+        "recorded_at",
+        "capture",
+        "prev_line_sha256",
+        "line_sha256",
+    }
+)
 
 
 # ---------------------------------------------------------------------------
@@ -91,6 +114,13 @@ def journal_lock(directory, exclusive, timeout=DEFAULT_LOCK_TIMEOUT):
     A writer creates ``.journal.lock`` when the directory is writable. Readers only lock
     when the file exists; a read-only directory is read lock-free and never gets a file.
     """
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout < 0
+    ):
+        raise StoreError("lock_timeout_invalid", "lock timeout must be a finite nonnegative number")
     lock_path = os.path.join(directory, LOCK_NAME)
     writable = os.access(directory, os.W_OK)
     if exclusive and not writable:
@@ -218,14 +248,35 @@ def _check_line(raw, expect_seq, prev_hash, prev_recorded):
         bad = "not canonical"
     elif sha256_hex(canonical_bytes(_line_core(ev))) != ev.get("line_sha256"):
         bad = "line_sha256"
-    elif ev.get("seq") != expect_seq:
+    elif (
+        not isinstance(ev.get("seq"), int)
+        or isinstance(ev.get("seq"), bool)
+        or ev["seq"] != expect_seq
+    ):
         bad = "seq"
     elif ev.get("prev_line_sha256") != prev_hash:
         bad = "chain"
-    elif prev_recorded is not None and ev.get("recorded_at", "") < prev_recorded:
-        bad = "recorded_at order"
     if bad:
         raise StoreError("integrity_broken", f"line {expect_seq} fails verification ({bad})")
+    keys = set(ev)
+    if keys != STORED_KEYS:
+        missing = sorted(STORED_KEYS - keys)
+        detail = (
+            "missing " + ", ".join(missing)
+            if missing
+            else "unknown keys: " + ", ".join(sorted(keys - STORED_KEYS)[:5])
+        )
+        raise StoreError("integrity_broken", f"line {expect_seq} fails verification ({detail})")
+    try:
+        check_stored_event(ev)
+    except Rejected as exc:
+        raise StoreError(
+            "integrity_broken", f"line {expect_seq} fails verification ({exc})"
+        ) from None
+    if prev_recorded is not None and ev["recorded_at"] < prev_recorded:
+        raise StoreError(
+            "integrity_broken", f"line {expect_seq} fails verification (recorded_at order)"
+        )
     return ev
 
 

@@ -116,10 +116,7 @@ def replay_check(state, run):
 
 def family_scope(state, fam_id):
     """Latest effective history_scope_declared for a family, or an unknown default."""
-    best = None
-    for ent in state.of_kind("scope"):
-        if ent["payload"]["family_id"] == fam_id:
-            best = ent
+    best = state.latest_effective("scope", lambda ent: ent["payload"]["family_id"] == fam_id)
     if best is None:
         return {
             "trials_completeness": "unknown",
@@ -129,15 +126,16 @@ def family_scope(state, fam_id):
             "event_id": None,
         }
     p = best["payload"]
+    version = best["versions"][-1]
     return {
         "trials_completeness": p["trials_completeness"],
         "holdout_access_completeness": p["holdout_access_completeness"],
         "covers_since": p["covers_since"],
         "declared": True,
-        "event_id": best["event_id"],
-        "recorded_at": best["recorded_at"],
-        "seq": best["seq"],
-        "batch": best["batch"],
+        "event_id": version["event_id"],
+        "recorded_at": version["recorded_at"],
+        "seq": version["seq"],
+        "batch": version.get("batch"),
     }
 
 
@@ -178,13 +176,16 @@ def effective_completeness(state, fam_id):
 
 
 def budget_view(state, fam_id, scored_count, complete):
-    declared, source = None, None
-    for rev in state.of_kind("revision"):
+    def declares_budget(rev):
         if state.family_of_hypothesis(rev["payload"]["hypothesis_id"]) != fam_id:
-            continue
-        value = rev["payload"]["content"].get("search", {}).get("trial_budget")
-        if value is not None:
-            declared, source = value, rev["id"]
+            return False
+        return rev["payload"]["content"].get("search", {}).get("trial_budget") is not None
+
+    best = state.latest_effective("revision", declares_budget)
+    declared = source = None
+    if best is not None:
+        declared = best["payload"]["content"]["search"]["trial_budget"]
+        source = best["id"]
     if declared is None:
         return {
             "declared": None,
@@ -295,10 +296,7 @@ def counts_view(state, trials, fam_id, with_budget=True):
 
 
 def latest_estimate(state, fam_id):
-    best = None
-    for ent in state.of_kind("estimate"):
-        if ent["payload"]["family_id"] == fam_id:
-            best = ent
+    best = state.latest_effective("estimate", lambda ent: ent["payload"]["family_id"] == fam_id)
     if best is None:
         return None
     p = best["payload"]

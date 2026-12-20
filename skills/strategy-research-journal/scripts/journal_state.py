@@ -129,6 +129,25 @@ class State:
         """Effective entities of a kind in declaration order."""
         return [e for e in self.kind_index.get(kind, {}).values() if not e["retracted"]]
 
+    @staticmethod
+    def effective_seq(ent):
+        """Sequence number of the entity's effective (latest) version."""
+        return ent["versions"][-1]["seq"]
+
+    def latest_effective(self, kind, match=None):
+        """Effective entity of ``kind`` whose effective version has the highest seq.
+
+        Declaration order is not the latest effective record: a correction replaces the
+        payload of an earlier entity at a later sequence number.
+        """
+        best = None
+        for ent in self.of_kind(kind):
+            if match is not None and not match(ent):
+                continue
+            if best is None or self.effective_seq(ent) > self.effective_seq(best):
+                best = ent
+        return best
+
     def resolve(self, name, *kinds):
         """Resolve an ID or a display name or alias to an effective entity ID."""
         ent = self.get(name, *kinds)
@@ -383,6 +402,7 @@ class State:
             "payload": ev["payload"],
             "correction_reason": ev["correction_reason"],
             "retraction": ev["type"] == "event_retracted",
+            "batch": (ev.get("batch") or {}).get("id"),
         }
 
     def _commit_new(self, ev, rec):
