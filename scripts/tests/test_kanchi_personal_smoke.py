@@ -41,7 +41,7 @@ else:
 """
 
 
-def child(tmp_path, script, args=(), attempted=False, *, with_yaml=False):
+def child(tmp_path, script, args=(), attempted=False, *, with_dependencies=False):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     env = {
@@ -50,9 +50,10 @@ def child(tmp_path, script, args=(), attempted=False, *, with_yaml=False):
         if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR"}
     }
     env.update(HOME=str(home), USERPROFILE=str(home), APPDATA=str(home), LOCALAPPDATA=str(home))
+    env["PYTHONIOENCODING"] = "utf-8"
     marker, startup = tmp_path / "network-attempt", tmp_path / "guard-ready"
-    # Keep -S and expose installed dependencies only for the YAML ledger reader.
-    deps = str(Path(yaml.__file__).resolve().parents[1]) if with_yaml else ""
+    # Keep -S and opt in to installed packages only for CLIs that need them.
+    deps = str(Path(yaml.__file__).resolve().parents[1]) if with_dependencies else ""
     result = subprocess.run(
         [
             sys.executable,
@@ -69,7 +70,7 @@ def child(tmp_path, script, args=(), attempted=False, *, with_yaml=False):
         env=env,
         stdin=subprocess.DEVNULL,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         timeout=30,
     )
     assert startup.read_text(encoding="utf-8") == "ready"
@@ -111,13 +112,13 @@ def test_socket_guard_records_a_swallowed_attempt(tmp_path):
     assert child(tmp_path, "probe", attempted=True).returncode == 0
 
 
-def run_report(tmp_path, script, args, *, with_yaml=False):
+def run_report(tmp_path, script, args, *, with_dependencies=False):
     output = tmp_path / "reports"
     result = child(
         tmp_path,
         ROOT / "skills" / script,
         [*args, "--output-dir", str(output)],
-        with_yaml=with_yaml,
+        with_dependencies=with_dependencies,
     )
     assert result.returncode == 0, result.stderr
     (report,) = output.glob("*.json")
@@ -187,7 +188,161 @@ def test_drawdown_offline_partial_close(tmp_path):
             "--as-of",
             "2026-07-02T12:00:00-04:00",
         ],
-        with_yaml=True,
+        with_dependencies=True,
     )
     assert report["metrics"]["realized_pnl_today"] == -1999.99
     assert report["recommendation"] == "TRADING_ALLOWED"
+
+
+def test_memory_manual_ingest_persists_idea(tmp_path):
+    state = tmp_path / "theses"
+    source = tmp_path / "idea.json"
+    idea = {
+        "ticker": "FICTA",
+        "thesis_type": "growth_momentum",
+        "thesis_statement": "Fictional earnings breakout",
+        "entry_date": "2026-07-02",
+        "entry_price": 100,
+        "stop_price": 95,
+    }
+    source.write_text(json.dumps(idea), encoding="utf-8")
+    # Use the ingest CLI directly so no launcher can re-exec outside the socket guard.
+    result = child(
+        tmp_path,
+        ROOT / "skills/trader-memory-core/scripts/thesis_ingest.py",
+        ["--source", "manual", "--input", str(source), "--state-dir", str(state)],
+        with_dependencies=True,
+    )
+    assert result.returncode == 0, result.stderr
+    (path,) = state.glob("th_*.yaml")
+    thesis = yaml.safe_load(path.read_text(encoding="utf-8"))
+    index = json.loads((state / "_index.json").read_text(encoding="utf-8"))
+    assert thesis["status"] == index["theses"][path.stem]["status"] == "IDEA"
+    assert thesis["ticker"] == "FICTA"
+    assert thesis["exit"]["stop_loss"] == 95
+
+
+def test_gate_journals_over_budget_order(tmp_path):
+    source, journal = tmp_path / "answers.json", tmp_path / "journal"
+    candidate = {
+        "symbol": "FICTA",
+        "order_intent": "MANUAL_ORDER",
+        "entry_in_written_plan": True,
+        "stop_predefined": True,
+        "size_within_plan": True,
+        "planned_risk_dollars": 100,
+        "actual_risk_dollars": 101,
+    }
+    source.write_text(json.dumps({"candidates": [candidate]}), encoding="utf-8")
+    report = run_report(
+        tmp_path,
+        "pre-trade-discipline-gate/scripts/check_pre_trade_discipline.py",
+        ["--answers-file", str(source), "--journal-dir", str(journal), "--as-of", "2026-07-02"],
+        with_dependencies=True,
+    )
+    assert report["overall_decision"] == "NO_GO"
+    assert "actual risk 101 exceeds planned risk 100" in report["candidate_results"][0]["reasons"]
+    (entry,) = journal.glob("*.jsonl")
+    assert json.loads(entry.read_text(encoding="utf-8")) == report
+
+
+def test_weekly_digest_separates_open_trims_from_closed_pnl(tmp_path):
+    state = tmp_path / "theses"
+    state.mkdir()
+    for ticker, status, realized in [("FICTA", "CLOSED", 10), ("FICTB", "PARTIALLY_CLOSED", 5)]:
+        thesis = {
+            "thesis_id": f"th_{ticker.lower()}_gm_20260701_0001",
+            "ticker": ticker,
+            "status": status,
+            "status_history": [
+                {"status": "PARTIALLY_CLOSED", "at": "2026-07-01", "realized_pnl": realized}
+            ],
+        }
+        if status == "CLOSED":
+            thesis["exit"] = {"actual_date": "2026-07-02"}
+            thesis["outcome"] = {"pnl_dollars": 25}
+        (state / f"{thesis['thesis_id']}.yaml").write_text(yaml.safe_dump(thesis), encoding="utf-8")
+    digest = run_report(
+        tmp_path,
+        "weekly-performance-digest/scripts/generate_weekly_digest.py",
+        ["--state-dir", str(state), "--from-date", "2026-06-29", "--to-date", "2026-07-05"],
+        with_dependencies=True,
+    )
+    assert digest["summary"]["total_trades"] == 1
+    assert digest["summary"]["total_realized_pnl"] == 25
+    assert digest["partial_trims"]["count"] == 1
+    assert digest["partial_trims"]["total_realized_pnl"] == 5
+
+
+def test_ideator_extracts_fictional_journal_evidence(tmp_path):
+    skill = Path("trade-hypothesis-ideator")
+    source = tmp_path / "input.json"
+    shutil.copyfile(ROOT / "skills" / skill / "examples/example_input.json", source)
+    report = run_report(
+        tmp_path,
+        skill / "scripts/run_hypothesis_ideator.py",
+        ["--input", str(source)],
+        with_dependencies=True,
+    )
+    evidence = report["evidence_summary"]
+    assert "gap_pct" in evidence["available_features"]
+    rejected = "[rejected] Tried adding tick-level imbalance proxy; not robust across brokers."
+    assert rejected in evidence["rejected_directions"]
+    assert rejected in report["prompt_ready_text"]
+
+
+def test_ideator_recomputes_priority_from_fictional_card(tmp_path):
+    skill = Path("trade-hypothesis-ideator")
+    examples = ROOT / "skills" / skill / "examples"
+    sample = json.loads((examples / "example_output.json").read_text(encoding="utf-8"))
+    (card,) = sample["hypotheses"]
+    card["priority_score"] = 1
+    source = tmp_path / "raw.json"
+    source.write_text(json.dumps({"hypotheses": [card]}), encoding="utf-8")
+    report = run_report(
+        tmp_path,
+        skill / "scripts/run_hypothesis_ideator.py",
+        ["--input", str(examples / "example_input.json"), "--hypotheses", str(source)],
+        with_dependencies=True,
+    )
+    (ranked,) = report["hypotheses"]
+    assert ranked["hypothesis_id"] == "H-001"
+    assert ranked["priority_score"] == 4.65
+    markdown = (tmp_path / "reports/hypothesis_report.md").read_text(encoding="utf-8")
+    assert ranked["title"] in markdown
+
+
+def test_postmortem_classifies_manual_short_exit(tmp_path):
+    source = tmp_path / "signals.json"
+    signal = {
+        "signal_id": "sig_ficta",
+        "source_skill": "edge-signal-aggregator",
+        "signal_date": "2026-06-30",
+        "ticker": "FICTA",
+        "predicted_direction": "SHORT",
+        "entry_price": 100,
+    }
+    source.write_text(json.dumps([signal]), encoding="utf-8")
+    output = tmp_path / "reports"
+    result = child(
+        tmp_path,
+        ROOT / "skills/signal-postmortem/scripts/postmortem_recorder.py",
+        [
+            "--signals-file",
+            str(source),
+            "--signal-id",
+            signal["signal_id"],
+            "--exit-price",
+            "95",
+            "--exit-date",
+            "2026-07-02",
+            "--output-dir",
+            str(output),
+        ],
+    )
+    assert result.returncode == 0, result.stderr
+    path = output / "postmortems/pm_sig_ficta.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    assert record["return_basis"] == "actual_exit"
+    assert record["realized_returns"] == {"actual": -0.05}
+    assert record["outcome_category"] == "TRUE_POSITIVE"

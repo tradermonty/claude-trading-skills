@@ -586,19 +586,29 @@ its full set of layers and coverage requirements is met.
 ### Offline personal CLI checks
 
 Run `python3 -m pytest scripts/tests/test_kanchi_personal_smoke.py -q`
-with PyYAML installed. This covers five of the ten personal skills in #507.
-The two Kanchi cases use public fictional contracts. The other three use
-temporary inputs and check the JSON produced by each CLI.
+from the repository environment with the dev and CI dependencies installed.
+The `repo-scripts` CI row includes these checks for all ten personal skills in
+#507. The fixtures use fictional data. Each subprocess gets a temporary home
+and working directory, an environment without provider keys, and a Python
+audit hook that records and blocks socket attempts.
 
-- `portfolio-manager` calculates gross and net holdings from a long/short CSV.
-  This does not exercise the nightly Alpaca connection probe.
-- `drawdown-circuit-breaker` counts a partial close just below the daily loss limit.
-- `trade-performance-coach` flags a moved stop and increased size in a fictional trade.
+| Skill | Evidence checked |
+|---|---|
+| `kanchi-dividend-review-monitor` | The review queue flags a dividend cut. |
+| `kanchi-dividend-us-tax-accounting` | The tax sheet distinguishes the 60-day and 61-day cases. |
+| `portfolio-manager` | The CSV review reports gross and net long/short holdings. |
+| `drawdown-circuit-breaker` | The ledger records a partial close just below the daily loss limit. |
+| `trade-performance-coach` | The review flags a moved stop and increased size. |
+| `trader-memory-core` | Manual ingest creates an IDEA in both the thesis YAML and its index. |
+| `pre-trade-discipline-gate` | An order over budget produces a NO_GO report and matching journal entry. |
+| `weekly-performance-digest` | The digest keeps open trims separate from cumulative closed-trade P&L. |
+| `trade-hypothesis-ideator` | Pass 1 preserves rejected ideas. Pass 2 recomputes a supplied card’s priority. |
+| `signal-postmortem` | A short signal with a lower manual exit has a negative price return and a TRUE_POSITIVE outcome. |
 
-Each subprocess uses a temporary home and working directory, an environment
-without provider keys, and a Python audit hook that records socket attempts.
-The remaining personal cases are `trader-memory-core`, `pre-trade-discipline-gate`,
-`weekly-performance-digest`, `trade-hypothesis-ideator`, and `signal-postmortem`.
+The memory case invokes `thesis_ingest.py` directly to keep the socket guard
+active. The ideator uses a saved example card. These checks leave live accounts,
+the Alpaca connection probe, LLM generation and provider failure paths outside
+their scope.
 
 ## API metadata contract maintenance
 
