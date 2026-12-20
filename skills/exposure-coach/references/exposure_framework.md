@@ -300,6 +300,9 @@ A maintainer test found that varying exposure by these signals barely changed
 index-level returns (S&P 500, Nasdaq, RSP, SPY, QQQ) versus holding the same
 average exposure. The ceiling is meant to judge whether the environment supports
 adding individual-stock positions. It is not an index trading signal.
+The point-in-time replay and cap-constant sensitivity results (#926) are in
+`market_status_cap_sensitivity.md`; they describe the current constants without
+calibrating them or changing the defaults.
 
 ## Recommendation Logic
 

@@ -74,3 +74,6 @@ htmlcov/
 /.env.*
 /.envrc*
 /.mcp.json*
+
+# Private FMP bars for the exposure overlay replay
+/examples/exposure-overlay-replay/inputs/
