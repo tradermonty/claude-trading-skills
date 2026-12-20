@@ -253,11 +253,12 @@ Unnamed rows name no member. A failed or empty universe has zero observed
 members and `not_evaluable` coverage; no symbol is invented to represent a
 failed universe request.
 FINVIZ quote enrichment must identify the requested symbol. A missing or
-mismatched quote symbol leaves that requested member `invalid_data`; a retained
-legacy row names this gap under `quote_identity` without changing its content.
+mismatched quote symbol leaves that requested member `invalid_data`. Compare
+symbols after trimming whitespace and uppercasing. Reject the row before
+profile, ratio or financial requests so it cannot occupy a ranked slot.
 Duplicate rows do not create additional members. A supported terminal decision
 is retained instead of being overwritten by later duplicate failures or cap
-omissions; the underlying request sequence remains unchanged.
+omissions.
 
 A measured yield or P/E/P/B rejection counts as evaluated without requiring
 irrelevant downstream scoring data. Other supported terminal rejections need
@@ -308,7 +309,7 @@ terminal reason. Only reason codes enter reports, never provider diagnostics.
 JSON reports carry the block at the top level; row
 `evaluation_unavailable` maps unavailable required components to reasons. A
 symbol with several gaps counts once in the coverage summary, using the first
-unavailable component in this fixed order: `quote_identity`, `valuation`, `rsi`,
+unavailable component in this fixed order: `valuation`, `rsi`,
 `dividend_growth`, `dividend_yield`, `revenue_growth`, `eps_growth`, `dividend_stability`,
 `reit_classification`, `sustainability`, `financial_health`, `quality`. The
 console prints evaluated / total, verdict and reason counts beside the result count.

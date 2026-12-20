@@ -356,7 +356,7 @@ def test_empty_or_failed_universe_does_not_invent_a_member(market, universe):
     _assert(block, 0, 0, {})
 
 
-@pytest.mark.parametrize("identity", [None, "OTHER"])
+@pytest.mark.parametrize("identity", [None, "OTHER", " ", 123])
 def test_finviz_quote_identity_uses_requested_members(market, identity):
     row = _row(identity)
     if identity is None:
@@ -364,7 +364,27 @@ def test_finviz_quote_identity_uses_requested_members(market, identity):
     market["overrides"][("quote", "AAA")] = [row]
     results, block = _run(finviz_symbols={"AAA"})
     _assert(block, 1, 0, {"invalid_data": 1})
-    assert results[0]["evaluation_unavailable"]["quote_identity"] == "invalid_data"
+    assert not results
+    assert market["calls"] == [("quote", "AAA")]
+
+
+@pytest.mark.parametrize("top_n", [1, 5])
+@pytest.mark.parametrize("symbols", [("AAA", "BBB"), ("BBB", "AAA")])
+def test_wrong_quote_cannot_displace_genuine_match(market, symbols, top_n):
+    market["overrides"][("quote", "AAA")] = [_row("BBB", name="wrong")]
+    results, block = _run(finviz_symbols=symbols, top_n=top_n)
+    _assert(block, 2, 1, {"invalid_data": 1})
+    assert [row["symbol"] for row in results] == ["BBB"]
+    assert market["calls"].count(("income-statement", "BBB")) == 1
+    assert ("profile", "AAA") not in market["calls"]
+    assert ("ratios", "AAA") not in market["calls"]
+
+
+def test_normalized_quote_uses_requested_ticker(market):
+    market["overrides"][("quote", "AAA")] = [_row(" aaa ")]
+    results, block = _run(finviz_symbols={"AAA"})
+    _assert(block, 1, 1, {})
+    assert results[0]["symbol"] == "AAA"
 
 
 def test_profile_success_only_resolves_its_own_prior_failure(market):

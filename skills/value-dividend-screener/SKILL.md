@@ -160,7 +160,7 @@ python3 scripts/screen_dividend_stocks.py --fmp-api-key $FMP_API_KEY
 **Expected runtime (FMP-Only):** 5-15 minutes for 100-300 candidates (rate limiting applies)
 
 **API Usage Comparison:**
-- Two-stage screening requests an FMP quote, profile and ratios for each FINVIZ candidate.
+- Two-stage screening requests an FMP quote for each FINVIZ candidate. A missing or mismatched quote symbol counts as `invalid_data` for the requested ticker. Only matching quotes proceed to profile and ratios lookups and ranking.
 - FMP-only screening requests `company-screener` once, then `ratios` per candidate up to `--max-candidates`.
 - In either mode, budget six more calls per detailed analysis (three statements, key metrics, dividends and daily prices), plus any profile lookups or retries.
 
