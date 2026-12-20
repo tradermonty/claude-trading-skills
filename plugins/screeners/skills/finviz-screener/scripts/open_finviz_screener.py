@@ -3,7 +3,7 @@
 
 Usage:
     python3 open_finviz_screener.py --filters "cap_small,fa_div_o3,fa_pe_u20" --url-only
-    python3 open_finviz_screener.py --themes "artificialintelligence,cybersecurity" --url-only
+    python3 open_finviz_screener.py --themes "artificialintelligence" --url-only
     python3 open_finviz_screener.py --themes "artificialintelligence" --subthemes "aicloud" --filters "cap_midover" --url-only
     python3 open_finviz_screener.py --filters "cap_small,fa_div_o3" --view valuation
     python3 open_finviz_screener.py --filters "cap_small,fa_div_o3" --elite
@@ -12,13 +12,15 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import webbrowser
-from urllib.parse import quote
+from pathlib import Path
+from urllib.parse import urlencode
 
 # View type name -> code mapping
 VIEW_CODES: dict[str, str] = {
@@ -26,13 +28,15 @@ VIEW_CODES: dict[str, str] = {
     "valuation": "121",
     "ownership": "131",
     "performance": "141",
-    "custom": "152",
+    "custom": "151",
     "financial": "161",
     "technical": "171",
 }
 
 # Known filter prefixes (warning only if unknown)
 KNOWN_PREFIXES: set[str] = {
+    "ah_",
+    "industry_",
     "an_",
     "cap_",
     "earningsdate_",
@@ -129,7 +133,7 @@ def validate_filters(raw_filters: str) -> list[str]:
     Unknown prefixes generate a warning to stderr but are not rejected.
 
     Returns:
-        Sorted list of valid filter tokens.
+        Syntactically valid tokens in input order. build_url checks preset semantics.
 
     Raises:
         SystemExit: If any token fails the character-class check.
@@ -153,7 +157,7 @@ def validate_filters(raw_filters: str) -> list[str]:
         if not _TOKEN_RE.match(token):
             print(
                 f"Error: Invalid filter token '{token}'. "
-                "Only lowercase letters, digits, underscores, and dots are allowed.",
+                "Only lowercase letters, digits, underscores, hyphens, and dots are allowed.",
                 file=sys.stderr,
             )
             sys.exit(1)
@@ -206,6 +210,95 @@ def detect_elite(args: argparse.Namespace) -> bool:
     return False
 
 
+ETF_VIEWS = {
+    "overview": "181",
+    "analytics": "191",
+    "technical": "171",
+    "performance": "141",
+    "custom": "151",
+}
+SIGNALS = frozenset(
+    """
+ta_topgainers ta_toplosers ta_newhigh ta_newlow ta_mostvolatile ta_mostactive
+ta_unusualvolume ta_overbought ta_oversold ta_downgrades ta_upgrades ta_earnbefore
+ta_earnafter n_majornews ta_p_wedgeup ta_p_wedgedown ta_p_tri_ascending
+ta_p_tri_descending ta_p_channelup ta_p_channeldown ta_p_channel ta_p_doubletop
+ta_p_doublebottom ta_p_headandshoulders ta_p_headandshouldersinv
+""".split()
+)
+PRESETS = Path(__file__).resolve().parents[1] / "references" / "presets.json"
+SUGGESTIONS = {
+    "ta_highlow52w_a0to5l": "use ta_highlow52w_a0to5h",
+    "ta_highlow52w_b20to30h": "use ta_highlow52w_20to30-bhx",
+    "ipodate_thismonth": "ipodate_prevmonth covers the last month, check calendar dates separately",
+    "ind_exchangetradedfund": "use --asset-type etf --filters etf_sectype_exchangetradedfund",
+    "ind_stocksonly": "use the default stock route",
+}
+
+
+def _check_value(key: str, value: str, options: str | None, elite: bool) -> None:
+    if not options:
+        print(f"Warning: verify the dynamic {key} value on Finviz.", file=sys.stderr)
+        return
+    if value in options.split():
+        return
+    if key in {"ta_highlow52w", "ta_highlow20d", "ta_highlow50d", "ta_alltime"}:
+        bounds = re.fullmatch(r"([0-9]{1,3})to([0-9]{1,3})-(bhx|alx)", value)
+        if (
+            bounds
+            and int(bounds[1]) < int(bounds[2])
+            and (bounds[3] == "alx" or int(bounds[2]) <= 100)
+        ):
+            return
+    num = r"-?[0-9]+(?:[.][0-9]+)?"
+    if re.fullmatch(f"{num}to{num}", value) or (elite and re.fullmatch(f"{num}to|to{num}", value)):
+        if elite:
+            print(
+                "Warning: verify the custom range bounds in your signed-in Elite browser.",
+                file=sys.stderr,
+            )
+            return
+        raise ValueError(
+            f"{key}_{value} is not a public preset. Use one bound and check the other separately."
+        )
+    raise ValueError(f"Unknown Finviz preset {key}_{value}. Check the current filter menu.")
+
+
+def _check_filters(parts: list[str], asset_type: str, elite: bool) -> None:
+    catalog = json.loads(PRESETS.read_text(encoding="utf-8"))
+    presets = {**catalog["common"], **catalog[asset_type]}
+    seen = set()
+    for token in parts:
+        if token in SUGGESTIONS:
+            raise ValueError(f"{token}: {SUGGESTIONS[token]}")
+        key, _, value = token.rpartition("_")
+        key = "industry" if key == "ind" else key
+        if key not in presets or not value:
+            raise ValueError(
+                f"Unsupported {asset_type} filter: {token}. Check --asset-type and the filter menu."
+            )
+        if key in seen:
+            hint = (
+                "Use ta_perf2 for a second performance period or run separate screens."
+                if key == "ta_perf"
+                else "Finviz applies one value per filter; choose one or run separate screens."
+            )
+            raise ValueError(f"Repeated {key} filter. {hint}")
+        seen.add(key)
+        if key in catalog["elite"] and not elite:
+            raise ValueError(f"{key} requires an authenticated Elite browser session.")
+        for item in value.split("|"):
+            _check_value(key, item, presets[key], elite)
+
+
+def _ticker_list(raw: str) -> str:
+    symbols = [symbol.strip().upper() for symbol in raw.split(",")]
+    if not all(re.fullmatch(r"[A-Z0-9]+(?:[.-][A-Z0-9]+)*", symbol) for symbol in symbols):
+        raise ValueError("Expected comma-separated ticker symbols such as AAPL,MSFT.")
+    # Finviz uses a dash for share classes (BRK-B); a dot returns zero rows.
+    return ",".join(dict.fromkeys(symbol.replace(".", "-") for symbol in symbols))
+
+
 def build_url(
     filters: list[str],
     *,
@@ -214,31 +307,41 @@ def build_url(
     order: str | None = None,
     themes: list[str] | None = None,
     subthemes: list[str] | None = None,
+    asset_type: str = "stock",
+    signal: str | None = None,
+    tickers: str | None = None,
 ) -> str:
-    """Build the full FinViz screener URL.
-
-    Args:
-        filters: List of validated filter tokens.
-        elite: Use elite.finviz.com if True.
-        view: View type name (overview, valuation, etc.).
-        order: Optional sort order code (e.g., ``-marketcap``).
-        themes: Optional list of theme slugs.
-        subthemes: Optional list of sub-theme slugs.
-
-    Returns:
-        Complete URL string.
-    """
-    host = "elite.finviz.com" if elite else "finviz.com"
-    view_code = VIEW_CODES.get(view, VIEW_CODES["overview"])
-
+    """Build a screener URL, rejecting combinations that silently drop criteria."""
+    if asset_type not in ("stock", "etf"):
+        raise ValueError("Expected stock or etf.")
+    views = ETF_VIEWS if asset_type == "etf" else VIEW_CODES
+    if view not in views:
+        raise ValueError(f"Unsupported {asset_type} view: {view}")
     parts = build_filter_parts(filters, themes, subthemes)
-    filter_str = ",".join(parts)
-    encoded_filter_str = quote(filter_str, safe=",_.-")
-
-    url = f"https://{host}/screener.ashx?v={view_code}&f={encoded_filter_str}"
+    if any("|" in part for part in parts) and not elite:
+        raise ValueError(
+            "Use separate public screens for each theme or sub-theme and combine tickers."
+        )
+    if elite:
+        print(
+            "Elite host selected. Sign in and verify the active filters in your browser.",
+            file=sys.stderr,
+        )
+    _check_filters(parts, asset_type, elite)
+    params = {"v": views[view]}
+    if parts:
+        params["f"] = ",".join(parts)
     if order:
-        url += f"&o={order}"
-    return url
+        params["o"] = validate_order(order)
+    if signal is not None:
+        if signal not in SIGNALS or asset_type != "stock":
+            raise ValueError("Use a documented stock signal with --signal.")
+        params["s"] = signal
+    if tickers is not None:
+        params["t"] = _ticker_list(tickers)
+    host = "elite.finviz.com" if elite else "finviz.com"
+    path = "screener/etf" if asset_type == "etf" else "screener/stocks"
+    return f"https://{host}/{path}?" + urlencode(params, safe=",")
 
 
 def open_browser(url: str) -> None:
@@ -291,12 +394,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--themes",
         default=None,
-        help="Comma-separated theme slugs (e.g., artificialintelligence,cybersecurity).",
+        help="Theme slug (one per public screen, e.g. artificialintelligence).",
     )
     parser.add_argument(
         "--subthemes",
         default=None,
-        help="Comma-separated sub-theme slugs (e.g., aicloud,aicompute).",
+        help="Sub-theme slug (one per public screen, e.g. aicloud).",
     )
     parser.add_argument(
         "--elite",
@@ -307,13 +410,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--view",
         default="overview",
-        choices=sorted(VIEW_CODES.keys()),
+        choices=sorted(VIEW_CODES.keys() | ETF_VIEWS.keys()),
         help="Screener view type (default: overview).",
     )
     parser.add_argument(
         "--order",
         default=None,
-        help="Sort order code (e.g., -marketcap, dividendyield). Prefix - for descending.",
+        help="Use --order=-marketcap for descending order.",
     )
     parser.add_argument(
         "--url-only",
@@ -321,6 +424,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=False,
         help="Print the URL without opening a browser.",
     )
+    parser.add_argument("--asset-type", choices=("stock", "etf"), default="stock")
+    parser.add_argument("--signal", help="Stock signal code, e.g. ta_topgainers")
+    parser.add_argument("--tickers", help="Comma-separated ticker symbols")
     return parser.parse_args(argv)
 
 
@@ -339,18 +445,29 @@ def main(argv: list[str] | None = None) -> None:
     if args.subthemes is not None:
         subthemes = validate_grouped_slugs(args.subthemes, "subtheme")
 
-    if not filters and not themes and not subthemes:
+    if not any((filters, themes, subthemes, args.signal, args.tickers)):
         print(
-            "Error: At least one of --filters, --themes, or --subthemes is required.",
+            "Error: Provide --filters, --themes, --subthemes, --signal or --tickers.",
             file=sys.stderr,
         )
         sys.exit(1)
 
-    order = validate_order(args.order) if args.order else None
     elite = detect_elite(args)
-    url = build_url(
-        filters, elite=elite, view=args.view, order=order, themes=themes, subthemes=subthemes
-    )
+    try:
+        url = build_url(
+            filters,
+            elite=elite,
+            view=args.view,
+            order=args.order,
+            themes=themes,
+            subthemes=subthemes,
+            asset_type=args.asset_type,
+            signal=args.signal,
+            tickers=args.tickers,
+        )
+    except (ValueError, OSError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
 
     mode = "Elite" if elite else "Public"
     print(f"[{mode}] {url}")

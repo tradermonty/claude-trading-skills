@@ -33,7 +33,7 @@ FinViz Screener bridges the gap between what you want to find and how FinViz exp
 **What it solves:**
 - Eliminates the need to learn 500+ FinViz filter codes
 - Handles bilingual input (Japanese and English)
-- Auto-detects FINVIZ Elite from environment variables
+- Selects the Elite host when FINVIZ_API_KEY is set. Sign in separately.
 - Validates all filter tokens to prevent URL injection
 - Opens results directly in Chrome with OS-appropriate fallbacks
 
@@ -42,7 +42,7 @@ FinViz Screener bridges the gap between what you want to find and how FinViz exp
 - **Theme & Sub-theme cross-screening** -- Combine 30+ investment themes and 268 sub-themes with any filter to screen for cross-sector narratives (e.g., "AI x Logistics", "Data Centers x Power Infrastructure", "Cybersecurity x Cloud")
 - View type selection: Overview, Valuation, Financial, Technical, Ownership, Performance, Custom
 - Sort order control (ascending or descending by any column)
-- Range filter syntax for precise criteria (e.g., `fa_div_3to8` for dividend yield 3-8%)
+- For yield above 3% through 8%, apply `fa_div_o3` and verify the upper bound separately.
 - 14+ pre-built screening recipes in the reference knowledge base
 
 ---
@@ -64,7 +64,7 @@ FinViz Screener bridges the gap between what you want to find and how FinViz exp
 Tell Claude:
 
 ```
-Find oversold large caps near 52-week lows with insider buying
+Find oversold large caps near 52-week lows with six-month insider ownership growth above 20%
 ```
 
 Claude maps this to filter codes, shows you a confirmation table, and opens the FinViz results page in Chrome. That is all you need to get started.
@@ -130,12 +130,12 @@ Screen for dividend yield > 4% with P/E under 15
 
 **Prompt:**
 ```
-Find oversold large caps near 52-week lows with insider buying
+Find oversold large caps near 52-week lows with six-month insider ownership growth above 20%
 ```
 
-**Filter codes:** `cap_large,ta_rsi_os30,ta_highlow52w_a0to5l,sh_insidertrans_verypos`
+**Filter codes:** `cap_large,ta_rsi_os30,ta_highlow52w_a0to5h,sh_insidertrans_verypos`
 
-**Why useful:** Identifies large-cap stocks at technical extremes where insiders are buying -- a contrarian signal that can mark reversal points.
+**Why useful:** Identifies large-cap stocks at technical extremes with rising insider ownership -- a contrarian signal that can mark reversal points.
 
 ---
 
@@ -185,7 +185,7 @@ Find small cap stocks making new 52-week highs on high relative volume
 **Command:**
 ```bash
 python3 skills/finviz-screener/scripts/open_finviz_screener.py \
-  --filters "fa_div_o3,fa_pe_u20,cap_large" \
+  --filters "cap_large,fa_div_o3,fa_pe_u20" \
   --view valuation \
   --order dividendyield \
   --url-only
@@ -193,58 +193,24 @@ python3 skills/finviz-screener/scripts/open_finviz_screener.py \
 
 **Output:**
 ```
-[Public] https://finviz.com/screener.ashx?v=121&f=cap_large,fa_div_o3,fa_pe_u20&o=dividendyield
+[Public] https://finviz.com/screener/stocks?v=121&f=cap_large,fa_div_o3,fa_pe_u20&o=dividendyield
 ```
 
 **Why useful:** The `--url-only` flag prints the URL without opening a browser, making it suitable for scripting, logging, or embedding in other workflows.
 
 ---
 
-### Example 9: Theme Cross-Screening (AI x Logistics, Data Centers x Power)
+### Example 9: AI cloud, dollar liquidity and ETFs
 
-Traditional sector/industry filters limit you to a single dimension. FinViz's theme and sub-theme filters let you screen along *narrative* axes that cut across sectors.
+Public screens accept one theme and one sub-theme. For AI or cybersecurity, run two searches and deduplicate tickers. The second example requires three-month average daily dollar volume above $20M and a Low dilution rating. Minimal is a separate rating. The third screens ETFs with net expenses below 0.5%.
 
-**Prompt A: AI x Logistics**
-```
-Find mid-cap and above stocks in both AI and logistics themes with strong quarterly performance
-```
-
-**Command:**
 ```bash
-python3 skills/finviz-screener/scripts/open_finviz_screener.py \
-  --themes "artificialintelligence" \
-  --subthemes "ecommercelogistics" \
-  --filters "cap_midover,ta_perf_13wup" \
-  --url-only
+python3 skills/finviz-screener/scripts/open_finviz_screener.py --themes artificialintelligence --subthemes aicloud --filters cap_midover --url-only
+python3 skills/finviz-screener/scripts/open_finviz_screener.py --filters sh_avgusdvol_o20,sh_dilution_low --url-only
+python3 skills/finviz-screener/scripts/open_finviz_screener.py --asset-type etf --filters etf_sectype_exchangetradedfund,etf_netexpense_u05 --url-only
+python3 skills/finviz-screener/scripts/open_finviz_screener.py --signal ta_topgainers --url-only
+python3 skills/finviz-screener/scripts/open_finviz_screener.py --tickers AAPL,MSFT --order=-marketcap --url-only
 ```
-
-**Prompt B: Data Centers x Power Infrastructure**
-```
-Show me data center and power infrastructure stocks
-```
-
-**Command:**
-```bash
-python3 skills/finviz-screener/scripts/open_finviz_screener.py \
-  --subthemes "clouddatacenters,aienergy" \
-  --url-only
-```
-
-**Prompt C: Cybersecurity x Cloud**
-```
-Cybersecurity and cloud stocks with high ROE
-```
-
-**Command:**
-```bash
-python3 skills/finviz-screener/scripts/open_finviz_screener.py \
-  --themes "cybersecurity" \
-  --subthemes "aicloud" \
-  --filters "fa_roe_o15" \
-  --url-only
-```
-
-**Why useful:** Sector filters group companies by what they *are* (Technology, Utilities, Real Estate). Theme filters group companies by what *trend* they ride. Combining themes and sub-themes uncovers stocks at the intersection of secular growth narratives -- e.g., logistics companies investing in AI automation, or utilities exposed to data center power demand -- that traditional sector filters would miss entirely.
 
 ---
 
@@ -254,40 +220,39 @@ Ready-to-use filter combinations for common investment strategies. Each recipe i
 
 #### Recipe 1: High-Dividend Growth Stocks (Kanchi-Style)
 
-**Goal:** High yield + dividend growth + earnings growth, excluding yield traps.
+**Goal:** Find dividend growers with rising earnings and verify the yield ceiling.
 
-**Filters:** `fa_div_3to8,fa_sales5years_pos,fa_eps5years_pos,fa_divgrowth_5ypos,fa_payoutratio_u60,geo_usa`
+**Filters:** `fa_div_o3,fa_sales5years_pos,fa_eps5years_pos,fa_divgrowth_5ypos,fa_payoutratio_u60,geo_usa`
 **View:** Financial
 
 | Filter | Purpose |
 |--------|---------|
-| `fa_div_3to8` | Yield 3-8% (caps high-yield traps) |
+| `fa_div_o3` | Yield above 3%. Check the 8% ceiling separately. |
 | `fa_sales5years_pos` | Positive 5Y revenue growth |
 | `fa_eps5years_pos` | Positive 5Y EPS growth |
 | `fa_divgrowth_5ypos` | Positive 5Y dividend growth |
 | `fa_payoutratio_u60` | Payout ratio < 60% (sustainability) |
-| `geo_usa` | US-listed stocks |
+| `geo_usa` | US-headquartered companies |
 
-**Refinement:** Start with `fa_div_o3` → add `fa_div_3to8` to cap yield → add `fa_payoutratio_u60` to exclude traps.
+- For yield above 3% through 8%, apply `fa_div_o3` and verify the upper bound separately.
 
 #### Recipe 2: Minervini Trend Template + VCP
 
 **Goal:** Stage 2 uptrend stocks with volatility contraction.
 
-**Filters:** `ta_sma50_pa,ta_sma200_pa,ta_sma200_sb50,ta_highlow52w_0to25-bhx,ta_perf_26wup,sh_avgvol_o300,cap_midover`
+**Filters:** `ta_sma50_pa,ta_sma200_sb50,ta_highlow52w_0to25-bhx,ta_perf_26wup,sh_avgvol_o300,cap_midover`
 **View:** Technical
 
 | Filter | Purpose |
 |--------|---------|
 | `ta_sma50_pa` | Price above 50-day SMA |
-| `ta_sma200_pa` | Price above 200-day SMA |
 | `ta_sma200_sb50` | 200 SMA below 50 SMA (uptrend) |
 | `ta_highlow52w_0to25-bhx` | Within 25% of 52W high |
 | `ta_perf_26wup` | Positive 26-week performance |
 | `sh_avgvol_o300` | Avg volume > 300K |
 | `cap_midover` | Mid cap and above |
 
-**VCP tightening:** Add `ta_volatility_wo3,ta_highlow20d_b0to5h,sh_relvol_u1` for low volatility + near 20-day high + below-average volume.
+**VCP follow-up** — Add `ta_highlow20d_b0to5h,sh_relvol_u1` for proximity to the 20-day high and lower relative volume. Verify contraction on the chart.
 
 #### Recipe 3: Unfairly Sold-Off Growth Stocks
 
@@ -301,8 +266,8 @@ Ready-to-use filter combinations for common investment strategies. Each recipe i
 | `fa_sales5years_o5` | 5Y sales growth > 5% |
 | `fa_eps5years_o10` | 5Y EPS growth > 10% |
 | `fa_roe_o15` | ROE > 15% |
-| `fa_salesqoq_pos` | Positive QoQ sales growth |
-| `fa_epsqoq_pos` | Positive QoQ EPS growth |
+| `fa_salesqoq_pos` | Quarterly sales above the year-ago quarter |
+| `fa_epsqoq_pos` | Positive quarterly EPS growth |
 | `ta_perf_13wdown` | Negative 13-week performance |
 | `ta_highlow52w_10to30-bhx` | 10-30% below 52W high |
 | `cap_large` | Large cap |
@@ -312,15 +277,15 @@ Ready-to-use filter combinations for common investment strategies. Each recipe i
 
 **Goal:** Companies with previously declining earnings now showing recovery.
 
-**Filters:** `fa_eps5years_neg,fa_epsqoq_pos,fa_salesqoq_pos,ta_highlow52w_b30h,ta_perf_13wup,cap_smallover,sh_avgvol_o200`
+**Filters:** `fa_eps5years_neg,fa_epsqoq_pos,fa_salesqoq_pos,ta_highlow52w_0to30-bhx,ta_perf_13wup,cap_smallover,sh_avgvol_o200`
 **View:** Performance
 
 | Filter | Purpose |
 |--------|---------|
 | `fa_eps5years_neg` | Negative 5Y EPS growth (prior decline) |
-| `fa_epsqoq_pos` | Positive QoQ EPS growth (recovery) |
-| `fa_salesqoq_pos` | Positive QoQ sales growth (recovery) |
-| `ta_highlow52w_b30h` | Within 30% of 52W high |
+| `fa_epsqoq_pos` | Positive quarterly EPS growth (recovery) |
+| `fa_salesqoq_pos` | Quarterly sales above the year-ago quarter (recovery) |
+| `ta_highlow52w_0to30-bhx` | Within 30% of 52W high |
 | `ta_perf_13wup` | Positive 13-week performance |
 | `cap_smallover` | Small cap and above |
 | `sh_avgvol_o200` | Avg volume > 200K |
@@ -368,7 +333,7 @@ The FinViz results page itself shows stocks in a sortable table. Use the view se
 
 ## 7. Tips & Best Practices
 
-- **Use range filters for precision.** Instead of combining separate "greater than" and "less than" filters, use range syntax: `fa_div_3to8` for dividend yield between 3% and 8%. This eliminates dividend yield traps at extreme levels.
+- For yield above 3% through 8%, apply `fa_div_o3` and verify the upper bound separately.
 - **Combine fundamental and technical filters.** Growth momentum setups that pair earnings growth (`fa_epsqoq_o25`) with trend confirmation (`ta_sma50_pa,ta_sma200_pa`) are more reliable than either alone.
 - **Start broad, then narrow.** Begin with 2-3 filters and add more only if the result set is too large. Over-filtering can eliminate good candidates.
 - **Use `--view` strategically.** The `valuation` view is best for dividend/value screens; `technical` view works best for momentum and breakout screens.
@@ -401,13 +366,11 @@ The FinViz results page itself shows stocks in a sortable table. Use the view se
 
 **Cause:** A filter code contains invalid characters (spaces, `&`, `=`).
 
-**Fix:** Filter tokens must only contain lowercase letters, digits, underscores, and dots. Check for typos in manually entered filter codes.
+**Fix:** Filter tokens must only contain lowercase letters, digits, underscores, hyphens, and dots. Check for typos in manually entered filter codes.
 
-### "Unknown filter prefix" warning
+### Unsupported filter
 
-**Cause:** A filter uses a prefix not in the known set.
-
-**Fix:** This is a warning, not an error. The URL is still built. The warning alerts you that the filter prefix is unrecognized, which may indicate a typo or a new FinViz filter not yet cataloged.
+Check the asset type and current presets. Unknown keys, duplicate fields and unsupported public options stop URL generation. For newly released options, verify the filter in the browser and refresh the catalog.
 
 ### Elite mode not activating
 
@@ -424,14 +387,17 @@ The FinViz results page itself shows stocks in a sortable table. Use the view se
 | Argument | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `--filters` | No* | -- | Comma-separated FinViz filter codes |
-| `--themes` | No* | -- | Comma-separated theme slugs (e.g., `artificialintelligence,cybersecurity`) |
-| `--subthemes` | No* | -- | Comma-separated sub-theme slugs (e.g., `aicloud,aienergy`) |
+| `--themes` | No* | -- | One public theme (e.g., `artificialintelligence`) |
+| `--subthemes` | No* | -- | One public sub-theme (e.g., `aicloud`) |
+| `--asset-type` | No | stock | stock or etf (ETF overview 181, analytics 191) |
+| `--signal` | No | None | Stock signal such as ta_topgainers |
+| `--tickers` | No | None | Comma-separated tickers |
 | `--elite` | No | Auto-detected | Force Elite mode (`elite.finviz.com`) |
 | `--view` | No | `overview` | View type: overview, valuation, financial, technical, ownership, performance, custom |
-| `--order` | No | None | Sort order code (e.g., `-marketcap`, `dividendyield`). Prefix `-` for descending |
+| `--order` | No | None | Sort order code (e.g., `-marketcap`, `dividendyield`). Use `--order=-marketcap` for descending |
 | `--url-only` | No | `false` | Print URL without opening a browser |
 
-\* At least one of `--filters`, `--themes`, or `--subthemes` is required.
+\* At least one of `--filters`, `--themes`, `--subthemes`, `--signal`, or `--tickers` is required.
 
 ### View Type Codes
 
@@ -441,7 +407,7 @@ The FinViz results page itself shows stocks in a sortable table. Use the view se
 | Valuation | `121` | P/E, P/B, PEG, dividend analysis |
 | Ownership | `131` | Institutional holdings, insider activity |
 | Performance | `141` | Returns across timeframes |
-| Custom | `152` | User-defined columns |
+| Custom | `151` | User-defined columns |
 | Financial | `161` | Revenue, margins, ROE, debt ratios |
 | Technical | `171` | RSI, SMA, beta, volatility |
 
@@ -455,7 +421,7 @@ The FinViz results page itself shows stocks in a sortable table. Use the view se
 | Price above SMA200 | `ta_sma200_pa` |
 | RSI oversold (<30) | `ta_rsi_os30` |
 | Large cap | `cap_large` |
-| Insider buying | `sh_insidertrans_verypos` |
+| Insider ownership growth above 20% over six months | `sh_insidertrans_verypos` |
 | AI theme | `theme_artificialintelligence` |
 | Near 52W high | `ta_highlow52w_b0to5h` |
 | High relative volume | `sh_relvol_o1.5` |

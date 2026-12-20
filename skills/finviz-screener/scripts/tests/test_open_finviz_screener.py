@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -13,6 +15,7 @@ from open_finviz_screener import (
     build_filter_parts,
     build_url,
     detect_elite,
+    main,
     open_browser,
     validate_filters,
     validate_grouped_slugs,
@@ -113,11 +116,11 @@ class TestBuildUrl:
 
     def test_public_overview_default(self):
         url = build_url(["cap_small", "fa_div_o3"])
-        assert url == "https://finviz.com/screener.ashx?v=111&f=cap_small,fa_div_o3"
+        assert url == "https://finviz.com/screener/stocks?v=111&f=cap_small,fa_div_o3"
 
     def test_elite_url(self):
         url = build_url(["cap_small", "fa_div_o3"], elite=True)
-        assert url.startswith("https://elite.finviz.com/screener.ashx")
+        assert url.startswith("https://elite.finviz.com/screener/stocks")
         assert "f=cap_small,fa_div_o3" in url
 
     def test_valuation_view(self):
@@ -133,7 +136,7 @@ class TestBuildUrl:
         assert "v=171" in url
 
     def test_ownership_view(self):
-        url = build_url(["fa_insttown_o50"], view="ownership")
+        url = build_url(["sh_instown_o50"], view="ownership")
         assert "v=131" in url
 
     def test_performance_view(self):
@@ -142,7 +145,7 @@ class TestBuildUrl:
 
     def test_custom_view(self):
         url = build_url(["cap_large"], view="custom")
-        assert "v=152" in url
+        assert "v=151" in url
 
     def test_order_parameter(self):
         url = build_url(["cap_small"], order="-marketcap")
@@ -152,12 +155,12 @@ class TestBuildUrl:
         url = build_url(["cap_small"])
         assert "&o=" not in url
 
-    def test_unknown_view_falls_back_to_overview(self):
-        url = build_url(["cap_small"], view="nonexistent")
-        assert "v=111" in url
+    def test_unknown_view_fails(self):
+        with pytest.raises(ValueError):
+            build_url(["cap_small"], view="nonexistent")
 
     def test_all_view_codes_covered(self):
-        expected = {"111", "121", "131", "141", "152", "161", "171"}
+        expected = {"111", "121", "131", "141", "151", "161", "171"}
         assert set(VIEW_CODES.values()) == expected
 
     def test_single_theme_url(self):
@@ -165,7 +168,7 @@ class TestBuildUrl:
         assert "theme_artificialintelligence" in url
 
     def test_multi_theme_url_encoded(self):
-        url = build_url([], themes=["artificialintelligence", "cybersecurity"])
+        url = build_url([], elite=True, themes=["artificialintelligence", "cybersecurity"])
         assert "%7C" in url
         assert "theme_artificialintelligence%7Ccybersecurity" in url
 
@@ -240,7 +243,7 @@ class TestValidateFilters:
 
     # --- Range pattern tokens ---
     def test_filter_with_range_pattern(self):
-        """Range filter like fa_div_3to8 should pass validation."""
+        """Syntax is valid. Mode-specific checks run during URL construction."""
         result = validate_filters("fa_div_3to8")
         assert result == ["fa_div_3to8"]
 
@@ -313,9 +316,8 @@ class TestValidateFilters:
         captured = capsys.readouterr()
         assert "Warning" not in captured.err
 
-    def test_known_prefixes_count(self):
-        """All 17 FinViz filter prefixes are registered."""
-        assert len(KNOWN_PREFIXES) == 17
+    def test_current_prefixes(self):
+        assert {"ah_", "industry_", "ind_", "etf_"} <= KNOWN_PREFIXES
 
     def test_known_prefixes_include_theme(self):
         assert "theme_" in KNOWN_PREFIXES
@@ -440,9 +442,9 @@ class TestOpenBrowser:
     def test_macos_chrome(self, mock_run, mock_sys):
         mock_sys.platform = "darwin"
         mock_run.return_value = mock.MagicMock(returncode=0)
-        open_browser("https://finviz.com/screener.ashx?v=111&f=cap_small")
+        open_browser("https://finviz.com/screener/stocks?v=111&f=cap_small")
         mock_run.assert_called_once_with(
-            ["open", "-a", "Google Chrome", "https://finviz.com/screener.ashx?v=111&f=cap_small"],
+            ["open", "-a", "Google Chrome", "https://finviz.com/screener/stocks?v=111&f=cap_small"],
             check=True,
             capture_output=True,
         )
@@ -456,11 +458,11 @@ class TestOpenBrowser:
             subprocess.CalledProcessError(1, "open"),
             mock.MagicMock(returncode=0),
         ]
-        open_browser("https://finviz.com/screener.ashx?v=111&f=cap_small")
+        open_browser("https://finviz.com/screener/stocks?v=111&f=cap_small")
         assert mock_run.call_count == 2
         assert mock_run.call_args_list[1][0][0] == [
             "open",
-            "https://finviz.com/screener.ashx?v=111&f=cap_small",
+            "https://finviz.com/screener/stocks?v=111&f=cap_small",
         ]
 
     @mock.patch("open_finviz_screener.sys")
@@ -470,7 +472,7 @@ class TestOpenBrowser:
         mock_sys.platform = "linux"
         mock_which.return_value = "/usr/bin/google-chrome"
         mock_run.return_value = mock.MagicMock(returncode=0)
-        open_browser("https://finviz.com/screener.ashx?v=111&f=cap_small")
+        open_browser("https://finviz.com/screener/stocks?v=111&f=cap_small")
         mock_run.assert_called_once()
         assert mock_run.call_args[0][0][0] == "google-chrome"
 
@@ -484,7 +486,7 @@ class TestOpenBrowser:
             subprocess.CalledProcessError(1, "open"),
             subprocess.CalledProcessError(1, "open"),
         ]
-        url = "https://finviz.com/screener.ashx?v=111&f=cap_small"
+        url = "https://finviz.com/screener/stocks?v=111&f=cap_small"
         open_browser(url)
         mock_wb_open.assert_called_once_with(url)
 
@@ -496,17 +498,15 @@ class TestMainIntegration:
     """Integration tests via parse_args + main logic."""
 
     def test_url_only_prints_url(self, capsys):
-        from open_finviz_screener import main
 
         with mock.patch.dict("os.environ", {}, clear=True):
             main(["--filters", "cap_small,fa_div_o3", "--url-only"])
         captured = capsys.readouterr()
-        assert "https://finviz.com/screener.ashx" in captured.out
+        assert "https://finviz.com/screener/stocks" in captured.out
         assert "cap_small,fa_div_o3" in captured.out
         assert "[Public]" in captured.out
 
     def test_elite_flag_in_output(self, capsys):
-        from open_finviz_screener import main
 
         with mock.patch.dict("os.environ", {}, clear=True):
             main(["--filters", "cap_small", "--elite", "--url-only"])
@@ -515,7 +515,6 @@ class TestMainIntegration:
         assert "elite.finviz.com" in captured.out
 
     def test_view_selection(self, capsys):
-        from open_finviz_screener import main
 
         with mock.patch.dict("os.environ", {}, clear=True):
             main(["--filters", "fa_pe_u20", "--view", "valuation", "--url-only"])
@@ -523,7 +522,6 @@ class TestMainIntegration:
         assert "v=121" in captured.out
 
     def test_order_in_output(self, capsys):
-        from open_finviz_screener import main
 
         with mock.patch.dict("os.environ", {}, clear=True):
             # Use = syntax because argparse treats -marketcap as a flag
@@ -532,7 +530,6 @@ class TestMainIntegration:
         assert "o=-marketcap" in captured.out
 
     def test_themes_only_no_filters(self, capsys):
-        from open_finviz_screener import main
 
         with mock.patch.dict("os.environ", {}, clear=True):
             main(["--themes", "artificialintelligence", "--url-only"])
@@ -540,7 +537,6 @@ class TestMainIntegration:
         assert "theme_artificialintelligence" in captured.out
 
     def test_themes_and_filters(self, capsys):
-        from open_finviz_screener import main
 
         with mock.patch.dict("os.environ", {}, clear=True):
             main(["--themes", "artificialintelligence", "--filters", "cap_midover", "--url-only"])
@@ -549,17 +545,15 @@ class TestMainIntegration:
         assert "cap_midover" in captured.out
 
     def test_subthemes_cli(self, capsys):
-        from open_finviz_screener import main
 
         with mock.patch.dict("os.environ", {}, clear=True):
-            main(["--subthemes", "aicloud,aicompute", "--url-only"])
+            main(["--elite", "--subthemes", "aicloud,aicompute", "--url-only"])
         captured = capsys.readouterr()
         assert "%7C" in captured.out or "|" in captured.out
         assert "subtheme_" in captured.out
 
     def test_empty_themes_string(self, capsys):
         """--themes '' should produce a specific error, not the generic 'at least one' error."""
-        from open_finviz_screener import main
 
         with pytest.raises(SystemExit):
             main(["--themes", "", "--url-only"])
@@ -567,7 +561,171 @@ class TestMainIntegration:
         assert "--themes must contain at least one slug" in captured.err
 
     def test_no_input_at_all(self):
-        from open_finviz_screener import main
 
         with pytest.raises(SystemExit):
             main(["--url-only"])
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--filters", "fa_div_3to8"],
+        ["--filters", "fa_pe_10to20"],
+        ["--filters", "ta_highlow52w_a0to5l"],
+        ["--filters", "ipodate_thismonth"],
+        ["--filters", "ta_highlow52w_b20to30h"],
+        ["--filters", "ta_highlow52w_30to10-bhx"],
+        ["--filters", "ta_perf_13wup,ta_perf_26wup"],
+        ["--filters", "sec_utilities,sec_consumerdefensive"],
+        ["--filters", "fa_pe_o10,fa_pe_u20"],
+        ["--filters", "ind_semiconductors,industry_gold"],
+        ["--filters", "ind_exchangetradedfund"],
+        ["--filters", "etf_netexpense_u05"],
+        ["--filters", "sh_dilution_unknown"],
+        ["--filters", "sh_avgusdvol_o999"],
+        ["--filters", "ta_topgainers"],
+        ["--filters", "news_keywords_merger"],
+        ["--filters", "ah_close_o5"],
+        ["--filters", "etf_heldby_spy"],
+        ["--asset-type", "etf", "--filters", "etf_active_yes"],
+        ["--asset-type", "etf", "--filters", "fa_pe_u20"],
+        ["--asset-type", "etf", "--tickers", "SPY", "--view", "valuation"],
+        ["--themes", "artificialintelligence,cybersecurity"],
+        ["--subthemes", "aicloud,aicompute"],
+        ["--themes", "misspelled"],
+        ["--signal", "ta_unsupported"],
+        ["--signal", "ta_topgainers&t=AAPL"],
+        ["--tickers", "AA,,BB"],
+        ["--tickers", "MSFT&v=171"],
+        ["--tickers", "AAPL%26foo"],
+    ],
+)
+def test_invalid_public_request_never_opens_browser(args, monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    with mock.patch("open_finviz_screener.open_browser") as browser, pytest.raises(SystemExit):
+        main(args)
+    browser.assert_not_called()
+    output = capsys.readouterr()
+    assert "Error:" in output.err and not output.out
+
+
+@pytest.mark.parametrize(
+    "args,expected",
+    [
+        (["--signal", "ta_topgainers"], "stocks?v=111&s=ta_topgainers"),
+        (["--tickers", "aapl, msft,AAPL"], "stocks?v=111&t=AAPL,MSFT"),
+        (
+            [
+                "--tickers",
+                "AAPL,MSFT",
+                "--filters",
+                "cap_mega",
+                "--signal",
+                "ta_topgainers",
+                "--order=-marketcap",
+            ],
+            "stocks?v=111&f=cap_mega&o=-marketcap&s=ta_topgainers&t=AAPL,MSFT",
+        ),
+        (
+            [
+                "--asset-type",
+                "etf",
+                "--filters",
+                "etf_sectype_exchangetradedfund,etf_netexpense_u05",
+            ],
+            "etf?v=181&f=etf_sectype_exchangetradedfund,etf_netexpense_u05",
+        ),
+        (
+            ["--asset-type", "etf", "--filters", "etf_aum_large", "--view", "analytics"],
+            "etf?v=191&f=etf_aum_large",
+        ),
+    ],
+)
+def test_current_routes(args, expected, monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    main([*args, "--url-only"])
+    assert capsys.readouterr().out.strip() == "[Public] https://finviz.com/screener/" + expected
+
+
+@pytest.mark.parametrize(
+    "tokens",
+    [
+        "ta_highlow52w_a0to5h,ipodate_prevmonth",
+        "ta_highlow52w_20to30-bhx,sh_avgusdvol_o20,sh_dilution_low",
+        "ta_highlow52w_10to30-alx,ta_perf_13wup,ta_perf2_26wup",
+        "ta_beta_0.5to1.5,sh_price_10to50,sh_curvol_o500",
+    ],
+)
+def test_public_presets(tokens):
+    assert build_url(validate_filters(tokens)).endswith("&f=" + tokens)
+
+
+@pytest.mark.parametrize("token", ["fa_pe_10to", "fa_pe_to20", "fa_pe_-5to", "fa_pe_to-2.5"])
+def test_elite_accepts_one_sided_custom_range(token, monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    main(["--elite", "--filters", token, "--url-only"])
+    captured = capsys.readouterr()
+    assert f"f={token}" in captured.out and "verify" in captured.err
+
+
+@pytest.mark.parametrize(
+    "args", [["--elite", "--filters", "fa_pe_to"], ["--filters", "fa_pe_10to"]]
+)
+def test_bare_to_and_public_one_sided_range_rejected(args, monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        main([*args, "--url-only"])
+    assert exc.value.code == 1
+    assert "Error:" in capsys.readouterr().err
+
+
+def test_ticker_dot_normalised_to_dash(monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    main(["--tickers", "brk.b,BRK-B,AAPL", "--url-only"])
+    assert capsys.readouterr().out.strip().endswith("t=BRK-B,AAPL")
+
+
+@pytest.mark.parametrize(
+    "tokens,hint",
+    [
+        ("ta_perf_13wup,ta_perf_26wup", True),
+        ("fa_pe_profitable,fa_pe_u20", False),
+    ],
+)
+def test_repeated_key_hint_only_for_ta_perf(tokens, hint, monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    with pytest.raises(SystemExit):
+        main(["--filters", tokens, "--url-only"])
+    err = capsys.readouterr().err
+    assert "Repeated" in err and ("ta_perf2" in err) is hint
+    # Values cannot be combined on the command line, so never suggest it.
+    assert "Combine" not in err
+    if not hint:
+        assert "one value per filter" in err
+
+
+def test_elite_host_does_not_expose_key(monkeypatch, capsys):
+    monkeypatch.setenv("FINVIZ_API_KEY", "local-mode-flag")
+    main(["--filters", "fa_div_3to8,ah_close_o5", "--url-only"])
+    captured = capsys.readouterr()
+    assert "elite.finviz.com" in captured.out and "verify" in captured.err
+    assert "local-mode-flag" not in captured.out + captured.err
+
+
+def test_documented_public_recipes():
+    root = Path(__file__).resolve().parents[2]
+    skill = (root / "SKILL.md").read_text(encoding="utf-8")
+    reference = (root / "references/finviz_screener_filters.md").read_text(encoding="utf-8")
+    examples = re.findall(r'^--filters "([^"]+)"', skill, re.M)
+    recipes = re.findall(r"^f=(.+)$", reference, re.M)
+    assert len(examples) >= 6 and len(recipes) >= 12
+    for tokens in examples + recipes:
+        build_url(validate_filters(tokens))
+    assert "ta_sma50_pa,ta_sma200_sb50" in skill
+    assert "ta_volatility_wo3" not in skill
+    assert "ta_highlow52w_0to30-bhx" in skill
+    assert "ta_perf_13wup,ta_perf2_26wup" in reference
+
+    mappings = skill.split("**Common Concept Mapping:**")[1].split("### Step 3")[0]
+    for tokens in re.findall(r"`([a-z][a-z0-9_.-]+(?:,[a-z0-9_.-]+)*)`", mappings):
+        build_url(validate_filters(tokens))

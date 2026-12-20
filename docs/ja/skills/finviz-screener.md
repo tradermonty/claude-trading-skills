@@ -36,14 +36,14 @@ FinViz Screenerは、日本語または英語の自然言語による指示をFi
 - 日本語・英語どちらの自然言語でも条件指定が可能
 - 500以上のFinVizフィルターコードに対応（ファンダメンタル、テクニカル、記述的フィルター）
 - **テーマ×サブテーマのクロス検索** -- 30以上の投資テーマと268のサブテーマを組み合わせ、「AI × 物流」「データセンター × 電力」「サイバーセキュリティ × クラウド」のようなセクター横断スクリーニングが可能
-- FINVIZ Elite の自動検出（`$FINVIZ_API_KEY` 環境変数から判定）
+- 環境変数でElite用ホストを選択。ブラウザでのログインが別途必要
 - Chrome優先のブラウザ起動（OS別のフォールバック対応）
 - URLインジェクション防止のための厳格なフィルター検証
 
 **解決する問題:**
 - FinVizの複雑なフィルターコードを覚える必要がなくなります
 - 「高配当で成長している小型株」のような条件を、正しいフィルターの組み合わせに即座に変換します
-- Eliteユーザーは自動的にリアルタイムデータのスクリーナーURLが生成されます
+- Eliteのログイン状態は自動判定されません
 
 ---
 
@@ -90,7 +90,7 @@ Claudeが以下の流れで処理します：
 
 **Step 2: 自然言語の解釈**
 - 日本語/英語のキーワードをFinVizフィルターコードにマッピング
-- 範囲指定（「配当3-8%」）は `{from}to{to}` 構文（例: `fa_div_3to8`）に変換
+- 公開版では利回り3%超で検索し、8%以下かを結果で確認します。PERを指定した場合も下限は別途確認します。
 
 **Step 3: フィルター確認**
 - 選択されたフィルターを表形式で表示し、ユーザーに確認を求める
@@ -100,12 +100,12 @@ Claudeが以下の流れで処理します：
 - `$FINVIZ_API_KEY` が設定されていれば `elite.finviz.com`、なければ `finviz.com` のURLを生成（環境変数はURL切替フラグとして機能）
 
 **Step 5: 結果レポート**
-- 構築されたURL、使用モード（Elite/Public）、適用フィルターのサマリー、次のステップの提案
+- 構築されたURL、使用モード（Elite/Public）、指定条件と未確認条件の一覧、次のステップの提案
 
 ### URL構造
 
 ```
-https://finviz.com/screener.ashx?v={view}&f={filters}&o={order}
+https://finviz.com/screener/stocks?v={view}&f={filters}&o={order}
 ```
 
 - `v` : ビュータイプ（overview=111, valuation=121, financial=161, technical=171 等）
@@ -153,13 +153,13 @@ EPS成長25%以上、52週高値に近い、出来高が増加傾向、SMA全部
 
 **プロンプト:**
 ```
-配当利回り3-8%、PER 10-20倍、PBR 2倍以下、ROE 15%以上の高配当バリュー株を探して
+配当利回り3%超〜8%以下、PER 10倍以上20倍未満、PBR 2倍未満、ROE 15%超の高配当バリュー株を探して
 ```
 
 **Claudeの動作:**
-- フィルター: `fa_div_3to8,fa_pe_10to20,fa_pb_u2,fa_roe_o15`
+- フィルター: `fa_div_o3,fa_pe_u20,fa_pb_u2,fa_roe_o15`
 - ビュー: Valuation (v=121)
-- 範囲指定 `fa_div_3to8` で配当トラップ（超高利回り）を除外
+- 公開版では利回り3%超で検索し、8%以下かを結果で確認します。PERを指定した場合も下限は別途確認します。
 
 **なぜ有用か:** 配当利回りに上限を設けることで、減配リスクの高い銘柄を除外しつつ安定した配当収入を目指せます。
 
@@ -173,7 +173,7 @@ RSI30以下の売られすぎ大型株で、52週安値付近にあるものを�
 ```
 
 **Claudeの動作:**
-- フィルター: `cap_large,ta_rsi_os30,ta_highlow52w_a0to5l`
+- フィルター: `cap_large,ta_rsi_os30,ta_highlow52w_a0to5h`
 - ビュー: Technical (v=171)
 - 大型株に限定することで流動性リスクを軽減
 
@@ -219,13 +219,13 @@ AIテーマの銘柄で、直近パフォーマンスが良好なものを見せ
 
 **プロンプト:**
 ```
-テクノロジーセクターの半導体関連で、機関保有率60%以上、インサイダー買いがある銘柄
+テクノロジーセクターの半導体関連で、機関保有率60%以上、過去6カ月の内部者保有が20%超増加した銘柄
 ```
 
 **Claudeの動作:**
 - フィルター: `sec_technology,ind_semiconductors,sh_instown_o60,sh_insidertrans_verypos`
 - ビュー: Ownership (v=131)
-- 日本語キーワード「半導体」「機関保有率」「インサイダー買い」を正確にマッピング
+- 日本語キーワード「半導体」「機関保有率」「内部者保有の増加」を正確にマッピング
 
 **なぜ有用か:** FinVizのフィルターコードを知らなくても、日本語の投資用語だけで高度なスクリーニングが実行できます。
 
@@ -236,7 +236,7 @@ AIテーマの銘柄で、直近パフォーマンスが良好なものを見せ
 **CLI コマンド:**
 ```bash
 python3 skills/finviz-screener/scripts/open_finviz_screener.py \
-  --filters "fa_div_o3,fa_pe_u20,cap_large" \
+  --filters "cap_large,fa_div_o3,fa_pe_u20" \
   --view valuation \
   --order dividendyield \
   --url-only
@@ -244,58 +244,24 @@ python3 skills/finviz-screener/scripts/open_finviz_screener.py \
 
 **出力:**
 ```
-[Public] https://finviz.com/screener.ashx?v=121&f=cap_large,fa_div_o3,fa_pe_u20&o=dividendyield
+[Public] https://finviz.com/screener/stocks?v=121&f=cap_large,fa_div_o3,fa_pe_u20&o=dividendyield
 ```
 
 **なぜ有用か:** `--url-only` オプションを使えば、ブラウザを開かずにURLだけを取得できます。スクリプトやSlack連携、定期実行での利用に便利です。
 
 ---
 
-### 例9: テーマのクロス検索（AI × 物流、データセンター × 電力）
+### 例9: AIクラウド、売買代金、ETF
 
-従来のセクター/業種フィルターは1次元的な分類に限定されます。テーマ/サブテーマフィルターを使えば、セクターを横断する*投資テーマ*軸でスクリーニングが可能です。
+公開版ではテーマとサブテーマを各1件まで指定します。AIまたはサイバーセキュリティなら別々に検索し、重複銘柄を除きます。2番目の例は3カ月平均売買代金が2,000万ドル超で、希薄化リスクが Low の銘柄です。Minimal は別指定です。3番目の例は経費率0.5%未満のETFです。
 
-**プロンプトA: AI × 物流**
-```
-AI関連の物流銘柄で、中型以上、直近四半期パフォーマンス良好なものを探して
-```
-
-**コマンド:**
 ```bash
-python3 skills/finviz-screener/scripts/open_finviz_screener.py \
-  --themes "artificialintelligence" \
-  --subthemes "ecommercelogistics" \
-  --filters "cap_midover,ta_perf_13wup" \
-  --url-only
+python3 skills/finviz-screener/scripts/open_finviz_screener.py --themes artificialintelligence --subthemes aicloud --filters cap_midover --url-only
+python3 skills/finviz-screener/scripts/open_finviz_screener.py --filters sh_avgusdvol_o20,sh_dilution_low --url-only
+python3 skills/finviz-screener/scripts/open_finviz_screener.py --asset-type etf --filters etf_sectype_exchangetradedfund,etf_netexpense_u05 --url-only
+python3 skills/finviz-screener/scripts/open_finviz_screener.py --signal ta_topgainers --url-only
+python3 skills/finviz-screener/scripts/open_finviz_screener.py --tickers AAPL,MSFT --order=-marketcap --url-only
 ```
-
-**プロンプトB: データセンター × 電力インフラ**
-```
-データセンターと電力インフラ関連の銘柄を見せて
-```
-
-**コマンド:**
-```bash
-python3 skills/finviz-screener/scripts/open_finviz_screener.py \
-  --subthemes "clouddatacenters,aienergy" \
-  --url-only
-```
-
-**プロンプトC: サイバーセキュリティ × クラウド**
-```
-サイバーセキュリティとクラウド関連で、ROEが高い銘柄
-```
-
-**コマンド:**
-```bash
-python3 skills/finviz-screener/scripts/open_finviz_screener.py \
-  --themes "cybersecurity" \
-  --subthemes "aicloud" \
-  --filters "fa_roe_o15" \
-  --url-only
-```
-
-**なぜ有用か:** セクターフィルターは企業の*業種*（テクノロジー、公益事業、不動産等）で分類します。テーマフィルターは企業が*乗っているトレンド*で分類します。テーマとサブテーマを組み合わせることで、長期的な成長テーマの交差点にある銘柄を発掘できます。たとえば、AI自動化に投資する物流企業や、データセンター電力需要に恩恵を受ける電力会社など、従来のセクターフィルターでは見つけられない銘柄群です。
 
 ---
 
@@ -305,40 +271,39 @@ python3 skills/finviz-screener/scripts/open_finviz_screener.py \
 
 #### レシピ1: 高配当成長株（Kanchiスタイル）
 
-**目的:** 高利回り + 配当成長 + 業績成長を兼ね備え、利回りトラップを除外。
+**目的:** 高利回り + 配当成長 + 業績成長を兼ね備え、利回りの上限を別途確認。
 
-**フィルター:** `fa_div_3to8,fa_sales5years_pos,fa_eps5years_pos,fa_divgrowth_5ypos,fa_payoutratio_u60,geo_usa`
+**フィルター:** `fa_div_o3,fa_sales5years_pos,fa_eps5years_pos,fa_divgrowth_5ypos,fa_payoutratio_u60,geo_usa`
 **ビュー:** Financial
 
 | フィルター | 目的 |
 |-----------|------|
-| `fa_div_3to8` | 利回り3-8%（超高利回りトラップを除外） |
+| `fa_div_o3` | 利回り3%超。上限8%は結果で確認 |
 | `fa_sales5years_pos` | 5年売上成長率がプラス |
 | `fa_eps5years_pos` | 5年EPS成長率がプラス |
 | `fa_divgrowth_5ypos` | 5年配当成長率がプラス |
 | `fa_payoutratio_u60` | 配当性向60%未満（持続可能性） |
-| `geo_usa` | 米国上場株 |
+| `geo_usa` | 米国本社の企業 |
 
-**絞り込みのヒント:** `fa_div_o3` から始めて → `fa_div_3to8` で上限を設定 → `fa_payoutratio_u60` でトラップを除外。
+- 公開版では利回り3%超で検索し、8%以下かを結果で確認します。PERを指定した場合も下限は別途確認します。
 
 #### レシピ2: Minervini Trend Template + VCP
 
 **目的:** Stage 2上昇トレンドの銘柄でボラティリティが収縮しているもの。
 
-**フィルター:** `ta_sma50_pa,ta_sma200_pa,ta_sma200_sb50,ta_highlow52w_0to25-bhx,ta_perf_26wup,sh_avgvol_o300,cap_midover`
+**フィルター:** `ta_sma50_pa,ta_sma200_sb50,ta_highlow52w_0to25-bhx,ta_perf_26wup,sh_avgvol_o300,cap_midover`
 **ビュー:** Technical
 
 | フィルター | 目的 |
 |-----------|------|
 | `ta_sma50_pa` | 株価が50日SMAの上 |
-| `ta_sma200_pa` | 株価が200日SMAの上 |
 | `ta_sma200_sb50` | 200 SMAが50 SMAの下（上昇トレンド） |
 | `ta_highlow52w_0to25-bhx` | 52週高値から25%以内 |
 | `ta_perf_26wup` | 26週パフォーマンスがプラス |
 | `sh_avgvol_o300` | 平均出来高30万株超 |
 | `cap_midover` | 中型株以上 |
 
-**VCP絞り込み:** `ta_volatility_wo3,ta_highlow20d_b0to5h,sh_relvol_u1` を追加して、低ボラティリティ + 20日高値付近 + 出来高減少を確認。
+**VCP絞り込み**　`ta_highlow20d_b0to5h,sh_relvol_u1` で20日高値付近の低出来高候補を抽出し、値幅収縮はチャートで確認します。
 
 #### レシピ3: 不当に売られた成長株
 
@@ -352,8 +317,8 @@ python3 skills/finviz-screener/scripts/open_finviz_screener.py \
 | `fa_sales5years_o5` | 5年売上成長率 > 5% |
 | `fa_eps5years_o10` | 5年EPS成長率 > 10% |
 | `fa_roe_o15` | ROE > 15% |
-| `fa_salesqoq_pos` | 前四半期比売上成長がプラス |
-| `fa_epsqoq_pos` | 前四半期比EPS成長がプラス |
+| `fa_salesqoq_pos` | 前年同期比売上成長がプラス |
+| `fa_epsqoq_pos` | 四半期EPS成長がプラス |
 | `ta_perf_13wdown` | 13週パフォーマンスがマイナス |
 | `ta_highlow52w_10to30-bhx` | 52週高値から10-30%下落 |
 | `cap_large` | 大型株 |
@@ -363,15 +328,15 @@ python3 skills/finviz-screener/scripts/open_finviz_screener.py \
 
 **目的:** 業績が過去に悪化していたが、直近で回復傾向を見せている銘柄。
 
-**フィルター:** `fa_eps5years_neg,fa_epsqoq_pos,fa_salesqoq_pos,ta_highlow52w_b30h,ta_perf_13wup,cap_smallover,sh_avgvol_o200`
+**フィルター:** `fa_eps5years_neg,fa_epsqoq_pos,fa_salesqoq_pos,ta_highlow52w_0to30-bhx,ta_perf_13wup,cap_smallover,sh_avgvol_o200`
 **ビュー:** Performance
 
 | フィルター | 目的 |
 |-----------|------|
 | `fa_eps5years_neg` | 5年EPS成長率がマイナス（過去の悪化） |
-| `fa_epsqoq_pos` | 前四半期比EPS成長がプラス（回復） |
-| `fa_salesqoq_pos` | 前四半期比売上成長がプラス（回復） |
-| `ta_highlow52w_b30h` | 52週高値から30%以内 |
+| `fa_epsqoq_pos` | 四半期EPS成長がプラス（回復） |
+| `fa_salesqoq_pos` | 前年同期比売上成長がプラス（回復） |
+| `ta_highlow52w_0to30-bhx` | 52週高値から30%以内 |
 | `ta_perf_13wup` | 13週パフォーマンスがプラス |
 | `cap_smallover` | 小型株以上 |
 | `sh_avgvol_o200` | 平均出来高20万株超 |
@@ -416,7 +381,7 @@ FinViz Screenerの結果は、FinVizのウェブサイト上で表示されま�
 | Valuation | v=121 | バリュエーション比較（P/E、P/B、PEG、P/S等） |
 | Ownership | v=131 | 機関投資家保有率、インサイダー取引 |
 | Performance | v=141 | 期間別リターン（1W、1M、3M、6M、1Y） |
-| Custom | v=152 | ユーザー定義カラム |
+| Custom | v=151 | ユーザー定義カラム |
 | Financial | v=161 | 財務指標（ROE、ROA、マージン、負債比率等） |
 | Technical | v=171 | テクニカル指標（RSI、SMA、ベータ、ATR等） |
 
@@ -434,7 +399,7 @@ FinViz Screenerの結果は、FinVizのウェブサイト上で表示されま�
 
 - **最大5-7フィルター**を目安にしてください。多すぎると結果が0件になりがちです
 - **ファンダメンタル + テクニカル** の組み合わせが最も実用的です
-- **範囲指定** (`fa_div_3to8`) を活用して極端な値を除外しましょう
+- 公開版では利回り3%超で検索し、8%以下かを結果で確認します。PERを指定した場合も下限は別途確認します。
 
 ### レシピの活用
 
@@ -442,8 +407,8 @@ FinViz Screenerの結果は、FinVizのウェブサイト上で表示されま�
 
 | レシピ名 | フィルター例 | ビュー |
 |----------|-------------|--------|
-| 高配当成長株（Kanchi） | `fa_div_3to8,fa_sales5years_pos,fa_divgrowth_5ypos,fa_payoutratio_u60,geo_usa` | Financial |
-| Minervini + VCP | `ta_sma50_pa,ta_sma200_pa,ta_sma200_sb50,ta_highlow52w_0to25-bhx,cap_midover` | Technical |
+| 高配当成長株（Kanchi） | `fa_div_o3,fa_sales5years_pos,fa_divgrowth_5ypos,fa_payoutratio_u60,geo_usa` | Financial |
+| Minervini + VCP | `ta_sma50_pa,ta_sma200_sb50,ta_highlow52w_0to25-bhx,cap_midover` | Technical |
 | 不当に売られた成長株 | `fa_sales5years_o5,fa_eps5years_o10,ta_perf_13wdown,cap_large` | Overview |
 | ターンアラウンド | `fa_eps5years_neg,fa_epsqoq_pos,ta_perf_13wup,cap_smallover` | Performance |
 | モメンタム候補 | `ta_highlow52w_b0to3h,ta_perf_4wup,sh_relvol_o1.5,cap_midover` | Technical |
@@ -475,7 +440,7 @@ FinVizでグロース条件の粗い絞り込みを行い、CANSLIM Screenerで7
 FinVizでStage 2のトレンドテンプレート条件を満たす銘柄をプレスクリーニング：
 
 ```
-1. FinViz: ta_sma20_pa,ta_sma50_pa,ta_sma200_pa,ta_highlow52w_b0to25h
+1. FinViz: ta_sma20_pa,ta_sma50_pa,ta_sma200_pa,ta_highlow52w_0to25-bhx
 2. VCP: 候補銘柄のVCPパターン（ボラティリティ収縮）を詳細分析
 ```
 
@@ -502,7 +467,7 @@ FinVizのテーマフィルターで個別銘柄を確認し、Theme Detectorで
 
 ### フィルターコードが無効と表示される
 
-**原因:** フィルターコードの形式が正しくない
+**原因:** 条件の重複、対象資産の違い、公開版にない値などを確認してください。
 
 **対処:**
 - フィルターコードは小文字の英数字、アンダースコア、ドット、ハイフンのみ使用可能
@@ -530,14 +495,17 @@ python3 skills/finviz-screener/scripts/open_finviz_screener.py [OPTIONS]
 | オプション | 説明 | デフォルト |
 |-----------|------|-----------|
 | `--filters` | カンマ区切りのフィルターコード* | - |
-| `--themes` | カンマ区切りのテーマスラッグ*（例: `artificialintelligence,cybersecurity`） | - |
-| `--subthemes` | カンマ区切りのサブテーマスラッグ*（例: `aicloud,aienergy`） | - |
+| `--themes` | 公開版ではテーマを1件指定*（例: `artificialintelligence`） | - |
+| `--subthemes` | 公開版ではサブテーマを1件指定*（例: `aicloud`） | - |
 | `--view` | ビュータイプ: overview, valuation, financial, technical, ownership, performance, custom | overview |
-| `--order` | ソート順（例: `-marketcap`, `dividendyield`） | - |
+| `--order` | ソート順（例: `--order=-marketcap`, `dividendyield`） | - |
+| `--asset-type` | stock または etf（overview は v=181、analytics は v=191） | stock |
+| `--signal` | 株式シグナル（例 `ta_topgainers`） | - |
+| `--tickers` | カンマ区切りの銘柄コード | - |
 | `--elite` | Elite モードを強制 | `$FINVIZ_API_KEY` から自動検出 |
 | `--url-only` | URLを出力するだけでブラウザを開かない | false |
 
-\* `--filters`、`--themes`、`--subthemes` のうち少なくとも1つが必須です。
+\* `--filters`、`--themes`、`--subthemes`、`--signal`、`--tickers` のうち少なくとも1つが必須です。
 
 ### よく使うフィルターコード
 
@@ -545,11 +513,11 @@ python3 skills/finviz-screener/scripts/open_finviz_screener.py [OPTIONS]
 |----------|--------|------|
 | 時価総額 | `cap_small`, `cap_mid`, `cap_large`, `cap_mega` | 小型/中型/大型/超大型 |
 | P/E | `fa_pe_u10`, `fa_pe_u20`, `fa_pe_profitable` | P/E 10倍未満/20倍未満/黒字 |
-| 配当 | `fa_div_o3`, `fa_div_o5`, `fa_div_3to8` | 利回り3%超/5%超/3-8%範囲 |
-| EPS成長 | `fa_epsqoq_o25`, `fa_epsqoq_o50` | 四半期EPS成長25%超/50%超 |
+| 配当 | `fa_div_o3`, `fa_div_o5` | 利回り3%超、5%超 |
+| EPS成長 | `fa_epsqoq_o25`, `fa_epsqoq_o30` | 四半期EPS成長25%超/30%超 |
 | RSI | `ta_rsi_os30`, `ta_rsi_ob70` | RSI 30以下/70以上 |
 | SMA | `ta_sma50_pa`, `ta_sma200_pa` | SMA50上/SMA200上 |
-| 52週 | `ta_highlow52w_b0to5h`, `ta_highlow52w_a0to5l` | 高値5%以内/安値5%以内 |
+| 52週 | `ta_highlow52w_b0to5h`, `ta_highlow52w_a0to5h` | 高値5%以内/安値5%以内 |
 | セクター | `sec_technology`, `sec_healthcare`, `sec_energy` | テクノロジー/ヘルスケア/エネルギー |
 | テーマ | `theme_artificialintelligence`, `theme_cybersecurity` | AI/サイバーセキュリティ |
 | 出来高 | `sh_relvol_o1.5`, `sh_relvol_o2`, `sh_avgvol_o500` | 相対出来高1.5倍超/2倍超/平均50万超 |

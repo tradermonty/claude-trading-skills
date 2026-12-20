@@ -10,49 +10,18 @@ This reference maps FinViz screener filter codes to their meanings and natural-l
 ## URL Format
 
 
-**Public (free):**
+Checked 2026-12-20 against the signed-out [stock](https://finviz.com/screener/stocks?v=111&ft=4) and [fund](https://finviz.com/screener/etf?v=181&ft=4) menus. Use `/screener/stocks?v=111` for stocks, `/screener/etf?v=181` for fund overview and `v=191` for analytics. Selecting the Elite host does not authenticate the browser.
 
-```
+- `f=` takes comma-separated filters. Each key can occur once. Use `ta_perf_13wup,ta_perf2_26wup` for two periods. Split OR requests into separate public searches and deduplicate tickers.
+- `o=` controls order. Use `--order=-marketcap` for descending market cap.
+- `t=` limits tickers (`--tickers AAPL,MSFT`). Stock signals use `s=` (`--signal ta_topgainers`).
+- Public screens use listed presets, including `sh_price_10to50`. Custom values like `fa_div_3to8` and `fa_pe_10to20` can be displayed while the entire universe is returned. For yield above 3% through 8%, apply `fa_div_o3` then check the ceiling. For P/E of 10 to below 20, apply `fa_pe_u20` then check the floor. Strict inequalities exclude the boundary. High/low distances have separate syntax below.
+- Elite-only controls include trades (`sh_trades`), after-hours price and change (`ah_close`, `ah_change`), news keywords (`news_keywords`) and ETF constituents (`etf_heldby`). Confirm values and permissions in your signed-in session. The CLI supports only token-safe values.
+- Compare the final URL, selected filters and actual rows against a control without the condition. A visible chip alone does not establish that a filter ran.
 
-https://finviz.com/screener.ashx?v={view}&f={filters}&o={order}&s={signal}
+### Maintainer drift check
 
-```
-
-
-**Elite (paid subscription):**
-
-```
-
-https://elite.finviz.com/screener.ashx?v={view}&f={filters}&o={order}&s={signal}
-
-```
-
-
-**Parameters:**
-
-- `v` — View type code (see View Types below)
-
-- `f` — Comma-separated filter codes (e.g., `cap_small,fa_div_o3,fa_pe_u20`)
-
-- `o` — Sort order (optional; prefix `-` for descending, e.g., `-marketcap`)
-
-**Range Filter Pattern `{from}to{to}`:**
-
-Many filters support a range syntax: `{prefix}_{from}to{to}`. This creates a single filter that means "between {from} and {to}".
-
-- Example: `fa_div_3to8` = Dividend Yield 3% to 8%
-- Example: `fa_pe_10to20` = P/E 10 to 20
-- Example: `ta_beta_0.5to1.5` = Beta 0.5 to 1.5
-
-This range syntax is supported on the FinViz website but is **not registered in the finviz Python library**. Use range codes directly in the URL `f=` parameter. Range filters are more precise than combining two separate `_o` / `_u` filters, and they work as a single filter token.
-
-- `t` — Ticker symbols (optional; comma-separated, e.g., `AAPL,MSFT`)
-
-- `s` — Signal filter (optional; see Signal Filters below)
-
-
----
-
+Save the original HTML from both linked All tabs while signed out. From the repository root run `python3 scripts/refresh_finviz_filters.py stocks.html etf.html --check`. To review changes, omit `--check`, inspect the diff in `references/presets.json`, rerun recipe tests and check public controls before syncing the plugin and package. Fund sponsors, tracked indexes and tags change frequently and require manual verification.
 
 ## Signal Filters (`s=` parameter)
 
@@ -102,7 +71,7 @@ Common signals:
 | `121` | Valuation — market cap, P/E, Forward P/E, PEG, P/S, P/B, P/Cash, P/FCF, EPS, dividend yield | valuation, バリュエーション, 割安度 |
 | `131` | Ownership — market cap, outstanding shares, float, insider/institutional ownership, short float | ownership, 所有, 株主構成 |
 | `141` | Performance — performance periods (day to 10Y), volatility, RSI, SMA | performance, パフォーマンス, 騰落率 |
-| `152` | Custom — user-defined columns | custom, カスタム |
+| `151` | Custom — user-defined columns | custom, カスタム |
 | `161` | Financial — market cap, dividend yield, ROA, ROE, ROI, ratios, margins | financial, 財務, ファイナンシャル |
 | `171` | Technical — RSI, SMA20/50/200, 52W High/Low, pattern, candlestick, beta, ATR | technical, テクニカル, チャート指標 |
 
@@ -212,7 +181,7 @@ Common countries:
 
 | Code | Meaning | Natural Language Keywords |
 |------|---------|---------------------------|
-| `geo_usa` | USA | USA, アメリカ, 米国 |
+| `geo_usa` | Headquarters in the USA | 米国本社 |
 | `geo_notusa` | Foreign (ex-USA) | foreign, 外国, 海外, ADR |
 | `geo_asia` | Asia | Asia, アジア |
 | `geo_europe` | Europe | Europe, ヨーロッパ, 欧州 |
@@ -290,7 +259,7 @@ Additional countries: Argentina, Bahamas, Belgium, BeNeLux, Bermuda, Cayman Isla
 ### P/E Ratio (`fa_pe_`)
 
 
-Pattern: `fa_pe_u{N}` (under N), `fa_pe_o{N}` (over N), `fa_pe_{from}to{to}` (range, e.g., `fa_pe_10to20`)
+Pattern: `fa_pe_u{N}` (under N), `fa_pe_o{N}` (over N)
 
 
 | Code | Meaning | Natural Language Keywords |
@@ -322,7 +291,7 @@ Pattern: `fa_pe_u{N}` (under N), `fa_pe_o{N}` (over N), `fa_pe_{from}to{to}` (ra
 ### Forward P/E (`fa_fpe_`)
 
 
-Pattern: `fa_fpe_u{N}` (under N), `fa_fpe_o{N}` (over N), `fa_fpe_{from}to{to}` (range, e.g., `fa_fpe_10to20`). Same thresholds as P/E (5–50).
+Pattern: `fa_fpe_u{N}` (under N), `fa_fpe_o{N}` (over N). Same thresholds as P/E (5–50).
 
 Special: `fa_fpe_low` (Low <15), `fa_fpe_profitable` (>0), `fa_fpe_high` (>50)
 
@@ -344,7 +313,7 @@ Special: `fa_fpe_low` (Low <15), `fa_fpe_profitable` (>0), `fa_fpe_high` (>50)
 ### P/S Ratio (`fa_ps_`)
 
 
-Pattern: `fa_ps_u{N}` (under N), `fa_ps_o{N}` (over N), `fa_ps_{from}to{to}` (range, e.g., `fa_ps_1to5`). Range: 1–10.
+Pattern: `fa_ps_u{N}` (under N), `fa_ps_o{N}` (over N). Range: 1–10.
 
 Special: `fa_ps_low` (Low <1), `fa_ps_high` (High >10)
 
@@ -352,7 +321,7 @@ Special: `fa_ps_low` (Low <1), `fa_ps_high` (High >10)
 ### P/B Ratio (`fa_pb_`)
 
 
-Pattern: `fa_pb_u{N}` (under N), `fa_pb_o{N}` (over N), `fa_pb_{from}to{to}` (range, e.g., `fa_pb_1to3`). Range: 1–10.
+Pattern: `fa_pb_u{N}` (under N), `fa_pb_o{N}` (over N). Range: 1–10.
 
 Special: `fa_pb_low` (Low <1, 簿価割れ), `fa_pb_high` (High >5)
 
@@ -360,7 +329,7 @@ Special: `fa_pb_low` (Low <1, 簿価割れ), `fa_pb_high` (High >5)
 ### P/Cash (`fa_pc_`)
 
 
-Pattern: `fa_pc_u{N}` (under N), `fa_pc_o{N}` (over N), `fa_pc_{from}to{to}` (range, e.g., `fa_pc_3to10`). Range: 1–50.
+Pattern: `fa_pc_u{N}` (under N), `fa_pc_o{N}` (over N). Range: 1–50.
 
 Special: `fa_pc_low` (Low <3), `fa_pc_high` (High >50)
 
@@ -368,7 +337,7 @@ Special: `fa_pc_low` (Low <3), `fa_pc_high` (High >50)
 ### P/Free Cash Flow (`fa_pfcf_`)
 
 
-Pattern: `fa_pfcf_u{N}` (under N), `fa_pfcf_o{N}` (over N), `fa_pfcf_{from}to{to}` (range, e.g., `fa_pfcf_10to30`). Range: 5–100.
+Pattern: `fa_pfcf_u{N}` (under N), `fa_pfcf_o{N}` (over N). Range: 5–100.
 
 Special: `fa_pfcf_low` (Low <15, FCF割安), `fa_pfcf_high` (High >50)
 
@@ -376,7 +345,7 @@ Special: `fa_pfcf_low` (Low <15, FCF割安), `fa_pfcf_high` (High >50)
 ### EV/EBITDA (`fa_evebitda_`)
 
 
-Pattern: `fa_evebitda_u{N}` (under N), `fa_evebitda_o{N}` (over N), `fa_evebitda_{from}to{to}` (range, e.g., `fa_evebitda_5to15`). Range: 5–50.
+Pattern: `fa_evebitda_u{N}` (under N), `fa_evebitda_o{N}` (over N). Range: 5–50.
 
 
 | Code | Meaning | Natural Language Keywords |
@@ -432,7 +401,7 @@ Pattern: `fa_evsales_u{N}` (under N), `fa_evsales_o{N}` (over N). Range: 1–10.
 ### Dividend Yield (`fa_div_`)
 
 
-Pattern: `fa_div_o{N}` (over N%), `fa_div_{from}to{to}` (range, e.g., `fa_div_3to8` = 3% to 8%)
+Pattern: `fa_div_o{N}` (over N%)
 
 
 | Code | Meaning | Natural Language Keywords |
@@ -478,7 +447,7 @@ Positive: `fa_divgrowth_{period}pos`. Growing streak: `fa_divgrowth_cy{N}` (N = 
 ### Payout Ratio (`fa_payoutratio_`)
 
 
-Pattern: `fa_payoutratio_u{N}` (under N%), `fa_payoutratio_o{N}` (over N%), `fa_payoutratio_{from}to{to}` (range, e.g., `fa_payoutratio_20to60`). Range: 0–100.
+Pattern: `fa_payoutratio_u{N}` (under N%), `fa_payoutratio_o{N}` (over N%). Range: 0–100.
 
 Special: `fa_payoutratio_none` (0%), `fa_payoutratio_pos` (>0%), `fa_payoutratio_low` (<20%), `fa_payoutratio_high` (>50%)
 
@@ -520,7 +489,7 @@ Same pattern as EPS Growth: `neg`, `pos`, `poslow`, `high`, `o{N}`, `u{N}`.
 
 | Code | Meaning | Natural Language Keywords |
 |------|---------|---------------------------|
-| `fa_salesqoq_*` | Sales Growth Q/Q | 売上QoQ, 増収 |
+| `fa_salesqoq_*` | Quarterly sales vs same quarter last year | 売上前年同期比, 増収 |
 | `fa_salesyoyttm_*` | Sales Growth TTM | 売上TTM, 直近12ヶ月売上成長 |
 | `fa_sales3years_*` | Sales Growth Past 3 Years | 3Y売上成長 |
 | `fa_sales5years_*` | Sales Growth Past 5 Years | 5Y売上成長 |
@@ -726,7 +695,9 @@ Examples:
 - `ta_highlow52w_10to30-bhx` = 52-week high から 10-30% 下落
 - `ta_highlow52w_10to30-alx` = 52-week low から 10-30% 上昇
 
-This syntax is generated by FinViz's custom range UI (requires `&ft=4` in URL for custom filter type). Not registered in the finviz Python library.
+Use `ta_highlow52w_0to30-bhx` for within 30% of the high. The All tab (`ft=4`) is optional.
+
+
 
 **Strategy guide — choosing `-bhx` vs `-alx`:**
 
@@ -991,6 +962,12 @@ Pattern: `ta_averagetruerange_o{N}` (over N), `ta_averagetruerange_u{N}` (under 
 ## Share Filters (`sh_`)
 
 
+### Dollar liquidity and dilution risk
+
+- `sh_avgusdvol_o20` — three-month average daily dollar volume above $20M (平均売買代金). Compare `sh_avgvol_o500` for more than 500K shares.
+- `sh_dilution_low` — Low dilution risk (希薄化リスク). The five values are `severe`, `high`, `moderate`, `low`, and `minimal`. Combine two screens to include both Low and Minimal.
+- Example: `--filters sh_avgusdvol_o20,sh_dilution_low --url-only`.
+
 ### Average Volume (`sh_avgvol_`)
 
 
@@ -1029,8 +1006,7 @@ Pattern: `sh_relvol_o{N}` (over N), `sh_relvol_u{N}` (under N). N = 0.1–10.
 ### Current Volume (`sh_curvol_`)
 
 
-Pattern: `sh_curvol_o{N}`. No predefined dropdown options in screener UI; use with `f=` parameter.
-
+Use a listed Shares or USD preset. For example, `sh_curvol_o500` means more than 500K shares today.
 
 ### Price (`sh_price_`)
 
@@ -1152,9 +1128,9 @@ Special: `pos` (>0%), `neg` (<0%), `verypos` (>20%), `veryneg` (<20%)
 
 | Code | Meaning | Natural Language Keywords |
 |------|---------|---------------------------|
-| `sh_insidertrans_pos` | Positive (>0%) | insider buying, インサイダー買い |
+| `sh_insidertrans_pos` | Positive (>0%) | rising insider ownership, 内部者保有増加 |
 | `sh_insidertrans_neg` | Negative (<0%) | insider selling, インサイダー売り |
-| `sh_insidertrans_verypos` | Very Positive (>20%) | heavy insider buying, インサイダー大量買い |
+| `sh_insidertrans_verypos` | Very Positive (>20%) | six-month ownership change, 内部者保有増加 |
 | `sh_insidertrans_veryneg` | Very Negative (<20%) | heavy insider selling |
 
 ### Institutional Ownership (`sh_instown_`)
@@ -1245,19 +1221,7 @@ Special: `pos` (>0%), `neg` (<0%), `verypos` (>20%), `veryneg` (<20%)
 
 ## Thematic Filters
 
-Theme and sub-theme filters are available on both **public** `finviz.com` and **Elite** `elite.finviz.com`. No Elite subscription is required.
-
-**CLI Usage:**
-
-- Use `--themes` for theme slugs: `--themes "artificialintelligence,cybersecurity"`
-- Use `--subthemes` for sub-theme slugs: `--subthemes "aicloud,aicompute"`
-- **Do NOT** pass `theme_*` or `subtheme_*` tokens via `--filters` — the script will reject them with a clear error message.
-
-**Grouped URL syntax:** Multiple themes (or sub-themes) are joined with `|` (URL-encoded as `%7C`) in a single token:
-
-```
-f=theme_artificialintelligence%7Ccybersecurity,subtheme_aicloud%7Caicompute,cap_midover
-```
+Use `--themes artificialintelligence` and optionally `--subthemes aicloud`. Pass a single slug per field on public screens. The grouped syntax can leave results unfiltered. Run each alternative separately. The Elite host retains pipe grouping for compatibility. Verify results after signing in.
 
 ### Theme (`theme_`) — 40 themes
 
@@ -1742,8 +1706,13 @@ Pattern: `subtheme_{category}{subtopic}`. Pass bare slugs via `--subthemes`.
 ## ETF Filters (`etf_`)
 
 
-ETF-specific filters appear when screening ETFs (industry = Exchange Traded Fund).
+Use `--asset-type etf` and select `etf_sectype_exchangetradedfund` for ETFs only. The fund route also contains closed-end funds. Stock sector, industry, theme and valuation filters do not apply here.
 
+```bash
+python3 scripts/open_finviz_screener.py --asset-type etf --view analytics --filters etf_sectype_exchangetradedfund,etf_netexpense_u05 --url-only
+```
+
+Other criteria include AUM (`etf_aum_large`), region (`etf_region_`), sector/theme (`etf_sectortheme_`), tags (`etf_tags_`) and tracked index (`etf_trackedindex_`). Look up current IDs in the [ETF screener](https://finviz.com/screener/etf?ft=4). Active management, bond maturity and inverse exposure are Elite only.
 
 ### Annualized Return (`etf_return_`)
 
@@ -1778,7 +1747,7 @@ Pattern: `etf_fundflows_{period}o{N}` / `etf_fundflows_{period}u{N}`. Periods: `
 ### Sponsor (`etf_sponsor_`)
 
 
-437 ETF sponsors (e.g., `etf_sponsor_blackrockishares`, `etf_sponsor_vanguard`, `etf_sponsor_schwab`, `etf_sponsor_fidelity`).
+Check the current sponsor menu (e.g., `etf_sponsor_blackrockishares`, `etf_sponsor_vanguard`, `etf_sponsor_schwab`, `etf_sponsor_fidelity`).
 
 
 ---
@@ -1787,15 +1756,13 @@ Pattern: `etf_fundflows_{period}o{N}` / `etf_fundflows_{period}u{N}`. Periods: `
 ## Industry Codes (`ind_`)
 
 
-150 industry codes. Pattern: `ind_{lowercasename}` with spaces, hyphens, and special characters removed.
-
+Use the exact IDs under `industry` in `presets.json`. The stock route accepts the `ind_` alias and already excludes funds.
 
 **Common examples:**
 
 | Code | Meaning | Natural Language Keywords |
 |------|---------|---------------------------|
-| `ind_stocksonly` | Stocks only (ex-Funds) | funds除外, 株式のみ |
-| `ind_exchangetradedfund` | Exchange Traded Fund | ETF |
+| `ind_stocksexshell` | Stocks excluding shell companies | シェル会社除外 |
 | `ind_semiconductors` | Semiconductors | 半導体 |
 | `ind_softwareapplication` | Software - Application | アプリ |
 | `ind_softwareinfrastructure` | Software - Infrastructure | インフラソフト |
@@ -1817,11 +1784,7 @@ Pattern: `etf_fundflows_{period}o{N}` / `etf_fundflows_{period}u{N}`. Periods: `
 | `ind_gold` | Gold | 金鉱 |
 | `ind_steel` | Steel | 鉄鋼 |
 
-For the complete list of 150 industry codes, use the finviz screener dropdown or the `finviz` Python library.
-
-
 ---
-
 
 ## Common Screening Recipes
 
@@ -1870,7 +1833,7 @@ f=cap_midover,ta_highlow52w_b0to5h,sh_relvol_o1.5,ta_sma50_pa,sh_avgvol_o300
 Mid-cap+ within 5% of 52-week high, above-average volume, above 50-day MA.
 
 
-### Insider Buying (インサイダー買い)
+### Rising insider ownership (内部者保有の増加)
 
 ```
 
@@ -1878,7 +1841,7 @@ f=cap_smallover,sh_insidertrans_verypos,fa_pe_profitable,sh_avgvol_o100
 
 ```
 
-Small-cap+ with very positive insider transactions, profitable, minimum volume.
+Insider ownership increased over 20% in six months. Confirm individual purchases separately.
 
 
 ### Short Squeeze Candidates (ショートスクイーズ候補)
@@ -1918,7 +1881,7 @@ P/B under 1, P/E under 10, current ratio over 1.5, profitable, liquid.
 
 ```
 
-f=ta_perf_13wup,ta_perf_26wup,ta_sma50_pa,ta_sma200_pa,sh_relvol_o1,cap_midover
+f=ta_perf_13wup,ta_perf2_26wup,ta_sma50_pa,ta_sma200_pa,sh_relvol_o1,cap_midover
 
 ```
 
@@ -1948,11 +1911,11 @@ AI-themed stocks, mid-cap+, up this quarter.
 ### AI Cloud + Compute Sub-themes (AIクラウド＆コンピュート)
 
 ```
---themes "artificialintelligence" --subthemes "aicloud,aicompute" --filters "cap_midover"
-# URL: f=theme_artificialintelligence,subtheme_aicloud%7Caicompute,cap_midover
+--themes "artificialintelligence" --subthemes "aicloud" --filters "cap_midover"
+# URL: f=theme_artificialintelligence,subtheme_aicloud,cap_midover
 ```
 
-AI theme with cloud and compute sub-theme drill-down, mid-cap+.
+Repeat with `--subthemes aicompute` and combine the results.
 
 
 ### Earnings Positive Surprise (決算好調)
@@ -1981,7 +1944,7 @@ Within 5% of all-time high, large-cap+, liquid.
 
 ```
 
-f=fa_evebitda_u10,fa_evebitda_profitable,cap_midover,fa_roe_o10
+f=fa_evebitda_u10,fa_pe_profitable,cap_midover,fa_roe_o10
 
 ```
 
