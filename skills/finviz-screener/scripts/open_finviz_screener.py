@@ -267,6 +267,7 @@ def _check_value(key: str, value: str, options: str | None, elite: bool) -> None
 def _check_filters(parts: list[str], asset_type: str, elite: bool) -> None:
     catalog = json.loads(PRESETS.read_text(encoding="utf-8"))
     presets = {**catalog["common"], **catalog[asset_type]}
+    elite_values = catalog.get("elite_values", {}).get(asset_type, {})
     seen = set()
     for token in parts:
         if token in SUGGESTIONS:
@@ -288,6 +289,12 @@ def _check_filters(parts: list[str], asset_type: str, elite: bool) -> None:
         if key in catalog["elite"] and not elite:
             raise ValueError(f"{key} requires an authenticated Elite browser session.")
         for item in value.split("|"):
+            if item in elite_values.get(key, "").split():
+                if not elite:
+                    raise ValueError(
+                        f"{key}_{item} requires an authenticated Elite browser session."
+                    )
+                continue
             _check_value(key, item, presets[key], elite)
 
 

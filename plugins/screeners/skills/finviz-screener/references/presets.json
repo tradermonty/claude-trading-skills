@@ -59,6 +59,16 @@
     "news_keywords",
     "sh_trades"
   ],
+  "elite_values": {
+    "etf": {
+      "etf_fundflows": "1yo0 1yo10 1yo25 1yo50 1yu0 1yu10 1yu25 1yu50",
+      "etf_return": "10yo0 10yo05 10yo10 10yo25 10yu0 10yu05 10yu10 10yu25 sio0 sio05 sio10 sio25 siu0 siu05 siu10 siu25",
+      "sh_opt": "shortsalerestricted notshortsalerestricted halted nothalted"
+    },
+    "stock": {
+      "sh_opt": "shortsalerestricted notshortsalerestricted halted nothalted"
+    }
+  },
   "etf": {
     "etf_active": "active passive",
     "etf_assettype": "bonds carbontrading closedendfunds commoditiesmetals cryptocurrency currency equitiesstocks equitiesstocksipobased freightfutures hedgefundreplication mlp multiassetconservative multiassetgrowthaggressive multiassetmoderate multiassetspreadbetweenassetclasses multiassettacticalactive multiassettargetdate2030 multiassettargetdate2035 multiassettargetdate2040 multiassettargetdate2045 multiassettargetdate2050 multiassettargetdate2055 multiassettargetdate2060 multiassettargetdate2065 multiassettargetdate2070 preferredstock privateequity spac",

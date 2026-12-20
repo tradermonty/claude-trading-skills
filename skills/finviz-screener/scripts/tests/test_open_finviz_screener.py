@@ -668,6 +668,30 @@ def test_elite_accepts_one_sided_custom_range(token, monkeypatch, capsys):
     assert f"f={token}" in captured.out and "verify" in captured.err
 
 
+ELITE_ONLY_VALUES = [
+    ["--filters", "sh_opt_halted"],
+    ["--filters", "sh_opt_shortsalerestricted"],
+    ["--asset-type", "etf", "--filters", "etf_fundflows_1yo10"],
+    ["--asset-type", "etf", "--filters", "etf_return_10yo10"],
+]
+
+
+@pytest.mark.parametrize("args", ELITE_ONLY_VALUES)
+def test_elite_accepts_elite_only_menu_values(args, monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    main(["--elite", *args, "--url-only"])
+    assert f"f={args[-1]}" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("args", ELITE_ONLY_VALUES)
+def test_public_rejects_elite_only_menu_values(args, monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        main([*args, "--url-only"])
+    assert exc.value.code == 1
+    assert "requires an authenticated Elite" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize(
     "args", [["--elite", "--filters", "fa_pe_to"], ["--filters", "fa_pe_10to"]]
 )
