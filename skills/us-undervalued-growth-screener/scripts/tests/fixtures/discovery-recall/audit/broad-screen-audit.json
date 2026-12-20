@@ -22,7 +22,8 @@
       "selected_symbols": [
         "DECK",
         "NBIX"
-      ]
+      ],
+      "selection_logic_version": "ug-selection-logic-20260830"
     }
   },
   "universe": {

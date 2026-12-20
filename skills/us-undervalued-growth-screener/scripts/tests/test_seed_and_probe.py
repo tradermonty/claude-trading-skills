@@ -188,6 +188,55 @@ class DynamicSeedLimitTests(unittest.TestCase):
             )
         self.assertIn("estimate seed budget insufficient", str(ctx.exception))
 
+    def test_reserve_helpers_use_one_probe_call_when_income_statement_disabled(self) -> None:
+        self.assertEqual(
+            PIPELINE.quality_probe_reserve_calls(quality_probe_limit=35),
+            70,
+        )
+        self.assertEqual(
+            PIPELINE.quality_probe_reserve_calls(
+                quality_probe_limit=35, quality_probe_income_statement=False
+            ),
+            35,
+        )
+        self.assertEqual(
+            PIPELINE.seed_reserved_calls(
+                quality_probe_limit=35,
+                exact_liquidity_limit=40,
+                candidate_packet_reserve_calls=30,
+                retry_reserve_calls=25,
+            ),
+            165,
+        )
+        self.assertEqual(
+            PIPELINE.seed_reserved_calls(
+                quality_probe_limit=35,
+                exact_liquidity_limit=40,
+                candidate_packet_reserve_calls=30,
+                retry_reserve_calls=25,
+                quality_probe_income_statement=False,
+            ),
+            130,
+        )
+
+    def test_effective_limit_binds_with_disabled_income_statement(self) -> None:
+        common = dict(
+            pre_enrichment_limit=180,
+            seed_limit_cap=200,
+            max_api_calls=350,
+            api_calls_made=45,
+            quality_probe_limit=35,
+            exact_liquidity_limit=40,
+            candidate_packet_reserve_calls=30,
+            retry_reserve_calls=25,
+        )
+        # remaining = 305; reserved 165 -> 140; reserved 130 -> 175
+        self.assertEqual(PIPELINE.compute_effective_seed_limit(**common), 140)
+        self.assertEqual(
+            PIPELINE.compute_effective_seed_limit(**common, quality_probe_income_statement=False),
+            175,
+        )
+
 
 class QualityProbeTests(unittest.TestCase):
     class FakeClient:
@@ -244,6 +293,80 @@ class QualityProbeTests(unittest.TestCase):
         self.assertFalse(output[0]["quality_probe_attempted"])
         self.assertEqual(audit["calls_used"], 0)
         self.assertEqual(client.calls, [])
+
+    class FakeClientWithStatements(FakeClient):
+        def __init__(self, payloads, statements):
+            super().__init__(payloads)
+            self.statements = statements
+            self.statement_calls: list[str] = []
+
+        def get_income_statement(self, symbol: str, period: str = "annual", limit: int = 2):
+            self.statement_calls.append(symbol)
+            return self.statements.get(symbol, [])
+
+    def _probe_client_and_rows(self):
+        client = self.FakeClientWithStatements(
+            {
+                "AAA": [
+                    {
+                        "returnOnInvestedCapitalTTM": 0.20,
+                        "freeCashFlowYieldTTM": 0.08,
+                    }
+                ]
+            },
+            {
+                "AAA": [
+                    {
+                        "period": "FY",
+                        "date": "2025-12-31",
+                        "acceptedDate": "2026-02-01 17:23:10",
+                        "epsDiluted": 4.0,
+                    }
+                ]
+            },
+        )
+        analysis_as_of = datetime(2026, 8, 29, tzinfo=timezone.utc)
+        rows = [{"symbol": "AAA", "market_cap": 1_000_000_000, "fy1_eps": 5.0}]
+        return client, rows, analysis_as_of
+
+    def test_probe_fetches_income_statement_by_default(self) -> None:
+        client, rows, analysis_as_of = self._probe_client_and_rows()
+        output, audit = PIPELINE.apply_quality_probe(
+            client,
+            rows,
+            target_symbols=["AAA"],
+            source_id="fmp-key-metrics-ttm-2026-08-29",
+            analysis_as_of=analysis_as_of,
+            actual_source_id="fmp-income-statement-annual-2026-08-29",
+        )
+        self.assertEqual(client.statement_calls, ["AAA"])
+        self.assertTrue(output[0]["latest_actual_verified"])
+        self.assertEqual(output[0]["latest_actual_eps"], 4.0)
+        self.assertTrue(audit["actual_eps_enabled"])
+        self.assertEqual(audit["actual_eps_calls"], 1)
+
+    def test_probe_skips_income_statement_when_disabled(self) -> None:
+        client, rows, analysis_as_of = self._probe_client_and_rows()
+        rows[0].update({"latest_actual_verified": True, "latest_actual_eps": 9.9})
+        output, audit = PIPELINE.apply_quality_probe(
+            client,
+            rows,
+            target_symbols=["AAA"],
+            source_id="fmp-key-metrics-ttm-2026-08-29",
+            analysis_as_of=analysis_as_of,
+            actual_source_id="fmp-income-statement-annual-2026-08-29",
+            fetch_income_statement=False,
+        )
+        self.assertEqual(client.statement_calls, [])
+        self.assertEqual(client.calls, ["AAA"])
+        # Key-metrics fields are still populated.
+        self.assertEqual(output[0]["roic_pct"], 20.0)
+        self.assertEqual(output[0]["fcf_yield_pct"], 8.0)
+        # Provider-derived actuals are preserved; the probe does not overwrite them.
+        self.assertTrue(output[0]["latest_actual_verified"])
+        self.assertEqual(output[0]["latest_actual_eps"], 9.9)
+        self.assertFalse(audit["actual_eps_enabled"])
+        self.assertEqual(audit["actual_eps_calls"], 0)
 
 
 class FcfPrefilterTests(unittest.TestCase):

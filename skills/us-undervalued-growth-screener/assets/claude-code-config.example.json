@@ -13,6 +13,7 @@
   "pre_enrichment_limit": 180,
   "seed_limit_cap": 200,
   "quality_probe_limit": 35,
+  "quality_probe_income_statement": true,
   "candidate_packet_reserve_calls": 30,
   "retry_reserve_calls": 25,
   "exact_liquidity_limit": 40,

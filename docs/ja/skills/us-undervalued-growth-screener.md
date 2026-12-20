@@ -220,6 +220,8 @@ python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py save-c
 
 ### ステップ5 — 完了と組み立て
 
+`manage_run_state.py precheck --run-dir <run>` を `init` 後と評価前に実行します。`market_context.as_of` と全ソースの `retrieved_at`（および `published_at` / `data_as_of`）が `analysis_as_of` 以前であること、共有ソースIDがグローバル台帳と候補台帳で同一定義であることを検証します。`assemble` も同じ時刻順序と共有台帳の検査を強制します。詳細は `references/checkpointing.md` を参照してください。
+
 ```bash
 python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py set-status \
   --run-dir reports/us-undervalued-growth-screener/<run-id>/run \

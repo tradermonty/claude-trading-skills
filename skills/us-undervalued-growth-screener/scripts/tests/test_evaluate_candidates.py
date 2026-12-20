@@ -179,6 +179,7 @@ def deep_dive_plan(selected: list[str], analysis_as_of: str, *, maximum: int = 3
         "analysis_as_of": analysis_as_of,
         "max_deep_dive_candidates": maximum,
         "selected_symbols": sorted(selected),
+        "selection_logic_version": VERSION.SELECTION_LOGIC_VERSION,
     }
     digest = hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")

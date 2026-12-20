@@ -257,7 +257,14 @@ fields in `prior_selection`; these archives are audit-only, never selection
 authority, and repeated invalidation retains the first archive. Neither the
 audit nor any partial output is a final market-wide conclusion. Quality-probe
 `calls_used` and `actual_eps_calls` count FMP provider-budget units: cached or
-unsent calls cost zero, and consumed retry responses remain counted. Each retry uses a new empty run directory. The CLI adds a unique
+unsent calls cost zero, and consumed retry responses remain counted.
+`actual_eps_enabled` reports whether the annual income-statement call is enabled
+(`analysis_as_of` present, client support, and `quality_probe_income_statement`
+true), not how many calls were made (`actual_eps_calls`); when false,
+`actual_eps_source_id` still carries the configured source ID but is not
+consumed. `quality_probe_income_statement: false` skips the call; on the bounded
+per-symbol discovery fallback it also reserves one probe call per target instead
+of two. Each retry uses a new empty run directory. The CLI adds a unique
 attempt suffix and keeps raw responses in a sibling attempt directory, while
 direct callers must not reuse a non-empty output directory.
 

@@ -28,6 +28,7 @@ try:
         CONTRACT_REVISION,
         RUNTIME_FINGERPRINT,
         SCHEMA_VERSION,
+        SELECTION_LOGIC_VERSION,
         SKILL_VERSION,
         runtime_metadata,
     )
@@ -43,6 +44,7 @@ except ModuleNotFoundError:  # Supports importlib-based unit loading.
     CONTRACT_REVISION = _version_module.CONTRACT_REVISION
     RUNTIME_FINGERPRINT = _version_module.RUNTIME_FINGERPRINT
     SCHEMA_VERSION = _version_module.SCHEMA_VERSION
+    SELECTION_LOGIC_VERSION = _version_module.SELECTION_LOGIC_VERSION
     SKILL_VERSION = _version_module.SKILL_VERSION
     runtime_metadata = _version_module.runtime_metadata
 
@@ -464,6 +466,7 @@ def _validate_selection(normalized: dict[str, Any], audit: Mapping[str, Any]) ->
         "analysis_as_of": _text(normalized.get("analysis_as_of")),
         "max_deep_dive_candidates": plan_budget,
         "selected_symbols": normalized["selected_symbols"],
+        "selection_logic_version": SELECTION_LOGIC_VERSION,
     }
     if _mapping(deep_plan.get("commitment_payload")) != expected_payload:
         raise RunStateError(
@@ -844,6 +847,234 @@ def _candidate_paths(run_dir: Path, state: Mapping[str, Any], include_drafts: bo
     return paths
 
 
+def _parse_instant(value: Any, field: str) -> datetime:
+    """Parse a tz-aware ISO-8601 timestamp (mirrors research_contract.parse_iso8601)."""
+    text = _text(value)
+    if text is None:
+        raise RunStateError(f"{field} is required")
+    normalized = text[:-1] + "+00:00" if text.endswith("Z") else text
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise RunStateError(f"{field} must be ISO-8601: {text!r}") from exc
+    if parsed.tzinfo is None:
+        raise RunStateError(f"{field} must include a timezone: {text!r}")
+    return parsed
+
+
+def _source_time_issues(sources: Any, analysis_as_of: datetime, label: str) -> list[str]:
+    """Check every ledger source was retrieved (and published) at or before analysis_as_of."""
+    issues: list[str] = []
+    if not isinstance(sources, list):
+        return issues
+    for position, raw in enumerate(sources):
+        loc = f"{label}[{position}]"
+        if not isinstance(raw, Mapping):
+            issues.append(f"{loc} must be an object")
+            continue
+        source_id = _text(raw.get("id"))
+        if not source_id:
+            issues.append(f"{loc}.id is required")
+            continue
+        source_label = f"{label} source {source_id!r}"
+        try:
+            retrieved = _parse_instant(raw.get("retrieved_at"), f"{source_label}.retrieved_at")
+        except RunStateError as exc:
+            issues.append(str(exc))
+        else:
+            if retrieved > analysis_as_of:
+                issues.append(f"{source_label} was retrieved after analysis_as_of")
+        for key in ("published_at", "data_as_of"):
+            if _text(raw.get(key)) is None:
+                continue
+            try:
+                moment = _parse_instant(raw.get(key), f"{source_label}.{key}")
+            except RunStateError as exc:
+                issues.append(str(exc))
+                continue
+            if moment > analysis_as_of:
+                issues.append(f"{source_label}.{key} is after analysis_as_of")
+    return issues
+
+
+def _normalized_source_definition(source: Mapping[str, Any]) -> str:
+    """Canonical definition for the shared-ledger identity check.
+
+    Mirrors research_contract.validate_source_ledger normalization: stripped id,
+    lowercased kind text (non-string -> ""), integral tier (bool/string/invalid
+    -> None), then the whole source object as canonical JSON. Canonical JSON is
+    slightly stricter than Python dict equality for unnormalized fields (1 vs
+    1.0, True vs 1); source records carry no such fields today.
+    """
+    normalized = dict(source)
+    normalized["id"] = _text(source.get("id"))
+    normalized["kind"] = (_text(source.get("kind")) or "").lower()
+    tier = source.get("tier")
+    if isinstance(tier, bool) or not isinstance(tier, (int, float)):
+        normalized["tier"] = None
+    elif isinstance(tier, float) and not tier.is_integer():
+        normalized["tier"] = None
+    else:
+        normalized["tier"] = int(tier)
+    return json.dumps(normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _shared_ledger_issues(
+    global_sources: Any, candidate_sources_by_symbol: Mapping[str, Sequence[Any]]
+) -> list[str]:
+    """Shared source IDs must keep one definition across every ledger.
+
+    This is stricter than research_contract (which compares each candidate only
+    against the global ledger): issue #344 requires shared fmp-* entries to be
+    byte-identical across candidate records as well.
+    """
+    seen: dict[str, tuple[str, str]] = {}
+    issues: list[str] = []
+    reported: set[str] = set()
+
+    def record(ledger: str, sources: Any) -> None:
+        if not isinstance(sources, list):
+            return
+        for raw in sources:
+            if not isinstance(raw, Mapping):
+                continue
+            source_id = _text(raw.get("id"))
+            if not source_id:
+                continue
+            definition = _normalized_source_definition(raw)
+            prior = seen.get(source_id)
+            if prior is None:
+                seen[source_id] = (ledger, definition)
+                continue
+            if prior[1] == definition or source_id in reported:
+                continue
+            reported.add(source_id)
+            where = f"within {ledger}" if prior[0] == ledger else f"in {prior[0]} and {ledger}"
+            issues.append(f"shared source ID {source_id!r} has conflicting definitions {where}")
+
+    record("global_sources", global_sources)
+    for symbol in sorted(candidate_sources_by_symbol):
+        record(f"candidate {symbol}", candidate_sources_by_symbol[symbol])
+    return issues
+
+
+def _load_candidate_records(
+    run_dir: Path, state: Mapping[str, Any]
+) -> list[tuple[str, Mapping[str, Any]]]:
+    entries = state.get("candidates")
+    if entries is None:
+        return []
+    if not isinstance(entries, Mapping):
+        raise RunStateError("run_state.candidates must be an object")
+    records: list[tuple[str, Mapping[str, Any]]] = []
+    for symbol in sorted(entries):
+        metadata = entries[symbol]
+        if not isinstance(metadata, Mapping):
+            raise RunStateError(f"candidate {symbol} metadata must be an object")
+        relative = _text(metadata.get("path"))
+        if not relative:
+            raise RunStateError(f"candidate {symbol} has no path")
+        path = run_dir / relative
+        if not path.is_file():
+            raise RunStateError(f"candidate checkpoint missing: {path}")
+        candidate = _read_json(path)
+        if not isinstance(candidate, Mapping):
+            raise RunStateError(f"candidate checkpoint must be an object: {path}")
+        records.append((str(symbol), candidate))
+    return records
+
+
+def _precheck_issues(
+    state: Mapping[str, Any],
+    candidates: Sequence[tuple[str, Mapping[str, Any]]],
+    *,
+    include_resolution: bool = False,
+) -> list[str]:
+    """Operator-sequence checks: timestamps precede analysis_as_of, ledgers agree."""
+    issues: list[str] = []
+    try:
+        analysis_as_of = _parse_instant(state.get("analysis_as_of"), "analysis_as_of")
+    except RunStateError as exc:
+        return [str(exc)]
+
+    market_context = _mapping(state.get("market_context"))
+    try:
+        context_as_of = _parse_instant(market_context.get("as_of"), "market_context.as_of")
+    except RunStateError as exc:
+        issues.append(str(exc))
+    else:
+        if context_as_of > analysis_as_of:
+            issues.append("market_context.as_of is after analysis_as_of")
+
+    global_sources = state.get("global_sources")
+    global_ids: set[str] = set()
+    if not isinstance(global_sources, list):
+        issues.append("global_sources must be a list")
+    else:
+        issues.extend(_source_time_issues(global_sources, analysis_as_of, "global_sources"))
+        for raw in global_sources:
+            if isinstance(raw, Mapping):
+                source_id = _text(raw.get("id"))
+                if source_id:
+                    global_ids.add(source_id)
+
+    source_ids = market_context.get("source_ids")
+    if isinstance(global_sources, list) and (
+        not isinstance(source_ids, list)
+        or len(source_ids) < 2
+        or not all(isinstance(value, str) and value.strip() for value in source_ids)
+        or not all(value in global_ids for value in source_ids)
+    ):
+        issues.append("market_context.source_ids must resolve to at least two sources")
+
+    candidate_sources_by_symbol: dict[str, Any] = {}
+    for symbol, candidate in candidates:
+        sources = candidate.get("sources")
+        if not isinstance(sources, list):
+            candidate_sources_by_symbol[symbol] = []
+            continue
+        issues.extend(_source_time_issues(sources, analysis_as_of, f"candidate {symbol}"))
+        candidate_sources_by_symbol[symbol] = sources
+
+    issues.extend(_shared_ledger_issues(global_sources, candidate_sources_by_symbol))
+
+    if include_resolution:
+        audit = _mapping(state.get("screening_audit"))
+        if audit:
+            audit_source_ids = audit.get("source_ids")
+            if (
+                not isinstance(audit_source_ids, list)
+                or not audit_source_ids
+                or not all(isinstance(value, str) and value.strip() for value in audit_source_ids)
+                or not all(value in global_ids for value in audit_source_ids)
+            ):
+                issues.append("screening_audit.source_ids do not resolve")
+    return list(dict.fromkeys(issues))
+
+
+def cmd_precheck(args: argparse.Namespace) -> int:
+    run_dir: Path = args.run_dir
+    state = _load_state(run_dir)
+    candidates = _load_candidate_records(run_dir, state)
+    issues = _precheck_issues(state, candidates, include_resolution=True)
+    if issues:
+        raise RunStateError("precheck failed: " + "; ".join(issues))
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "run_id": state.get("run_id"),
+                "analysis_as_of": state.get("analysis_as_of"),
+                "global_source_count": len(state.get("global_sources") or []),
+                "candidate_count": len(candidates),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
 def cmd_assemble(args: argparse.Namespace) -> int:
     run_dir: Path = args.run_dir
     state = _load_state(run_dir)
@@ -851,11 +1082,17 @@ def cmd_assemble(args: argparse.Namespace) -> int:
     if invariants:
         raise RunStateError("run state is inconsistent: " + "; ".join(invariants))
     candidates: list[Any] = []
+    labeled_candidates: list[tuple[str, Mapping[str, Any]]] = []
     for path in _candidate_paths(run_dir, state, args.include_drafts):
         candidate = _read_json(path)
         if not isinstance(candidate, Mapping):
             raise RunStateError(f"candidate checkpoint must be an object: {path}")
         candidates.append(candidate)
+        symbol = _text(_mapping(candidate.get("identity")).get("symbol")) or path.stem
+        labeled_candidates.append((symbol, candidate))
+    issues = _precheck_issues(state, labeled_candidates, include_resolution=False)
+    if issues:
+        raise RunStateError("assemble precheck failed: " + "; ".join(issues))
     selected = _selected_symbols(state)
     audit = _mapping(state.get("screening_audit"))
     pool_status = (_text(audit.get("candidate_pool_status")) or "").lower()
@@ -1008,6 +1245,10 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("--global-sources", type=Path, required=True)
     init.add_argument("--force", action="store_true")
     init.set_defaults(func=cmd_init)
+
+    precheck = sub.add_parser("precheck")
+    precheck.add_argument("--run-dir", type=Path, required=True)
+    precheck.set_defaults(func=cmd_precheck)
 
     audit = sub.add_parser("set-screening-audit")
     audit.add_argument("--run-dir", type=Path, required=True)

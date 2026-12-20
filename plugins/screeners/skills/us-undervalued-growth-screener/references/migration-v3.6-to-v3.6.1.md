@@ -27,20 +27,21 @@ A live run on 2026-08-30 (2,371 listings, all five bulk endpoints 402) showed th
 
 ### Dynamic seed limit
 
-New config keys with defaults: `pre_enrichment_limit: 180` (was 80), `seed_limit_cap: 200`, `quality_probe_limit: 35`, `candidate_packet_reserve_calls: 30`, `retry_reserve_calls: 25`.
+New config keys with defaults: `pre_enrichment_limit: 180` (was 80), `seed_limit_cap: 200`, `quality_probe_limit: 35`, `quality_probe_income_statement: true`, `candidate_packet_reserve_calls: 30`, `retry_reserve_calls: 25`.
 
 ```text
-reserved  = quality_probe_limit + exact_liquidity_limit
+reserved  = quality_probe_limit × (2 if quality_probe_income_statement else 1)
+          + exact_liquidity_limit
           + candidate_packet_reserve_calls + retry_reserve_calls
 effective = min(pre_enrichment_limit, seed_limit_cap,
                 max_api_calls - api_calls_made - reserved)
 ```
 
-An effective limit below 20 fails the run with `estimate seed budget insufficient` instead of silently producing a thin pool. The probe reserve is counted twice per target (key metrics + annual income statement).
+An effective limit below 20 fails the run with `estimate seed budget insufficient` instead of silently producing a thin pool. The probe reserve is counted twice per target by default (key metrics + annual income statement); set `quality_probe_income_statement: false` to reserve one call per target and skip the annual income-statement call. Probe-verified GAAP actuals are then absent; provider-marked actuals already normalized onto a row are preserved.
 
 ### Quality probe before pool selection
 
-After estimate normalization, the union of lane rows is ranked by best lane score and the top `quality_probe_limit` symbols receive one `key-metrics-ttm` call each. Rows gain `roic_pct`, `fcf_yield_pct`, `ev_to_fcf`, `net_debt_to_ebitda`, `sbc_revenue_pct`, and `sbc_adjusted_fcf_yield_pct` (computed on the market-cap basis: FCF yield − SBC/revenue × revenue/market cap). `audit/quality-probe-audit.json` records attempts, resolutions, and calls used.
+After estimate normalization, the union of lane rows is ranked by best lane score and the top `quality_probe_limit` symbols receive one `key-metrics-ttm` call each. Rows gain `roic_pct`, `fcf_yield_pct`, `ev_to_fcf`, `net_debt_to_ebitda`, `sbc_revenue_pct`, and `sbc_adjusted_fcf_yield_pct` (computed on the market-cap basis: FCF yield − SBC/revenue × revenue/market cap). `audit/quality-probe-audit.json` records attempts, resolutions, `actual_eps_enabled`, and calls used.
 
 Lane scores now include an FCF-yield term (weight 1.0 core_garp / quality_near_miss, 0.5 high_growth_exception) and a leverage penalty above 2.5x net debt / EBITDA. A probe-resolved row with SBC-adjusted (or standard) FCF yield below 1% is excluded from every lane except `high_growth_exception`, where it stays with `provider_prefilter_flags: ["weak_fcf_support"]` and a −10 score. Exclusions are listed under `fcf_prefilter_excluded_symbols` in the discovery audit.
 
@@ -59,6 +60,8 @@ Route selection and completeness are separate thresholds: the bulk route is used
 ### Deep-dive selection with a small budget
 
 `screen_universe._selection_lane` now also routes `growth_pattern == trough_recovery` rows to `quality_near_miss` (the pool-stage rule alone did not reach the final lane). When `max_deep_dive_candidates` is smaller than the lane plan total (default 2/1/1/1 = 5), selection walks the priority order and treats each lane quota as a cap instead of filling lanes in plan order; with a 3-name budget the best cyclical can now win a slot rather than every slot going to the first two lanes. Budgets at or above the plan total keep the lane-first fill.
+
+The committed selected-set payload (`deep_dive_plan.commitment_payload`) also records `selection_logic_version` from `scripts/skill_version.py`, so a committed set stays tied to the lane classification, quota, and tie-break logic that produced it; bump that constant whenever the selection logic changes. Adding the field changes the payload and its `selected_set_sha256`. `SKILL_VERSION` and `RUNTIME_FINGERPRINT` deliberately stay unchanged: the payload equality check fails closed, so audits recorded before this change are rejected by `set-screening-audit` (`deep_dive_plan.commitment_payload must match the committed selected set`), by evaluation (`screening_audit.deep_dive_plan.commitment_payload does not match selected set`), and by `discovery_recall`; re-screen to produce a new audit.
 
 ### Cyclicality and foreign private issuers
 
@@ -96,6 +99,7 @@ The generated client remembers a 402/403 bulk response in the SQLite cache (`cap
 ## Operator checklist
 
 1. Build `market-context.json` and `global-sources.json` **before** running `run_pipeline.py`; every source `retrieved_at` must precede `analysis_as_of`.
-2. Run discovery, then `manage_run_state.py init` / `set-screening-audit` / `set-funnel --preflight-passed-count N`.
-3. `set-screening-audit` now copies the enrichment queue and provider-prefilter pool into `run/audit/` and rewrites their paths to the same run-relative base as the universe/candidate artifacts, and `prepublish_audit.py` also accepts audit-relative bare names, so `--artifact-root <run>` resolves every artifact from one root.
-4. Keep shared `fmp-*` source entries byte-identical across candidate ledgers and the global ledger.
+2. Run `manage_run_state.py init`, then `manage_run_state.py precheck --run-dir <run>` immediately, before `run_pipeline.py`/screening, and again after saving candidates before evaluation. `precheck` verifies the timestamp ordering (`market_context.as_of`, global/candidate source `retrieved_at`, `published_at`, `data_as_of` all at or before `analysis_as_of`), `market_context.source_ids` resolution, and that shared source IDs (including `fmp-*`) keep one definition across the global and candidate ledgers. `assemble` enforces the same ordering/ledger checks on the candidates it loads, so a pre-existing run directory that fails them must be replaced by a new run directory and initialized there (do not reuse the old directory with `init --force`).
+3. Run discovery, then `manage_run_state.py set-screening-audit` / `set-funnel --preflight-passed-count N`.
+4. `set-screening-audit` now copies the enrichment queue and provider-prefilter pool into `run/audit/` and rewrites their paths to the same run-relative base as the universe/candidate artifacts, and `prepublish_audit.py` also accepts audit-relative bare names, so `--artifact-root <run>` resolves every artifact from one root.
+5. Keep shared `fmp-*` source entries byte-identical across candidate ledgers and the global ledger.

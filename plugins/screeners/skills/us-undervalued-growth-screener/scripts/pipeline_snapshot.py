@@ -324,6 +324,7 @@ def execute_screen_full_snapshot(
         analysis_as_of=analysis_as_of,
         actual_source_id=f"fmp-income-statement-annual-{analysis_as_of.date().isoformat()}",
         return_partial_on_budget=True,
+        fetch_income_statement=bool(config.get("quality_probe_income_statement", True)),
     )
     if quality_probe_audit.get("budget_exhausted"):
         _write_json(audit_dir / "quality-probe-audit.json", quality_probe_audit)

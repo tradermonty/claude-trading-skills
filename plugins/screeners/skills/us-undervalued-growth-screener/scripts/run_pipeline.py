@@ -130,6 +130,8 @@ from pipeline_universe import (
     normalize_estimate_frame,
     normalize_listing,
     pre_enrichment_score,
+    quality_probe_reserve_calls,
+    seed_reserved_calls,
 )
 from screen_universe import DEFAULTS as SCREEN_DEFAULTS  # noqa: F401
 from screen_universe import (  # noqa: F401
@@ -192,6 +194,8 @@ __all__ = [
     "_ECONOMIC_SEED_FIELDS",
     "diversified_seed",
     "compute_effective_seed_limit",
+    "quality_probe_reserve_calls",
+    "seed_reserved_calls",
     "economic_scope_complete",
     "_SECTOR_METRIC_FIELDS",
     "_BLOCKED_SECTOR_PROFILES",

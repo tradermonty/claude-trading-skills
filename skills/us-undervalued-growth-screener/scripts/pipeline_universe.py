@@ -590,6 +590,35 @@ def diversified_seed(
     return selected, seed_audit
 
 
+def quality_probe_reserve_calls(
+    *, quality_probe_limit: int, quality_probe_income_statement: bool = True
+) -> int:
+    """Calls reserved for the quality probe: key-metrics-ttm plus an optional
+    annual income statement per target."""
+    calls_per_target = 2 if quality_probe_income_statement else 1
+    return int(quality_probe_limit) * calls_per_target
+
+
+def seed_reserved_calls(
+    *,
+    quality_probe_limit: int,
+    exact_liquidity_limit: int,
+    candidate_packet_reserve_calls: int,
+    retry_reserve_calls: int,
+    quality_probe_income_statement: bool = True,
+) -> int:
+    """Total calls reserved before the per-symbol estimate seed is sized."""
+    return (
+        quality_probe_reserve_calls(
+            quality_probe_limit=quality_probe_limit,
+            quality_probe_income_statement=quality_probe_income_statement,
+        )
+        + int(exact_liquidity_limit)
+        + int(candidate_packet_reserve_calls)
+        + int(retry_reserve_calls)
+    )
+
+
 def compute_effective_seed_limit(
     *,
     pre_enrichment_limit: int,
@@ -600,21 +629,24 @@ def compute_effective_seed_limit(
     exact_liquidity_limit: int,
     candidate_packet_reserve_calls: int,
     retry_reserve_calls: int,
+    quality_probe_income_statement: bool = True,
 ) -> int:
     """Bound the per-symbol estimate fallback seed by the remaining call budget.
 
-    Reserves calls for the quality probe, exact-liquidity lookups, candidate
-    packet generation, and retries so the seed step cannot starve the rest of
-    the pipeline. Raises ``ValueError`` (caught by the existing failure-JSON
-    path in ``main``) when the remaining budget cannot afford a floor of 20
-    seeds -- silently truncating below that floor would make the discovery
-    pool too thin to be meaningful.
+    Reserves calls for the quality probe (two per target, or one when
+    ``quality_probe_income_statement`` is false), exact-liquidity lookups,
+    candidate packet generation, and retries so the seed step cannot starve
+    the rest of the pipeline. Raises ``ValueError`` (caught by the existing
+    failure-JSON path in ``main``) when the remaining budget cannot afford a
+    floor of 20 seeds -- silently truncating below that floor would make the
+    discovery pool too thin to be meaningful.
     """
-    reserved = (
-        int(quality_probe_limit) * 2  # key-metrics-ttm + annual income statement
-        + int(exact_liquidity_limit)
-        + int(candidate_packet_reserve_calls)
-        + int(retry_reserve_calls)
+    reserved = seed_reserved_calls(
+        quality_probe_limit=quality_probe_limit,
+        exact_liquidity_limit=exact_liquidity_limit,
+        candidate_packet_reserve_calls=candidate_packet_reserve_calls,
+        retry_reserve_calls=retry_reserve_calls,
+        quality_probe_income_statement=quality_probe_income_statement,
     )
     remaining = int(max_api_calls) - int(api_calls_made)
     effective = min(int(pre_enrichment_limit), int(seed_limit_cap), remaining - reserved)

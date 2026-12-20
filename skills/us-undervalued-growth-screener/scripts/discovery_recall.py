@@ -18,6 +18,19 @@ from coverage_semantics import derive_ranking_scope_from_audit, validate_coverag
 from estimate_snapshot import CLASSIFICATIONS
 
 try:
+    from skill_version import SELECTION_LOGIC_VERSION
+except ModuleNotFoundError:  # Supports importlib-based unit loading.
+    import importlib.util as _importlib_util
+
+    _version_path = Path(__file__).with_name("skill_version.py")
+    _version_spec = _importlib_util.spec_from_file_location("skill_version", _version_path)
+    if _version_spec is None or _version_spec.loader is None:
+        raise
+    _version_module = _importlib_util.module_from_spec(_version_spec)
+    _version_spec.loader.exec_module(_version_module)
+    SELECTION_LOGIC_VERSION = _version_module.SELECTION_LOGIC_VERSION
+
+try:
     import yaml
 except ImportError:
     print("Error: install PyYAML with pip install -r requirements.txt", file=sys.stderr)
@@ -175,6 +188,7 @@ def _selections(audit, summary, decisions):
         "analysis_as_of": summary["analysis_as_of"],
         "max_deep_dive_candidates": plan["max_deep_dive_candidates"],
         "selected_symbols": summary["selected_symbols"],
+        "selection_logic_version": SELECTION_LOGIC_VERSION,
     }
     statuses = {s: row["decision"]["status"] for s, row in decisions.items()}
     _require(

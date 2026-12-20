@@ -27,6 +27,24 @@ Write state atomically. Every state and audit carries v3.5 runtime metadata.
 
 Use `manage_run_state.py init` with live market context, source ledger, price basis, and optional base repository commit.
 
+## Pre-check
+
+Build `market-context.json` and `global-sources.json` first, run `init`, then run the pre-check immediately and again after saving candidates before evaluation:
+
+```bash
+python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py precheck \
+  --run-dir reports/us-undervalued-growth-screener/<run-id>/run
+```
+
+`precheck` is offline and exits 1 with `ERROR:` on stderr when any check fails:
+
+- `analysis_as_of` and `market_context.as_of` are timezone-aware ISO-8601 and `market_context.as_of` is not after `analysis_as_of`.
+- Every source in `global_sources` and in each candidate's `sources` has an `id`; `retrieved_at` is present and at or before `analysis_as_of`; `published_at` and `data_as_of`, when present as strings, parse as timezone-aware timestamps at or before `analysis_as_of`.
+- `market_context.source_ids` resolves to at least two IDs in `global_sources`, and, when an audit is attached, `screening_audit.source_ids` resolve in `global_sources`.
+- Shared source IDs (including `fmp-*`) keep one definition across the global ledger and every candidate ledger. Definitions are compared after the contract's normalization (stripped `id`, lowercased `kind`, integral `tier`) as canonical JSON; a conflict within one ledger or across ledgers is reported with the source ID and the ledgers involved.
+
+On success it prints a JSON summary (`ok`, `run_id`, `analysis_as_of`, `global_source_count`, `candidate_count`) and exits 0. `precheck` inspects every entry in `state["candidates"]` (including drafts and records saved with `--allow-unselected`), while `assemble` enforces the timestamp-ordering and shared-ledger checks (plus `market_context.source_ids` resolution) on the candidates it loads — selected symbols, verified only unless `--include-drafts` — so a pre-existing run directory that fails them must be replaced by a new run directory and initialized there (do not reuse the old directory with `init --force`). Market-context staleness and `price_basis` age remain evaluation checks (`max_market_context_age_days`, `max_quote_age_days`).
+
 ## Attach the Audit
 
 Use `set-screening-audit` only with a contract-3.5 audit whose runtime fingerprint matches the installed skill. The manager independently hashes the listing and candidate artifacts and checks their row counts and decisions.

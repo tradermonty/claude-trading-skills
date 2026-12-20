@@ -42,6 +42,7 @@ from pipeline_universe import (
     enrich_listing_from_bulk,
     merge_bulk_rows,
     normalize_estimate_frame,
+    seed_reserved_calls,
 )
 from screen_universe import DEFAULTS as SCREEN_DEFAULTS
 from screen_universe import _canonical_line, run_layered
@@ -133,6 +134,7 @@ def execute_pipeline(
         bulk_estimates and bulk_coverage >= float(config["bulk_estimate_minimum_coverage_pct"])
     )
     seed_audit: dict[str, Any] | None = None
+    quality_probe_income_statement = bool(config.get("quality_probe_income_statement", True))
     if use_bulk_estimates:
         estimate_frame = [row for row in enriched_universe if _symbol(row) in bulk_estimates]
         estimates_by_symbol = bulk_estimates
@@ -148,17 +150,19 @@ def execute_pipeline(
             exact_liquidity_limit=int(config["exact_liquidity_limit"]),
             candidate_packet_reserve_calls=int(config["candidate_packet_reserve_calls"]),
             retry_reserve_calls=int(config["retry_reserve_calls"]),
+            quality_probe_income_statement=quality_probe_income_statement,
         )
         estimate_frame, seed_audit = diversified_seed(
             enriched_universe,
             effective_seed_limit,
             run_salt=analysis_as_of.date().isoformat(),
             seed_limit_configured=pre_enrichment_limit,
-            reserved_calls=(
-                int(config["quality_probe_limit"]) * 2
-                + int(config["exact_liquidity_limit"])
-                + int(config["candidate_packet_reserve_calls"])
-                + int(config["retry_reserve_calls"])
+            reserved_calls=seed_reserved_calls(
+                quality_probe_limit=int(config["quality_probe_limit"]),
+                exact_liquidity_limit=int(config["exact_liquidity_limit"]),
+                candidate_packet_reserve_calls=int(config["candidate_packet_reserve_calls"]),
+                retry_reserve_calls=int(config["retry_reserve_calls"]),
+                quality_probe_income_statement=quality_probe_income_statement,
             ),
         )
         _write_json(audit_dir / "seed-audit.json", seed_audit)
@@ -222,6 +226,7 @@ def execute_pipeline(
         source_id=quality_probe_source_id,
         analysis_as_of=analysis_as_of,
         actual_source_id=f"fmp-income-statement-annual-{analysis_as_of.date().isoformat()}",
+        fetch_income_statement=quality_probe_income_statement,
     )
     _write_json(audit_dir / "quality-probe-audit.json", quality_probe_audit)
     normalized_estimates = mark_sector_profile_exhaustion(

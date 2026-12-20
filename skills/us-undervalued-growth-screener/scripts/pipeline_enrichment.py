@@ -176,6 +176,7 @@ def apply_quality_probe(
     analysis_as_of: datetime | None = None,
     actual_source_id: str | None = None,
     return_partial_on_budget: bool = False,
+    fetch_income_statement: bool = True,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Enrich the top-ranked lane candidates with TTM quality metrics.
 
@@ -186,6 +187,11 @@ def apply_quality_probe(
     exception behavior by default. Counts use FMP provider-budget counter deltas
     (including consumed retries, excluding cache hits and unsent refusals). Clients
     without that counter fall back to completed logical calls.
+
+    ``fetch_income_statement=False`` skips the per-target annual income-statement
+    call (one fewer reserved call per target). Provider-marked actuals already
+    normalized onto a row are left untouched; the probe simply does not add or
+    overwrite a verified GAAP actual.
     """
     ordered_targets = _ordered_unique_symbols(target_symbols)
     targets = set(ordered_targets)
@@ -199,7 +205,11 @@ def apply_quality_probe(
     budget_error: str | None = None
     interrupted_at: dict[str, str] | None = None
     output: list[dict[str, Any]] = []
-    actual_required = analysis_as_of is not None and hasattr(client, "get_income_statement")
+    actual_required = (
+        analysis_as_of is not None
+        and hasattr(client, "get_income_statement")
+        and fetch_income_statement
+    )
     for raw in rows:
         row = dict(raw)
         symbol = _symbol(row)
@@ -328,6 +338,7 @@ def apply_quality_probe(
         "source_id": source_id,
         "calls_used": metrics_calls + actual_calls,
         "actual_eps_source_id": actual_source_id,
+        "actual_eps_enabled": actual_required,
         "actual_eps_calls": actual_calls,
         "actual_eps_resolved": actual_resolved,
         "budget_exhausted": budget_error is not None,

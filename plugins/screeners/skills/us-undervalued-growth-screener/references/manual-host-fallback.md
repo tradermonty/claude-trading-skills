@@ -103,9 +103,14 @@ python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py init \
   --global-sources reports/us-undervalued-growth-screener/<run-id>/global-sources.json \
   --base-commit <git-sha>
 
+python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py precheck \
+  --run-dir reports/us-undervalued-growth-screener/<run-id>/run
+
 python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py set-screening-audit \
   --run-dir reports/us-undervalued-growth-screener/<run-id>/run \
   --audit reports/us-undervalued-growth-screener/<run-id>/broad-screen/broad-screen-audit.json \
   --universe-artifact reports/us-undervalued-growth-screener/<run-id>/broad-screen/universe-audit-results.jsonl \
   --candidate-artifact reports/us-undervalued-growth-screener/<run-id>/broad-screen/broad-screen-results.jsonl
 ```
+
+Run `precheck` after `init` and again after saving candidates before evaluation. It verifies that `market_context.as_of`, every source `retrieved_at`, `published_at`, and `data_as_of` are at or before `analysis_as_of`, that `market_context.source_ids` resolve, and that shared source IDs (including `fmp-*`) keep one definition across the global and candidate ledgers. `init` only needs the context and source files, so you can run `init` + `precheck` right after Step 1B (before screening) to catch ordering mistakes early; the migration checklist uses that order, while this document initializes after screening. `assemble` enforces the same timestamp-ordering and shared-ledger checks.

@@ -285,6 +285,8 @@ While `candidate_pool_status` is `sufficient_pending_enrichment`, `--stage verif
 
 ### Step 5 — Complete and assemble
 
+Run `manage_run_state.py precheck --run-dir <run>` after `init` and again before evaluation. It verifies that `market_context.as_of` and every source `retrieved_at` (plus `published_at` / `data_as_of`) are at or before `analysis_as_of` and that shared source IDs keep one definition across the global and candidate ledgers; `assemble` enforces the same timestamp-ordering and shared-ledger checks. See `references/checkpointing.md`.
+
 ```bash
 python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py set-status \
   --run-dir reports/us-undervalued-growth-screener/<run-id>/run \

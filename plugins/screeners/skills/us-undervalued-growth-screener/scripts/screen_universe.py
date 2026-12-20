@@ -33,6 +33,7 @@ try:
         CONTRACT_REVISION,
         RUNTIME_FINGERPRINT,
         SCHEMA_VERSION,
+        SELECTION_LOGIC_VERSION,
         SKILL_VERSION,
         runtime_metadata,
     )
@@ -48,6 +49,7 @@ except ModuleNotFoundError:  # Supports importlib-based unit loading.
     CONTRACT_REVISION = _version_module.CONTRACT_REVISION
     RUNTIME_FINGERPRINT = _version_module.RUNTIME_FINGERPRINT
     SCHEMA_VERSION = _version_module.SCHEMA_VERSION
+    SELECTION_LOGIC_VERSION = _version_module.SELECTION_LOGIC_VERSION
     SKILL_VERSION = _version_module.SKILL_VERSION
     runtime_metadata = _version_module.runtime_metadata
 
@@ -1320,6 +1322,7 @@ def run_layered(
         "analysis_as_of": analysis_as_of,
         "max_deep_dive_candidates": limit,
         "selected_symbols": sorted(selected),
+        "selection_logic_version": SELECTION_LOGIC_VERSION,
     }
     selected_set_sha256 = hashlib.sha256(
         json.dumps(selected_set_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")

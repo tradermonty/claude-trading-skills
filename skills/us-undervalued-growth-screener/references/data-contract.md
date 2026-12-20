@@ -349,15 +349,23 @@ For FY1, the period must be the nearest supported fiscal year after `analysis_as
 
 ## Selected-Set Commitment
 
-The deterministic Broad Screen commits its selected symbols and budget:
+The deterministic Broad Screen commits its selected symbols, budget, and the selection logic version that produced them:
 
 ```json
 {
   "selected_symbols": ["AAA", "BBB"],
   "selected_set_sha256": "64-character SHA-256",
-  "max_deep_dive_candidates": 3
+  "max_deep_dive_candidates": 3,
+  "commitment_payload": {
+    "analysis_as_of": "2026-08-22T14:00:00-07:00",
+    "max_deep_dive_candidates": 3,
+    "selected_symbols": ["AAA", "BBB"],
+    "selection_logic_version": "ug-selection-logic-20260830"
+  }
 }
 ```
+
+`selected_set_sha256` is the SHA-256 over the canonical JSON of `commitment_payload` (`sort_keys=true`, compact separators `(",", ":")`, default ASCII escaping). `selection_logic_version` comes from `scripts/skill_version.py` and must be bumped whenever lane classification, quota, or tie-break logic changes, so a committed selected set stays tied to the selection logic that produced it; any change invalidates earlier committed sets (fail closed).
 
 Every committed selected symbol must reach a verified terminal candidate record. The model cannot later process only a preferred subset. To change the budget or selected set, rerun the deterministic Broad Screen so omitted names become `deferred_by_budget`.
 
@@ -689,13 +697,15 @@ The discovery audit additionally carries:
     "hash_tie_break_used_count": 3,
     "seed_limit_configured": 180,
     "seed_limit_effective": 180,
-    "reserved_calls": 130
+    "reserved_calls": 165
   },
-  "quality_probe": {"attempted": [], "resolved": [], "source_id": "fmp-key-metrics-ttm-<date>", "calls_used": 0},
+  "quality_probe": {"attempted": [], "resolved": [], "source_id": "fmp-key-metrics-ttm-<date>", "actual_eps_enabled": true, "calls_used": 0},
   "fcf_prefilter_excluded_symbols": [],
   "fcf_prefilter_exclusions": [{"symbol": "AAA", "lane": "core_garp", "reason": "fcf_yield_below_prefilter_floor"}]
 }
 ```
+
+`reserved_calls` is 165 with the defaults (`quality_probe_limit` 35 × 2 probe calls + 40 + 30 + 25) and 130 when `quality_probe_income_statement` is false (35 × 1 + 40 + 30 + 25). `quality_probe.actual_eps_enabled` is an enablement flag, not a call count: it is true when `analysis_as_of` is present, the client supports the income-statement endpoint, and `quality_probe_income_statement` is true (`actual_eps_calls` records calls actually made). When false, the probe does not add or overwrite `latest_actual_*` fields (provider-marked actuals already normalized onto a row are preserved); `actual_eps_source_id` still carries the configured source ID but is not consumed.
 
 `provider_exhausted` may waive the pool row and lane floors only together with `provider_exhausted_scope` in {`economic_candidate_universe`, `full_input`}; a missing scope fails closed (no waiver), `estimate_seed` exhaustion never waives either floor, and `pool_floor_waived` / `lane_floor_waived` record the outcomes. The `sharded_snapshot` candidate-generation mode is distinct from a bounded `provider_prefilter`: it requires a screen-ready same-read snapshot bundle, a 64-character digest binding the explicit listing-enumeration audit, manifest, universe, and all shard hashes, economic attempts and classification totals exactly equal to the frozen universe, current per-row normalization provenance, and a final pool containing only `evaluable` rows. Enumeration verification recomputes continuous full-range coverage independently for every requested exchange, and the frozen market-cap/price scope must contain the later screen request. Exact-liquidity attempts continue past empty/failed histories until the 30–50 name target is met or every eligible name has an explicit outcome; only the latter can justify a short-pool exhaustion claim. That proof supports `conclusion_scope: full_listing_universe` even though deep-dive work is budgeted to the deterministic top pool. The unit gate fails closed on unknown context: a row is exempt only when PROVEN domestic (country `US`, no non-US ISIN, not an ADR/ADS, currency USD or unstated) — a missing country, non-USD currency, non-US ISIN, or ADR/ADS flag requires `unit_reconciliation_verified: true` (listing/statement currency and ordinary-shares-per-ADS evidence); without it the row carries the blocking `unit_reconciliation_required` review and, on the direct-FMP path, resolves as `unavailable_after_enrichment`. `normalize_listing` preserves `isin` and `is_adr` for this purpose. Implausible ratios (forward P/E below 2, FCF yield above 50%, reported EPS above twice the listing price) fail the broad screen as `unit_mismatch_suspected` — suspected currency/ADS-unit mismatch, never "deep value". `sector_profile_type` is inferred from an explicit FMP-taxonomy map (`INDUSTRY_PROFILE_MAP` + family-prefix rules + BDC name needles + the `sector_profile_overrides` config pin); `capital_markets` (advisory/investment banking) is labelled but deliberately not a blocked profile. The run summary and report JSON carry a tri-state `ranking_scope` (`final_marketwide` / `final_scoped` / `diagnostic`) with per-stage coverage counts and percentages (`economic_attempt_*`, `economically_evaluable_*`, `quality_probe_*`, `deep_dive_*`); `final_marketwide` requires estimate acquisition attempted for every listing-universe symbol (exact counts) — a seed-based run is at most `final_scoped` and its conclusions never generalize to the market. Sector-profile rows (`sector_profile_type` in reit / insurance / bank / asset_manager / bdc / mlp) skip the general `excessive_leverage` hard gate and instead require sector-specific valuation evidence (`sector_specific_valuation_required`). `economic_candidate_universe_exhausted` and `economic_screen_scope_complete` are true only when bulk estimates covered every listing-universe symbol (exact `covered_symbol_count == universe_symbol_count`; not a configurable ratio), or when the same exact invariant is proven by a verified `sharded_snapshot`; merely using the bulk route (from 20% coverage) does not qualify. `latest_actual_eps` must be a verified reported figure (`latest_actual_verified: true`, `latest_actual_basis`, `latest_actual_source_ids` resolving to an annual statement accepted at or before `analysis_as_of`, or a provider row marked actual whose period has ended); otherwise the actual-derived fields are null. `growth_pattern` and `current_year_growth_pct` are derived on the consensus basis from `fy0_consensus_eps` (the provider's prior-year row, never labelled actual; `growth_pattern_basis`), and `estimate_basis_likely_adjusted` flags a >15% gap between that row and the GAAP actual. Pool rows may carry `quality_probe_attempted`, `quality_probe_resolved`, `quality_probe_source_ids`, `sbc_adjusted_fcf_yield_pct`, `provider_prefilter_flags` (`weak_fcf_support`, `earnings_recovery`, `foreign_private_issuer_review`), and the growth-basis fields `latest_actual_eps`, `fy1_eps_below_latest_actual`, `current_year_growth_pct`, `eps_growth_actual_to_fy3_pct`, `growth_pattern`.
 
