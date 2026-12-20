@@ -668,14 +668,15 @@ skills:
       value: passed
       rationale: "TestOutput asserts the skill's own result JSON keys (schema_version/mode/parameters/calculations/final_recommended_shares); invalid-input errors include nonpositive and nonfinite ATR multipliers, nonfinite values for every numeric input (CLI usage error naming the flag, exit 2) and win_rate=1.0, with CLI stderr and no-report assertions; boundary fixtures for penny stocks, large accounts, fractional precision, and Kelly negative expectancy."
       evidence:
-      - inputs_sha256: f229b2895c3b641f849fe7bc72b5550ee284beb20dac603607cad0ebefe178a2  # pragma: allowlist secret
+      - inputs_sha256: 023dabe4c23f353da621c2e69abb40822613042c4abffddf1166d7789005955f  # pragma: allowlist secret
       - command: python3 scripts/ci_test_matrix.py install position-sizer && python3 scripts/ci_test_matrix.py run position-sizer
       - tests: skills/position-sizer/scripts/tests/test_position_sizer.py
       - provenance: skills/<id>/scripts/tests (skill-local) validate this skill's own output schema and fail-closed behavior; repo-level tests are NOT cited as schema evidence
       - assessed_source_blob: d991db979a6f6e44d721f41bbb93974bc3b006b9  # pragma: allowlist secret
-      - assessed_date: '2026-11-18'
+      - assessed_date: '2026-12-20'
       - regression: TestRiskReporting verifies that whole and fractional ATR share sizing and risk use the reported cent-rounded stop, including sub-cent entry prices and half-cent final risk. TestValidation rejects invalid rounded ATR stops before writing reports. All eight added cases failed on the previous source and passed after the fix (Issue 813).
-      - command: python -m pytest skills/position-sizer/scripts/tests -q (exit 0, 162 passed on Python 3.9 and locked Python 3.13)
+      - command: python3 scripts/ci_test_matrix.py run position-sizer (exit 0, 193 passed on Python 3.12.14)
+      - schema_checks: skills/position-sizer/scripts/tests/test_report_contract.py exercises the six documented examples, report variants, and invalid combinations against the bundled schema.
       - source_identity: assessed_source_blob is the Git blob of skills/position-sizer/scripts/position_sizer.py, identifying the tested implementation without a self-referential commit.
     workflow_contract:
       value: passed

@@ -4,8 +4,8 @@ Use this normalized JSON schema for `build_review_queue.py`.
 
 ## Required Top-Level Fields
 
-- `as_of`: ISO date string.
-- `holdings`: array of ticker records.
+- `as_of`: supply a verified ISO calendar date (`YYYY-MM-DD`). Without it the CLI uses the current UTC date, which does not establish input freshness.
+- `holdings`: array of ticker records. The script accepts an empty list and defaults a missing list to empty. Verify the intended universe before interpreting a zero count.
 
 ## Optional Top-Level Fields
 
@@ -60,6 +60,8 @@ Use this normalized JSON schema for `build_review_queue.py`.
 }
 ```
 
+Use oldest-to-newest history. When current payout inputs are present, supply only prior periods in `cashflow.coverage_ratio_history`.
+
 ## Minimal Viable Input
 
 If upstream data is partial, include at least:
@@ -68,4 +70,4 @@ If upstream data is partial, include at least:
 - `dividend.latest_regular`
 - `dividend.prior_regular`
 
-The rule engine will still run and skip unavailable triggers.
+Use finite numbers and JSON booleans. Explicitly set `dividend.is_missing` to true for a missing feed. Absent values alone can skip checks silently. T6 depends on the supplied flags.

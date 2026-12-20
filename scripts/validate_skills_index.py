@@ -4,9 +4,9 @@
 Strictness levels:
   default              : index/folder bijection + required fields + enums
   --strict-workflows   : also resolve workflow references and check internal-consistency
-  --strict-metadata    : also check metadata completeness and production unit-test evidence
+  --strict-metadata    : also check metadata completeness and production unit-test and instruction evidence
 
-Emits stable error codes (IDX001-016, WF001-016). See
+Emits stable error codes (IDX001-017, WF001-016). See
 docs/dev/metadata-and-workflow-schema.md for the full catalog.
 """
 
@@ -1026,12 +1026,11 @@ def _validate_workflow_internal(
 
 
 # ---------------------------------------------------------------------------
-# Production unit-test evidence (IDX016)
+# Production evidence (IDX016, IDX017)
 # ---------------------------------------------------------------------------
 
 
-def unit_test_inputs_sha256(folder: Path) -> str:
-    """Fingerprint the skill's Python sources, tests, fixtures, schemas and requirements."""
+def _unit_inputs(folder: Path) -> set[Path]:
     inputs = set(folder.rglob("*.schema.json"))
     for directory in ("scripts", "tests"):
         inputs.update((folder / directory).rglob("*.py"))
@@ -1045,6 +1044,10 @@ def unit_test_inputs_sha256(folder: Path) -> str:
     if requirements.is_file():
         inputs.add(requirements)
 
+    return inputs
+
+
+def _inputs_digest(folder: Path, inputs: set[Path]) -> str:
     digest = hashlib.sha256()
     for path in sorted(inputs, key=lambda p: p.as_posix()):
         digest.update(path.relative_to(folder).as_posix().encode("utf-8") + b"\0")
@@ -1052,24 +1055,47 @@ def unit_test_inputs_sha256(folder: Path) -> str:
     return digest.hexdigest()
 
 
-def _unit_fingerprint(skill_id: str, evidence: Any) -> str:
+def unit_test_inputs_sha256(folder: Path) -> str:
+    """Fingerprint the skill's Python sources, tests, fixtures, schemas and requirements."""
+    return _inputs_digest(folder, _unit_inputs(folder))
+
+
+def instruction_inputs_sha256(folder: Path) -> str:
+    """Cover the files shipped to users and the local unit-test evidence inputs."""
+    if __package__:
+        from .package_skills import iter_package_files
+    else:
+        from package_skills import iter_package_files
+
+    return _inputs_digest(folder, _unit_inputs(folder).union(iter_package_files(folder)))
+
+
+def _evidence_fingerprint(skill_id: str, axis: str, evidence: Any) -> str:
     if not isinstance(evidence, list) or not all(isinstance(e, dict) for e in evidence):
-        raise ValueError(f"{skill_id} has invalid unit_tests evidence")
+        raise ValueError(f"{skill_id} has invalid {axis} evidence")
     values = [e["inputs_sha256"] for e in evidence if "inputs_sha256" in e]
     if len(values) != 1 or not isinstance(values[0], str):
-        raise ValueError(f"{skill_id} needs one unit_tests inputs_sha256")
+        raise ValueError(f"{skill_id} needs one {axis} inputs_sha256")
     fields = {key: value for e in evidence for key, value in e.items()}
     command = fields.get("command")
     if not isinstance(command, str) or not command.strip():
-        raise ValueError(f"{skill_id} needs a unit_tests command")
+        raise ValueError(f"{skill_id} needs a command for {axis}")
     try:
         date.fromisoformat(str(fields.get("assessed_date")))
     except ValueError as exc:
-        raise ValueError(f"{skill_id} needs a valid unit_tests assessed_date") from exc
+        raise ValueError(f"{skill_id} needs a valid assessed_date for {axis}") from exc
+    if axis == "instruction_contract":
+        commits = [e["assessed_commit"] for e in evidence if "assessed_commit" in e]
+        if (
+            len(commits) != 1
+            or not isinstance(commits[0], str)
+            or not re.fullmatch(r"[0-9a-f]{40}", commits[0])
+        ):
+            raise ValueError(f"{skill_id} needs one instruction_contract assessed_commit")
     return values[0]
 
 
-def _unit_fingerprints(baseline: Path) -> dict[str, str]:
+def _fingerprints(baseline: Path, axis: str) -> dict[str, str]:
     data = _load_yaml(baseline)
     if not isinstance(data, dict) or not isinstance(data.get("skills"), list):
         raise ValueError("expected baseline skills list")
@@ -1078,45 +1104,49 @@ def _unit_fingerprints(baseline: Path) -> dict[str, str]:
         if not isinstance(row, dict) or not isinstance(row.get("id"), str):
             raise ValueError("invalid baseline skill")
         overrides = row.get("overrides", {})
-        unit = overrides.get("unit_tests") if isinstance(overrides, dict) else None
-        if not isinstance(unit, dict) or unit.get("value") != "passed":
+        record = overrides.get(axis) if isinstance(overrides, dict) else None
+        if not isinstance(record, dict) or record.get("value") != "passed":
             continue
         if row["id"] in fingerprints:
-            raise ValueError(f"duplicate unit_tests evidence for {row['id']}")
-        fingerprints[row["id"]] = _unit_fingerprint(row["id"], unit.get("evidence"))
+            raise ValueError(f"duplicate {axis} evidence for {row['id']}")
+        fingerprints[row["id"]] = _evidence_fingerprint(row["id"], axis, record.get("evidence"))
     return fingerprints
 
 
-def _check_unit_evidence(
-    root: Path, skills: dict[str, dict], folders: dict[str, Path]
+def _check_evidence(
+    root: Path, skills: dict[str, dict], folders: dict[str, Path], axis: str
 ) -> list[Finding]:
+    if axis == "unit_tests":
+        code, fingerprint = "IDX016", unit_test_inputs_sha256
+    else:
+        code, fingerprint = "IDX017", instruction_inputs_sha256
     claimed = [
         sid
         for sid, entry in skills.items()
         if sid in folders
         and entry.get("status") == "production"
         and isinstance(entry.get("verification"), dict)
-        and entry["verification"].get("unit_tests") == "passed"
+        and entry["verification"].get(axis) == "passed"
     ]
     if not claimed:
         return []
     baseline = root / "docs/dev/production-verification-baseline.yaml"
     findings = []
     try:
-        recorded = _unit_fingerprints(baseline)
+        recorded = _fingerprints(baseline, axis)
         for sid in claimed:
-            if recorded.get(sid) != unit_test_inputs_sha256(folders[sid].parent):
+            if recorded.get(sid) != fingerprint(folders[sid].parent):
                 findings.append(
                     Finding(
-                        "IDX016",
+                        code,
                         "error",
                         sid,
-                        "Missing or stale unit_tests evidence. Reassess and record inputs_sha256 "
-                        "or reset unit_tests to not_verified in the index and baseline.",
+                        f"Missing or stale {axis} evidence. Reassess and record inputs_sha256 "
+                        f"or reset {axis} to not_verified in the index and baseline.",
                     )
                 )
     except (OSError, ValueError, yaml.YAMLError) as exc:
-        findings.append(Finding("IDX016", "error", str(baseline), str(exc)))
+        findings.append(Finding(code, "error", str(baseline), str(exc)))
     return findings
 
 
@@ -1157,7 +1187,8 @@ def validate(
     folders = _scan_skill_folders(project_root)
     findings.extend(_validate_bijection_and_frontmatter(skills_by_id, folders))
     if strict_metadata:
-        findings.extend(_check_unit_evidence(project_root, skills_by_id, folders))
+        for axis in ("unit_tests", "instruction_contract"):
+            findings.extend(_check_evidence(project_root, skills_by_id, folders, axis))
 
     wf_ref_findings, available_workflows = _validate_workflow_references(
         skills_by_id, project_root, strict=strict_workflows

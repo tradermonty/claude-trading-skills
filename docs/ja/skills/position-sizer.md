@@ -302,6 +302,8 @@ python3 skills/position-sizer/scripts/position_sizer.py \
 
 ### JSON出力の主要フィールド
 
+出力仕様は同梱の `references/position-sizer.schema.json` で確認できます。Kellyでエントリー価格を省略すると予算だけを返します。エントリー価格を指定してストップを省略した場合、2つの `final_risk_*` は `null` です。終了コードが0以外のときは出力を使わないでください。
+
 リスク割合モード（Kelly入力なし）で`--stop`と`--atr`を両方指定した場合は、`parameters.stop_price`に表示されるATR由来のストップが優先されます。株数と`final_risk_*`は、エントリー価格とセント単位に丸めたストップとの差を使って計算します。`final_risk_dollars`と`final_risk_pct`に限り、十進数で小数第2位までhalf-up（中間値はリスクが大きい方）の丸めを行います。
 
 | フィールド | 説明 |
@@ -437,7 +439,7 @@ python3 skills/position-sizer/scripts/position_sizer.py [OPTIONS]
 | `--account-size` | 口座の総額（ドル）（必須） | - |
 | `--entry` | エントリー価格 | - |
 | `--stop` | ストップロス価格 | - |
-| `--risk-pct` | 1トレードあたりのリスク%（例: 1.0） | - |
+| `--risk-pct` | 1トレードあたりのリスク%（Kelly以外は必須。例は1.0） | - |
 | `--atr` | Average True Range値 | - |
 | `--atr-multiplier` | 有限かつ正のATR乗数 | 2.0 |
 | `--win-rate` | 勝率（0より大きく1未満）、Kelly Criterion用 | - |

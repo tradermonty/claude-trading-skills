@@ -231,7 +231,7 @@ permalink: /ja/skill-catalog/
 |--------|------|---------|
 | **[Dividend Growth Ranker]({{ '/ja/skills/dividend-growth-ranker/' | relative_url }})** | 日付を固定したローカルスナップショットにG1の増配ルールを適用。完了した4暦年の普通配当と初年より前の配当実績、3年DPS CAGR 5%以上、年ごとの減配なし、前年配当利回り0.5%以上、180日以内の普通配当を確認し、監査可能な順位と最大10銘柄×10%・残余BILの目標配分を出力。Betaのオフライン研究用スクリーナー。FMP MCPによる事前データ取得は任意 | <span class="badge badge-free">API不要</span> |
 | **Kanchi Dividend SOP** | かんち式5ステップを米国株向け再現可能ワークフローに変換。閾値表、評価基準、銘柄メモテンプレを収録 | <span class="badge badge-optional">FMP推奨</span> |
-| **Kanchi Dividend Review Monitor** | T1-T5トリガーで異常検知。OK/WARN/REVIEWの機械判定で強制点検キューを生成 | <span class="badge badge-optional">FMP推奨</span> |
+| **Kanchi Dividend Review Monitor** | T1-T6トリガーで異常検知。OK/WARN/REVIEWの機械判定で強制点検キューを生成 | <span class="badge badge-optional">FMP推奨</span> |
 | **Kanchi Dividend US Tax Accounting** | qualified/ordinaryの前提整理、保有期間チェック、口座配置の意思決定を支援 | <span class="badge badge-free">API不要</span> |
 
 ---

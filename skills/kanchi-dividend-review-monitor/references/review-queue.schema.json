@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kanchi dividend review queue",
+  "type": "object",
+  "required": ["generated_at", "as_of", "summary", "results"],
+  "properties": {
+    "generated_at": {"type": "string", "format": "date-time"},
+    "as_of": {"type": "string", "format": "date"},
+    "summary": {
+      "type": "object",
+      "required": ["OK", "WARN", "REVIEW"],
+      "propertyNames": {"enum": ["OK", "WARN", "REVIEW"]},
+      "additionalProperties": {"type": "integer", "minimum": 0}
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ticker", "instrument_type", "status", "actions", "findings"],
+        "properties": {
+          "ticker": {"type": "string", "minLength": 1},
+          "instrument_type": {"type": "string"},
+          "status": {"enum": ["OK", "WARN", "REVIEW"]},
+          "actions": {"type": "array", "items": {"type": "string"}},
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["trigger", "status", "reason", "evidence"],
+              "properties": {
+                "trigger": {"enum": ["T1", "T2", "T3", "T4", "T5", "T6"]},
+                "status": {"enum": ["WARN", "REVIEW"]},
+                "reason": {"type": "string", "minLength": 1},
+                "evidence": {"type": "object"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

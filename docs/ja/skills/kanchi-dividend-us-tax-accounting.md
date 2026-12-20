@@ -61,6 +61,8 @@ python3 skills/kanchi-dividend-us-tax-accounting/scripts/build_tax_planning_shee
   --output-dir reports/
 ```
 
+空でない `holdings` 配列を用意し、基準日を固定するには `--as-of YYYY-MM-DD` を指定します。正常終了後に `tax_planning_sheet_YYYY-MM-DD.md` と `.csv` の件数を入力と照合してください。終了コードが0以外なら、出力の利用を中止します。
+
 ---
 
 ## 4. クイックスタート
@@ -92,7 +94,7 @@ python3 skills/kanchi-dividend-us-tax-accounting/scripts/build_tax_planning_shee
 - 測定ウィンドウ内の必要最低保有日数を確認。
 - 保有期間要件を満たさないリスクがあるポジションをフラグ。
 
-データが不完全な場合、ステータスを `ASSUMPTION-REQUIRED` とマーク。
+保有日数が欠けている場合、株式は `assumption_required`、REIT・BDCは `ordinary_likely`、MLPは `out_of_scope_mlp` と表示されます。
 
 ### 3) 報告フィールドへのマッピング
 

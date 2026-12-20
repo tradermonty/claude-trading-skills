@@ -11,7 +11,7 @@ permalink: /ja/skills/kanchi-dividend-review-monitor/
 # Kanchi Dividend Review Monitor
 {: .no_toc }
 
-かんち式の強制レビュートリガー（T1-T5）で配当ポートフォリオを監視し、異常値をOK/WARN/REVIEWステートに変換します。自動売却は行いません。減配検知、8-Kガバナンス監視、配当安全性モニタリング、REVIEWキュー自動化、または定期的な配当リスクチェックを求められた際に使用します。
+かんち式の強制レビュートリガー（T1-T6）で配当ポートフォリオを監視し、異常値をOK/WARN/REVIEWステートに変換します。自動売却は行いません。減配検知、8-Kガバナンス監視、配当安全性モニタリング、REVIEWキュー自動化、または定期的な配当リスクチェックを求められた際に使用します。
 {: .fs-6 .fw-300 }
 
 <span class="badge badge-free">API不要</span>
@@ -39,7 +39,7 @@ permalink: /ja/skills/kanchi-dividend-review-monitor/
 
 以下が必要な場合にこのスキルを使用します:
 - 配当保有銘柄の日次/週次/四半期の異常検知。
-- T1-T5リスクトリガーによる強制レビューキューイング。
+- T1-T6リスクトリガーによる強制レビューキューイング。
 - ポートフォリオのティッカーに紐づいた8-K/ガバナンスキーワードスキャン。
 - 手動の意思決定前に確定的な `OK/WARN/REVIEW` 出力。
 
@@ -91,8 +91,10 @@ python3 skills/kanchi-dividend-review-monitor/scripts/build_review_queue.py \
   --output-dir reports/
 ```
 
-スクリプトは各ティッカーをT1-T5に基づいて `OK/WARN/REVIEW` にマッピングします。
+スクリプトは各ティッカーをT1-T6に基づいて `OK/WARN/REVIEW` にマッピングします。
 出力ファイルは日付付きファイル名で指定ディレクトリに保存されます（例: `review_queue_20260227.json` と `.md`）。
+
+実行前に保有銘柄数を確認してください。`holdings` が欠落しても空の一覧として処理されます。T6は入力された配当方針フラグで判定します。正常終了後、JSONを同梱の `references/review-queue.schema.json` と照合し、両ファイルの件数を入力と比較してください。チケットは別途作成します。
 
 ### 3) 優先順位付けと重複排除
 

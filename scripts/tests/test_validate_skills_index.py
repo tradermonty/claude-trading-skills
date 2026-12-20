@@ -1808,3 +1808,87 @@ def test_unit_pass_requires_dated_command_and_single_digest(tmp_path, change):
         evidence.pop(0)
     baseline.write_text(yaml.safe_dump(data))
     assert "IDX016" in codes(validate(tmp_path, strict_metadata=True))
+
+
+def _instruction_evidence_repo(root):
+    import yaml
+    from validate_skills_index import instruction_inputs_sha256
+
+    folder, baseline = _unit_evidence_repo(root)
+    skill = minimal_skill("alpha")
+    skill["verification"]["instruction_contract"] = "passed"
+    write_index(root, [skill])
+    for name in ("references/format.md", "assets/sample.json", "scripts/run.sh"):
+        path = folder / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("original")
+    evidence = [
+        {"inputs_sha256": instruction_inputs_sha256(folder)},
+        {"assessed_commit": "a" * 40},
+        {"command": "python -m pytest skills/alpha/tests"},
+        {"assessed_date": "2026-12-20"},
+    ]
+    data = yaml.safe_load(baseline.read_text())
+    data["skills"][0]["overrides"]["instruction_contract"] = {
+        "value": "passed",
+        "evidence": evidence,
+    }
+    baseline.write_text(yaml.safe_dump(data))
+    assert not validate(root, strict_metadata=True)
+    return folder, baseline
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "SKILL.md",
+        "scripts/main.py",
+        "scripts/run.sh",
+        "scripts/tests/test_cli.py",
+        "references/format.md",
+        "assets/sample.json",
+        "schemas/report.schema.json",
+        "requirements.txt",
+    ],
+)
+def test_instruction_evidence_covers_the_delivered_skill_and_tests(tmp_path, name):
+    folder, _ = _instruction_evidence_repo(tmp_path)
+    path = folder / name
+    path.write_text(path.read_text() + "\nchanged\n")
+    assert "IDX017" in codes(validate(tmp_path, strict_metadata=True))
+    assert "IDX017" not in codes(validate(tmp_path))
+    write_index(tmp_path, [minimal_skill("alpha")])
+    assert not validate(tmp_path, strict_metadata=True)
+
+
+def test_instruction_evidence_ignores_local_cache_but_catches_renamed_reference(tmp_path):
+    folder, _ = _instruction_evidence_repo(tmp_path)
+    (folder / "scripts/__pycache__").mkdir()
+    (folder / "scripts/__pycache__/main.pyc").write_bytes(b"cache")
+    assert not validate(tmp_path, strict_metadata=True)
+    (folder / "references/format.md").rename(folder / "references/new.md")
+    assert "IDX017" in codes(validate(tmp_path, strict_metadata=True))
+
+
+@pytest.mark.parametrize("change", ["commit", "date", "command", "duplicate", "reset", "absent"])
+def test_instruction_claim_requires_its_own_dated_evidence(tmp_path, change):
+    import yaml
+
+    _, baseline = _instruction_evidence_repo(tmp_path)
+    data = yaml.safe_load(baseline.read_text())
+    overrides = data["skills"][0]["overrides"]
+    evidence = overrides["instruction_contract"]["evidence"]
+    if change == "absent":
+        del overrides["instruction_contract"]
+    elif change == "reset":
+        overrides["instruction_contract"]["value"] = "not_verified"
+    elif change == "duplicate":
+        evidence.append(evidence[0].copy())
+    elif change == "commit":
+        evidence[1]["assessed_commit"] = "HEAD"
+    elif change == "command":
+        evidence[2]["command"] = ""
+    else:
+        evidence[3]["assessed_date"] = "not-a-date"
+    baseline.write_text(yaml.safe_dump(data))
+    assert "IDX017" in codes(validate(tmp_path, strict_metadata=True))

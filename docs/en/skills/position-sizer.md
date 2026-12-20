@@ -292,7 +292,9 @@ and the stock is at $420 with recent support at $408.
 
 ## 6. Understanding the Output
 
-After execution, the script produces a JSON and Markdown report containing:
+See `references/position-sizer.schema.json` in the bundle for the JSON contract. Kelly without an entry produces only a budget. In Kelly shares mode without a stop, both `final_risk_*` values are null. A nonzero exit means the report pair cannot be used.
+
+For a trade with an entry and a stop, the JSON and Markdown reports cover these items.
 
 1. **Parameters Summary** -- Account size, entry price, stop price, risk percentage, and any constraints.
 2. **Calculation Details** -- The active sizing method with step-by-step math: risk per share, dollar risk, and base share count.
@@ -305,9 +307,9 @@ In risk-percentage mode (without Kelly inputs), the ATR-derived stop in `paramet
 
 | Field | Description |
 |-------|-------------|
-| `mode` | `shares` (entry/stop provided) or `budget` (Kelly only, no entry) |
+| `mode` | `shares` (entry provided) or `budget` (Kelly only, no entry) |
 | `final_recommended_shares` | The number to trade -- minimum across all constraints |
-| `binding_constraint` | Which limit capped the position: `risk_based`, `max_position_pct`, or `max_sector_pct` |
+| `binding_constraint` | In shares mode, `max_position_pct` or `max_sector_pct` for a binding cap, otherwise `null` |
 | `parameters.fractional_shares` | Present when fractional-share mode is enabled |
 | `parameters.share_precision` | Decimal precision used for fractional-share flooring |
 
@@ -373,9 +375,9 @@ In risk-percentage mode (without Kelly inputs), the ATR-derived stop in `paramet
 | Argument | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `--account-size` | Yes | -- | Total account value in dollars |
-| `--entry` | No | -- | Entry price per share |
+| `--entry` | Required for shares | -- | Entry price per share |
 | `--stop` | No | -- | Stop-loss price per share |
-| `--risk-pct` | No | -- | Risk percentage per trade (e.g., 1.0 for 1%) |
+| `--risk-pct` | Required outside Kelly | -- | Risk percentage per trade (e.g., 1.0 for 1%) |
 | `--atr` | No | -- | Average True Range value for ATR-based sizing |
 | `--atr-multiplier` | No | `2.0` | Finite, positive ATR multiplier for stop distance |
 | `--win-rate` | No | -- | Historical win rate for Kelly Criterion, between 0 and 1 (both exclusive) |

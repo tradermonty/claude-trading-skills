@@ -491,6 +491,7 @@ python3 scripts/validate_skills_index.py --strict-metadata
 | Code | Meaning |
 |---|---|
 | `IDX016` | A production `unit_tests: passed` declaration lacks a dated command or a matching [input fingerprint](production-verification.md#keeping-evidence-current) in the verification baseline. |
+| `IDX017` | A production `instruction_contract: passed` declaration lacks its assessed commit, dated command or matching [input fingerprint](production-verification.md#keeping-evidence-current). |
 
 ### Workflow-level (strict-workflows)
 

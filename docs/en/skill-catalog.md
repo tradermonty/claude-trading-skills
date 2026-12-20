@@ -231,7 +231,7 @@ A comprehensive catalog of all 87 Claude Trading Skills organized by category. B
 |-------|-------------|-----------------|
 | **[Dividend Growth Ranker]({{ '/en/skills/dividend-growth-ranker/' | relative_url }})** | Applies the fixed G1 dividend-growth rules to a dated local snapshot: four completed calendar years with an initiation-year guard, 3-year regular-DPS CAGR of at least 5%, non-decreasing annual DPS, prior-year yield of at least 0.5%, and a regular dividend within 180 days. Produces auditable ranks and up to ten 10% target weights with a BIL remainder. Beta; offline research screen. FMP MCP is an optional external data-preparation route | <span class="badge badge-free">No API</span> |
 | **Kanchi Dividend SOP** | Converts Kanchi-style 5-step dividend investing into a repeatable US-stock workflow. Screening, quality checks, valuation mapping, profit filters, pullback entry planning | <span class="badge badge-optional">FMP Recommended</span> |
-| **Kanchi Dividend Review Monitor** | Forced-review anomaly detection for T1-T5 triggers with deterministic OK/WARN/REVIEW outputs. Local rule-engine script with unit tests for trigger boundaries | <span class="badge badge-optional">FMP Recommended</span> |
+| **Kanchi Dividend Review Monitor** | Forced-review anomaly detection for T1-T6 triggers with deterministic OK/WARN/REVIEW outputs. Local rule-engine script with unit tests for trigger boundaries | <span class="badge badge-optional">FMP Recommended</span> |
 | **Kanchi Dividend US Tax Accounting** | US dividend tax classification and account-location workflow. Qualified vs ordinary assumptions, holding-period checks, and account placement tradeoffs | <span class="badge badge-free">No API</span> |
 
 ---

@@ -20,7 +20,7 @@ Use this skill when the user needs:
 
 ## Prerequisites
 
-Prepare holding-level inputs:
+Use Python 3.9+ and the standard library. No API key is needed. Supply a local JSON object with a non-empty `holdings` array. Prepare these fields for each row.
 - `ticker`
 - `instrument_type`
 - `account_type`
@@ -28,13 +28,18 @@ Prepare holding-level inputs:
 
 Use the exact JSON contract and examples in `references/input-schema.md`.
 
-For deterministic output artifacts, provide JSON input and run:
+Replace the input path and run from the repository root. In a standalone bundle use `scripts/build_tax_planning_sheet.py` from the skill directory. For a reproducible report supply the intended calendar date with `--as-of` (defaults to the machine’s local date).
 
 ```bash
 python3 skills/kanchi-dividend-us-tax-accounting/scripts/build_tax_planning_sheet.py \
   --input /path/to/tax_input.json \
+  --as-of 2026-01-15 \
   --output-dir reports/
 ```
+
+Expect `tax_planning_sheet_YYYY-MM-DD.md` and `.csv` in `--output-dir` (default `reports/`). Use a fresh directory. The CSV columns are `ticker`, `instrument_type`, `account_type`, `hold_days_in_window`, `classification`, `location_hint` and `note`. Check the row count and resolve any `UNKNOWN` ticker before handoff.
+
+Missing CLI arguments exit 2. Invalid JSON, an empty holdings list, invalid day counts or I/O errors exit 1. Stop on any nonzero status and discard incomplete output. Only use the pair from a successful run.
 
 ## Guardrails
 
@@ -60,7 +65,7 @@ For potential qualified treatment:
 - Check required minimum holding days in the measurement window.
 - Flag positions at risk of failing holding-period requirement.
 
-If data is incomplete, mark status as `ASSUMPTION-REQUIRED`.
+For a stock with missing holding days the script emits `assumption_required` and leaves the day count blank. Check the note before using an instrument-specific label.
 
 ### 3) Map to reporting fields
 
@@ -94,8 +99,7 @@ Always output:
 1. Holding-level distribution classification table.
 2. Account-location recommendation table with rationale.
 3. Open-risk checklist for unresolved tax assumptions.
-4. Optional generated artifacts from
-`skills/kanchi-dividend-us-tax-accounting/scripts/build_tax_planning_sheet.py`.
+4. The generated Markdown and CSV when running the CLI. Prepare the annual memo separately.
 
 ## Cadence
 
@@ -113,7 +117,6 @@ Use this minimum rhythm:
 ## Resources
 
 - `skills/kanchi-dividend-us-tax-accounting/scripts/build_tax_planning_sheet.py`: tax planning sheet generator.
-- `skills/kanchi-dividend-us-tax-accounting/scripts/tests/test_build_tax_planning_sheet.py`: tests for tax planning outputs.
 - `references/qualified-dividend-checklist.md`: classification and holding-period checks.
 - `references/account-location-matrix.md`: placement matrix by account type and instrument.
 - `references/annual-tax-memo-template.md`: reusable memo structure.
