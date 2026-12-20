@@ -101,7 +101,7 @@ For a minimal request, retain the default USD 500M–20B request even when execu
 
 ## Selected-Set Commitment
 
-The Broad Screen owns the selected set. Every committed selected symbol must be underwritten to a terminal verified record. The model cannot later ask whether to research two instead of three, or silently drop difficult names. Reduce the budget only by rerunning the deterministic Broad Screen and recording omitted names as `deferred_by_budget`.
+The Broad Screen owns the selected set. Every committed selected symbol must be underwritten to a terminal verified record. The model cannot later ask whether to research two instead of three, or silently drop difficult names. Reduce the budget only by rerunning the deterministic Broad Screen and recording omitted names as `deferred_by_budget`. The commitment payload records `selection_logic_version` (`ug-selection-v1` for the current selection logic) so a committed set that changes under new classification or scoring logic is visible in the audit.
 
 A packet-stage provider-budget stop invalidates the entire broad-screen selection,
 including rejected rows: every active decision becomes `deferred_by_budget`,

@@ -16,6 +16,7 @@ from pathlib import Path
 from build_provider_prefilter_pool import ALLOWED_LANES
 from coverage_semantics import derive_ranking_scope_from_audit, validate_coverage_block
 from estimate_snapshot import CLASSIFICATIONS
+from skill_version import SELECTION_LOGIC_VERSION
 
 try:
     import yaml
@@ -174,6 +175,7 @@ def _selections(audit, summary, decisions):
     payload = {
         "analysis_as_of": summary["analysis_as_of"],
         "max_deep_dive_candidates": plan["max_deep_dive_candidates"],
+        "selection_logic_version": SELECTION_LOGIC_VERSION,
         "selected_symbols": summary["selected_symbols"],
     }
     statuses = {s: row["decision"]["status"] for s, row in decisions.items()}

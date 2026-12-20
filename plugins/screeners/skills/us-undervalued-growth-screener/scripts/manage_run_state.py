@@ -28,6 +28,7 @@ try:
         CONTRACT_REVISION,
         RUNTIME_FINGERPRINT,
         SCHEMA_VERSION,
+        SELECTION_LOGIC_VERSION,
         SKILL_VERSION,
         runtime_metadata,
     )
@@ -43,6 +44,7 @@ except ModuleNotFoundError:  # Supports importlib-based unit loading.
     CONTRACT_REVISION = _version_module.CONTRACT_REVISION
     RUNTIME_FINGERPRINT = _version_module.RUNTIME_FINGERPRINT
     SCHEMA_VERSION = _version_module.SCHEMA_VERSION
+    SELECTION_LOGIC_VERSION = _version_module.SELECTION_LOGIC_VERSION
     SKILL_VERSION = _version_module.SKILL_VERSION
     runtime_metadata = _version_module.runtime_metadata
 
@@ -98,6 +100,127 @@ def _read_json(path: Path) -> Any:
         raise RunStateError(f"cannot read {path}: {exc}") from exc
     except json.JSONDecodeError as exc:
         raise RunStateError(f"invalid JSON in {path}: {exc}") from exc
+
+
+def _parse_timestamp_problem(
+    value: Any, field: str, *, required: bool = False
+) -> tuple[datetime | None, str | None]:
+    text = _text(value)
+    if text is None:
+        return None, f"{field} is required" if required else None
+    normalized = text[:-1] + "+00:00" if text.endswith("Z") else text
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError:
+        return None, f"{field} must be ISO-8601: {text!r}"
+    if parsed.tzinfo is None:
+        return None, f"{field} must include a timezone: {text!r}"
+    return parsed, None
+
+
+def _precheck_temporal(
+    analysis_as_of_raw: Any, market_context: Any, global_sources: Any
+) -> list[str]:
+    """Collect timestamp/source-resolution violations before a run starts."""
+    errors: list[str] = []
+    analysis_as_of, problem = _parse_timestamp_problem(
+        analysis_as_of_raw, "analysis_as_of", required=True
+    )
+    if problem:
+        errors.append(problem)
+    if not isinstance(market_context, Mapping):
+        errors.append("market_context must be a JSON object")
+        market_context = None
+    if not isinstance(global_sources, list):
+        errors.append("global_sources must be a JSON array")
+        global_sources = None
+    if market_context is None or global_sources is None:
+        return errors
+
+    source_ids: set[str] = set()
+    for index, raw in enumerate(global_sources):
+        if not isinstance(raw, Mapping):
+            errors.append(f"global_sources[{index}] must be a JSON object")
+            continue
+        source_id = _text(raw.get("id"))
+        label = f"source {source_id!r}" if source_id else f"global_sources[{index}]"
+        if source_id:
+            source_ids.add(source_id)
+        for field, required in (
+            ("retrieved_at", True),
+            ("published_at", False),
+            ("data_as_of", False),
+        ):
+            parsed, field_problem = _parse_timestamp_problem(
+                raw.get(field), f"{label}.{field}", required=required
+            )
+            if field_problem:
+                errors.append(field_problem)
+            elif parsed is not None and analysis_as_of is not None and parsed > analysis_as_of:
+                errors.append(f"{label}.{field} is after analysis_as_of")
+
+    context_as_of, as_of_problem = _parse_timestamp_problem(
+        market_context.get("as_of"), "market_context.as_of", required=True
+    )
+    if as_of_problem:
+        errors.append(as_of_problem)
+    elif (
+        context_as_of is not None and analysis_as_of is not None and context_as_of > analysis_as_of
+    ):
+        errors.append("market_context.as_of is after analysis_as_of")
+
+    declared_ids = market_context.get("source_ids")
+    if not isinstance(declared_ids, list) or not all(
+        isinstance(value, str) and value.strip() for value in declared_ids
+    ):
+        errors.append("market_context.source_ids must be an array of source IDs")
+    else:
+        if len(declared_ids) < 2:
+            errors.append("market_context.source_ids must reference at least two global source IDs")
+        missing_ids = sorted({value for value in declared_ids if value not in source_ids})
+        if missing_ids:
+            errors.append(
+                "market_context.source_ids do not resolve in global_sources: "
+                + ", ".join(missing_ids)
+            )
+    _fmp_source_entries(global_sources, "global_sources", errors)
+    return errors
+
+
+def _canonical_source_json(entry: Mapping[str, Any]) -> str:
+    return json.dumps(dict(entry), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _fmp_source_entries(sources: Any, label: str, errors: list[str]) -> dict[str, str]:
+    """Map shared ``fmp-*`` source IDs to canonical JSON for one ledger."""
+    entries: dict[str, str] = {}
+    if not isinstance(sources, list):
+        return entries
+    for raw in sources:
+        if not isinstance(raw, Mapping):
+            continue
+        source_id = _text(raw.get("id"))
+        if not source_id or not source_id.startswith("fmp-"):
+            continue
+        canonical = _canonical_source_json(raw)
+        if source_id in entries and entries[source_id] != canonical:
+            errors.append(f"{label} has conflicting fmp-* source definitions for {source_id!r}")
+            continue
+        entries[source_id] = canonical
+    return entries
+
+
+def _check_fmp_sources_consistent(ledgers: Sequence[tuple[str, Any]], errors: list[str]) -> None:
+    seen: dict[str, tuple[str, str]] = {}
+    for label, sources in ledgers:
+        for source_id, canonical in _fmp_source_entries(sources, label, errors).items():
+            if source_id not in seen:
+                seen[source_id] = (label, canonical)
+            elif seen[source_id][1] != canonical:
+                errors.append(
+                    f"shared fmp-* source {source_id!r} differs between "
+                    f"{seen[source_id][0]} and {label}"
+                )
 
 
 def _atomic_write_json(path: Path, value: Any) -> None:
@@ -225,6 +348,22 @@ def _state_invariants(state: Mapping[str, Any]) -> list[str]:
     return errors
 
 
+def cmd_precheck(args: argparse.Namespace) -> int:
+    market_context = _read_json(args.market_context)
+    global_sources = _read_json(args.global_sources)
+    errors = _precheck_temporal(args.analysis_as_of, market_context, global_sources)
+    if errors:
+        raise RunStateError("pre-check failed: " + "; ".join(errors))
+    summary = {
+        "ok": True,
+        "analysis_as_of": args.analysis_as_of,
+        "market_context_as_of": market_context.get("as_of"),
+        "global_sources_checked": len(global_sources),
+    }
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     run_dir: Path = args.run_dir
     if _state_path(run_dir).exists() and not args.force:
@@ -246,6 +385,9 @@ def cmd_init(args: argparse.Namespace) -> int:
         or len(market_context["source_ids"]) < 2
     ):
         raise RunStateError("market context must reference at least two global source IDs")
+    precheck_errors = _precheck_temporal(args.analysis_as_of, market_context, global_sources)
+    if precheck_errors:
+        raise RunStateError("pre-check failed: " + "; ".join(precheck_errors))
     state = {
         "schema_version": RUN_STATE_SCHEMA_VERSION,
         "runtime": runtime_metadata(),
@@ -460,12 +602,21 @@ def _validate_selection(normalized: dict[str, Any], audit: Mapping[str, Any]) ->
     filters_budget = _deep_dive_budget(_mapping(normalized.get("filters")), "filters")
     if plan_budget != filters_budget:
         raise RunStateError("deep_dive_plan.max_deep_dive_candidates must match filters")
+    commitment_payload = _mapping(deep_plan.get("commitment_payload"))
+    payload_version = _text(commitment_payload.get("selection_logic_version"))
+    if payload_version != SELECTION_LOGIC_VERSION:
+        raise RunStateError(
+            "deep_dive_plan.commitment_payload.selection_logic_version must be "
+            f"{SELECTION_LOGIC_VERSION!r} (got {payload_version!r}); "
+            "rerun the broad screen with the current runtime"
+        )
     expected_payload = {
         "analysis_as_of": _text(normalized.get("analysis_as_of")),
         "max_deep_dive_candidates": plan_budget,
+        "selection_logic_version": SELECTION_LOGIC_VERSION,
         "selected_symbols": normalized["selected_symbols"],
     }
-    if _mapping(deep_plan.get("commitment_payload")) != expected_payload:
+    if commitment_payload != expected_payload:
         raise RunStateError(
             "deep_dive_plan.commitment_payload must match the committed selected set"
         )
@@ -514,6 +665,11 @@ def cmd_set_screening_audit(args: argparse.Namespace) -> int:
 def _attach_screening_audit(args: argparse.Namespace) -> int:
     run_dir: Path = args.run_dir
     state = _load_state(run_dir)
+    precheck_errors = _precheck_temporal(
+        state.get("analysis_as_of"), state.get("market_context"), state.get("global_sources")
+    )
+    if precheck_errors:
+        raise RunStateError("pre-check failed: " + "; ".join(precheck_errors))
     if _verified_symbols(state):
         raise RunStateError(
             "cannot attach a screening audit to a run with verified candidates; "
@@ -707,6 +863,28 @@ def cmd_save_candidate(args: argparse.Namespace) -> int:
         )
     candidate = dict(candidate)
     candidate.setdefault("identity", {})["symbol"] = symbol
+    ledgers: list[tuple[str, Any]] = [
+        ("global_sources", state.get("global_sources")),
+        (f"candidate {symbol}", candidate.get("sources")),
+    ]
+    for other_symbol, metadata_value in sorted(_mapping(state.get("candidates")).items()):
+        if other_symbol == symbol:
+            continue
+        metadata = _mapping(metadata_value)
+        relative = _text(metadata.get("path"))
+        if not relative:
+            raise RunStateError(f"candidate {other_symbol} has no path")
+        other_path = run_dir / relative
+        if not other_path.is_file():
+            raise RunStateError(f"candidate checkpoint missing: {other_path}")
+        other = _read_json(other_path)
+        if not isinstance(other, Mapping):
+            raise RunStateError(f"candidate checkpoint must be an object: {other_path}")
+        ledgers.append((f"candidate {other_symbol}", other.get("sources")))
+    fmp_errors: list[str] = []
+    _check_fmp_sources_consistent(ledgers, fmp_errors)
+    if fmp_errors:
+        raise RunStateError("; ".join(fmp_errors))
     target = run_dir / "candidates" / f"{symbol}.json"
     _atomic_write_json(target, candidate)
     candidates = _mapping(state.get("candidates"))
@@ -850,6 +1028,28 @@ def cmd_assemble(args: argparse.Namespace) -> int:
     invariants = _state_invariants(state)
     if invariants:
         raise RunStateError("run state is inconsistent: " + "; ".join(invariants))
+    precheck_errors = _precheck_temporal(
+        state.get("analysis_as_of"), state.get("market_context"), state.get("global_sources")
+    )
+    if precheck_errors:
+        raise RunStateError("pre-check failed: " + "; ".join(precheck_errors))
+    stored_ledgers: list[tuple[str, Any]] = [("global_sources", state.get("global_sources"))]
+    for other_symbol, metadata_value in sorted(_mapping(state.get("candidates")).items()):
+        metadata = _mapping(metadata_value)
+        relative = _text(metadata.get("path"))
+        if not relative:
+            raise RunStateError(f"candidate {other_symbol} has no path")
+        other_path = run_dir / relative
+        if not other_path.is_file():
+            raise RunStateError(f"candidate checkpoint missing: {other_path}")
+        other = _read_json(other_path)
+        if not isinstance(other, Mapping):
+            raise RunStateError(f"candidate checkpoint must be an object: {other_path}")
+        stored_ledgers.append((f"candidate {other_symbol}", other.get("sources")))
+    fmp_errors: list[str] = []
+    _check_fmp_sources_consistent(stored_ledgers, fmp_errors)
+    if fmp_errors:
+        raise RunStateError("; ".join(fmp_errors))
     candidates: list[Any] = []
     for path in _candidate_paths(run_dir, state, args.include_drafts):
         candidate = _read_json(path)
@@ -989,6 +1189,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--version", action="store_true", help="Print installed skill/runtime metadata and exit"
     )
     sub = parser.add_subparsers(dest="command")
+
+    precheck = sub.add_parser("precheck")
+    precheck.add_argument("--analysis-as-of", required=True)
+    precheck.add_argument("--market-context", type=Path, required=True)
+    precheck.add_argument("--global-sources", type=Path, required=True)
+    precheck.set_defaults(func=cmd_precheck)
 
     init = sub.add_parser("init")
     init.add_argument("--run-dir", type=Path, required=True)

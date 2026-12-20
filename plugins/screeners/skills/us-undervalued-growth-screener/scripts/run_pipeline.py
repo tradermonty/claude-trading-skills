@@ -72,6 +72,7 @@ from pipeline_common import (
     explain_empty_universe,
     is_common_stock,
     load_config,
+    quality_probe_income_statement_enabled,
 )
 from pipeline_discover import (
     execute_pipeline,
@@ -130,6 +131,8 @@ from pipeline_universe import (
     normalize_estimate_frame,
     normalize_listing,
     pre_enrichment_score,
+    quality_probe_reserve_calls,
+    reserved_call_budget,
 )
 from screen_universe import DEFAULTS as SCREEN_DEFAULTS  # noqa: F401
 from screen_universe import (  # noqa: F401
@@ -168,6 +171,7 @@ __all__ = [
     "_require_fresh_screen_output_dir",
     "_path_is_within",
     "load_config",
+    "quality_probe_income_statement_enabled",
     "is_common_stock",
     "INDUSTRY_PROFILE_MAP",
     "_INDUSTRY_PREFIX_RULES",
@@ -192,6 +196,8 @@ __all__ = [
     "_ECONOMIC_SEED_FIELDS",
     "diversified_seed",
     "compute_effective_seed_limit",
+    "quality_probe_reserve_calls",
+    "reserved_call_budget",
     "economic_scope_complete",
     "_SECTOR_METRIC_FIELDS",
     "_BLOCKED_SECTOR_PROFILES",
