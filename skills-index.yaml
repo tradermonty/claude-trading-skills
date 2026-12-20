@@ -332,7 +332,7 @@ skills:
   status: production
   verification:
     instruction_contract: not_verified
-    unit_tests: not_verified
+    unit_tests: passed
     workflow_contract: not_verified
     end_to_end_replay: not_verified
     data_provenance: not_verified
@@ -567,7 +567,7 @@ skills:
   status: production
   verification:
     instruction_contract: not_verified
-    unit_tests: not_verified
+    unit_tests: passed
     workflow_contract: not_verified
     end_to_end_replay: not_verified
     data_provenance: not_verified
@@ -905,7 +905,7 @@ skills:
   status: production
   verification:
     instruction_contract: not_verified
-    unit_tests: not_verified
+    unit_tests: passed
     workflow_contract: not_applicable
     end_to_end_replay: not_applicable
     data_provenance: not_verified
@@ -2716,7 +2716,7 @@ skills:
   status: production
   verification:
     instruction_contract: not_verified
-    unit_tests: not_verified
+    unit_tests: passed
     workflow_contract: not_applicable
     end_to_end_replay: not_applicable
     data_provenance: not_verified

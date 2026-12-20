@@ -486,6 +486,12 @@ python3 scripts/validate_skills_index.py --strict-metadata
 | `IDX014` | Invalid `knowledge_only` type, non-production use, or conflict with executable Python scripts. |
 | `IDX015` | Missing or malformed `operational_role`; missing warns by default and errors under `--strict-metadata`, malformed present mappings always error. |
 
+### Production unit-test evidence (strict-metadata)
+
+| Code | Meaning |
+|---|---|
+| `IDX016` | A production `unit_tests: passed` declaration lacks a dated command or a matching [input fingerprint](production-verification.md#keeping-evidence-current) in the verification baseline. |
+
 ### Workflow-level (strict-workflows)
 
 | Code | Meaning |
