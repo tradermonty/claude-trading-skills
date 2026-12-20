@@ -5,7 +5,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 ## [Unreleased]
 
 - CANSLIM Screener flags missing or invalid 13F holder counts as unavailable, keeps confirmed ownership and holder evidence, and distinguishes an unknown count from a reported zero. The composite uses a 0-point placeholder for an incomplete count in the FMP summary (#1169).
-
+- The English and Japanese READMEs now link directly to the skill catalogs, explain how to use an individual skill when the browser plugin is unavailable, and distinguish the offline demo from public CSV downloads (#1104).
 - Quality dashboard: measure the `dual_axis_score_distribution` metric from a new weekly `dual-axis-score-report.yml` artifact. The collector runs the deterministic auto axis for every catalog skill with tests skipped, validates exact catalog coverage and run/artifact identity, and renders the 90-100 / 80-89 / 70-79 / below-70 counts with an explicit auto-axis label. Missing, expired or catalog-mismatched reports stay `not-yet-measured`; malformed reports fail the refresh. Snapshot schema version is 3 (Refs #298).
 - Quality dashboard: the English and Japanese pages now show how many workflows completed both offline replay paths in CI, alongside the inventory count and a link to the measured run (#298).
 - Value Dividend Screener excludes FINVIZ quotes with a missing or mismatched ticker before enrichment and ranking. These requests still count as invalid data in evaluation coverage (#1153).
