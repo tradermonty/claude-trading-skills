@@ -166,6 +166,12 @@ def test_method_constant_matches_generator() -> None:
     assert dashboard.DUAL_AXIS_BANDS == ("90-100", "80-89", "70-79", "below-70")
 
 
+def test_commit_requires_absolute_git_path(tmp_path, monkeypatch):
+    for path in (None, "bin/git"):
+        monkeypatch.setattr(collector.shutil, "which", lambda _name, path=path: path)
+        assert collector._commit(tmp_path) is None
+
+
 def test_commit_resolves_from_a_git_repository(tmp_path: Path) -> None:
     root = make_project(tmp_path)
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)

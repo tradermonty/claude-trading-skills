@@ -11,6 +11,7 @@ import argparse
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -61,9 +62,12 @@ def _catalog_ids(project_root: Path) -> set[str]:
 
 
 def _commit(project_root: Path) -> str | None:
+    git = shutil.which("git")
+    if not git or not os.path.isabs(git):
+        return None
     try:
         result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
+            [git, "rev-parse", "HEAD"],
             cwd=project_root,
             capture_output=True,
             text=True,
