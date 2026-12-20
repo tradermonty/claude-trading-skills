@@ -15,6 +15,21 @@ def generate_json_report(analysis: dict, output_file: str):
     print(f"JSON report saved to: {output_file}")
 
 
+def _transition_score_text(score) -> str:
+    return f"{score}/100" if score is not None else "Not evaluable"
+
+
+def _component_weight_label(composite: dict, comp_score: dict) -> str:
+    """Show the effective (renormalized) weight, or a dash for unavailable data."""
+    if comp_score.get("data_available") is False:
+        return "—"
+    if composite.get("data_available") is False:
+        weight = comp_score.get("weight", 0)
+    else:
+        weight = comp_score.get("effective_weight", comp_score.get("weight", 0))
+    return f"{weight * 100:.0f}%"
+
+
 def generate_markdown_report(analysis: dict, output_file: str):
     """Generate comprehensive Markdown report"""
     lines = []
@@ -23,7 +38,7 @@ def generate_markdown_report(analysis: dict, output_file: str):
     components = analysis.get("components", {})
     metadata = analysis.get("metadata", {})
 
-    score = composite.get("composite_score", 0)
+    score_text = _transition_score_text(composite.get("composite_score"))
     zone = composite.get("zone", "Unknown")
 
     # Header
@@ -53,7 +68,7 @@ def generate_markdown_report(analysis: dict, output_file: str):
     lines.append("|--------|-------|")
     lines.append(f"| **Current Regime** | **{regime_label}** |")
     lines.append(f"| **Classification Confidence** | {confidence.upper()} |")
-    lines.append(f"| **Transition Score** | {zone_emoji} **{score}/100** |")
+    lines.append(f"| **Transition Score** | {zone_emoji} **{score_text}** |")
     lines.append(f"| **Signal Zone** | {zone} |")
     lines.append(
         f"| **Transition Probability** | {transition.get('probability_range', 'N/A')} ({transition.get('level', 'N/A')}) |"
@@ -122,7 +137,7 @@ def generate_markdown_report(analysis: dict, output_file: str):
         comp_score = composite.get("component_scores", {}).get(key, {})
         comp_detail = components.get(key, {})
         score_val = comp_score.get("score", 0)
-        weight_pct = f"{comp_score.get('weight', 0) * 100:.0f}%"
+        weight_pct = _component_weight_label(composite, comp_score)
         direction = comp_detail.get("direction", "N/A")
         mom_qual = comp_detail.get("momentum_qualifier", "")
         if mom_qual and mom_qual != "N/A":
@@ -434,6 +449,7 @@ def _zone_emoji(color: str) -> str:
         "orange": "🟠",
         "red": "🔴",
         "critical": "⚫",
+        "gray": "⚪",
     }
     return mapping.get(color, "⚪")
 

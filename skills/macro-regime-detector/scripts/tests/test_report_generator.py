@@ -304,3 +304,26 @@ class TestYieldCurveProxyWarning:
             assert "+1.00pp" in content
         finally:
             os.unlink(path)
+
+
+class TestWithheldComposite:
+    def test_not_evaluable_composite_renders_without_a_score(self):
+        analysis = _make_analysis()
+        analysis["composite"].update(
+            composite_score=None,
+            data_available=False,
+            zone="Not Evaluable",
+            zone_color="gray",
+            data_quality={"label": "Not evaluable (3/6 components) - composite withheld"},
+        )
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False) as f:
+            path = f.name
+        try:
+            generate_markdown_report(analysis, path)
+            with open(path) as f:
+                content = f.read()
+            assert "Not evaluable" in content
+            assert "None/100" not in content
+            assert "Signal Zone** | Not Evaluable" in content
+        finally:
+            os.unlink(path)

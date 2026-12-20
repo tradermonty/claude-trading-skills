@@ -73,6 +73,12 @@ def _regime_input_is_usable(data: Optional[dict]) -> bool:
     if nested_regime and not isinstance(composite, dict):
         return False
 
+    if isinstance(composite, dict):
+        if composite.get("data_available") is False:
+            return False
+        if "composite_score" in composite and composite["composite_score"] is None:
+            return False
+
     if nested_regime or (isinstance(composite, dict) and "data_quality" in composite):
         if "data_quality" not in composite:
             return False
@@ -90,6 +96,11 @@ def _regime_input_is_usable(data: Optional[dict]) -> bool:
         if isinstance(total_components, bool) or not isinstance(total_components, int):
             return False
         if total_components <= 0 or not 0 < available_count <= total_components:
+            return False
+        if data_quality.get("composite_evaluable") is False:
+            return False
+        minimum = data_quality.get("min_available_components")
+        if isinstance(minimum, int) and not isinstance(minimum, bool) and available_count < minimum:
             return False
 
     return True

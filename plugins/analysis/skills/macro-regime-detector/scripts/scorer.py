@@ -24,6 +24,7 @@ Total: 100%
 - Transitional: 3+ components signaling, unclear pattern
 """
 
+import math
 from typing import Optional
 
 COMPONENT_WEIGHTS = {
@@ -34,6 +35,9 @@ COMPONENT_WEIGHTS = {
     "equity_bond": 0.15,
     "sector_rotation": 0.10,
 }
+
+# Below this many available components the composite score and zone are withheld.
+MIN_AVAILABLE_COMPONENTS = 4
 
 COMPONENT_LABELS = {
     "concentration": "Market Concentration (RSP/SPY)",
@@ -51,6 +55,11 @@ def calculate_composite_score(
     """
     Calculate weighted composite transition signal score.
 
+    Weights are renormalized over the available components whose scores are finite,
+    so an unavailable component does not pull the composite toward zero. When fewer
+    than MIN_AVAILABLE_COMPONENTS are available, the composite score and zone are
+    withheld (composite_score None, zone "Not Evaluable").
+
     Args:
         component_scores: Dict with keys matching COMPONENT_WEIGHTS, each 0-100
         data_availability: Optional dict mapping component key -> bool
@@ -61,15 +70,43 @@ def calculate_composite_score(
     if data_availability is None:
         data_availability = {}
 
-    composite = 0.0
-    for key, weight in COMPONENT_WEIGHTS.items():
+    usable = {}
+    for key in COMPONENT_WEIGHTS:
         score = component_scores.get(key, 0)
-        composite += score * weight
+        finite = (
+            isinstance(score, (int, float)) and not isinstance(score, bool) and math.isfinite(score)
+        )
+        usable[key] = bool(data_availability.get(key, True)) and finite
 
-    composite = round(composite, 1)
+    total_components = len(COMPONENT_WEIGHTS)
+    available_count = sum(1 for key in COMPONENT_WEIGHTS if usable[key])
+    missing_components = [COMPONENT_LABELS[k] for k in COMPONENT_WEIGHTS if not usable[k]]
+    available_weight = sum(w for k, w in COMPONENT_WEIGHTS.items() if usable[k])
+    evaluable = available_count >= MIN_AVAILABLE_COMPONENTS and available_weight > 0
 
-    # Identify strongest and weakest signals
-    valid_scores = {k: v for k, v in component_scores.items() if k in COMPONENT_WEIGHTS}
+    if evaluable:
+        composite = round(
+            sum(component_scores.get(k, 0) * w for k, w in COMPONENT_WEIGHTS.items() if usable[k])
+            / available_weight,
+            1,
+        )
+        zone_info = _interpret_zone(composite)
+    else:
+        composite = None
+        zone_info = {
+            "zone": "Not Evaluable",
+            "color": "gray",
+            "guidance": (
+                f"Composite score withheld: fewer than {MIN_AVAILABLE_COMPONENTS} of "
+                f"{total_components} components have usable data."
+            ),
+            "actions": [
+                "Collect the missing component data before relying on this score",
+            ],
+        }
+
+    # Identify strongest and weakest signals among usable components
+    valid_scores = {k: component_scores[k] for k in COMPONENT_WEIGHTS if usable[k]}
 
     if valid_scores:
         strongest_signal = max(valid_scores, key=valid_scores.get)
@@ -78,17 +115,12 @@ def calculate_composite_score(
         strongest_signal = "N/A"
         weakest_signal = "N/A"
 
-    # Zone interpretation
-    zone_info = _interpret_zone(composite)
-
     # Data quality
-    available_count = sum(1 for k in COMPONENT_WEIGHTS if data_availability.get(k, True))
-    total_components = len(COMPONENT_WEIGHTS)
-    missing_components = [
-        COMPONENT_LABELS[k] for k in COMPONENT_WEIGHTS if not data_availability.get(k, True)
-    ]
-
-    if available_count == total_components:
+    if not evaluable:
+        quality_label = (
+            f"Not evaluable ({available_count}/{total_components} components) - composite withheld"
+        )
+    elif available_count == total_components:
         quality_label = f"Complete ({available_count}/{total_components} components)"
     elif available_count >= total_components - 2:
         quality_label = (
@@ -99,11 +131,12 @@ def calculate_composite_score(
             f"Limited ({available_count}/{total_components} components) - low confidence"
         )
 
-    # Count components with significant signals
+    # Count usable components with significant signals
     signaling_count = sum(1 for v in valid_scores.values() if v >= 40)
 
     return {
         "composite_score": composite,
+        "data_available": evaluable,
         "zone": zone_info["zone"],
         "zone_color": zone_info["color"],
         "guidance": zone_info["guidance"],
@@ -122,6 +155,8 @@ def calculate_composite_score(
         "data_quality": {
             "available_count": available_count,
             "total_components": total_components,
+            "min_available_components": MIN_AVAILABLE_COMPONENTS,
+            "composite_evaluable": evaluable,
             "label": quality_label,
             "missing_components": missing_components,
         },
@@ -129,7 +164,13 @@ def calculate_composite_score(
             k: {
                 "score": component_scores.get(k, 0),
                 "weight": w,
-                "weighted_contribution": round(component_scores.get(k, 0) * w, 1),
+                "effective_weight": round(w / available_weight, 4)
+                if evaluable and usable[k]
+                else 0.0,
+                "weighted_contribution": round(component_scores.get(k, 0) * w / available_weight, 1)
+                if evaluable and usable[k]
+                else 0.0,
+                "data_available": usable[k],
                 "label": COMPONENT_LABELS[k],
             }
             for k, w in COMPONENT_WEIGHTS.items()

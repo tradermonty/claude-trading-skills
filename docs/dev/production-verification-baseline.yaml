@@ -536,14 +536,14 @@ skills:
   overrides:
     unit_tests:
       value: passed
-      rationale: "CLI e2e asserts produced report JSON (metadata.data_source/data_mode) and report structure; test_zero_available_components_fail_closed_without_reports exits 1 with no writes; zone boundaries and confidence caps covered. Caveat: component required-key asserts are calculator-internal; evidence is the CLI produced-output assertions."
+      rationale: "CLI e2e asserts produced report JSON (metadata.data_source/data_mode) and report structure; test_zero_available_components_fail_closed_without_reports exits 1 with no writes; zone boundaries and confidence caps covered. Partial availability renormalizes weights over available components and withholds the composite and zone below 4 components (#1193). Caveat: component required-key asserts are calculator-internal; evidence is the CLI produced-output assertions."
       evidence:
-      - inputs_sha256: d70923026e1132cd5e965b9361b9ef28a2b156aee15c552f7e5757559e7d06d1  # pragma: allowlist secret
-      - command: python3 scripts/ci_test_matrix.py install macro-regime-detector && python3 scripts/ci_test_matrix.py run macro-regime-detector
-      - tests: skills/macro-regime-detector/scripts/tests/test_main_cli.py + report-generator tests under skills/macro-regime-detector/scripts/tests/
+      - inputs_sha256: e0ae727e009243273cd2d990b26ca0f59680762c54e1d5d5620fc970be5f3c1f  # pragma: allowlist secret
+      - command: python3 -m pytest -q skills/macro-regime-detector/scripts/tests (exit 0, 138 passed, 7 subtests on Python 3.14.3 with pytest 9.0.2)
+      - tests: skills/macro-regime-detector/scripts/tests/test_main_cli.py + test_scorer.py partial-availability tests + report-generator tests under skills/macro-regime-detector/scripts/tests/
       - provenance: skills/<id>/scripts/tests (skill-local) validate this skill's own output schema and fail-closed behavior; repo-level tests are NOT cited as schema evidence
-      - assessed_commit: 52c932329e25a614eea9e55f7aa8e7677e8c0b84  # pragma: allowlist secret
-      - assessed_date: '2026-10-25'
+      - assessed_commit: 4e2be21f5a117253e8922479d050134262669c3b  # pragma: allowlist secret
+      - assessed_date: '2026-12-20'
     workflow_contract:
       value: passed
       rationale: Multi-asset step 1 validates fixture component inputs and executes native scoring, regime classification, consistency checks, and reporting before the downstream theme contract validates the regime handoff. Provider fetches and component calculator histories are not executed; this step does not implement a cash-priority halt.

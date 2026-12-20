@@ -56,6 +56,10 @@ Detect structural macro regime transitions using monthly-frequency cross-asset r
 | 5 | Equity-Bond | SPY/TLT + correlation | 15% | Stock-bond relationship regime |
 | 6 | Sector Rotation | XLY/XLP | 10% | Cyclical vs defensive appetite |
 
+Weights are renormalized over the available components. With fewer than 4 of 6
+components available, the composite score and zone are withheld (Not Evaluable)
+and `data_quality.available_count` records the usable count.
+
 ## 5 Regime Classifications
 
 - **Concentration**: Mega-cap leadership, narrow market

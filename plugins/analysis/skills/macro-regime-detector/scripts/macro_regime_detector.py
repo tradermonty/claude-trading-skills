@@ -286,8 +286,12 @@ def main():
     regime = classify_regime(component_results)
     regime["consistency"] = check_regime_consistency(regime["current_regime"], component_results)
 
-    print(f"  Composite Score: {composite['composite_score']}/100")
-    print(f"  Signal Zone: {composite['zone']}")
+    if composite["composite_score"] is None:
+        print(f"  Composite Score: Not evaluable ({available_count}/6 components)")
+        print(f"  Signal Zone: {composite['zone']}")
+    else:
+        print(f"  Composite Score: {composite['composite_score']}/100")
+        print(f"  Signal Zone: {composite['zone']}")
     print(f"  Current Regime: {regime['regime_label']} (confidence: {regime['confidence']})")
     print(f"  Transition Probability: {regime['transition_probability']['probability_range']}")
     print(f"  Components Signaling: {composite['signaling_components']}/6")
@@ -326,7 +330,12 @@ def main():
     print("=" * 70)
     print("Macro Regime Detection Complete")
     print("=" * 70)
-    print(f"  Composite Score: {composite['composite_score']}/100")
+    if composite["composite_score"] is None:
+        print(
+            f"  Composite Score: Not evaluable ({composite['data_quality']['available_count']}/6 components)"
+        )
+    else:
+        print(f"  Composite Score: {composite['composite_score']}/100")
     print(f"  Current Regime: {regime['regime_label']}")
     print(f"  Transition Probability: {regime['transition_probability']['probability_range']}")
     print(f"  JSON Report: {json_file}")
