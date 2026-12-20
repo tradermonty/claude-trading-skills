@@ -445,7 +445,7 @@ def validate_market_context(
         review.append("market_context.sector_cycle_notes must be an array")
 
     source_ids = context.get("source_ids")
-    if not _sources_resolve(source_ids, source_index) or len(source_ids) < 2:
+    if not _sources_resolve(source_ids, source_index) or len(set(source_ids)) < 2:
         review.append("market_context.source_ids must resolve to at least two sources")
         source_ids = []
 

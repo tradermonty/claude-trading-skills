@@ -34,9 +34,9 @@ python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py preche
   --global-sources global-sources.json
 ```
 
-`precheck` (and `init`, `set-screening-audit`, `assemble`) require `market_context.as_of`, timezone-aware ISO-8601 timestamps, every source `retrieved_at` (plus `published_at` and `data_as_of` when present) at or before `analysis_as_of`, and `market_context.source_ids` resolving to at least two global source IDs. A passing pre-check is not full contract validity: it does not check summary text, required numeric fields, staleness windows, or the source-ledger tier/kind/URL/supports schema.
+`precheck` (and `init`, `set-screening-audit`, `assemble`) require `market_context.as_of`, timezone-aware ISO-8601 timestamps, every source `retrieved_at` (plus `published_at` and `data_as_of` when present) at or before `analysis_as_of`, and `market_context.source_ids` resolving to at least two distinct global source IDs. A passing pre-check is not full contract validity: it does not check summary text, required numeric fields, staleness windows, or the source-ledger tier/kind/URL/supports schema.
 
-Use `manage_run_state.py init` with live market context, source ledger, price basis, and optional base repository commit. The audit's `deep_dive_plan.commitment_payload` records `selection_logic_version` (the current selection logic token) as part of the hashed selected set; a missing or different token is rejected with a rerun instruction.
+Use `manage_run_state.py init` with live market context, source ledger, price basis, and optional base repository commit. The audit's `deep_dive_plan.commitment_payload` records `selection_logic_version` (the current selection logic token) as part of the hashed selected set; a missing or different token blocks both attachment and resumption. Rerun the broad screen with the current runtime. If no candidates are verified, attach the new audit with `set-screening-audit`. Otherwise initialize a new run directory and verify candidates against the new audit.
 
 ## Attach the Audit
 

@@ -815,3 +815,64 @@ def test_temporal_precheck_matches_research_contract_verdicts() -> None:
     unresolved_context = copy.deepcopy(base_context)
     unresolved_context["source_ids"] = [base_sources[0]["id"], "missing-source-id"]
     assert verdicts(base_sources, unresolved_context)[:2] == (True, True)
+
+
+@pytest.mark.parametrize("version", [None, "ug-selection-stale"])
+def test_stale_checkpoint_blocks_resume_without_writes(tmp_path, capsys, version):
+    run = _attached_run(tmp_path)
+    for symbol in ("AAA", "BBB"):
+        assert _save_candidate(run, symbol) == 0
+    path = run / "run_state.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    plan = state["screening_audit"]["deep_dive_plan"]
+    payload = plan["commitment_payload"]
+    if version is None:
+        del payload["selection_logic_version"]
+    else:
+        payload["selection_logic_version"] = version
+    plan["selected_set_sha256"] = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    _write_json(path, state)
+
+    def contents():
+        return {p: p.read_bytes() for p in run.rglob("*") if p.is_file()}
+
+    before = contents()
+    output = tmp_path / "invalid.json"
+    capsys.readouterr()
+    assert _save_candidate(run, "AAA", [_fmp_entry()]) == 1
+    assert "rerun the broad screen" in capsys.readouterr().err
+    for args in (
+        ["set-status", "--run-dir", str(run), "complete"],
+        ["assemble", "--run-dir", str(run), "--output", str(output)],
+    ):
+        assert RUN_STATE.main(args) == 1
+        assert "selection_logic_version" in capsys.readouterr().err
+    assert not output.exists()
+    assert contents() == before
+
+
+def test_source_minimum_counts_distinct_ids(tmp_path, capsys):
+    context = _load_asset("market-context.example.json")
+    sources = _load_asset("global-sources.example.json")
+    context["source_ids"] = [context["source_ids"][0]] * 2
+    path = _write_json(tmp_path / "duplicate.json", context)
+    assert RUN_STATE.main(_precheck_args(path, ASSETS / "global-sources.example.json")) == 1
+    assert "at least two global source IDs" in capsys.readouterr().err
+    assert _init_run(tmp_path / "run", market_context=path) == 1
+    assert not (tmp_path / "run").exists()
+    index, _, _, _ = CONTRACT.validate_source_ledger(sources, [], AS_OF_DT)
+    _, valid, _, review = CONTRACT.validate_market_context(context, index, AS_OF_DT, {})
+    assert not valid
+    assert any("market_context.source_ids" in message for message in review)
+
+
+def test_stale_checkpoint_can_replace_audit_before_verification(tmp_path):
+    run = _attached_run(tmp_path)
+    path = run / "run_state.json"
+    state = json.loads(path.read_text(encoding="utf-8"))
+    del state["screening_audit"]["deep_dive_plan"]["commitment_payload"]["selection_logic_version"]
+    _write_json(path, state)
+    assert _attach(run, tmp_path / "screen" / "broad-screen-audit.json") == 0
+    assert _save_candidate(run, "AAA") == 0

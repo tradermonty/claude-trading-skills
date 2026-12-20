@@ -175,7 +175,7 @@ def _precheck_temporal(
     ):
         errors.append("market_context.source_ids must be an array of source IDs")
     else:
-        if len(declared_ids) < 2:
+        if len(set(declared_ids)) < 2:
             errors.append("market_context.source_ids must reference at least two global source IDs")
         missing_ids = sorted({value for value in declared_ids if value not in source_ids})
         if missing_ids:
@@ -243,7 +243,17 @@ def _state_path(run_dir: Path) -> Path:
     return run_dir / "run_state.json"
 
 
-def _load_state(run_dir: Path) -> dict[str, Any]:
+def _require_selection_version(commitment_payload: Mapping[str, Any]) -> None:
+    payload_version = commitment_payload.get("selection_logic_version")
+    if payload_version != SELECTION_LOGIC_VERSION:
+        raise RunStateError(
+            "deep_dive_plan.commitment_payload.selection_logic_version must be "
+            f"{SELECTION_LOGIC_VERSION!r} (got {payload_version!r}); "
+            "rerun the broad screen with the current runtime"
+        )
+
+
+def _load_state(run_dir: Path, *, replacing_audit: bool = False) -> dict[str, Any]:
     path = _state_path(run_dir)
     if not path.is_file():
         raise RunStateError(f"run state not found: {path}")
@@ -253,6 +263,12 @@ def _load_state(run_dir: Path) -> dict[str, Any]:
     state = dict(state)
     if state.get("schema_version") != RUN_STATE_SCHEMA_VERSION:
         raise RunStateError(f"run-state schema_version must be {RUN_STATE_SCHEMA_VERSION}")
+    # Older checkpoints share the schema and runtime fingerprint. Only allow
+    # replacing the old audit, which independently validates the incoming one.
+    audit = _mapping(state.get("screening_audit"))
+    if audit and not replacing_audit:
+        plan = _mapping(audit.get("deep_dive_plan"))
+        _require_selection_version(_mapping(plan.get("commitment_payload")))
     return state
 
 
@@ -603,13 +619,7 @@ def _validate_selection(normalized: dict[str, Any], audit: Mapping[str, Any]) ->
     if plan_budget != filters_budget:
         raise RunStateError("deep_dive_plan.max_deep_dive_candidates must match filters")
     commitment_payload = _mapping(deep_plan.get("commitment_payload"))
-    payload_version = _text(commitment_payload.get("selection_logic_version"))
-    if payload_version != SELECTION_LOGIC_VERSION:
-        raise RunStateError(
-            "deep_dive_plan.commitment_payload.selection_logic_version must be "
-            f"{SELECTION_LOGIC_VERSION!r} (got {payload_version!r}); "
-            "rerun the broad screen with the current runtime"
-        )
+    _require_selection_version(commitment_payload)
     expected_payload = {
         "analysis_as_of": _text(normalized.get("analysis_as_of")),
         "max_deep_dive_candidates": plan_budget,
@@ -664,7 +674,7 @@ def cmd_set_screening_audit(args: argparse.Namespace) -> int:
 
 def _attach_screening_audit(args: argparse.Namespace) -> int:
     run_dir: Path = args.run_dir
-    state = _load_state(run_dir)
+    state = _load_state(run_dir, replacing_audit=True)
     precheck_errors = _precheck_temporal(
         state.get("analysis_as_of"), state.get("market_context"), state.get("global_sources")
     )
