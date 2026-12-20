@@ -493,6 +493,16 @@ skills:
 - id: kanchi-dividend-review-monitor
   profile: executable_workflow_trading
   overrides:
+    instruction_contract:
+      value: passed
+      rationale: "The dividend triage trigger, local holdings input, partial data caveats, T1-T6 rules, paired output paths, failure exits and manual handoff match the CLI. The bundled review queue schema covers summary, status, actions and evidence. An unexpectedly empty portfolio requires an operator check."
+      evidence:
+      - assessed_commit: 28fc9cb0df3754cfcc92def5765978094a8863ac  # pragma: allowlist secret
+      - assessed_date: '2026-12-20'
+      - inputs_sha256: d30f18445f1a84b0224c4597bd8700905c1a75a7bf8f59f13f443b536541f292  # pragma: allowlist secret
+      - reviewed: "skills/kanchi-dividend-review-monitor/SKILL.md against scripts/build_review_queue.py, references/input-schema.md, references/trigger-matrix.md and references/review-queue.schema.json under the same skill"
+      - command: python3 -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/kanchi-dividend-us-tax-accounting/scripts/tests skills/position-sizer/scripts/tests scripts/tests/test_kanchi_instruction_contract.py
+      - result: "259 passed on Python 3.12.14, exit 0. CLI examples and resource checks also exited 0."
     security_review:
       value: passed
       rationale: "Automated scan: performs no HTTP data fetch (URL builder or local-file reader); credential detection is environment-only; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/kanchi-dividend-review-monitor/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
@@ -510,6 +520,17 @@ skills:
 
 - id: kanchi-dividend-us-tax-accounting
   profile: executable_workflow_trading
+  overrides:
+    instruction_contract:
+      value: passed
+      rationale: "The annual planning trigger, local holdings prerequisite, as-of date, CLI flags, failure exits and CSV and Markdown handoff match the generator. The annual memo is separate. No JSON or YAML output is produced. This checks the interface only, with no tax or financial correctness claim."
+      evidence:
+      - assessed_commit: 28fc9cb0df3754cfcc92def5765978094a8863ac  # pragma: allowlist secret
+      - assessed_date: '2026-12-20'
+      - inputs_sha256: 6059725fd65d2b7cffdfd3a5f3b92619a438bb9dad78acc750ffdd073400005f  # pragma: allowlist secret
+      - reviewed: "skills/kanchi-dividend-us-tax-accounting/SKILL.md against scripts/build_tax_planning_sheet.py and references/input-schema.md under the same skill"
+      - command: python3 -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/kanchi-dividend-us-tax-accounting/scripts/tests skills/position-sizer/scripts/tests scripts/tests/test_kanchi_instruction_contract.py
+      - result: "259 passed on Python 3.12.14, exit 0. CLI examples and resource checks also exited 0."
 - id: macro-regime-detector
   profile: executable_workflow_trading
   overrides:
@@ -664,6 +685,16 @@ skills:
 - id: position-sizer
   profile: executable_workflow_trading
   overrides:
+    instruction_contract:
+      value: passed
+      rationale: "Long equity sizing instructions cover required inputs, six runnable examples, whole and fractional shares, active constraints, Kelly budget and no-stop cases, usage and write failures and paired output files. Actual reports match the referenced v1.0 schema."
+      evidence:
+      - assessed_commit: 28fc9cb0df3754cfcc92def5765978094a8863ac  # pragma: allowlist secret
+      - assessed_date: '2026-12-20'
+      - inputs_sha256: 43d68097d9c6f07d41f542a25b87e5b86ee1a82a7e4d20e0d4132fd74d36bda3  # pragma: allowlist secret
+      - reviewed: "skills/position-sizer/SKILL.md against scripts/position_sizer.py, scripts/tests/test_report_contract.py and references/position-sizer.schema.json under the same skill"
+      - command: python3 -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/kanchi-dividend-us-tax-accounting/scripts/tests skills/position-sizer/scripts/tests scripts/tests/test_kanchi_instruction_contract.py
+      - result: "259 passed on Python 3.12.14, exit 0. CLI examples and resource checks also exited 0."
     unit_tests:
       value: passed
       rationale: "TestOutput asserts the skill's own result JSON keys (schema_version/mode/parameters/calculations/final_recommended_shares); invalid-input errors include nonpositive and nonfinite ATR multipliers, nonfinite values for every numeric input (CLI usage error naming the flag, exit 2) and win_rate=1.0, with CLI stderr and no-report assertions; boundary fixtures for penny stocks, large accounts, fractional precision, and Kelly negative expectancy."
