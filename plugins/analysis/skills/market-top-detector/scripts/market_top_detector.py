@@ -438,6 +438,7 @@ def main(argv: Optional[list[str]] = None):
             print("WARN - VIX3M unavailable, manual --vix-term needed")
 
     # Leading ETFs (dynamic or static basket)
+    pool_quotes = None
     if args.static_basket:
         selected_basket = list(LEADING_ETFS)
         print("  Fetching Leading ETFs (static basket)...", end=" ", flush=True)
@@ -448,6 +449,7 @@ def main(argv: Optional[list[str]] = None):
         candidate_quotes = client.get_batch_quotes(CANDIDATE_POOL)
         print(f"OK ({len(candidate_quotes)} candidates)")
         selected_basket = select_dynamic_basket(candidate_quotes)
+        pool_quotes = candidate_quotes
         print(f"  Selected dynamic basket: {selected_basket}")
         print("  Fetching Leading ETFs (dynamic basket)...", end=" ", flush=True)
         leading_quotes = {s: candidate_quotes[s] for s in selected_basket if s in candidate_quotes}
@@ -485,7 +487,7 @@ def main(argv: Optional[list[str]] = None):
     # Component 2: Leading Stock Health (20%)
     print("  [2/6] Leading Stock Health...", end=" ", flush=True)
     comp2 = calculate_leading_stock_health(
-        leading_quotes, leading_historical, etf_list=selected_basket
+        leading_quotes, leading_historical, etf_list=selected_basket, pool_quotes=pool_quotes
     )
     print(f"Score: {comp2['score']} ({comp2['signal']})")
 

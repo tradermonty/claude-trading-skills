@@ -161,6 +161,11 @@ Present the generated Markdown report to the user, highlighting:
 | 5 | Index Technical Condition | **15%** | FMP API | MA structure, failed rallies, lower highs |
 | 6 | Sentiment & Speculation | **10%** | FMP + WebSearch | VIX, Put/Call, term structure |
 
+In dynamic basket mode the Leading Stock Health component also adds a pool
+breadth penalty: the share of the 20-ETF candidate pool at least 25% below its
+52-week high adds up to 40 points (`pool_breadth` in the component result), so
+former leaders that drop out of the selected basket still raise the score.
+
 ## Risk Zone Mapping
 
 | Score | Zone | Risk Budget | Action |
