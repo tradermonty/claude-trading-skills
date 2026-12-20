@@ -281,7 +281,7 @@ def _check_filters(parts: list[str], asset_type: str, elite: bool) -> None:
             hint = (
                 "Use ta_perf2 for a second performance period or run separate screens."
                 if key == "ta_perf"
-                else "Combine the conditions into one value or run separate screens."
+                else "Finviz applies one value per filter; choose one or run separate screens."
             )
             raise ValueError(f"Repeated {key} filter. {hint}")
         seen.add(key)

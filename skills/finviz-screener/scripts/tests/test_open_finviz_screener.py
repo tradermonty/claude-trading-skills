@@ -698,6 +698,10 @@ def test_repeated_key_hint_only_for_ta_perf(tokens, hint, monkeypatch, capsys):
         main(["--filters", tokens, "--url-only"])
     err = capsys.readouterr().err
     assert "Repeated" in err and ("ta_perf2" in err) is hint
+    # Values cannot be combined on the command line, so never suggest it.
+    assert "Combine" not in err
+    if not hint:
+        assert "one value per filter" in err
 
 
 def test_elite_host_does_not_expose_key(monkeypatch, capsys):
