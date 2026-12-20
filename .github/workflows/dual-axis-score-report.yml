@@ -1,0 +1,49 @@
+name: Dual-axis score report
+
+on:
+  schedule:
+    - cron: "17 6 * * 0"
+  workflow_dispatch:
+
+concurrency:
+  group: dual-axis-score-report
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.10"
+      - name: Sync locked environment
+        run: uv sync --locked --no-install-project --extra dev
+      - name: Validate collector
+        run: |
+          uv run --locked --no-sync pytest scripts/tests/test_collect_dual_axis_scores.py
+          uv run --locked --no-sync ruff check scripts/collect_dual_axis_scores.py scripts/tests/test_collect_dual_axis_scores.py
+          uv run --locked --no-sync ruff format --check scripts/collect_dual_axis_scores.py scripts/tests/test_collect_dual_axis_scores.py
+      - name: Collect dual-axis auto scores
+        run: |
+          uv run --locked --no-sync python scripts/collect_dual_axis_scores.py \
+            --project-root . --output reports/dual-axis-score-report.json --require-commit
+      - name: Upload dual-axis score report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dual-axis-score-report
+          path: reports/dual-axis-score-report.json
+          if-no-files-found: error
+          retention-days: 30

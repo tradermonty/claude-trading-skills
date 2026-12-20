@@ -26,6 +26,8 @@ import yaml
 from generate_catalog_from_index import _find_integration
 
 NOT_YET_MEASURED = "not-yet-measured"
+DUAL_AXIS_METHOD = "dual_axis_auto_skip_tests"
+DUAL_AXIS_BANDS = ("90-100", "80-89", "70-79", "below-70")
 
 DEFAULT_SNAPSHOT_PATH = "docs/assets/quality-dashboard-sources.json"
 PROVIDERS = ("fmp", "finviz", "alpaca")
@@ -280,6 +282,30 @@ def _fmt_days(value: Any) -> str:
     if value is NOT_YET_MEASURED or value is None or not isinstance(value, (int, float)):
         return "not yet measured"
     return f"{value} days"
+
+
+def format_dual_axis_distribution(value: Any) -> str:
+    """Format the deterministic auto-axis distribution or the unknown marker."""
+    if not isinstance(value, dict) or value.get("method") != DUAL_AXIS_METHOD:
+        return NOT_YET_MEASURED
+    bands = value.get("bands")
+    total = value.get("total")
+    if not isinstance(bands, dict) or set(bands) != set(DUAL_AXIS_BANDS):
+        return NOT_YET_MEASURED
+    if isinstance(total, bool) or not isinstance(total, int) or total < 0:
+        return NOT_YET_MEASURED
+    counts: list[int] = []
+    for key in DUAL_AXIS_BANDS:
+        count = bands[key]
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            return NOT_YET_MEASURED
+        counts.append(count)
+    if sum(counts) != total:
+        return NOT_YET_MEASURED
+    return (
+        f"90-100: {counts[0]}; 80-89: {counts[1]}; 70-79: {counts[2]}; "
+        f"<70: {counts[3]} (n={total}; auto-axis, tests skipped)"
+    )
 
 
 def _escape(text: str) -> str:
@@ -636,7 +662,7 @@ def render_page(metrics: dict[str, Any], lang: str) -> str:
     buf.append("|---|---|")
     rows = [
         (t["as_of"], metrics["as_of"]),
-        (t["dual_axis"], metrics["dual_axis_score_distribution"]),
+        (t["dual_axis"], format_dual_axis_distribution(metrics["dual_axis_score_distribution"])),
         (t["issues"], metrics["open_high_severity_issues"]),
         (t["last_ci"], metrics["last_successful_ci_timestamp"]),
         (t["pkg_drift"], metrics["drift_status"]["package"]),

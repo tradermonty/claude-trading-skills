@@ -7,6 +7,7 @@ rather than omitting them, and that --check correctly detects drift.
 
 from __future__ import annotations
 
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -17,9 +18,11 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from generate_quality_dashboard import (  # noqa: E402
+    DUAL_AXIS_METHOD,
     NOT_YET_MEASURED,
     _escape,
     compute_metrics,
+    format_dual_axis_distribution,
     load_snapshot,
     main,
     render_page,
@@ -203,6 +206,91 @@ def test_missing_aggregate_metrics_render_not_yet_measured(tmp_path: Path) -> No
     page = render_page(m, "en")
     assert "not yet measured" in page
     assert "None%" not in page
+
+
+def test_format_dual_axis_distribution_renders_valid_bands() -> None:
+    value = {
+        "method": DUAL_AXIS_METHOD,
+        "total": 4,
+        "bands": {"90-100": 1, "80-89": 1, "70-79": 1, "below-70": 1},
+    }
+    assert format_dual_axis_distribution(value) == (
+        "90-100: 1; 80-89: 1; 70-79: 1; <70: 1 (n=4; auto-axis, tests skipped)"
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        NOT_YET_MEASURED,
+        None,
+        {},
+        {
+            "method": "other",
+            "total": 1,
+            "bands": {"90-100": 1, "80-89": 0, "70-79": 0, "below-70": 0},
+        },
+        {
+            "method": DUAL_AXIS_METHOD,
+            "total": 1,
+            "bands": {"90-100": 1, "80-89": 0, "70-79": 0},
+        },
+        {
+            "method": DUAL_AXIS_METHOD,
+            "total": 1,
+            "bands": {
+                "90-100": 1,
+                "80-89": 0,
+                "70-79": 0,
+                "below-70": 0,
+                "extra": 0,
+            },
+        },
+        {
+            "method": DUAL_AXIS_METHOD,
+            "total": True,
+            "bands": {"90-100": 1, "80-89": 0, "70-79": 0, "below-70": 0},
+        },
+        {
+            "method": DUAL_AXIS_METHOD,
+            "total": 1,
+            "bands": {"90-100": True, "80-89": 0, "70-79": 0, "below-70": 0},
+        },
+        {
+            "method": DUAL_AXIS_METHOD,
+            "total": 1,
+            "bands": {"90-100": 1.0, "80-89": 0, "70-79": 0, "below-70": 0},
+        },
+        {
+            "method": DUAL_AXIS_METHOD,
+            "total": 1,
+            "bands": {"90-100": -1, "80-89": 2, "70-79": 0, "below-70": 0},
+        },
+        {
+            "method": DUAL_AXIS_METHOD,
+            "total": 2,
+            "bands": {"90-100": 1, "80-89": 0, "70-79": 0, "below-70": 0},
+        },
+    ],
+)
+def test_format_dual_axis_distribution_falls_back_to_unknown(value) -> None:
+    assert format_dual_axis_distribution(value) == NOT_YET_MEASURED
+
+
+def test_dual_axis_distribution_renders_in_both_pages(tmp_path: Path) -> None:
+    root = make_project(tmp_path, snapshot=True)
+    snapshot_path = root / "docs/assets/quality-dashboard-sources.json"
+    snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    snapshot["dual_axis_score_distribution"] = {
+        "method": DUAL_AXIS_METHOD,
+        "total": 2,
+        "bands": {"90-100": 1, "80-89": 0, "70-79": 1, "below-70": 0},
+    }
+    snapshot_path.write_text(json.dumps(snapshot), encoding="utf-8")
+    metrics = compute_metrics(root)
+    for lang in ("en", "ja"):
+        page = render_page(metrics, lang)
+        assert "90-100: 1; 80-89: 0; 70-79: 1; &lt;70: 0" in page
 
 
 def test_render_page_has_single_trailing_newline(tmp_path: Path) -> None:
