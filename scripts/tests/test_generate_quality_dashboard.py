@@ -677,3 +677,35 @@ def test_beta_entry_after_snapshot_is_unknown(tmp_path):
     path = root / "docs/assets/quality-dashboard-sources.json"
     path.write_text(SNAPSHOT_JSON.replace("2026-01-10", "2027-01-10"), encoding="utf-8")
     assert compute_metrics(root)["days_in_beta"]["beta-skill"] == NOT_YET_MEASURED
+
+
+@pytest.mark.parametrize("lang", ["en", "ja"])
+def test_historical_replay_denominator_is_independent_of_inventory(tmp_path, lang):
+    import json
+
+    root = make_project(tmp_path)
+    path = root / "docs/assets/quality-dashboard-sources.json"
+    label = "Workflows passing both offline replays" if lang == "en" else "両方のオフラインリプレイ"
+
+    def replay_line():
+        page = render_page(compute_metrics(root), lang)
+        assert "2 / 3" in page
+        return next(line for line in page.splitlines() if label in line)
+
+    assert NOT_YET_MEASURED in replay_line()
+    data = {"workflow_replay": {"passed": 0, "covered": 1}}
+    _write(path, json.dumps(data))
+    assert NOT_YET_MEASURED in replay_line()
+    data["input_provenance"] = {
+        "workflow_replay": {
+            "commit": "c" * 40,
+            "measured_at": "2026-10-10T12:00:00Z",
+            "source": "workflow-replay-report",
+        }
+    }
+    _write(path, json.dumps(data))
+    assert "0 / 1" in replay_line()
+    assert "workflow-replay-report" in render_page(compute_metrics(root), lang)
+    data["workflow_replay"]["passed"] = 2
+    _write(path, json.dumps(data))
+    assert NOT_YET_MEASURED in replay_line()

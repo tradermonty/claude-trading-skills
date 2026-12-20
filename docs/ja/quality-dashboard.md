@@ -30,6 +30,7 @@ generated: true
 ## E2E リプレイ
 
 - リプレイ一覧のワークフロー数（実行結果の測定ではありません）: 14 / 14
+- CIで両方のオフラインリプレイ（必須手順のみ・全手順）に合格したワークフロー数: 14 / 14
 
 ## 依存関係
 
@@ -173,6 +174,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | drift\_status | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-17T16:51:39Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50102669279 |
 | production\_verification\_declarations | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-18T03:41:01Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
 | executed\_smoke\_count | not-yet-measured | not-yet-measured | not-yet-measured |
+| workflow\_replay | 405c5a88d3f5d6a9efc4858510fb8faf5f3a86bb | 2026-12-17T16:51:39Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50102669279/artifacts/17139563070 |
 | latest\_successful\_live\_sample | not-yet-measured | not-yet-measured | not-yet-measured |
 
 ## 本番スキルの検証宣言
