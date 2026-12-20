@@ -81,7 +81,7 @@ def view_records(state):
                 {
                     "id": ent["id"],
                     "event_id": ver["event_id"],
-                    "seq": ent["seq"],
+                    "seq": ver["seq"],
                     "occurred_at": ver["occurred_at"],
                     "payload": p,
                     "period": period or None,
@@ -300,22 +300,36 @@ def _revision_families_ever(state, rev_id):
     return out
 
 
+def _revision_content_seq(rev):
+    """Record order of the latest design change, ignoring metadata-only corrections."""
+    seq = rev["seq"]
+    for version in reversed(rev["versions"]):
+        if version["payload"]["content"] != rev["payload"]["content"]:
+            break
+        seq = version["seq"]
+    return seq
+
+
 def _redesign_hit(state, fam_id, overlapping_views):
     """A view with purpose redesign, or a revision or pivot that followed an overlapping view."""
     hits = [v["id"] for v in overlapping_views if v["payload"]["purpose"] == "redesign"]
     view_events = {v["event_id"] for v in overlapping_views}
     for rev in state.of_kind("revision"):
         change = rev["payload"].get("change")
-        if not change or fam_id not in _revision_families_ever(state, rev["id"]):
+        content_seq = _revision_content_seq(rev)
+        # A root has no change record, but a correction can still alter its design.
+        if not change and content_seq == rev["seq"]:
             continue
-        if view_events & set(change["triggering_event_ids"]):
+        if fam_id not in _revision_families_ever(state, rev["id"]):
+            continue
+        if change and view_events & set(change["triggering_event_ids"]):
             hits.append(rev["id"])
             continue
         lineage = {rev["payload"]["hypothesis_id"]} | set(
             state.ancestors(rev["payload"]["hypothesis_id"])
         )
         if any(
-            v["payload"]["hypothesis_id"] in lineage and v["seq"] < rev["seq"]
+            v["payload"]["hypothesis_id"] in lineage and v["seq"] < content_seq
             for v in overlapping_views
         ):
             hits.append(rev["id"])
