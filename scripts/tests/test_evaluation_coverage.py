@@ -66,6 +66,7 @@ def test_standalone_copies_match_shared_contract():
         "dividend-growth-pullback-screener",
         "earnings-trade-analyzer",
         "pead-screener",
+        "value-dividend-screener",
     ):
         assert (ROOT / "skills" / skill / "scripts/evaluation_coverage.py").read_bytes() == source
 

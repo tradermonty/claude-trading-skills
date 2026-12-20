@@ -863,8 +863,8 @@ skills:
   profile: executable_workflow_trading
   overrides:
     security_review:
-      value: passed
-      rationale: "Five-dimension checklist review passed and the collector reports no mechanical findings: FMP key sent in a header and all diagnostics redacted; FINVIZ auth errors print the exception class or status only; no shell; FMP timeout is the single __init__ literal self.timeout = 30 and FINVIZ timeout=30; malformed and non-2xx payloads fail closed; requirements.txt passes check_skill_deps."
+      value: not_verified
+      rationale: "Issue #923 changes the screening ledger, helper and report contract. The prior skill-specific security evidence below is retained as historical evidence; it has not been re-established for this revision under production-verification.md. Offline regression and automated checks alone do not establish a current security_review pass."
       evidence:
       - reviewer: Claude (Opus 5.5) with six Sonnet checklist reviewers on bb4a8ff60c2054cc8b41807ae648041ff0922938, a bug-hunter review of the parabolic fix, an independent maintainer review of PR #870, and three adversarial rounds on the collector proofs, 2026-11-22
       - assessed_commit: 76348dd6795cbf801e844baa9f2a05fa3c1ada98  # pragma: allowlist secret
