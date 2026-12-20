@@ -65,6 +65,10 @@ as available evidence. L is evaluated only when it was scored against the
 benchmark (`rs_scoring_path` `weighted_relative` or `legacy_relative`); the
 penalized absolute fallback leaves it unavailable.
 
+For I, a missing or invalid 13F holder count leaves `num_holders` null and I
+unavailable. The composite uses a 0-point placeholder. Known ownership and
+holder evidence remain visible. A reported zero with an empty holder page is valid.
+
 For N, a valid quote `avgVolume` is preferred. When absent or invalid, reuse S's
 90-bar history, exclude its newest potentially unfinished bar and average the
 next 50 volumes. This documented reference differs from the provider's average

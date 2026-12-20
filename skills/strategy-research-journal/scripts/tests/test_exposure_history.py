@@ -64,6 +64,45 @@ def test_first_score_recorded_by_correction_does_not_backdate_exposure(tmp_path)
     assert report["hypotheses"][0]["revisions"][-1]["predeclaration"] == "before_results"
 
 
+@pytest.mark.parametrize(
+    "original, corrected, partial",
+    [
+        ("2014-01-01", "2020-01-01", True),
+        ("2014-12-31", "2015-01-01T00:00:00Z", True),
+        ("2014-12-31", None, True),
+        ("2020-01-01", "2014-12-31", False),
+    ],
+)
+def test_import_completeness_uses_corrected_run_date(tmp_path, original, corrected, partial):
+    path = tmp_path / "log"
+    clock = rf.make(path, jf.declarations())
+    trial, run = jf.trial_and_run(1)
+    run["occurred_at"] = original
+    store.write_events(str(path), [trial, run], capture="retrospective_import", clock=clock)
+    cutoff = rf.snap(path)["as_of"]
+    fix = rf.corrected(run, "fix-date")
+    fix["occurred_at"] = corrected
+    rf.add(path, fix, capture="retrospective_import", clock=clock)
+    assert not store.validate_journal(str(path))["rule_violations"]
+
+    before = rf.snap(path, as_of=cutoff)
+    after = rf.snap(path)
+    assert rf.family(after)["seen_periods"] == rf.family(before)["seen_periods"]
+    for report, date, incomplete in [(before, original, not partial), (after, corrected, partial)]:
+        hyp = report["hypotheses"][0]
+        counts = rf.family(report)["counts"]
+        assert counts["history_completeness"] == ("partial" if incomplete else "complete")
+        assert hyp["trials"][0]["runs"][0]["occurred_at"] == date
+        expected = {"observed_lower_bound": 1, "total": "unknown"} if incomplete else 1
+        assert counts["scored_trials"] == hyp["counts"]["scored_trials"] == expected
+        assert counts["budget"]["remaining"] == (None if incomplete else 11)
+        assert counts["budget"]["remaining_reason"] == (
+            "history_incomplete" if incomplete else None
+        )
+        hits = [f for f in report["findings"] if f["code"] == "completeness_contradicted"]
+        assert [f["entity_id"] for f in hits] == ([run["payload"]["run_id"]] if incomplete else [])
+
+
 @pytest.mark.parametrize("scope_first", [True, False])
 def test_dated_import_covers_its_own_runs_but_not_later_imports(tmp_path, scope_first):
     path = tmp_path / "log"
@@ -78,6 +117,12 @@ def test_dated_import_covers_its_own_runs_but_not_later_imports(tmp_path, scope_
     assert counts["history_completeness"] == "complete"
     assert counts["scored_trials"] == 1
     assert counts["budget"]["remaining"] == 11
+
+    # A later date correction does not import the same run in a new batch.
+    fix = rf.corrected(runs[1], "fix-date")
+    fix["occurred_at"] = "2020-01-01"
+    rf.add(path, fix, capture="retrospective_import", clock=clock)
+    assert rf.family(rf.snap(path))["counts"]["history_completeness"] == "complete"
 
     store.write_events(str(path), jf.trial_and_run(2), capture="retrospective_import", clock=clock)
     report = rf.snap(path)
@@ -130,141 +175,64 @@ def test_view_uses_original_role_and_always_marks_the_period_seen(
     assert rf.family(rf.snap(path))["holdouts"][0]["access_count_journal"] == 1
 
 
-@pytest.mark.parametrize(
-    ("initial_date", "corrected_date", "before_state", "after_state"),
-    [
-        ("2014-01-01", "2020-01-01", "complete", "partial"),
-        ("2020-01-01", "2014-01-01", "partial", "complete"),
-    ],
-)
-def test_corrected_run_date_across_cutoff_updates_completeness(
-    tmp_path, initial_date, corrected_date, before_state, after_state
-):
+def _redesign_ids(report):
+    holdout = rf.family(report)["holdouts"][0]
+    return [
+        entity
+        for finding in holdout["findings"]
+        if finding["code"] == "holdout_used_for_redesign"
+        for entity in finding["evidence_ids"]
+    ]
+
+
+@pytest.mark.parametrize("revision_id", ["r1", "r2"])
+def test_objective_corrected_after_final_view_warns_only_from_correction(tmp_path, revision_id):
     path = tmp_path / "log"
-    trial, run = jf.trial_and_run(1)
-    run["occurred_at"] = initial_date
-    clock = jf.FakeClock("2026-06-01T09:00:00Z", step=0)
-    rf.make(path, jf.declarations(), clock=clock)
-    store.write_events(str(path), [trial, run], capture="retrospective_import", clock=clock)
-    before = rf.family(rf.snap(path))["counts"]
-    assert before["history_completeness"] == before_state
-    if before_state == "complete":
-        assert before["budget"]["remaining"] == 11
-    else:
-        assert before["budget"]["remaining"] is None
-
-    fix = rf.corrected(run, "fix-run-date")
-    fix["occurred_at"] = corrected_date
-    store.write_events(
-        str(path),
-        [fix],
-        capture="retrospective_import",
-        clock=jf.FakeClock("2026-06-02T09:00:00Z", step=0),
-    )
-
-    prior = rf.snap(path, as_of="2026-06-01T09:00:00Z")
-    assert rf.family(prior)["counts"]["history_completeness"] == before_state
-    corrected = rf.snap(path)
-    after = rf.family(corrected)["counts"]
-    assert after["history_completeness"] == after_state
-    run_view = corrected["hypotheses"][0]["trials"][0]["runs"][0]
-    assert run_view["occurred_at"] == corrected_date
-    contradicted = [f for f in corrected["findings"] if f["code"] == "completeness_contradicted"]
-    if after_state == "partial":
-        assert after["scored_trials"] == {"observed_lower_bound": 1, "total": "unknown"}
-        assert after["budget"]["remaining"] is None
-        assert after["budget"]["remaining_reason"] == "history_incomplete"
-        assert [f["entity_id"] for f in contradicted] == ["BT-2026.05:r1"]
-    else:
-        assert after["budget"]["remaining"] == 11
-        assert contradicted == []
-
-
-def test_post_view_objective_correction_warns_redesign(tmp_path):
-    path = tmp_path / "log"
-    trial, run = jf.trial_and_run(1)
-    revision = _revision()
-    view = rf.view_event()
-    rf.make(path, jf.declarations() + [trial, run, revision, view])
-    assert [f for f in rf.snap(path)["findings"] if f["code"] == "holdout_used_for_redesign"] == []
-
-    fix = rf.corrected(revision, "fix-r2-objective")
-    fix["payload"]["content"]["objective"]["primary_metric"] = "sortino"
-    fix["occurred_at"] = "2026-07-31"
-    rf.add(path, fix)
+    events = jf.declarations() + jf.trial_and_run(1) + [_revision(), rf.view_event()]
+    rf.make(path, events)
+    revision = next(e for e in events if e["event_id"] == "ev-" + revision_id)
+    correction = rf.corrected(revision, "fix-objective")
+    correction["payload"]["content"]["objective"]["primary_metric"] = "sortino"
+    correction["occurred_at"] = "2026-07-31"
+    rf.add(path, correction)
     assert not store.validate_journal(str(path))["rule_violations"]
-    corrected = rf.snap(path)
-    redesign = [f for f in corrected["findings"] if f["code"] == "holdout_used_for_redesign"]
-    assert [(f["entity_id"], f["family_id"]) for f in redesign] == [("ho-2022", jf.FAMILY)]
-    prior = rf.snap(path, as_of="2026-06-01T09:00:00Z")
-    assert [f for f in prior["findings"] if f["code"] == "holdout_used_for_redesign"] == []
+
+    before = rf.snap(path, as_of="2026-07-31T23:59:59Z")
+    after = rf.snap(path)
+    assert _redesign_ids(before) == []
+    assert _redesign_ids(after) == [revision_id]
+    assert rf.family(after)["seen_periods"] == rf.family(before)["seen_periods"]
+    holdout = rf.family(after)["holdouts"][0]
+    assert holdout["freshness"] == "used"
+    assert holdout["access_count_journal"] == 1
 
 
-def test_objective_correction_before_the_view_does_not_warn_redesign(tmp_path):
+def test_objective_corrected_before_view_and_reason_edited_after_is_not_redesign(tmp_path):
     path = tmp_path / "log"
-    trial, run = jf.trial_and_run(1)
-    revision = _revision()
-    clock = jf.FakeClock("2026-06-01T09:00:00Z", step=60)
-    rf.make(path, jf.declarations() + [trial, run, revision], clock=clock)
-    fix = rf.corrected(revision, "fix-r2-before-view")
-    fix["payload"]["content"]["objective"]["primary_metric"] = "sortino"
-    rf.add(path, fix, clock=clock)
-    rf.add(path, rf.view_event(), clock=clock)
-    snapshot = rf.snap(path)
-    assert [f for f in snapshot["findings"] if f["code"] == "holdout_used_for_redesign"] == []
+    rev = _revision()
+    rf.make(path, jf.declarations() + jf.trial_and_run(1) + [rev])
+    change = rf.corrected(rev, "fix-objective")
+    change["payload"]["content"]["objective"]["primary_metric"] = "sortino"
+    rf.add(path, change)
+    rf.add(path, rf.view_event())
+    assert _redesign_ids(rf.snap(path)) == []
+    note = rf.corrected(change, "fix-reason")
+    note["payload"]["change"]["reason"] += "."
+    rf.add(path, note)
+    assert _redesign_ids(rf.snap(path)) == []
 
 
-@pytest.mark.parametrize("capture", ["retrospective_import", "contemporaneous"])
-def test_non_date_correction_keeps_the_original_run_date(tmp_path, capture):
+def test_corrected_view_does_not_backdate_a_newly_overlapping_period(tmp_path):
     path = tmp_path / "log"
-    trial, run = jf.trial_and_run(1)
-    run["occurred_at"] = "2014-01-01"
-    clock = jf.FakeClock("2026-06-01T09:00:00Z", step=0)
-    rf.make(path, jf.declarations(), clock=clock)
-    store.write_events(str(path), [trial, run], capture="retrospective_import", clock=clock)
-
-    fix = rf.corrected(run, "fix-run-ticket")
-    fix["payload"]["ticket_id"] = "TKT-990"
-    fix.pop("occurred_at")
-    store.write_events(
-        str(path),
-        [fix],
-        capture=capture,
-        clock=jf.FakeClock("2026-06-02T09:00:00Z", step=0),
-    )
-
-    corrected = rf.snap(path)
-    counts = rf.family(corrected)["counts"]
-    assert counts["history_completeness"] == "complete"
-    assert counts["budget"]["remaining"] == 11
-    run_view = corrected["hypotheses"][0]["trials"][0]["runs"][0]
-    assert run_view["occurred_at"] == "2014-01-01"
-    assert [f for f in corrected["findings"] if f["code"] == "completeness_contradicted"] == []
-
-
-def test_contemporaneous_correction_can_restate_the_run_date(tmp_path):
-    path = tmp_path / "log"
-    trial, run = jf.trial_and_run(1)
-    run["occurred_at"] = "2014-01-01"
-    clock = jf.FakeClock("2026-06-01T09:00:00Z", step=0)
-    rf.make(path, jf.declarations(), clock=clock)
-    store.write_events(str(path), [trial, run], capture="retrospective_import", clock=clock)
-
-    fix = rf.corrected(run, "fix-run-date")
-    fix["occurred_at"] = "2020-01-01"
-    store.write_events(
-        str(path),
-        [fix],
-        capture="contemporaneous",
-        clock=jf.FakeClock("2026-06-02T09:00:00Z", step=0),
-    )
-
-    corrected = rf.snap(path)
-    counts = rf.family(corrected)["counts"]
-    assert counts["history_completeness"] == "partial"
-    assert counts["budget"]["remaining"] is None
-    run_view = corrected["hypotheses"][0]["trials"][0]["runs"][0]
-    assert run_view["occurred_at"] == "2020-01-01"
-    assert [
-        f["entity_id"] for f in corrected["findings"] if f["code"] == "completeness_contradicted"
-    ] == ["BT-2026.05:r1"]
+    view = rf.view_event(period={"start": "2024-01-01", "end": "2024-06-30"})
+    del view["payload"]["holdout_id"]
+    rf.make(path, jf.declarations() + jf.trial_and_run(1) + [view, _revision()])
+    correction = rf.corrected(view, "fix-view")
+    correction["payload"]["period"] = {"start": "2022-01-01", "end": "2022-06-30"}
+    rf.add(path, correction)
+    report = rf.snap(path)
+    assert _redesign_ids(report) == []
+    assert rf.family(report)["seen_periods"]["periods"] == [
+        {"start": "2015-01-01", "end": "2022-06-30"},
+        {"start": "2024-01-01", "end": "2024-06-30"},
+    ]

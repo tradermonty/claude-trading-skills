@@ -81,7 +81,7 @@ def view_records(state):
                 {
                     "id": ent["id"],
                     "event_id": ver["event_id"],
-                    "seq": ent["seq"],
+                    "seq": ver["seq"],
                     "occurred_at": ver["occurred_at"],
                     "payload": p,
                     "period": period or None,
@@ -300,23 +300,36 @@ def _revision_families_ever(state, rev_id):
     return out
 
 
+def _revision_content_seq(rev):
+    """Record order of the latest design change, ignoring metadata-only corrections."""
+    seq = rev["seq"]
+    for version in reversed(rev["versions"]):
+        if version["payload"]["content"] != rev["payload"]["content"]:
+            break
+        seq = version["seq"]
+    return seq
+
+
 def _redesign_hit(state, fam_id, overlapping_views):
     """A view with purpose redesign, or a revision or pivot that followed an overlapping view."""
     hits = [v["id"] for v in overlapping_views if v["payload"]["purpose"] == "redesign"]
     view_events = {v["event_id"] for v in overlapping_views}
     for rev in state.of_kind("revision"):
         change = rev["payload"].get("change")
-        if not change or fam_id not in _revision_families_ever(state, rev["id"]):
+        content_seq = _revision_content_seq(rev)
+        # A root has no change record, but a correction can still alter its design.
+        if not change and content_seq == rev["seq"]:
             continue
-        if view_events & set(change["triggering_event_ids"]):
+        if fam_id not in _revision_families_ever(state, rev["id"]):
+            continue
+        if change and view_events & set(change["triggering_event_ids"]):
             hits.append(rev["id"])
             continue
         lineage = {rev["payload"]["hypothesis_id"]} | set(
             state.ancestors(rev["payload"]["hypothesis_id"])
         )
-        effective_seq = rev["versions"][-1]["seq"]
         if any(
-            v["payload"]["hypothesis_id"] in lineage and v["seq"] < effective_seq
+            v["payload"]["hypothesis_id"] in lineage and v["seq"] < content_seq
             for v in overlapping_views
         ):
             hits.append(rev["id"])
@@ -328,9 +341,8 @@ def _redesign_hit(state, fam_id, overlapping_views):
             # A pivot that follows a view of its own lineage counts as a redesign even when
             # it does not cite the view. The lineage of the destination includes the source.
             lineage = {p["to_hypothesis_id"]} | set(state.ancestors(p["to_hypothesis_id"]))
-            effective_seq = dec["versions"][-1]["seq"]
             if any(
-                v["payload"]["hypothesis_id"] in lineage and v["seq"] < effective_seq
+                v["payload"]["hypothesis_id"] in lineage and v["seq"] < dec["seq"]
                 for v in overlapping_views
             ):
                 hits.append(dec["id"])

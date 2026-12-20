@@ -455,13 +455,6 @@ five attempts per stock for ownership alone, before retries. Finviz may recover
 the ownership percentage. If it remains unknown, inspect `evaluation_unavailable.I`
 and the report's evaluation coverage before using the ranking.
 
-An absent, non-integer, fractional or negative `investorsHolding` is not a
-measured zero: `num_holders` is `null`, `I` is unavailable (`missing_data` for
-an absent count, `invalid_data` for a malformed one), and the report says
-`holders unavailable` while keeping known holder names and ownership. A
-measured zero with an empty holder page stays `num_holders: 0` under complete
-coverage.
-
 ### Legacy institutional holders
 
 **URL**: `/api/v3/institutional-holder/{symbol}`

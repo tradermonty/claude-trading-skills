@@ -417,8 +417,14 @@ def analyze_stock(
             institutional_holders, profile[0], symbol=symbol, use_finviz_fallback=True
         )
 
-        if i_result.get("holder_count_error"):
-            unavailable["I"] = i_result["holder_count_error"]
+        # Validate the summary first. An empty names page can also signal missing
+        # data, but must not hide a malformed count in the summary.
+        if isinstance(institutional_holders, dict) and i_result.get("num_holders") is None:
+            unavailable["I"] = (
+                "missing_data"
+                if institutional_holders.get("num_holders") is None
+                else "invalid_data"
+            )
         elif isinstance(institutional_holders, dict) and institutional_holders.get(
             "top_holders_error"
         ):

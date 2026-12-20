@@ -12,7 +12,7 @@ The journal is a local append-only JSONL log, `events.jsonl`, inside the directo
 | `event_id` | caller-chosen or `ev-` plus 24 hex characters of `content_sha256`. A writer-filled `base_trial_count` is left out of that hash |
 | `type` | one of the types below |
 | `recorded_at` | writer-assigned UTC `YYYY-MM-DDTHH:MM:SSZ`, never decreasing |
-| `occurred_at` | `YYYY-MM-DD` or a UTC datetime, never later than `recorded_at`. `append` defaults it to `recorded_at`. `import` leaves an omitted value `null`, which means unknown. A correction that omits it keeps the superseded event's value; restate it to change the date |
+| `occurred_at` | `YYYY-MM-DD` or a UTC datetime, never later than `recorded_at`. `append` defaults it to `recorded_at`. `import` leaves an omitted value `null`, which means unknown |
 | `capture` | writer-assigned: `contemporaneous` (`append`) or `retrospective_import` (`import`). Callers cannot set it |
 | `actor` | `{kind: human, ai_assistant, automation or unknown, label: ID or null}` |
 | `source` | `{kind: manual_entry, backtester_output, plan_import or journal_import, tool, tool_version}` |

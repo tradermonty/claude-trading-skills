@@ -26,6 +26,16 @@ Claude Trading Skills は、個人投資家・トレーダーの投資判断と�
 
 English README is available at [`README.md`](README.md).
 
+## 環境ごとの始め方
+
+- **ブラウザで試す**　Claude の [TraderMonty Research](docs/ja/getting-started.md#claude-web-app-で試す-tradermonty-research-プラグイン) で米国株の分析、ニュースの整理、調査手法の選定ができます。スクリプト、Python、API キーは不要です。「Microsoft の直近の決算で利益率はどう変わった？ 今後のリスクは？」と聞いてみてください。プラグインや[ソース版](directory/edition.json)の18か月シナリオ分析が見つからない場合は、[`.skill` を個別にアップロード](#claudeウェブアプリで使う場合)できます。
+
+- **市場データの API キーなしで試す**　[架空データでリスクを点検する実習](docs/ja/offline-quickstart.md)は、Python `>=3.11.5,<3.14` と `uv` で環境を整えた後、オフラインで実行できます。[入門用の5スキル](#api-キー不要の入口)のうち、騰落状況と上昇トレンドを調べる2つは公開 CSV をダウンロードします。
+
+- **Claude Code で使う**　[マーケットプレイスのプラグイン](docs/ja/getting-started.md#claude-code-のプラグインとして入れるおすすめ)をすべて、または必要なものだけ導入できます。スキルごとの[前提条件](https://tradermonty.github.io/claude-trading-skills/ja/skills/)と [API 要件](docs/ja/skill-catalog.md#api要件マトリクス)を確認してください。
+
+**[詳細スキル一覧](#詳細スキル一覧)** · [ドキュメントサイトでカテゴリ別に探す](https://tradermonty.github.io/claude-trading-skills/ja/skill-catalog/)
+
 ## 免責
 
 このリポジトリは、教育、研究、プロセス改善を目的としたものです。金融助言、投資顧問、税務・法務助言、売買シグナル配信、ブローカー注文執行を提供するものではありません。投資・トレードには元本損失を含むリスクがあります。過去パフォーマンス、バックテスト、スクリーニング結果、レポート、AI が生成した分析は将来の成果を保証しません。最終的な売買判断、ポジションサイズ、税務・規制遵守、ブローカー利用判断は、すべてユーザー自身の責任です。
@@ -44,16 +54,6 @@ English README is available at [`README.md`](README.md).
 - コスト、アウトオブサンプルの確認、すべての試行の記録を含めて、システマティック戦略のアイデアを検証したい人
 
 実口座で動く自動売買ボット、売買シグナルの丸投げ、短期スキャルピングを主目的にする人向けではありません。研究系のスキルは戦略を検証・監査するもので、注文は出しません。
-
-## 環境ごとの始め方
-
-手元にあるものに合わせて1行選んでください。詳しい手順はここに繰り返さず、各行からリンクしています。
-
-| やりたいこと | 始める場所 | 必要なもの |
-| --- | --- | --- |
-| まずブラウザで一部のスキルを見たい | [TraderMonty Research プラグイン](docs/ja/getting-started.md#claude-web-app-で試す-tradermonty-research-プラグイン)を入れ、「AAPL を分析して」「今週の相場を動かしたニュースは？」と頼む | Claude Web アカウント。[`directory/edition.json`](directory/edition.json) にある調査系スキルのみで、Python・APIキー・スクリプトは不要 |
-| 市場データのAPIキーなしで、手元で判断とリスクを見直したい | [オフライン・クイックスタート](docs/ja/offline-quickstart.md)の架空データ実習、続いて[APIキー不要の入口](#api-キー不要の入口) | Python 3.11.5+、`uv`、自分で用意する公開CSVやローカルファイル。有料APIは不要だが「外部データなし」ではない |
-| Claude Code で全スキルを使いたい | [プラグイン一式](docs/ja/getting-started.md#claude-code-のプラグインとして入れるおすすめ)と[スキル別のAPI要件](docs/ja/skill-catalog.md#api要件マトリクス)。1つだけなら[`.skill` の個別アップロード](#claudeウェブアプリで使う場合) | Claude Code アカウント、Python、スキルごとに書かれたAPIキー |
 
 ## おすすめの始め方
 
@@ -469,7 +469,7 @@ Core + Satellite の主導線は上記の「おすすめの始め方」にまと
 ### APIキー設定
 
 **Financial Modeling Prep (FMP) API:**
-- 無料ティア: 250リクエスト/日。無料プランが提供しないエンドポイントがあり、stock screener、経済カレンダー、13F 保有、一部の気配値エンドポイントを使うスキルは有料プランが必要です。詳細は [FMP プラン](docs/ja/getting-started.md#fmp-plans) と API 要件マトリクスを参照してください
+- 無料ティア: 250リクエスト/日。無料プランが提供しないエンドポイントがあり、stock screener、経済カレンダー、13F 保有、一部の気配値エンドポイントを使うスキルは有料プランが必要です。詳細は [FMP プラン](https://tradermonty.github.io/claude-trading-skills/ja/getting-started/#fmp-plans) と API 要件マトリクスを参照してください
 - 環境変数を設定: `export FMP_API_KEY=your_key_here`
 - または、プロンプト時にコマンドライン引数でキーを提供
 

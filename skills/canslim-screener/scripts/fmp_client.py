@@ -525,9 +525,8 @@ class FMPClient:
 
         Returns a dict::
 
-            {"num_holders": int | None, "ownership_pct": float | None,
-             "top_holders": [{"holder": str, "shares": int, "change": int}, ...],
-             "holder_count_error": "missing_data" | "invalid_data"  # only when the count is absent or malformed}
+            {"num_holders": int, "ownership_pct": float | None,
+             "top_holders": [{"holder": str, "shares": int, "change": int}, ...]}
 
         /stable has no single endpoint returning the full holder list (the
         per-holder endpoint is paginated 10/page). Instead this uses
@@ -557,20 +556,7 @@ class FMPClient:
                     {**qp, "page": 0},
                     quiet=True,
                 )
-                raw_holder_count = summary[0].get("investorsHolding")
-                if (
-                    isinstance(raw_holder_count, bool)
-                    or not isinstance(raw_holder_count, (int, float))
-                    or (isinstance(raw_holder_count, float) and not raw_holder_count.is_integer())
-                    or raw_holder_count < 0
-                ):
-                    holder_count = None
-                    holder_count_error = (
-                        "missing_data" if raw_holder_count is None else "invalid_data"
-                    )
-                else:
-                    holder_count = int(raw_holder_count)
-                    holder_count_error = None
+                holder_count = summary[0].get("investorsHolding")
                 top_holders = [
                     {
                         "holder": h["investorName"].strip(),
@@ -587,8 +573,6 @@ class FMPClient:
                     "ownership_pct": summary[0].get("ownershipPercent"),
                     "top_holders": top_holders,
                 }
-                if holder_count_error:
-                    result["holder_count_error"] = holder_count_error
                 if top is None:
                     # Keep the reason with the cached summary across later requests.
                     result["top_holders_error"] = self._last_error or "missing_data"
