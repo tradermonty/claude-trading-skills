@@ -367,9 +367,11 @@ def _has_option_intent(norm: str) -> bool:
 # adjective uses ("a short list", "a short summary", "short interest") and
 # "short-term" / "short term" stay on their pre-existing routes.
 _SHORT_NOT_TERM = r"short(?![\w-])(?!\s+term\b)"
-# Compounds after the verb form: "short list", "short circuit", "short cut", ...
+# Adjective uses after the verb form: "short list", "short circuit", "short on
+# time", "short of ideas", "short notes", ...
 _SHORT_COMPOUND = (
-    r"(?!\s+(?:lists?|listed|listing|circuits?|changed?|cuts?|interest(?!\s+rates?))\b)"
+    r"(?!\s+(?:lists?|listed|listing|circuits?|changed?|cuts?|on|of|notes?|answers?|"
+    r"summary|summaries|version|overview|interest(?!\s+rates?))\b)"
 )
 _SHORT_INTENT_VERB = re.compile(
     r"\b(?:to|let[’']?s|i|we|you|they|help\s+(?:me|us))\s+" + _SHORT_NOT_TERM + _SHORT_COMPOUND

@@ -70,8 +70,10 @@ otherwise encodes precedence:
   - Verb: "short" directly after "to" ("want to short", "stocks to short"),
     "let's" / "lets", "help me/us", or a subject pronoun I / we / you / they
     ("should I short", "how do you short"). It is skipped when "short" is
-    followed by list / listed / listing / circuit / change / cut / interest
-    ("we short listed three stocks", "due to short interest"). "short
+    followed by list / listed / listing / circuit / change / cut / on / of /
+    notes / answers / summary / version / overview / interest
+    ("we short listed three stocks", "are you short on time", "due to
+    short interest"). "short
     interest rates" stays a short request.
   - Object: the query starts with "short a stock / stocks / it / this / that /
     the market|stock|ticker / sell".

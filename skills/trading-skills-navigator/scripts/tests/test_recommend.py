@@ -684,6 +684,10 @@ _SHORT_ADJECTIVE_ROUTES = [
     ("due to short interest in the sector which stocks are interesting", None),
     ("the short circuit in my script", None),
     ("a short change in plan", None),
+    ("are you short on time for the dividend review", "dividend-long-term-investor"),
+    ("I short of ideas for swing trades", "swing-trader"),
+    ("give you short notes on swing trades", "swing-trader"),
+    ("to short answers only: is my portfolio ok", "dividend-long-term-investor"),
 ]
 
 
