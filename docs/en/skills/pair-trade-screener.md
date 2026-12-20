@@ -379,8 +379,7 @@ Example (Price_A = $120, Price_B = $100, β = 1.2):
 **Report Sections:**
 
 1. **Executive Summary**
-   - Total pairs analyzed
-   - Number of cointegrated pairs found
+   - Cointegrated pairs alongside evaluated / total pairs and the coverage verdict
    - Top 5 opportunities ranked by statistical strength
 
 2. **Cointegrated Pairs Table**
@@ -423,7 +422,15 @@ Example: `pair_trade_analysis_Technology_2025-11-08.md`
 - `find_pairs.py --symbols A,B,C`: comma-separated list of stock symbols, as an alternative to `--sector`.
 - `uv run --with 'statsmodels>=0.14,<0.15' python ...`: the examples run the scripts through `uv run --with` so that statsmodels is available. `--with` is a `uv` option, not a script flag.
 
-A run that ends with no result prints one `ZERO_RESULT_REASON=<code>` line to stderr. Exit 1 means a data problem; exit 0 with `no_cointegrated_pairs` means every history was fetched and no pair was cointegrated.
+Use the JSON `evaluation_coverage` block for the number of evaluated pairs out of
+all distinct symbol combinations before history filtering. `metadata.total_pairs`
+counts the returned matches. A partial list covers only the evaluated subset.
+
+An empty screen prints `ZERO_RESULT_REASON=<code>` to stderr. Missing or short
+histories and unsuccessful statistical tests leave the result undetermined
+(exit 1). Fewer than two usable histories produces a coverage line on stdout
+without a JSON file. Only a complete screen with zero matches exits 0 with
+`no_cointegrated_pairs`.
 
 
 ## 6. Resources

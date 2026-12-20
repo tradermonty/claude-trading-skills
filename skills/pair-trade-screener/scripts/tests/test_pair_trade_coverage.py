@@ -716,7 +716,7 @@ def test_screen_all_pairs_keeps_only_cointegrated_results(monkeypatch, capsys):
         ("A", "C"): pair_dict(pair="A/C", is_cointegrated=False),
         ("B", "C"): None,
     }
-    monkeypatch.setattr(find_pairs, "analyze_pair", lambda sa, sb, pa, pb, mc: outcomes[(sa, sb)])
+    monkeypatch.setattr(find_pairs, "_evaluate_pair", lambda sa, sb, pa, pb, mc: outcomes[(sa, sb)])
     data = {name: pd.Series([1.0]) for name in "ABC"}
 
     result = find_pairs.screen_all_pairs(data, min_correlation=0.8)
@@ -736,7 +736,7 @@ def test_screen_all_pairs_swallows_type_and_value_errors(monkeypatch):
             raise ValueError("worse")
         return pair_dict(pair=f"{sa}/{sb}")
 
-    monkeypatch.setattr(find_pairs, "analyze_pair", flaky)
+    monkeypatch.setattr(find_pairs, "_evaluate_pair", flaky)
     data = {name: pd.Series([1.0]) for name in "ABCD"}
 
     result = find_pairs.screen_all_pairs(data)
@@ -745,7 +745,7 @@ def test_screen_all_pairs_swallows_type_and_value_errors(monkeypatch):
 
 
 def test_screen_all_pairs_progress_reported_every_tenth_pair(monkeypatch, capsys):
-    monkeypatch.setattr(find_pairs, "analyze_pair", lambda *_a: None)
+    monkeypatch.setattr(find_pairs, "_evaluate_pair", lambda *_a: None)
     data = {f"S{i}": pd.Series([1.0]) for i in range(6)}  # 15 pairs
 
     assert find_pairs.screen_all_pairs(data) == []
@@ -873,7 +873,7 @@ def test_find_pairs_sector_mode_normalizes_symbols_and_fetches(monkeypatch, tmp_
     monkeypatch.setattr(find_pairs, "fetch_price_data_batch", fake_batch)
     screen_args = {}
 
-    def fake_screen(price_data, min_corr):
+    def fake_screen(price_data, min_corr, failures):
         screen_args["args"] = (sorted(price_data), min_corr)
         return [pair_dict()]
 

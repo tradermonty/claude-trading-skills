@@ -165,7 +165,7 @@ Collection time above is not the measurement time of every input. A matching gen
 
 | Input | Measured commit | Measured / run updated at | Source |
 |---|---|---|---|
-| catalog | e0a6d87efbbf70007bf4ba72f3a90fdaaada9aa1 | 2026-12-20T13:10:05Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| catalog | not-yet-measured | not-yet-measured | not-yet-measured |
 | per\_skill\_coverage\_pct | e0a6d87efbbf70007bf4ba72f3a90fdaaada9aa1 | 2026-12-20T12:39:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50625002971/artifacts/17365569219 |
 | beta\_since | e0a6d87efbbf70007bf4ba72f3a90fdaaada9aa1 | 2026-12-20T13:10:05Z | skills-index.yaml (first-parent Git history) |
 | dual\_axis\_score\_distribution | not-yet-measured | not-yet-measured | not-yet-measured |

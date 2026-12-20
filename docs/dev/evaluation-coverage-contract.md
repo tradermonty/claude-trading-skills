@@ -6,7 +6,7 @@ identical standalone copies ship in VCP Screener, Exposure Coach,
 Downtrend Duration Analyzer, Stockbee Momentum Burst Screener,
 Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer,
 Uptrend Analyzer, CANSLIM Screener, Dividend Growth Pullback Screener,
-Earnings Trade Analyzer, PEAD Screener and Value Dividend Screener.
+Earnings Trade Analyzer, PEAD Screener, Value Dividend Screener and Pair Trade Screener.
 
 ```json
 {
@@ -338,9 +338,37 @@ fallback scores. If the coverage block is absent in legacy input, it says
 scores or an exit code. Coverage and provenance remain separate; neither this
 block nor a displayed row certifies provider accuracy or future performance.
 
+## Twelfth producer: pair screening
+
+`pair-trade-screener/scripts/find_pairs.py` counts unordered pairs among
+distinct symbols in the custom list or the active, named sector rows returned
+by the screener, before the history filter. For N symbols the denominator is
+N × (N − 1) / 2. The first occurrence determines leg order. The separate
+`analyze_spread.py` command analyzes one named spread without producing a screen.
+
+A pair is evaluated if finite correlation rejects it at the configured threshold,
+or the hedge fit and ADF test produce a valid decision. Half-life and z-score
+are optional diagnostics after that decision. Inadequate overlap (under 100
+aligned finite observations), undefined statistics or a failed test count as
+`analysis_failed`. A leg with fewer than 250 fetched rows is
+`insufficient_history`. No series after the provider fallback chain is
+`provider_error`, or `rate_limited` when the daily limit stops the batch.
+Subsequent skipped symbols are `not_requested`. For two unavailable legs,
+only the first in request order assigns the pair's reason.
+
+JSON carries the block at the top level. The existing `metadata.total_pairs`
+counts returned rows. The CLI summary and Markdown report instructions show
+evaluated / total and the verdict alongside the match count. Incomplete empty
+screens are **undetermined** and exit 1. Nonempty partial results remain usable
+for the evaluated subset. Fewer than two usable histories produces a JSON
+coverage line on stdout and exits 1 without writing a file. A failed sector
+lookup exits before a symbol universe is known, with a reason on stderr.
+
+## Pending producers
+
 The remaining #923 producers are pending separate batches.
 US Undervalued Growth and Kanchi Dividend SOP need accounting across their
-multi-stage filters. Parabolic Short, Pair Trade, Theme Detector and Stockbee
+multi-stage filters. Parabolic Short, Theme Detector and Stockbee
 20% Study need definitions for their distinct screening units and modes.
 Their reports do not yet provide this guarantee.
 
