@@ -410,7 +410,7 @@
     {
       "path": "skills/value-dividend-screener/scripts/screen_dividend_stocks.py",
       "function": "screen_value_dividend_stocks",
-      "complexity": 38
+      "complexity": 37
     },
     {
       "path": "skills/vcp-screener/scripts/calculators/volume_pattern_calculator.py",

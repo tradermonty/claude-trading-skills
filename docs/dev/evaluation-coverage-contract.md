@@ -6,7 +6,7 @@ identical standalone copies ship in VCP Screener, Exposure Coach,
 Downtrend Duration Analyzer, Stockbee Momentum Burst Screener,
 Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer,
 Uptrend Analyzer, CANSLIM Screener, Dividend Growth Pullback Screener,
-Earnings Trade Analyzer and PEAD Screener.
+Earnings Trade Analyzer, PEAD Screener and Value Dividend Screener.
 
 ```json
 {
@@ -243,7 +243,95 @@ evaluated / total and label empty results with incomplete coverage as
 remain unchanged, including when no usable gap can be evaluated within a
 truncated budget.
 
-The remaining #923 producers are pending separate batches. Value Dividend,
+## Eleventh producer: value dividend screening
+
+FMP-only screening declares the unique named non-ETF/non-fund symbols in the
+observed company-screener response, before yield/valuation gates and the
+candidate cap. FINVIZ mode declares every requested unique pre-screen symbol
+before quote enrichment; earlier FINVIZ rejections are outside that universe.
+Unnamed rows name no member. A failed or empty universe has zero observed
+members and `not_evaluable` coverage; no symbol is invented to represent a
+failed universe request.
+FINVIZ quote enrichment must identify the requested symbol. A missing or
+mismatched quote symbol leaves that requested member `invalid_data`. Compare
+symbols after trimming whitespace and uppercasing. Reject the row before
+profile, ratio or financial requests so it cannot occupy a ranked slot.
+Duplicate rows do not create additional members. A supported terminal decision
+is retained instead of being overwritten by later duplicate failures or cap
+omissions.
+
+A measured yield or P/E/P/B rejection counts as evaluated without requiring
+irrelevant downstream scoring data. Other supported terminal rejections need
+usable observations for the actual rejecting criterion: finite computed
+dividend CAGR, yield, revenue/EPS trend or dividend volatility. Empty dividend
+history, unavailable cadence, missing EPS/revenue and short income history are
+not measured negative decisions. A qualifying/ranked symbol needs usable
+required growth, RSI, valuation, dividend stability, sustainability,
+financial-health and quality evidence. Rows and fallback scores remain
+unchanged when that evidence is incomplete; ranking alone does not establish
+evaluation.
+
+Both screening modes require finite observed P/E and P/B for complete
+coverage. A successful FINVIZ pre-screen does not establish the ratios FMP
+reports. Missing valuation evidence therefore marks a retained row unavailable
+without removing it or changing its score. REIT classification uses an explicit
+boolean `isReit` or usable `industry` already present on the candidate; a
+Real Estate sector alone does not establish that branch. Missing classification
+is `missing_data`, an unusable type is `invalid_data`, and a failed redundant
+profile lookup does not invalidate classification already supported by the
+candidate. The coverage change does not copy new profile flags into the row or
+change the existing branch selection.
+
+A REIT's sustainability bonus uses the supported cash-flow `netIncome` plus
+`depreciationAndAmortization` FFO calculation and observed `dividendsPaid` with
+a usable finite payout. FCF inputs (`operatingCashFlow` and
+`capitalExpenditure`) are informational there; non-REIT income-statement
+`netIncome` is not required by that branch. Separate components still require
+the fields they consume, including income-statement `netIncome` for quality.
+A measured failed condition can
+establish a zero binary bonus; missing inputs cannot. Independent additive
+quality-score components each require their own usable evidence.
+Observed zero `dividendsPaid` is the calculator's `NO_DIVIDEND` outcome: no
+sustainability bonus is awarded without requiring unused FFO/FCF inputs.
+
+Each fetch's failure reason is captured before another request clears the
+client state. A later successful fetch of the same required component can
+resolve its failure; an unrelated success cannot. Missing inputs count as
+`missing_data`, malformed or non-finite inputs as `invalid_data`, and required
+but short history as `insufficient_history`. Acquisition failures retain
+`rate_limited`, `plan_gated` or `provider_error`, including endpoint-breaker
+skips. Eligible symbols omitted by `--max-candidates` count as
+`candidate_limit`. A rate stop gives the current member `rate_limited` and
+unstarted members `not_requested`; it does not overwrite a prior terminal
+decision or a candidate-limit outcome. Every symbol contributes at most one
+terminal reason. Only reason codes enter reports, never provider diagnostics.
+
+JSON reports carry the block at the top level; row
+`evaluation_unavailable` maps unavailable required components to reasons. A
+symbol with several gaps counts once in the coverage summary, using the first
+unavailable component in this fixed order: `valuation`, `rsi`,
+`dividend_growth`, `dividend_yield`, `revenue_growth`, `eps_growth`, `dividend_stability`,
+`reit_classification`, `sustainability`, `financial_health`, `quality`. The
+console prints evaluated / total, verdict and reason counts beside the result count.
+`--top` and the RSI output preference do not change evaluation counts.
+
+Legacy zero-result/plan/credential exits still write no report and retain their
+`ZERO_RESULT_REASON` and exit behavior. The screener records coverage in run
+statistics and the console on screening return/error paths instead. Incomplete
+zero results say **undetermined**, including short income history or clean
+empty dividend history whose legacy rejection still exits zero. Exit zero is
+not proof of complete coverage. Nonempty JSON contains the block; no empty
+JSON artifact or native Markdown writer is added by this slice.
+
+Markdown is produced through the skill instructions and existing report
+template. It shows supplied evaluated / total and verdict beside **Total
+Results**, lists unavailable reasons and identifies ranked rows retaining
+fallback scores. If the coverage block is absent in legacy input, it says
+**not reported / unknown** rather than deriving counts or a verdict from rows,
+scores or an exit code. Coverage and provenance remain separate; neither this
+block nor a displayed row certifies provider accuracy or future performance.
+
+The remaining #923 producers are pending separate batches.
 US Undervalued Growth and Kanchi Dividend SOP need accounting across their
 multi-stage filters. Parabolic Short, Pair Trade, Theme Detector and Stockbee
 20% Study need definitions for their distinct screening units and modes.
