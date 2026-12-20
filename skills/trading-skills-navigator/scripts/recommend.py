@@ -362,6 +362,78 @@ def _has_option_intent(norm: str) -> bool:
     return any(not _ordinary_option_verb(norm, word) for word in _OPTION_WORD.finditer(norm))
 
 
+# Plain short-selling requests ("I want to short", "how to short a stock",
+# "short TSLA"). "short" must be used as a verb or as the object of a sell:
+# adjective uses ("a short list", "a short summary", "short interest") and
+# "short-term" / "short term" stay on their pre-existing routes.
+_SHORT_NOT_TERM = r"short(?![\w-])(?!\s+term\b)"
+# Adjective uses after the verb form: "short list", "short circuit", "short on
+# time", "short of ideas", "short notes", ...
+_SHORT_COMPOUND = (
+    r"(?!\s+(?:lists?|listed|listing|circuits?|changed?|cuts?|on|of|notes?|answers?|"
+    r"summary|summaries|version|overview|interest(?!\s+rates?))\b)"
+)
+_SHORT_INTENT_VERB = re.compile(
+    r"\b(?:to|let[’']?s|i|we|you|they|help\s+(?:me|us))\s+" + _SHORT_NOT_TERM + _SHORT_COMPOUND
+)
+_SHORT_INTENT_OBJECT = re.compile(
+    r"^"
+    + _SHORT_NOT_TERM
+    + r"\s+(?:a\s+stock|stocks?|it|this|that|the\s+(?:market|stock|ticker)|sell)\b"
+)
+_SHORT_INTENT_SELL = re.compile(
+    r"\bshort[\s-]+(?:sell|sales?)(?![\w-])(?!\s+off\b)"
+    r"|\bsell(?:ing)?\s+" + _SHORT_NOT_TERM
+)
+# Raw-query ticker form: "short" or "Short" (never all-caps "SHORT") followed by
+# an optional "$" and a ticker. Without "$" the ticker must be uppercase.
+_SHORT_INTENT_TICKER = re.compile(
+    r"\b[Ss]hort\s+(?P<dollar>\$)?(?P<sym>[A-Za-z]{1,5}(?:\.[A-Za-z]{1,2})?)(?![\w$])"
+)
+# Uppercase words that follow "short" without naming a ticker ("short PDF").
+_SHORT_TICKER_STOPLIST = frozenset(
+    {
+        "A", "I", "AND", "OR", "THE", "FOR", "ETF", "ETFS", "PDF", "FAQ", "QA", "Q", "IPO",
+        "US", "USA", "UK", "EU", "IT", "AI", "CEO", "CFO", "FOMC", "CPI", "GDP", "DTE",
+        "TERM", "VS", "API", "CSV", "JSON", "ON", "OF", "IN", "TO", "IS", "AS", "AT", "BY",
+        "NO", "OK", "PLEASE", "NOW", "ONLY", "ALL", "BUT", "NOT", "YES", "TLDR", "PPT",
+        "XLSX", "DOC", "DOCX", "HTML", "SEC", "FED", "ECB", "BOJ", "PM", "AM",
+    }
+)  # fmt: skip
+
+
+# "A short RSI summary" requests a brief report even when the acronym
+# could also be a symbol. Avoid treating the first leg of P/E as a ticker.
+_SHORT_REPORT_NOUN = re.compile(
+    r"\s+(?:summary|summaries|reports?|lists?|overviews?|updates?|briefs?|explanations?|"
+    r"analys[ie]s|reviews?|notes?|checklists?|charts?)\b",
+    re.IGNORECASE,
+)
+
+
+def _has_short_ticker(raw: str) -> bool:
+    for match in _SHORT_INTENT_TICKER.finditer(raw):
+        sym = match.group("sym")
+        if match.group("dollar"):
+            return True
+        if raw.startswith("/", match.end()) or _SHORT_REPORT_NOUN.match(raw, match.end()):
+            continue
+        if sym.isupper() and sym.split(".")[0] not in _SHORT_TICKER_STOPLIST:
+            return True
+    return False
+
+
+def _has_short_intent(norm: str, raw: str | None = None) -> bool:
+    """A plain short request matched by a verb, an object or a ticker form."""
+    if (
+        _SHORT_INTENT_VERB.search(norm)
+        or _SHORT_INTENT_OBJECT.search(norm)
+        or _SHORT_INTENT_SELL.search(norm)
+    ):
+        return True
+    return raw is not None and _has_short_ticker(raw)
+
+
 @dataclass(frozen=True)
 class Persona:
     name: str
@@ -374,7 +446,7 @@ class Persona:
     require_groups: tuple[tuple[str, ...], ...] = ()
     exclude_terms: tuple[str, ...] = ()
 
-    def matches(self, q: str) -> bool:
+    def matches(self, q: str, raw: str | None = None) -> bool:
         if self.name == "dividend-long-term-investor" and "my portfolio" in q:
             q = _without_sizing_risk_budget(q)
         if (
@@ -383,7 +455,10 @@ class Persona:
             and not any(pattern.search(q) for _, pattern in _SIZING_DIRECT_ID_PATTERNS)
         ):
             return False
-        if not any(term in q for term in self.any_terms):
+        if not (
+            any(term in q for term in self.any_terms)
+            or (self.name == "short-strategy-trader" and _has_short_intent(q, raw))
+        ):
             return False
         for group in self.require_groups:
             if not any(term in q for term in group):
@@ -1154,7 +1229,7 @@ def normalize_query(query: str) -> str:
 def match_personas(query: str) -> list[Persona]:
     """Return all matching personas in deterministic first-match order."""
     norm = normalize_query(query)
-    return [persona for persona in PERSONAS if persona.matches(norm)]
+    return [persona for persona in PERSONAS if persona.matches(norm, query)]
 
 
 def _routing_diagnostics(matches: list[Persona]) -> dict[str, Any]:
@@ -1746,7 +1821,7 @@ def recommend(
     primary_id: str | None = None
     secondary_ids: list[str] = []
 
-    matches = [persona for persona in PERSONAS if persona.matches(norm)]
+    matches = [persona for persona in PERSONAS if persona.matches(norm, query)]
     matched = matches[0] if matches else None
     routing_diagnostics = _routing_diagnostics(matches)
     no_api_intent = any(persona.name == "no-api-path" for persona in matches)

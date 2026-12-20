@@ -16,6 +16,7 @@ from journal_io import (
     recorded_not_before,
     sha256_hex,
     valid_date,
+    valid_datetime,
     valid_when,
 )
 from journal_redact import has_sensitive
@@ -59,6 +60,7 @@ INPUT_KEYS = frozenset(
 
 ACTOR_KINDS = ("human", "ai_assistant", "automation", "unknown")
 SOURCE_KINDS = ("manual_entry", "backtester_output", "plan_import", "journal_import")
+CAPTURES = ("contemporaneous", "retrospective_import")
 ROLES = ("holdout", "validation")
 ORIGINS = ("grid_cell", "manual", "ai_assistant", "optimizer", "portfolio_weight_search")
 VARIATION_KINDS = (
@@ -853,6 +855,28 @@ def normalize_event(raw, *, capture: str, recorded_at: str, enrich=None):
     core["event_id"] = event_id
     core["content_sha256"] = digest
     return core
+
+
+def check_stored_event(ev):
+    """Validate the envelope and payload of a stored event. Raises ``Rejected``.
+
+    A stored line carries writer fields next to the normalized event. ``normalize_event``
+    skips missing optional fields, so the stored form is checked explicitly: capture,
+    recorded_at, event_id and content_sha256 must be present and valid.
+    """
+    capture = ev.get("capture")
+    if capture not in CAPTURES:
+        fail("capture", "contemporaneous or retrospective_import required")
+    recorded = ev.get("recorded_at")
+    if not valid_datetime(recorded):
+        fail("recorded_at", "YYYY-MM-DDTHH:MM:SSZ required")
+    if ev.get("event_id") is None:
+        fail("event_id", "required")
+    if capture == "contemporaneous" and ev.get("occurred_at") is None:
+        fail("occurred_at", "required for a contemporaneous event")
+    if ev.get("content_sha256") is None:
+        fail("content_sha256", "required")
+    return normalize_event(ev, capture=capture, recorded_at=recorded)
 
 
 def entity_id_of(core: dict):
