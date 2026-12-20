@@ -26,6 +26,14 @@ The project follows a **first for self, open for others** stance: it is built fi
 
 日本語版READMEは[`README.ja.md`](README.ja.md)をご覧ください。
 
+## Which Setup Fits You
+
+- **Browser** · Find [TraderMonty Research](docs/en/getting-started.md#claude-web-app-tradermonty-research-plugin-try-it-in-the-browser) in Claude for US stocks, market news and research methods. No scripts, Python or API keys needed. Try “What changed in Microsoft’s margins last quarter, and what risks should I watch?” If the plugin or the [source edition’s](directory/edition.json) 18-month scenarios are missing, [upload an individual `.skill`](#use-with-claude-web-app).
+- **No market-data key** · Practice a risk review with the [fictional demo](docs/en/offline-quickstart.md). It runs offline after setup with Python `>=3.11.5,<3.14` and `uv`. On the [five-skill starter path](#no-api-key-starter-path), the breadth and uptrend checks download public CSVs.
+- **Claude Code** · Install the full catalog or just the [marketplace packs](docs/en/getting-started.md#claude-code-plugin-recommended) you need. Check each skill’s [prerequisites](https://tradermonty.github.io/claude-trading-skills/en/skills/) and [API requirements](docs/en/skill-catalog.md#api-requirements-matrix).
+
+**[Detailed skill catalog](#detailed-skill-catalog)** · [Browse by category on the docs site](https://tradermonty.github.io/claude-trading-skills/en/skill-catalog/)
+
 ## Disclaimer
 
 This repository is for educational, research, and process-improvement purposes only. It is not financial advice, investment advisory service, tax advice, legal advice, a signal service, or a broker execution platform. Trading and investing involve risk, including loss of principal. Past performance, backtests, screens, reports, and AI-generated analysis do not guarantee future results. All trading decisions, position sizing, tax/regulatory compliance, and broker usage are the user's responsibility.
@@ -44,16 +52,6 @@ This repository is designed for:
 - Individual researchers who want to test systematic strategy ideas with costs, out-of-sample checks, and a record of every trial
 
 It is not designed for live auto-trading bots, signal outsourcing, or short-term scalping. The research skills test and audit strategies; they do not place orders.
-
-## Which Setup Fits You
-
-Pick the row that matches what you already have. Each one links to the detailed steps instead of repeating them here.
-
-| Goal | Start here | What it needs |
-| --- | --- | --- |
-| See a few skills in the browser first | [TraderMonty Research plugin](docs/en/getting-started.md#claude-web-app-tradermonty-research-plugin-try-it-in-the-browser), then ask *"Analyze AAPL"* or *"What moved the markets this week?"* | A Claude web account. The script-free research edition only, as listed in [`directory/edition.json`](directory/edition.json); no Python, no API key |
-| Review decisions and risk on your own machine without a market-data key | The [Offline Quick Start](docs/en/offline-quickstart.md) fictional demo, then the [no-API-key starter path](#no-api-key-starter-path) | Python 3.11.5+, `uv`, and public CSVs or local files you supply. No paid API, but still not "no external data" |
-| Use the full catalog in Claude Code | [Plugin packs](docs/en/getting-started.md#claude-code-plugin-recommended) and [per-skill API requirements](docs/en/skill-catalog.md#api-requirements-matrix). One skill only? [Upload a single `.skill`](#use-with-claude-web-app) | A Claude Code account, Python, and whatever keys a given skill lists |
 
 ## Recommended Starting Path
 
@@ -500,7 +498,7 @@ For each skill's FMP, FINVIZ Elite and Alpaca requirements, see the [API Require
 ### API Setup
 
 **Financial Modeling Prep (FMP) API:**
-- Free tier: 250 requests/day. The free plan does not serve every endpoint: several skills need the stock screener, economic calendar, 13F ownership or some quote endpoints and require a paid plan (see [FMP plans](docs/en/getting-started.md#fmp-plans) and the API Requirements Matrix)
+- Free tier: 250 requests/day. The free plan does not serve every endpoint: several skills need the stock screener, economic calendar, 13F ownership or some quote endpoints and require a paid plan (see [FMP plans](https://tradermonty.github.io/claude-trading-skills/en/getting-started/#fmp-plans) and the API Requirements Matrix)
 - Sign up: https://financialmodelingprep.com/developer/docs
 - Set environment variable: `export FMP_API_KEY=your_key_here`
 - Or provide key via command-line argument when prompted
