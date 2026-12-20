@@ -29,7 +29,9 @@ The project follows a **first for self, open for others** stance: it is built fi
 ## Which Setup Fits You
 
 - **Browser** · Find [TraderMonty Research](docs/en/getting-started.md#claude-web-app-tradermonty-research-plugin-try-it-in-the-browser) in Claude for US stocks, market news and research methods. No scripts, Python or API keys needed. Try “What changed in Microsoft’s margins last quarter, and what risks should I watch?” If the plugin or the [source edition’s](directory/edition.json) 18-month scenarios are missing, [upload an individual `.skill`](#use-with-claude-web-app).
+
 - **No market-data key** · Practice a risk review with the [fictional demo](docs/en/offline-quickstart.md). It runs offline after setup with Python `>=3.11.5,<3.14` and `uv`. On the [five-skill starter path](#no-api-key-starter-path), the breadth and uptrend checks download public CSVs.
+
 - **Claude Code** · Install the full catalog or just the [marketplace packs](docs/en/getting-started.md#claude-code-plugin-recommended) you need. Check each skill’s [prerequisites](https://tradermonty.github.io/claude-trading-skills/en/skills/) and [API requirements](docs/en/skill-catalog.md#api-requirements-matrix).
 
 **[Detailed skill catalog](#detailed-skill-catalog)** · [Browse by category on the docs site](https://tradermonty.github.io/claude-trading-skills/en/skill-catalog/)

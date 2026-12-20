@@ -29,7 +29,9 @@ English README is available at [`README.md`](README.md).
 ## 環境ごとの始め方
 
 - **ブラウザで試す**　Claude の [TraderMonty Research](docs/ja/getting-started.md#claude-web-app-で試す-tradermonty-research-プラグイン) で米国株の分析、ニュースの整理、調査手法の選定ができます。スクリプト、Python、API キーは不要です。「Microsoft の直近の決算で利益率はどう変わった？ 今後のリスクは？」と聞いてみてください。プラグインや[ソース版](directory/edition.json)の18か月シナリオ分析が見つからない場合は、[`.skill` を個別にアップロード](#claudeウェブアプリで使う場合)できます。
+
 - **市場データの API キーなしで試す**　[架空データでリスクを点検する実習](docs/ja/offline-quickstart.md)は、Python `>=3.11.5,<3.14` と `uv` で環境を整えた後、オフラインで実行できます。[入門用の5スキル](#api-キー不要の入口)のうち、騰落状況と上昇トレンドを調べる2つは公開 CSV をダウンロードします。
+
 - **Claude Code で使う**　[マーケットプレイスのプラグイン](docs/ja/getting-started.md#claude-code-のプラグインとして入れるおすすめ)をすべて、または必要なものだけ導入できます。スキルごとの[前提条件](https://tradermonty.github.io/claude-trading-skills/ja/skills/)と [API 要件](docs/ja/skill-catalog.md#api要件マトリクス)を確認してください。
 
 **[詳細スキル一覧](#詳細スキル一覧)** · [ドキュメントサイトでカテゴリ別に探す](https://tradermonty.github.io/claude-trading-skills/ja/skill-catalog/)
