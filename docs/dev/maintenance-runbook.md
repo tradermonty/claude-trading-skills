@@ -583,6 +583,23 @@ See [packaged smoke outcomes](packaged-deps-smoke.md#evidence-outcomes-issue-507
 for the schema and remaining acceptance gaps. Issue #507 remains open until
 its full set of layers and coverage requirements is met.
 
+### Offline personal CLI checks
+
+Run `python3 -m pytest scripts/tests/test_kanchi_personal_smoke.py -q`
+with PyYAML installed. This covers five of the ten personal skills in #507.
+The two Kanchi cases use public fictional contracts. The other three use
+temporary inputs and check the JSON produced by each CLI.
+
+- `portfolio-manager` calculates gross and net holdings from a long/short CSV.
+  This does not exercise the nightly Alpaca connection probe.
+- `drawdown-circuit-breaker` counts a partial close just below the daily loss limit.
+- `trade-performance-coach` flags a moved stop and increased size in a fictional trade.
+
+Each subprocess uses a temporary home and working directory, an environment
+without provider keys, and a Python audit hook that records socket attempts.
+The remaining personal cases are `trader-memory-core`, `pre-trade-discipline-gate`,
+`weekly-performance-digest`, `trade-hypothesis-ideator`, and `signal-postmortem`.
+
 ## API metadata contract maintenance
 
 After changing a skill's credentials or API modes, update its `integrations`
