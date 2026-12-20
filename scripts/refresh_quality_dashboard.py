@@ -21,6 +21,8 @@ from typing import Any
 from dashboard_beta import beta_since
 from generate_quality_dashboard import (
     DEFAULT_SNAPSHOT_PATH,
+    DUAL_AXIS_BANDS,
+    DUAL_AXIS_METHOD,
     NOT_YET_MEASURED,
     catalog_fingerprint,
     load_index,
@@ -31,6 +33,10 @@ from workflow_replay_pkg.constants import VARIANTS
 
 class RefreshError(ValueError):
     """Unavailable or invalid evidence; do not publish a partial refresh."""
+
+
+DUAL_AXIS_WORKFLOW = "dual-axis-score-report.yml"
+DUAL_AXIS_ARTIFACT = "dual-axis-score-report"
 
 
 def command(args: list[str]) -> bytes:
@@ -110,13 +116,92 @@ def coverage_values(archive: bytes, skill_ids: set[str]) -> dict[str, float]:
         raise RefreshError(f"invalid coverage artifact: {exc}") from exc
 
 
-def latest_run(github: GitHub, workflow: str, event: str, status: str) -> dict | None:
-    runs = github.get(
-        f"actions/workflows/{workflow}/runs?branch=main&event={event}&status={status}&per_page=1"
-    )["workflow_runs"]
-    if not runs:
+def dual_axis_distribution(
+    archive: bytes, skill_ids: set[str], *, expected_commit: str
+) -> dict[str, Any] | None:
+    """Read the deterministic auto-axis report; None means stale/unavailable."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+            members = [m for m in zf.infolist() if m.filename == "dual-axis-score-report.json"]
+            if len(members) != 1 or members[0].file_size > 1_000_000:
+                raise RefreshError(
+                    "dual-axis artifact requires one bounded dual-axis-score-report.json"
+                )
+            data = json.loads(zf.read(members[0]))
+        if not isinstance(data, dict):
+            raise RefreshError("dual-axis report must be an object")
+        if data.get("schema_version") != 1 or isinstance(data.get("schema_version"), bool):
+            raise RefreshError("unsupported dual-axis schema")
+        if data.get("method") != DUAL_AXIS_METHOD:
+            raise RefreshError("unsupported dual-axis method")
+        generated_at = data.get("generated_at")
+        if not isinstance(generated_at, str):
+            raise RefreshError("invalid dual-axis generated_at")
+        try:
+            parsed_generated_at = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise RefreshError("invalid dual-axis generated_at") from exc
+        if parsed_generated_at.tzinfo is None:
+            raise RefreshError("dual-axis generated_at must include a timezone")
+        report_commit = data.get("commit")
+        if (
+            not isinstance(report_commit, str)
+            or not re.fullmatch(r"[0-9a-f]{40}", report_commit)
+            or report_commit != expected_commit
+        ):
+            raise RefreshError("dual-axis commit does not match the workflow run")
+        scores = data.get("scores")
+        if not isinstance(scores, list):
+            raise RefreshError("dual-axis scores must be an array")
+        bands = {key: 0 for key in DUAL_AXIS_BANDS}
+        seen: set[str] = set()
+        for row in scores:
+            if not isinstance(row, dict):
+                raise RefreshError("dual-axis score row must be an object")
+            skill_id, score = row.get("id"), row.get("score")
+            if not isinstance(skill_id, str) or not skill_id or skill_id in seen:
+                raise RefreshError("dual-axis score row has an invalid or duplicate skill id")
+            seen.add(skill_id)
+            if isinstance(score, bool) or not isinstance(score, int) or not 0 <= score <= 100:
+                raise RefreshError("dual-axis score must be an integer 0..100")
+            if score >= 90:
+                bands["90-100"] += 1
+            elif score >= 80:
+                bands["80-89"] += 1
+            elif score >= 70:
+                bands["70-79"] += 1
+            else:
+                bands["below-70"] += 1
+        if seen != skill_ids:
+            return None
+        return {"method": DUAL_AXIS_METHOD, "total": len(seen), "bands": bands}
+    except RefreshError:
+        raise
+    except (ValueError, KeyError, TypeError, AttributeError, zipfile.BadZipFile) as exc:
+        raise RefreshError(f"invalid dual-axis artifact: {exc}") from exc
+
+
+def dual_axis_evidence(
+    github: GitHub, skill_ids: set[str]
+) -> tuple[dict[str, Any], dict[str, str]] | None:
+    run = latest_successful_run(github, DUAL_AXIS_WORKFLOW, ("schedule", "workflow_dispatch"))
+    if not run:
         return None
-    run = runs[0]
+    artifact = report_artifact(github, run, DUAL_AXIS_ARTIFACT)
+    if not artifact:
+        return None
+    distribution = dual_axis_distribution(
+        github.artifact(artifact["id"]), skill_ids, expected_commit=run["head_sha"]
+    )
+    if distribution is None:
+        return None
+    return distribution, {
+        **run_source(run),
+        "source": f"{run['html_url']}/artifacts/{artifact['id']}",
+    }
+
+
+def _validate_run_identity(run: dict, workflow: str, event: str, status: str) -> None:
     if (
         run.get("head_branch") != "main"
         or run.get("event") != event
@@ -126,7 +211,42 @@ def latest_run(github: GitHub, workflow: str, event: str, status: str) -> dict |
         or type(run.get("id")) is not int
     ):
         raise RefreshError(f"unexpected {workflow} run identity")
+
+
+def latest_run(github: GitHub, workflow: str, event: str, status: str) -> dict | None:
+    runs = github.get(
+        f"actions/workflows/{workflow}/runs?branch=main&event={event}&status={status}&per_page=1"
+    )["workflow_runs"]
+    if not runs:
+        return None
+    run = runs[0]
+    _validate_run_identity(run, workflow, event, status)
     return run
+
+
+def _run_timestamp(run: dict) -> datetime:
+    value = run.get("updated_at")
+    if not isinstance(value, str):
+        raise RefreshError("run updated_at is missing")
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise RefreshError("run updated_at is not ISO-8601") from exc
+
+
+def latest_successful_run(github: GitHub, workflow: str, events: tuple[str, ...]) -> dict | None:
+    candidates: list[dict] = []
+    for event in events:
+        runs = github.get(
+            f"actions/workflows/{workflow}/runs?branch=main&event={event}"
+            "&status=success&per_page=20"
+        )["workflow_runs"]
+        for run in runs:
+            _validate_run_identity(run, workflow, event, "success")
+            candidates.append(run)
+    if not candidates:
+        return None
+    return max(candidates, key=lambda run: (_run_timestamp(run), run["id"]))
 
 
 def run_source(run: dict) -> dict[str, str]:
@@ -317,7 +437,7 @@ def collect(root: Path, github: GitHub, measured_at: str, commit: str) -> dict[s
     skills = index.get("skills", [])
     skill_ids = {s["id"] for s in skills}
     snapshot: dict[str, Any] = {
-        "schema_version": 2,
+        "schema_version": 3,
         "as_of": measured_at,
         "per_skill_coverage_pct": {},
         "beta_since": {},
@@ -375,6 +495,12 @@ def collect(root: Path, github: GitHub, measured_at: str, commit: str) -> dict[s
             "measured_at": measured_at,
             "source": "skills-index.yaml (first-parent Git history)",
         }
+
+    dual_axis = dual_axis_evidence(github, skill_ids)
+    if dual_axis is not None:
+        snapshot["dual_axis_score_distribution"], provenance["dual_axis_score_distribution"] = (
+            dual_axis
+        )
 
     nightly = latest_run(github, "packaged-deps-nightly.yml", "schedule", "completed")
     if nightly:

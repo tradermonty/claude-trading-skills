@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import subprocess
 import sys
 import zipfile
@@ -61,6 +62,9 @@ class FakeGitHub:
         self.nightly = []
         self.nightly_artifacts = []
         self.replay_artifacts = []
+        self.dual_axis_runs = []
+        self.dual_axis_artifacts = []
+        self.dual_axis_payloads = {}
 
     def pages(self, endpoint, *, key=None):
         if key == "jobs":
@@ -75,6 +79,23 @@ class FakeGitHub:
         ]
 
     def get(self, endpoint):
+        if endpoint.startswith("actions/workflows/dual-axis-score-report.yml/runs?"):
+            event = "schedule" if "event=schedule" in endpoint else "workflow_dispatch"
+            assert "status=success&per_page=20" in endpoint
+            return {
+                "workflow_runs": [run for run in self.dual_axis_runs if run.get("event") == event]
+            }
+        dual_artifact_match = re.match(
+            r"actions/runs/(\d+)/artifacts\?name=dual-axis-score-report&per_page=100$", endpoint
+        )
+        if dual_artifact_match:
+            run_id = int(dual_artifact_match.group(1))
+            artifacts = [
+                artifact
+                for artifact in self.dual_axis_artifacts
+                if artifact["workflow_run"]["id"] == run_id
+            ]
+            return {"total_count": len(artifacts), "artifacts": artifacts}
         if endpoint.startswith("actions/workflows/packaged-deps-nightly.yml/runs?"):
             assert "event=schedule&status=completed" in endpoint
             return {"workflow_runs": self.nightly}
@@ -96,6 +117,8 @@ class FakeGitHub:
         self.downloaded.append(artifact_id)
         if artifact_id == 204:
             return self.replay_payload
+        if artifact_id in self.dual_axis_payloads:
+            return self.dual_axis_payloads[artifact_id]
         return self.nightly_payload if artifact_id == 203 else self.payload
 
 
@@ -586,3 +609,172 @@ def test_malformed_step_cannot_prove_execution(steps):
     rows[0]["execution"]["steps"] = steps
     with pytest.raises(refresh.RefreshError, match="execution"):
         refresh.replay_results(replay_zip(rows))
+
+
+def dual_axis_zip(scores=None, **overrides):
+    data = {
+        "schema_version": 1,
+        "generated_at": "2026-12-20T00:00:00Z",
+        "commit": SHA,
+        "method": refresh.DUAL_AXIS_METHOD,
+        "scores": [{"id": "alpha", "score": 95}, {"id": "beta", "score": 72}]
+        if scores is None
+        else scores,
+    }
+    data.update(overrides)
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as zf:
+        zf.writestr("dual-axis-score-report.json", json.dumps(data))
+    return output.getvalue()
+
+
+def dual_run(run_id=104, event="schedule", updated_at="2026-12-20T01:00:00Z"):
+    return {
+        **RUN,
+        "id": run_id,
+        "event": event,
+        "updated_at": updated_at,
+        "html_url": f"https://github.com/owner/repo/actions/runs/{run_id}",
+    }
+
+
+def configure_dual_axis(gh, runs, payloads):
+    gh.dual_axis_runs = list(runs)
+    gh.dual_axis_artifacts = [
+        {
+            "id": artifact_id,
+            "name": "dual-axis-score-report",
+            "expired": False,
+            "workflow_run": {"id": run["id"], "head_sha": run["head_sha"]},
+        }
+        for run, artifact_id in zip(runs, sorted(payloads))
+    ]
+    gh.dual_axis_payloads = payloads
+
+
+def test_dual_axis_distribution_collected_with_provenance(root):
+    gh = FakeGitHub()
+    run = dual_run()
+    configure_dual_axis(gh, [run], {205: dual_axis_zip()})
+    snapshot = refresh.collect(root, gh, NOW, SHA)
+    assert snapshot["schema_version"] == 3
+    assert snapshot["dual_axis_score_distribution"] == {
+        "method": refresh.DUAL_AXIS_METHOD,
+        "total": 2,
+        "bands": {"90-100": 1, "80-89": 0, "70-79": 1, "below-70": 0},
+    }
+    assert snapshot["input_provenance"]["dual_axis_score_distribution"] == {
+        "commit": SHA,
+        "measured_at": "2026-12-20T01:00:00Z",
+        "source": "https://github.com/owner/repo/actions/runs/104/artifacts/205",
+    }
+
+
+@pytest.mark.parametrize(
+    ("schedule_time", "dispatch_time", "expected_run", "expected_artifact"),
+    [
+        ("2026-12-20T01:00:00Z", "2026-12-20T02:00:00Z", 105, 206),
+        ("2026-12-20T03:00:00Z", "2026-12-20T02:00:00Z", 104, 205),
+    ],
+)
+def test_dual_axis_uses_newest_successful_run_across_events(
+    root, schedule_time, dispatch_time, expected_run, expected_artifact
+):
+    gh = FakeGitHub()
+    schedule = dual_run(104, "schedule", schedule_time)
+    dispatch = dual_run(105, "workflow_dispatch", dispatch_time)
+    configure_dual_axis(
+        gh,
+        [schedule, dispatch],
+        {
+            205: dual_axis_zip(),
+            206: dual_axis_zip([{"id": "alpha", "score": 60}, {"id": "beta", "score": 65}]),
+        },
+    )
+    snapshot = refresh.collect(root, gh, NOW, SHA)
+    assert snapshot["input_provenance"]["dual_axis_score_distribution"]["source"].endswith(
+        f"/{expected_run}/artifacts/{expected_artifact}"
+    )
+
+
+@pytest.mark.parametrize("mode", ["missing", "expired"])
+def test_dual_axis_missing_or_expired_is_unknown(root, mode):
+    gh = FakeGitHub()
+    run = dual_run()
+    configure_dual_axis(gh, [run], {205: dual_axis_zip()})
+    if mode == "missing":
+        gh.dual_axis_artifacts = []
+    else:
+        gh.dual_axis_artifacts[0]["expired"] = True
+    snapshot = refresh.collect(root, gh, NOW, SHA)
+    assert snapshot["dual_axis_score_distribution"] == refresh.NOT_YET_MEASURED
+    assert "dual_axis_score_distribution" not in snapshot["input_provenance"]
+
+
+@pytest.mark.parametrize(
+    "scores",
+    [
+        [{"id": "alpha", "score": 95}],
+        [{"id": "alpha", "score": 95}, {"id": "beta", "score": 72}, {"id": "gamma", "score": 80}],
+    ],
+)
+def test_dual_axis_stale_catalog_coverage_is_unavailable(root, scores):
+    gh = FakeGitHub()
+    configure_dual_axis(gh, [dual_run()], {205: dual_axis_zip(scores)})
+    snapshot = refresh.collect(root, gh, NOW, SHA)
+    assert snapshot["dual_axis_score_distribution"] == refresh.NOT_YET_MEASURED
+    assert "dual_axis_score_distribution" not in snapshot["input_provenance"]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"schema_version": 2},
+        {"schema_version": True},
+        {"method": "other"},
+        {"generated_at": "not-a-date"},
+        {"generated_at": "2026-12-20T00:00:00"},
+        {"generated_at": "2026-12-20"},
+        {"commit": "b" * 40},
+        {"commit": None},
+        {"commit": "not-a-commit"},
+        {"scores": "not-a-list"},
+        {"scores": [{"id": "alpha", "score": 95}, {"id": "alpha", "score": 72}]},
+        {"scores": [{"id": "", "score": 95}]},
+        {"scores": ["not-an-object"]},
+        {"scores": [{"id": "alpha", "score": True}]},
+        {"scores": [{"id": "alpha", "score": 95.5}]},
+        {"scores": [{"id": "alpha", "score": -1}]},
+        {"scores": [{"id": "alpha", "score": 101}]},
+    ],
+)
+def test_dual_axis_malformed_artifact_rejected(root, kwargs):
+    gh = FakeGitHub()
+    configure_dual_axis(gh, [dual_run()], {205: dual_axis_zip(**kwargs)})
+    with pytest.raises(refresh.RefreshError):
+        refresh.collect(root, gh, NOW, SHA)
+
+
+def test_dual_axis_artifact_requires_single_bounded_member(root):
+    gh = FakeGitHub()
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as zf:
+        zf.writestr("other.json", "{}")
+    configure_dual_axis(gh, [dual_run()], {205: output.getvalue()})
+    with pytest.raises(refresh.RefreshError):
+        refresh.collect(root, gh, NOW, SHA)
+
+
+@pytest.mark.parametrize("bad", ["branch", "conclusion", "sha"])
+def test_dual_axis_rejects_untrusted_run_identity(root, bad):
+    gh = FakeGitHub()
+    run = dual_run()
+    if bad == "branch":
+        run["head_branch"] = "feature"
+    elif bad == "conclusion":
+        run["conclusion"] = "failure"
+    else:
+        run["head_sha"] = "not-a-sha"
+    configure_dual_axis(gh, [run], {205: dual_axis_zip()})
+    with pytest.raises(refresh.RefreshError):
+        refresh.collect(root, gh, NOW, SHA)

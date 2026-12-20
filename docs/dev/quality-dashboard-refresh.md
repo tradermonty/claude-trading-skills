@@ -67,9 +67,25 @@ the catalog declarations; collecting them does not re-run skill audits.
   file, a table error or a harness error that could discard results leaves the
   count unknown. A green job, the declarations file and the replay inventory
   cannot establish how many commands ran.
-- **Remaining gaps.** The dual-axis distribution and last successful live sample
-  still need attributable sources. They stay visible as unmeasured. A successful
-  offline job cannot establish when a provider last returned usable data.
+- **Dual-axis auto scores.** `dual-axis-score-report.yml` runs every Sunday
+  06:17 UTC and on manual dispatch; the report job is restricted to
+  `refs/heads/main`. It runs the deterministic auto
+  axis of `run_dual_axis_review.py` for every catalog skill with tests skipped
+  (the same auto-score mode the improvement loop uses) and uploads
+  `dual-axis-score-report.json` as the `dual-axis-score-report` artifact. The
+  refresh reads the newest successful completed `schedule` or `workflow_dispatch`
+  run on `main`; the report must cover every current catalog skill ID, use the
+  `dual_axis_auto_skip_tests` method, and carry integer scores 0..100. The
+  dashboard renders 90-100 / 80-89 / 70-79 / below-70 counts and labels the row
+  as auto-axis with tests skipped: the LLM axis and test execution are not
+  included, so this is not the final dual-axis score. Missing, expired or
+  catalog-mismatched reports leave the metric unmeasured; malformed reports,
+  run/artifact identity mismatches, or a report commit that differs from the
+  run `head_sha` fail the refresh. Snapshot schema version 3 stores this metric
+  as an object.
+- **Remaining gaps.** The last successful live-data sample still needs an
+  attributable source and stays visible as unmeasured. A successful offline job
+  cannot establish when a provider last returned usable data.
 
 ## Weekly update proposals
 
