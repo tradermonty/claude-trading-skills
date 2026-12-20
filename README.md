@@ -9,11 +9,12 @@
 
 Claude Trading Skills started as a personal project to use AI to improve my own trading process.
 
-Claude Trading Skills is a Claude Skills-based trading workflow toolkit for time-constrained individual investors.
+Claude Trading Skills is a Claude Skills-based toolkit for individual investors and traders. It has two pillars:
 
-It is designed for investors who use long-term investing, ETFs, and dividend stocks as their core, while using disciplined swing trading as a satellite strategy when market conditions are favorable.
+- **Investing and discretionary trading**: long-term investing, ETFs, and dividend stocks as the core, with disciplined swing trading as a satellite when market conditions are favorable.
+- **Quant and strategy research**: turn trading ideas into hypotheses, check the data, run backtests with realistic costs, and audit the results before any capital is put at risk.
 
-The goal is not to outsource buy/sell decisions to AI. The goal is to structure market review, risk management, trade planning, journaling, and continuous improvement. It is open source because the workflows, checklists, and review habits behind better trading decisions can improve through shared practice.
+The goal is not to outsource buy/sell decisions to AI. The goal is to structure market review, risk management, strategy research, trade planning, journaling, and continuous improvement. It is open source because the workflows, checklists, and review habits behind better trading decisions can improve through shared practice.
 
 This is not a signal service or a promise of profitability. It is a toolkit for traders who want to build a better decision process.
 
@@ -40,8 +41,9 @@ This repository is designed for:
 - Dividend and ETF investors who want structured portfolio review
 - Traders who want to manage risk before finding trade candidates
 - Investors who want to journal and improve their decision process
+- Individual researchers who want to test systematic strategy ideas with costs, out-of-sample checks, and a record of every trial
 
-It is not designed for fully automated trading, signal outsourcing, or short-term scalping.
+It is not designed for live auto-trading bots, signal outsourcing, or short-term scalping. The research skills test and audit strategies; they do not place orders.
 
 ## Which Setup Fits You
 
@@ -64,6 +66,22 @@ New users should start with one of these operational workflows. Each link points
 | Find swing candidates only when risk is allowed | [`swing-opportunity-daily`](workflows/swing-opportunity-daily.yaml) ([sample](examples/workflows/swing-opportunity-daily/sample-run/)) | vcp-screener, drawdown-circuit-breaker, technical-analyst, position-sizer, trader-memory-core, pre-trade-discipline-gate | FMP for screeners; local state for risk and discipline gates |
 | Record and learn from every closed trade | [`trade-memory-loop`](workflows/trade-memory-loop.yaml) | trader-memory-core, signal-postmortem | No API for manual path |
 | Review monthly performance and adjust rules | [`monthly-performance-review`](workflows/monthly-performance-review.yaml) ([sample](examples/workflows/monthly-performance-review/sample-run/)) | trader-memory-core, signal-postmortem, backtest-expert | No API for manual path |
+
+### Quant and Strategy Research Path
+
+To research a systematic strategy, start with [`strategy-research-pipeline`](workflows/strategy-research-pipeline.yaml). It runs offline on a dated local daily (EOD) OHLCV parquet file, for long-side US equity ideas, and needs no paid API. It detects research tickets and hints; the backtest itself is a separate run.
+
+The newer research skills are experimental or beta, and each has its own input requirements. They can be used one by one, in roughly this order. The research journal is opened first and kept open throughout:
+
+1. `strategy-research-journal`: before any test, record the hypothesis, evaluation protocol, holdout, and search plan. Append every trial, revision, holdout view, and rejection as it happens; records imported later never count as predeclared
+2. `quant-method-selector`: design the study and pick the methods and baselines
+3. `data-quality-checker`: check a research_panel 1.0 snapshot before any study uses it
+4. `cross-sectional-edge-miner` / `event-edge-miner`: look for evidence on that checked snapshot. `event-edge-miner` covers post-earnings drift and also needs release timestamps and consensus vintages
+5. `manifoldbt-backtester`: run a simple single-symbol, long-only rule (SMA, EMA or RSI, with fees and slippage) over an OHLCV CSV or Parquet file, then score it with `backtest-expert`. Requires `pip install manifoldbt`
+6. `trading-strategy-auditor`: audit a completed backtest. A Standard Audit needs a dated NAV or net-return series and a comparator series; manifoldbt's JSON supplies summary metrics only
+7. `strategy-research-journal`: review the record (trial counts, holdout protection, rejections) and log the selection or rejection with its reasons. The research disposition itself comes from the auditor
+
+These steps are separate runs today. Connecting them into one workflow, with a worked example, is on the [roadmap](PROJECT_VISION.md#15-near-term-priorities).
 
 See [`workflows/README.md`](workflows/README.md) for how to read a manifest and run it manually. For a one-page "which workflow fits my situation?" guide, see [Find Your Workflow](docs/en/find-your-workflow.md) ([日本語](docs/ja/find-your-workflow.md)).
 

@@ -9,11 +9,12 @@
 
 Claude Trading Skills は、作者自身が AI を使って自分のトレードプロセスを改善したいと考えたことから始まりました。
 
-Claude Trading Skills は、時間制約のある個人投資家が、Claude を使って投資・トレード判断を仕組み化するための Claude Skills 集です。
+Claude Trading Skills は、個人投資家・トレーダーの投資判断と、システマティック戦略の研究・検証を支える Claude Skills 集です。2本の柱があります。
 
-長期投資、ETF、配当株を Core としつつ、相場環境が整ったときには Satellite として規律あるスイングトレードで追加リターンを狙う投資家を主対象にしています。
+- **投資・裁量トレード**: 長期投資、ETF、配当株を Core とし、相場環境が整ったときだけ Satellite として規律あるスイングトレードを行う。
+- **Quant・戦略研究**: トレードのアイデアを仮説にし、データを確かめ、現実的なコストでバックテストし、結果を監査する。資金を投じるのは、その後にする。
 
-目的は、AI に売買判断を丸投げすることではありません。市場確認、リスク管理、トレード計画、記録、振り返りを再現可能なプロセスにすることです。より良いトレード判断を支えるワークフロー、チェックリスト、振り返りの習慣は、共有された実践を通じて改善できると考えているため、オープンソースとして公開しています。
+目的は、AI に売買判断を丸投げすることではありません。市場確認、リスク管理、戦略研究、トレード計画、記録、振り返りを再現可能なプロセスにすることです。より良いトレード判断を支えるワークフロー、チェックリスト、振り返りの習慣は、共有された実践を通じて改善できると考えているため、オープンソースとして公開しています。
 
 これは売買シグナル配信や利益保証のためのプロジェクトではありません。より良い判断プロセスを作りたいトレーダーのための道具箱です。
 
@@ -40,8 +41,9 @@ English README is available at [`README.md`](README.md).
 - 配当株、ETF、保有株を定期的に点検したい人
 - 銘柄探しより先に、市場環境とリスクを確認したい人
 - トレードを記録し、振り返りから改善したい人
+- コスト、アウトオブサンプルの確認、すべての試行の記録を含めて、システマティック戦略のアイデアを検証したい人
 
-完全自動売買、売買シグナルの丸投げ、短期スキャルピングを主目的にする人向けではありません。
+実口座で動く自動売買ボット、売買シグナルの丸投げ、短期スキャルピングを主目的にする人向けではありません。研究系のスキルは戦略を検証・監査するもので、注文は出しません。
 
 ## 環境ごとの始め方
 
@@ -64,6 +66,22 @@ English README is available at [`README.md`](README.md).
 | 相場環境が許すときだけスイング候補を探す | [`swing-opportunity-daily`](workflows/swing-opportunity-daily.yaml)（[実行例](examples/workflows/swing-opportunity-daily/sample-run/)） | vcp-screener, drawdown-circuit-breaker, technical-analyst, position-sizer, trader-memory-core, pre-trade-discipline-gate | FMP 必須。リスク/規律ゲートはローカル state |
 | 約定後にトレードを記録して学ぶ | [`trade-memory-loop`](workflows/trade-memory-loop.yaml) | trader-memory-core, signal-postmortem | API なし可 |
 | 月次でパフォーマンスとルールを見直す | [`monthly-performance-review`](workflows/monthly-performance-review.yaml)（[実行例](examples/workflows/monthly-performance-review/sample-run/)） | trader-memory-core, signal-postmortem, backtest-expert | API なし可 |
+
+### Quant・戦略研究の始め方
+
+システマティック戦略を研究するなら、[`strategy-research-pipeline`](workflows/strategy-research-pipeline.yaml) から始めてください。日付を特定できるローカルの日足 OHLCV parquet ファイルを使い、オフラインで動きます。対象は米国株のロング側のアイデアで、有料 API は不要です。研究チケットとヒントを見つけるところまでを扱い、バックテストは別途実行します。
+
+新しい研究スキルは experimental か beta の段階で、スキルごとに必要な入力があります。おおむね次の順で、1つずつ使えます。研究記録は最初に始め、最後まで追記し続けます。
+
+1. `strategy-research-journal`: 検証の前に、仮説、検証の条件、ホールドアウト、探索の計画を記録する。試行、修正、ホールドアウトの閲覧、棄却は、そのつど追記する。後から取り込んだ記録は、事前の宣言として扱われない
+2. `quant-method-selector`: 研究を設計し、手法とベースラインを選ぶ
+3. `data-quality-checker`: 研究に使う前に、research_panel 1.0 のスナップショットを確かめる
+4. `cross-sectional-edge-miner` / `event-edge-miner`: 確かめたスナップショットで証拠を探す。`event-edge-miner` は決算後ドリフトを扱い、発表時刻とコンセンサスの履歴も必要
+5. `manifoldbt-backtester`: 単一銘柄・ロングのみの単純なルールを、手数料とスリッページを含めて OHLCV の CSV か Parquet でバックテストし、`backtest-expert` で採点する。ルールは SMA、EMA、RSI のいずれかで、`pip install manifoldbt` が必要
+6. `trading-strategy-auditor`: 完了したバックテストを監査する。標準監査 (Standard Audit) には、日付付きの NAV か純リターンの系列と、比較対象の系列が必要。manifoldbt の JSON に入っているのは集計指標だけ
+7. `strategy-research-journal`: 試行回数、ホールドアウトの保護、棄却を点検し、採用か棄却かを理由とともに記録する。研究としての判定は監査のスキルが出す
+
+今は、それぞれを別々に実行します。1つのワークフローにつなぎ、実例を付けることは[ロードマップ](PROJECT_VISION.ja.md#15-短期優先事項)にあります。
 
 manifest の読み方や手動実行手順は [`workflows/README.md`](workflows/README.md) を参照してください。「自分の状況にどのワークフローが合うか」を 1 ページで知りたい場合は [ワークフローの選び方](docs/ja/find-your-workflow.md)（[English](docs/en/find-your-workflow.md)）を参照してください。
 
