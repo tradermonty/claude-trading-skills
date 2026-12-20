@@ -573,37 +573,46 @@ def _validate_equity_actual_prices(thesis: dict, *, allow_legacy_short: bool = F
             )
 
 
-def _validate_invalidated_remainder(thesis: dict, position: dict) -> None:
-    """An INVALIDATED position may keep open quantity only when it is recorded unpriced.
+def _legacy_invalidation(exit_data: dict, last: dict, outcome: dict) -> bool:
+    """Recognize the old terminate() fallback, never a priced, dated ledger exit."""
+    if exit_data.get("exit_reason") != "invalidated" or last.get("status") != "INVALIDATED":
+        return False
+    if set(last) != {"at", "status", "reason"} or not last["reason"].startswith("invalidated: "):
+        return False
+    if "unpriced_shares" in outcome or "unpriced_contracts" in outcome:
+        return False
+    # With a price but no date the old writer could store incorrect P&L.
+    # Keep that distinct from no price. Neither case authorizes a rewrite.
+    return exit_data.get("actual_price") is None or exit_data.get("actual_date") is None
 
-    The final ledger entry or outcome must carry ``unpriced_shares`` (equity) or
-    ``unpriced_contracts`` (futures) equal to the open remainder. A terminal thesis
-    must not silently keep shares or contracts that were never priced.
-    """
+
+def _validate_invalidated_remainder(thesis: dict, position: dict, *, persisted: bool) -> None:
+    """Check every recorded remainder. Only readers accept the pre-#1189 shape."""
+    futures = _is_futures(thesis)
+    field = "quantity_remaining" if futures else "shares_remaining"
+    remaining = position.get(field)
+    if remaining is None or remaining == 0:
+        return
     history = thesis.get("status_history") or []
     last = history[-1] if history else {}
     outcome = thesis.get("outcome") or {}
-    if _is_futures(thesis):
-        remaining = position.get("quantity_remaining")
-        marker = outcome.get("unpriced_contracts")
-        if marker is None:
-            marker = last.get("unpriced_contracts")
-        field = "quantity_remaining"
-    else:
-        remaining = position.get("shares_remaining")
-        marker = outcome.get("unpriced_shares")
-        if marker is None:
-            marker = last.get("unpriced_shares")
-        field = "shares_remaining"
-    if remaining is not None and remaining > 0 and marker != remaining:
+    if persisted and _legacy_invalidation(thesis.get("exit", {}), last, outcome):
+        return
+
+    marker = "unpriced_contracts" if futures else "unpriced_shares"
+    other = "unpriced_shares" if futures else "unpriced_contracts"
+    markers = [record[marker] for record in (outcome, last) if marker in record]
+    if not markers or any(m != remaining for m in markers) or other in outcome or other in last:
         raise ValueError(
             f"INVALIDATED thesis keeps {field}={remaining} without recording the "
             "remainder as unpriced"
         )
 
 
-def _validate_thesis(thesis: dict, *, allow_legacy_short: bool = False) -> None:
-    """JSON Schema + business invariants. Called by _save_thesis()."""
+def _validate_thesis(
+    thesis: dict, *, allow_legacy_short: bool = False, persisted: bool = False
+) -> None:
+    """Schema and business invariants. Saves always use strict remainder validation."""
     schema = _get_schema()
     validator = Draft7Validator(schema, format_checker=_FORMAT_CHECKER)
     errors = sorted(validator.iter_errors(thesis), key=lambda e: list(e.path))
@@ -735,7 +744,7 @@ def _validate_thesis(thesis: dict, *, allow_legacy_short: bool = False) -> None:
         exit_date = exit_data.get("actual_date")
         if entry_date and exit_date and _parse_dt(exit_date) < _parse_dt(entry_date):
             raise ValueError("exit.actual_date must be >= entry.actual_date")
-        _validate_invalidated_remainder(thesis, position)
+        _validate_invalidated_remainder(thesis, position, persisted=persisted)
 
     # -- status_history monotonic check --
     history = thesis.get("status_history", [])
@@ -754,12 +763,14 @@ def _validate_thesis(thesis: dict, *, allow_legacy_short: bool = False) -> None:
         )
 
 
-def validate_thesis(thesis: dict) -> None:
+def validate_thesis(thesis: dict, *, persisted: bool = False) -> None:
     """Supported validation API: check schema and business invariants.
 
     Return None on success without modifying the input or persisted state.
+    Use persisted=True only when reading historical files that may predate
+    invalidation markers. This does not verify their historical P&L.
 
     Raises:
         ValueError: If schema validation or a business invariant fails.
     """
-    _validate_thesis(thesis)
+    _validate_thesis(thesis, persisted=persisted)

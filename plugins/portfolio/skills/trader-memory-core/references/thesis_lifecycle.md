@@ -83,8 +83,25 @@ Any non-terminal status can transition to `INVALIDATED`:
   the event date). Without a price, P&L already realized by trims stays in
   `outcome` and the open remainder is recorded as `unpriced_shares` (or
   `unpriced_contracts` for futures) on the final ledger entry and in `outcome`.
-  A terminal `INVALIDATED` record may keep an open remainder only when it is
-  recorded as unpriced.
+  New writes require an explicit unpriced marker for any open remainder.
+
+### Reading invalidations saved before #1189
+
+`doctor`, `rebuild-index` and the position exporter accept the older, plain
+invalidation entry when the exit price or exit date is absent. They preserve
+the YAML and exclude the terminal record from open positions. They do not
+repair historical P&L. If the record was previously omitted during a rebuild,
+run `rebuild-index` again and check `doctor`.
+
+- Without a price, the old outcome can omit realized trims.
+- With a price but no exit date, the old equity writer could use the original
+  share count, and the futures writer could leave the outcome empty.
+
+Check the trim ledger and execution records before relying on those outcomes.
+To inspect that legacy format with the library, use
+`validate_thesis(thesis, persisted=True)`. Default validation and all saves
+remain strict. A record with contradictory remainder markers fails even when
+read as a persisted record.
 
 ## CLI Access
 

@@ -2317,3 +2317,54 @@ def test_cli_open_position_direct_contracts(tmp_path: Path):
     assert t["status"] == "ACTIVE"
     assert t["position"]["quantity"] == 2
     assert t["position"]["direction"] == "SHORT"
+
+
+@pytest.mark.parametrize("futures", [False, True])
+@pytest.mark.parametrize("trimmed", [False, True])
+@pytest.mark.parametrize("exit_price", [None, 90.0])
+def test_rebuild_preserves_pre_1189_invalidations(tmp_path, futures, trimmed, exit_price):
+    """Reproduce the stored form from before the terminal remainder markers."""
+    tid = _active_futures(tmp_path, 4, entry_price=100) if futures else _active_equity(tmp_path, 4)
+    if trimmed:
+        thesis_store.trim(tmp_path, tid, 2, 120, "2026-05-10")
+    thesis = thesis_store.get(tmp_path, tid)
+    thesis["status"] = "INVALIDATED"
+    thesis["exit"].update(exit_reason="invalidated", actual_price=exit_price, actual_date=None)
+    thesis["status_history"].append(
+        {"status": "INVALIDATED", "at": "2026-05-20T00:00:00Z", "reason": "invalidated: old"}
+    )
+    if exit_price is not None and not futures:
+        # Old equity termination used original shares even after a trim. Do not
+        # silently relabel the price as missing or recompute the historical P&L.
+        thesis["outcome"].update(pnl_dollars=-40.0, pnl_pct=-10.0)
+    path = tmp_path / f"{tid}.yaml"
+    path.write_text(yaml.safe_dump(thesis), encoding="utf-8")
+    original = path.read_bytes()
+
+    assert tid in thesis_store.rebuild_index(tmp_path)["theses"]
+    assert thesis_store.validate_state(tmp_path)["ok"]
+    assert thesis_store.query(tmp_path, status="INVALIDATED")[0]["thesis_id"] == tid
+    assert thesis_store.get(tmp_path, tid) == thesis
+    with pytest.raises(ValueError, match="remainder as unpriced"):
+        thesis_store.validate_thesis(thesis)
+    with pytest.raises(ValueError, match="remainder as unpriced"):
+        thesis_store._save_thesis(tmp_path, thesis)
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("futures", [False, True])
+def test_legacy_read_never_excuses_inconsistent_invalidation(tmp_path, futures):
+    tid = _active_futures(tmp_path, 4) if futures else _active_equity(tmp_path, 4)
+    thesis = thesis_store.terminate(tmp_path, tid, "INVALIDATED", "reason")
+    marker = "unpriced_contracts" if futures else "unpriced_shares"
+    path = tmp_path / f"{tid}.yaml"
+    thesis["status_history"][-1][marker] = 3
+    path.write_text(yaml.safe_dump(thesis), encoding="utf-8")
+    assert thesis_store.validate_state(tmp_path)["schema_errors"]
+    assert tid not in thesis_store.rebuild_index(tmp_path)["theses"]
+
+    del thesis["status_history"][-1][marker]
+    del thesis["outcome"][marker]
+    thesis["exit"].update(actual_price=90, actual_date="2026-05-20T00:00:00Z")
+    path.write_text(yaml.safe_dump(thesis), encoding="utf-8")
+    assert tid not in thesis_store.rebuild_index(tmp_path)["theses"]

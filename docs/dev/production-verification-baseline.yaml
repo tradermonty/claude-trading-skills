@@ -832,21 +832,21 @@ skills:
       value: passed
       rationale: "thesis.schema.json validation, financial inputs, equity and futures lifecycles, ingest, review, CLI and concurrent store tests passed. The export checks full records against the index and account map and verifies remaining shares by rounding after each trim. Tests assert the exact JSON snapshot, fractional remainders, the verified empty case, error handling, unchanged inputs and refusal to overwrite a previous export."
       evidence:
-      - inputs_sha256: f4a5f2f4e9d963dd6e87ed214a0d3889a4c21649d9bf5b0b5ebbc7ae8c29eeb2  # pragma: allowlist secret
-      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 880 passed on Python 3.14.3 with pytest 9.0.2)
-      - tests: skills/trader-memory-core/scripts/tests/test_export_memory_positions.py (35 cases), test_thesis_store.py and test_thesis_store_futures.py (#1189 partial-close invalidation regressions), and the existing suite including test_issue847_index_consistency.py
-      - export_memory_positions_sha256: 471e6dbdd5a1b77eafbc9f2f793ca362a0ccefb8df234d60703bf3d62d5aad09  # pragma: allowlist secret
-      - test_export_memory_positions_sha256: eab4b5592eb141bfd75da61b94595825dc4327cca5dd024091bf46d66e226235  # pragma: allowlist secret
+      - inputs_sha256: 460806f9dba52bac50dcb79b11b5e2942b4decf3fc18a4f24d317212ca709578  # pragma: allowlist secret
+      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 891 passed on Python 3.12.10 with pytest 9.2.0)
+      - tests: skills/trader-memory-core/scripts/tests/test_export_memory_positions.py (36 cases), test_thesis_store.py and test_thesis_store_futures.py (#1189 partial-close invalidation regressions), and the existing suite including test_issue847_index_consistency.py
+      - export_memory_positions_sha256: 95b52c36a9d35bf4706367d0571d50840cd6546b75fe201c85a11b9b23909169  # pragma: allowlist secret
+      - test_export_memory_positions_sha256: 6b16cb03a16acf26b543620118792e3bda0c37ee5fec78a22056295ae27b7ab5  # pragma: allowlist secret
       - thesis_store_sha256: 30f59519e6ca1253ff928cd78ed611c12ca7432424118037941876b582f1c054  # pragma: allowlist secret
       - locking_sha256: 7ea90488a29c0c790ae5d645fbd995e9dd331c702eb548e8acbd2dca573ded89  # pragma: allowlist secret
-      - persistence_sha256: b6099b3d4f21b1dc2994bc66330d98b820dfb1e458e73df35b99f4c2c67cadb1  # pragma: allowlist secret
+      - persistence_sha256: abc5a535c6754bd747579d0e9a0c13ccf112633ea39ee7f9441949520d3fde9a  # pragma: allowlist secret
       - positions_equity_sha256: 5895b827e006e3b89c3977f360320f906e75bcfdaf08c0a6f0e4d29fc73ef1b6  # pragma: allowlist secret
       - positions_futures_sha256: cde6e9aa486f97dd32f9868214a522095550013f7efd8178f374bb47163b9340  # pragma: allowlist secret
-      - validation_sha256: b79e16f3ee2b87d5b5c6d309ad0f4ec33d9901a0d91267af8afc5600d1e261d8  # pragma: allowlist secret
+      - validation_sha256: d61b598834a3404929c48846506268229cdd70afe5d9b60c6fb6c0b5f9c0a6bc  # pragma: allowlist secret
       - thesis_schema_sha256: 119bd21c28fc5d6ca23cf0a303f8129082d3e6a78160c8e34ec72e53b5c08483  # pragma: allowlist secret
-      - queries_sha256: 642bf9b3e3dd554238a214d6161d16588e0641b2ea6f167c0e397d7f8beca0de  # pragma: allowlist secret
-      - assessed_base_commit: 1f3f13a22087fe3cc75bd0eed1e33127f3ab5506  # pragma: allowlist secret
-      - assessed_change: Issue #1189 keeps trim P&L on partial-close invalidation, defaults the exit date to the event date when priced, and records an unpriced remainder. Source digests identify the assessed files.
+      - queries_sha256: 6bef1c75805424d5623e64bb820c1cdbb552e39dd4d6abb2f97bd872366ed219  # pragma: allowlist secret
+      - assessed_base_commit: 4e2be21f5a117253e8922479d050134262669c3b  # pragma: allowlist secret
+      - assessed_change: Issue #1189 keeps trim P&L on partial-close invalidation, defaults the exit date to the event date when priced, and records an unpriced remainder. Read paths preserve legacy invalidations without rewriting history. New saves require consistent remainder markers.
       - assessed_date: '2026-12-20'
     workflow_contract:
       value: passed
