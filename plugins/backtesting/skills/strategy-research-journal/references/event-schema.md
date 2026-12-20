@@ -88,7 +88,7 @@ A record ranks at the sequence number where its **deciding value** was last set.
 |---|---|---|
 | history scope | `history_scope_declared` of the family | `family_id`, `trials_completeness`, `holdout_access_completeness`, `covers_since` |
 | effective-trials estimate | `effective_trials_estimated` of the family | `family_id`, `value`, `method`, `base_trial_count` |
-| trial budget | `revision_declared` that declares `content.search.trial_budget`, on a hypothesis of the family | `content.search.trial_budget` and the family of the revision's hypothesis |
+| trial budget | `revision_declared` that declares `content.search.trial_budget`, on a hypothesis of the family | `content.search.trial_budget` and the family of the revision's `hypothesis_id`, as set by the revision's own events. A correction of the hypothesis that moves it to another family does not re-rank its revisions |
 | status | `paused`, `resumed` or `archived` naming the target | `target_id` |
 
 Status is `paused`, `active` after `resumed`, or `archived`, from the winning decision, and `active` when no decision names the target. A budget's `source` is the winning revision. An as-of snapshot applies the same rule to the log as it stood at that time.
