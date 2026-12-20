@@ -155,7 +155,8 @@ A maintainer test found that varying exposure by these signals barely changed
 index-level returns (S&P 500, Nasdaq, RSP, SPY, QQQ) versus holding the same
 average exposure. The ceiling judges whether the environment supports adding
 individual-stock positions; it is not an index trading signal. See
-`references/exposure_framework.md`.
+`references/exposure_framework.md`. The point-in-time replay and cap-constant
+sensitivity results (#926) are in `references/market_status_cap_sensitivity.md`.
 
 ### Step 3: Interpret the Market Posture Summary
 
@@ -241,6 +242,7 @@ Reports are saved to `reports/` with filenames `exposure_posture_YYYY-MM-DD_HHMM
 - `scripts/sector_contract.py` -- Sector input validation and versioned score translation
 - `references/exposure_framework.md` -- Scoring rules and threshold definitions
 - `references/regime_exposure_map.md` -- Regime-to-exposure ceiling mappings
+- `references/market_status_cap_sensitivity.md` -- Point-in-time replay and cap-constant sensitivity (#926)
 
 ## Key Principles
 

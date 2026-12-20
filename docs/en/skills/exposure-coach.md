@@ -206,7 +206,8 @@ A maintainer test found that varying exposure by these signals barely changed
 index-level returns (S&P 500, Nasdaq, RSP, SPY, QQQ) versus holding the same
 average exposure. The ceiling judges whether the environment supports adding
 individual-stock positions; it is not an index trading signal. See
-`references/exposure_framework.md`.
+`references/exposure_framework.md`. The point-in-time replay and cap-constant
+sensitivity results (#926) are in `references/market_status_cap_sensitivity.md`.
 
 ### Step 3: Interpret the Market Posture Summary
 
@@ -236,6 +237,7 @@ Map the posture recommendation to portfolio actions:
 
 - `skills/exposure-coach/references/exposure_framework.md`
 - `skills/exposure-coach/references/regime_exposure_map.md`
+- `skills/exposure-coach/references/market_status_cap_sensitivity.md`
 
 **Scripts:**
 

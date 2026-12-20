@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "purpose": "Point-in-time replay and sensitivity analysis of the exposure-coach market-status cap overlay (issue #926)",
+  "source": {
+    "provider": "Financial Modeling Prep (FMP) stable API",
+    "endpoint": "https://financialmodelingprep.com/stable/historical-price-eod/full",
+    "symbols": {
+      "sp500": "^GSPC",
+      "nasdaq": "^IXIC"
+    },
+    "fetched_at": "2026-12-20",
+    "columns": ["date", "open", "high", "low", "close", "volume"],
+    "files": {
+      "sp500": "inputs/gspc.csv",
+      "nasdaq": "inputs/ixic.csv"
+    },
+    "rows": {
+      "sp500": 2254,
+      "nasdaq": 2254
+    },
+    "sha256": {
+      "sp500": "3ed28b87aa984b32cded8d55313d56032b3109f64049cf15dfcdf0447010d244",
+      "nasdaq": "62ec30c9a97d2dcd02129c2d29a640d07a620baa5383226c6a018d03e01b3041"
+    }
+  },
+  "window": {
+    "start": "2018-02-02",
+    "end": "2026-12-18",
+    "warmup_sessions_excluded": 22
+  },
+  "forward_horizons_sessions": [20, 40],
+  "drawdown_event_threshold_pct": -10.0,
+  "baseline": {
+    "ceiling_pct": 100,
+    "recommendation": "NEW_ENTRY_ALLOWED"
+  },
+  "regimes": {
+    "normal_uptrend": {
+      "type": "date_range",
+      "start": "2023-01-03",
+      "end": "2024-12-31",
+      "description": "Two years of mostly confirmed uptrend sessions (normal market)"
+    },
+    "sharp_drawdown": {
+      "type": "date_range",
+      "start": "2020-02-19",
+      "end": "2020-03-23",
+      "description": "COVID-19 crash from the February peak to the March closing low"
+    },
+    "failed_rally": {
+      "type": "date_range",
+      "start": "2022-01-03",
+      "end": "2022-10-12",
+      "description": "2022 bear market with repeated failed rallies"
+    },
+    "v_shaped_recovery": {
+      "type": "date_range",
+      "start": "2020-03-24",
+      "end": "2020-08-31",
+      "description": "Post-crash V-shaped recovery back to new highs"
+    },
+    "shortened_sessions": {
+      "type": "early_close_and_next",
+      "description": "Early-close NYSE sessions and the session immediately after each one (the FTD volume reference spans both)"
+    }
+  },
+  "notes": [
+    "Bars are daily index closes; the replay feeds each session only the bars up to and including that session.",
+    "Forward outcomes use later bars and are used only for descriptive outcome statistics, never as replay inputs.",
+    "The 22 sessions from 2018-01-02 through 2018-02-01 are warm-up for the FTD state machine (no qualifying correction seen yet) and are excluded from statistics.",
+    "Sessions near the end without a full forward horizon are excluded from that horizon's outcome statistics."
+  ]
+}
