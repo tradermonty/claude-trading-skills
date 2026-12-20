@@ -205,7 +205,7 @@ Read `annual_dividend_basis` in result rows and JSON metadata (`regular_complete
 
 ### Missing evidence and empty results
 
-Missing/null or invalid eligible dividend payments are missing evidence, not a measured CAGR rejection. A valid empty dividend history remains a rejection. Unavailable leverage or current-ratio evidence alone remains unresolved and is not counted in `health_excluded`; a measured health failure still rejects the stock. An empty run with an unresolved candidate emits `ZERO_RESULT_REASON=incomplete_evaluation` to stderr and exits 1. Fully measured rejections exit 0. Non-empty rankings keep their existing ordering.
+Missing/null or invalid eligible dividend payments are missing evidence, not a measured CAGR rejection. An empty dividend history (`missing_data`) or fewer than four consecutive completed dividend years (`insufficient_history`) is also unresolved, so a zero-result run containing such a symbol exits 1 with `incomplete_evaluation`. This is not a provider failure: the screener cannot tell a non-payer from a missing response. FMP-only mode has no dividend pre-filter, so such runs usually report partial coverage; `--use-finviz` pre-filters on yield and dividend growth. With `--min-div-growth 0`, a 0.0% CAGR passes the dividend gate. Unavailable leverage or current-ratio evidence alone remains unresolved and is not counted in `health_excluded`; a measured health failure still rejects the stock. An empty run with an unresolved candidate emits `ZERO_RESULT_REASON=incomplete_evaluation` to stderr and exits 1. Fully measured rejections exit 0. Non-empty rankings keep their existing ordering.
 
 ### Evaluation coverage
 
