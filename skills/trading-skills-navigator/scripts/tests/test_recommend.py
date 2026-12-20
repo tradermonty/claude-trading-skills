@@ -627,6 +627,20 @@ def test_honest_gap_returns_suggested_skills(repo_metadata: dict[str, Any]) -> N
         "I want to short sell",
         "help me short TSLA with 1% of my portfolio at risk",
         "I want to short stocks in my portfolio",
+        "short selling TSLA",
+        "Short TSLA",
+        "short $TSLA",
+        "short $tsla",
+        "I would like to short Tesla",
+        "I'd like to short",
+        "how do you short a stock",
+        "short-sell NVDA",
+        "I want to sell short",
+        "best stocks to short",
+        "should I short NVDA here",
+        "let's short NVDA",
+        "Short BRK.B",
+        "short sale of NVDA",
     ],
 )
 def test_plain_short_requests_reach_the_short_strategy_gap(
@@ -637,6 +651,49 @@ def test_plain_short_requests_reach_the_short_strategy_gap(
     assert r["routing_diagnostics"]["candidate_personas"][0] == "short-strategy-trader"
     assert r["primary_workflow"] is None
     assert r["honest_gap"] is True
+
+
+# "short" used as an adjective or inside a compound must keep the route that
+# origin/main gives (None = no persona matched, so the default regime route).
+_SHORT_ADJECTIVE_ROUTES = [
+    ("I want a short list of dividend stocks", "dividend-long-term-investor"),
+    ("I need a short list of dividend stocks", "dividend-long-term-investor"),
+    ("I want a short summary of my portfolio", "dividend-long-term-investor"),
+    ("I need a short answer on dividends", "dividend-long-term-investor"),
+    ("we short listed three dividend stocks", "dividend-long-term-investor"),
+    ("long story short I want swing trades", "swing-trader"),
+    ("can short holding periods work for swing trades", "swing-trader"),
+    ("how short should my holding period be for swing trades", "swing-trader"),
+    ("we need a short checklist before earnings", None),
+    ("when short interest is high which stocks squeeze", None),
+    ("how short is the weekly review", None),
+    ("short PDF report of my portfolio", "dividend-long-term-investor"),
+    ("give me a short PDF of my dividend portfolio", "dividend-long-term-investor"),
+    ("short ETF list", None),
+    ("short AND simple", None),
+    ("short FOMC summary", None),
+    ("short US treasuries duration for my core portfolio", None),
+    ("I need a short ETF list for my core portfolio", None),
+    ("I want a short-term plan", None),
+    ("sell short-dated options", None),
+    ("short interest", None),
+    ("earnings reaction short", None),
+    ("SHORT SUMMARY PLEASE", None),
+    ("I WANT A SHORT TERM PLAN", None),
+    ("I want to short list candidates", None),
+    ("due to short interest in the sector which stocks are interesting", None),
+    ("the short circuit in my script", None),
+    ("a short change in plan", None),
+]
+
+
+@pytest.mark.parametrize(("query", "expected"), _SHORT_ADJECTIVE_ROUTES)
+def test_short_as_adjective_keeps_the_pre_existing_route(query: str, expected: str | None) -> None:
+    from recommend import match_personas
+
+    matches = [p.name for p in match_personas(query)]
+    assert (matches[0] if matches else None) == expected
+    assert "short-strategy-trader" not in matches
 
 
 def test_short_term_phrases_keep_their_neighbouring_routes(repo_metadata: dict[str, Any]) -> None:

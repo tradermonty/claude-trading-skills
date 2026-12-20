@@ -363,33 +363,62 @@ def _has_option_intent(norm: str) -> bool:
 
 
 # Plain short-selling requests ("I want to short", "how to short a stock",
-# "short TSLA"). "short-term" and "short term" are not short-side intent: they
-# belong to the core/satellite and swing personas.
+# "short TSLA"). "short" must be used as a verb or as the object of a sell:
+# adjective uses ("a short list", "a short summary", "short interest") and
+# "short-term" / "short term" stay on their pre-existing routes.
 _SHORT_NOT_TERM = r"short(?![\w-])(?!\s+term\b)"
+# Compounds after the verb form: "short list", "short circuit", "short cut", ...
+_SHORT_COMPOUND = (
+    r"(?!\s+(?:lists?|listed|listing|circuits?|changed?|cuts?|interest(?!\s+rates?))\b)"
+)
 _SHORT_INTENT_VERB = re.compile(
-    r"\b(?:want|wanna|wants|wanted|need|needs|plan|planning|going|gonna|try|trying|learn|"
-    r"learning|help|ready|wish|how|when|where|should|can|could|will|would|might|may|shall|"
-    r"must|let'?s|i'?d|i|we|they)\b"
-    r"(?:\s+(?:me|us|to|do|i|we|can|should|a|the)){0,3}\s+" + _SHORT_NOT_TERM
+    r"\b(?:to|let[’']?s|i|we|you|they|help\s+(?:me|us))\s+" + _SHORT_NOT_TERM + _SHORT_COMPOUND
 )
 _SHORT_INTENT_OBJECT = re.compile(
     r"^"
     + _SHORT_NOT_TERM
     + r"\s+(?:a\s+stock|stocks?|it|this|that|the\s+(?:market|stock|ticker)|sell)\b"
 )
-_SHORT_INTENT_TICKER = re.compile(r"\bshort\s+[A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?\b")
-_SHORT_TERM_PHRASE = re.compile(r"\bshort[\s-]+term\b")
+_SHORT_INTENT_SELL = re.compile(
+    r"\bshort[\s-]+(?:sell|sales?)(?![\w-])(?!\s+off\b)"
+    r"|\bsell(?:ing)?\s+" + _SHORT_NOT_TERM
+)
+# Raw-query ticker form: "short" or "Short" (never all-caps "SHORT") followed by
+# an optional "$" and a ticker. Without "$" the ticker must be uppercase.
+_SHORT_INTENT_TICKER = re.compile(
+    r"\b[Ss]hort\s+(?P<dollar>\$)?(?P<sym>[A-Za-z]{1,5}(?:\.[A-Za-z]{1,2})?)(?![\w$])"
+)
+# Uppercase words that follow "short" without naming a ticker ("short PDF").
+_SHORT_TICKER_STOPLIST = frozenset(
+    {
+        "A", "I", "AND", "OR", "THE", "FOR", "ETF", "ETFS", "PDF", "FAQ", "QA", "Q", "IPO",
+        "US", "USA", "UK", "EU", "IT", "AI", "CEO", "CFO", "FOMC", "CPI", "GDP", "DTE",
+        "TERM", "VS", "API", "CSV", "JSON", "ON", "OF", "IN", "TO", "IS", "AS", "AT", "BY",
+        "NO", "OK", "PLEASE", "NOW", "ONLY", "ALL", "BUT", "NOT", "YES", "TLDR", "PPT",
+        "XLSX", "DOC", "DOCX", "HTML", "SEC", "FED", "ECB", "BOJ", "PM", "AM",
+    }
+)  # fmt: skip
+
+
+def _has_short_ticker(raw: str) -> bool:
+    for match in _SHORT_INTENT_TICKER.finditer(raw):
+        sym = match.group("sym")
+        if match.group("dollar"):
+            return True
+        if sym.isupper() and sym.split(".")[0] not in _SHORT_TICKER_STOPLIST:
+            return True
+    return False
 
 
 def _has_short_intent(norm: str, raw: str | None = None) -> bool:
-    """A plain short request matched by a verb, an object, or an uppercase ticker."""
-    if _SHORT_INTENT_VERB.search(norm) or _SHORT_INTENT_OBJECT.search(norm):
+    """A plain short request matched by a verb, an object or a ticker form."""
+    if (
+        _SHORT_INTENT_VERB.search(norm)
+        or _SHORT_INTENT_OBJECT.search(norm)
+        or _SHORT_INTENT_SELL.search(norm)
+    ):
         return True
-    return (
-        raw is not None
-        and _SHORT_INTENT_TICKER.search(raw) is not None
-        and _SHORT_TERM_PHRASE.search(norm) is None
-    )
+    return raw is not None and _has_short_ticker(raw)
 
 
 @dataclass(frozen=True)

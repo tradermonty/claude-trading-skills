@@ -61,10 +61,33 @@ otherwise encodes precedence:
 - #1/#2 before everything so "short strategies" / "backtest" are not
   swallowed by accidental keyword overlap. Only #1 remains an honest gap.
 - #1 triggers on short-**selling** phrases ("short strateg", "shorting",
-  "go short", "short position"…) and plain verb forms ("I want to short",
-  "how to short a stock", "short TSLA") — it deliberately does **not** match
-  "short-term" or "short term", so #6 ("separate long-term holdings from
-  short-term risk") still routes to the regime layer.
+  "go short", "short position"…) and plain requests. It deliberately does
+  **not** match "short-term" or "short term", so #6 ("separate long-term
+  holdings from short-term risk") still routes to the regime layer, and it
+  does not match "short" used as an adjective ("a short list", "a short
+  summary", "short interest").
+  The plain-request rule accepts only these forms:
+  - Verb: "short" directly after "to" ("want to short", "stocks to short"),
+    "let's" / "lets", "help me/us", or a subject pronoun I / we / you / they
+    ("should I short", "how do you short"). It is skipped when "short" is
+    followed by list / listed / listing / circuit / change / cut / interest
+    ("we short listed three stocks", "due to short interest"). "short
+    interest rates" stays a short request.
+  - Object: the query starts with "short a stock / stocks / it / this / that /
+    the market|stock|ticker / sell".
+  - Sell forms anywhere: "short sell", "short-sell", "short sale(s)", and
+    "sell short" / "selling short" when "short" is not followed by a word
+    character or hyphen ("sell short-dated options" does not match).
+  - Ticker: "short" or "Short" (not all-caps "SHORT") followed by an
+    uppercase ticker of 1-5 letters with an optional class suffix ("short
+    TSLA", "Short BRK.B"), or any-case ticker after "$" ("short $tsla").
+    Common uppercase non-ticker words are skipped (A, AND, ETF, PDF, FOMC,
+    US, IT, AI, TERM, …; see `_SHORT_TICKER_STOPLIST`).
+  Known limits: lowercase "short tsla" and all-caps queries ("SHORT TSLA")
+  are not matched; real tickers on the stoplist ("short AI", "short IT")
+  are not matched; short intent phrased without these forms ("hedge my
+  portfolio with a short", "bet against Tesla") is not matched. A plain
+  "I want a short ..." adjective phrase keeps whatever route it had before.
 - #9 (swing **and** regime-conditional) before #14 (generic swing): Q1
   ("swing trade only when the market is favorable") → regime first; Q5
   ("do swing trading") → swing directly.

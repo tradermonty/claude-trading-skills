@@ -12,9 +12,11 @@
     {
       "target_persona": "short-strategy-trader",
       "allowed_selected_personas": [
-        "separate-core-satellite"
+        "separate-core-satellite",
+        "dividend-long-term-investor",
+        "swing-trader"
       ],
-      "rationale": "Distinguish short selling from short-term portfolio separation."
+      "rationale": "Distinguish short selling from short-term portfolio separation, and from \"short\" used as an adjective (\"a short list\", \"short PDF\")."
     },
     {
       "target_persona": "strategy-researcher",
@@ -763,6 +765,116 @@
       ],
       "expected_selected_persona": "separate-core-satellite",
       "expected_primary_workflow": "market-regime-daily",
+      "expected_honest_gap": false,
+      "expected_no_api_path": false,
+      "neighbor_of": "short-strategy-trader",
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "hard-negative",
+        "neighbor"
+      ]
+    },
+    {
+      "id": "short-n03",
+      "language": "en",
+      "label": "hard_negative",
+      "query": "I want a short list of dividend stocks",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "dividend-long-term-investor"
+      ],
+      "expected_selected_persona": "dividend-long-term-investor",
+      "expected_primary_workflow": "core-portfolio-weekly",
+      "expected_honest_gap": false,
+      "expected_no_api_path": false,
+      "neighbor_of": "short-strategy-trader",
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "hard-negative",
+        "neighbor"
+      ]
+    },
+    {
+      "id": "short-n04",
+      "language": "en",
+      "label": "hard_negative",
+      "query": "I want a short summary of my portfolio",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "dividend-long-term-investor"
+      ],
+      "expected_selected_persona": "dividend-long-term-investor",
+      "expected_primary_workflow": "core-portfolio-weekly",
+      "expected_honest_gap": false,
+      "expected_no_api_path": false,
+      "neighbor_of": "short-strategy-trader",
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "hard-negative",
+        "neighbor"
+      ]
+    },
+    {
+      "id": "short-n05",
+      "language": "en",
+      "label": "hard_negative",
+      "query": "short PDF report of my portfolio",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "dividend-long-term-investor"
+      ],
+      "expected_selected_persona": "dividend-long-term-investor",
+      "expected_primary_workflow": "core-portfolio-weekly",
+      "expected_honest_gap": false,
+      "expected_no_api_path": false,
+      "neighbor_of": "short-strategy-trader",
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "hard-negative",
+        "neighbor"
+      ]
+    },
+    {
+      "id": "short-n06",
+      "language": "en",
+      "label": "hard_negative",
+      "query": "long story short I want swing trades",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "swing-trader"
+      ],
+      "expected_selected_persona": "swing-trader",
+      "expected_primary_workflow": "swing-opportunity-daily",
+      "expected_honest_gap": false,
+      "expected_no_api_path": false,
+      "neighbor_of": "short-strategy-trader",
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "hard-negative",
+        "neighbor"
+      ]
+    },
+    {
+      "id": "short-n07",
+      "language": "en",
+      "label": "hard_negative",
+      "query": "we short listed three dividend stocks",
+      "target_persona": "short-strategy-trader",
+      "expected_candidate_personas": [
+        "dividend-long-term-investor"
+      ],
+      "expected_selected_persona": "dividend-long-term-investor",
+      "expected_primary_workflow": "core-portfolio-weekly",
       "expected_honest_gap": false,
       "expected_no_api_path": false,
       "neighbor_of": "short-strategy-trader",
