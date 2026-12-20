@@ -18,6 +18,7 @@ from pipeline_common import (
     _text,
     _write_json,
     _write_jsonl,
+    quality_probe_income_statement_enabled,
 )
 from pipeline_enrichment import (
     _is_foreign_private_issuer,
@@ -42,6 +43,7 @@ from pipeline_universe import (
     enrich_listing_from_bulk,
     merge_bulk_rows,
     normalize_estimate_frame,
+    reserved_call_budget,
 )
 from screen_universe import DEFAULTS as SCREEN_DEFAULTS
 from screen_universe import _canonical_line, run_layered
@@ -56,6 +58,7 @@ def execute_pipeline(
     output_dir: Path,
     include_packets: bool = True,
 ) -> PipelineResult:
+    include_income_statement = quality_probe_income_statement_enabled(config)
     output_dir.mkdir(parents=True, exist_ok=True)
     audit_dir = output_dir / "audit"
     raw_dir = output_dir / "provider"
@@ -139,6 +142,13 @@ def execute_pipeline(
         estimate_acquisition_mode = "analyst_estimates_bulk"
     else:
         pre_enrichment_limit = int(config["pre_enrichment_limit"])
+        reserved_calls = reserved_call_budget(
+            quality_probe_limit=int(config["quality_probe_limit"]),
+            exact_liquidity_limit=int(config["exact_liquidity_limit"]),
+            candidate_packet_reserve_calls=int(config["candidate_packet_reserve_calls"]),
+            retry_reserve_calls=int(config["retry_reserve_calls"]),
+            include_income_statement=include_income_statement,
+        )
         effective_seed_limit = compute_effective_seed_limit(
             pre_enrichment_limit=pre_enrichment_limit,
             seed_limit_cap=int(config["seed_limit_cap"]),
@@ -148,18 +158,14 @@ def execute_pipeline(
             exact_liquidity_limit=int(config["exact_liquidity_limit"]),
             candidate_packet_reserve_calls=int(config["candidate_packet_reserve_calls"]),
             retry_reserve_calls=int(config["retry_reserve_calls"]),
+            include_income_statement=include_income_statement,
         )
         estimate_frame, seed_audit = diversified_seed(
             enriched_universe,
             effective_seed_limit,
             run_salt=analysis_as_of.date().isoformat(),
             seed_limit_configured=pre_enrichment_limit,
-            reserved_calls=(
-                int(config["quality_probe_limit"]) * 2
-                + int(config["exact_liquidity_limit"])
-                + int(config["candidate_packet_reserve_calls"])
-                + int(config["retry_reserve_calls"])
-            ),
+            reserved_calls=reserved_calls,
         )
         _write_json(audit_dir / "seed-audit.json", seed_audit)
         estimates_by_symbol: dict[str, list[dict[str, Any]]] = {}
@@ -222,6 +228,7 @@ def execute_pipeline(
         source_id=quality_probe_source_id,
         analysis_as_of=analysis_as_of,
         actual_source_id=f"fmp-income-statement-annual-{analysis_as_of.date().isoformat()}",
+        include_income_statement=include_income_statement,
     )
     _write_json(audit_dir / "quality-probe-audit.json", quality_probe_audit)
     normalized_estimates = mark_sector_profile_exhaustion(

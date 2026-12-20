@@ -176,6 +176,7 @@ def apply_quality_probe(
     analysis_as_of: datetime | None = None,
     actual_source_id: str | None = None,
     return_partial_on_budget: bool = False,
+    include_income_statement: bool = True,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Enrich the top-ranked lane candidates with TTM quality metrics.
 
@@ -199,7 +200,11 @@ def apply_quality_probe(
     budget_error: str | None = None
     interrupted_at: dict[str, str] | None = None
     output: list[dict[str, Any]] = []
-    actual_required = analysis_as_of is not None and hasattr(client, "get_income_statement")
+    actual_required = (
+        include_income_statement
+        and analysis_as_of is not None
+        and hasattr(client, "get_income_statement")
+    )
     for raw in rows:
         row = dict(raw)
         symbol = _symbol(row)
@@ -330,6 +335,8 @@ def apply_quality_probe(
         "actual_eps_source_id": actual_source_id,
         "actual_eps_calls": actual_calls,
         "actual_eps_resolved": actual_resolved,
+        "income_statement_configured": bool(include_income_statement),
+        "income_statement_effective": actual_required,
         "budget_exhausted": budget_error is not None,
         "attempted_symbols": attempted_symbols,
         "completed_symbols": completed_symbols,

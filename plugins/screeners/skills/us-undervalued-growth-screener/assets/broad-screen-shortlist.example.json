@@ -28,10 +28,11 @@
     "user_continue_instruction_allowed": false,
     "selected_set_is_committed": true,
     "max_deep_dive_candidates": 3,
-    "selected_set_sha256": "3a45c382a4cdff829d63e0b378e7705866ca1d689de6ec7934381d30ba359065",
+    "selected_set_sha256": "52b43ca6b87aba999f35fafd9970aaf151bc4244ee41aecf95a8d0b0de8d9868",
     "commitment_payload": {
       "analysis_as_of": "2026-08-22T14:00:00-07:00",
       "max_deep_dive_candidates": 3,
+      "selection_logic_version": "ug-selection-v1",
       "selected_symbols": [
         "ACME",
         "CYCLE",

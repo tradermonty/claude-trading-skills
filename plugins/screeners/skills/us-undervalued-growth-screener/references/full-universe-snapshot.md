@@ -78,6 +78,8 @@ python3 scripts/run_pipeline.py \
   --output-dir reports/us-undervalued-growth-screener
 ```
 
+Setting `quality_probe_income_statement: false` also skips the quality probe's annual income-statement call on this path; there is no seed-reserve calculation here, and the probe audit records `income_statement_effective: false` (provider-marked actuals are preserved). See `references/migration-v3.6-to-v3.6.1.md`.
+
 This stage performs its read-only snapshot preflight before constructing the
 FMP client or creating cache, provider-raw, or run directories. It refuses an
 incomplete, stale, future-dated, tampered, or semantically misclassified

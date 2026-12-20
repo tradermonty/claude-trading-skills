@@ -178,6 +178,7 @@ def deep_dive_plan(selected: list[str], analysis_as_of: str, *, maximum: int = 3
     payload = {
         "analysis_as_of": analysis_as_of,
         "max_deep_dive_candidates": maximum,
+        "selection_logic_version": VERSION.SELECTION_LOGIC_VERSION,
         "selected_symbols": sorted(selected),
     }
     digest = hashlib.sha256(
@@ -874,6 +875,77 @@ class ContractTests(FixtureMixin, unittest.TestCase):
         self.assertFalse(contract["valid"])
         self.assertTrue(
             any("after analysis_as_of" in reason for reason in contract["review_reasons"])
+        )
+
+    def test_missing_selection_logic_version_is_reported_once(self) -> None:
+        payload = self.single("ACME")
+        plan = payload["screening_audit"]["deep_dive_plan"]
+        del plan["commitment_payload"]["selection_logic_version"]
+        _, contract = self.validate(payload)
+        self.assertFalse(contract["valid"])
+        version_reasons = [
+            reason for reason in contract["review_reasons"] if "selection_logic_version" in reason
+        ]
+        self.assertEqual(len(version_reasons), 1)
+        self.assertIn("rerun the broad screen", version_reasons[0])
+        self.assertNotIn(
+            "screening_audit.deep_dive_plan.commitment_payload does not match selected set",
+            contract["review_reasons"],
+        )
+
+    def test_wrong_selection_logic_version_is_rejected(self) -> None:
+        payload = self.single("ACME")
+        plan = payload["screening_audit"]["deep_dive_plan"]
+        plan["commitment_payload"]["selection_logic_version"] = "ug-selection-999"
+        _, contract = self.validate(payload)
+        self.assertFalse(contract["valid"])
+        self.assertTrue(
+            any(
+                "selection_logic_version" in reason and "rerun the broad screen" in reason
+                for reason in contract["review_reasons"]
+            )
+        )
+
+    def test_conflicting_shared_fmp_source_across_candidates_is_rejected(self) -> None:
+        payload = deepcopy(self.payload)
+        entry = {
+            "id": "fmp-shared-20260822",
+            "tier": 3,
+            "kind": "market_data",
+            "title": "Shared FMP evidence",
+            "published_at": "2026-08-21T16:00:00-04:00",
+            "retrieved_at": "2026-08-22T09:00:00-07:00",
+            "url": "https://example.com/fmp-shared",
+            "supports": ["identity.price"],
+        }
+        payload["candidates"][0]["sources"].append(dict(entry))
+        payload["candidates"][1]["sources"].append({**entry, "title": "Different title"})
+        _, contract = self.validate(payload)
+        self.assertFalse(contract["valid"])
+        self.assertTrue(
+            any(
+                "shared fmp-* source 'fmp-shared-20260822' differs between candidate" in reason
+                for reason in contract["review_reasons"]
+            )
+        )
+
+    def test_identical_shared_fmp_source_across_candidates_is_accepted(self) -> None:
+        payload = deepcopy(self.payload)
+        entry = {
+            "id": "fmp-shared-20260822",
+            "tier": 3,
+            "kind": "market_data",
+            "title": "Shared FMP evidence",
+            "published_at": "2026-08-21T16:00:00-04:00",
+            "retrieved_at": "2026-08-22T09:00:00-07:00",
+            "url": "https://example.com/fmp-shared",
+            "supports": ["identity.price"],
+        }
+        payload["candidates"][0]["sources"].append(dict(entry))
+        payload["candidates"][1]["sources"].append(dict(entry))
+        _, contract = self.validate(payload)
+        self.assertFalse(
+            any("shared fmp-* source" in reason for reason in contract["review_reasons"])
         )
 
     def test_supports_must_be_array(self) -> None:

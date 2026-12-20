@@ -27,16 +27,17 @@ A live run on 2026-08-30 (2,371 listings, all five bulk endpoints 402) showed th
 
 ### Dynamic seed limit
 
-New config keys with defaults: `pre_enrichment_limit: 180` (was 80), `seed_limit_cap: 200`, `quality_probe_limit: 35`, `candidate_packet_reserve_calls: 30`, `retry_reserve_calls: 25`.
+New config keys with defaults: `pre_enrichment_limit: 180` (was 80), `seed_limit_cap: 200`, `quality_probe_limit: 35`, `quality_probe_income_statement: true`, `candidate_packet_reserve_calls: 30`, `retry_reserve_calls: 25`.
 
 ```text
-reserved  = quality_probe_limit + exact_liquidity_limit
+reserved  = quality_probe_limit * (2 if quality_probe_income_statement else 1)
+          + exact_liquidity_limit
           + candidate_packet_reserve_calls + retry_reserve_calls
 effective = min(pre_enrichment_limit, seed_limit_cap,
                 max_api_calls - api_calls_made - reserved)
 ```
 
-An effective limit below 20 fails the run with `estimate seed budget insufficient` instead of silently producing a thin pool. The probe reserve is counted twice per target (key metrics + annual income statement).
+An effective limit below 20 fails the run with `estimate seed budget insufficient` instead of silently producing a thin pool. By default the probe reserve is counted twice per target (key metrics + annual income statement). Setting `quality_probe_income_statement: false` reserves one call per target and skips the annual income-statement probe. This is a semantic trade-off, not just a cost knob: the probe's GAAP actual verification and its reset behavior are skipped, so rows with a provider-marked actual keep that actual and its derived fields, while rows without one keep `latest_actual_eps`, `fy1_eps_below_latest_actual`, `current_year_growth_pct_vs_gaap_actual`, `eps_growth_actual_to_fy3_pct`, and `estimate_basis_likely_adjusted` unavailable. GAAP income-statement evidence is absent, so the reported-EPS unit-anomaly breaker can fire only on a preserved provider-marked actual. `growth_pattern` and `current_year_growth_pct` remain consensus-based. The value must be a JSON boolean; a non-boolean value is rejected.
 
 ### Quality probe before pool selection
 
@@ -95,7 +96,15 @@ The generated client remembers a 402/403 bulk response in the SQLite cache (`cap
 
 ## Operator checklist
 
-1. Build `market-context.json` and `global-sources.json` **before** running `run_pipeline.py`; every source `retrieved_at` must precede `analysis_as_of`.
-2. Run discovery, then `manage_run_state.py init` / `set-screening-audit` / `set-funnel --preflight-passed-count N`.
+1. Build `market-context.json` and `global-sources.json` **before** running `run_pipeline.py`; every source `retrieved_at` must precede `analysis_as_of`. Run `manage_run_state.py precheck --analysis-as-of <iso> --market-context <path> --global-sources <path>` to collect timestamp and source-resolution violations before discovery.
+2. Run discovery, then `manage_run_state.py init` / `set-screening-audit` / `set-funnel --preflight-passed-count N`. `init` repeats the temporal pre-check; `set-screening-audit` and `assemble` repeat it against the stored context.
 3. `set-screening-audit` now copies the enrichment queue and provider-prefilter pool into `run/audit/` and rewrites their paths to the same run-relative base as the universe/candidate artifacts, and `prepublish_audit.py` also accepts audit-relative bare names, so `--artifact-root <run>` resolves every artifact from one root.
-4. Keep shared `fmp-*` source entries byte-identical across candidate ledgers and the global ledger.
+4. Keep shared `fmp-*` source entries identical across candidate ledgers and the global ledger. `save-candidate` and `assemble` enforce canonical JSON equality; `research_contract.validate_and_normalize_snapshot` repeats the cross-candidate check.
+
+## Same-version audit and timestamp notes
+
+These changes keep the v3.6.1 runtime identity but tighten validation:
+
+- The selected-set commitment payload now includes `selection_logic_version` (`ug-selection-v1`). Audits created before this change carry the old payload and are rejected with a `selection_logic_version` error; rerun the broad screen with the current runtime.
+- `market_context.as_of` and every source `retrieved_at` are now required, and timestamps must be timezone-aware ISO-8601 (`Z` is accepted). Naive timestamps that passed `init` before are rejected.
+- Shared `fmp-*` source entries are checked across candidate checkpoints at `save-candidate`, `assemble`, and snapshot validation (raw canonical JSON, ordering-independent).
