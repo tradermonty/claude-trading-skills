@@ -9,11 +9,11 @@ description: Calculate risk-based position sizes for long stock trades. Use when
 
 Calculate the optimal number of shares to buy for a long stock trade based on risk management principles. Supports three sizing methods:
 
-- **Fixed Fractional**: Risk a fixed percentage of account equity per trade (default: 1%)
+- **Fixed Fractional**: Risk a specified percentage of account equity per trade
 - **ATR-Based**: Use Average True Range to set volatility-adjusted stop distances
 - **Kelly Criterion**: Calculate mathematically optimal risk allocation from historical win/loss statistics
 
-All methods apply portfolio constraints (max position %, max sector %) and output a final recommended share count with full risk breakdown. The default output is whole shares. Use `--fractional` only when the user's broker supports fractional shares for the security and order type.
+In shares mode, the script applies any supplied portfolio caps and defaults to whole shares. Kelly without an entry returns a risk budget only.
 
 ## When to Use
 
@@ -33,20 +33,21 @@ All methods apply portfolio constraints (max position %, max sector %) and outpu
 
 ### Step 1: Gather Trade Parameters
 
-Collect from the user:
-- **Required**: Account size (total equity)
-- **Mode A (Fixed Fractional)**: Entry price, stop price, risk percentage (default 1%)
-- **Mode B (ATR-Based)**: Entry price, ATR value, ATR multiplier (default 2.0x), risk percentage
-- **Mode C (Kelly Criterion)**: Win rate, average win, average loss; optionally entry and stop for share calculation
-- **Stop constraint**: `--stop` must be positive and below `--entry`
-- **Optional constraints**: Max position % of account, max sector %, current sector exposure
-- **Optional share mode**: Whole shares by default, or fractional shares with `--fractional --share-precision N` when supported by the broker
+Supply positive equity in dollars via `--account-size` and choose one method. Pass numeric values directly on the command line. Ask for missing inputs. The CLI has no default risk percentage.
+
+| Method | Required inputs | Interpretation |
+|---|---|---|
+| Fixed Fractional | `--entry --stop --risk-pct` | Risk percentage is in percentage points, e.g. `1` for 1%. |
+| ATR-Based | `--entry --atr --risk-pct` | Use positive ATR and an optional positive `--atr-multiplier` (default 2). |
+| Kelly | `--win-rate --avg-win --avg-loss` | Win rate is strictly between 0 and 1. Supply positive win and loss magnitudes in the same units. Add `--entry` for shares and `--stop` for stop-based risk. Omit `--risk-pct`. |
+
+Use finite numbers and positive entry, stop and risk percentage where applicable. A stop must be below entry. For broker-supported fractional trades, pass `--fractional` with optional `--share-precision` (0–8 decimal places, default 4).
 
 If the user provides a stock ticker but not specific prices, use available tools to look up the current price and suggest entry/stop levels based on technical analysis.
 
 ### Step 2: Execute Position Sizer Script
 
-Run the position sizing calculation:
+Run from the repository root. From an installed skill directory, use `python3 scripts/position_sizer.py` with the same arguments.
 
 ```bash
 # Fixed Fractional (most common)
@@ -101,14 +102,14 @@ Read `references/sizing_methodologies.md` to provide context on the chosen metho
 
 ### Step 4: Calculate Multiple Scenarios
 
-If the user has not specified a single method, run multiple scenarios for comparison:
+When comparing scenarios, use only methods for which the required inputs are available.
 - Fixed Fractional at 0.5%, 1.0%, and 1.5% risk
 - ATR-based at 1.5x, 2.0x, and 3.0x multipliers
 - Present a comparison table showing shares, position value, and dollar risk for each
 
 ### Step 5: Apply Portfolio Constraints and Determine Final Size
 
-Add constraints if the user has portfolio context:
+Add constraints for share calculations when the user provides portfolio context. Supply caps and current sector exposure as percentages of equity. Confirm existing exposure before using a sector cap. The CLI assumes zero exposure if omitted and does not look up holdings from `--sector`.
 
 ```bash
 python3 skills/position-sizer/scripts/position_sizer.py \
@@ -126,22 +127,33 @@ Explain which constraint is binding and why it limits the position.
 
 ### Step 6: Generate Position Report
 
-Present the final recommendation including:
+For Kelly budget mode, present the Half Kelly percentage and dollar budget. Ask for an entry before sizing shares. In shares mode include the following details.
+
 - Method used and rationale
 - Exact share count and position value
-- Dollar risk and percentage of account
-- Stop-loss price
+- Stop-loss price, dollar risk and percentage of account when available. With Kelly and no stop, state that stop-based risk is unknown.
 - Any binding constraints
 - Risk management reminders (portfolio heat, loss-cutting discipline)
 - Small-account reminders: fractional shares do not remove broker minimums, spread/slippage, commissions/fees, margin limits, borrow availability, or day-trading controls
 
 ## Output Format
 
-In ATR mode, the script rounds the derived stop to cents and uses the distance from entry to that reported stop for share sizing and `final_risk_*`. The rounded stop must be positive and below entry. In risk-percentage mode (no Kelly inputs), when both `--stop` and `--atr` are supplied, the ATR-derived stop appears in `parameters.stop_price` and takes precedence over `--stop`. Risk dollars and percentages in this mode round half-up to two places.
+On exit 0, read the two report paths printed to stdout. `--output-dir` defaults to `reports/` relative to the working directory. Match `position_sizer_YYYY-MM-DD_HHMMSS_<run-id>.json` and `.md` by the entire stem. A zero budget or zero shares is a valid result.
+
+On any nonzero exit, stop and report the stderr diagnostic. Exit 2 indicates usage errors such as missing mode flags or non-finite arguments. Exit 1 covers invalid sizing values and report write failures. Correct the inputs or output location before retrying. Never substitute an earlier run's files.
+
+In ATR mode, the script rounds the derived stop to cents and uses the distance from entry to that reported stop for share sizing and `final_risk_*`. The rounded stop must be positive and below entry. In risk-percentage mode (no Kelly inputs), when both `--stop` and `--atr` are supplied, the ATR-derived stop appears in `parameters.stop_price` and takes precedence over `--stop`. Final risk dollars and percentages in this mode round half-up to two places.
 
 Kelly uses the unrounded Half Kelly fraction for both the dollar budget and share count. With an entry price, the script divides the budget by the entry-to-stop distance or by the entry price if the stop is absent. Kelly ignores ATR inputs. Kelly percentages retain extra precision in the reports, and final risk dollars round half-up to cents.
 
 ### JSON Report
+
+See [the v1.0 output schema](references/position-sizer.schema.json) for both modes. Only the active method in `calculations` has a value. If present, `exact_input_decimals` preserves Kelly input digits for replay.
+
+- `budget` returns `recommended_risk_budget` and `recommended_risk_budget_pct` without share or cap fields.
+- `shares` returns the final size after caps. Without a stop, both `final_risk_*` fields are null and `risk_note` explains why. A null `binding_constraint` indicates no binding cap was reported.
+
+The first Fixed Fractional command above produces this JSON.
 
 ```json
 {
@@ -175,13 +187,7 @@ Kelly uses the unrounded Half Kelly fraction for both the dollar budget and shar
 
 ### Markdown Report
 
-Generated automatically alongside the JSON report. Contains:
-- Parameters summary
-- Calculation details for the active method
-- Constraints analysis (if any)
-- Final recommendation with shares, value, and risk
-
-Reports are saved to `reports/` with filenames `position_sizer_YYYY-MM-DD_HHMMSS_<run-id>.json` and `.md`. Discover reports with `position_sizer_*.json` and match Markdown by the entire stem. Each run has a unique ID, even within one second. A write error exits 1.
+The Markdown report summarizes the parameters and the active method. It shows either the Kelly budget or the final share recommendation, applicable caps and risk details.
 
 ## Resources
 
@@ -191,7 +197,7 @@ Reports are saved to `reports/` with filenames `position_sizer_YYYY-MM-DD_HHMMSS
 ## Key Principles
 
 1. **Survival first**: Position sizing is about surviving losing streaks, not maximizing winners
-2. **The 1% rule**: Default to 1% risk per trade; never exceed 2% without exceptional reason
+2. **The 1% rule**: Confirm the risk percentage with the user before using the 1% example. Never exceed 2% without exceptional reason
 3. **Default to whole shares**: Existing workflows remain integer-share by default
 4. **Floor, never round up**: Whole-share mode floors to an integer; fractional mode floors to the requested precision so risk and concentration budgets are not exceeded
 5. **Strictest constraint wins**: When multiple limits apply, the tightest one determines final size

@@ -4,7 +4,7 @@ Build Kanchi-style dividend review queue from normalized monitoring input.
 
 This script is intentionally data-source agnostic:
 - Upstream jobs fetch dividend/filing/fundamental data.
-- This script only applies deterministic T1-T5 rules.
+- This script only applies deterministic T1-T6 rules.
 """
 
 from __future__ import annotations

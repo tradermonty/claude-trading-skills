@@ -895,7 +895,7 @@ The blocks below are informal sketches kept for skills not yet covered by a YAML
 
 **Kanchi Dividend Workflow (US stocks):**
 1. kanchi-dividend-sop → Run Kanchi 5-step screening and pullback entry planning
-2. kanchi-dividend-review-monitor → Execute T1-T5 anomaly detection and review queueing
+2. kanchi-dividend-review-monitor → Execute T1-T6 anomaly detection and review queueing
 3. kanchi-dividend-us-tax-accounting → Validate qualified/ordinary assumptions and account location
 4. Feed REVIEW findings back to kanchi-dividend-sop before any additional buys
 

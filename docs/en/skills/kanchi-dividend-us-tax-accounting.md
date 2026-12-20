@@ -61,6 +61,8 @@ python3 skills/kanchi-dividend-us-tax-accounting/scripts/build_tax_planning_shee
   --output-dir reports/
 ```
 
+Supply a non-empty `holdings` array. Set `--as-of YYYY-MM-DD` explicitly for a reproducible date. After a successful run check both `tax_planning_sheet_YYYY-MM-DD.md` and `.csv` against the input count. Stop on a nonzero exit.
+
 ---
 
 ## 4. Quick Start
@@ -93,7 +95,7 @@ For potential qualified treatment:
 - Check required minimum holding days in the measurement window.
 - Flag positions at risk of failing holding-period requirement.
 
-If data is incomplete, mark status as `ASSUMPTION-REQUIRED`.
+When holding days are missing, stocks receive `assumption_required`, REITs and BDCs retain `ordinary_likely`, and MLPs retain `out_of_scope_mlp`.
 
 ### 3) Map to reporting fields
 

@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Position Sizer CLI report v1.0",
+  "type": "object",
+  "required": ["schema_version", "mode", "parameters", "calculations"],
+  "unevaluatedProperties": false,
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "exact_input_decimals": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"type": "string"}
+    },
+    "calculations": {
+      "type": "object",
+      "required": ["fixed_fractional", "atr_based", "kelly"],
+      "additionalProperties": false,
+      "properties": {
+        "fixed_fractional": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/fixed"}]},
+        "atr_based": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/atr"}]},
+        "kelly": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/kelly"}]}
+      },
+      "oneOf": [
+        {"properties": {"fixed_fractional": {"type": "object"}}},
+        {"properties": {"atr_based": {"type": "object"}}},
+        {"properties": {"kelly": {"type": "object"}}}
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "required": ["recommended_risk_budget", "recommended_risk_budget_pct", "note"],
+      "properties": {
+        "mode": {"const": "budget"},
+        "parameters": {
+          "type": "object",
+          "required": ["account_size", "win_rate", "avg_win", "avg_loss"],
+          "maxProperties": 4,
+          "additionalProperties": {"type": "number"}
+        },
+        "calculations": {"properties": {"kelly": {"type": "object"}}},
+        "recommended_risk_budget": {"type": "number"},
+        "recommended_risk_budget_pct": {"type": "number"},
+        "note": {"type": "string"}
+      }
+    },
+    {
+      "required": ["constraints_applied", "binding_constraint", "final_recommended_shares",
+                   "final_position_value", "final_risk_dollars", "final_risk_pct"],
+      "properties": {
+        "mode": {"const": "shares"},
+        "parameters": {
+          "type": "object",
+          "required": ["account_size", "entry_price"],
+          "additionalProperties": false,
+          "properties": {
+            "account_size": {"type": "number"},
+            "entry_price": {"type": "number"},
+            "stop_price": {"type": "number"},
+            "risk_pct": {"type": "number"},
+            "fractional_shares": {"const": true},
+            "share_precision": {"type": "integer", "minimum": 0, "maximum": 8}
+          },
+          "dependentRequired": {
+            "share_precision": ["fractional_shares"],
+            "fractional_shares": ["share_precision"]
+          }
+        },
+        "constraints_applied": {"type": "array", "items": {"$ref": "#/$defs/cap"}},
+        "binding_constraint": {"enum": [null, "max_position_pct", "max_sector_pct"]},
+        "final_recommended_shares": {"type": "number", "minimum": 0},
+        "final_position_value": {"type": "number", "minimum": 0}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"calculations": {"properties": {"kelly": {"type": "null"}}}}},
+          "then": {"properties": {"parameters": {"required": ["stop_price", "risk_pct"]}}},
+          "else": {"properties": {"parameters": {"not": {"required": ["risk_pct"]}}}}
+        },
+        {
+          "if": {"properties": {"parameters": {"required": ["stop_price"]}}},
+          "then": {
+            "properties": {
+              "final_risk_dollars": {"type": "number"},
+              "final_risk_pct": {"type": "number"}
+            }
+          },
+          "else": {
+            "required": ["risk_note"],
+            "properties": {
+              "final_risk_dollars": {"type": "null"},
+              "final_risk_pct": {"type": "null"},
+              "risk_note": {"type": "string"}
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "$defs": {
+    "fixed": {
+      "type": "object",
+      "required": ["method", "shares", "risk_per_share", "dollar_risk", "stop_price"],
+      "maxProperties": 5,
+      "properties": {"method": {"const": "fixed_fractional"}},
+      "additionalProperties": {"type": "number"}
+    },
+    "atr": {
+      "type": "object",
+      "required": ["method", "shares", "risk_per_share", "dollar_risk", "stop_price", "atr", "atr_multiplier"],
+      "maxProperties": 7,
+      "properties": {"method": {"const": "atr_based"}},
+      "additionalProperties": {"type": "number"}
+    },
+    "kelly": {
+      "type": "object",
+      "required": ["method", "kelly_pct", "half_kelly_pct"],
+      "maxProperties": 3,
+      "properties": {"method": {"const": "kelly"}},
+      "additionalProperties": {"type": "number"}
+    },
+    "cap": {
+      "type": "object",
+      "required": ["type", "limit", "max_shares", "binding"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"enum": ["max_position_pct", "max_sector_pct"]},
+        "limit": {"type": "number"},
+        "max_shares": {"type": "number"},
+        "binding": {"type": "boolean"},
+        "current": {"type": "number"}
+      },
+      "if": {"properties": {"type": {"const": "max_sector_pct"}}},
+      "then": {"required": ["current"]},
+      "else": {"not": {"required": ["current"]}}
+    }
+  }
+}

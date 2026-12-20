@@ -1,6 +1,6 @@
 ---
 name: kanchi-dividend-review-monitor
-description: Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T5) and convert anomalies into OK/WARN/REVIEW states without auto-selling. Use when users ask for 減配検知, 8-Kガバナンス監視, 配当安全性モニタリング, REVIEWキュー自動化, or periodic dividend risk checks.
+description: Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T6) and convert anomalies into OK/WARN/REVIEW states without auto-selling. Use when users ask for 減配検知, 8-Kガバナンス監視, 配当安全性モニタリング, REVIEWキュー自動化, or periodic dividend risk checks.
 ---
 
 # Kanchi Dividend Review Monitor
@@ -14,14 +14,13 @@ Treat automation as anomaly detection, not automated trade execution.
 
 Use this skill when the user needs:
 - Daily/weekly/quarterly anomaly detection for dividend holdings.
-- Forced review queueing for T1-T5 risk triggers.
+- Forced review queueing for T1-T6 risk triggers.
 - 8-K/governance keyword scans tied to portfolio tickers.
 - Deterministic `OK/WARN/REVIEW` output before manual decision making.
 
 ## Prerequisites
 
-Provide normalized input JSON that follows:
-- `references/input-schema.md`
+Use Python 3.9+ and the standard library. The rule engine reads a local JSON file only. Obtain data separately. Use `references/input-schema.md` and check the date, ticker identities and holdings count before running. A missing list is treated as empty by the CLI. Stop on an absent or unexpectedly empty portfolio.
 
 If upstream data is unavailable, provide at least:
 - `ticker`
@@ -44,13 +43,14 @@ Use `references/trigger-matrix.md` for trigger thresholds and actions.
 
 ### Flat-dividend cadence caveat
 
-When T6 is driven only by `freeze_flag` / latest regular dividend equal to prior regular dividend, treat it as a `WARN` for cadence confirmation, not as proof of dividend deterioration. Many quarterly dividend payers repeat the same dividend for several quarters between annual raise cycles. In reports, phrase this as “confirm next dividend-growth cadence / pause optional adds until checked” and avoid implying a cut or broken thesis unless T1/T2/T3/T4/T5 evidence also supports escalation.
+When the only signal is T6 from `freeze_flag`, treat it as a `WARN` for cadence confirmation, not as proof of dividend deterioration. Many quarterly dividend payers repeat the same dividend for several quarters between annual raise cycles. In reports, phrase this as “confirm next dividend-growth cadence / pause optional adds until checked” and avoid implying a cut or broken thesis unless T1/T2/T3/T4/T5 evidence also supports escalation. Equal payments alone do not set this flag in the rule engine.
 
 ## Monitoring Cadence
 
 - Daily:
   - T1 dividend cut/suspension.
   - T4 SEC filing keyword scan (8-K oriented).
+  - T6 policy flags from the upstream dividend assessment.
 - Weekly:
   - T3 proxy credit stress checks.
 - Quarterly:
@@ -72,7 +72,7 @@ and sample payload.
 
 ### 2) Run the rule engine
 
-Run:
+From the repository root, replace the input placeholder with the normalized file. In a standalone bundle use `scripts/build_review_queue.py` relative to the skill directory.
 
 ```bash
 python3 skills/kanchi-dividend-review-monitor/scripts/build_review_queue.py \
@@ -80,8 +80,10 @@ python3 skills/kanchi-dividend-review-monitor/scripts/build_review_queue.py \
   --output-dir reports/
 ```
 
-The script maps each ticker to `OK/WARN/REVIEW` based on T1-T5.
-Output files are saved to the specified directory with dated filenames (e.g., `review_queue_20260227.json` and `.md`).
+The script maps each ticker to `OK/WARN/REVIEW` based on T1-T6.
+Expect `review_queue_YYYYMMDD.json` and `.md` in `--output-dir` (default `reports/`). The date comes from `as_of`. The optional `--output` and `--markdown` override their respective paths. Use distinct paths and a fresh directory for each run to avoid overwriting a same-date review.
+
+Check exit status before using either file. A usage error exits 2. Invalid JSON, a non-list `holdings` or an I/O failure exits 1 and may leave a partial pair. Stop on failure. On success compare `summary` with the input count and inspect `results` against `references/review-queue.schema.json`. Report any missing inputs. An `OK` row means no rule fired on the supplied fields and cannot clear an unobserved risk.
 
 ### 3) Prioritize and deduplicate
 
@@ -101,7 +103,7 @@ Use `references/review-ticket-template.md` output format.
 
 ## SEC Filing Guardrail
 
-When implementing live SEC fetchers:
+The CLI only matches the five T4 phrases in `references/trigger-matrix.md` against supplied text, including negated mentions. Review context manually. For a separate live filing check:
 - Include a compliant `User-Agent` string (name + email).
 - Use caching and throttling.
 - Respect SEC fair-access guidance.
@@ -112,7 +114,7 @@ When implementing live SEC fetchers:
 Always return:
 1. Queue JSON with summary counts and ticker-level findings.
 2. Markdown dashboard for quick triage.
-3. List of immediate `REVIEW` tickets.
+3. Prepare the list of immediate `REVIEW` tickets separately. The CLI writes only the first two files.
 
 ## Multi-Skill Handoff
 
@@ -122,8 +124,7 @@ Always return:
 
 ## Resources
 
-- `scripts/build_review_queue.py`: local rule engine for T1-T5.
-- `scripts/tests/test_build_review_queue.py`: unit tests for T1-T5 and report rendering.
+- `scripts/build_review_queue.py`: local rule engine for T1-T6.
 - `references/trigger-matrix.md`: trigger definitions, cadence, and actions.
 - `references/input-schema.md`: normalized input schema and sample JSON.
 - `references/review-ticket-template.md`: standardized manual-review ticket layout.

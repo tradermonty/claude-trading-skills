@@ -1179,7 +1179,7 @@ skills:
   category: dividend-income
   status: production
   verification:
-    instruction_contract: not_verified
+    instruction_contract: passed
     unit_tests: not_verified
     workflow_contract: not_verified
     end_to_end_replay: not_verified
@@ -1189,7 +1189,7 @@ skills:
     security_review: passed
   operational_role:
     type: workflow_step
-  summary: Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T5) and convert anomalies
+  summary: Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T6) and convert anomalies
     into OK/WARN/REVIEW states without auto-selling.
   timeframe: weekly
   difficulty: beginner
@@ -1242,7 +1242,7 @@ skills:
   category: dividend-income
   status: production
   verification:
-    instruction_contract: not_verified
+    instruction_contract: passed
     unit_tests: not_verified
     workflow_contract: not_verified
     end_to_end_replay: not_verified
@@ -1696,7 +1696,7 @@ skills:
   category: trade-planning
   status: production
   verification:
-    instruction_contract: not_verified
+    instruction_contract: passed
     unit_tests: passed
     workflow_contract: passed
     end_to_end_replay: passed
