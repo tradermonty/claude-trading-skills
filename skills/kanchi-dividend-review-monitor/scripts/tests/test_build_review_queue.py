@@ -35,8 +35,26 @@ def test_t6_special_flag_warns() -> None:
     assert finding is not None and finding.status == "WARN"
 
 
-def test_t6_none_when_no_flags() -> None:
-    assert t6_dividend_policy_change({"ticker": "JNJ", "dividend": {}}) is None
+def test_t6_missing_flags_is_not_evaluated() -> None:
+    finding = t6_dividend_policy_change({"ticker": "JNJ", "dividend": {}})
+    assert finding is not None
+    assert finding.status == "NOT_EVALUATED"
+    assert "missing boolean dividend flags" in finding.reason
+
+
+def test_t6_all_false_flags_is_evaluated() -> None:
+    holding = {
+        "ticker": "JNJ",
+        "dividend": {
+            "flags": {
+                "cut_flag": False,
+                "variable_policy_flag": False,
+                "freeze_flag": False,
+                "special_dividend_flag": False,
+            }
+        },
+    }
+    assert t6_dividend_policy_change(holding) is None
 
 
 def test_unknown_schema_version_is_tolerated() -> None:
@@ -205,7 +223,7 @@ def test_render_markdown_title_includes_as_of_date() -> None:
     report = {
         "generated_at": "2026-02-22T00:00:00+00:00",
         "as_of": "2026-02-22",
-        "summary": {"OK": 1, "WARN": 0, "REVIEW": 0},
+        "summary": {"OK": 1, "INSUFFICIENT_DATA": 0, "WARN": 0, "REVIEW": 0},
         "results": [
             {"ticker": "AAA", "status": "OK", "actions": [], "findings": []},
         ],
@@ -231,8 +249,11 @@ def test_build_report_counts_states() -> None:
         ],
     }
     report = build_report(payload)
-    assert report["summary"]["REVIEW"] == 1
-    assert report["summary"]["OK"] == 1
+    assert report["summary"] == {"OK": 0, "INSUFFICIENT_DATA": 1, "WARN": 0, "REVIEW": 1}
+    by_ticker = {row["ticker"]: row for row in report["results"]}
+    assert by_ticker["AAA"]["status"] == "REVIEW"
+    assert by_ticker["BBB"]["status"] == "INSUFFICIENT_DATA"
+    assert by_ticker["BBB"]["actions"] == ["collect_missing_inputs", "pause_buy_adds_optional"]
 
 
 def test_build_report_handles_empty_holdings() -> None:
@@ -241,9 +262,7 @@ def test_build_report_handles_empty_holdings() -> None:
         "holdings": [],
     }
     report = build_report(payload)
-    assert report["summary"]["OK"] == 0
-    assert report["summary"]["WARN"] == 0
-    assert report["summary"]["REVIEW"] == 0
+    assert report["summary"] == {"OK": 0, "INSUFFICIENT_DATA": 0, "WARN": 0, "REVIEW": 0}
     assert report["results"] == []
 
 
@@ -291,4 +310,97 @@ def test_main_with_output_dir(tmp_path) -> None:
     assert len(md_files) == 1, f"Expected 1 MD file, found {len(md_files)}"
 
     report = json.loads(json_files[0].read_text())
-    assert report["summary"]["OK"] == 1
+    assert report["summary"]["INSUFFICIENT_DATA"] == 1
+    assert report["summary"]["OK"] == 0
+
+
+def _complete_clean_holding() -> dict:
+    """A holding with every trigger input supplied and no trigger firing."""
+    return {
+        "ticker": "CLEAN",
+        "instrument_type": "stock",
+        "dividend": {
+            "latest_regular": 1.0,
+            "prior_regular": 1.0,
+            "is_missing": False,
+            "flags": {
+                "cut_flag": False,
+                "variable_policy_flag": False,
+                "freeze_flag": False,
+                "special_dividend_flag": False,
+            },
+        },
+        "cashflow": {"fcf": 100.0, "dividends_paid": 50.0},
+        "balance_sheet": {
+            "net_debt_history": [1000.0, 900.0, 800.0],
+            "interest_coverage_history": [5.0, 5.5],
+        },
+        "filings": {"recent_text": "8-K filed. Routine quarterly update."},
+        "operations": {
+            "revenue_cagr_5y": 3.0,
+            "margin_trend": "flat",
+            "guidance_trend": "flat",
+            "dividend_growth_stalled": False,
+        },
+    }
+
+
+def test_complete_clean_holding_is_ok() -> None:
+    result = evaluate_holding(_complete_clean_holding())
+    assert result["status"] == "OK"
+    assert result["findings"] == []
+    assert result["actions"] == []
+
+
+def test_empty_holding_is_not_ok() -> None:
+    """#1192 row 1: a ticker with no inputs cannot be a confirmed pass."""
+    result = evaluate_holding({"ticker": "XYZ"})
+    assert result["status"] == "INSUFFICIENT_DATA"
+    assert result["actions"] == ["collect_missing_inputs", "pause_buy_adds_optional"]
+    assert {f["trigger"] for f in result["findings"]} == {"T1", "T2", "T3", "T4", "T5", "T6"}
+    assert all(f["status"] == "NOT_EVALUATED" for f in result["findings"])
+
+
+def test_reit_without_ffo_is_not_ok() -> None:
+    """#1192 row 2: T2 needs the REIT denominator (ffo), not fcf."""
+    holding = _complete_clean_holding()
+    holding["instrument_type"] = "reit"
+    holding["cashflow"] = {"fcf": -5.0, "dividends_paid": 100.0}
+    result = evaluate_holding(holding)
+    assert result["status"] == "INSUFFICIENT_DATA"
+    t2 = next(f for f in result["findings"] if f["trigger"] == "T2")
+    assert t2["status"] == "NOT_EVALUATED"
+    assert "cashflow.ffo" in t2["reason"]
+
+
+def test_negative_dividends_paid_is_normalized() -> None:
+    """#1192 row 3: raw negative outflow sign is normalized and measured."""
+    holding = _complete_clean_holding()
+    holding["cashflow"] = {"fcf": 100.0, "dividends_paid": -200.0}
+    result = evaluate_holding(holding)
+    t2 = next(f for f in result["findings"] if f["trigger"] == "T2")
+    assert t2["status"] == "WARN"
+    assert t2["evidence"]["dividends_paid"] == 200.0
+    assert t2["evidence"]["dividends_paid_sign_normalized"] is True
+    assert t2["evidence"]["current_ratio"] == 2.0
+
+
+def test_non_finite_dividend_is_not_ok() -> None:
+    """#1192 row 4: NaN cannot pass T1 as if the dividend were intact."""
+    holding = _complete_clean_holding()
+    holding["dividend"]["latest_regular"] = float("nan")
+    result = evaluate_holding(holding)
+    assert result["status"] == "INSUFFICIENT_DATA"
+    t1 = next(f for f in result["findings"] if f["trigger"] == "T1")
+    assert t1["status"] == "NOT_EVALUATED"
+    assert "latest_regular" in t1["reason"]
+
+
+def test_not_evaluated_does_not_hide_a_fired_signal() -> None:
+    holding = {"ticker": "REIT", "instrument_type": "reit", "cashflow": {"fcf": -5.0}}
+    holding["dividend"] = {"latest_regular": 0.5, "prior_regular": 0.5}
+    holding["cashflow"]["coverage_ratio_history"] = [1.05, 1.10]
+    result = evaluate_holding(holding)
+    assert result["status"] == "REVIEW"
+    t2 = next(f for f in result["findings"] if f["trigger"] == "T2")
+    assert t2["status"] == "REVIEW"
