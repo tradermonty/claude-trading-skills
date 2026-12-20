@@ -123,6 +123,10 @@ to reasons. An incomplete verdict makes the full-universe result undetermined.
 A measured low score (including nonpositive annual EPS) remains evaluated.
 Explicit `--disable-rs` excludes L from the required components; supported
 Finviz ownership recovery and usable relative-strength fallback remain valid.
+If a 13F summary omits the holder count or supplies an invalid count, preserve
+known names and ownership. Report the count as null, mark I unavailable and
+use a 0-point placeholder in the composite. An explicit count of zero with an
+empty holder page remains measured.
 If the FMP ownership summary succeeds but the top-holder request fails, keep
 the count and ownership percentage. The I score gets no superinvestor bonus,
 `superinvestor_present` is null, and I is unavailable in coverage.

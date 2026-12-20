@@ -152,6 +152,12 @@ contributes one reason, the first in C/A/N/S/L/I/M order. A missing profile or
 quote uses that failed fetch's reason instead. RS price-gap exclusions and
 analysis exceptions remain `invalid_data`.
 
+For I, a returned 13F summary needs a nonnegative whole-number holder count.
+An absent or null count is `missing_data`, a malformed count is `invalid_data`.
+The ranking uses a 0-point placeholder and retains confirmed names and ownership.
+A measured zero with an empty holder page is valid. Without an FMP summary,
+supported Finviz-only recovery retains its ownership score and reports a null count.
+
 N needs measured current volume and a positive finite reference average. When a
 valid quote average is absent, it shares S's 90-bar history and averages 50 bars
 after excluding the newest bar. An unusable reference makes N unavailable, not a

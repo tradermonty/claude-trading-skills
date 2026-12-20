@@ -27,7 +27,7 @@ Scoring:
 
 import os
 import sys
-from typing import Optional
+from typing import Optional, Union
 
 # Optional: Import Finviz client for fallback data (requires finviz library)
 try:
@@ -60,8 +60,17 @@ SUPERINVESTORS = [
 ]
 
 
+def _holder_count(value: object) -> Optional[int]:
+    """Accept nonnegative whole JSON numbers, including a measured zero."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return None
+
+
 def calculate_institutional_sponsorship(
-    institutional_holders: list[dict],
+    institutional_holders: Optional[Union[dict, list[dict]]],
     profile: Optional[dict] = None,
     symbol: Optional[str] = None,
     use_finviz_fallback: bool = True,
@@ -70,8 +79,7 @@ def calculate_institutional_sponsorship(
     Calculate institutional sponsorship score (Full Implementation with Finviz fallback)
 
     Args:
-        institutional_holders: List of institutional holders from FMP API
-                              Each entry: {"holder": str, "shares": int, "dateReported": str, "change": int}
+        institutional_holders: FMP summary with top holders, legacy holder list or None
         profile: Company profile dict (optional, for shares outstanding)
         symbol: Stock ticker symbol (optional, required for Finviz fallback)
         use_finviz_fallback: If True, use Finviz data when FMP ownership % unavailable (default: True)
@@ -79,7 +87,7 @@ def calculate_institutional_sponsorship(
     Returns:
         Dict with:
             - score: 0-100 points
-            - num_holders: Number of institutional holders
+            - num_holders: Number of institutional holders, or None if unknown
             - ownership_pct: Institutional ownership percentage
             - superinvestor_present: True if detected, None if incomplete names prevent a decision
             - superinvestors: List of superinvestors holding the stock
@@ -97,37 +105,26 @@ def calculate_institutional_sponsorship(
     """
     missing_holder_input = institutional_holders is None or institutional_holders == []
 
-    # Treat missing FMP data as "zero holders" instead of returning early — the
-    # Finviz fallback below (line ~162) can still recover ownership_pct in many
-    # cases. This matters for FMP free-tier users: /stable institutional-
-    # ownership endpoints return 402 "Restricted" and the legacy /api/v3
-    # institutional-holder endpoint returns 403 "Legacy" — get_institutional_
-    # holders() correctly returns None, but the old early-return killed the
-    # whole 'I' component (always score=0) before Finviz could fill the gap.
-    if not institutional_holders:
-        institutional_holders = []
-
     # Accept either the /stable aggregate shape (dict from get_institutional_holders)
     # or a legacy v3 holder list.
     top_holders_error = None
     if isinstance(institutional_holders, dict):
         top_holders_error = institutional_holders.get("top_holders_error")
-        num_holders = institutional_holders.get("num_holders") or 0
+        # Page 0 is a sample of names, never evidence of the total count.
+        num_holders = _holder_count(institutional_holders.get("num_holders"))
         preset_ownership_pct = institutional_holders.get("ownership_pct")
         holder_list = institutional_holders.get("top_holders") or []
     else:
-        num_holders = len(institutional_holders)
+        holder_list = institutional_holders or []
+        num_holders = len(holder_list) if institutional_holders is not None else None
         preset_ownership_pct = None
-        holder_list = institutional_holders
 
     # Check for superinvestors (the top holders carry the names)
     superinvestors_found = []
     for holder_entry in holder_list:
         holder_name = (holder_entry.get("holder") or "").upper()
-        for superinvestor in SUPERINVESTORS:
-            if superinvestor in holder_name:
-                superinvestors_found.append(holder_entry.get("holder"))
-                break
+        if any(name in holder_name for name in SUPERINVESTORS):
+            superinvestors_found.append(holder_entry["holder"])
 
     superinvestor_present = len(superinvestors_found) > 0
 
@@ -194,12 +191,20 @@ def calculate_institutional_sponsorship(
         else:
             quality_warning += " Score reduced by 50%."
 
-    # Preserve the original no-data semantics when both FMP and Finviz are
-    # unavailable, but do not zero valid partial FMP aggregate data.
     if missing_holder_input and ownership_pct is None:
         score = 0
         quality_warning = (
             "Institutional holder data unavailable from FMP and Finviz. Score set to 0."
+        )
+    elif missing_holder_input:
+        # Keep the supported Finviz-only recovery without inventing a count.
+        num_holders = None
+        score = _ownership_score(ownership_pct)
+    elif num_holders is None:
+        # The composite requires a numeric placeholder for unavailable components.
+        score = 0
+        quality_warning = (
+            "Institutional holder count unavailable. I score uses a 0-point placeholder."
         )
     else:
         score = score_institutional_sponsorship(
@@ -233,6 +238,15 @@ def calculate_institutional_sponsorship(
         "quality_warning": quality_warning,
         "data_source": data_source,  # "FMP" or "Finviz"
     }
+
+
+def _ownership_score(ownership_pct: float) -> int:
+    """Existing ownership bands when no holder-count rule applies."""
+    if ownership_pct < 10 or ownership_pct > 90:
+        return 20
+    if ownership_pct < 20 or ownership_pct > 80:
+        return 40
+    return 50
 
 
 def score_institutional_sponsorship(
@@ -291,14 +305,8 @@ def score_institutional_sponsorship(
         50 <= num_holders <= 150 and 20 <= ownership_pct <= 70
     ):
         base_score = 60
-    # Extreme ownership (check narrower range first)
-    elif ownership_pct < 10 or ownership_pct > 90:
-        base_score = 20
-    # Suboptimal ownership
-    elif ownership_pct < 20 or ownership_pct > 80:
-        base_score = 40
     else:
-        base_score = 50  # Default for other combinations
+        base_score = _ownership_score(ownership_pct)
 
     # Superinvestor bonus
     if superinvestor_present and base_score < 100:
@@ -308,7 +316,7 @@ def score_institutional_sponsorship(
 
 
 def interpret_institutional_sponsorship(
-    num_holders: int,
+    num_holders: Optional[int],
     ownership_pct: Optional[float],
     superinvestor_present: bool,
     superinvestors: list[str],
@@ -326,7 +334,9 @@ def interpret_institutional_sponsorship(
         str: Interpretation string
     """
     # Holder count assessment
-    if 50 <= num_holders <= 100:
+    if num_holders is None:
+        holder_msg = "Institutional holder count unavailable"
+    elif 50 <= num_holders <= 100:
         holder_msg = f"{num_holders} holders (O'Neil's sweet spot)"
     elif 30 <= num_holders < 50:
         holder_msg = f"{num_holders} holders (good, but could grow)"

@@ -421,6 +421,12 @@ def analyze_stock(
             "top_holders_error"
         ):
             unavailable["I"] = institutional_holders["top_holders_error"]
+        elif isinstance(institutional_holders, dict) and i_result.get("num_holders") is None:
+            unavailable["I"] = (
+                "missing_data"
+                if institutional_holders.get("num_holders") is None
+                else "invalid_data"
+            )
         elif i_result.get("ownership_pct") is None:
             unavailable["I"] = institutional_holders_error or "missing_data"
 
