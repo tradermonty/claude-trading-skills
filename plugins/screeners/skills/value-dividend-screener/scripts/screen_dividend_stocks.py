@@ -257,7 +257,6 @@ class _CoverageLedger:
     def __init__(self):
         self.outcomes = {}
         self.fetches = {}
-        self.active = None
         self.last_requested = None
 
     def include(self, symbols):
@@ -266,19 +265,13 @@ class _CoverageLedger:
             if key:
                 self.outcomes.setdefault(key, "not_requested")
 
-    def key(self, symbol):
-        if self.active and self.active[0] == symbol:
-            return self.active[1]
-        return _coverage_symbol(symbol)
-
     def record(self, symbol, reason):
-        key = self.key(symbol)
+        key = _coverage_symbol(symbol)
         if key in self.outcomes and self.outcomes[key] is not None:
-            invalid_identity = self.active and self.active[0] == symbol and not self.active[2]
-            self.outcomes[key] = "invalid_data" if invalid_identity else reason
+            self.outcomes[key] = reason
 
     def reason(self, symbol, component, fallback):
-        return self.fetches.get(self.key(symbol), {}).get(component) or fallback
+        return self.fetches.get(_coverage_symbol(symbol), {}).get(component) or fallback
 
 
 def _coverage(client):
@@ -290,7 +283,7 @@ def _coverage(client):
 
 def _observe_fetch(client, symbol, component, data):
     ledger = _coverage(client)
-    key = ledger.key(symbol)
+    key = _coverage_symbol(symbol)
     ledger.last_requested = key
     ledger.fetches.setdefault(key, {})[component] = _fetch_coverage_reason(
         client, component, str(symbol), data
@@ -303,18 +296,9 @@ def _coverage_export(client, stats):
         stats["evaluation_coverage"] = build_evaluation_coverage(_coverage(client).outcomes)
 
 
-def _coverage_begin(client, stock):
-    requested = stock.get("_coverage_requested", stock.get("symbol"))
-    _coverage(client).active = (
-        stock.get("symbol", ""),
-        _coverage_symbol(requested),
-        stock.get("_coverage_identity", True),
-    )
-
-
 def _coverage_rate_stop(client, symbol):
     ledger = _coverage(client)
-    if ledger.last_requested == ledger.key(symbol):
+    if ledger.last_requested == _coverage_symbol(symbol):
         ledger.record(symbol, "rate_limited")
 
 
@@ -398,19 +382,17 @@ def _usable_quote(quote):
     return isinstance(quote, list) and bool(quote) and isinstance(quote[0], dict)
 
 
-def _coverage_quote(client, symbol, quote):
+def _verified_quote(client, symbol, quote):
+    """Reject identity gaps before combining quote data with other endpoints."""
     if not _usable_quote(quote):
         reason = "invalid_data" if quote else "missing_data"
         _coverage(client).record(symbol, _coverage(client).reason(symbol, "quote", reason))
-        return
-    if _coverage_symbol(quote[0].get("symbol")) != _coverage_symbol(symbol):
+        return None
+    requested = _coverage_symbol(symbol)
+    if not requested or _coverage_symbol(quote[0].get("symbol")) != requested:
         _coverage(client).record(symbol, "invalid_data")
-
-
-def _coverage_quote_row(symbol, row):
-    row["_coverage_requested"] = symbol
-    row["_coverage_identity"] = _coverage_symbol(row.get("symbol")) == _coverage_symbol(symbol)
-    return row
+        return None
+    return {**quote[0], "symbol": requested}
 
 
 def _enrich_ratios(stock, ratios):
@@ -553,7 +535,6 @@ def _quality_reason(metrics, income, quality):
 def _coverage_ranked(client, symbol, stock, inputs, calculated):
     ledger = _coverage(client)
     local = {
-        "quote_identity": None if stock.get("_coverage_identity", True) else "invalid_data",
         "valuation": _field_reason(stock, ("pe", "priceToBook")),
         "rsi": _rsi_reason(inputs["prices"], calculated["rsi"]),
         "dividend_growth": _dividend_reason(inputs["dividends"], *calculated["dividend_growth"]),
@@ -1578,9 +1559,8 @@ def screen_value_dividend_stocks(
         print("Fetching quote and profile data from FMP for FINVIZ symbols...", file=sys.stderr)
         for symbol in finviz_symbols:
             quote = _observe_fetch(client, symbol, "quote", client._get(f"quote/{symbol}"))
-            _coverage_quote(client, symbol, quote)
-            if _usable_quote(quote):
-                stock_data = _coverage_quote_row(symbol, quote[0].copy())
+            stock_data = _verified_quote(client, symbol, quote)
+            if stock_data is not None:
                 # Fetch profile for sector information
                 profile = _observe_fetch(
                     client, symbol, "profile", client.get_company_profile(symbol)
@@ -1656,7 +1636,6 @@ def screen_value_dividend_stocks(
             plan_gated_symbols.add(symbol)
 
     for i, stock in enumerate(candidates, 1):  # Analyze all candidates until rate limit
-        _coverage_begin(client, stock)
         symbol = stock.get("symbol", "")
         company_name = stock.get("name", stock.get("companyName", ""))
 
