@@ -71,6 +71,6 @@ jobs:
           # Separate commands: set -e ignores failures inside an && list.
           test -n "$remote_tag"
           test "$remote_tag" = "$local_tag"
-          gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName' > "$RUNNER_TEMP/published-tags.txt"
+          gh api --paginate 'repos/{owner}/{repo}/releases?per_page=100' --jq '.[] | select(.draft == false) | .tag_name' > "$RUNNER_TEMP/published-tags.txt"
           latest_flag="$(python scripts/release_assets.py latest-flag --tag "$RELEASE_TAG" --published-tags-file "$RUNNER_TEMP/published-tags.txt")"
           gh release edit "$RELEASE_TAG" --draft=false "$latest_flag"

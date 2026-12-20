@@ -237,6 +237,15 @@ def test_latest_flag_cli_prints_only_token(tmp_path: Path, capsys) -> None:
     assert capsys.readouterr().out == "--latest\n"
 
 
+def test_latest_flag_cli_checks_versions_beyond_first_thousand(tmp_path: Path, capsys) -> None:
+    listing = tmp_path / "published.txt"
+    recent = [f"v1.0.{patch}" for patch in range(1000)]
+    listing.write_text("\n".join([*recent, "v2.0.0"]) + "\n", encoding="utf-8")
+    args = ["latest-flag", "--published-tags-file", str(listing), "--tag", "v1.1.0"]
+    assert main(args) == 0
+    assert capsys.readouterr().out == "--latest=false\n"
+
+
 def test_latest_flag_cli_errors_without_traceback(tmp_path: Path, capsys) -> None:
     listing = tmp_path / "published.txt"
     listing.write_text("", encoding="utf-8")

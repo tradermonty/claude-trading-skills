@@ -31,7 +31,7 @@ def test_release_workflow_is_tag_only_and_fail_closed() -> None:
         "gh release download",
         "release_assets.py verify",
         "release_assets.py latest-flag",
-        "gh release list --exclude-drafts",
+        "gh api --paginate",
         'gh release edit "$RELEASE_TAG" --draft=false "$latest_flag"',
     ):
         assert required in runs
@@ -51,21 +51,18 @@ def test_release_workflow_is_tag_only_and_fail_closed() -> None:
             assert step["shell"] == "bash"
             assert step["run"].splitlines()[0] == "set -euo pipefail"
             assert "${{" not in step["run"]
-    list_lines = [line for line in runs.splitlines() if "gh release list" in line]
+    list_lines = [line for line in runs.splitlines() if "gh api --paginate" in line]
     assert len(list_lines) == 1
     list_line = list_lines[0]
-    assert "--exclude-drafts" in list_line
-    # gh defaults to 30 rows; a truncated listing could re-mark an old tag latest.
-    assert "--limit 1000" in list_line
-    assert "--json tagName --jq '.[].tagName'" in list_line
+    # The highest stable version can be on any page, even beyond 1,000 releases.
+    assert "gh api --paginate 'repos/{owner}/{repo}/releases?per_page=100'" in list_line
+    assert "--jq '.[] | select(.draft == false) | .tag_name'" in list_line
     # Keep the listing out of the checkout so no later glob or upload picks it up.
     assert list_line.endswith('> "$RUNNER_TEMP/published-tags.txt"')
     flag_line = next(line for line in runs.splitlines() if "latest-flag" in line)
     assert flag_line.strip().startswith('latest_flag="$(python scripts/release_assets.py')
     assert '--published-tags-file "$RUNNER_TEMP/published-tags.txt"' in flag_line
     for line in runs.splitlines():
-        if line in list_lines:
-            continue
         if "gh release " in line or "prepare --tag" in line:
             assert '"$RELEASE_TAG"' in line
     text = (ROOT / ".github/workflows/release.yml").read_text()
@@ -91,7 +88,7 @@ def test_release_workflow_guards_cannot_be_bypassed() -> None:
     assert len(remote_checks) == 2
     assert runs.index("gh release download") < remote_checks[1] < edit
     assert runs.index("--json isDraft") < edit
-    list_at = runs.index("gh release list --exclude-drafts")
+    list_at = runs.index("gh api --paginate")
     assert remote_checks[1] < list_at < runs.index("release_assets.py latest-flag") < edit
     assert runs.index("release_assets.py prepare") < runs.index("git merge-base --is-ancestor")
     assert runs.index("Release already exists") < runs.index("gh release create")
