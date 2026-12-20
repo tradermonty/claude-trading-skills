@@ -4,7 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
-- Finviz Screener checks public presets and duplicate fields, corrects dividend, VCP and recovery screens, and adds ETF routing, signals and ticker lists. Run separate public searches for multiple themes (#1175).
+- Finviz Screener checks public presets and duplicate fields, corrects dividend, VCP and recovery screens, and adds ETF routing, signals and ticker lists. Run separate public searches for multiple themes (#1175). Elite mode still accepts one-sided custom ranges such as `fa_pe_10to`, and `--tickers` maps `BRK.B` to `BRK-B`.
 - CANSLIM Screener flags missing or invalid 13F holder counts as unavailable, keeps confirmed ownership and holder evidence, and distinguishes an unknown count from a reported zero. The composite uses a 0-point placeholder for an incomplete count in the FMP summary (#1169).
 - The English and Japanese READMEs now link directly to the skill catalogs, explain how to use an individual skill when the browser plugin is unavailable, and distinguish the offline demo from public CSV downloads (#1104).
 - Quality dashboard: measure the `dual_axis_score_distribution` metric from a new weekly `dual-axis-score-report.yml` artifact. The collector runs the deterministic auto axis for every catalog skill with tests skipped, validates exact catalog coverage and run/artifact identity, and renders the 90-100 / 80-89 / 70-79 / below-70 counts with an explicit auto-axis label. Missing, expired or catalog-mismatched reports stay `not-yet-measured`; malformed reports fail the refresh. Snapshot schema version is 3 (Refs #298).

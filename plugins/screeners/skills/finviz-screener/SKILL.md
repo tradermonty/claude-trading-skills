@@ -178,7 +178,7 @@ python3 scripts/open_finviz_screener.py \
 - `--subthemes` (optional): One public sub-theme (e.g., `aicloud`). Accepts bare slugs or `subtheme_`-prefixed values.
 - `--elite`: Select the Elite host. Sign in separately.
 - `--view`: View type — overview, valuation, financial, technical, ownership, performance, custom
-- `--order`: Sort order (e.g., `--order=-marketcap`, `dividendyield`, `-change`)
+- `--order`: Sort order (e.g., `--order=-marketcap`, `dividendyield`, `--order=-change`)
 - `--url-only`: Print URL without opening browser
 
 At least one of `--filters`, `--themes`, `--subthemes`, `--signal`, or `--tickers` must be provided.

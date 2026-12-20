@@ -250,10 +250,11 @@ def _check_value(key: str, value: str, options: str | None, elite: bool) -> None
             and (bounds[3] == "alx" or int(bounds[2]) <= 100)
         ):
             return
-    if re.fullmatch(r"-?[0-9]+(?:[.][0-9]+)?to-?[0-9]+(?:[.][0-9]+)?", value):
+    num = r"-?[0-9]+(?:[.][0-9]+)?"
+    if re.fullmatch(f"{num}to{num}", value) or (elite and re.fullmatch(f"{num}to|to{num}", value)):
         if elite:
             print(
-                "Warning: verify both custom bounds in your signed-in Elite browser.",
+                "Warning: verify the custom range bounds in your signed-in Elite browser.",
                 file=sys.stderr,
             )
             return
@@ -277,9 +278,12 @@ def _check_filters(parts: list[str], asset_type: str, elite: bool) -> None:
                 f"Unsupported {asset_type} filter: {token}. Check --asset-type and the filter menu."
             )
         if key in seen:
-            raise ValueError(
-                f"Repeated {key} filter. Use ta_perf2 for a second performance period or run separate screens."
+            hint = (
+                "Use ta_perf2 for a second performance period or run separate screens."
+                if key == "ta_perf"
+                else "Combine the conditions into one value or run separate screens."
             )
+            raise ValueError(f"Repeated {key} filter. {hint}")
         seen.add(key)
         if key in catalog["elite"] and not elite:
             raise ValueError(f"{key} requires an authenticated Elite browser session.")
@@ -291,7 +295,8 @@ def _ticker_list(raw: str) -> str:
     symbols = [symbol.strip().upper() for symbol in raw.split(",")]
     if not all(re.fullmatch(r"[A-Z0-9]+(?:[.-][A-Z0-9]+)*", symbol) for symbol in symbols):
         raise ValueError("Expected comma-separated ticker symbols such as AAPL,MSFT.")
-    return ",".join(dict.fromkeys(symbols))
+    # Finviz uses a dash for share classes (BRK-B); a dot returns zero rows.
+    return ",".join(dict.fromkeys(symbol.replace(".", "-") for symbol in symbols))
 
 
 def build_url(

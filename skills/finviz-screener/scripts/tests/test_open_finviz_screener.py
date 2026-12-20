@@ -660,6 +660,46 @@ def test_public_presets(tokens):
     assert build_url(validate_filters(tokens)).endswith("&f=" + tokens)
 
 
+@pytest.mark.parametrize("token", ["fa_pe_10to", "fa_pe_to20", "fa_pe_-5to", "fa_pe_to-2.5"])
+def test_elite_accepts_one_sided_custom_range(token, monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    main(["--elite", "--filters", token, "--url-only"])
+    captured = capsys.readouterr()
+    assert f"f={token}" in captured.out and "verify" in captured.err
+
+
+@pytest.mark.parametrize(
+    "args", [["--elite", "--filters", "fa_pe_to"], ["--filters", "fa_pe_10to"]]
+)
+def test_bare_to_and_public_one_sided_range_rejected(args, monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        main([*args, "--url-only"])
+    assert exc.value.code == 1
+    assert "Error:" in capsys.readouterr().err
+
+
+def test_ticker_dot_normalised_to_dash(monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    main(["--tickers", "brk.b,BRK-B,AAPL", "--url-only"])
+    assert capsys.readouterr().out.strip().endswith("t=BRK-B,AAPL")
+
+
+@pytest.mark.parametrize(
+    "tokens,hint",
+    [
+        ("ta_perf_13wup,ta_perf_26wup", True),
+        ("fa_pe_profitable,fa_pe_u20", False),
+    ],
+)
+def test_repeated_key_hint_only_for_ta_perf(tokens, hint, monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    with pytest.raises(SystemExit):
+        main(["--filters", tokens, "--url-only"])
+    err = capsys.readouterr().err
+    assert "Repeated" in err and ("ta_perf2" in err) is hint
+
+
 def test_elite_host_does_not_expose_key(monkeypatch, capsys):
     monkeypatch.setenv("FINVIZ_API_KEY", "local-mode-flag")
     main(["--filters", "fa_div_3to8,ah_close_o5", "--url-only"])
