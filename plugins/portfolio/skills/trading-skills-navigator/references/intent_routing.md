@@ -66,33 +66,47 @@ otherwise encodes precedence:
   holdings from short-term risk") still routes to the regime layer, and it
   does not match "short" used as an adjective ("a short list", "a short
   summary", "short interest").
-  The plain-request rule accepts only these forms:
-  - Verb: "short" directly after "to" ("want to short", "stocks to short"),
-    "let's" / "lets", "help me/us", or a subject pronoun I / we / you / they
-    ("should I short", "how do you short"). It is skipped when "short" is
-    followed by list / listed / listing / circuit / change / cut / on / of /
-    notes / answers / summary / version / overview / interest
-    ("we short listed three stocks", "are you short on time", "due to
-    short interest"). "short
-    interest rates" stays a short request.
+  The plain-request rule is precision-first and accepts only these forms:
+  - Verb: an intent word governs "to short" ("want / need / like / plan /
+    going / how / when / where / what / which / stocks / time / way ... to
+    short"), "let's short", "help me short", or an auxiliary with a subject
+    in either order ("should I short", "how do you short", "we could
+    short"). A bare preposition does not count ("stick to short holding
+    periods", "exposure to short duration bonds"), and neither does a
+    subject alone ("are we short volatility").
+  - The verb and sell forms are skipped when "short" is followed by a word
+    that makes it an adjective, an idiom or an options or duration term:
+    list / listed / circuit / change / cut / on / of / notes / answers /
+    summary / version / overview / sentences / staffed, puts / calls /
+    strangles / straddles / spreads / options / premium / gamma /
+    volatility, DTE / dated / duration / maturity / holding / time frames /
+    periods / covering, and interest ("short interest rates" after a verb
+    stays a short request).
   - Object: the query starts with "short a stock / stocks / it / this / that /
-    the market|stock|ticker / sell".
+    the market|stock|ticker", not followed by a report noun ("short stocks
+    list" is a brief list).
   - Sell forms anywhere: "short sell", "short-sell", "short sale(s)", and
-    "sell short" / "selling short" when "short" is not followed by a word
-    character or hyphen ("sell short-dated options" does not match).
+    "sell short" / "selling short" ("sell short-dated options", "sell short
+    puts" and "short sell-off" do not match).
   - Ticker: "short" or "Short" (not all-caps "SHORT") followed by an
-    uppercase ticker of 1-5 letters with an optional class suffix ("short
-    TSLA", "Short BRK.B"), or any-case ticker after "$" ("short $tsla").
-    An unprefixed acronym before a report noun ("a short RSI summary") or
-    a slash ("short P/E") does not indicate a trade. Explicit "$" tickers
-    still count as trade requests.
-    Common uppercase non-ticker words are skipped (A, AND, ETF, PDF, FOMC,
-    US, IT, AI, TERM, …; see `_SHORT_TICKER_STOPLIST`).
-  Known limits: lowercase "short tsla" and all-caps queries ("SHORT TSLA")
-  are not matched; real tickers on the stoplist ("short AI", "short IT")
-  are not matched; short intent phrased without these forms ("hedge my
-  portfolio with a short", "bet against Tesla") is not matched. A plain
-  "I want a short ..." adjective phrase keeps whatever route it had before.
+    uppercase ticker of 2-5 letters with an optional class suffix ("short
+    TSLA", "Short BRK.B") that ends the clause or is followed by a trade
+    qualifier (with / at / here / now / today / if / when / before / after /
+    into / and / or / stock / shares). A noun after it is not a trade
+    ("short TSLA earnings recap", "short RSI period"), and neither is a
+    determiner before "short" ("a short SPY summary"). Common uppercase
+    non-ticker words are skipped (AND, ETF, PDF, FOMC, US, IT, AI, RSI, YTD,
+    …; see `_SHORT_TICKER_STOPLIST`). An explicit "$" ticker in any case
+    always counts ("short $tsla").
+  Known limits. Missed requests: lowercase "short tsla", all-caps "SHORT
+  TSLA" and one-letter tickers without "$"; real tickers on the stoplist
+  ("short AI", "short IT"); company or asset names ("short Tesla", "short
+  bonds"); a subject alone ("I short weak stocks"); noun uses ("a short in
+  NVDA", "hedge my portfolio with a short"); "sell NVDA short"; "bet against
+  Tesla". False matches: "short" misused for "shorten" after an intent word
+  ("I want to short my learning curve"), and negated requests ("I don't want
+  to short"). A plain "I want a short ..." adjective phrase keeps whatever
+  route it had before.
 - #9 (swing **and** regime-conditional) before #14 (generic swing): Q1
   ("swing trade only when the market is favorable") → regime first; Q5
   ("do swing trading") → swing directly.
