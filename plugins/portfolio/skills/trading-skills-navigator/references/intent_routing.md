@@ -81,7 +81,9 @@ otherwise encodes precedence:
   strategies (#1), while `no-api-path` (#4) acts as a constraint on sizing
   requests (e.g. "Size a stock position with no API key"). A sizing goal with
   portfolio risk-budget wording ("…with 1% of my portfolio at risk") still
-  routes to #19 when a sizing term or direct skill ID is present; a genuine
+  routes to #19 when the rest of the query matches the sizing persona's own
+  terms or a direct skill ID. Otherwise the budget is not stripped, so "Is 1%
+  of my portfolio at risk with a high-ATR stock?" keeps #13. A genuine
   portfolio review keeps #13, and an option noun without a direct ID stays
   excluded from sizing.
 

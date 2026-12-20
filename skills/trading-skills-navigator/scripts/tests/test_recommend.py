@@ -1937,6 +1937,40 @@ def test_portfolio_risk_budget_keeps_sizing_routing(
 @pytest.mark.parametrize(
     "query",
     [
+        "How many futures contracts can I trade if 1% of my portfolio is at risk?",
+        "How many futures contracts can I trade if 1% of my portfolio will be at risk?",
+        "What position size should I use with 1% of my portfolio at risk?",
+        "How many contracts can I trade with 1% of my portfolio at risk?",
+    ],
+    ids=["copula-is", "copula-will-be", "position-size-term", "how-many-contracts"],
+)
+def test_portfolio_risk_budget_variants_route_to_sizing(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "position-sizing-calculator"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Is 1% of my portfolio at risk with a high-ATR stock?",
+        "Is 1% of my portfolio at risk with futures exposure?",
+    ],
+    ids=["high-atr-substring", "futures-exposure"],
+)
+def test_portfolio_risk_question_without_sizing_persona_stays_dividend(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert dumps(result) == dumps(recommend(query, bundled_metadata))
+    assert result["goal_match"]["persona"] == "dividend-long-term-investor"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
         "Review my portfolio",
         "Review my portfolio allocation",
         "Review my portfolio with 1% at risk",

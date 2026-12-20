@@ -240,7 +240,7 @@ _RISK_PERCENT = (
 _RISK_BUDGET = re.compile(
     rf"\bputs? (?:{_RISK_PERCENT}|\$\d[\d,.]*) at risk\b"
     rf"|{_RISK_PERCENT} (?:(?:is|are|will be) )?put at risk\b"
-    rf"|{_RISK_PERCENT} at risk\b"
+    rf"|{_RISK_PERCENT} (?:(?:is|are|will be) )?at risk\b"
     rf"|\brisk(?:ing|s)? {_RISK_PERCENT}"
 )
 _OPTION_INTENT = re.compile(
@@ -374,12 +374,8 @@ class Persona:
     exclude_terms: tuple[str, ...] = ()
 
     def matches(self, q: str) -> bool:
-        if (
-            self.name == "dividend-long-term-investor"
-            and "my portfolio" in q
-            and _has_sizing_intent(q)
-        ):
-            q = _RISK_BUDGET.sub(" ", q)
+        if self.name == "dividend-long-term-investor" and "my portfolio" in q:
+            q = _without_sizing_risk_budget(q)
         if (
             self.name == "position-sizing-calculator"
             and _has_option_intent(q)
@@ -1533,7 +1529,6 @@ _SIZING_STOP_DISTANCE_TERMS: tuple[str, ...] = (
     "エントリーと損切り",
 )
 _SIZING_CONTRACT_UNIT = re.compile(r"\bcontracts?\b|枚")
-
 _SIZING_CALCULATOR_GUIDANCE: dict[str, dict[str, str]] = {
     "position-sizer": {
         "scope": "equity shares for long stock trades using stop distance or ATR (or Kelly stats)",
@@ -1598,23 +1593,19 @@ def _match_sizing_calculators(norm: str) -> list[str]:
     return matched
 
 
-def _has_sizing_intent(norm: str) -> bool:
-    """A sizing goal, including risk-budget phrasing that names a portfolio.
+def _without_sizing_risk_budget(q: str) -> str:
+    """Drop a portfolio risk budget only when the rest is a sizing goal.
 
-    Direct skill IDs always win. Otherwise sizing intent must not swallow the
-    separate option-intent exclusions, so an option noun (without a direct ID)
-    is not sizing.
+    "...with 1% of my portfolio at risk" names a risk budget, not a portfolio
+    review. The budget is removed only if the position-sizing persona (which
+    owns the direct sizer IDs and sizing phrases) matches what remains, so a
+    plain question such as "Is 1% of my portfolio at risk?" keeps its routing.
     """
-    if any(pattern.search(norm) for _, pattern in _SIZING_DIRECT_ID_PATTERNS):
-        return True
-    if _has_option_intent(norm):
-        return False
-    return (
-        any(term in norm for term in _SIZING_EQUITY_EXPLICIT_TERMS)
-        or any(term in norm for term in _SIZING_FUTURES_TERMS)
-        or any(term in norm for term in _SIZING_VOLATILITY_TERMS)
-        or any(term in norm for term in _SIZING_STOP_DISTANCE_TERMS)
-    )
+    stripped = _RISK_BUDGET.sub(" ", q)
+    if stripped == q:
+        return q
+    sizing = next(p for p in PERSONAS if p.name == "position-sizing-calculator")
+    return stripped if sizing.matches(stripped) else q
 
 
 def _sizing_calculator_summary(skill_id: str, skill: dict[str, Any]) -> str:
