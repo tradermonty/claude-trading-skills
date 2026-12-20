@@ -1364,3 +1364,10 @@ def test_optional_alpaca_is_not_shown_as_only_no_api():
     info = {"fmp": "❌ Not used", "finviz": "❌ Not used", "alpaca": "🟡 Optional"}
     assert "Alpaca Optional" in api_badges(info)
     assert "Alpaca任意" in api_badges_ja(info)
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~~"])
+def test_report_headings_in_fenced_examples_stay_in_workflow(fence):
+    sample = f"{fence}markdown\n## Sample\n---\n{fence}"
+    body = f"## Workflow\n{sample}\n\n## Resources\nReference"
+    assert _split_sections(body) == {"workflow": sample, "resources": "Reference"}
