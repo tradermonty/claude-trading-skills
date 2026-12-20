@@ -279,14 +279,19 @@ Read `references/trade_rules_and_reporting.md` (section "Step 8 detail: Pair Ana
 ## Output
 
 `find_pairs.py` creates the requested parent directory and writes one JSON object
-with `metadata` and `pairs` keys. Each pair includes the correlation, hedge ratio,
+with `metadata`, `pairs`, `evaluation_coverage` and `data_provenance` keys.
+Show evaluated / total requested pairs and the verdict beside the match count.
+Use only the evaluated subset for rankings. If coverage is incomplete and
+there are no matches, report **undetermined** and explain the missing evidence.
+Each pair includes the correlation, hedge ratio,
 ADF result, half-life, current z-score, signal, and generation timestamp. Progress
 and a ranked summary are written to stdout. File-system errors produce a concise
 stderr message and a nonzero exit.
 
 `analyze_spread.py` writes a single-pair statistical report to stdout and does not
-create files. Both commands reject invalid or non-finite thresholds, insufficient
-lookback windows, and duplicate symbols before making API requests. Missing
+create files. Both commands reject invalid or non-finite thresholds and insufficient
+lookback windows. Screening counts each distinct symbol once and needs at least
+two distinct symbols in a custom list. Missing
 `statsmodels` produces an install command on stderr without a traceback.
 
 ## Quality Standards
@@ -369,7 +374,7 @@ Read `references/common_use_cases.md` for three worked use cases: technology sec
 
 ## Troubleshooting
 
-**Problem: No cointegrated pairs found**
+**Problem: No cointegrated pairs found with complete coverage**
 
 Solutions:
 - Expand universe (lower market cap threshold)
@@ -397,7 +402,7 @@ Solutions:
 - **Required**: FMP API key with access to the company screener and historical-price endpoints.
 - **Transport**: Generated client; screener uses `/stable/company-screener` only. Historical prices try the dividend-adjusted stable endpoint first, then the canonical stable `full` and v3 fallback.
 - **History**: Available history is fetched without a current-date bound, then the latest requested number of rows is retained. `adjClose` is used when supplied; otherwise raw `close`, which is not dividend-adjusted. Each symbol's basis is recorded as `price_basis` (`dividend_adjusted`, `adj_close` or `close`) in the `find_pairs` JSON `metadata` and printed by `analyze_spread`, and a stderr warning names every symbol on raw `close`. Mixed bases in one run warn separately.
-- **Failures**: Invalid provider shapes fail with a diagnostic; an empty/failed sector request exits instead of producing a candidate list. Historical failures return no series. A run with no result prints one `ZERO_RESULT_REASON=<code>` line to stderr: exit 1 for a failed or empty sector request, too few usable series, or no pair while a history fetch failed (`incomplete_evaluation`); exit 0 with `no_cointegrated_pairs` only when every history was fetched. See `docs/dev/provider-contracts.md`.
+- **Failures**: Invalid provider shapes fail with a diagnostic; an empty/failed sector request exits instead of producing a candidate list. Historical failures return no series. A run with no result prints one `ZERO_RESULT_REASON=<code>` line to stderr: exit 1 for a failed or empty sector request, too few usable series, or an incomplete zero-match screen (`incomplete_evaluation`). Only a fully evaluated empty screen exits 0 with `no_cointegrated_pairs`. With fewer than two usable series read the coverage line on stdout. No JSON file is written in that case. See `docs/dev/provider-contracts.md`.
 - **Access and quotas**: Depend on the provider plan; this migration does not verify free-tier availability, plan access to the dividend-adjusted endpoint, current pricing or quotas (all unverified). Once the daily limit is reached, a batch stops requesting immediately.
 
 ## Resources

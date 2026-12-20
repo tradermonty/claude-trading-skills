@@ -88,8 +88,8 @@ Example (Price_A = $120, Price_B = $100, β = 1.2):
 **Report Sections:**
 
 1. **Executive Summary**
-   - Total pairs analyzed
-   - Number of cointegrated pairs found
+   - Show `Cointegrated pairs: <matches> — evaluated <evaluated> / <universe_size> pairs (<verdict>)` using the top-level `evaluation_coverage`. The denominator includes pairs with missing legs. `metadata.total_pairs` only counts returned matches.
+   - List `not_evaluated_reasons` and limit conclusions to the evaluated pairs. With zero matches and incomplete coverage, label the result **undetermined**. If a legacy report lacks coverage, label it **unknown**.
    - Top 5 opportunities ranked by statistical strength
 
 2. **Cointegrated Pairs Table**

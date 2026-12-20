@@ -67,8 +67,9 @@ uv run --with 'statsmodels>=0.14,<0.15' python \
 ```
 
 The screener creates the requested output parent directory and writes a JSON
-object with `metadata` and `pairs`. The analyzer writes its report to stdout.
-Invalid thresholds, duplicate symbols, insufficient lookback, missing
+object with `metadata`, `pairs`, `evaluation_coverage` and `data_provenance`.
+The analyzer writes its report to stdout.
+Invalid thresholds, fewer than two distinct custom symbols, insufficient lookback, missing
 `statsmodels`, and file-system errors exit nonzero with a concise message.
 
 ### Screening for Pairs
@@ -136,8 +137,7 @@ uv run --with 'statsmodels>=0.14,<0.15' python \
 PAIR TRADING SCREEN SUMMARY
 ==========================================================================
 
-Total pairs analyzed: 45
-Cointegrated pairs: 12
+Cointegrated pairs: 12 — evaluated 45 / 45 pairs (complete)
 Pairs with trade signals: 5
 
 ==========================================================================
@@ -333,6 +333,11 @@ Individual pair analysis:
 ## Troubleshooting
 
 ### No pairs found
+
+Confirm `evaluation_coverage.verdict` is `complete` before relaxing thresholds.
+Missing histories and failed statistics can leave pairs unevaluated. Incomplete
+empty results are undetermined and exit 1. Fewer than two usable histories
+produces a coverage line on stdout without a report file.
 
 **Solutions:**
 - Lower `--min-correlation` to 0.65

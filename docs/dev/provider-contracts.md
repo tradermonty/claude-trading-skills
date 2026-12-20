@@ -461,19 +461,20 @@ filter, with the same URL and parameters as `fetch_pair_screener_rows`, so a fai
 fetch, an empty list and symbol-less rows stay distinct. `--symbols` runs skip the
 universe stage. `fetch_price_data_batch` returns a `PriceBatch` (a `dict`) whose
 `provider_failures` lists symbols whose history fetch failed or was skipped after
-the daily limit; a symbol that was fetched but has under 250 bars is a threshold
-rejection, not a failure. A symbol counts as a failure when its fetch yields no
-series at all, decided from the result. Fewer than two usable series exits before the
-JSON file is written; the zero-pair codes are emitted after it is written:
+the daily limit. A history with under 250 bars prevents a pair decision even
+when the fetch succeeded. [Pair coverage](evaluation-coverage-contract.md#twelfth-producer-pair-screening)
+also counts unavailable comparisons between usable histories. With fewer than
+two usable histories the CLI prints coverage on stdout and exits without writing
+a file. Otherwise it writes the JSON report before emitting a zero-pair code.
 
 | Code | Condition | Exit |
 |---|---|---|
 | `universe_fetch_failed` | the sector screener failed or returned a non-list body | 1 |
 | `universe_empty` | the sector screener returned `[]` | 1 |
 | `universe_missing_required_field:symbol` | rows exist but none has a non-blank `symbol` | 1 |
-| `incomplete_evaluation` | fewer than two usable series, or no cointegrated pair, and at least one history fetch failed at the provider | 1 |
+| `incomplete_evaluation` | too few usable series after a failed fetch or no matches with incomplete pair coverage (including short histories and analysis failures) | 1 |
 | `insufficient_price_history` | fewer than two symbols reached 250 bars and no fetch failed | 1 |
-| `no_cointegrated_pairs` | at least two series were analyzed, no history fetch failed, and no pair was cointegrated | 0 |
+| `no_cointegrated_pairs` | all requested pairs reached a decision and none qualified | 0 |
 
 **us-undervalued-growth-screener** (`run_pipeline.py`, `_ZERO_RESULT_REASONS`).
 This skill already has its own fail-closed verdict, so the codes reuse it instead

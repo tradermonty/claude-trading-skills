@@ -41,23 +41,25 @@ uv run --with 'statsmodels>=0.14,<0.15' python \
 - `--output`: Output JSON file (default: `pair_analysis.json`)
 - `--api-key`: FMP API key (or set FMP_API_KEY env var)
 
-**Output:**
+**Output:** The JSON object holds `metadata`, `pairs`, `data_provenance` and
+`evaluation_coverage`. Read the coverage verdict before interpreting a zero.
+For example, one missing history among three stocks leaves one pair to evaluate.
+If it fails the correlation threshold, the empty result is undetermined.
+
+Example report excerpt:
+
 ```json
-[
-  {
-    "pair": "AAPL/MSFT",
-    "stock_a": "AAPL",
-    "stock_b": "MSFT",
-    "correlation": 0.87,
-    "beta": 1.15,
-    "cointegration_pvalue": 0.012,
-    "adf_statistic": -3.45,
-    "half_life_days": 42,
-    "current_zscore": -2.3,
-    "signal": "LONG",
-    "strength": "Strong"
+{
+  "pairs": [],
+  "evaluation_coverage": {
+    "schema_version": "1.0",
+    "universe_size": 3,
+    "evaluated": 1,
+    "not_evaluated": 2,
+    "not_evaluated_reasons": {"provider_error": 2},
+    "verdict": "partial"
   }
-]
+}
 ```
 
 ### scripts/analyze_spread.py
