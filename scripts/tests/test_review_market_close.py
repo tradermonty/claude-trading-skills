@@ -223,3 +223,42 @@ def test_distribution_day_cannot_be_removed_on_its_own_date(notes, reason):
     result = close.review(previous, current, AS_OF)
     assert "(INCOMPLETE)" in result and "QQQ 2026-11-27 — check DD dates" in result
     assert "QQQ — prior only" in result
+
+
+@pytest.mark.parametrize("day", ["2026-11-22", "2026-11-26"])
+@pytest.mark.parametrize("symbol", ["QQQ", "^GSPC"])
+def test_non_session_events_are_not_confirmed(notes, day, symbol):
+    pytest.importorskip("pandas_market_calendars")
+    previous, current = notes
+    if symbol == "QQQ":
+        previous[symbol]["active"][0] = day
+        current[symbol]["removed"] = {day: "invalidated"}
+    else:
+        for note in notes:
+            note[symbol]["ftd_date"] = day
+    result = close.review(previous, current, AS_OF)
+    assert "(INCOMPLETE)" in result
+    assert f"{symbol} 2026-11-25 — check" in result
+    assert f"{symbol} 2026-11-27 — check" in result
+    assert "new FTD" in result and "expired 2026-10-21" in result
+
+
+@pytest.mark.parametrize("field", ["warning_date", "invalidation_date"])
+def test_non_session_lifecycle_date(notes, field):
+    for note in notes:
+        note["^GSPC"].update(
+            state="FTD_INVALIDATED", warning_date="2026-11-23", invalidation_date="2026-11-25"
+        )
+        note["^GSPC"][field] = "2026-11-22"
+        if field == "invalidation_date":
+            note["^GSPC"]["warning_date"] = None
+    assert "check lifecycle dates" in close.review(*notes, AS_OF)
+
+
+def test_unavailable_event_calendar_cannot_confirm_notes(notes, monkeypatch):
+    def unavailable(*args):
+        raise close.CalendarUnavailableError("missing calendar")
+
+    monkeypatch.setattr(close, "session_for_date", unavailable)
+    result = close.review(*notes, AS_OF)
+    assert "(INCOMPLETE)" in result and "check DD dates" in result

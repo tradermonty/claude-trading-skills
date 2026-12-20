@@ -17,6 +17,7 @@ from scripts.market_calendar.market_calendar import (
     parse_aware_datetime,
     previous_session_before,
     previous_session_on_or_before,
+    session_for_date,
 )
 
 INDEXES = ("^GSPC", "^IXIC")
@@ -44,8 +45,11 @@ def completed_sessions(as_of: str) -> tuple[str, str]:
 
 def _dated(value, session):
     try:
-        return isinstance(value, str) and date.fromisoformat(value).isoformat() == value <= session
-    except ValueError:
+        if not isinstance(value, str):
+            return False
+        day = date.fromisoformat(value)
+        return day.isoformat() == value <= session and session_for_date("XNYS", day) is not None
+    except (ValueError, CalendarUnavailableError):
         return False
 
 
