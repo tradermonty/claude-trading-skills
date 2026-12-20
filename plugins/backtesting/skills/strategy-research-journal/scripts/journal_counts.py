@@ -114,9 +114,36 @@ def replay_check(state, run):
 # ---------------------------------------------------------------------------
 
 
+def scope_deciding(payload):
+    """Fields that decide which scope wins and where a complete scope's coverage starts."""
+    return (
+        payload["family_id"],
+        payload["trials_completeness"],
+        payload["holdout_access_completeness"],
+        payload["covers_since"],
+    )
+
+
+def estimate_deciding(payload):
+    """Fields that decide the reported estimate (every field but the estimate's own ID)."""
+    return (
+        payload["family_id"],
+        payload["value"],
+        payload["method"],
+        payload.get("base_trial_count"),
+    )
+
+
 def family_scope(state, fam_id):
-    """Latest effective history_scope_declared for a family, or an unknown default."""
-    best = state.latest_effective("scope", lambda ent: ent["payload"]["family_id"] == fam_id)
+    """Latest effective history_scope_declared for a family, or an unknown default.
+
+    ``event_id``, ``recorded_at``, ``seq`` and ``batch`` are those of the version that last
+    set the scope's deciding value, so a note-only correction does not move the boundary
+    the completeness check uses.
+    """
+    best = state.latest_effective(
+        "scope", scope_deciding, lambda ent: ent["payload"]["family_id"] == fam_id
+    )
     if best is None:
         return {
             "trials_completeness": "unknown",
@@ -126,7 +153,7 @@ def family_scope(state, fam_id):
             "event_id": None,
         }
     p = best["payload"]
-    version = best["versions"][-1]
+    version = state.ranking_version(best, scope_deciding)
     return {
         "trials_completeness": p["trials_completeness"],
         "holdout_access_completeness": p["holdout_access_completeness"],
@@ -181,7 +208,14 @@ def budget_view(state, fam_id, scored_count, complete):
             return False
         return rev["payload"]["content"].get("search", {}).get("trial_budget") is not None
 
-    best = state.latest_effective("revision", declares_budget)
+    def deciding(payload):
+        # The budget and the family it applies to; other revision content does not rank.
+        return (
+            payload["content"].get("search", {}).get("trial_budget"),
+            state.family_of_hypothesis(payload["hypothesis_id"]),
+        )
+
+    best = state.latest_effective("revision", deciding, declares_budget)
     declared = source = None
     if best is not None:
         declared = best["payload"]["content"]["search"]["trial_budget"]
@@ -296,7 +330,9 @@ def counts_view(state, trials, fam_id, with_budget=True):
 
 
 def latest_estimate(state, fam_id):
-    best = state.latest_effective("estimate", lambda ent: ent["payload"]["family_id"] == fam_id)
+    best = state.latest_effective(
+        "estimate", estimate_deciding, lambda ent: ent["payload"]["family_id"] == fam_id
+    )
     if best is None:
         return None
     p = best["payload"]

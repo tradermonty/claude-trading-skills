@@ -130,22 +130,38 @@ class State:
         return [e for e in self.kind_index.get(kind, {}).values() if not e["retracted"]]
 
     @staticmethod
-    def effective_seq(ent):
-        """Sequence number of the entity's effective (latest) version."""
-        return ent["versions"][-1]["seq"]
+    def ranking_version(ent, deciding):
+        """Version of ``ent`` at which its current deciding value was last set.
 
-    def latest_effective(self, kind, match=None):
-        """Effective entity of ``kind`` whose effective version has the highest seq.
-
-        Declaration order is not the latest effective record: a correction replaces the
-        payload of an earlier entity at a later sequence number.
+        ``deciding(payload)`` returns the fields that decide a selection (for a scope:
+        family, completeness and ``covers_since``). The result is the earliest version in
+        the trailing run of versions whose deciding value equals the current one: the
+        original record when no correction changed it. A correction that only rewords
+        other fields therefore keeps the record's rank. Retraction markers carry no
+        payload and never rank.
         """
-        best = None
+        versions = [v for v in ent["versions"] if not v["retraction"]]
+        best = versions[-1]
+        current = deciding(best["payload"])
+        for ver in reversed(versions[:-1]):
+            if deciding(ver["payload"]) != current:
+                break
+            best = ver
+        return best
+
+    def latest_effective(self, kind, deciding, match=None):
+        """Effective entity of ``kind`` whose ranking version has the highest seq.
+
+        Declaration order is not the latest effective record: a correction that changes
+        an entity's deciding value sets that value at the correction's sequence number.
+        """
+        best = best_seq = None
         for ent in self.of_kind(kind):
             if match is not None and not match(ent):
                 continue
-            if best is None or self.effective_seq(ent) > self.effective_seq(best):
-                best = ent
+            seq = self.ranking_version(ent, deciding)["seq"]
+            if best is None or seq > best_seq:
+                best, best_seq = ent, seq
         return best
 
     def resolve(self, name, *kinds):

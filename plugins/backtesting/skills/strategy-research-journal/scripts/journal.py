@@ -34,14 +34,16 @@ DEFAULT_OUTPUT_DIR = "reports"
 
 
 def _lock_timeout(text):
+    message = "lock timeout must be a finite nonnegative number"
+    # float() accepts digit-group underscores ("1_0" is 10.0); a timeout is plain digits.
+    if "_" in text:
+        raise argparse.ArgumentTypeError(message)
     try:
         value = float(text)
     except ValueError:
-        raise argparse.ArgumentTypeError(
-            "lock timeout must be a finite nonnegative number"
-        ) from None
+        raise argparse.ArgumentTypeError(message) from None
     if not math.isfinite(value) or value < 0:
-        raise argparse.ArgumentTypeError("lock timeout must be a finite nonnegative number")
+        raise argparse.ArgumentTypeError(message)
     return value
 
 

@@ -30,6 +30,7 @@ from journal_io import (
     valid_datetime,
 )
 from journal_model import (
+    INPUT_KEYS,
     MAX_BATCH,
     MAX_LINE_BYTES,
     MAX_LOG_BYTES,
@@ -46,27 +47,8 @@ from journal_state import State, fold
 LOG_NAME = "events.jsonl"
 LOCK_NAME = ".journal.lock"
 DEFAULT_LOCK_TIMEOUT = 30.0
-STORED_KEYS = frozenset(
-    {
-        "schema",
-        "schema_version",
-        "event_id",
-        "type",
-        "occurred_at",
-        "actor",
-        "source",
-        "supersedes",
-        "correction_reason",
-        "payload",
-        "content_sha256",
-        "seq",
-        "batch",
-        "recorded_at",
-        "capture",
-        "prev_line_sha256",
-        "line_sha256",
-    }
-)
+# A stored line carries exactly the model's input keys: the envelope and the writer fields.
+STORED_KEYS = INPUT_KEYS
 
 
 # ---------------------------------------------------------------------------
@@ -280,6 +262,27 @@ def _check_line(raw, expect_seq, prev_hash, prev_recorded):
     return ev
 
 
+def _check_supersedes(ev, known_types):
+    """A correction names an event on an earlier line and keeps its type (a retraction may
+    name any type). Then remember this line's event ID and type.
+
+    The writer refuses both cases, so only a log edited by hand reaches here. Without this
+    check the fold fails on the missing event or on a payload of the wrong type.
+    """
+    target = ev["supersedes"]
+    if target is not None:
+        bad = None
+        if target not in known_types:
+            bad = "supersedes names no earlier event"
+        elif ev["type"] not in ("event_retracted", known_types[target]):
+            bad = "supersedes names an event of another type"
+        if bad:
+            raise StoreError(
+                "integrity_broken", "line {} fails verification ({})".format(ev["seq"], bad)
+            )
+    known_types[ev["event_id"]] = ev["type"]
+
+
 def _batch_marker(ev):
     batch = ev.get("batch")
     if (
@@ -301,8 +304,10 @@ def verify_log(raw):
     events, prev_hash, prev_recorded = [], ZERO_HASH, None
     open_batch, open_start = None, 0
     kept_len, offset = 0, 0
+    known_types = {}
     for idx, line in enumerate(lines, start=1):
         ev = _check_line(line, idx, prev_hash, prev_recorded)
+        _check_supersedes(ev, known_types)
         marker = _batch_marker(ev)
         if open_batch is None:
             if marker["index"] != 0:

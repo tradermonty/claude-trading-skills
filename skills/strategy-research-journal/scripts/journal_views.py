@@ -237,7 +237,12 @@ def _aliases(state, target_id):
 
 
 def _status_of(state, target_id):
-    ent = state.latest_effective("decision", lambda d: d["payload"].get("target_id") == target_id)
+    # A decision ranks where its target was last set: rewording its reason keeps its place.
+    ent = state.latest_effective(
+        "decision",
+        lambda payload: payload.get("target_id"),
+        lambda d: d["payload"].get("target_id") == target_id,
+    )
     if ent is None:
         return "active"
     return {"paused": "paused", "resumed": "active", "archived": "archived"}[ent["type"]]
