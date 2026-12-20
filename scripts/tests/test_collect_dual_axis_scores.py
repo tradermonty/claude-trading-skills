@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -172,7 +173,11 @@ def test_commit_requires_absolute_git_path(tmp_path, monkeypatch):
         assert collector._commit(tmp_path) is None
 
 
-def test_commit_resolves_from_a_git_repository(tmp_path: Path) -> None:
+def test_commit_resolves_from_a_git_repository(tmp_path: Path, monkeypatch) -> None:
+    # A pre-push hook exports GIT_DIR. Never let fixture writes target the caller.
+    for key in tuple(os.environ):
+        if key.startswith("GIT_"):
+            monkeypatch.delenv(key)
     root = make_project(tmp_path)
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     subprocess.run(["git", "add", "-A"], cwd=root, check=True)
@@ -195,6 +200,7 @@ def test_commit_resolves_from_a_git_repository(tmp_path: Path) -> None:
         cwd=root,
         check=True,
     )
+    assert (root / ".git" / "HEAD").is_file()
     commit = collector._commit(root)
     assert isinstance(commit, str) and len(commit) == 40
 
