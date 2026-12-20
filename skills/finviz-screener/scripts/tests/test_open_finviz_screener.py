@@ -692,6 +692,31 @@ def test_public_rejects_elite_only_menu_values(args, monkeypatch, capsys):
     assert "requires an authenticated Elite" in capsys.readouterr().err
 
 
+def test_elite_only_etf_value_is_not_valid_on_stock_route(monkeypatch, capsys):
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    with pytest.raises(SystemExit):
+        main(["--elite", "--filters", "etf_fundflows_1yo10", "--url-only"])
+    assert "Unsupported stock filter" in capsys.readouterr().err
+
+
+def test_catalog_without_elite_values_still_loads(tmp_path, monkeypatch, capsys):
+    import json
+
+    import open_finviz_screener as screener
+
+    catalog = json.loads(screener.PRESETS.read_text(encoding="utf-8"))
+    del catalog["elite_values"]
+    older = tmp_path / "presets.json"
+    older.write_text(json.dumps(catalog), encoding="utf-8")
+    monkeypatch.setattr(screener, "PRESETS", older)
+    monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
+    main(["--filters", "sh_opt_option", "--url-only"])
+    assert "f=sh_opt_option" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        main(["--elite", "--filters", "sh_opt_halted", "--url-only"])
+    assert "Unknown Finviz preset" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize(
     "args", [["--elite", "--filters", "fa_pe_to"], ["--filters", "fa_pe_10to"]]
 )
