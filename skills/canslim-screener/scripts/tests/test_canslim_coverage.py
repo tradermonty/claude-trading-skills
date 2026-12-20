@@ -1651,6 +1651,9 @@ def test_empty_names_with_zero_holders_is_a_measured_negative(
     row = next(r for r in report["results"] if r["symbol"] == "AAPL")
     summary = row["i_component"]
     assert (summary["num_holders"], summary["ownership_pct"]) == (0, 0.0)
+    assert summary["score"] == 20
+    assert row["evaluation_unavailable"] == {}
+    assert "0 holders, 0.0% ownership" in md
     assert summary["superinvestor_present"] is False
     assert "top_holders_error" not in client.get_institutional_holders("AAPL")
     assert report["evaluation_coverage"]["verdict"] == "complete"

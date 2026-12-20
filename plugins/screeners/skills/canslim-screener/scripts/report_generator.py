@@ -396,7 +396,9 @@ def format_stock_entry(rank: int, stock: dict) -> list[str]:
     # I component
     i_details = stock.get("i_component", {})
     i_score = i_details.get("score", 0)
-    i_holders = i_details.get("num_holders", "N/A")
+    i_holders = i_details.get("num_holders")
+    if i_holders is None:
+        i_holders = "N/A"
     i_ownership = i_details.get("ownership_pct", "N/A")
     i_ownership_str = (
         f"{i_ownership:.1f}%" if isinstance(i_ownership, (int, float)) else str(i_ownership)
