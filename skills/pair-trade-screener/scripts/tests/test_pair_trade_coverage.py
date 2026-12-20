@@ -160,6 +160,29 @@ def test_require_statsmodels_missing_dependency_message(monkeypatch):
     assert isinstance(excinfo.value.__cause__, ImportError)
 
 
+def test_require_engle_granger_returns_callable():
+    engle_granger = statsmodels_support.require_engle_granger()
+    a, b = cointegrated_prices()
+    beta = find_pairs.calculate_beta(a, b)["beta"]
+    statistic, p_value, critical_values = engle_granger(a - beta * b)
+
+    assert statistic < critical_values["5%"] < 0
+    assert p_value < 0.05
+    assert set(critical_values) == {"1%", "5%", "10%"}
+
+
+def test_require_engle_granger_missing_dependency_message(monkeypatch):
+    monkeypatch.setitem(sys.modules, "statsmodels.tsa.adfvalues", None)
+
+    with pytest.raises(RuntimeError) as excinfo:
+        statsmodels_support.require_engle_granger()
+
+    message = str(excinfo.value)
+    assert "statsmodels>=0.14,<0.15 is required" in message
+    assert statsmodels_support.INSTALL_COMMAND in message
+    assert isinstance(excinfo.value.__cause__, ImportError)
+
+
 # ---------------------------------------------------------------------------
 # API key handling
 # ---------------------------------------------------------------------------
@@ -498,10 +521,10 @@ def test_calculate_beta_recovers_slope_intercept_and_r_squared():
 
 
 def test_test_cointegration_returns_none_when_adf_fails(monkeypatch):
-    def failing_adf(*_args, **_kwargs):
-        raise ValueError("adf failure")
+    def failing_engle_granger(*_args, **_kwargs):
+        raise ValueError("engle-granger failure")
 
-    monkeypatch.setattr(find_pairs, "require_statsmodels", lambda: (None, failing_adf))
+    monkeypatch.setattr(find_pairs, "require_engle_granger", lambda: failing_engle_granger)
     a, b = cointegrated_prices()
 
     assert find_pairs.test_cointegration(a, b, 1.2) is None
@@ -873,7 +896,7 @@ def test_find_pairs_sector_mode_normalizes_symbols_and_fetches(monkeypatch, tmp_
     monkeypatch.setattr(find_pairs, "fetch_price_data_batch", fake_batch)
     screen_args = {}
 
-    def fake_screen(price_data, min_corr, failures):
+    def fake_screen(price_data, min_corr, failures, *_extra):
         screen_args["args"] = (sorted(price_data), min_corr)
         return [pair_dict()]
 
@@ -1034,10 +1057,10 @@ def test_analyze_spread_test_cointegration_independent_walks():
 
 
 def test_analyze_spread_test_cointegration_prints_error_on_failure(monkeypatch, capsys):
-    def failing_adf(*_a, **_k):
+    def failing_engle_granger(*_a, **_k):
         raise ValueError("nope")
 
-    monkeypatch.setattr(analyze_spread, "require_statsmodels", lambda: (None, failing_adf))
+    monkeypatch.setattr(analyze_spread, "require_engle_granger", lambda: failing_engle_granger)
 
     assert analyze_spread.test_cointegration(pd.Series([1.0, 2.0])) is None
     assert "Cointegration test failed: nope" in capsys.readouterr().err
@@ -1141,7 +1164,7 @@ def test_report_short_spread_signal_and_sizing(capsys):
     assert "Data Points: 150" in out
     assert "Correlation: 0.9700" in out
     assert "Hedge Ratio (Beta): 1.2000" in out
-    assert "Result: ✅ COINTEGRATED (p < 0.05)" in out
+    assert "Result: ✅ COINTEGRATED (Engle-Granger p < 0.05)" in out
     assert "Strength: ★★★ Very Strong" in out
     assert "Half-Life: 20.0 days" in out
     assert "Speed: Fast" in out
@@ -1271,7 +1294,7 @@ def test_report_not_cointegrated_never_trades(capsys):
         capsys, current_zscore=3.0, cointegrated=False, p_value=0.4, half_life=None
     )
 
-    assert "Result: ❌ NOT COINTEGRATED (p ≥ 0.05)" in out
+    assert "Result: ❌ NOT COINTEGRATED (Engle-Granger p ≥ 0.05)" in out
     assert "Half-Life: N/A (spread may not be mean-reverting)" in out
     assert "Signal: ⚠️ NO TRADE (pair not cointegrated)" in out
     assert "POSITION SIZING" not in out
