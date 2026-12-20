@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- pead-screener: Mode B rejects unreadable, malformed or invalid JSON with a concise stderr error and exit 1, without a traceback or report. Invalid records are skipped with safe field/index warnings; valid records, ordering and grade-filtered empty runs keep their existing behavior (#1146).
 - trading-skills-navigator: keep generic contract counts with entry/stop or ATR inputs ambiguous instead of implying equity shares; show the existing calculator comparison unless the instrument or calculator is explicit (#1112).
 - trading-skills-navigator: preserve equity sizing for ordinary `put` and `call` verbs, including imperative and third-person forms. Inspect each occurrence separately so mixed requests still exclude actual options; retain direct calculator IDs and portfolio/research precedence (#1112).
 - manifoldbt-backtester: a closing fill that overshoots flat by float dust (buy 0.3, sell 0.1, sell 0.2) no longer opens a dust-sized reverse position, which the next entry closed as an extra round trip and which distorted the trade count, win rate and average loss.
