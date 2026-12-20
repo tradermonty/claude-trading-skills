@@ -89,8 +89,9 @@ consumers that only inspect the old boolean field must adopt these semantics.
 
 ### Promotion gate
 
-On the current tree 54 skills are eligible and 19 are incomplete: the 18 in
-`PENDING_SMOKE_CONTRACTS` plus `portfolio-manager`, a recorded skip. The runner
+The [coverage inventory](smoke-sample-coverage.csv) lists the eligible
+skills. Incomplete coverage affects the 18 skills in
+`PENDING_SMOKE_CONTRACTS` and the recorded skip for `portfolio-manager`. The runner
 therefore exits 2 every night, and aggregate `pass` cannot occur until that
 list is closed.
 
@@ -112,16 +113,16 @@ rows in the uploaded JSON. `scripts/tests/test_packaged_deps_nightly_workflow.py
 Closing the incomplete list is tracked under #507, not #349. The
 `portfolio-manager` skip reason is that `check_alpaca_connection.py` has no
 offline CLI shape: it starts a live Alpaca connection probe immediately (see
-`scripts/check_skill_deps.py`), so it cannot run in a clean room until a
-synthetic-state CLI exists.
+`scripts/check_skill_deps.py`), so that command cannot run in a clean room.
+A separate [offline CSV smoke](maintenance-runbook.md#offline-personal-cli-checks)
+exercises the portfolio review in PR CI.
 
 The nightly job is fail-closed since #349, so a skill `fail` or a runner crash
 turns the scheduled run red. It does not unpack `.skill` archives; the existing
 runner executes checkout scripts with isolated declared dependencies.
 
 The remaining #507 work includes per-skill HTTP fault injection and redaction,
-keyless optional-provider runs, synthetic personal-state CLI smokes, unified
-smoke/sample coverage inventory, archive execution, calendar/intraday replays,
+keyless optional-provider runs, archive execution, calendar/intraday replays,
 and sampled LLM checks. No scheduled or live run is claimed here.
 
 ## Python-specific public FINVIZ fallback (#671)
