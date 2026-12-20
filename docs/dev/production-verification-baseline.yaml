@@ -632,7 +632,7 @@ skills:
       value: passed
       rationale: "E2E asserts produced pead JSON (schema_version, timing metadata, trim behavior); missing-required-fields, invalid grades, and schema_version mismatches skipped/handled fail-closed; FMP retry-budget tests; boundary scores for breakout/liquidity/risk-reward."
       evidence:
-      - inputs_sha256: e0d7cbcd94a460b811b9e72f9c8b06732eb9b56e033ec18de3bfca8825ff397b  # pragma: allowlist secret
+      - inputs_sha256: bd098807b7daf4e381f7d0281267c0639cde6b607b8c9b809fae3cb4b9f6cdc6  # pragma: allowlist secret
       - command: python3 scripts/ci_test_matrix.py install pead-screener && python3 scripts/ci_test_matrix.py run pead-screener
       - tests: skills/pead-screener/scripts/tests/test_pead_screener.py + test_fmp_client_json_retry.py
       - provenance: skills/<id>/scripts/tests (skill-local) validate this skill's own output schema and fail-closed behavior; repo-level tests are NOT cited as schema evidence

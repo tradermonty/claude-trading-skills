@@ -27,6 +27,29 @@ The [baseline](production-verification-baseline.yaml) maps the tests to each hel
 The other seven verification axes are unchanged. The three script-free skills are
 market-news-analyst, scenario-analyzer and us-stock-analysis.
 
+### Review of the twelve earlier passes
+
+The original evidence, including script counts and assertions, describes each
+assessment at its recorded revision. The following checks explain which tests
+support retaining those declarations at `f081990f`. Run the same commands above
+for each ID and for `repo-scripts` to include shared contract tests. File names
+refer to the skill's `scripts/tests/` directory unless a repository path is given.
+
+| Skill | Evidence reviewed on 2026-12-19 |
+|---|---|
+| backtest-expert | `test_evaluate_backtest.py` now checks exact output keys, zero expectancy, gate boundaries and refusal to publish invalid inputs. |
+| breakout-trade-planner | `test_plan_breakout_trades.py` checks schema 1.0 and order templates. Calendar, order builder and risk tests cover missing dependencies, early closes, invalid brackets and tick boundaries. |
+| earnings-trade-analyzer | `test_cli_reports.py` checks the produced report, budget limits, unavailable history and measured zero. The coverage validator also has shared tests in `scripts/tests/test_evaluation_coverage.py`. |
+| edge-candidate-agent | `test_auto_detect_main.py` checks emitted artifacts. Candidate and export tests reject invalid payloads and accidental overwrite. `test_price_bars_contract.py` covers the added bar helper. |
+| exit-manager | `test_decision_contract.py` checks precedence and batch rejection. `test_input_validation.py` checks persisted JSON against stdout and fractional-cent stops. |
+| futures-position-sizer | `test_futures_sizing.py` covers tick and geometry boundaries. `test_futures_position_sizer.py` checks output for sized and rejected trades, strict JSON and refusal to publish invalid geometry. |
+| macro-regime-detector | `test_main_cli.py` checks JSON metadata and no publication for zero available components. Calculator, scorer and price-gap tests cover missing data, fallback prices and classification boundaries. |
+| market-breadth-analyzer | `test_main_provenance.py` checks complete and partial row accounting and invalid dates. The added coverage helper is exercised through those reports and `scripts/tests/test_evaluation_coverage.py`. |
+| pead-screener | `test_mode_b_input_errors.py` covers read, parse and validation failures. `test_price_gaps.py` compares healthy output with a fixture and distinguishes zero volume from unusable bars. |
+| position-sizer | `test_position_sizer.py` checks the JSON schema, nonfinite CLI input, exact Kelly budgets, fractional floors and file collisions. |
+| technical-analyst | `test_check_weekly_price_action.py` checks required fields and lookbacks. `test_generated_transport.py` and `test_price_bars_contract.py` cover retry exhaustion, redaction, missing prices and ordering. |
+| trader-memory-core | `test_export_memory_positions.py` and `test_issue847_index_consistency.py` check snapshot contents, remaining quantities after trims and rejection of inconsistent records. |
+
 ### Remaining unit-test evidence
 
 Run `python3 scripts/backfill_unit_tests_evidence.py --skip-run` to inspect the

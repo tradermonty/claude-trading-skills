@@ -81,8 +81,9 @@ mapping.
 
 For production skills with `unit_tests: passed`, the strict metadata check compares
 `inputs_sha256` in that skill's baseline evidence with the checkout. The fingerprint covers
-Python files under the skill's `scripts/` and `tests/`, its `requirements.txt` if present,
-and its `*.schema.json` files. It includes file paths, so renames also invalidate evidence.
+Python files under the skill's `scripts/` and `tests/`, the contents of `scripts/tests/fixtures/`
+and `tests/fixtures/` (excluding `__pycache__` and `.DS_Store`), its `requirements.txt` if
+present, and its `*.schema.json` files. It includes file paths, so renames also invalidate evidence.
 The check works in a shallow checkout. It does not cover shared dependencies, workflow
 changes, external data or the other seven axes. Review those separately.
 
@@ -96,6 +97,9 @@ python3 scripts/backfill_unit_tests_evidence.py --skill drawdown-circuit-breaker
 
 Read `results[0].inputs_sha256` in `reports/unit_tests_evidence.json`. This command
 only inventories files. Copying the hash alone does not establish a pass.
+If an automated improvement only stages files under the skill, a change to these
+inputs will stop at strict validation. Carry the change into a manually reviewed PR
+with the corresponding evidence update or reset in the baseline and index.
 See the [December assessment](issue-496-unit-tests-backfill.md) for examples and remaining gaps.
 
 The dual-axis reviewer displays these declarations in a separate non-scoring section. It does not

@@ -1726,6 +1726,8 @@ def _unit_evidence_repo(root: Path):
     for name in (
         "scripts/main.py",
         "scripts/tests/test_cli.py",
+        "scripts/tests/fixtures/report.json",
+        "tests/fixtures/nested/rows.jsonl",
         "tests/test_boundary.py",
         "schemas/report.schema.json",
         "requirements.txt",
@@ -1752,6 +1754,8 @@ def _unit_evidence_repo(root: Path):
     [
         "scripts/main.py",
         "scripts/tests/test_cli.py",
+        "scripts/tests/fixtures/report.json",
+        "tests/fixtures/nested/rows.jsonl",
         "tests/test_boundary.py",
         "schemas/report.schema.json",
         "requirements.txt",
@@ -1769,6 +1773,7 @@ def test_unit_input_rename_and_reset(tmp_path):
     folder, _ = _unit_evidence_repo(tmp_path)
     (folder / "scripts/__pycache__").mkdir()
     (folder / "scripts/__pycache__/main.pyc").write_bytes(b"cache")
+    (folder / "tests/fixtures/.DS_Store").write_bytes(b"metadata")
     assert not validate(tmp_path, strict_metadata=True)
     (folder / "scripts/main.py").rename(folder / "scripts/renamed.py")
     assert "IDX016" in codes(validate(tmp_path, strict_metadata=True))

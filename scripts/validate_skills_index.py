@@ -1031,10 +1031,16 @@ def _validate_workflow_internal(
 
 
 def unit_test_inputs_sha256(folder: Path) -> str:
-    """Fingerprint the skill's Python sources, tests, schemas and requirements."""
+    """Fingerprint the skill's Python sources, tests, fixtures, schemas and requirements."""
     inputs = set(folder.rglob("*.schema.json"))
     for directory in ("scripts", "tests"):
         inputs.update((folder / directory).rglob("*.py"))
+    for directory in ("scripts/tests/fixtures", "tests/fixtures"):
+        inputs.update(
+            path
+            for path in (folder / directory).rglob("*")
+            if path.is_file() and "__pycache__" not in path.parts and path.name != ".DS_Store"
+        )
     requirements = folder / "requirements.txt"
     if requirements.is_file():
         inputs.add(requirements)
