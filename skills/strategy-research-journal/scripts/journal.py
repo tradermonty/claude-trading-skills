@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -32,6 +33,20 @@ EXIT_OK, EXIT_ERROR, EXIT_REJECTED = 0, 1, 2
 DEFAULT_OUTPUT_DIR = "reports"
 
 
+def _lock_timeout(text):
+    message = "lock timeout must be a finite nonnegative number"
+    # float() accepts digit-group underscores ("1_0" is 10.0); a timeout is plain digits.
+    if "_" in text:
+        raise argparse.ArgumentTypeError(message)
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(message) from None
+    if not math.isfinite(value) or value < 0:
+        raise argparse.ArgumentTypeError(message)
+    return value
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="journal.py",
@@ -50,14 +65,14 @@ def build_parser():
     p.add_argument("--journal", required=True)
     p.add_argument("--event", required=True, help="JSON file or - for stdin")
     p.add_argument("--hash-evidence-root", help="directory whose evidence files are hashed")
-    p.add_argument("--lock-timeout", type=float, default=store.DEFAULT_LOCK_TIMEOUT)
+    p.add_argument("--lock-timeout", type=_lock_timeout, default=store.DEFAULT_LOCK_TIMEOUT)
 
     p = sub.add_parser("import", help="import events from JSON array or JSONL as one atomic batch")
     p.add_argument("--journal", required=True)
     p.add_argument("--file", required=True)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--hash-evidence-root")
-    p.add_argument("--lock-timeout", type=float, default=store.DEFAULT_LOCK_TIMEOUT)
+    p.add_argument("--lock-timeout", type=_lock_timeout, default=store.DEFAULT_LOCK_TIMEOUT)
 
     p = sub.add_parser("validate", help="verify integrity and re-check every rule")
     p.add_argument("--journal", required=True)
@@ -66,7 +81,7 @@ def build_parser():
     p = sub.add_parser("repair", help="move a torn tail aside")
     p.add_argument("--journal", required=True)
     p.add_argument("--truncate-torn-tail", action="store_true", required=True)
-    p.add_argument("--lock-timeout", type=float, default=store.DEFAULT_LOCK_TIMEOUT)
+    p.add_argument("--lock-timeout", type=_lock_timeout, default=store.DEFAULT_LOCK_TIMEOUT)
 
     p = sub.add_parser("query", help="answer a question about the history")
     p.add_argument("--journal", required=True)

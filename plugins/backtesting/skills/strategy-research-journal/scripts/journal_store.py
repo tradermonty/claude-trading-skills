@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import errno
+import math
 import os
 import time
 from contextlib import contextmanager
@@ -29,6 +30,7 @@ from journal_io import (
     valid_datetime,
 )
 from journal_model import (
+    INPUT_KEYS,
     MAX_BATCH,
     MAX_LINE_BYTES,
     MAX_LOG_BYTES,
@@ -36,6 +38,7 @@ from journal_model import (
     SCHEMA,
     SCHEMA_VERSION,
     WRITER_FIELDS,
+    check_stored_event,
     normalize_event,
 )
 from journal_rules import check_event, dependent_violations
@@ -44,6 +47,8 @@ from journal_state import State, fold
 LOG_NAME = "events.jsonl"
 LOCK_NAME = ".journal.lock"
 DEFAULT_LOCK_TIMEOUT = 30.0
+# A stored line carries exactly the model's input keys: the envelope and the writer fields.
+STORED_KEYS = INPUT_KEYS
 
 
 # ---------------------------------------------------------------------------
@@ -91,6 +96,13 @@ def journal_lock(directory, exclusive, timeout=DEFAULT_LOCK_TIMEOUT):
     A writer creates ``.journal.lock`` when the directory is writable. Readers only lock
     when the file exists; a read-only directory is read lock-free and never gets a file.
     """
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout < 0
+    ):
+        raise StoreError("lock_timeout_invalid", "lock timeout must be a finite nonnegative number")
     lock_path = os.path.join(directory, LOCK_NAME)
     writable = os.access(directory, os.W_OK)
     if exclusive and not writable:
@@ -218,15 +230,57 @@ def _check_line(raw, expect_seq, prev_hash, prev_recorded):
         bad = "not canonical"
     elif sha256_hex(canonical_bytes(_line_core(ev))) != ev.get("line_sha256"):
         bad = "line_sha256"
-    elif ev.get("seq") != expect_seq:
+    elif (
+        not isinstance(ev.get("seq"), int)
+        or isinstance(ev.get("seq"), bool)
+        or ev["seq"] != expect_seq
+    ):
         bad = "seq"
     elif ev.get("prev_line_sha256") != prev_hash:
         bad = "chain"
-    elif prev_recorded is not None and ev.get("recorded_at", "") < prev_recorded:
-        bad = "recorded_at order"
     if bad:
         raise StoreError("integrity_broken", f"line {expect_seq} fails verification ({bad})")
+    keys = set(ev)
+    if keys != STORED_KEYS:
+        missing = sorted(STORED_KEYS - keys)
+        detail = (
+            "missing " + ", ".join(missing)
+            if missing
+            else "unknown keys: " + ", ".join(sorted(keys - STORED_KEYS)[:5])
+        )
+        raise StoreError("integrity_broken", f"line {expect_seq} fails verification ({detail})")
+    try:
+        check_stored_event(ev)
+    except Rejected as exc:
+        raise StoreError(
+            "integrity_broken", f"line {expect_seq} fails verification ({exc})"
+        ) from None
+    if prev_recorded is not None and ev["recorded_at"] < prev_recorded:
+        raise StoreError(
+            "integrity_broken", f"line {expect_seq} fails verification (recorded_at order)"
+        )
     return ev
+
+
+def _check_supersedes(ev, known_types):
+    """A correction names an event on an earlier line and keeps its type (a retraction may
+    name any type). Then remember this line's event ID and type.
+
+    The writer refuses both cases, so only a log edited by hand reaches here. Without this
+    check the fold fails on the missing event or on a payload of the wrong type.
+    """
+    target = ev["supersedes"]
+    if target is not None:
+        bad = None
+        if target not in known_types:
+            bad = "supersedes names no earlier event"
+        elif ev["type"] not in ("event_retracted", known_types[target]):
+            bad = "supersedes names an event of another type"
+        if bad:
+            raise StoreError(
+                "integrity_broken", "line {} fails verification ({})".format(ev["seq"], bad)
+            )
+    known_types[ev["event_id"]] = ev["type"]
 
 
 def _batch_marker(ev):
@@ -250,8 +304,10 @@ def verify_log(raw):
     events, prev_hash, prev_recorded = [], ZERO_HASH, None
     open_batch, open_start = None, 0
     kept_len, offset = 0, 0
+    known_types = {}
     for idx, line in enumerate(lines, start=1):
         ev = _check_line(line, idx, prev_hash, prev_recorded)
+        _check_supersedes(ev, known_types)
         marker = _batch_marker(ev)
         if open_batch is None:
             if marker["index"] != 0:

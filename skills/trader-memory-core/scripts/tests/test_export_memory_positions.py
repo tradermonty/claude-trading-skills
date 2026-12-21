@@ -294,3 +294,16 @@ def test_new_private_file_only_outside_store(state, capsys):
         assert not stat.S_IMODE(output.stat().st_mode) & 0o077
     _blocked(args, capsys)
     assert output.read_bytes() == before
+
+
+def test_legacy_invalidation_does_not_block_export_of_open_positions(state, capsys):
+    active = _open(state, "OPEN")
+    retired = _open(state, "OLD")
+    thesis = store.terminate(state, retired, "INVALIDATED", "old")
+    del thesis["status_history"][-1]["unpriced_shares"]
+    del thesis["outcome"]["unpriced_shares"]
+    (state / f"{retired}.yaml").write_text(yaml.safe_dump(thesis), encoding="utf-8")
+    before = _contents(state)
+    assert export.main(_args(state, active)) == 0
+    assert [row["symbol"] for row in json.loads(capsys.readouterr().out)["positions"]] == ["OPEN"]
+    assert _contents(state) == before

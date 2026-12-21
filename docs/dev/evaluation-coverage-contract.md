@@ -183,6 +183,20 @@ candidates after `--max-candidates`. Rows without a symbol name no member.
 A rejection based on a measured threshold counts as evaluated. A qualifying
 symbol needs both growth and key metrics to count as evaluated.
 
+- Dividend growth needs a finite three-year CAGR over four consecutive completed
+  calendar years of regular cash. Malformed payments are `invalid_data`, an empty
+  eligible history is `missing_data`, and fewer than four eligible years (or no
+  four consecutive years) are `insufficient_history`; none of these is a measured
+  rejection. A finite CAGR below `--min-div-growth` is a measured rejection.
+  Four consecutive eligible years whose CAGR is not finite (overflow) are
+  `invalid_data`.
+- Exit-code consequence: a zero-result run that includes a `missing_data` or
+  `insufficient_history` dividend symbol exits 1 with `incomplete_evaluation`
+  instead of exit 0. This is not a provider failure; the screener cannot tell a
+  non-payer from a missing response. FMP-only mode has no dividend pre-filter,
+  so non-payers are common there and such runs usually report partial coverage;
+  `--use-finviz` pre-filters on yield and dividend growth. With
+  `--min-div-growth 0`, a 0.0% CAGR passes the dividend gate.
 - Growth uses the first four annual income statements in their original order.
   A non-object in those four positions is `invalid_data`. An older row cannot
   replace it, and that window cannot trigger a growth rejection. The first and
@@ -200,8 +214,9 @@ or transport failure, or a symbol the endpoint breaker skipped), `plan_gated`
 `missing_data` (no rows). A FINVIZ symbol without a usable quote takes its quote
 fetch's reason. A missing price is `missing_data` and a nonpositive or
 non-finite one is `invalid_data`; malformed dividend payments and unusable
-closes for RSI are `invalid_data`; fewer than 20 price rows or fewer than four
-income statements are `insufficient_history`; a financial-health check with no
+closes for RSI are `invalid_data`; fewer than 20 price rows, fewer than four
+dividend years or fewer than four income statements are `insufficient_history`;
+a financial-health check with no
 measured failure takes the balance-sheet fetch's reason, else `missing_data`.
 When the rate limit stops the run, the current symbol and every later one are
 `rate_limited`.
@@ -325,10 +340,16 @@ console prints evaluated / total, verdict and reason counts beside the result co
 Legacy zero-result/plan/credential exits still write no report and retain their
 `ZERO_RESULT_REASON` and exit behavior. The screener records coverage in run
 statistics and the console on screening return/error paths instead. Incomplete
-zero results say **undetermined**, including short income history or clean
-empty dividend history whose legacy rejection still exits zero. Exit zero is
-not proof of complete coverage. Nonempty JSON contains the block; no empty
-JSON artifact or native Markdown writer is added by this slice.
+zero results say **undetermined**. An empty dividend history (`missing_data`),
+fewer than four consecutive eligible dividend years (`insufficient_history`)
+or a non-finite CAGR is not a measured decision, so an FMP-only run whose
+candidates never reach a measured dividend CAGR (or another terminal
+threshold) ends with incomplete coverage and `ZERO_RESULT_REASON=incomplete_evaluation`
+(exit 1) instead of `all_candidates_rejected` (exit 0). A finite CAGR below 4%
+remains a measured rejection. Exit zero now requires every expected symbol to
+have a terminal decision and is still not proof of complete coverage for
+omitted symbols. Nonempty JSON contains the block; no empty JSON artifact or
+native Markdown writer is added by this slice.
 
 Markdown is produced through the skill instructions and existing report
 template. It shows supplied evaluated / total and verdict beside **Total
