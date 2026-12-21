@@ -6,6 +6,8 @@ import ast
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -385,3 +387,39 @@ def test_except_handler_import_does_not_satisfy_fallback(tmp_path: Path) -> None
     report = deps.check_skill("demo", root, {})
     assert not report.ok
     assert any("fallback" in e for e in report.errors)
+
+
+@pytest.mark.parametrize(
+    ("inner", "outer", "expected"),
+    [
+        ("sys.exit(1)", "pass", False),
+        ("pass", "sys.exit(1)", True),
+        ("pass", "pass", True),
+        ("sys.exit(1)", "sys.exit(1)", False),
+    ],
+)
+def test_nested_import_uses_innermost_handler(
+    tmp_path: Path, inner: str, outer: str, expected: bool
+) -> None:
+    root = _make_tmp_root(
+        tmp_path,
+        "demo",
+        {
+            "requirements.txt": "requests>=2.31.0  # optional: HTTP support\n",
+            "scripts/run.py": (
+                "import sys\n"
+                "try:\n"
+                "    try:\n"
+                "        import requests\n"
+                "    except ImportError:\n"
+                f"        {inner}\n"
+                "except ImportError:\n"
+                f"    {outer}\n"
+            ),
+            "scripts/tests/test_run.py": "# absence path for requests\ndef test_x(): pass\n",
+        },
+    )
+    report = deps.check_skill("demo", root, {})
+    assert report.ok is expected, report.errors
+    if not expected:
+        assert any("no ImportError fallback" in e for e in report.errors)
