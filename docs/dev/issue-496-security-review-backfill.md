@@ -1,4 +1,34 @@
-# Issue #496 step 2 — `security_review` verification backfill (assessed 2026-11-15)
+# Issue #496 security review inventory
+
+## December 21, 2026 UTC
+
+At `de0ccc38`, the collector identified 28 production skills with a provider
+integration or credential reader. Four fresh checklist reviews bring the number
+of recorded passes from 19 to 23. The baseline lists the exact runtime files,
+commands and results. The offline tests exercise synthetic inputs and client
+responses. No live provider or account was used.
+
+| Skill | Boundary checked | Local tests passed |
+|---|---|---:|
+| ibd-distribution-day-monitor | Configuration and environment precedence, report redaction and invalid history | 377 |
+| options-strategy-advisor | Adjacent client, session cleanup, rejected quotes and warned yield fallback | 122 |
+| pead-screener | Mode B file errors, history coverage and fixed report filenames | 311 |
+| value-dividend-screener | FINVIZ request logging, empty pre-screen and missing dividend history | 433 |
+
+Five entries remain unverified. The collector cannot establish timeout coverage
+for the Kanchi Dividend SOP wrapper, the News Reaction Failure Analyzer import,
+the Pair Trade Screener adapter or Theme Detector's SDK calls. These are proof
+gaps. Trader Memory Core has a clean mechanical result but its local file
+selection and state boundaries still need a complete path review.
+
+The 19 existing declarations received a [drift baseline](production-verification.md#security-review-drift)
+only. In particular the current collector also reports incomplete timeout proof
+for seven previously accepted entries (COT Contrarian Detector, FTD Detector,
+Macro Regime Detector, Market Top Detector, Portfolio Manager, Signal Postmortem
+and Technical Analyst). These historical entries need separate
+reassessment. The original inventory below describes the earlier checkout.
+
+## Issue #496 step 2 — `security_review` verification backfill (assessed 2026-11-15)
 
 Assessed commit: `7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4` (origin/main after the
 review-driven rebase; the first pass was run at `13079ab4`). The evidence is pinned per skill in
