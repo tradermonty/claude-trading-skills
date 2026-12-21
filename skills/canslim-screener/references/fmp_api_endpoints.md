@@ -51,9 +51,12 @@ curl "https://financialmodelingprep.com/api/v3/income-statement/AAPL?period=quar
 ```
 
 **Usage**:
-- Compare `eps` from most recent quarter to quarter 4 positions back (YoY comparison)
-- Compare `revenue` same way
-- Calculate YoY growth percentage
+- Compare `eps` from the most recent quarter to the same fiscal quarter one year
+  earlier, selected by `date` (about 12 months back, with 52/53-week calendar
+  tolerance), not by list position
+- Compare `revenue` the same way
+- Calculate YoY growth percentage; duplicated or non-consecutive quarters make
+  the component unavailable instead of scoring a wrong comparison
 
 **API Calls**: 1 per stock
 

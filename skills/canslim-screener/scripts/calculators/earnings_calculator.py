@@ -16,7 +16,13 @@ Scoring:
 """
 
 import math
+from datetime import date
 from typing import Optional
+
+_YEAR_AGO_MIN_DAYS = 350
+_YEAR_AGO_MAX_DAYS = 380
+_QUARTER_MIN_DAYS = 80
+_QUARTER_MAX_DAYS = 100
 
 
 def _extract_eps(statement: dict) -> Optional[float]:
@@ -26,6 +32,88 @@ def _extract_eps(statement: dict) -> Optional[float]:
         if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
             return value
     return None
+
+
+def _parse_statement_date(statement) -> Optional[date]:
+    """Parse a statement's ISO date prefix (YYYY-MM-DD), or None when unusable."""
+    if not isinstance(statement, dict):
+        return None
+    value = statement.get("date")
+    if not isinstance(value, str) or len(value) < 10:
+        return None
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+
+
+def _validate_quarter_sequence(income_statements: list[dict]) -> Optional[str]:
+    """Reject duplicated quarters or a gap between adjacent dated quarters."""
+    seen = set()
+    dated = []
+    for index, row in enumerate(income_statements):
+        when = _parse_statement_date(row)
+        if when is None:
+            continue
+        if when in seen:
+            return f"Duplicate quarterly period {when.isoformat()}"
+        seen.add(when)
+        dated.append((index, when))
+    for (first_index, first), (second_index, second) in zip(dated, dated[1:]):
+        if second_index != first_index + 1:
+            continue  # undated rows in between: the span cannot be verified
+        gap = (first - second).days
+        if gap <= 0:
+            return "Quarterly statements are not in most-recent-first order"
+        if not _QUARTER_MIN_DAYS <= gap <= _QUARTER_MAX_DAYS:
+            return (
+                f"Quarterly statements are not consecutive quarters "
+                f"({second.isoformat()} to {first.isoformat()})"
+            )
+    return None
+
+
+def _select_year_ago_row(income_statements: list[dict]) -> tuple[Optional[dict], Optional[str]]:
+    """Pick the same fiscal quarter one year before the latest row, by date.
+
+    Allows a 52/53-week calendar tolerance around 12 months. Returns ``(row, None)``
+    or ``(None, error)`` when the latest date is missing, the dated rows are
+    duplicated or not consecutive quarters, or no year-ago row exists.
+    """
+    latest_date = _parse_statement_date(income_statements[0])
+    if latest_date is None:
+        return None, "Latest quarterly statement date missing or invalid"
+    sequence_error = _validate_quarter_sequence(income_statements)
+    if sequence_error:
+        return None, sequence_error
+    candidates = []
+    for index, row in enumerate(income_statements[1:], start=1):
+        when = _parse_statement_date(row)
+        if when is None:
+            continue
+        delta = (latest_date - when).days
+        if _YEAR_AGO_MIN_DAYS <= delta <= _YEAR_AGO_MAX_DAYS:
+            candidates.append((abs(delta - 365), index, row))
+    if not candidates:
+        return None, "Year-ago quarter not found within 12 months"
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    if len(candidates) > 1 and candidates[0][0] == candidates[1][0]:
+        return None, "Ambiguous year-ago quarter"
+    return candidates[0][2], None
+
+
+def _unavailable(error: str) -> dict:
+    return {
+        "score": 0,
+        "error": error,
+        "latest_qtr_eps_growth": None,
+        "latest_qtr_revenue_growth": None,
+        "latest_eps": None,
+        "year_ago_eps": None,
+        "latest_revenue": None,
+        "year_ago_revenue": None,
+        "interpretation": "Data unavailable",
+    }
 
 
 def calculate_quarterly_growth(income_statements: list[dict]) -> dict:
@@ -55,21 +143,16 @@ def calculate_quarterly_growth(income_statements: list[dict]) -> dict:
     """
     # Validate input
     if not income_statements or len(income_statements) < 5:
-        return {
-            "score": 0,
-            "error": "Insufficient quarterly data (need at least 5 quarters for YoY comparison)",
-            "latest_qtr_eps_growth": None,
-            "latest_qtr_revenue_growth": None,
-            "latest_eps": None,
-            "year_ago_eps": None,
-            "latest_revenue": None,
-            "year_ago_revenue": None,
-            "interpretation": "Data unavailable",
-        }
+        return _unavailable(
+            "Insufficient quarterly data (need at least 5 quarters for YoY comparison)"
+        )
 
-    # Extract most recent quarter (index 0) and year-ago quarter (index 4)
+    # Select the most recent quarter and the same fiscal quarter one year earlier
+    # by date; a positional index picks the wrong quarter when a period is missing.
     latest = income_statements[0]
-    year_ago = income_statements[4]
+    year_ago, selection_error = _select_year_ago_row(income_statements)
+    if year_ago is None:
+        return _unavailable(selection_error)
 
     # Extract EPS (try multiple field names for compatibility, preserving 0.0)
     latest_eps = _extract_eps(latest)
@@ -248,9 +331,21 @@ def interpret_earnings_score(score: int, eps_growth: float, revenue_growth: floa
         )
 
 
+def _acceleration_unknown(interpretation: str) -> dict:
+    return {
+        "trend": "unknown",
+        "recent_growth": None,
+        "prior_growth": None,
+        "interpretation": interpretation,
+    }
+
+
 def detect_earnings_acceleration(income_statements: list[dict]) -> dict:
     """
     Detect if earnings are accelerating or decelerating (trend analysis)
+
+    Year-ago quarters are selected by date (same fiscal quarter, 52/53-week
+    tolerance), not by list position.
 
     Args:
         income_statements: List of quarterly income statements (recent first)
@@ -267,25 +362,25 @@ def detect_earnings_acceleration(income_statements: list[dict]) -> dict:
         Deceleration is early warning of potential weakness.
     """
     if len(income_statements) < 6:
-        return {
-            "trend": "unknown",
-            "recent_growth": None,
-            "prior_growth": None,
-            "interpretation": "Insufficient data for trend analysis",
-        }
+        return _acceleration_unknown("Insufficient data for trend analysis")
 
-    # Most recent quarter vs year-ago
+    recent_year_ago, recent_error = _select_year_ago_row(income_statements)
+    prior_year_ago, prior_error = _select_year_ago_row(income_statements[1:])
+    if recent_year_ago is None or prior_year_ago is None:
+        return _acceleration_unknown(recent_error or prior_error or "Year-ago quarter unavailable")
+
+    # Most recent quarter vs its date-matched year-ago quarter
     recent_eps = income_statements[0].get("eps", 0)
-    recent_year_ago_eps = income_statements[4].get("eps", 0.01)
+    recent_year_ago_eps = recent_year_ago.get("eps", 0.01)
     recent_growth = (
         ((recent_eps - recent_year_ago_eps) / abs(recent_year_ago_eps)) * 100
         if recent_year_ago_eps
         else 0
     )
 
-    # Prior quarter vs its year-ago
+    # Prior quarter vs its date-matched year-ago quarter
     prior_eps = income_statements[1].get("eps", 0)
-    prior_year_ago_eps = income_statements[5].get("eps", 0.01)
+    prior_year_ago_eps = prior_year_ago.get("eps", 0.01)
     prior_growth = (
         ((prior_eps - prior_year_ago_eps) / abs(prior_year_ago_eps)) * 100
         if prior_year_ago_eps
