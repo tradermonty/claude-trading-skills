@@ -1157,7 +1157,7 @@ class TestScreeningPipeline:
         [
             ({"prices": {"GOOD": _falling_prices(10)}}, "RSI calculation failed"),
             ({"income": {"GOOD": _income()[:3]}}, "Insufficient income statement"),
-            ({"dividends": {"GOOD": {}}}, "Dividend CAGR < 4%"),
+            ({"dividends": {"GOOD": {}}}, "Dividend CAGR unavailable"),
             ({"income": {"GOOD": _income(growing=False)}}, "Revenue trend not positive"),
         ],
     )

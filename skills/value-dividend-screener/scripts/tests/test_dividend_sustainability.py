@@ -252,7 +252,9 @@ def test_screen_ranking_bonus_only_for_supported_coverage(monkeypatch):
             return [{}]
 
         def get_dividend_history(self, _symbol):
-            return {"historical": []}
+            return {
+                "historical": [{"date": f"{2026 - i}-01-01", "dividend": 1.0} for i in range(4)]
+            }
 
         def get_historical_prices(self, _symbol, **_kwargs):
             return [{"close": 100} for _ in range(30)]
