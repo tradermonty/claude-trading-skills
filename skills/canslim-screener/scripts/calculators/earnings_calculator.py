@@ -48,7 +48,12 @@ def _parse_statement_date(statement) -> Optional[date]:
 
 
 def _validate_quarter_sequence(income_statements: list[dict]) -> Optional[str]:
-    """Reject duplicated quarters or a gap between adjacent dated quarters."""
+    """Reject duplicated quarters or an elapsed time that disagrees with the row distance.
+
+    Consecutive dated rows at indices ``i`` and ``j`` span ``j - i`` quarters, so the
+    elapsed days must be within the per-quarter bounds multiplied by that distance.
+    An undated row therefore cannot hide a missing or duplicated quarter.
+    """
     seen = set()
     dated = []
     for index, row in enumerate(income_statements):
@@ -60,15 +65,14 @@ def _validate_quarter_sequence(income_statements: list[dict]) -> Optional[str]:
         seen.add(when)
         dated.append((index, when))
     for (first_index, first), (second_index, second) in zip(dated, dated[1:]):
-        if second_index != first_index + 1:
-            continue  # undated rows in between: the span cannot be verified
+        distance = second_index - first_index
         gap = (first - second).days
         if gap <= 0:
             return "Quarterly statements are not in most-recent-first order"
-        if not _QUARTER_MIN_DAYS <= gap <= _QUARTER_MAX_DAYS:
+        if not (_QUARTER_MIN_DAYS * distance <= gap <= _QUARTER_MAX_DAYS * distance):
             return (
                 f"Quarterly statements are not consecutive quarters "
-                f"({second.isoformat()} to {first.isoformat()})"
+                f"({second.isoformat()} to {first.isoformat()} across {distance} rows)"
             )
     return None
 
@@ -87,19 +91,18 @@ def _select_year_ago_row(income_statements: list[dict]) -> tuple[Optional[dict],
     if sequence_error:
         return None, sequence_error
     candidates = []
-    for index, row in enumerate(income_statements[1:], start=1):
+    for row in income_statements[1:]:
         when = _parse_statement_date(row)
         if when is None:
             continue
         delta = (latest_date - when).days
         if _YEAR_AGO_MIN_DAYS <= delta <= _YEAR_AGO_MAX_DAYS:
-            candidates.append((abs(delta - 365), index, row))
+            candidates.append(row)
     if not candidates:
         return None, "Year-ago quarter not found within 12 months"
-    candidates.sort(key=lambda item: (item[0], item[1]))
-    if len(candidates) > 1 and candidates[0][0] == candidates[1][0]:
-        return None, "Ambiguous year-ago quarter"
-    return candidates[0][2], None
+    if len(candidates) > 1:
+        return None, "Ambiguous year-ago quarter: multiple candidates within 12 months"
+    return candidates[0], None
 
 
 def _unavailable(error: str) -> dict:
