@@ -1,9 +1,14 @@
 """Unit tests for build_review_queue.py trigger logic."""
 
+import json
+import sys
+
+import pytest
 from build_review_queue import (
     build_report,
     evaluate_holding,
     float_history,
+    main,
     render_markdown,
     t1_dividend_cut_or_suspension,
     t2_coverage_deterioration,
@@ -558,3 +563,30 @@ def test_report_date_is_a_calendar_date_before_naming_outputs():
         with pytest.raises(ValueError, match="as_of"):
             build_report({"as_of": value, "holdings": []})
     assert build_report({"as_of": "2024-02-29"})["as_of"] == "2024-02-29"
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ([], "Input JSON must be an object"),
+        ({"holdings": [{}, None]}, r"holdings\[1\] must be an object"),
+    ],
+)
+def test_build_report_rejects_invalid_input_shape(payload, message) -> None:
+    with pytest.raises(ValueError, match=message):
+        build_report(payload)
+
+
+def test_main_reports_bad_holding_without_creating_reports(tmp_path, monkeypatch, capsys) -> None:
+    source = tmp_path / "input.json"
+    source.write_text(json.dumps({"holdings": ["not-an-object"]}), encoding="utf-8")
+    output = tmp_path / "reports"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["build_review_queue.py", "--input", str(source), "--output-dir", str(output)],
+    )
+
+    assert main() == 1
+    assert "holdings[0] must be an object" in capsys.readouterr().err
+    assert not output.exists()
