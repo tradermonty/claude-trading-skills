@@ -48,36 +48,48 @@
     ],
     "component_scores": {
       "concentration": {
+        "data_available": true,
+        "effective_weight": 0.25,
         "label": "Market Concentration (RSP/SPY)",
         "score": 65,
         "weight": 0.25,
         "weighted_contribution": 16.2
       },
       "credit_conditions": {
+        "data_available": true,
+        "effective_weight": 0.15,
         "label": "Credit Conditions (HYG/LQD)",
         "score": 55,
         "weight": 0.15,
         "weighted_contribution": 8.2
       },
       "equity_bond": {
+        "data_available": true,
+        "effective_weight": 0.15,
         "label": "Equity-Bond (SPY/TLT)",
         "score": 50,
         "weight": 0.15,
         "weighted_contribution": 7.5
       },
       "sector_rotation": {
+        "data_available": true,
+        "effective_weight": 0.1,
         "label": "Sector Rotation (XLY/XLP)",
         "score": 35,
         "weight": 0.1,
         "weighted_contribution": 3.5
       },
       "size_factor": {
+        "data_available": true,
+        "effective_weight": 0.15,
         "label": "Size Factor (IWM/SPY)",
         "score": 40,
         "weight": 0.15,
         "weighted_contribution": 6.0
       },
       "yield_curve": {
+        "data_available": true,
+        "effective_weight": 0.2,
         "label": "Yield Curve (10Y-2Y)",
         "score": 45,
         "weight": 0.2,
@@ -85,9 +97,12 @@
       }
     },
     "composite_score": 50.5,
+    "data_available": true,
     "data_quality": {
       "available_count": 6,
+      "composite_evaluable": true,
       "label": "Complete (6/6 components)",
+      "min_available_components": 4,
       "missing_components": [],
       "total_components": 6
     },

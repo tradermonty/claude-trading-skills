@@ -505,3 +505,157 @@ class TestClassifyRegime:
         result = classify_regime(components)
         # credit(+2) + sector(+2) + eb(+1) + yc_flattening(+1) = 6, no reduction
         assert result["regime_scores"]["contraction"] == 6
+
+
+class TestPartialAvailability:
+    """#1193: unavailable components must not dilute the composite at full weight."""
+
+    SCORES = {
+        "concentration": 70.0,
+        "yield_curve": 70.0,
+        "credit_conditions": 70.0,
+        "size_factor": 70.0,
+        "equity_bond": 70.0,
+        "sector_rotation": 70.0,
+    }
+
+    @staticmethod
+    def _availability(available):
+        return {
+            key: key in available
+            for key in (
+                "concentration",
+                "yield_curve",
+                "credit_conditions",
+                "size_factor",
+                "equity_bond",
+                "sector_rotation",
+            )
+        }
+
+    def test_all_six_at_70_is_70(self):
+        result = calculate_composite_score(self.SCORES, self._availability(set(self.SCORES)))
+        assert result["composite_score"] == 70.0
+        assert result["zone"] == "Active Transition (Repositioning)"
+        assert result["data_available"] is True
+
+    def test_three_unavailable_components_withhold_composite_and_zone(self):
+        available = {"concentration", "yield_curve", "credit_conditions"}
+        scores = dict(self.SCORES)
+        for key in set(scores) - available:
+            scores[key] = 0.0
+        result = calculate_composite_score(scores, self._availability(available))
+        assert result["composite_score"] is None
+        assert result["zone"] == "Not Evaluable"
+        assert result["data_available"] is False
+        assert result["data_quality"]["available_count"] == 3
+        assert result["data_quality"]["composite_evaluable"] is False
+        assert result["data_quality"]["min_available_components"] == 4
+        assert "composite withheld" in result["data_quality"]["label"]
+
+    def test_five_available_components_renormalize_weights(self):
+        available = set(self.SCORES) - {"sector_rotation"}
+        scores = dict(self.SCORES)
+        scores["sector_rotation"] = 0.0
+        result = calculate_composite_score(scores, self._availability(available))
+        assert result["composite_score"] == 70.0  # not 63.0 at full weight
+        assert result["data_available"] is True
+        assert result["data_quality"]["available_count"] == 5
+        assert "Partial" in result["data_quality"]["label"]
+        assert result["component_scores"]["sector_rotation"]["data_available"] is False
+        assert result["component_scores"]["sector_rotation"]["effective_weight"] == 0.0
+        assert result["component_scores"]["concentration"]["effective_weight"] == round(
+            0.25 / 0.90, 4
+        )
+
+    def test_four_available_components_keep_low_confidence_composite(self):
+        available = {"concentration", "yield_curve", "credit_conditions", "size_factor"}
+        scores = dict(self.SCORES)
+        for key in set(scores) - available:
+            scores[key] = 0.0
+        result = calculate_composite_score(scores, self._availability(available))
+        assert result["composite_score"] == 70.0
+        assert "Partial (4/6 components)" in result["data_quality"]["label"]
+
+    def test_non_finite_score_is_treated_as_unavailable(self):
+        available = set(self.SCORES)
+        scores = dict(self.SCORES)
+        scores["sector_rotation"] = float("nan")
+        result = calculate_composite_score(scores, self._availability(available))
+        assert result["data_quality"]["available_count"] == 5
+        assert result["component_scores"]["sector_rotation"]["data_available"] is False
+        assert result["composite_score"] == 70.0
+
+    def test_no_available_components_withholds_composite(self):
+        result = calculate_composite_score(
+            {key: 0.0 for key in self.SCORES}, self._availability(set())
+        )
+        assert result["composite_score"] is None
+        assert result["zone"] == "Not Evaluable"
+        assert result["strongest_signal"]["component"] == "N/A"
+
+
+class TestSparseComponentScores:
+    """PR #1205 review: missing score keys must not raise KeyError."""
+
+    ORDER = (
+        "concentration",
+        "yield_curve",
+        "credit_conditions",
+        "size_factor",
+        "equity_bond",
+        "sector_rotation",
+    )
+
+    def test_four_supplied_scores_return_their_renormalized_composite(self):
+        scores = dict.fromkeys(self.ORDER[:4], 70)
+        result = calculate_composite_score(scores)
+        assert result["composite_score"] == 70.0
+        assert result["data_available"] is True
+        assert result["data_quality"]["available_count"] == 4
+
+    def test_three_supplied_scores_withhold_without_keyerror(self):
+        scores = dict.fromkeys(self.ORDER[:3], 70)
+        result = calculate_composite_score(scores)
+        assert result["composite_score"] is None
+        assert result["zone"] == "Not Evaluable"
+        assert result["data_quality"]["available_count"] == 3
+
+    def test_every_prefix_length_is_safe(self):
+        for length in range(len(self.ORDER) + 1):
+            scores = dict.fromkeys(self.ORDER[:length], 70)
+            result = calculate_composite_score(scores)
+            assert result["data_quality"]["available_count"] == length
+            if length >= 4:
+                assert result["composite_score"] == 70.0
+            else:
+                assert result["composite_score"] is None
+
+    def test_supplied_zero_counts_as_available(self):
+        scores = {key: 0.0 for key in self.ORDER}
+        result = calculate_composite_score(scores)
+        assert result["composite_score"] == 0.0
+        assert result["data_available"] is True
+        assert result["data_quality"]["available_count"] == 6
+
+    def test_supplied_zero_among_sparse_scores_is_weighted(self):
+        scores = {
+            "concentration": 0.0,
+            "yield_curve": 70.0,
+            "credit_conditions": 70.0,
+            "size_factor": 70.0,
+        }
+        result = calculate_composite_score(scores)
+        available_weight = 0.25 + 0.20 + 0.15 + 0.15
+        expected = round((70.0 * (available_weight - 0.25)) / available_weight, 1)
+        assert result["composite_score"] == expected
+        assert result["component_scores"]["concentration"]["score"] == 0.0
+        assert result["component_scores"]["concentration"]["data_available"] is True
+
+    def test_none_score_is_unavailable(self):
+        scores = {key: 70.0 for key in self.ORDER}
+        scores["sector_rotation"] = None
+        result = calculate_composite_score(scores)
+        assert result["data_quality"]["available_count"] == 5
+        assert result["component_scores"]["sector_rotation"]["data_available"] is False
+        assert result["composite_score"] == 70.0

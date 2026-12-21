@@ -94,6 +94,13 @@ The 6 component scores are combined using fixed weights:
 | Equity-Bond (SPY/TLT) | 15% | Cross-asset risk regime |
 | Sector Rotation (XLY/XLP) | 10% | Consumer sentiment proxy |
 
+The weights are renormalized over the components whose data is available and
+whose score is finite, so a missing component does not pull the composite toward
+zero. When fewer than 4 of the 6 components are available, the composite score
+and zone are withheld (`composite_score: null`, `data_available: false`, zone
+"Not Evaluable"); `data_quality` carries `available_count`, `total_components`,
+`min_available_components` and `composite_evaluable`.
+
 ## Regime Classification
 
 A decision-tree approach scores each of 5 possible regimes based on component directions:

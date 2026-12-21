@@ -200,6 +200,39 @@ class TestExtractRegimeScore:
         assert extract_regime_score(data) is None
         assert extract_regime_name(data) == "Unknown"
 
+    def test_canonical_withheld_composite_is_missing(self):
+        data = {
+            "composite": {
+                "composite_score": None,
+                "data_available": False,
+                "data_quality": {
+                    "available_count": 3,
+                    "total_components": 6,
+                    "min_available_components": 4,
+                    "composite_evaluable": False,
+                },
+            },
+            "regime": {"current_regime": "Concentration", "confidence": "very_low"},
+        }
+        assert extract_regime_score(data) is None
+        assert extract_regime_name(data) == "Unknown"
+
+    def test_canonical_below_minimum_available_is_missing(self):
+        data = {
+            "composite": {
+                "composite_score": 70.0,
+                "data_available": True,
+                "data_quality": {
+                    "available_count": 3,
+                    "total_components": 6,
+                    "min_available_components": 4,
+                    "composite_evaluable": True,
+                },
+            },
+            "regime": {"current_regime": "Broadening", "confidence": "low"},
+        }
+        assert extract_regime_score(data) is None
+
     def test_canonical_malformed_availability_is_missing(self):
         data = {
             "composite": {"data_quality": {"available_count": "six", "total_components": 6}},
