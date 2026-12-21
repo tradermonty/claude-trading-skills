@@ -42,7 +42,7 @@ Writer fields in an input file are dropped and reassigned. An input `content_sha
 | `alias_added` | `target_id*` (family or hypothesis), `alias*` |
 | `hypothesis_declared` | `hypothesis_id*`, `family_id*`, `name*`, `parent_hypothesis_id` (same family) |
 | `revision_declared` | `revision_id*`, `hypothesis_id*`, `parent_revision_id`, `content*`, `change`. A revision with a parent needs `change`: `reason*`, `triggering_event_ids*` (empty only with `trigger_note`), `affected_trial_ids*`, `declared_kinds*` |
-| `history_scope_declared` | `family_id*`, `trials_completeness*`, `holdout_access_completeness*` (`complete`, `partial` or `unknown`), `covers_since*`, `note`. The latest effective declaration wins |
+| `history_scope_declared` | `family_id*`, `trials_completeness*`, `holdout_access_completeness*` (`complete`, `partial` or `unknown`), `covers_since*`, `note`. The latest effective declaration wins (see "Which record wins" below) |
 | `holdout_declared` | `holdout_id*`, `family_id*`, `hypothesis_id`, `role*` (`holdout` or `validation`), `period*`, `data_fingerprint` |
 | `trial_registered` | `trial_id*`, `revision_id*`, `params*`, `origin*`, `derived_from_trial_id`, `variation_kind`, `rule_fingerprint`, `seed`, `data_fingerprint`, `data_period`, `batch_label` |
 | `run_recorded` | `run_id*`, `trial_id*`, `status*` (`scored`, `failed_pre_score`, `invalid_after_score`), `metrics`, `sharpe`, `strategy_version`, `ticket_id`, `code_fingerprint`, `data_fingerprint`, `data_period`, `replay_of_run_id`, `failure_note`, `evidence` |
@@ -76,7 +76,22 @@ Line 256 KiB. Log 64 MiB or 200,000 events. Batch 12,000 events. Text 1,000 char
 
 ## Corrections
 
-An event with `supersedes` must have the same type (or be `event_retracted`), keep the same entity ID and supersede the latest version of the chain. The original line stays in the log. An as-of snapshot recorded before the correction shows the original values and reasons. Retracting an entity that other effective events still reference is refused with `retraction_has_dependents`.
+An event with `supersedes` must have the same type (or be `event_retracted`), keep the same entity ID and supersede the latest version of the chain. The original line stays in the log. An as-of snapshot recorded before the correction shows the original values and reasons. Retracting an entity that other effective events still reference is refused with `retraction_has_dependents`. A stored line whose `supersedes` names no earlier event, or an event of another type, cannot come from the writer: every read reports it as `integrity_broken` with the line number.
+
+### Which record wins
+
+Four values come from one record chosen among several: a family's history scope, its effective-trials estimate, its trial budget, and the status of a family or hypothesis. In each case the **latest effective** record wins. Retracted records never take part.
+
+A record ranks at the sequence number where its **deciding value** was last set. That is the original event when no correction changed the deciding value. Otherwise it is the latest correction that changed it. A correction that changes only other fields, such as a note or a reason, keeps the record's rank: it cannot make an older record win over a later one.
+
+| Value | Record | Deciding value |
+|---|---|---|
+| history scope | `history_scope_declared` of the family | `family_id`, `trials_completeness`, `holdout_access_completeness`, `covers_since` |
+| effective-trials estimate | `effective_trials_estimated` of the family | `family_id`, `value`, `method`, `base_trial_count` |
+| trial budget | `revision_declared` that declares `content.search.trial_budget`, on a hypothesis of the family | `content.search.trial_budget` and the family of the revision's `hypothesis_id`, as set by the revision's own events. A correction of the hypothesis that moves it to another family does not re-rank its revisions |
+| status | `paused`, `resumed` or `archived` naming the target | `target_id` |
+
+Status is `paused`, `active` after `resumed`, or `archived`, from the winning decision, and `active` when no decision names the target. A budget's `source` is the winning revision. An as-of snapshot applies the same rule to the log as it stood at that time.
 
 First-version and first-run conditions are judged at the position of the event being corrected: correcting the first revision or the first scored run after later ones exist is allowed, and a later replay never demotes the first run. A correction that would leave an existing selection, block, view or holdout pointing across families, or leave a selected run unscored, is refused with `correction_breaks_dependent`, so an invalid selection never stays silently valid. The same final-state check refuses a correction that would leave a later scored run of a trial without `replay_of_run_id`, give a hypothesis two root revisions, or create an unclassified variation among the trials a contemporaneous selection could see. `validate` evaluates these invariants on the final corrected state as well, and lists them with `final_state: true`.
 

@@ -418,6 +418,21 @@ def _dividend_reason(history, cagr, annual):
     return None
 
 
+def _dividend_growth_gate(dividend_history, cagr, annual):
+    """Return ``(reason, message)`` for the dividend-growth threshold gate.
+
+    ``message`` is None when the measured CAGR passed the 4% threshold. Otherwise
+    ``reason`` is the coverage reason: None for a measured rejection below 4%, a named
+    reason when no CAGR was measured.
+    """
+    reason = _dividend_reason(dividend_history, cagr, annual)
+    if reason is not None:
+        return reason, "Dividend CAGR unavailable"
+    if cagr < 4.0:
+        return None, f"Dividend CAGR < 4% ({cagr}%)"
+    return None, None
+
+
 def _rsi_reason(prices, rsi):
     if not isinstance(prices, list):
         return "invalid_data"
@@ -1757,15 +1772,13 @@ def screen_value_dividend_stocks(
         div_cagr, div_consistent, annual_dividend = analyzer.analyze_dividend_growth(
             dividend_history, diagnostics=div_diagnostics
         )
-        if not div_cagr or div_cagr < 4.0:
-            _coverage_rejection(
-                client,
-                symbol,
-                "dividends",
-                _dividend_reason(dividend_history, div_cagr, annual_dividend),
-            )
-            print("  ⚠️  Dividend CAGR < 4% (or no data)", file=sys.stderr)
-            _decide(decided, symbol, _well_formed_dividends(dividend_history))
+        dividend_reason, dividend_message = _dividend_growth_gate(
+            dividend_history, div_cagr, annual_dividend
+        )
+        if dividend_message is not None:
+            _coverage_rejection(client, symbol, "dividends", dividend_reason)
+            print(f"  ⚠️  {dividend_message}", file=sys.stderr)
+            _decide(decided, symbol, dividend_reason is None)
             continue
 
         # Calculate actual dividend yield

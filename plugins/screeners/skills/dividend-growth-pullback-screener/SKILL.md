@@ -275,10 +275,20 @@ Stocks ranked by composite score. Top scorers combine exceptional dividend growt
 
 A run with no qualified stocks prints one `ZERO_RESULT_REASON=<code>` line to stderr after the
 empty reports are written. Exit 0 with `all_candidates_rejected` means every candidate was
-evaluated and rejected by the criteria (a quiet day). Exit 1 means a data failure ended the run
-empty: `universe_fetch_failed`, `universe_empty`,
-`universe_missing_required_field:<symbol|price>` (FMP-only mode) or `incomplete_evaluation` (a
-some candidate never reached an explicit threshold rejection: a failed, empty or wrongly shaped response, a rate limit, or a FINVIZ symbol without a usable quote).
+evaluated and rejected by the criteria (a quiet day). Exit 1 means the run ended empty without
+every candidate being evaluated: `universe_fetch_failed`, `universe_empty`,
+`universe_missing_required_field:<symbol|price>` (FMP-only mode) or `incomplete_evaluation`
+(some candidate never reached an explicit threshold rejection: a failed, empty or wrongly shaped
+response, a rate limit, a FINVIZ symbol without a usable quote, or a dividend history that
+cannot support the CAGR).
+A zero-result run that includes a symbol with no eligible dividend history (`missing_data`) or
+fewer than four consecutive completed dividend years (`insufficient_history`) exits 1 with
+`incomplete_evaluation` instead of exit 0. This is not a provider failure: the screener cannot
+tell a non-payer or a recent dividend initiator from a missing response. FMP-only mode has no
+dividend pre-filter, so non-payers are common there and such runs usually report partial
+coverage. `--use-finviz` pre-filters on yield and dividend growth and is much less exposed.
+With `--min-div-growth 0`, a 0.0% dividend CAGR passes the dividend gate and is decided by the
+later gates; any positive threshold still rejects it.
 A plan-restricted endpoint exits 1 with the code of the stage that failed. The FINVIZ pre-screen
 failure keeps its existing ERROR and exit 1. See `docs/dev/provider-contracts.md`.
 

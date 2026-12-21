@@ -189,10 +189,27 @@ def _decide(decided: set, symbol, ok: bool) -> None:
     decided.update([symbol] if ok else [])
 
 
-def _well_formed_dividends(history) -> bool:
-    """True for usable eligible payments, including a valid empty history."""
+def _dividend_reason(history, cagr, annual) -> Optional[str]:
+    """Coverage reason when the dividend CAGR was not measured on usable data.
+
+    Malformed payments or an unusable sum are invalid_data; an empty eligible history is
+    missing_data; fewer than four eligible years (or no four consecutive years) is
+    insufficient_history. Four consecutive eligible years with an unusable CAGR (overflow)
+    are invalid_data. A finite CAGR returns None: the caller applies the threshold.
+    """
     rows = regular_dividends(history, date.today(), completed_only=True)
-    return rows is not None and annual_totals(rows) is not None
+    totals = None if rows is None else annual_totals(rows)
+    if totals is None:
+        return "invalid_data"
+    if not rows:
+        return "missing_data"
+    if not (_finite_number(cagr) and _finite_number(annual) and annual > 0):
+        years = sorted(totals)[-4:]
+        if len(years) == 4 and years == list(range(years[0], years[0] + 4)):
+            # Four consecutive eligible years exist, so the CAGR itself was unusable.
+            return "invalid_data"
+        return "insufficient_history"
+    return None
 
 
 def _record_empty_analysis(
@@ -1187,16 +1204,15 @@ def screen_dividend_growth_pullbacks(
         div_cagr, div_consistent, annual_dividend, div_years_of_growth = (
             analyzer.analyze_dividend_growth(dividend_history)
         )
-        if not div_cagr or div_cagr < min_div_growth:
-            print(f"  ⚠️  Dividend CAGR {div_cagr}% < {min_div_growth}%", file=sys.stderr)
-            _decide(decided, symbol, _well_formed_dividends(dividend_history))
-            not_evaluated[symbol] = "invalid_data"  # ignored once decided
+        if div_cagr is None or not annual_dividend:
+            print("  ⚠️  Dividend CAGR or annual dividend not measurable", file=sys.stderr)
+            # Always a reason here: a missing CAGR or annual amount is never "measurable".
+            not_evaluated[symbol] = _dividend_reason(dividend_history, div_cagr, annual_dividend)
             continue
 
-        if not annual_dividend:
-            print("  ⚠️  Cannot determine annual dividend", file=sys.stderr)
-            _decide(decided, symbol, _well_formed_dividends(dividend_history))
-            not_evaluated[symbol] = "invalid_data"  # ignored once decided
+        if div_cagr < min_div_growth:
+            print(f"  ⚠️  Dividend CAGR {div_cagr}% < {min_div_growth}%", file=sys.stderr)
+            _decide(decided, symbol, True)
             continue
 
         # Calculate actual dividend yield

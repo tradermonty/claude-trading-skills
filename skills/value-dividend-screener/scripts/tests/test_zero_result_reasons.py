@@ -4,6 +4,8 @@ Each test drives main() with a faked FMP transport (no network) and asserts the 
 line plus the exit code.
 """
 
+from datetime import date, timedelta
+
 import pytest
 import screen_dividend_stocks as mod
 
@@ -16,6 +18,15 @@ GOOD_ROW = {
 }
 BARS = [{"close": 20.0 + i % 3} for i in range(30)]
 GOOD_RATIOS = [{"priceToEarningsRatio": 10.0, "priceToBookRatio": 1.0}]
+
+
+def _flat_dividends():
+    """Four completed annual payments, flat: a measured 0% CAGR rejection."""
+    today = date.today()
+    return [
+        {"date": (today - timedelta(days=30 + 365 * n)).isoformat(), "dividend": 1.0}
+        for n in range(4)
+    ]
 
 
 def _fake_get(universe, ratios=GOOD_RATIOS, error=None, fetch_error=None, quote=None):
@@ -40,10 +51,10 @@ def _fake_get(universe, ratios=GOOD_RATIOS, error=None, fetch_error=None, quote=
         self._last_error = fetch_error
         if fetch_error:
             return None
-        # Well-formed, clean answers: enough statements, a dividend response with no payments.
+        # Well-formed, clean answers: enough statements and a measured 0% dividend CAGR.
         if family == "income-statement":
             return [{"revenue": 1}] * 5
-        return {"historical": []} if family == "historical-price-full" else None
+        return {"historical": _flat_dividends()} if family == "historical-price-full" else None
 
     return _get
 
@@ -126,10 +137,56 @@ def test_per_symbol_fetch_failure_is_incomplete_evaluation(monkeypatch, tmp_path
 
 
 def test_complete_evaluation_with_every_candidate_rejected_is_exit_0(monkeypatch, tmp_path, capsys):
-    # Per-symbol calls succeed but return no data (clean empty bodies): rejected, not failed.
+    # Per-symbol calls succeed and measure a flat 0% dividend CAGR: rejected, not failed.
     code, lines = _run(monkeypatch, tmp_path, capsys, _fake_get([GOOD_ROW]))
     assert code == 0
     assert lines == ["ZERO_RESULT_REASON=all_candidates_rejected"]
+
+
+def test_empty_dividend_history_is_not_a_decision(monkeypatch, tmp_path, capsys):
+    # #1198: an empty eligible dividend history has no measured CAGR.
+    get = _fake_get([GOOD_ROW])
+
+    def empty(self, endpoint, params=None):
+        if endpoint.startswith("historical-price-full/stock_dividend/"):
+            return {"historical": []}
+        return get(self, endpoint, params)
+
+    code, lines = _run(monkeypatch, tmp_path, capsys, empty)
+    assert (code, lines) == (1, ["ZERO_RESULT_REASON=incomplete_evaluation"])
+
+
+def test_short_dividend_history_is_not_a_decision(monkeypatch, tmp_path, capsys):
+    get = _fake_get([GOOD_ROW])
+    rows = _flat_dividends()[:2]
+
+    def short(self, endpoint, params=None):
+        if endpoint.startswith("historical-price-full/stock_dividend/"):
+            return {"historical": rows}
+        return get(self, endpoint, params)
+
+    code, lines = _run(monkeypatch, tmp_path, capsys, short)
+    assert (code, lines) == (1, ["ZERO_RESULT_REASON=incomplete_evaluation"])
+
+
+def test_non_consecutive_dividend_history_is_not_a_decision(monkeypatch, tmp_path, capsys):
+    get = _fake_get([GOOD_ROW])
+    rows = _flat_dividends()
+    rows[1]["date"] = (date.today() - timedelta(days=30 + 365 * 2 + 200)).isoformat()
+
+    def gapped(self, endpoint, params=None):
+        if endpoint.startswith("historical-price-full/stock_dividend/"):
+            return {"historical": rows}
+        return get(self, endpoint, params)
+
+    code, lines = _run(monkeypatch, tmp_path, capsys, gapped)
+    assert (code, lines) == (1, ["ZERO_RESULT_REASON=incomplete_evaluation"])
+
+
+def test_flat_finite_dividend_cagr_is_a_measured_rejection(monkeypatch, tmp_path, capsys):
+    # A finite 0.0% CAGR is a measured threshold rejection, not missing data.
+    code, lines = _run(monkeypatch, tmp_path, capsys, _fake_get([GOOD_ROW]))
+    assert (code, lines) == (0, ["ZERO_RESULT_REASON=all_candidates_rejected"])
 
 
 def test_finviz_mode_with_no_enriched_candidates_is_incomplete(monkeypatch, tmp_path, capsys):
@@ -188,7 +245,7 @@ def _finviz_transport(bbb_quote, bbb_error=None):
         {
             "quote": quote,
             "income-statement": lambda sym: ([{"revenue": 1}] * 5, None),
-            "dividends": lambda sym: ([], None),
+            "dividends": lambda sym: (_flat_dividends(), None),
         }
     )
 
