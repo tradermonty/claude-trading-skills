@@ -59,6 +59,6 @@ The journal tracks exposure separately from effective trial counts. Every previo
 
 A retrospective record is never labelled `before_results` or `after_results`; those names are reserved for what the log itself proves.
 
-The declared budget comes from the family's latest effective revision that declares a `trial_budget`, by the same rule: a revision ranks where its budget, or the family of its hypothesis, was last set. A correction of another revision field does not make an older budget win. Family and hypothesis status and the effective-trials estimate are selected the same way; [event-schema.md](event-schema.md) lists the deciding fields.
+The declared budget comes from the family's latest effective revision that declares a `trial_budget`, by the same rule: a revision ranks where its own correction chain last set its budget or re-pointed it to a hypothesis of another family. A correction of another revision field does not make an older budget win. Moving a hypothesis to another family with a `hypothesis_declared` correction does not re-rank its revisions: they keep the rank of their own events in the new family. Family and hypothesis status and the effective-trials estimate are selected the same way; [event-schema.md](event-schema.md) lists the deciding fields.
 
 A budget overrun never refuses an event. Views show `exhausted`, `over_budget_by` and the blocker `budget_exhausted`.

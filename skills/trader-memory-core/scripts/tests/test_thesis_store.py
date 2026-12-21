@@ -2187,6 +2187,48 @@ def test_terminate_invalidated_from_partially_closed_cumulative(tmp_path: Path):
     assert sum(1 for h in t["status_history"] if h["status"] == "INVALIDATED") == 1
 
 
+def test_terminate_partially_closed_price_without_date_uses_cumulative_path(tmp_path: Path):
+    """#1189: a priced INVALIDATED without --actual-date must not overwrite trim P&L."""
+    tid = _active_with_shares(tmp_path, 100)
+    thesis_store.trim(tmp_path, tid, 50, 120.0, "2026-05-10")  # realized +1000
+    t = thesis_store.terminate(
+        tmp_path, tid, "INVALIDATED", "broke", actual_price=90.0
+    )  # remaining 50 @ 90 → −500
+    assert t["status"] == "INVALIDATED"
+    assert t["outcome"]["pnl_dollars"] == 500.0  # +1000 − 500
+    assert t["outcome"]["pnl_pct"] == 5.0  # 500 / (100 × 100) × 100
+    assert t["position"]["shares_remaining"] == 0
+    assert t["exit"]["actual_date"]
+    invalidated = [h for h in t["status_history"] if h["status"] == "INVALIDATED"]
+    assert len(invalidated) == 1 and invalidated[0]["realized_pnl"] == -500.0
+
+
+def test_terminate_partially_closed_without_price_keeps_realized_pnl_and_marks_unpriced(
+    tmp_path: Path,
+):
+    """#1189: no-price invalidation keeps trim P&L in outcome and states the remainder."""
+    tid = _active_with_shares(tmp_path, 100)
+    thesis_store.trim(tmp_path, tid, 50, 80.0, "2026-05-10")  # realized −1000
+    t = thesis_store.terminate(tmp_path, tid, "INVALIDATED", "broke")
+    assert t["status"] == "INVALIDATED"
+    assert t["outcome"]["pnl_dollars"] == -1000.0
+    assert t["outcome"]["pnl_pct"] == -10.0
+    assert t["outcome"]["unpriced_shares"] == 50
+    assert t["position"]["shares_remaining"] == 50
+    assert t["status_history"][-1]["unpriced_shares"] == 50
+    assert "realized_pnl" not in t["status_history"][-1]
+
+
+def test_invalidated_with_open_shares_requires_unpriced_marker(tmp_path: Path):
+    tid = _active_with_shares(tmp_path, 100)
+    thesis_store.trim(tmp_path, tid, 50, 80.0, "2026-05-10")
+    t = thesis_store.terminate(tmp_path, tid, "INVALIDATED", "broke")
+    t["outcome"].pop("unpriced_shares")
+    t["status_history"][-1].pop("unpriced_shares")
+    with pytest.raises(ValueError, match="remainder as unpriced"):
+        thesis_store.validate_thesis(t)
+
+
 def test_cli_trim_subcommand(tmp_path: Path):
     tid = _active_with_shares(tmp_path, 10)
     sd = str(tmp_path)
