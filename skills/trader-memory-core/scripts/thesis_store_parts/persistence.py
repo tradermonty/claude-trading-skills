@@ -299,7 +299,7 @@ def rebuild_index(state_dir: Path) -> dict:
         try:
             thesis = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
             if thesis and "thesis_id" in thesis:
-                _validate_thesis(thesis, allow_legacy_short=True)
+                _validate_thesis(thesis, allow_legacy_short=True, persisted=True)
                 _update_index_entry(index, thesis)
         except Exception as e:
             logger.warning("Skipping invalid file %s: %s", yaml_path.name, e)

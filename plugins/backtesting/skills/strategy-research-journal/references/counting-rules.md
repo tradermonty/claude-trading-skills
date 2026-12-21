@@ -33,9 +33,13 @@ A replay is **identical** only when both runs have non-null equal code fingerpri
 
 ## Partial history
 
-Completeness comes from the family's latest effective `history_scope_declared`. No declaration means `unknown`. A `complete` declaration covers the existing log and all records in the **same import batch**, including dated and undated runs in either order.
+Completeness comes from the family's latest effective `history_scope_declared`. No declaration means `unknown`.
 
-Only a later batch can contradict that declaration. A newly imported retrospective run with no occurrence date or a date on or after `covers_since` downgrades completeness to `partial` and raises `completeness_contradicted`. The journal uses sequence numbers to distinguish batches recorded in the same second.
+The latest effective declaration is the one whose deciding fields were set last. The deciding fields are `family_id`, `trials_completeness`, `holdout_access_completeness` and `covers_since`. A declaration ranks at its own sequence number, or at the sequence number of the latest correction that changed a deciding field. A correction that changes only `note` does not change which declaration wins.
+
+A `complete` declaration covers the log up to its **coverage boundary** and all records in the **same import batch** as that boundary, including dated and undated runs in either order. The boundary is the event that last set the deciding fields: the declaration itself, or the latest correction that changed one of them. A correction that changes a deciding field therefore moves the boundary to the correction, so the corrected declaration covers what was recorded before it. A note-only correction leaves the boundary where it was and never removes a `completeness_contradicted` finding.
+
+Only a batch after the boundary can contradict that declaration. A newly imported retrospective run with no occurrence date or a date on or after `covers_since` downgrades completeness to `partial` and raises `completeness_contradicted`. The journal uses sequence numbers to distinguish batches recorded in the same second.
 
 After a date correction, this check uses the run's corrected occurrence date and its original import batch. An as-of snapshot before the correction still uses the earlier date.
 
@@ -54,5 +58,7 @@ Applies to revisions, holdouts, scope, budget, selection rule and stop criteria.
 The journal tracks exposure separately from effective trial counts. Every previously scored version, including `invalid_after_score`, keeps its own sequence number and occurrence date in each family the trial has belonged to. A later retraction, downgrade to `failed_pre_score` or move between families cannot make an earlier result-driven revision look predeclared. If a correction first adds a score, exposure starts at the correction's sequence number.
 
 A retrospective record is never labelled `before_results` or `after_results`; those names are reserved for what the log itself proves.
+
+The declared budget comes from the family's latest effective revision that declares a `trial_budget`, by the same rule: a revision ranks where its own correction chain last set its budget or re-pointed it to a hypothesis of another family. A correction of another revision field does not make an older budget win. Moving a hypothesis to another family with a `hypothesis_declared` correction does not re-rank its revisions: they keep the rank of their own events in the new family. Family and hypothesis status and the effective-trials estimate are selected the same way; [event-schema.md](event-schema.md) lists the deciding fields.
 
 A budget overrun never refuses an event. Views show `exhausted`, `over_budget_by` and the blocker `budget_exhausted`.

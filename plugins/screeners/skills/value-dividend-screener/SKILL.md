@@ -335,7 +335,8 @@ A run with no stocks prints one `ZERO_RESULT_REASON=<code>` line to stderr. Exit
 day; no output file is written). Exit 1 means a data failure ended the run empty:
 `universe_fetch_failed`, `universe_empty`, `universe_missing_required_field:<symbol|price|lastAnnualDividend>`
 (FMP-only mode) or `incomplete_evaluation` (some candidate never reached an explicit threshold
-rejection: a failed, empty or wrongly shaped response, a rate limit, or a FINVIZ symbol without a usable quote). A plan-restricted endpoint exits 1 with the
+rejection: a failed, empty or wrongly shaped response, an empty or short dividend
+history, a non-finite CAGR, a rate limit, or a FINVIZ symbol without a usable quote). A plan-restricted endpoint exits 1 with the
 code of the stage that failed. The FINVIZ pre-screen failure keeps its existing ERROR and exit 1.
 See `docs/dev/provider-contracts.md`.
 

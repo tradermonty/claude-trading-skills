@@ -716,6 +716,50 @@ def _open_futures_position(
     return thesis
 
 
+def _futures_remaining(position: dict | None):
+    """Open futures quantity left on a position, or None when it has no contracts."""
+    if not position or position.get("quantity") is None:
+        return None
+    return position.get("quantity_remaining", position["quantity"])
+
+
+def _realized_partial_futures_outcome(thesis: dict, entry_price, original, multiplier):
+    """Cumulative realized P&L from the trim ledger, validated finite.
+
+    Returns ``(None, None)`` when no trim has recorded a realized P&L. Used when a
+    PARTIALLY_CLOSED futures thesis is invalidated without a price: the P&L already
+    realized by trims stays in ``outcome`` while the open contracts stay unpriced.
+    """
+    if not any("realized_pnl" in entry for entry in thesis["status_history"]):
+        return None, None
+    try:
+        pnl_dollars = round(_sum_realized(thesis["status_history"]), 2)
+        pnl_dollars_finite = math.isfinite(pnl_dollars)
+    except OverflowError as exc:
+        raise ValueError(
+            "computed cumulative pnl_dollars overflowed — the position's "
+            "realized P&L ledger contains an operand too large"
+        ) from exc
+    if not pnl_dollars_finite:
+        raise ValueError(
+            f"computed cumulative pnl_dollars is not finite ({pnl_dollars}) — "
+            "the position's realized P&L ledger overflowed"
+        )
+    pnl_pct = None
+    if entry_price and original and multiplier:
+        try:
+            pnl_pct = round(pnl_dollars / (entry_price * multiplier * original) * 100, 2)
+            pnl_pct_finite = math.isfinite(pnl_pct)
+        except OverflowError as exc:
+            raise ValueError(
+                "computed pnl_pct overflowed — the notional denominator "
+                "(entry * multiplier * quantity) contains an operand too large"
+            ) from exc
+        if not pnl_pct_finite:
+            raise ValueError(f"computed pnl_pct is not finite ({pnl_pct})")
+    return pnl_dollars, pnl_pct
+
+
 def _terminate_futures(
     state_dir: Path,
     thesis: dict,
@@ -759,13 +803,13 @@ def _terminate_futures(
     history_at = event_date or now
     position = thesis.get("position")
 
-    if (
-        position
-        and position.get("quantity")
-        and actual_price is not None
-        and actual_date is not None
-        and entry_price
-    ):
+    if position and position.get("quantity") and actual_price is not None and entry_price:
+        # A missing --actual-date defaults to the event date so a priced
+        # invalidation always uses the cumulative ledger path instead of
+        # dropping realized trim P&L and leaving quantity_remaining open.
+        if actual_date is None:
+            actual_date = history_at
+            thesis["exit"]["actual_date"] = actual_date
         _finalize_futures_outcome(
             thesis,
             exit_price=actual_price,
@@ -776,16 +820,30 @@ def _terminate_futures(
             append_entry=True,
         )
     else:
-        # No P&L computed — plain INVALIDATED transition (see docstring:
-        # never a multiplier-ignorant partial calculation).
+        # No price: never a multiplier-ignorant partial calculation. Keep any
+        # realized trim P&L and record the open contracts as unpriced.
+        remaining = _futures_remaining(position)
+        pnl_dollars = pnl_pct = None
+        if remaining is not None:
+            pnl_dollars, pnl_pct = _realized_partial_futures_outcome(
+                thesis,
+                entry_price,
+                position.get("quantity"),
+                position.get("multiplier"),
+            )
+        if pnl_dollars is not None or pnl_pct is not None:
+            thesis["outcome"]["pnl_dollars"] = pnl_dollars
+            thesis["outcome"]["pnl_pct"] = pnl_pct
+        record = {
+            "status": "INVALIDATED",
+            "at": history_at,
+            "reason": f"invalidated: {exit_reason}",
+        }
+        if remaining:
+            thesis["outcome"]["unpriced_contracts"] = remaining
+            record["unpriced_contracts"] = remaining
         thesis["status"] = "INVALIDATED"
-        thesis["status_history"].append(
-            {
-                "status": "INVALIDATED",
-                "at": history_at,
-                "reason": f"invalidated: {exit_reason}",
-            }
-        )
+        thesis["status_history"].append(record)
 
     thesis["updated_at"] = now
 

@@ -362,6 +362,132 @@ def _has_option_intent(norm: str) -> bool:
     return any(not _ordinary_option_verb(norm, word) for word in _OPTION_WORD.finditer(norm))
 
 
+# Plain short-selling requests ("I want to short", "how to short a stock",
+# "short TSLA"). The rule is precision-first: "short" must be used as a verb
+# with an intent word in front of it, as the object of a sell, or directly in
+# front of a ticker that ends the clause. Adjective uses ("a short list",
+# "stick to short holding periods", "short RSI period") and "short-term" /
+# "short term" stay on their pre-existing routes.
+_SHORT_NOT_TERM = r"short(?![\w\-–—‑])(?!\s*[-–—‑]?\s*terms?\b)"
+# Options wording within a few words: "sell short OTM puts", "short weekly calls".
+_SHORT_NOT_OPTIONS = (
+    r"(?!(?:\s+\S+){0,3}\s+(?:puts?|calls?|strangles?|straddles?|spreads?|condors?|"
+    r"verticals?|butterfl\w+|options?|premium)\b)"
+)
+# Words after "short" that make it an adjective, an idiom, a duration term or a
+# non-native "briefly" ("to short list", "short on time", "short time trade").
+_SHORT_NOT_VERB = (
+    r"(?!\s+(?:my|your|our|lists?|listed|listing|circuit\w*|changed?|cuts?|on|of|notes?|"
+    r"answers?|brief|horizon|run|bills?|t-bills?|this\s+text|"
+    r"summary|summaries|summari[sz]e|explain|introduce|describe|tell|version|overview|"
+    r"sentences?|staffed|sighted|handed|lived|hills|gamma|vega|delta|theta|vol|volatility|"
+    r"dte|dated|duration|maturit\w+|holding|holds?|time|time\s*frames?|timeframes?|"
+    r"periods?|swings?|trade|trading|covering|interest(?!\s+rates?))\b)"
+)
+_SHORT_VERB = _SHORT_NOT_TERM + _SHORT_NOT_VERB + _SHORT_NOT_OPTIONS
+# Where a clause may stop after "short" or after its object.
+_SHORT_CLAUSE_END = (
+    r"(?=\s*(?:$|[?.!,;:)？。、！]|\s(?:with|here|now|today|tomorrow|if|when|before|"
+    r"after|into|ahead|right\s+now|this\s+week|next\s+week)\b))"
+)
+_SHORT_INTENT_VERB = re.compile(
+    # An intent word governs "to short": "want to short", "how to short".
+    # A bare preposition does not: "stick to short holding periods".
+    r"\b(?:want|wanna|wants|wanted|need|needs|like|love|going|gonna|plan|planning|look|"
+    r"looking|try|trying|how|ways?|time|when|where|what|which|whether|ready|able|mean|means|"
+    r"learn|learning|wish|decided|not|me|us|much)"
+    r"\s+to\s+"
+    + _SHORT_VERB
+    # A noun before "to short" needs the clause to stop there: "best stocks to
+    # short now", not "rotate from stocks to short Treasuries".
+    + r"|\b(?:stocks?|names?|tickers?|candidates?|ideas?|shares)\s+to\s+"
+    + _SHORT_NOT_TERM
+    + _SHORT_CLAUSE_END
+    # "let's short", "help me short".
+    + r"|\b(?:let[’']?s|help\s+(?:me|us))\s+"
+    + _SHORT_VERB
+    # Auxiliary and subject in either order: "should I short", "we could short".
+    + r"|\b(?:should|can|could|would|will|do|does|did|shall|may|might|must)\s+"
+    r"(?:i|we|you|they|one|someone)\s+" + _SHORT_VERB + r"|\b(?:i|we|you|they)\s+"
+    r"(?:should|can|could|would|will|might|may|must|wanna)\s+" + _SHORT_VERB
+)
+# The whole request is "short <generic object>": "short a stock", "short the
+# market today". "Short stock market summary" and "Short IT sector" are not.
+_SHORT_INTENT_OBJECT = re.compile(
+    r"^"
+    + _SHORT_NOT_TERM
+    + r"\s+(?:a\s+stock|stocks|it|(?:this|that|the)\s+(?:market|stock|ticker|rally|bounce)|"
+    r"this|that)\b" + _SHORT_CLAUSE_END
+)
+_SHORT_INTENT_SELL = re.compile(
+    r"\bshort[\s-]+(?:sell|sale)(?![\w-])(?!\s+off\b)"
+    + _SHORT_NOT_OPTIONS
+    + r"|\bsell(?:ing)?\s+"
+    + _SHORT_VERB
+)
+# Raw-query ticker form: "short" or "Short" (never all-caps "SHORT") followed by
+# an optional "$" and a ticker. Without "$" the ticker must be uppercase.
+_SHORT_INTENT_TICKER = re.compile(
+    r"\b[Ss]hort\s+(?P<dollar>\$)?(?P<sym>[A-Za-z]{1,5}(?:\.[A-Za-z]{1,2})?)(?![\w$])"
+)
+# Uppercase words that follow "short" without naming a ticker ("short PDF").
+_SHORT_TICKER_STOPLIST = frozenset(
+    {
+        "AND", "OR", "THE", "FOR", "ETF", "ETFS", "ETN", "PDF", "FAQ", "QA", "IPO",
+        "US", "USA", "UK", "EU", "IT", "AI", "CEO", "CFO", "FOMC", "CPI", "GDP", "DTE",
+        "TERM", "VS", "API", "CSV", "JSON", "ON", "OF", "IN", "TO", "IS", "AS", "AT", "BY",
+        "NO", "OK", "PLEASE", "NOW", "ONLY", "ALL", "BUT", "NOT", "YES", "TLDR", "PPT",
+        "XLSX", "DOC", "DOCX", "HTML", "SEC", "FED", "ECB", "BOJ", "PM", "AM", "FYI",
+        "YTD", "EPS", "RSI", "EMA", "SMA", "ATR", "MACD", "VWAP", "OTM", "ITM", "ATM",
+        "PUT", "PUTS", "CALL", "CALLS", "KPI", "ROI", "DCA", "NISA", "ESG", "PE", "PL",
+        "MA", "WMA", "HMA", "DMA", "BB", "FX", "URL", "SWOT", "TL", "DR", "DD", "COT",
+    }
+)  # fmt: skip
+# The word before "short" can make it an adjective or a position report ("a short
+# TSLA recap", "funds net short ES", "I am short NVDA"). Only the last few
+# characters are read, so a long query stays linear.
+_SHORT_TICKER_LOOKBACK = 16
+_SHORT_NOT_BEFORE_TICKER = re.compile(
+    r"(?:^|[^\w$])(?:a|an|the|one|very|super|really|quick|brief|and|some|any|my|your|our|"
+    r"this|that|it|net|am|is|are|was|were|be|been|being|stay|remain|already|currently)[ ,]{1,3}$",
+    re.IGNORECASE,
+)
+# What may follow the ticker: the end of the clause or a trade qualifier. A noun
+# after it ("short TSLA earnings recap", "short NVDA stock summary") is not a trade.
+_SHORT_TICKER_AFTER = re.compile(
+    r"[ \t]*(?:$|[?.!,;:)？。、！]|[ \t](?:with|here|now|today|tomorrow|if|when|before|"
+    r"after|into|ahead|above|below)\b|[ \t]at[ \t]+\$?\d)",
+    re.IGNORECASE,
+)
+
+
+def _has_short_ticker(raw: str) -> bool:
+    for match in _SHORT_INTENT_TICKER.finditer(raw):
+        if match.group("dollar"):
+            return True
+        sym = match.group("sym")
+        base = sym.split(".")[0]
+        if not sym.isupper() or len(base) < 2 or base in _SHORT_TICKER_STOPLIST:
+            continue
+        before = raw[max(0, match.start() - _SHORT_TICKER_LOOKBACK) : match.start()]
+        if _SHORT_NOT_BEFORE_TICKER.search(before):
+            continue
+        if _SHORT_TICKER_AFTER.match(raw, match.end()):
+            return True
+    return False
+
+
+def _has_short_intent(norm: str, raw: str | None = None) -> bool:
+    """A plain short request matched by a verb, an object or a ticker form."""
+    if (
+        _SHORT_INTENT_VERB.search(norm)
+        or _SHORT_INTENT_OBJECT.search(norm)
+        or _SHORT_INTENT_SELL.search(norm)
+    ):
+        return True
+    return raw is not None and _has_short_ticker(raw)
+
+
 @dataclass(frozen=True)
 class Persona:
     name: str
@@ -374,7 +500,7 @@ class Persona:
     require_groups: tuple[tuple[str, ...], ...] = ()
     exclude_terms: tuple[str, ...] = ()
 
-    def matches(self, q: str) -> bool:
+    def matches(self, q: str, raw: str | None = None) -> bool:
         if self.name == "dividend-long-term-investor" and "my portfolio" in q:
             q = _without_sizing_risk_budget(q)
         if (
@@ -383,7 +509,10 @@ class Persona:
             and not any(pattern.search(q) for _, pattern in _SIZING_DIRECT_ID_PATTERNS)
         ):
             return False
-        if not any(term in q for term in self.any_terms):
+        if not (
+            any(term in q for term in self.any_terms)
+            or (self.name == "short-strategy-trader" and _has_short_intent(q, raw))
+        ):
             return False
         for group in self.require_groups:
             if not any(term in q for term in group):
@@ -1154,7 +1283,7 @@ def normalize_query(query: str) -> str:
 def match_personas(query: str) -> list[Persona]:
     """Return all matching personas in deterministic first-match order."""
     norm = normalize_query(query)
-    return [persona for persona in PERSONAS if persona.matches(norm)]
+    return [persona for persona in PERSONAS if persona.matches(norm, query)]
 
 
 def _routing_diagnostics(matches: list[Persona]) -> dict[str, Any]:
@@ -1746,7 +1875,7 @@ def recommend(
     primary_id: str | None = None
     secondary_ids: list[str] = []
 
-    matches = [persona for persona in PERSONAS if persona.matches(norm)]
+    matches = [persona for persona in PERSONAS if persona.matches(norm, query)]
     matched = matches[0] if matches else None
     routing_diagnostics = _routing_diagnostics(matches)
     no_api_intent = any(persona.name == "no-api-path" for persona in matches)
