@@ -694,14 +694,23 @@ def scan_skill_imports(skill_dir: Path) -> tuple[set[str], set[str], dict[str, b
 
 
 def _in_fallback_try(node: ast.AST, tree: ast.AST) -> bool:
-    """True when node is inside try/except-ImportError without raise/exit."""
-    for parent in ast.walk(tree):
-        if not isinstance(parent, ast.Try):
-            continue
-        if not any(_catches_import_error(h) for h in parent.handlers):
-            continue
-        if _node_contains(node, parent):
-            return not any(_handler_aborts(h) for h in parent.handlers if _catches_import_error(h))
+    """True when node is inside the guarded body of try/except-ImportError without raise/exit.
+
+    Only the ``try`` body is protected: an import in an ``except`` handler (or
+    ``orelse``/``finalbody``) runs outside the handler's own recovery, so if it
+    fails the exception propagates — it is not a fallback and must not silence
+    the optional-dependency check.
+    """
+    # Follow the import's path outwards. An outer handler cannot rescue
+    # sys.exit() in an inner handler, or override a successful recovery.
+    parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+    while node in parents:
+        parent = parents[node]
+        if isinstance(parent, ast.Try) and node in parent.body:
+            for handler in parent.handlers:
+                if _catches_import_error(handler):
+                    return not _handler_aborts(handler)
+        node = parent
     return False
 
 
@@ -729,10 +738,6 @@ def _handler_aborts(handler: ast.ExceptHandler) -> bool:
             if isinstance(func, ast.Attribute) and func.attr == "exit":
                 return True
     return False
-
-
-def _node_contains(target: ast.AST, container: ast.AST) -> bool:
-    return any(child is target for child in ast.walk(container))
 
 
 def _call_first_arg(node: ast.Call) -> str | None:
