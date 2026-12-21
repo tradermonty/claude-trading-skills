@@ -1249,3 +1249,43 @@ class TestUndatedRowsAndCompetingYearAgo:
         result = detect_earnings_acceleration(rows)
         assert result["trend"] == "unknown"
         assert result["recent_growth"] is None
+
+
+class TestAccelerationEpsFallback:
+    """Acceleration must use the EPS fallback chain, not a 0.01 placeholder."""
+
+    @staticmethod
+    def _rows(recent_eps, year_ago_row):
+        rows = [
+            {"date": "2024-06-30", "eps": recent_eps},
+            {"date": "2024-03-31", "eps": 1.0},
+            {"date": "2023-12-31", "eps": 1.0},
+            {"date": "2023-09-30", "eps": 1.0},
+            {"date": "2023-06-30", **year_ago_row},
+            {"date": "2023-03-31", "eps": 1.0},
+        ]
+        return rows
+
+    def test_year_ago_missing_eps_uses_epsdiluted(self):
+        rows = self._rows(1.0, {"eps": None, "epsdiluted": 0.5})
+        result = detect_earnings_acceleration(rows)
+        assert result["trend"] == "accelerating"
+        assert result["recent_growth"] == 100.0
+
+    def test_year_ago_without_any_eps_field_is_unknown(self):
+        rows = self._rows(1.0, {})
+        result = detect_earnings_acceleration(rows)
+        assert result["trend"] == "unknown"
+        assert result["recent_growth"] is None
+
+    def test_explicit_null_eps_without_fallback_is_unknown(self):
+        rows = self._rows(1.0, {"eps": None, "epsdiluted": None})
+        result = detect_earnings_acceleration(rows)
+        assert result["trend"] == "unknown"
+        assert result["recent_growth"] is None
+
+    def test_missing_recent_eps_is_unknown(self):
+        rows = self._rows(None, {"eps": 1.0})
+        result = detect_earnings_acceleration(rows)
+        assert result["trend"] == "unknown"
+        assert result["recent_growth"] is None

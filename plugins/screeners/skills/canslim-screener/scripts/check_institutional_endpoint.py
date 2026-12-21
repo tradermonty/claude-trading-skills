@@ -4,6 +4,7 @@ Test FMP institutional-holder endpoint availability
 Critical decision point for Phase 2 implementation
 """
 
+import math
 import os
 import sys
 from datetime import date
@@ -42,7 +43,7 @@ def check_institutional_endpoint():
         print("Please set it with: export FMP_API_KEY=your_key", file=sys.stderr)
         return False
 
-    print(f"Testing /stable institutional-ownership with API key (length: {len(api_key)})...")
+    print("Testing /stable institutional-ownership...")
     print()
 
     test_symbol = "AAPL"
@@ -61,16 +62,24 @@ def check_institutional_endpoint():
 
         if response.status_code == 200:
             data = response.json()
-            if isinstance(data, list) and data and data[0].get("investorsHolding"):
-                summary = data[0]
-                print("✅ RESULT: Institutional data AVAILABLE")
-                print(
-                    f"   {test_symbol}: {summary.get('investorsHolding')} holders, "
-                    f"ownership {summary.get('ownershipPercent')}%"
-                )
-                return True
+            # Only display numeric fields. Even a successful HTTP response
+            # may carry provider diagnostics containing request credentials.
+            row = data[0] if isinstance(data, list) and data else None
+            if isinstance(row, dict):
+                count = row.get("investorsHolding")
+                if (
+                    type(count) is int or isinstance(count, float) and count.is_integer()
+                ) and count > 0:
+                    pct = row.get("ownershipPercent")
+                    ownership = (
+                        f"{pct}%"
+                        if type(pct) is int or isinstance(pct, float) and math.isfinite(pct)
+                        else "unavailable"
+                    )
+                    print("✅ RESULT: Institutional data AVAILABLE")
+                    print(f"   {test_symbol}: {count} holders, ownership {ownership}")
+                    return True
             print("⚠️  RESULT: No institutional data for the latest quarter")
-            print(f"   Data: {str(data)[:200]}")
             return False
 
         if response.status_code in (401, 403):

@@ -57,6 +57,9 @@ curl "https://financialmodelingprep.com/api/v3/income-statement/AAPL?period=quar
 - Compare `revenue` the same way
 - Calculate YoY growth percentage; duplicated or non-consecutive quarters make
   the component unavailable instead of scoring a wrong comparison
+- EPS uses the fallback chain `eps` → `epsdiluted` → `netIncomePerShare`. The
+  acceleration trend uses the same chain; when an EPS value is missing or
+  non-finite the trend is reported as `unknown` instead of using a placeholder
 
 **API Calls**: 1 per stock
 
