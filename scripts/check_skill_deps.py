@@ -694,13 +694,19 @@ def scan_skill_imports(skill_dir: Path) -> tuple[set[str], set[str], dict[str, b
 
 
 def _in_fallback_try(node: ast.AST, tree: ast.AST) -> bool:
-    """True when node is inside try/except-ImportError without raise/exit."""
+    """True when node is inside the guarded body of try/except-ImportError without raise/exit.
+
+    Only the ``try`` body is protected: an import in an ``except`` handler (or
+    ``orelse``/``finalbody``) runs outside the handler's own recovery, so if it
+    fails the exception propagates — it is not a fallback and must not silence
+    the optional-dependency check.
+    """
     for parent in ast.walk(tree):
         if not isinstance(parent, ast.Try):
             continue
         if not any(_catches_import_error(h) for h in parent.handlers):
             continue
-        if _node_contains(node, parent):
+        if any(_node_contains(node, stmt) for stmt in parent.body):
             return not any(_handler_aborts(h) for h in parent.handlers if _catches_import_error(h))
     return False
 
