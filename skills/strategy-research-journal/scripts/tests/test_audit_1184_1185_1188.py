@@ -505,3 +505,37 @@ def test_journal_lock_rejects_bad_timeout(tmp_path, value):
         with store.journal_lock(str(path), exclusive=True, timeout=value):
             pass
     assert exc.value.code == "lock_timeout_invalid"
+
+
+@pytest.mark.parametrize(
+    "event_type,field,target",
+    [
+        ("holdout_declared", "holdout_id", "missing"),
+        ("holdout_viewed", "holdout_id", "missing"),
+        ("selection_made", "selected_trial_id", "missing"),
+        ("holdout_viewed", "holdout_id", jf.FAMILY),
+        ("selection_made", "selected_trial_id", jf.FAMILY),
+    ],
+)
+def test_dangling_view_reference_reports_source_line(tmp_path, event_type, field, target):
+    path = tmp_path / "log"
+    jf.make_journal(path, one_by_one=False)
+
+    def forge(events):
+        next(e for e in events if e["type"] == event_type)["payload"][field] = target
+
+    _reseal_log(path, forge)
+    events = store.read_journal(str(path)).events
+    source = "holdout_viewed" if field == "holdout_id" else "selection_made"
+    seq = next(e["seq"] for e in events if e["type"] == source)
+    validation = _cli(path, "validate")
+    assert validation.returncode == 1 and b"validation_failed" in validation.stderr
+    assert json.loads(validation.stdout)["rule_violations"]
+    for command in (
+        ("snapshot", "--output-dir", str(tmp_path / "out")),
+        ("query", "--family", jf.FAMILY),
+    ):
+        proc = _cli(path, *command)
+        assert proc.returncode == 1 and b"validation_failed" in proc.stderr, proc.stderr
+        assert f"line {seq}".encode() in proc.stderr and field.encode() in proc.stderr
+        assert b"internal failure" not in proc.stderr
