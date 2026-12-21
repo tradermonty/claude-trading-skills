@@ -281,6 +281,8 @@ skills:
       value: passed
       rationale: "Five-dimension checklist review passed and the collector reports no mechanical findings: keys from env/CLI only; request errors emit exception classes or redacted text; no shell; every FMP request bounded (timeout=30 literal) and reached only through FMPClient constructor delegation proven by the collector; requirements.txt passes check_skill_deps."
       evidence:
+      - inputs_sha256: e6f9fd35e271a297cb834a211ac57de58841e5dcafbc3abc15586ee120096101  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
       - reviewer: Claude (Opus 5.5) with six Sonnet checklist reviewers on bb4a8ff60c2054cc8b41807ae648041ff0922938, a bug-hunter review of the parabolic fix, an independent maintainer review of PR #870, and three adversarial rounds on the collector proofs, 2026-11-22
       - assessed_commit: 76348dd6795cbf801e844baa9f2a05fa3c1ada98  # pragma: allowlist secret
       - assessed_date: '2026-11-22'
@@ -311,6 +313,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/cot-contrarian-detector/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: 68c815667d5b25c53550196ec037372c30e3ea76117583886e6b10023fb117fc  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: data-quality-checker
@@ -322,6 +327,8 @@ skills:
       value: passed
       rationale: "Five-dimension checklist review passed and the collector reports no mechanical findings: keys from env/CLI only; FINVIZ errors print the exception class or status only and FMP diagnostics are redacted; no shell; FMP timeout is the single __init__ literal self.timeout = 30; requirements.txt passes check_skill_deps."
       evidence:
+      - inputs_sha256: 21a0b25179fa66b72f4c3d9454a449ab99de6dd4810bbd4b8efbf18783e762cf  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
       - reviewer: Claude (Opus 5.5) with six Sonnet checklist reviewers on bb4a8ff60c2054cc8b41807ae648041ff0922938, a bug-hunter review of the parabolic fix, an independent maintainer review of PR #870, and three adversarial rounds on the collector proofs, 2026-11-22
       - assessed_commit: 76348dd6795cbf801e844baa9f2a05fa3c1ada98  # pragma: allowlist secret
       - assessed_date: '2026-11-22'
@@ -339,6 +346,8 @@ skills:
       value: passed
       rationale: "Five-dimension checklist review passed and the collector reports no mechanical findings: key from env/CLI only; request errors emit exception classes or redacted text; no shell; every FMP request is bounded by the generated client single __init__ literal self.timeout = 30 and reached through a static import of the bundled fmp_client that the collector traces; requirements.txt passes check_skill_deps. The importlib loader that blocked the proof is replaced by a static import scoped to the bundle."
       evidence:
+      - inputs_sha256: e92a3e7b56af5923426deb6ae9588ef5bbbb3ab5a6054b50fa12b0611c9aa045  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
       - reviewer: Claude (Opus 5.5), the 2026-11-22 five-dimension checklist review by six Sonnet reviewers (downtrend files unchanged since), then on 2026-11-25 a re-run of the collector, check_skill_deps and the skill tests plus an independent fresh-context code review of the static-import change
       - assessed_commit: bccc15a62ccb39e0e4e285c30284c9e333cfe841  # pragma: allowlist secret
       - assessed_date: '2026-11-25'
@@ -367,6 +376,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/earnings-calendar/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: e6fa4c8aea721b8414d09ede405d46758a5b12fd743575483c279d8fbebf6e2e  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: earnings-trade-analyzer
@@ -386,6 +398,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/earnings-trade-analyzer/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: 8ec0995760e07164f2978635a890db9d4aefa69060a377358d5d6e0466af93c7  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: economic-calendar-fetcher
@@ -395,6 +410,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/economic-calendar-fetcher/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: 7be8a98bb88fd58ed47e7db572122d2cc417e6c931ad80c69ed2ae01424dc282  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: edge-candidate-agent
@@ -414,6 +432,9 @@ skills:
       value: passed
       rationale: "Automated scan: performs no HTTP data fetch (URL builder or local-file reader); credential detection is environment-only; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/edge-candidate-agent/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: aa8e096167faaab4e48416d7dc27aada8af3dd1c921ecbfd91fb113e1b769f43  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: edge-concept-synthesizer
@@ -448,6 +469,9 @@ skills:
       value: passed
       rationale: "Automated scan: performs no HTTP data fetch (URL builder or local-file reader); credential detection is environment-only; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/finviz-screener/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: 2fa65484f3c66f7570e1769497fa94e86d3439fd1a4d0f1dcbe7e1b8698fee94  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: ftd-detector
@@ -457,6 +481,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/ftd-detector/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: c53bac177abc9f28147557cad09ffaa042e10e13fba46a6e3ab3d4ec3d8b12b2  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: futures-position-sizer
@@ -476,10 +503,18 @@ skills:
   profile: executable_standalone_trading
   overrides:
     security_review:
-      value: not_verified
-      rationale: "Issue #845 changes close normalization and report decision paths. Previous heuristic scan predates these changes; a complete skill-specific security review has not been re-established. Offline regression and repository checks do not certify this axis."
+      value: passed
+      rationale: "CLI, safe YAML configuration and environment key resolution. JSON and Markdown recursively redact sensitive fields. Invalid price history and plan restrictions surface as unavailable or errors. The operator supplies the directory and fixed prefix plus timestamp determine report names. Generated FMP requests have a 30-second timeout and redact diagnostics. No shell invocation. Dependency declarations checked."
       evidence:
-      - note: "Issue #845 changes close normalization and report paths; prior 2026-11-15 heuristic scan is stale."
+      - inputs_sha256: b32c7b2af6e3330a144feb7cd8f8592e6ef76fb333303482da1291f4c6d3e101  # pragma: allowlist secret
+      - reviewer: OpenAI Codex
+      - assessed_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-12-21'
+      - reviewed_files: "skills/ibd-distribution-day-monitor/requirements.txt and scripts/ under the same skill (_fmp_compat.py, _market_calendar.py, _report_provenance.py, data_loader.py, distribution_day_tracker.py, exposure_policy.py, fmp_client.py, history_utils.py, ibd_monitor.py, math_utils.py, models.py, report_generator.py, risk_classifier.py, session_sequence.py)"
+      - checklist: docs/dev/security-review-checklist.md
+      - collector: python3 scripts/backfill_security_review.py --skill ibd-distribution-day-monitor --reviewer-confirmed ibd-distribution-day-monitor
+      - command: python -m pytest -q skills/ibd-distribution-day-monitor/scripts/tests (377 passed)
+      - checks: python scripts/check_skill_deps.py check and python -m pytest -q scripts/tests/test_fmp_client_redaction.py scripts/tests/test_fmp_client_shared_behavior.py (760 passed)
 
 - id: institutional-flow-tracker
   profile: executable_standalone_trading
@@ -488,6 +523,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/institutional-flow-tracker/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: b1ebe081afba68f8a3a7d6cc9b881b6215341e75ed0c8343e22af53354eea0c3  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: kanchi-dividend-review-monitor
@@ -507,6 +545,9 @@ skills:
       value: passed
       rationale: "Automated scan: performs no HTTP data fetch (URL builder or local-file reader); credential detection is environment-only; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/kanchi-dividend-review-monitor/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: bebe32ff3b4cba3044829bf7c23211aa001cc2b4c2854629e503c996181d45a7  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: kanchi-dividend-sop
@@ -565,6 +606,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/macro-regime-detector/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: f82b81a9d1102b9a8f76540d298a456f34faac5de8b0f4f59b5cfe1f5fb00fd0  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: market-breadth-analyzer
@@ -601,6 +645,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/market-top-detector/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: 612c5571181a14f26538cb183edab01108bb85cfef67b18fbaaebd9c9b292037  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: news-reaction-failure-analyzer
@@ -620,10 +667,18 @@ skills:
   profile: executable_standalone_trading
   overrides:
     security_review:
-      value: not_verified
-      rationale: "The #495 generated-client migration supersedes the prior direct-HTTP heuristic scan. Synthetic transport tests do not constitute a new security certification."
+      value: passed
+      rationale: "Explicit API key and adjacent generated client. The helpers close the session and suppress provider exception text. History and quote identity and numeric checks reject invalid evidence. Missing profile yield returns a warned, unverified legacy zero, never a confirmed dividend. No provider-derived file paths. Generated FMP requests have a 30-second timeout and redact diagnostics. No shell invocation. Dependency declarations checked."
       evidence:
-      - note: "Previous scan predates this migration; independent security assessment pending."
+      - inputs_sha256: c06b906222d4de1c18929c68408698de65b23b0d1a3ba29a62c9479bcb71a35b  # pragma: allowlist secret
+      - reviewer: OpenAI Codex
+      - assessed_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-12-21'
+      - reviewed_files: "skills/options-strategy-advisor/requirements.txt and scripts/ under the same skill (black_scholes.py, fmp_client.py)"
+      - checklist: docs/dev/security-review-checklist.md
+      - collector: python3 scripts/backfill_security_review.py --skill options-strategy-advisor --reviewer-confirmed options-strategy-advisor
+      - command: python -m pytest -q skills/options-strategy-advisor/scripts/tests (122 passed)
+      - checks: python scripts/check_skill_deps.py check and python -m pytest -q scripts/tests/test_fmp_client_redaction.py scripts/tests/test_fmp_client_shared_behavior.py (760 passed)
 - id: pair-trade-screener
   profile: executable_standalone_trading
   overrides:
@@ -640,6 +695,8 @@ skills:
       value: passed
       rationale: "Five-dimension checklist review passed and the collector reports no mechanical findings: keys from env/CLI only, Alpaca keys in headers; diagnostics carry classes/status only; no shell; all FMP/Alpaca requests use literal timeouts (Alpaca adapters pinned to 10 s / 15 s); live Phase 1 fails closed on failed or malformed universe, earnings calendar and price data (test_live_fail_closed.py); requirements.txt passes check_skill_deps."
       evidence:
+      - inputs_sha256: 9470c19be46ccc953a4526cc993ac80913ebca2bd31f0c8452a4e16320f64565  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
       - reviewer: Claude (Opus 5.5) with six Sonnet checklist reviewers on bb4a8ff60c2054cc8b41807ae648041ff0922938, a bug-hunter review of the parabolic fix, an independent maintainer review of PR #870, and three adversarial rounds on the collector proofs, 2026-11-22
       - assessed_commit: 76348dd6795cbf801e844baa9f2a05fa3c1ada98  # pragma: allowlist secret
       - assessed_date: '2026-11-22'
@@ -668,11 +725,18 @@ skills:
       - refresh_source_sha256: c96a9fcbe8de932f694bbd6aba7e357d100ffcedbbfd301caf75292e7a065e9f  # pragma: allowlist secret
       - refresh_lock_sha256: 86b5e694157ae0f090531ee5b67294b0de756cc2e554dfbc67bd525a851bf02f  # pragma: allowlist secret
     security_review:
-      value: not_verified
-      rationale: "Issue #1146 changes the local JSON input and diagnostic boundary. The automated scan below is historical evidence, not a skill-specific security review of this revision. That evidence has not been re-established under production-verification.md; unit tests and green aggregate checks alone do not establish a security_review pass."
+      value: passed
+      rationale: "CLI or environment key. Local Mode B JSON has a validation boundary and fixed input error diagnostics. History gaps and budget exhaustion are accounted for in coverage. The operator supplies the report directory and filenames use a fixed prefix and timestamp. Generated FMP requests have a 30-second timeout and redact diagnostics. No shell invocation. Dependency declarations checked."
       evidence:
-      - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
-      - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
+      - inputs_sha256: 361aea5ccf0f564364e110d084b202a94291a72f9be5a75ca79e5829e15f25a1  # pragma: allowlist secret
+      - reviewer: OpenAI Codex
+      - assessed_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-12-21'
+      - reviewed_files: "skills/pead-screener/requirements.txt and scripts/ under the same skill (_fmp_compat.py, _price_bars.py, _report_provenance.py, calculators/breakout_calculator.py, calculators/liquidity_calculator.py, calculators/risk_reward_calculator.py, calculators/weekly_candle_calculator.py, evaluation_coverage.py, fmp_client.py, price_bar_utils.py, report_generator.py, scorer.py, screen_pead.py)"
+      - checklist: docs/dev/security-review-checklist.md
+      - collector: python3 scripts/backfill_security_review.py --skill pead-screener --reviewer-confirmed pead-screener
+      - command: python -m pytest -q skills/pead-screener/scripts/tests (311 passed)
+      - checks: python scripts/check_skill_deps.py check and python -m pytest -q scripts/tests/test_fmp_client_redaction.py scripts/tests/test_fmp_client_shared_behavior.py (760 passed)
 - id: portfolio-manager
   profile: executable_workflow_trading
   overrides:
@@ -680,6 +744,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment and makes HTTP calls with an explicit timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/portfolio-manager/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: e0a5162ef878b13ad60dedd40adb8b432f1b7db7c9e542f1b37389a07413ae95  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: position-sizer
@@ -751,6 +818,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment and makes HTTP calls with an explicit timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/signal-postmortem/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: a4ee0887ddec70362f19042224c9133c64c09893e64be9728636cad9cf3b8ec8  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: skill-designer
@@ -780,6 +850,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment and makes HTTP calls with an explicit timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/technical-analyst/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: f512f3919c454e7774f7773461a342a02415f2e3fc23789aac4d5ed91b2d3744  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: theme-detector
@@ -898,19 +971,18 @@ skills:
   profile: executable_workflow_trading
   overrides:
     security_review:
-      value: not_verified
-      rationale: "Issue #923 changes the screening ledger, helper and report contract. The prior skill-specific security evidence below is retained as historical evidence; it has not been re-established for this revision under production-verification.md. Offline regression and automated checks alone do not establish a current security_review pass."
+      value: passed
+      rationale: "CLI or environment keys. FINVIZ sends auth only to the configured export endpoint with a 30-second timeout and reports exception classes. Empty pre-screen results stop the CLI. Unmeasurable dividend growth stays undecided. The operator selects the report file independently of provider data. Generated FMP requests have a 30-second timeout and redact diagnostics. No shell invocation. Dependency declarations checked."
       evidence:
-      - reviewer: Claude (Opus 5.5) with six Sonnet checklist reviewers on bb4a8ff60c2054cc8b41807ae648041ff0922938, a bug-hunter review of the parabolic fix, an independent maintainer review of PR #870, and three adversarial rounds on the collector proofs, 2026-11-22
-      - assessed_commit: 76348dd6795cbf801e844baa9f2a05fa3c1ada98  # pragma: allowlist secret
-      - assessed_date: '2026-11-22'
-      - reviewed_files: screen_dividend_stocks.py, fmp_client.py, _price_bars.py
-      - collector: python3 scripts/backfill_security_review.py --reviewer-confirmed value-dividend-screener
-      - checklist: docs/dev/security-review-checklist.md; scope and gaps in docs/dev/issue-778-credential-diagnostics.md
-      - refresh_date: "2026-12-09"
-      - refresh_reviewer: "Codex independent code_review_1000, round 2; five security dimensions confirmed"
-      - refresh_scope: "Issue #1000 dividend missing-evidence changes; reviewed source SHA256 and commands recorded in docs/plans/issue1000-dividend-missing-evidence.md"
-      - refresh_checks: "Reviewer-confirmed collector clean for this skill; check_skill_deps.py check passed"
+      - inputs_sha256: 7c57dad1962f6cb9f78d9998a47c674ec73f6e3370419c159215c891ad6fe7ea  # pragma: allowlist secret
+      - reviewer: OpenAI Codex
+      - assessed_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-12-21'
+      - reviewed_files: "skills/value-dividend-screener/requirements.txt and scripts/ under the same skill (_price_bars.py, _report_provenance.py, dividend_history.py, evaluation_coverage.py, fmp_client.py, screen_dividend_stocks.py)"
+      - checklist: docs/dev/security-review-checklist.md
+      - collector: python3 scripts/backfill_security_review.py --skill value-dividend-screener --reviewer-confirmed value-dividend-screener
+      - command: python -m pytest -q skills/value-dividend-screener/scripts/tests (433 passed)
+      - checks: python scripts/check_skill_deps.py check and python -m pytest -q scripts/tests/test_fmp_client_redaction.py scripts/tests/test_fmp_client_shared_behavior.py (760 passed)
 - id: vcp-screener
   profile: executable_workflow_trading
   overrides:
@@ -918,6 +990,9 @@ skills:
       value: passed
       rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/vcp-screener/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
+      - inputs_sha256: 133e614edea63bb9294570832b6e0b55fc38d1420cccf6e3f56e1210eec17c8b  # pragma: allowlist secret
+      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
+      - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
       - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
 - id: weekly-performance-digest

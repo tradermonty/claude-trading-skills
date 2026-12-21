@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-21T05:09:36Z",
+  "as_of": "2026-12-21T14:40:37Z",
   "beta_since": {
     "crypto-regime-analyzer": "2026-07-20",
     "dividend-growth-ranker": "2026-12-07",
@@ -43,9 +43,9 @@
       "source": "skills-index.yaml (first-parent Git history)"
     },
     "catalog": {
-      "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
-      "content_sha256": "79cfaa2c1f8d7475d64679d4168d0848df8fc7f5490a1bb4dd49685336171d12",
-      "measured_at": "2026-12-21T05:09:36Z",
+      "commit": "54b20c2f1a833c03aa597ead937399d3b280431b",
+      "content_sha256": "b83e2f92f2ae14de8e9f34ed3432f9ceb7727ed4e8bd3a912e980542247d6afa",
+      "measured_at": "2026-12-21T14:40:37Z",
       "source": "skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml"
     },
     "drift_status": {
@@ -79,9 +79,9 @@
       "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101/artifacts/17401613916"
     },
     "production_verification_declarations": {
-      "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
-      "content_sha256": "79cfaa2c1f8d7475d64679d4168d0848df8fc7f5490a1bb4dd49685336171d12",
-      "measured_at": "2026-12-21T05:09:36Z",
+      "commit": "54b20c2f1a833c03aa597ead937399d3b280431b",
+      "content_sha256": "b83e2f92f2ae14de8e9f34ed3432f9ceb7727ed4e8bd3a912e980542247d6afa",
+      "measured_at": "2026-12-21T14:40:37Z",
       "source": "skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml"
     },
     "workflow_replay": {
@@ -206,8 +206,8 @@
     },
     "security_review": {
       "not_applicable": 0,
-      "not_verified": 44,
-      "passed": 19
+      "not_verified": 40,
+      "passed": 23
     },
     "unit_tests": {
       "not_applicable": 3,

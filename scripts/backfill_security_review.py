@@ -41,6 +41,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import yaml  # noqa: E402
 from security_network_evidence import skill_evidence  # noqa: E402
+from validate_skills_index import instruction_inputs_sha256  # noqa: E402
 
 INDEX_PATH = ROOT / "skills-index.yaml"
 
@@ -451,6 +452,7 @@ def main(argv: list[str] | None = None) -> int:
         results.append(
             {
                 "skill_id": skill_id,
+                "inputs_sha256": instruction_inputs_sha256(ROOT / "skills" / skill_id),
                 "proposed_value": proposed,
                 "mechanical": checks,
                 "gap_reasons": gap_reasons,
