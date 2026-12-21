@@ -42,7 +42,9 @@ the catalog declarations; collecting them does not re-run skill audits.
   changes to `skills-index.yaml` and dates the current uninterrupted beta period
   from its merge or direct commit in UTC. Re-entry resets the clock. A shallow
   checkout, an edited index or a missing prior observation can leave the start
-  unknown. The generator uses the snapshot date, so elapsed days are reproducible.
+  unknown. If beta skills exist and none can be dated, the refresh stops before
+  replacing the snapshot. Partial results retain only proven dates.
+  The generator uses the snapshot date, so elapsed days are reproducible.
 - **Drift.** Read the metadata job on the latest completed main push to `ci.yml`,
   even when the run failed. Package covers the all-skill check. Docs covers the
   skillset, skill, workflow, README catalog and dashboard checks. Navigator covers

@@ -48,24 +48,24 @@ Days since the current beta period began on main, through the snapshot date (UTC
 
 | Skill | Days in beta |
 |---|---:|
-| `crypto-regime-analyzer` | not yet measured |
-| `dividend-growth-ranker` | not yet measured |
-| `fxmacrodata-calendar` | not yet measured |
-| `manifoldbt-backtester` | not yet measured |
-| `mt5-robot-tester` | not yet measured |
-| `relative-strength-ranker` | not yet measured |
-| `residual-edge-analyzer` | not yet measured |
-| `stockbee-20pct-study` | not yet measured |
-| `stockbee-episodic-pivot-analyzer` | not yet measured |
-| `stockbee-exhaustion-hammer-screener` | not yet measured |
-| `stockbee-momentum-burst-screener` | not yet measured |
-| `stockbee-setup-fluency-trainer` | not yet measured |
-| `strategy-portfolio-analyzer` | not yet measured |
-| `strategy-research-journal` | not yet measured |
-| `trade-performance-coach` | not yet measured |
-| `trading-strategy-auditor` | not yet measured |
-| `us-undervalued-growth-screener` | not yet measured |
-| `vcp-intraday-entry` | not yet measured |
+| `crypto-regime-analyzer` | 154 days |
+| `dividend-growth-ranker` | 14 days |
+| `fxmacrodata-calendar` | 153 days |
+| `manifoldbt-backtester` | 114 days |
+| `mt5-robot-tester` | 133 days |
+| `relative-strength-ranker` | 9 days |
+| `residual-edge-analyzer` | 143 days |
+| `stockbee-20pct-study` | 175 days |
+| `stockbee-episodic-pivot-analyzer` | 176 days |
+| `stockbee-exhaustion-hammer-screener` | 175 days |
+| `stockbee-momentum-burst-screener` | 183 days |
+| `stockbee-setup-fluency-trainer` | 176 days |
+| `strategy-portfolio-analyzer` | 2 days |
+| `strategy-research-journal` | 3 days |
+| `trade-performance-coach` | 210 days |
+| `trading-strategy-auditor` | 5 days |
+| `us-undervalued-growth-screener` | 112 days |
+| `vcp-intraday-entry` | 15 days |
 
 ## Per-skill status
 
@@ -167,7 +167,7 @@ Collection time above is not the measurement time of every input. A matching gen
 |---|---|---|---|
 | catalog | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T05:09:36Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
 | per\_skill\_coverage\_pct | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T02:44:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101/artifacts/17401613916 |
-| beta\_since | not-yet-measured | not-yet-measured | not-yet-measured |
+| beta\_since | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T12:25:04Z | skills-index.yaml (first-parent Git history) |
 | dual\_axis\_score\_distribution | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T05:09:14Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50732974731/artifacts/17408959122 |
 | open\_high\_severity\_issues | not applicable (live issue state) | 2026-12-21T05:09:36Z | https://github.com/tradermonty/claude-trading-skills/issues |
 | last\_successful\_ci\_timestamp | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T02:44:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101 |

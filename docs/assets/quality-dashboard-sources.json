@@ -1,6 +1,25 @@
 {
   "as_of": "2026-12-21T05:09:36Z",
-  "beta_since": {},
+  "beta_since": {
+    "crypto-regime-analyzer": "2026-07-20",
+    "dividend-growth-ranker": "2026-12-07",
+    "fxmacrodata-calendar": "2026-07-21",
+    "manifoldbt-backtester": "2026-08-29",
+    "mt5-robot-tester": "2026-08-10",
+    "relative-strength-ranker": "2026-12-12",
+    "residual-edge-analyzer": "2026-07-31",
+    "stockbee-20pct-study": "2026-06-29",
+    "stockbee-episodic-pivot-analyzer": "2026-06-28",
+    "stockbee-exhaustion-hammer-screener": "2026-06-29",
+    "stockbee-momentum-burst-screener": "2026-06-21",
+    "stockbee-setup-fluency-trainer": "2026-06-28",
+    "strategy-portfolio-analyzer": "2026-12-19",
+    "strategy-research-journal": "2026-12-18",
+    "trade-performance-coach": "2026-05-25",
+    "trading-strategy-auditor": "2026-12-16",
+    "us-undervalued-growth-screener": "2026-08-31",
+    "vcp-intraday-entry": "2026-12-06"
+  },
   "drift_status": {
     "docs": "clean",
     "navigator": "clean",
@@ -18,6 +37,11 @@
   },
   "executed_smoke_count": 40,
   "input_provenance": {
+    "beta_since": {
+      "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
+      "measured_at": "2026-12-21T12:25:04Z",
+      "source": "skills-index.yaml (first-parent Git history)"
+    },
     "catalog": {
       "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
       "content_sha256": "79cfaa2c1f8d7475d64679d4168d0848df8fc7f5490a1bb4dd49685336171d12",
