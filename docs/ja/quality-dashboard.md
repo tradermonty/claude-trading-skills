@@ -13,7 +13,7 @@ generated: true
 
 > 本セクションは `scripts/generate_quality_dashboard.py` により自動生成されます。手動編集しないでください。
 
-スナップショット基準日: `2026-12-20T13:10:05Z`
+スナップショット基準日: `2026-12-21T05:09:36Z`
 
 ## ライフサイクル
 
@@ -48,24 +48,24 @@ main で現在のベータ期間が始まった日から集計日までの経過
 
 | スキル | ベータ経過日数 |
 |---|---:|
-| `crypto-regime-analyzer` | 153 days |
-| `dividend-growth-ranker` | 13 days |
-| `fxmacrodata-calendar` | 152 days |
-| `manifoldbt-backtester` | 113 days |
-| `mt5-robot-tester` | 132 days |
-| `relative-strength-ranker` | 8 days |
-| `residual-edge-analyzer` | 142 days |
-| `stockbee-20pct-study` | 174 days |
-| `stockbee-episodic-pivot-analyzer` | 175 days |
-| `stockbee-exhaustion-hammer-screener` | 174 days |
-| `stockbee-momentum-burst-screener` | 182 days |
-| `stockbee-setup-fluency-trainer` | 175 days |
-| `strategy-portfolio-analyzer` | 1 days |
-| `strategy-research-journal` | 2 days |
-| `trade-performance-coach` | 209 days |
-| `trading-strategy-auditor` | 4 days |
-| `us-undervalued-growth-screener` | 111 days |
-| `vcp-intraday-entry` | 14 days |
+| `crypto-regime-analyzer` | not yet measured |
+| `dividend-growth-ranker` | not yet measured |
+| `fxmacrodata-calendar` | not yet measured |
+| `manifoldbt-backtester` | not yet measured |
+| `mt5-robot-tester` | not yet measured |
+| `relative-strength-ranker` | not yet measured |
+| `residual-edge-analyzer` | not yet measured |
+| `stockbee-20pct-study` | not yet measured |
+| `stockbee-episodic-pivot-analyzer` | not yet measured |
+| `stockbee-exhaustion-hammer-screener` | not yet measured |
+| `stockbee-momentum-burst-screener` | not yet measured |
+| `stockbee-setup-fluency-trainer` | not yet measured |
+| `strategy-portfolio-analyzer` | not yet measured |
+| `strategy-research-journal` | not yet measured |
+| `trade-performance-coach` | not yet measured |
+| `trading-strategy-auditor` | not yet measured |
+| `us-undervalued-growth-screener` | not yet measured |
+| `vcp-intraday-entry` | not yet measured |
 
 ## スキル別ステータス
 
@@ -75,13 +75,13 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Breadth Chart Analyst** (`breadth-chart-analyst`) | 本番 | はい | はい | 98.1% |
 | **Breakout Breadth Analyzer** (`breakout-breadth-analyzer`) | その他 (experimental) | はい | はい | 93.0% |
 | **Breakout Trade Planner** (`breakout-trade-planner`) | 本番 | はい | はい | 83.4% |
-| **CANSLIM Screener** (`canslim-screener`) | 本番 | はい | はい | 97.2% |
+| **CANSLIM Screener** (`canslim-screener`) | 本番 | はい | はい | 97.0% |
 | **Contrarian Setup Gate** (`contrarian-setup-gate`) | 本番 | はい | はい | 98.2% |
 | **COT Contrarian Detector** (`cot-contrarian-detector`) | 本番 | はい | はい | 88.4% |
 | **Cross-Sectional Edge Miner** (`cross-sectional-edge-miner`) | その他 (experimental) | はい | はい | 92.6% |
 | **Crypto Regime Analyzer** (`crypto-regime-analyzer`) | ベータ | はい | はい | 93.7% |
 | **Data Quality Checker** (`data-quality-checker`) | 本番 | はい | はい | 91.0% |
-| **Dividend Growth Pullback Screener** (`dividend-growth-pullback-screener`) | 本番 | はい | はい | 86.8% |
+| **Dividend Growth Pullback Screener** (`dividend-growth-pullback-screener`) | 本番 | はい | はい | 87.5% |
 | **Dividend Growth Ranker** (`dividend-growth-ranker`) | ベータ | はい | はい | 84.7% |
 | **Downtrend Duration Analyzer** (`downtrend-duration-analyzer`) | 本番 | はい | はい | 78.8% |
 | **Drawdown Circuit Breaker** (`drawdown-circuit-breaker`) | 本番 | はい | はい | 90.6% |
@@ -98,15 +98,15 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Edge Strategy Reviewer** (`edge-strategy-reviewer`) | 本番 | はい | はい | 95.5% |
 | **Event Edge Miner** (`event-edge-miner`) | その他 (experimental) | はい | はい | 92.2% |
 | **Exit Manager** (`exit-manager`) | 本番 | はい | はい | 95.2% |
-| **Exposure Coach** (`exposure-coach`) | 本番 | はい | はい | 84.2% |
+| **Exposure Coach** (`exposure-coach`) | 本番 | はい | はい | 84.0% |
 | **Failed Rally Screener** (`failed-rally-screener`) | その他 (experimental) | はい | はい | 91.1% |
-| **Finviz Screener** (`finviz-screener`) | 本番 | はい | はい | 97.7% |
+| **Finviz Screener** (`finviz-screener`) | 本番 | はい | はい | 97.1% |
 | **FTD Detector** (`ftd-detector`) | 本番 | はい | はい | 90.6% |
 | **Futures Position Sizer** (`futures-position-sizer`) | 本番 | はい | はい | 94.4% |
 | **FXMacroData Calendar** (`fxmacrodata-calendar`) | ベータ | はい | はい | 96.3% |
 | **IBD Distribution Day Monitor** (`ibd-distribution-day-monitor`) | 本番 | はい | はい | 93.1% |
 | **Institutional Flow Tracker** (`institutional-flow-tracker`) | 本番 | はい | はい | 78.0% |
-| **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | 本番 | はい | はい | 82.2% |
+| **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | 本番 | はい | はい | 85.4% |
 | **Kanchi Dividend SOP** (`kanchi-dividend-sop`) | 本番 | はい | はい | 87.0% |
 | **Kanchi Dividend US Tax Accounting** (`kanchi-dividend-us-tax-accounting`) | 本番 | はい | はい | 100.0% |
 | **Macro Regime Detector** (`macro-regime-detector`) | 本番 | はい | はい | 87.0% |
@@ -114,11 +114,11 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Market Breadth Analyzer** (`market-breadth-analyzer`) | 本番 | はい | はい | 93.5% |
 | **Market Environment Analysis** (`market-environment-analysis`) | 本番 | はい | はい | 87.9% |
 | **Market News Analyst** (`market-news-analyst`) | 本番 | いいえ | いいえ | not yet measured |
-| **Market Top Detector** (`market-top-detector`) | 本番 | はい | はい | 88.2% |
+| **Market Top Detector** (`market-top-detector`) | 本番 | はい | はい | 88.1% |
 | **MT5 Robot Tester** (`mt5-robot-tester`) | ベータ | はい | はい | 79.0% |
 | **News Reaction Failure Analyzer** (`news-reaction-failure-analyzer`) | 本番 | はい | はい | 79.3% |
 | **Options Strategy Advisor** (`options-strategy-advisor`) | 本番 | はい | はい | 85.8% |
-| **Pair Trade Screener** (`pair-trade-screener`) | 本番 | はい | はい | 93.0% |
+| **Pair Trade Screener** (`pair-trade-screener`) | 本番 | はい | はい | 92.0% |
 | **Parabolic Short Trade Planner** (`parabolic-short-trade-planner`) | 本番 | はい | はい | 82.7% |
 | **PEAD Screener** (`pead-screener`) | 本番 | はい | はい | 87.3% |
 | **Portfolio Manager** (`portfolio-manager`) | 本番 | はい | はい | 97.6% |
@@ -141,19 +141,19 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | ベータ | はい | はい | 89.3% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | 本番 | はい | はい | 94.1% |
 | **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | ベータ | はい | はい | 94.5% |
-| **Strategy Research Journal** (`strategy-research-journal`) | ベータ | はい | はい | 91.5% |
+| **Strategy Research Journal** (`strategy-research-journal`) | ベータ | はい | はい | 91.4% |
 | **Technical Analyst** (`technical-analyst`) | 本番 | はい | はい | 79.5% |
 | **Theme Detector** (`theme-detector`) | 本番 | はい | はい | 86.1% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | 本番 | はい | はい | 72.9% |
 | **Trade Performance Coach** (`trade-performance-coach`) | ベータ | はい | はい | 96.2% |
 | **Trader Memory Core** (`trader-memory-core`) | 本番 | はい | はい | 86.8% |
-| **Trading Skills Navigator** (`trading-skills-navigator`) | 本番 | はい | はい | 87.7% |
+| **Trading Skills Navigator** (`trading-skills-navigator`) | 本番 | はい | はい | 88.2% |
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | ベータ | はい | はい | 95.7% |
 | **Uptrend Analyzer** (`uptrend-analyzer`) | 本番 | はい | はい | 91.9% |
 | **US Market Bubble Detector** (`us-market-bubble-detector`) | 本番 | はい | はい | 96.2% |
 | **US Stock Analysis** (`us-stock-analysis`) | 本番 | いいえ | いいえ | not yet measured |
-| **US Undervalued Growth Screener** (`us-undervalued-growth-screener`) | ベータ | はい | はい | 79.8% |
-| **Value Dividend Screener** (`value-dividend-screener`) | 本番 | はい | はい | 87.1% |
+| **US Undervalued Growth Screener** (`us-undervalued-growth-screener`) | ベータ | はい | はい | 80.4% |
+| **Value Dividend Screener** (`value-dividend-screener`) | 本番 | はい | はい | 87.0% |
 | **VCP Intraday Entry** (`vcp-intraday-entry`) | ベータ | はい | はい | 87.0% |
 | **VCP Screener** (`vcp-screener`) | 本番 | はい | はい | 86.2% |
 | **Volatility Target Sizer** (`volatility-target-sizer`) | その他 (experimental) | はい | はい | 98.1% |
@@ -165,16 +165,16 @@ main で現在のベータ期間が始まった日から集計日までの経過
 
 | 入力 | 測定コミット | 測定 / 実行更新日時 | 出典 |
 |---|---|---|---|
-| catalog | not-yet-measured | not-yet-measured | not-yet-measured |
-| per\_skill\_coverage\_pct | e0a6d87efbbf70007bf4ba72f3a90fdaaada9aa1 | 2026-12-20T12:39:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50625002971/artifacts/17365569219 |
-| beta\_since | e0a6d87efbbf70007bf4ba72f3a90fdaaada9aa1 | 2026-12-20T13:10:05Z | skills-index.yaml (first-parent Git history) |
-| dual\_axis\_score\_distribution | not-yet-measured | not-yet-measured | not-yet-measured |
-| open\_high\_severity\_issues | not applicable (live issue state) | 2026-12-20T13:10:05Z | https://github.com/tradermonty/claude-trading-skills/issues |
-| last\_successful\_ci\_timestamp | e0a6d87efbbf70007bf4ba72f3a90fdaaada9aa1 | 2026-12-20T12:39:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50625002971 |
-| drift\_status | e0a6d87efbbf70007bf4ba72f3a90fdaaada9aa1 | 2026-12-20T12:39:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50625002971 |
-| production\_verification\_declarations | e0a6d87efbbf70007bf4ba72f3a90fdaaada9aa1 | 2026-12-20T13:10:05Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| catalog | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T05:09:36Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| per\_skill\_coverage\_pct | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T02:44:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101/artifacts/17401613916 |
+| beta\_since | not-yet-measured | not-yet-measured | not-yet-measured |
+| dual\_axis\_score\_distribution | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T05:09:14Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50732974731/artifacts/17408959122 |
+| open\_high\_severity\_issues | not applicable (live issue state) | 2026-12-21T05:09:36Z | https://github.com/tradermonty/claude-trading-skills/issues |
+| last\_successful\_ci\_timestamp | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T02:44:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101 |
+| drift\_status | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T02:44:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101 |
+| production\_verification\_declarations | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T05:09:36Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
 | executed\_smoke\_count | f081990fb2c65bd2a823ad5dc7addb09e3fd2f86 | 2026-12-20T06:22:54Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50590042364/artifacts/17351008405 |
-| workflow\_replay | e0a6d87efbbf70007bf4ba72f3a90fdaaada9aa1 | 2026-12-20T12:39:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50625002971/artifacts/17365807089 |
+| workflow\_replay | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T02:44:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101/artifacts/17401801830 |
 | latest\_successful\_live\_sample | not-yet-measured | not-yet-measured | not-yet-measured |
 
 ## 本番スキルの検証宣言
@@ -187,8 +187,8 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | empirical\_validation | 0 | 55 | 8 |
 | end\_to\_end\_replay | 4 | 33 | 26 |
 | financial\_logic\_review | 0 | 62 | 1 |
-| instruction\_contract | 0 | 63 | 0 |
-| security\_review | 20 | 43 | 0 |
+| instruction\_contract | 3 | 60 | 0 |
+| security\_review | 19 | 44 | 0 |
 | unit\_tests | 16 | 44 | 3 |
 | workflow\_contract | 4 | 33 | 26 |
 
@@ -200,12 +200,14 @@ main で現在のベータ期間が始まった日から集計日までの経過
 
 | 指標 | 値 |
 |---|---|
-| スナップショット基準日: | 2026-12-20T13:10:05Z |
-| Dual-axis スコア分布 | not-yet-measured |
-| 高深刻度の未解決 Issue | 0 |
-| 直近の成功 CI | 2026-12-20T12:39:28Z |
+| スナップショット基準日: | 2026-12-21T05:09:36Z |
+| Dual-axis スコア分布 | 90-100: 0; 80-89: 68; 70-79: 13; &lt;70: 6 (n=87; auto-axis, tests skipped) |
+| 高深刻度の未解決 Issue | 2 |
+| 直近の成功 CI | 2026-12-21T02:44:28Z |
 | パッケージ差分 | clean |
 | ドキュメント差分 | clean |
 | ナビゲータ差分 | clean |
 | スモーク実行件数 | 40 |
 | 直近の成功ライブデータサンプル | not-yet-measured |
+
+[週次ライブ検証](https://github.com/tradermonty/claude-trading-skills/issues/506)の実測日は、外部データを取得して検証に成功した記録から集計します。CI やオフラインのスモークテストの成功日は使用しません。

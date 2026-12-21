@@ -322,7 +322,12 @@ def test_workflow_validates_bot_updates_without_recursive_ci():
         ).read_text()
     )
     job = workflow["jobs"]["refresh"]
-    assert job["permissions"] == {"contents": "write", "pull-requests": "write", "actions": "read"}
+    assert job["permissions"] == {
+        "contents": "write",
+        "pull-requests": "write",
+        "actions": "read",
+        "issues": "read",
+    }
     assert job["steps"][0]["with"]["fetch-depth"] == 0
     scripts = "\n".join(step.get("run", "") for step in job["steps"])
     for required in (
