@@ -797,3 +797,22 @@ def test_historical_replay_denominator_is_independent_of_inventory(tmp_path, lan
     data["workflow_replay"]["passed"] = 2
     _write(path, json.dumps(data))
     assert NOT_YET_MEASURED in replay_line()
+
+
+@pytest.mark.parametrize("lang", ["en", "ja"])
+def test_live_sample_gap_explained_only_while_unmeasured(tmp_path, lang):
+    metrics = compute_metrics(make_project(tmp_path, snapshot=True))
+    metrics["executed_smoke_count"] = 40
+    metrics["last_successful_ci_timestamp"] = "2026-12-20T13:10:05Z"
+    link = "https://github.com/tradermonty/claude-trading-skills/issues/506"
+    page = render_page(metrics, lang)
+    assert link in page
+    label = (
+        "Latest successful live-data sample" if lang == "en" else "直近の成功ライブデータサンプル"
+    )
+    assert f"| {label} | {NOT_YET_MEASURED} |" in page
+
+    metrics["latest_successful_live_sample"] = "2026-12-18T13:10:05Z"
+    page = render_page(metrics, lang)
+    assert link not in page
+    assert f"| {label} | 2026-12-18T13:10:05Z |" in page

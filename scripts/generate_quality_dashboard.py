@@ -681,6 +681,17 @@ def render_page(metrics: dict[str, Any], lang: str) -> str:
         buf.append(f"| {label} | {_escape(str(value))} |")
     buf.append("")
 
+    if metrics["latest_successful_live_sample"] == NOT_YET_MEASURED:
+        sample_issue = "https://github.com/tradermonty/claude-trading-skills/issues/506"
+        buf.append(
+            f"The [weekly live sample]({sample_issue}) needs a dated result from a successful "
+            "provider run. CI and offline smoke tests cannot establish that date."
+            if english
+            else f"[週次ライブ検証]({sample_issue})の実測日は、外部データを取得して検証に成功した記録から集計します。"
+            "CI やオフラインのスモークテストの成功日は使用しません。"
+        )
+        buf.append("")
+
     return "\n".join(buf)
 
 

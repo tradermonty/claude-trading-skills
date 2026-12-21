@@ -487,7 +487,10 @@ def collect(root: Path, github: GitHub, measured_at: str, commit: str) -> dict[s
         "measured_at": measured_at,
         "source": f"https://github.com/{github.base.removeprefix('repos/')}/issues",
     }
-    dates = beta_since(root, commit, {s["id"] for s in skills if s.get("status") == "beta"})
+    beta_ids = {s["id"] for s in skills if s.get("status") == "beta"}
+    dates = beta_since(root, commit, beta_ids)
+    if beta_ids and not dates:
+        raise RefreshError("No beta dates measured. Check full Git history and skills-index.yaml.")
     if dates:
         snapshot["beta_since"] = dates
         provenance["beta_since"] = {
