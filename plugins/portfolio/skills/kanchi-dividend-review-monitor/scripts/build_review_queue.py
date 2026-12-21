@@ -335,7 +335,7 @@ def t4_governance_or_filing_alert(holding: dict[str, Any]) -> TriggerFinding | N
 
     full_text = " ".join(text_parts).lower()
     if not text_parts:
-        return not_evaluated("T4", "T4 not evaluated: no usable filing text was supplied.")
+        return not_evaluated("T4", "T4 not evaluated: no filing text was supplied.")
 
     hits = [kw for kw in T4_KEYWORDS if kw in full_text]
     if hits:
