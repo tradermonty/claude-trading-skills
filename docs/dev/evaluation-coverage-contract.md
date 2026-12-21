@@ -340,10 +340,16 @@ console prints evaluated / total, verdict and reason counts beside the result co
 Legacy zero-result/plan/credential exits still write no report and retain their
 `ZERO_RESULT_REASON` and exit behavior. The screener records coverage in run
 statistics and the console on screening return/error paths instead. Incomplete
-zero results say **undetermined**, including short income history or clean
-empty dividend history whose legacy rejection still exits zero. Exit zero is
-not proof of complete coverage. Nonempty JSON contains the block; no empty
-JSON artifact or native Markdown writer is added by this slice.
+zero results say **undetermined**. An empty dividend history (`missing_data`),
+fewer than four consecutive eligible dividend years (`insufficient_history`)
+or a non-finite CAGR is not a measured decision, so an FMP-only run whose
+candidates never reach a measured dividend CAGR (or another terminal
+threshold) ends with incomplete coverage and `ZERO_RESULT_REASON=incomplete_evaluation`
+(exit 1) instead of `all_candidates_rejected` (exit 0). A finite CAGR below 4%
+remains a measured rejection. Exit zero now requires every expected symbol to
+have a terminal decision and is still not proof of complete coverage for
+omitted symbols. Nonempty JSON contains the block; no empty JSON artifact or
+native Markdown writer is added by this slice.
 
 Markdown is produced through the skill instructions and existing report
 template. It shows supplied evaluated / total and verdict beside **Total
