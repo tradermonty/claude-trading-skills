@@ -48,6 +48,20 @@
           "reason": "Dividend data missing; suspension or data integrity issue possible.",
           "status": "REVIEW",
           "trigger": "T1"
+        },
+        {
+          "evidence": {
+            "missing_flags": [
+              "cut_flag",
+              "variable_policy_flag",
+              "freeze_flag",
+              "special_dividend_flag"
+            ],
+            "schema_version": null
+          },
+          "reason": "T6 not evaluated: missing boolean dividend flags: cut_flag, variable_policy_flag, freeze_flag, special_dividend_flag.",
+          "status": "NOT_EVALUATED",
+          "trigger": "T6"
         }
       ],
       "instrument_type": "stock",
@@ -56,6 +70,7 @@
     }
   ],
   "summary": {
+    "INSUFFICIENT_DATA": 0,
     "OK": 1,
     "REVIEW": 1,
     "WARN": 1

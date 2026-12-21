@@ -11,7 +11,7 @@ permalink: /en/skills/kanchi-dividend-review-monitor/
 # Kanchi Dividend Review Monitor
 {: .no_toc }
 
-Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T6) and convert anomalies into OK/WARN/REVIEW states without auto-selling. Use when users ask for dividend-cut detection, 8-K governance monitoring, dividend safety monitoring, REVIEW queue automation, or periodic dividend risk checks.
+Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T6) and convert anomalies into OK/INSUFFICIENT_DATA/WARN/REVIEW states without auto-selling. Use when users ask for dividend-cut detection, 8-K governance monitoring, dividend safety monitoring, REVIEW queue automation, or periodic dividend risk checks.
 {: .fs-6 .fw-300 }
 
 <span class="badge badge-free">No API</span>
@@ -41,7 +41,7 @@ Use this skill when the user needs:
 - Daily/weekly/quarterly anomaly detection for dividend holdings.
 - Forced review queueing for T1-T6 risk triggers.
 - 8-K/governance keyword scans tied to portfolio tickers.
-- Deterministic `OK/WARN/REVIEW` output before manual decision making.
+- Deterministic `OK/INSUFFICIENT_DATA/WARN/REVIEW` output before manual decision making.
 
 ---
 
@@ -92,7 +92,7 @@ python3 skills/kanchi-dividend-review-monitor/scripts/build_review_queue.py \
   --output-dir reports/
 ```
 
-The script maps each ticker to `OK/WARN/REVIEW` based on T1-T6.
+The script maps each ticker to `OK/INSUFFICIENT_DATA/WARN/REVIEW` based on T1-T6.
 Output files are saved to the specified directory with dated filenames (e.g., `review_queue_20260227.json` and `.md`).
 
 Check the input holdings count before reading the queue. A missing list can look like an empty portfolio. T6 uses the supplied dividend policy flags. After a successful exit, compare both files with the original holdings and check the JSON against the bundled `references/review-queue.schema.json`. The CLI does not create tickets.

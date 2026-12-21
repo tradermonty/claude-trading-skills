@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-SEVERITY_RANK = {"OK": 0, "WARN": 1, "REVIEW": 2}
+SEVERITY_RANK = {"OK": 0, "INSUFFICIENT_DATA": 1, "WARN": 2, "REVIEW": 3}
+FINDING_STATUS = {"NOT_EVALUATED": "INSUFFICIENT_DATA"}
 INSTRUMENT_DENOMINATOR = {
     "stock": "fcf",
     "etf": "fcf",
@@ -30,6 +32,7 @@ T4_KEYWORDS = [
     "material weakness",
     "sec investigation",
 ]
+T6_FLAG_KEYS = ("cut_flag", "variable_policy_flag", "freeze_flag", "special_dividend_flag")
 
 
 @dataclass
@@ -40,13 +43,38 @@ class TriggerFinding:
     evidence: dict[str, Any] = field(default_factory=dict)
 
 
+def not_evaluated(trigger: str, reason: str, evidence: dict[str, Any] | None = None):
+    return TriggerFinding(
+        trigger=trigger,
+        status="NOT_EVALUATED",
+        reason=reason,
+        evidence=evidence or {},
+    )
+
+
 def to_float(value: Any) -> float | None:
+    """A finite float, or None for missing, non-numeric or non-finite input."""
     try:
-        if value is None:
+        if value is None or isinstance(value, bool):
             return None
-        return float(value)
-    except (TypeError, ValueError):
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
         return None
+    return number if math.isfinite(number) else None
+
+
+def normalize_dividends_paid(raw: Any) -> tuple[float | None, bool]:
+    """Distribution magnitude and whether a negative raw outflow sign was normalized.
+
+    The normalized input uses a positive magnitude; a raw cash-flow-statement
+    outflow (negative) is accepted and converted to its magnitude.
+    """
+    value = to_float(raw)
+    if value is None:
+        return None, False
+    if value < 0:
+        return abs(value), True
+    return value, False
 
 
 def float_history(raw: Any) -> list[float]:
@@ -65,33 +93,50 @@ def rank(status: str) -> int:
 
 
 def t1_dividend_cut_or_suspension(holding: dict[str, Any]) -> TriggerFinding | None:
-    dividend = holding.get("dividend", {})
+    dividend = holding.get("dividend")
+    if not isinstance(dividend, dict):
+        return not_evaluated("T1", "T1 not evaluated: dividend inputs are missing.")
     latest = to_float(dividend.get("latest_regular"))
     prior = to_float(dividend.get("prior_regular"))
     missing = bool(dividend.get("is_missing", False))
+    evidence = {"latest_regular": latest, "prior_regular": prior, "is_missing": missing}
 
     if missing:
         return TriggerFinding(
             trigger="T1",
             status="REVIEW",
             reason="Dividend data missing; suspension or data integrity issue possible.",
-            evidence={"latest_regular": latest, "prior_regular": prior, "is_missing": missing},
+            evidence=evidence,
         )
 
-    if latest is not None and latest <= 0:
+    if latest is None:
+        return not_evaluated(
+            "T1",
+            "T1 not evaluated: dividend.latest_regular is missing or non-finite.",
+            evidence,
+        )
+
+    if latest <= 0:
         return TriggerFinding(
             trigger="T1",
             status="REVIEW",
             reason="Latest regular dividend is zero.",
-            evidence={"latest_regular": latest, "prior_regular": prior},
+            evidence=evidence,
         )
 
-    if latest is not None and prior is not None and prior > 0 and latest < prior * 0.99:
+    if prior is None:
+        return not_evaluated(
+            "T1",
+            "T1 not evaluated: dividend.prior_regular is missing or non-finite.",
+            evidence,
+        )
+
+    if prior > 0 and latest < prior * 0.99:
         return TriggerFinding(
             trigger="T1",
             status="REVIEW",
             reason="Latest regular dividend is lower than prior regular dividend by more than 1%.",
-            evidence={"latest_regular": latest, "prior_regular": prior},
+            evidence=evidence,
         )
 
     return None
@@ -99,10 +144,16 @@ def t1_dividend_cut_or_suspension(holding: dict[str, Any]) -> TriggerFinding | N
 
 def t2_coverage_deterioration(holding: dict[str, Any]) -> TriggerFinding | None:
     instrument = str(holding.get("instrument_type", "stock")).lower()
-    cashflow = holding.get("cashflow", {})
+    cashflow = holding.get("cashflow")
     denominator_key = INSTRUMENT_DENOMINATOR.get(instrument, "fcf")
+    if not isinstance(cashflow, dict):
+        return not_evaluated(
+            "T2",
+            "T2 not evaluated: cashflow inputs are missing.",
+            {"instrument_type": instrument, "denominator_key": denominator_key},
+        )
     denominator = to_float(cashflow.get(denominator_key))
-    dividends_paid = to_float(cashflow.get("dividends_paid"))
+    dividends_paid, sign_normalized = normalize_dividends_paid(cashflow.get("dividends_paid"))
     ratio_history = float_history(cashflow.get("coverage_ratio_history"))
 
     evidence = {
@@ -110,6 +161,7 @@ def t2_coverage_deterioration(holding: dict[str, Any]) -> TriggerFinding | None:
         "denominator_key": denominator_key,
         "denominator_value": denominator,
         "dividends_paid": dividends_paid,
+        "dividends_paid_sign_normalized": sign_normalized,
         "coverage_ratio_history": ratio_history,
     }
 
@@ -165,6 +217,21 @@ def t2_coverage_deterioration(holding: dict[str, Any]) -> TriggerFinding | None:
                 evidence=evidence,
             )
 
+    missing = [
+        name
+        for name, value in (
+            (f"cashflow.{denominator_key}", denominator),
+            ("cashflow.dividends_paid", dividends_paid),
+        )
+        if value is None
+    ]
+    if missing:
+        return not_evaluated(
+            "T2",
+            "T2 not evaluated: missing or non-finite " + ", ".join(missing) + ".",
+            evidence,
+        )
+
     return None
 
 
@@ -176,17 +243,25 @@ def strictly_increasing(values: list[float], lookback: int = 3) -> bool:
 
 
 def t3_credit_stress_proxy(holding: dict[str, Any]) -> TriggerFinding | None:
-    balance_sheet = holding.get("balance_sheet", {})
-    capital = holding.get("capital_returns", {})
-    cashflow = holding.get("cashflow", {})
+    balance_sheet = holding.get("balance_sheet")
+    capital = holding.get("capital_returns")
+    capital = capital if isinstance(capital, dict) else {}
+    cashflow = holding.get("cashflow")
+    cashflow = cashflow if isinstance(cashflow, dict) else {}
+    if not isinstance(balance_sheet, dict):
+        return not_evaluated("T3", "T3 not evaluated: balance_sheet inputs are missing.")
 
     net_debt_history = float_history(balance_sheet.get("net_debt_history"))
     interest_coverage_history = float_history(balance_sheet.get("interest_coverage_history"))
 
     buybacks = to_float(capital.get("buybacks")) or 0.0
-    dividends_paid = (
-        to_float(capital.get("dividends_paid")) or to_float(cashflow.get("dividends_paid")) or 0.0
-    )
+    capital_dividends, capital_sign = normalize_dividends_paid(capital.get("dividends_paid"))
+    cashflow_dividends, cashflow_sign = normalize_dividends_paid(cashflow.get("dividends_paid"))
+    if capital_dividends:
+        dividends_paid, sign_normalized = capital_dividends, capital_sign
+    else:
+        dividends_paid = cashflow_dividends or 0.0
+        sign_normalized = cashflow_sign
     fcf = to_float(capital.get("fcf"))
     if fcf is None:
         fcf = to_float(cashflow.get("fcf"))
@@ -206,6 +281,7 @@ def t3_credit_stress_proxy(holding: dict[str, Any]) -> TriggerFinding | None:
         "interest_coverage_history": interest_coverage_history,
         "buybacks": buybacks,
         "dividends_paid": dividends_paid,
+        "dividends_paid_sign_normalized": sign_normalized,
         "fcf": fcf,
         "debt_up_3p": debt_up,
         "icov_down": icov_down,
@@ -229,23 +305,37 @@ def t3_credit_stress_proxy(holding: dict[str, Any]) -> TriggerFinding | None:
             evidence=evidence,
         )
 
+    missing = []
+    if len(net_debt_history) < 3:
+        missing.append("balance_sheet.net_debt_history (needs 3 finite values)")
+    if not interest_coverage_history:
+        missing.append("balance_sheet.interest_coverage_history")
+    if missing:
+        return not_evaluated(
+            "T3",
+            "T3 not evaluated: missing or non-finite " + ", ".join(missing) + ".",
+            evidence,
+        )
+
     return None
 
 
 def t4_governance_or_filing_alert(holding: dict[str, Any]) -> TriggerFinding | None:
-    filings = holding.get("filings", {})
+    filings = holding.get("filings")
     text_parts: list[str] = []
 
-    for key in ("recent_text", "latest_8k_text", "headlines"):
-        value = filings.get(key)
-        if isinstance(value, str):
-            text_parts.append(value)
-        elif isinstance(value, list):
-            text_parts.extend(str(item) for item in value)
+    if isinstance(filings, dict):
+        for key in ("recent_text", "latest_8k_text", "headlines"):
+            value = filings.get(key)
+            if isinstance(value, str):
+                if value.strip():
+                    text_parts.append(value)
+            elif isinstance(value, list):
+                text_parts.extend(item for item in value if isinstance(item, str) and item.strip())
 
     full_text = " ".join(text_parts).lower()
-    if not full_text:
-        return None
+    if not text_parts:
+        return not_evaluated("T4", "T4 not evaluated: no filing text was supplied.")
 
     hits = [kw for kw in T4_KEYWORDS if kw in full_text]
     if hits:
@@ -260,11 +350,16 @@ def t4_governance_or_filing_alert(holding: dict[str, Any]) -> TriggerFinding | N
 
 
 def t5_structural_decline(holding: dict[str, Any]) -> TriggerFinding | None:
-    ops = holding.get("operations", {})
+    ops = holding.get("operations")
+    if not isinstance(ops, dict):
+        return not_evaluated("T5", "T5 not evaluated: operations inputs are missing.")
     revenue_cagr_5y = to_float(ops.get("revenue_cagr_5y"))
-    margin_trend = str(ops.get("margin_trend", "")).lower()
-    guidance_trend = str(ops.get("guidance_trend", "")).lower()
-    dividend_growth_stalled = bool(ops.get("dividend_growth_stalled", False))
+    margin_raw = ops.get("margin_trend")
+    guidance_raw = ops.get("guidance_trend")
+    margin_trend = margin_raw.strip().lower() if isinstance(margin_raw, str) else ""
+    guidance_trend = guidance_raw.strip().lower() if isinstance(guidance_raw, str) else ""
+    stalled_raw = ops.get("dividend_growth_stalled")
+    dividend_growth_stalled = stalled_raw is True
 
     score = 0
     reasons: list[str] = []
@@ -306,6 +401,22 @@ def t5_structural_decline(holding: dict[str, Any]) -> TriggerFinding | None:
             evidence=evidence,
         )
 
+    missing = []
+    if revenue_cagr_5y is None:
+        missing.append("operations.revenue_cagr_5y")
+    if not margin_trend:
+        missing.append("operations.margin_trend")
+    if not guidance_trend:
+        missing.append("operations.guidance_trend")
+    if not isinstance(stalled_raw, bool):
+        missing.append("operations.dividend_growth_stalled")
+    if missing:
+        return not_evaluated(
+            "T5",
+            "T5 not evaluated: missing or invalid " + ", ".join(missing) + ".",
+            evidence,
+        )
+
     return None
 
 
@@ -317,17 +428,26 @@ def t6_dividend_policy_change(holding: dict[str, Any]) -> TriggerFinding | None:
     top-level `schema_version`) are ignored, so a newer build_entry_signals
     schema cannot silently break this monitor (improvement-plan MJ-10).
     """
-    dividend = holding.get("dividend", {})
+    dividend = holding.get("dividend")
+    if not isinstance(dividend, dict):
+        return not_evaluated("T6", "T6 not evaluated: dividend flags are missing.")
     flags = dividend.get("flags")
     if not isinstance(flags, dict):
         flags = dividend
 
-    cut = bool(flags.get("cut_flag", False))
-    variable = bool(flags.get("variable_policy_flag", False))
-    freeze = bool(flags.get("freeze_flag", False))
-    special = bool(flags.get("special_dividend_flag", False))
+    cut = flags.get("cut_flag") is True
+    variable = flags.get("variable_policy_flag") is True
+    freeze = flags.get("freeze_flag") is True
+    special = flags.get("special_dividend_flag") is True
 
     if not (cut or variable or freeze or special):
+        missing = [key for key in T6_FLAG_KEYS if not isinstance(flags.get(key), bool)]
+        if missing:
+            return not_evaluated(
+                "T6",
+                "T6 not evaluated: missing boolean dividend flags: " + ", ".join(missing) + ".",
+                {"missing_flags": missing, "schema_version": holding.get("schema_version")},
+            )
         return None
 
     evidence = {
@@ -389,8 +509,9 @@ def evaluate_holding(holding: dict[str, Any]) -> dict[str, Any]:
 
     final_status = "OK"
     for finding in findings:
-        if rank(finding.status) > rank(final_status):
-            final_status = finding.status
+        candidate = FINDING_STATUS.get(finding.status, finding.status)
+        if rank(candidate) > rank(final_status):
+            final_status = candidate
 
     actions: list[str]
     if final_status == "REVIEW":
@@ -403,6 +524,11 @@ def evaluate_holding(holding: dict[str, Any]) -> dict[str, Any]:
         actions = [
             "pause_buy_adds_optional",
             "append_next_earnings_checklist",
+        ]
+    elif final_status == "INSUFFICIENT_DATA":
+        actions = [
+            "collect_missing_inputs",
+            "pause_buy_adds_optional",
         ]
     else:
         actions = []
@@ -427,6 +553,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "## Summary",
         "",
         f"- OK: `{report['summary']['OK']}`",
+        f"- INSUFFICIENT_DATA: `{report['summary'].get('INSUFFICIENT_DATA', 0)}`",
         f"- WARN: `{report['summary']['WARN']}`",
         f"- REVIEW: `{report['summary']['REVIEW']}`",
         "",
@@ -437,7 +564,10 @@ def render_markdown(report: dict[str, Any]) -> str:
     ]
 
     for item in report["results"]:
-        triggers = ",".join(f["trigger"] for f in item["findings"]) or "-"
+        triggers = (
+            ",".join(f["trigger"] for f in item["findings"] if f["status"] != "NOT_EVALUATED")
+            or "-"
+        )
         actions = ",".join(item["actions"]) or "-"
         lines.append(f"| {item['ticker']} | {item['status']} | {triggers} | {actions} |")
 
@@ -467,7 +597,7 @@ def build_report(payload: dict[str, Any]) -> dict[str, Any]:
 
     results = [evaluate_holding(holding) for holding in holdings]
 
-    summary = {"OK": 0, "WARN": 0, "REVIEW": 0}
+    summary = {"OK": 0, "INSUFFICIENT_DATA": 0, "WARN": 0, "REVIEW": 0}
     for row in results:
         summary[row["status"]] += 1
 

@@ -6,6 +6,7 @@
 ## Summary
 
 - OK: `1`
+- INSUFFICIENT_DATA: `0`
 - WARN: `1`
 - REVIEW: `1`
 
@@ -24,3 +25,4 @@
 
 ### EXMPLC (REVIEW)
 - `T1` `REVIEW`: Dividend data missing; suspension or data integrity issue possible.
+- `T6` `NOT_EVALUATED`: T6 not evaluated: missing boolean dividend flags: cut_flag, variable_policy_flag, freeze_flag, special_dividend_flag.

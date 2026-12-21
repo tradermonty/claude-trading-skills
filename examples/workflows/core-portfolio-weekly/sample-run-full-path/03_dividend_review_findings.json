@@ -18,11 +18,44 @@
             "denominator_key": "fcf",
             "denominator_value": 80.0,
             "dividends_paid": 85.0,
+            "dividends_paid_sign_normalized": false,
             "instrument_type": "stock"
           },
           "reason": "Current period payout coverage ratio exceeds 1.0.",
           "status": "WARN",
           "trigger": "T2"
+        },
+        {
+          "evidence": {},
+          "reason": "T3 not evaluated: balance_sheet inputs are missing.",
+          "status": "NOT_EVALUATED",
+          "trigger": "T3"
+        },
+        {
+          "evidence": {},
+          "reason": "T4 not evaluated: no filing text was supplied.",
+          "status": "NOT_EVALUATED",
+          "trigger": "T4"
+        },
+        {
+          "evidence": {},
+          "reason": "T5 not evaluated: operations inputs are missing.",
+          "status": "NOT_EVALUATED",
+          "trigger": "T5"
+        },
+        {
+          "evidence": {
+            "missing_flags": [
+              "cut_flag",
+              "variable_policy_flag",
+              "freeze_flag",
+              "special_dividend_flag"
+            ],
+            "schema_version": null
+          },
+          "reason": "T6 not evaluated: missing boolean dividend flags: cut_flag, variable_policy_flag, freeze_flag, special_dividend_flag.",
+          "status": "NOT_EVALUATED",
+          "trigger": "T6"
         }
       ],
       "instrument_type": "stock",
@@ -31,6 +64,7 @@
     }
   ],
   "summary": {
+    "INSUFFICIENT_DATA": 0,
     "OK": 0,
     "REVIEW": 0,
     "WARN": 1

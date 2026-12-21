@@ -8,18 +8,41 @@
       "dividend": {
         "latest_regular": 2.5,
         "prior_regular": 2.5,
-        "flags": {}
+        "flags": {
+          "cut_flag": false,
+          "variable_policy_flag": false,
+          "freeze_flag": false,
+          "special_dividend_flag": false
+        }
       },
       "cashflow": {
         "fcf": 1000.0,
         "dividends_paid": 300.0,
-        "coverage_ratio_history": [0.25, 0.28, 0.3]
+        "coverage_ratio_history": [
+          0.25,
+          0.28,
+          0.3
+        ]
       },
       "operations": {
         "revenue_cagr_5y": 0.05,
         "margin_trend": "stable",
         "guidance_trend": "stable",
         "dividend_growth_stalled": false
+      },
+      "balance_sheet": {
+        "net_debt_history": [
+          1000.0,
+          950.0,
+          900.0
+        ],
+        "interest_coverage_history": [
+          6.0,
+          6.2
+        ]
+      },
+      "filings": {
+        "recent_text": "8-K filed. Routine quarterly update."
       }
     },
     {
@@ -29,19 +52,40 @@
         "latest_regular": 2.0,
         "prior_regular": 2.0,
         "flags": {
-          "freeze_flag": true
+          "freeze_flag": true,
+          "cut_flag": false,
+          "variable_policy_flag": false,
+          "special_dividend_flag": false
         }
       },
       "cashflow": {
         "fcf": 900.0,
         "dividends_paid": 250.0,
-        "coverage_ratio_history": [0.2, 0.22, 0.24]
+        "coverage_ratio_history": [
+          0.2,
+          0.22,
+          0.24
+        ]
       },
       "operations": {
         "revenue_cagr_5y": 0.03,
         "margin_trend": "stable",
         "guidance_trend": "stable",
         "dividend_growth_stalled": false
+      },
+      "balance_sheet": {
+        "net_debt_history": [
+          1000.0,
+          950.0,
+          900.0
+        ],
+        "interest_coverage_history": [
+          6.0,
+          6.2
+        ]
+      },
+      "filings": {
+        "recent_text": "8-K filed. Routine quarterly update."
       }
     },
     {
@@ -53,13 +97,31 @@
       "cashflow": {
         "fcf": 800.0,
         "dividends_paid": 200.0,
-        "coverage_ratio_history": [0.2, 0.21, 0.22]
+        "coverage_ratio_history": [
+          0.2,
+          0.21,
+          0.22
+        ]
       },
       "operations": {
         "revenue_cagr_5y": 0.02,
         "margin_trend": "stable",
         "guidance_trend": "stable",
         "dividend_growth_stalled": false
+      },
+      "balance_sheet": {
+        "net_debt_history": [
+          1000.0,
+          950.0,
+          900.0
+        ],
+        "interest_coverage_history": [
+          6.0,
+          6.2
+        ]
+      },
+      "filings": {
+        "recent_text": "8-K filed. Routine quarterly update."
       }
     }
   ]

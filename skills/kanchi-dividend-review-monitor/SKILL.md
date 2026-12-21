@@ -1,6 +1,6 @@
 ---
 name: kanchi-dividend-review-monitor
-description: Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T6) and convert anomalies into OK/WARN/REVIEW states without auto-selling. Use when users ask for 減配検知, 8-Kガバナンス監視, 配当安全性モニタリング, REVIEWキュー自動化, or periodic dividend risk checks.
+description: Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T6) and convert anomalies into OK/INSUFFICIENT_DATA/WARN/REVIEW states without auto-selling. Use when users ask for 減配検知, 8-Kガバナンス監視, 配当安全性モニタリング, REVIEWキュー自動化, or periodic dividend risk checks.
 ---
 
 # Kanchi Dividend Review Monitor
@@ -16,26 +16,28 @@ Use this skill when the user needs:
 - Daily/weekly/quarterly anomaly detection for dividend holdings.
 - Forced review queueing for T1-T6 risk triggers.
 - 8-K/governance keyword scans tied to portfolio tickers.
-- Deterministic `OK/WARN/REVIEW` output before manual decision making.
+- Deterministic `OK/INSUFFICIENT_DATA/WARN/REVIEW` output before manual decision making.
 
 ## Prerequisites
 
 Use Python 3.9+ and the standard library. The rule engine reads a local JSON file only. Obtain data separately. Use `references/input-schema.md` and check the date, ticker identities and holdings count before running. A missing list is treated as empty by the CLI. Stop on an absent or unexpectedly empty portfolio.
 
-If upstream data is unavailable, provide at least:
-- `ticker`
-- `instrument_type`
-- `dividend.latest_regular`
-- `dividend.prior_regular`
+Supply the inputs each trigger needs (see `references/input-schema.md`). A
+trigger whose required inputs are absent or non-finite returns a `NOT_EVALUATED`
+finding, and the holding becomes `INSUFFICIENT_DATA` unless a `WARN` or `REVIEW`
+signal fires. `OK` requires all six triggers to be evaluated on usable inputs
+with no trigger firing.
 
 ## Non-Negotiable Rule
 
 Never auto-sell based only on machine triggers.
-Always create `WARN` or `REVIEW` evidence for human confirmation first.
+Always create `WARN`, `REVIEW` or `INSUFFICIENT_DATA` evidence for human confirmation first.
 
 ## State Machine
 
-- `OK`: no action.
+- `OK`: every trigger was evaluated on usable inputs and none fired; no action.
+- `INSUFFICIENT_DATA`: at least one trigger could not be evaluated because its
+  inputs were missing or non-finite; collect the missing inputs and pause optional adds.
 - `WARN`: add to next check cycle and pause optional adds.
 - `REVIEW`: immediate human review ticket + pause adds.
 
@@ -80,16 +82,16 @@ python3 skills/kanchi-dividend-review-monitor/scripts/build_review_queue.py \
   --output-dir reports/
 ```
 
-The script maps each ticker to `OK/WARN/REVIEW` based on T1-T6.
+The script maps each ticker to `OK/INSUFFICIENT_DATA/WARN/REVIEW` based on T1-T6.
 Expect `review_queue_YYYYMMDD.json` and `.md` in `--output-dir` (default `reports/`). The date comes from `as_of`. The optional `--output` and `--markdown` override their respective paths. Use distinct paths and a fresh directory for each run to avoid overwriting a same-date review.
 
-Check exit status before using either file. A usage error exits 2. Invalid JSON, a non-list `holdings` or an I/O failure exits 1 and may leave a partial pair. Stop on failure. On success compare `summary` with the input count and inspect `results` against `references/review-queue.schema.json`. Report any missing inputs. An `OK` row means no rule fired on the supplied fields and cannot clear an unobserved risk.
+Check exit status before using either file. A usage error exits 2. Invalid JSON, a non-list `holdings` or an I/O failure exits 1 and may leave a partial pair. Stop on failure. On success compare `summary` with the input count and inspect `results` against `references/review-queue.schema.json`. Report any missing inputs. Each finding carries `NOT_EVALUATED`, `WARN` or `REVIEW`. An `OK` row means every trigger was evaluated on usable inputs and none fired; a `NOT_EVALUATED` finding names the missing or non-finite input and keeps the holding out of `OK`.
 
 ### 3) Prioritize and deduplicate
 
 If multiple triggers fire:
-- Keep all findings for audit trail.
-- Escalate final state to highest severity only.
+- Keep all findings (including `NOT_EVALUATED`) for audit trail.
+- Escalate final state to highest severity only (`OK < INSUFFICIENT_DATA < WARN < REVIEW`).
 - Store trigger reasons as single-line evidence.
 
 ### 4) Generate human review tickets
