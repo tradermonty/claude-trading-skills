@@ -281,7 +281,7 @@ skills:
       value: passed
       rationale: "Five-dimension checklist review passed and the collector reports no mechanical findings: keys from env/CLI only; request errors emit exception classes or redacted text; no shell; every FMP request bounded (timeout=30 literal) and reached only through FMPClient constructor delegation proven by the collector; requirements.txt passes check_skill_deps."
       evidence:
-      - inputs_sha256: e6f9fd35e271a297cb834a211ac57de58841e5dcafbc3abc15586ee120096101  # pragma: allowlist secret
+      - inputs_sha256: 23d8dc27288091ad4dddd4b728e0205792cd9df141268460a6749aa8c5cff52e  # pragma: allowlist secret
       - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
       - reviewer: Claude (Opus 5.5) with six Sonnet checklist reviewers on bb4a8ff60c2054cc8b41807ae648041ff0922938, a bug-hunter review of the parabolic fix, an independent maintainer review of PR #870, and three adversarial rounds on the collector proofs, 2026-11-22
       - assessed_commit: 76348dd6795cbf801e844baa9f2a05fa3c1ada98  # pragma: allowlist secret
@@ -535,17 +535,17 @@ skills:
       value: passed
       rationale: "The dividend triage trigger, local holdings input, partial data caveats, T1-T6 rules, paired output paths, failure exits and manual handoff match the CLI. The bundled review queue schema covers summary, status (OK/INSUFFICIENT_DATA/WARN/REVIEW), NOT_EVALUATED findings, actions and evidence; missing or non-finite trigger inputs keep a holding out of OK and negative dividends_paid is normalized to its magnitude. T4 ignores non-text items and preserves the existing missing-text reason. T5 requires nonblank trend strings. An unexpectedly empty portfolio requires an operator check."
       evidence:
-      - assessed_commit: 221913026255efd67ccb82730ce75944e375ce1a  # pragma: allowlist secret
+      - assessed_commit: ce20442096f2dd4a384eb0e759a11b8611c93f5d  # pragma: allowlist secret
       - assessed_date: '2026-12-21'
-      - inputs_sha256: bebe32ff3b4cba3044829bf7c23211aa001cc2b4c2854629e503c996181d45a7  # pragma: allowlist secret
+      - inputs_sha256: b943ed4f5da993c39855009383354e82536086485b6f52537afe20a1a6f6a6de  # pragma: allowlist secret
       - reviewed: "skills/kanchi-dividend-review-monitor/SKILL.md against scripts/build_review_queue.py, references/input-schema.md, references/trigger-matrix.md and references/review-queue.schema.json under the same skill"
       - command: python3 -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/kanchi-dividend-us-tax-accounting/scripts/tests skills/position-sizer/scripts/tests scripts/tests/test_kanchi_instruction_contract.py
-      - result: "272 passed on Python 3.12.10 with pytest 9.2.0, exit 0."
+      - result: "279 passed on Python 3.14.3 with pytest 9.0.2, exit 0."
     security_review:
       value: passed
       rationale: "Automated scan: performs no HTTP data fetch (URL builder or local-file reader); credential detection is environment-only; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/kanchi-dividend-review-monitor/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
       evidence:
-      - inputs_sha256: bebe32ff3b4cba3044829bf7c23211aa001cc2b4c2854629e503c996181d45a7  # pragma: allowlist secret
+      - inputs_sha256: b943ed4f5da993c39855009383354e82536086485b6f52537afe20a1a6f6a6de  # pragma: allowlist secret
       - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
       - assessed_date: '2026-11-15'
       - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer

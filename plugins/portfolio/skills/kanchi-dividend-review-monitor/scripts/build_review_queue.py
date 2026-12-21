@@ -77,15 +77,33 @@ def normalize_dividends_paid(raw: Any) -> tuple[float | None, bool]:
     return value, False
 
 
-def float_history(raw: Any) -> list[float]:
+def float_history(raw: Any) -> list[float | None]:
+    """Finite values in order, keeping None placeholders for missing periods.
+
+    A gap must stay visible so consecutive-period rules cannot bridge it.
+    """
     if not isinstance(raw, list):
         return []
-    out: list[float] = []
-    for item in raw:
-        value = to_float(item)
-        if value is not None:
-            out.append(value)
-    return out
+    return [to_float(item) for item in raw]
+
+
+def _last_two_finite(history: list[float | None]) -> tuple[float, float] | None:
+    """The last two history entries when both are finite, else None."""
+    if len(history) < 2:
+        return None
+    last, prev = history[-1], history[-2]
+    if last is None or prev is None:
+        return None
+    return prev, last
+
+
+def _coverage_trend(history: list[float | None]) -> tuple[bool, bool]:
+    """(falling, weak) from the latest coverage observations; a gap breaks the trend."""
+    last = history[-1] if history else None
+    prev = history[-2] if len(history) >= 2 else None
+    falling = last is not None and prev is not None and last < prev
+    weak = last is not None and last < 2.5
+    return falling, weak
 
 
 def rank(status: str) -> int:
@@ -178,20 +196,19 @@ def t2_coverage_deterioration(holding: dict[str, Any]) -> TriggerFinding | None:
         current_ratio = dividends_paid / denominator
         evidence["current_ratio"] = round(current_ratio, 4)
 
-    if len(ratio_history) >= 2:
-        last = ratio_history[-1]
-        prev = ratio_history[-2]
-        if last > 1.0 and prev > 1.0:
-            return TriggerFinding(
-                trigger="T2",
-                status="REVIEW",
-                reason="Coverage ratio above 1.0 for two consecutive periods.",
-                evidence=evidence,
-            )
+    pair = _last_two_finite(ratio_history)
+    if pair is not None and pair[0] > 1.0 and pair[1] > 1.0:
+        return TriggerFinding(
+            trigger="T2",
+            status="REVIEW",
+            reason="Coverage ratio above 1.0 for two consecutive periods.",
+            evidence=evidence,
+        )
 
     if current_ratio is not None and current_ratio > 1.0:
         # If the history likely excludes current period, still escalate if prior period is also > 1.0.
-        if ratio_history and ratio_history[-1] > 1.0:
+        last_ratio = ratio_history[-1] if ratio_history else None
+        if last_ratio is not None and last_ratio > 1.0:
             return TriggerFinding(
                 trigger="T2",
                 status="REVIEW",
@@ -206,16 +223,13 @@ def t2_coverage_deterioration(holding: dict[str, Any]) -> TriggerFinding | None:
             evidence=evidence,
         )
 
-    if len(ratio_history) >= 2:
-        last = ratio_history[-1]
-        prev = ratio_history[-2]
-        if last > 0.8 and last > prev:
-            return TriggerFinding(
-                trigger="T2",
-                status="WARN",
-                reason="Coverage ratio is above 0.8 and still rising.",
-                evidence=evidence,
-            )
+    if pair is not None and pair[1] > 0.8 and pair[1] > pair[0]:
+        return TriggerFinding(
+            trigger="T2",
+            status="WARN",
+            reason="Coverage ratio is above 0.8 and still rising.",
+            evidence=evidence,
+        )
 
     missing = [
         name
@@ -235,10 +249,12 @@ def t2_coverage_deterioration(holding: dict[str, Any]) -> TriggerFinding | None:
     return None
 
 
-def strictly_increasing(values: list[float], lookback: int = 3) -> bool:
+def strictly_increasing(values: list[float | None], lookback: int = 3) -> bool:
     if len(values) < lookback:
         return False
     window = values[-lookback:]
+    if any(value is None for value in window):
+        return False
     return all(window[i] < window[i + 1] for i in range(len(window) - 1))
 
 
@@ -267,10 +283,7 @@ def t3_credit_stress_proxy(holding: dict[str, Any]) -> TriggerFinding | None:
         fcf = to_float(cashflow.get("fcf"))
 
     debt_up = strictly_increasing(net_debt_history, lookback=3)
-    icov_down = len(interest_coverage_history) >= 2 and (
-        interest_coverage_history[-1] < interest_coverage_history[-2]
-    )
-    icov_weak = len(interest_coverage_history) >= 1 and interest_coverage_history[-1] < 2.5
+    icov_down, icov_weak = _coverage_trend(interest_coverage_history)
 
     capital_stretch = False
     if fcf is not None and fcf > 0:
@@ -306,9 +319,9 @@ def t3_credit_stress_proxy(holding: dict[str, Any]) -> TriggerFinding | None:
         )
 
     missing = []
-    if len(net_debt_history) < 3:
+    if sum(value is not None for value in net_debt_history) < 3:
         missing.append("balance_sheet.net_debt_history (needs 3 finite values)")
-    if not interest_coverage_history:
+    if not any(value is not None for value in interest_coverage_history):
         missing.append("balance_sheet.interest_coverage_history")
     if missing:
         return not_evaluated(

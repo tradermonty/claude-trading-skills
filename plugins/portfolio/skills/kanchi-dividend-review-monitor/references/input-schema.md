@@ -83,6 +83,9 @@ Use finite numbers and JSON booleans. Explicitly set `dividend.is_missing` to tr
   non-positive denominator with positive distributions triggers T2 `REVIEW`).
 - Non-finite numbers (NaN, Infinity) are treated as missing inputs, never as
   valid observations.
+- History lists (`coverage_ratio_history`, `net_debt_history`,
+  `interest_coverage_history`) keep missing periods as `null`. A `null` entry is
+  preserved as a gap and breaks consecutive-period checks; it is never dropped.
 
 ## Required Inputs by Trigger
 
