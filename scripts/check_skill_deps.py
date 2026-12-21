@@ -694,15 +694,22 @@ def scan_skill_imports(skill_dir: Path) -> tuple[set[str], set[str], dict[str, b
 
 
 def _in_fallback_try(node: ast.AST, tree: ast.AST) -> bool:
-    """True when node is inside try/except-ImportError without raise/exit."""
+    """True when the innermost ImportError-catching try around node swallows it.
+
+    Handlers only protect the ``try`` body, so imports in ``except``,
+    ``else`` or ``finally`` do not count as protected by that ``try``.
+    """
+    fallback = False
     for parent in ast.walk(tree):
         if not isinstance(parent, ast.Try):
             continue
-        if not any(_catches_import_error(h) for h in parent.handlers):
+        handlers = [h for h in parent.handlers if _catches_import_error(h)]
+        if not handlers:
             continue
-        if _node_contains(node, parent):
-            return not any(_handler_aborts(h) for h in parent.handlers if _catches_import_error(h))
-    return False
+        if any(_node_contains(node, stmt) for stmt in parent.body):
+            # ast.walk is breadth-first, so the last match is the innermost try.
+            fallback = not any(_handler_aborts(h) for h in handlers)
+    return fallback
 
 
 def _catches_import_error(handler: ast.ExceptHandler) -> bool:

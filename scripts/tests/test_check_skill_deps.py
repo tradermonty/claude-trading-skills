@@ -6,6 +6,8 @@ import ast
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -164,6 +166,52 @@ def test_optional_with_fallback_and_test_passes(tmp_path: Path) -> None:
     report = deps.check_skill("demo", root, {})
     assert report.ok, report.errors
     assert report.optional == ["requests"]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("try:\n    import yfinance\nexcept ImportError:\n    import pandas\n", False),
+        ("try:\n    X = 1\nexcept ImportError:\n    X = 0\nelse:\n    import pandas\n", False),
+        ("try:\n    X = 1\nexcept ImportError:\n    X = 0\nfinally:\n    import pandas\n", False),
+        (
+            "try:\n"
+            "    import yfinance\n"
+            "except ImportError:\n"
+            "    try:\n"
+            "        import pandas\n"
+            "    except ImportError:\n"
+            "        pandas = None\n",
+            True,
+        ),
+        (
+            "try:\n"
+            "    try:\n"
+            "        import pandas\n"
+            "    except ImportError:\n"
+            "        raise SystemExit(1)\n"
+            "except ImportError:\n"
+            "    pandas = None\n",
+            False,
+        ),
+        (
+            "try:\n"
+            "    try:\n"
+            "        import pandas\n"
+            "    except ImportError:\n"
+            "        pandas = None\n"
+            "except ImportError:\n"
+            "    raise SystemExit(1)\n",
+            True,
+        ),
+    ],
+    ids=["handler", "else", "finally", "try-in-handler", "inner-aborts", "outer-aborts"],
+)
+def test_fallback_needs_innermost_try_body(tmp_path: Path, source: str, expected: bool) -> None:
+    """Only the innermost try whose body holds the import protects it (#1216)."""
+    root = _make_tmp_root(tmp_path, "demo", {"scripts/run.py": source})
+    _, _, fallback = deps.scan_skill_imports(root / "skills" / "demo")
+    assert fallback["pandas"] is expected
 
 
 def test_unmapped_third_party_import_fails_closed(tmp_path: Path) -> None:
