@@ -72,7 +72,7 @@ def calculate_composite_score(
 
     usable = {}
     for key in COMPONENT_WEIGHTS:
-        score = component_scores.get(key, 0)
+        score = component_scores.get(key)
         finite = (
             isinstance(score, (int, float)) and not isinstance(score, bool) and math.isfinite(score)
         )
