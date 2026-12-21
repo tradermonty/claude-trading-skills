@@ -237,6 +237,23 @@ def _valid_answer(url, blob):
             ]
         )
     if "income-statement" in url:
+        if '"quarter"' in blob:
+            quarter_dates = (
+                "2026-01-01",
+                "2025-10-01",
+                "2025-07-01",
+                "2025-04-01",
+                "2025-01-01",
+                "2024-10-01",
+                "2024-07-01",
+                "2024-04-01",
+            )
+            return _Resp(
+                [
+                    {"date": when, "eps": 8 - i * 0.5, "revenue": 1e9 - i * 1e7}
+                    for i, when in enumerate(quarter_dates)
+                ]
+            )
         return _Resp(
             [
                 {"date": f"{2026 - i}-01-01", "eps": 8 - i * 0.5, "revenue": 1e9 - i * 1e7}

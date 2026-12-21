@@ -71,6 +71,79 @@ class TestEarningsCalculator:
         assert result["quality_warning"] is None
         assert result["interpretation"].startswith("Exceptional")
 
+    def test_missing_quarter_is_unavailable_instead_of_comparing_wrong_quarter(self):
+        """#1191: a missing 2025-06-30 must not compare 2025-12-31 with 2024-09-30."""
+        stmts = [
+            {"date": "2025-12-31", "eps": 3.0, "revenue": 300.0},
+            {"date": "2025-09-30", "eps": 1.0, "revenue": 100.0},
+            {"date": "2025-03-31", "eps": 1.0, "revenue": 100.0},
+            {"date": "2024-12-31", "eps": 3.0, "revenue": 300.0},
+            {"date": "2024-09-30", "eps": 1.0, "revenue": 100.0},
+        ]
+        result = calculate_quarterly_growth(stmts)
+        assert result["score"] == 0
+        assert result["latest_qtr_eps_growth"] is None
+        assert "not consecutive quarters" in result["error"]
+
+    def test_duplicated_quarter_is_unavailable(self):
+        stmts = _quarters(3.0, 1.0, 300.0, 100.0)
+        stmts[1] = {"date": "2024-03-31", "eps": 1.0, "revenue": 100.0}
+        stmts[2] = {"date": "2024-03-31", "eps": 1.0, "revenue": 100.0}
+        result = calculate_quarterly_growth(stmts)
+        assert result["score"] == 0
+        assert result["latest_qtr_eps_growth"] is None
+        assert "Duplicate quarterly period" in result["error"]
+
+    def test_missing_quarter_after_the_comparison_window_is_still_unavailable(self):
+        stmts = [
+            {"date": "2024-06-30", "eps": 3.0, "revenue": 300.0},
+            {"date": "2024-03-31", "eps": 1.0, "revenue": 100.0},
+            {"date": "2023-12-31", "eps": 1.0, "revenue": 100.0},
+            {"date": "2023-09-30", "eps": 1.0, "revenue": 100.0},
+            {"date": "2023-06-30", "eps": 1.0, "revenue": 100.0},
+            {"date": "2023-03-31", "eps": 1.0, "revenue": 100.0},
+            {"date": "2022-12-31", "eps": 1.0, "revenue": 100.0},
+            {"date": "2022-06-30", "eps": 1.0, "revenue": 100.0},  # 2022-09-30 missing
+        ]
+        result = calculate_quarterly_growth(stmts)
+        assert result["score"] == 0
+        assert "not consecutive quarters" in result["error"]
+
+    def test_year_ago_quarter_accepts_fiscal_calendar_tolerance(self):
+        stmts = [
+            {"date": "2025-01-04", "eps": 2.0, "revenue": 200.0},
+            {"date": "2024-09-28", "eps": 1.0, "revenue": 100.0},
+            {"date": "2024-06-29", "eps": 1.0, "revenue": 100.0},
+            {"date": "2024-03-30", "eps": 1.0, "revenue": 100.0},
+            {"date": "2023-12-30", "eps": 1.0, "revenue": 100.0},  # 371 days earlier
+        ]
+        result = calculate_quarterly_growth(stmts)
+        assert result["error"] is None
+        assert result["latest_qtr_eps_growth"] == 100.0
+        assert result["year_ago_qtr_date"] == "2023-12-30"
+
+    def test_acceleration_requires_date_matched_year_ago_quarters(self):
+        stmts = [
+            {"date": "2024-06-30", "eps": 2.0},
+            {"date": "2024-03-31", "eps": 1.2},
+            {"date": "2023-12-31", "eps": 1.0},
+            {"date": "2023-09-30", "eps": 1.0},
+            {"date": "2023-06-30", "eps": 1.0},
+            {"date": "2023-03-31", "eps": 1.0},
+        ]
+        assert detect_earnings_acceleration(stmts)["trend"] == "accelerating"
+        missing = [
+            stmts[0],
+            stmts[2],
+            stmts[3],
+            stmts[4],
+            stmts[5],
+            {"date": "2022-12-31", "eps": 1.0},
+        ]
+        result = detect_earnings_acceleration(missing)
+        assert result["trend"] == "unknown"
+        assert result["recent_growth"] is None
+
     def test_alternate_eps_field_names(self):
         stmts = _quarters(None, None, 130.0, 100.0)
         stmts[0].pop("eps")
@@ -276,12 +349,12 @@ class TestEarningsCalculator:
 
     def _six(self, recent, recent_ya, prior, prior_ya):
         return [
-            {"eps": recent},
-            {"eps": prior},
-            {"eps": 1.0},
-            {"eps": 1.0},
-            {"eps": recent_ya},
-            {"eps": prior_ya},
+            {"date": "2024-06-30", "eps": recent},
+            {"date": "2024-03-31", "eps": prior},
+            {"date": "2023-12-31", "eps": 1.0},
+            {"date": "2023-09-30", "eps": 1.0},
+            {"date": "2023-06-30", "eps": recent_ya},
+            {"date": "2023-03-31", "eps": prior_ya},
         ]
 
     def test_acceleration_detected(self):
@@ -1104,3 +1177,75 @@ def test_annual_empty_primary_eps_keeps_diluted_fallback(primary):
     stmts[0]["eps"] = primary
     stmts[0]["epsdiluted"] = 8
     assert calculate_annual_growth(stmts) == expected
+
+
+class TestUndatedRowsAndCompetingYearAgo:
+    """PR #1207 review: undated rows must not hide gaps or competing year-ago rows."""
+
+    @staticmethod
+    def _rows(dates):
+        rows = []
+        for when in dates:
+            eps, revenue = (1.0, 100.0) if when == "2024-12-31" else (3.0, 300.0)
+            rows.append({"date": when, "eps": eps, "revenue": revenue})
+        return rows
+
+    def test_undated_row_hiding_a_competing_december_candidate_is_unavailable(self):
+        rows = self._rows(
+            [
+                "2025-12-31",
+                "2025-09-30",
+                "2025-06-30",
+                "2025-03-31",
+                "2024-12-31",
+                None,
+                "2024-12-28",
+            ]
+        )
+        result = calculate_quarterly_growth(rows)
+        assert result["score"] == 0
+        assert result["latest_qtr_eps_growth"] is None
+        assert "not consecutive quarters" in result["error"]
+
+    def test_undated_row_hiding_a_missing_quarter_is_unavailable(self):
+        rows = self._rows(["2025-12-31", None, "2025-03-31", "2024-12-31", "2024-09-30"])
+        result = calculate_quarterly_growth(rows)
+        assert result["score"] == 0
+        assert result["latest_qtr_eps_growth"] is None
+        assert "not consecutive quarters" in result["error"]
+
+    def test_undated_row_consistent_with_the_row_distance_still_scores(self):
+        # One undated row between 2025-09-30 and 2025-03-31 spans two quarters: valid.
+        rows = self._rows(
+            ["2025-12-31", "2025-09-30", None, "2025-03-31", "2024-12-31", "2024-09-30"]
+        )
+        result = calculate_quarterly_growth(rows)
+        assert result["error"] is None
+        assert result["score"] == 100
+
+    def test_acceleration_rejects_undated_row_hiding_a_gap(self):
+        rows = [
+            {"date": "2025-12-31", "eps": 3.0},
+            {"date": None, "eps": 1.0},
+            {"date": "2025-03-31", "eps": 1.0},
+            {"date": "2024-12-31", "eps": 3.0},
+            {"date": "2024-09-30", "eps": 1.0},
+            {"date": "2024-06-30", "eps": 1.0},
+        ]
+        result = detect_earnings_acceleration(rows)
+        assert result["trend"] == "unknown"
+        assert result["recent_growth"] is None
+
+    def test_acceleration_rejects_competing_year_ago_rows(self):
+        rows = [
+            {"date": "2025-12-31", "eps": 3.0},
+            {"date": "2025-09-30", "eps": 1.0},
+            {"date": "2025-06-30", "eps": 1.0},
+            {"date": "2025-03-31", "eps": 1.0},
+            {"date": "2024-12-31", "eps": 1.0},
+            {"date": None, "eps": 1.0},
+            {"date": "2024-12-28", "eps": 1.0},
+        ]
+        result = detect_earnings_acceleration(rows)
+        assert result["trend"] == "unknown"
+        assert result["recent_growth"] is None
