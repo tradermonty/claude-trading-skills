@@ -4,7 +4,7 @@ Use this normalized JSON schema for `build_review_queue.py`.
 
 ## Required Top-Level Fields
 
-- `as_of`: supply a verified ISO calendar date (`YYYY-MM-DD`). Without it the CLI uses the current UTC date, which does not establish input freshness.
+- `as_of`: supply a verified ISO calendar date (`YYYY-MM-DD`). Omitted, null or empty dates default to the current UTC date, which does not establish input freshness. Other values must be valid calendar dates in the stated format or the CLI exits before writing reports.
 - `holdings`: array of ticker records. The script accepts an empty list and defaults a missing list to empty. Verify the intended universe before interpreting a zero count.
 
 ## Optional Top-Level Fields

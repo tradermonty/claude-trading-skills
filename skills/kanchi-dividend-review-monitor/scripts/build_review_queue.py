@@ -13,7 +13,7 @@ import argparse
 import json
 import math
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -601,8 +601,16 @@ def render_markdown(report: dict[str, Any]) -> str:
 
 def build_report(payload: dict[str, Any]) -> dict[str, Any]:
     as_of = payload.get("as_of")
-    if not as_of:
+    if as_of is None or as_of == "":
         as_of = datetime.now(timezone.utc).date().isoformat()
+    else:
+        # Only canonical dates may contribute to the default report filenames.
+        try:
+            parsed = date.fromisoformat(as_of)
+        except (TypeError, ValueError):
+            raise ValueError("as_of must be a valid YYYY-MM-DD date") from None
+        if parsed.isoformat() != as_of:
+            raise ValueError("as_of must be a valid YYYY-MM-DD date")
 
     holdings = payload.get("holdings", [])
     if not isinstance(holdings, list):

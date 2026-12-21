@@ -549,3 +549,12 @@ def test_sparse_net_debt_history_is_not_evaluated() -> None:
     assert finding is not None
     assert finding.status == "NOT_EVALUATED"
     assert "net_debt_history" in finding.reason
+
+
+def test_report_date_is_a_calendar_date_before_naming_outputs():
+    import pytest
+
+    for value in ("2026-02-29", "2026/01/02", "20260101", "2026-01-02/extra", True, 0, []):
+        with pytest.raises(ValueError, match="as_of"):
+            build_report({"as_of": value, "holdings": []})
+    assert build_report({"as_of": "2024-02-29"})["as_of"] == "2024-02-29"

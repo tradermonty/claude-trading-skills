@@ -4,6 +4,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- Kanchi review queue validates calendar dates before naming outputs. The CANSLIM endpoint probe omits raw provider messages and limits displayed holder data to numeric fields.
+
 - kanchi-dividend-review-monitor: a missing (`null`) or non-finite entry in `coverage_ratio_history`, `net_debt_history` or `interest_coverage_history` is kept as a gap, so consecutive-period checks no longer bridge it (for example `[1.1, null, 1.2]` is not a two-period breach). canslim-screener: `detect_earnings_acceleration()` uses the `eps` → `epsdiluted` → `netIncomePerShare` fallback chain and reports `unknown` when EPS is missing instead of computing against a 0.01 placeholder or raising TypeError.
 - Strict metadata validation now reports `IDX018` when security review evidence is missing or its skill files have changed. Added four provider skill reviews under #496.
 
