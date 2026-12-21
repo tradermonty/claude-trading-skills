@@ -57,6 +57,14 @@ Using a basket of growth/innovation ETFs as proxy for market leadership:
 
 **Amplification Rule:** When 60%+ of leading ETFs show deterioration, the signal is amplified by 1.3x. This reflects the systemic nature of leadership breakdown.
 
+**Dynamic basket selection and pool breadth:** The default dynamic mode selects
+the 10 candidate-pool ETFs closest to their 52-week highs and measures
+deterioration on that same basket. A former leader that breaks down drops out of
+the selected basket, so the component also scores the candidate pool's breadth:
+the share of the 20-ETF pool at least 25% below its 52-week high adds a penalty
+of up to 40 points (`pool_breadth.breadth_penalty`, proportional to the share).
+The full point-in-time calibration of this adjustment is tracked in #515.
+
 ### Pillar 3: Monty - Defensive Sector Rotation
 
 **Source:** monty-trader.com "米国株 株式相場の天井の見極め方と下落局面でやるべきこと"

@@ -51,6 +51,51 @@ CANDIDATE_POOL = [
 ]
 
 
+# Share of the candidate pool this far below its 52-week high marks former
+# leaders that dropped out of the dynamic basket (0-40 points, same scale as
+# the distance-from-high part of _evaluate_etf).
+POOL_BREADTH_FAR_BELOW = 0.25
+POOL_BREADTH_WEIGHT = 40
+
+
+def _pool_breadth(quotes: dict[str, dict]) -> dict:
+    """Share of the candidate pool far below its 52-week high.
+
+    The dynamic basket selects ETFs closest to their highs, so a former leader
+    that breaks down drops out of the basket. This breadth term keeps that
+    deterioration visible in the component score.
+    """
+    proximities = []
+    for symbol in CANDIDATE_POOL:
+        quote = quotes.get(symbol)
+        if not quote:
+            continue
+        price = quote.get("price", 0)
+        year_high = quote.get("yearHigh", 0)
+        if isinstance(price, bool) or isinstance(year_high, bool):
+            continue
+        if not isinstance(price, (int, float)) or not isinstance(year_high, (int, float)):
+            continue
+        if year_high <= 0 or price <= 0:
+            continue
+        proximities.append(price / year_high)
+    if not proximities:
+        return {
+            "pool_size": 0,
+            "far_below_count": 0,
+            "far_below_pct": 0.0,
+            "breadth_penalty": 0.0,
+        }
+    far_below = sum(1 for proximity in proximities if proximity <= 1 - POOL_BREADTH_FAR_BELOW)
+    pct = far_below / len(proximities)
+    return {
+        "pool_size": len(proximities),
+        "far_below_count": far_below,
+        "far_below_pct": round(pct * 100, 1),
+        "breadth_penalty": round(pct * POOL_BREADTH_WEIGHT, 1),
+    }
+
+
 def select_dynamic_basket(quotes: dict[str, dict], top_n: int = 10) -> list[str]:
     """
     Select top-N ETFs from candidate pool by proximity to 52-week high.
@@ -84,7 +129,10 @@ def select_dynamic_basket(quotes: dict[str, dict], top_n: int = 10) -> list[str]
 
 
 def calculate_leading_stock_health(
-    quotes: dict[str, dict], historical: dict[str, list[dict]], etf_list: Optional[list[str]] = None
+    quotes: dict[str, dict],
+    historical: dict[str, list[dict]],
+    etf_list: Optional[list[str]] = None,
+    pool_quotes: Optional[dict[str, dict]] = None,
 ) -> dict:
     """
     Calculate leading stock health score.
@@ -94,9 +142,13 @@ def calculate_leading_stock_health(
         historical: Dict of symbol -> list of daily OHLCV (most recent first, ~60 days)
         etf_list: Optional explicit list of ETF symbols to evaluate.
                   If None, uses quotes.keys() or DEFAULT_LEADING_ETFS.
+        pool_quotes: Optional candidate-pool quotes for the dynamic basket. When
+                     given, the share of the pool far below its 52-week high adds
+                     a breadth penalty so former leaders dropping out of the
+                     basket still raise the component score.
 
     Returns:
-        Dict with score (0-100), etf_details, signal, basket_mode, basket
+        Dict with score (0-100), etf_details, signal, basket_mode, basket, pool_breadth
     """
     etf_scores = []
     etf_details = {}
@@ -109,6 +161,7 @@ def calculate_leading_stock_health(
     else:
         basket_mode = "static"
         eval_list = list(DEFAULT_LEADING_ETFS)
+    pool_breadth = _pool_breadth(pool_quotes) if pool_quotes is not None else None
     bad = {}
     for symbol in eval_list:
         hist = historical.get(symbol, [])
@@ -166,6 +219,7 @@ def calculate_leading_stock_health(
             "partial_data_count": partial_data_count,
             "basket_mode": basket_mode,
             "basket": eval_list,
+            "pool_breadth": pool_breadth,
         }
 
     # Mark data as unavailable if fetch success rate is below 75%
@@ -178,10 +232,11 @@ def calculate_leading_stock_health(
     deteriorating_pct = deteriorating_count / len(etf_scores)
 
     # Amplification: if 60%+ ETFs deteriorating, multiply by 1.3
+    breadth_penalty = pool_breadth["breadth_penalty"] if pool_breadth else 0.0
     if deteriorating_pct >= 0.60:
-        final_score = min(100, avg_deterioration * 1.3)
+        final_score = min(100, avg_deterioration * 1.3 + breadth_penalty)
     else:
-        final_score = avg_deterioration
+        final_score = avg_deterioration + breadth_penalty
 
     final_score = round(min(100, max(0, final_score)))
 
@@ -209,6 +264,7 @@ def calculate_leading_stock_health(
         "partial_data_count": partial_data_count,
         "basket_mode": basket_mode,
         "basket": eval_list,
+        "pool_breadth": pool_breadth,
     }
 
 
