@@ -404,3 +404,65 @@ def test_not_evaluated_does_not_hide_a_fired_signal() -> None:
     assert result["status"] == "REVIEW"
     t2 = next(f for f in result["findings"] if f["trigger"] == "T2")
     assert t2["status"] == "REVIEW"
+
+
+def test_null_trend_is_not_treated_as_text() -> None:
+    """PR #1204 review: null margin_trend must not become the string 'none'."""
+    holding = _complete_clean_holding()
+    holding["operations"]["margin_trend"] = None
+    result = evaluate_holding(holding)
+    assert result["status"] == "INSUFFICIENT_DATA"
+    t5 = next(f for f in result["findings"] if f["trigger"] == "T5")
+    assert t5["status"] == "NOT_EVALUATED"
+    assert "operations.margin_trend" in t5["reason"]
+
+
+def test_null_guidance_trend_is_not_treated_as_text() -> None:
+    holding = _complete_clean_holding()
+    holding["operations"]["guidance_trend"] = None
+    result = evaluate_holding(holding)
+    assert result["status"] == "INSUFFICIENT_DATA"
+    t5 = next(f for f in result["findings"] if f["trigger"] == "T5")
+    assert t5["status"] == "NOT_EVALUATED"
+    assert "operations.guidance_trend" in t5["reason"]
+
+
+def test_filing_headlines_with_only_null_items_is_not_evaluated() -> None:
+    """PR #1204 review: [null] is not filing text."""
+    holding = _complete_clean_holding()
+    holding["filings"] = {"headlines": [None]}
+    result = evaluate_holding(holding)
+    assert result["status"] == "INSUFFICIENT_DATA"
+    t4 = next(f for f in result["findings"] if f["trigger"] == "T4")
+    assert t4["status"] == "NOT_EVALUATED"
+
+
+def test_usable_headline_items_are_kept_next_to_unusable_ones() -> None:
+    holding = _complete_clean_holding()
+    holding["filings"] = {"headlines": [None, "Routine quarterly update", 42]}
+    result = evaluate_holding(holding)
+    assert result["status"] == "OK"
+
+
+def test_missing_trend_does_not_hide_a_higher_severity_finding() -> None:
+    holding = _complete_clean_holding()
+    holding["operations"].update(
+        revenue_cagr_5y=-2.0,
+        margin_trend=None,
+        guidance_trend="down",
+        dividend_growth_stalled=True,
+    )
+    result = evaluate_holding(holding)
+    assert result["status"] == "REVIEW"
+    t5 = next(f for f in result["findings"] if f["trigger"] == "T5")
+    assert t5["status"] == "REVIEW"
+
+
+def test_unusable_filings_do_not_hide_a_higher_severity_finding() -> None:
+    holding = _complete_clean_holding()
+    holding["filings"] = {"headlines": [None]}
+    holding["dividend"]["latest_regular"] = 0.5
+    result = evaluate_holding(holding)
+    assert result["status"] == "REVIEW"
+    t1 = next(f for f in result["findings"] if f["trigger"] == "T1")
+    assert t1["status"] == "REVIEW"

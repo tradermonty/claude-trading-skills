@@ -328,13 +328,14 @@ def t4_governance_or_filing_alert(holding: dict[str, Any]) -> TriggerFinding | N
         for key in ("recent_text", "latest_8k_text", "headlines"):
             value = filings.get(key)
             if isinstance(value, str):
-                text_parts.append(value)
+                if value.strip():
+                    text_parts.append(value)
             elif isinstance(value, list):
-                text_parts.extend(str(item) for item in value)
+                text_parts.extend(item for item in value if isinstance(item, str) and item.strip())
 
     full_text = " ".join(text_parts).lower()
-    if not full_text.strip():
-        return not_evaluated("T4", "T4 not evaluated: no filing text was supplied.")
+    if not text_parts:
+        return not_evaluated("T4", "T4 not evaluated: no usable filing text was supplied.")
 
     hits = [kw for kw in T4_KEYWORDS if kw in full_text]
     if hits:
@@ -353,8 +354,10 @@ def t5_structural_decline(holding: dict[str, Any]) -> TriggerFinding | None:
     if not isinstance(ops, dict):
         return not_evaluated("T5", "T5 not evaluated: operations inputs are missing.")
     revenue_cagr_5y = to_float(ops.get("revenue_cagr_5y"))
-    margin_trend = str(ops.get("margin_trend", "")).strip().lower()
-    guidance_trend = str(ops.get("guidance_trend", "")).strip().lower()
+    margin_raw = ops.get("margin_trend")
+    guidance_raw = ops.get("guidance_trend")
+    margin_trend = margin_raw.strip().lower() if isinstance(margin_raw, str) else ""
+    guidance_trend = guidance_raw.strip().lower() if isinstance(guidance_raw, str) else ""
     stalled_raw = ops.get("dividend_growth_stalled")
     dividend_growth_stalled = stalled_raw is True
 

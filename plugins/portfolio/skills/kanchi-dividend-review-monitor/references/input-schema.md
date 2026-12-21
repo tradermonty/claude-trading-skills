@@ -91,6 +91,6 @@ Use finite numbers and JSON booleans. Explicitly set `dividend.is_missing` to tr
 | T1 | `dividend.latest_regular`, `dividend.prior_regular` (or `dividend.is_missing: true`) |
 | T2 | `cashflow.<denominator>` (`fcf` stock/ETF, `ffo` REIT, `nii` BDC) and `cashflow.dividends_paid` |
 | T3 | `balance_sheet.net_debt_history` (3+ finite values) and `balance_sheet.interest_coverage_history` (1+ finite value) |
-| T4 | filing text in `filings.recent_text`, `filings.latest_8k_text` or `filings.headlines` |
-| T5 | `operations.revenue_cagr_5y`, `operations.margin_trend`, `operations.guidance_trend`, `operations.dividend_growth_stalled` |
+| T4 | nonblank filing text in `filings.recent_text`, `filings.latest_8k_text` or `filings.headlines` (non-string or blank list items are ignored) |
+| T5 | `operations.revenue_cagr_5y`, nonblank string `operations.margin_trend` and `operations.guidance_trend` (null is missing), `operations.dividend_growth_stalled` |
 | T6 | `dividend.flags` with boolean `cut_flag`, `variable_policy_flag`, `freeze_flag`, `special_dividend_flag` |

@@ -497,12 +497,12 @@ skills:
       value: passed
       rationale: "The dividend triage trigger, local holdings input, partial data caveats, T1-T6 rules, paired output paths, failure exits and manual handoff match the CLI. The bundled review queue schema covers summary, status (OK/INSUFFICIENT_DATA/WARN/REVIEW), NOT_EVALUATED findings, actions and evidence; missing or non-finite trigger inputs keep a holding out of OK and negative dividends_paid is normalized to its magnitude. An unexpectedly empty portfolio requires an operator check."
       evidence:
-      - assessed_commit: 1f3f13a22087fe3cc75bd0eed1e33127f3ab5506  # pragma: allowlist secret
-      - assessed_date: '2026-12-20'
-      - inputs_sha256: fe7a3ae16badeacb19dd156b0e78562fa52ba694f77309d9d08fa1d71510b30b  # pragma: allowlist secret
+      - assessed_commit: 6090f587adaeecfce48a7b77a056b8e39924d634  # pragma: allowlist secret
+      - assessed_date: '2026-12-21'
+      - inputs_sha256: 2f4d73874390a46ea73ef19b6025b6b0e9e497640344f276fa63d9b112c716b1  # pragma: allowlist secret
       - reviewed: "skills/kanchi-dividend-review-monitor/SKILL.md against scripts/build_review_queue.py, references/input-schema.md, references/trigger-matrix.md and references/review-queue.schema.json under the same skill"
       - command: python3 -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/kanchi-dividend-us-tax-accounting/scripts/tests skills/position-sizer/scripts/tests scripts/tests/test_kanchi_instruction_contract.py
-      - result: "266 passed on Python 3.14.3 with pytest 9.0.2, exit 0."
+      - result: "272 passed on Python 3.14.3 with pytest 9.0.2, exit 0."
     security_review:
       value: passed
       rationale: "Automated scan: performs no HTTP data fetch (URL builder or local-file reader); credential detection is environment-only; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/kanchi-dividend-review-monitor/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."

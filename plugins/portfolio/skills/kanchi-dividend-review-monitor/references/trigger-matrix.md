@@ -66,9 +66,10 @@ Required inputs per trigger:
 - T2: finite `cashflow.<denominator>` and `cashflow.dividends_paid`.
 - T3: `balance_sheet.net_debt_history` with at least 3 finite values and
   `balance_sheet.interest_coverage_history` with at least 1 finite value.
-- T4: non-empty filing text (`filings.recent_text`, `latest_8k_text` or `headlines`).
-- T5: finite `operations.revenue_cagr_5y`, non-empty `margin_trend` and
-  `guidance_trend`, and boolean `dividend_growth_stalled`.
+- T4: nonblank filing text (`filings.recent_text`, `latest_8k_text` or `headlines`; non-string or blank list items are ignored).
+- T5: finite `operations.revenue_cagr_5y`, nonblank string `margin_trend` and
+  `guidance_trend` (null or non-string values count as missing), and boolean
+  `dividend_growth_stalled`.
 - T6: the four boolean dividend flags (`cut_flag`, `variable_policy_flag`,
   `freeze_flag`, `special_dividend_flag`); any true flag fires even when other
   flags are absent, otherwise missing flags make T6 `NOT_EVALUATED`.
