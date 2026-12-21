@@ -4,6 +4,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- Skill maintenance reports a reviewer timeout as a failed automatic score instead of aborting with a traceback, including when the Python fallback times out (#1219).
+
 - Strict metadata validation now reports `IDX018` when security review evidence is missing or its skill files have changed. Added four provider skill reviews under #496.
 
 - value-dividend-screener: an empty or short dividend history, a non-consecutive dividend history or a non-finite CAGR no longer counts as a measured rejection. Such a symbol keeps its `missing_data` or `insufficient_history` coverage reason, so an FMP-only run whose candidates never reach a measured dividend CAGR ends with `incomplete_evaluation` (exit 1) instead of exit 0 `all_candidates_rejected`; a finite CAGR below 4% (including 0.0%) stays a measured rejection. Updated the evaluation coverage contract and `SKILL.md` (#1198). Rebuilt the package and plugin copy.
