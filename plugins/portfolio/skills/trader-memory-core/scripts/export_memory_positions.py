@@ -78,7 +78,7 @@ def _theses(files: dict[str, str], cutoff: datetime):
         finally:
             loader.dispose()
         # thesis_store loads these two functions from fragments at runtime.
-        store.validate_thesis(thesis)  # type: ignore[attr-defined]
+        store.validate_thesis(thesis, persisted=True)  # type: ignore[attr-defined]
         projection = store._project_index_fields(thesis)  # type: ignore[attr-defined]
         if thesis["thesis_id"] != tid or projection != entry:
             raise ExportError("Thesis identity or index fields disagree")
