@@ -368,26 +368,41 @@ def _has_option_intent(norm: str) -> bool:
 # front of a ticker that ends the clause. Adjective uses ("a short list",
 # "stick to short holding periods", "short RSI period") and "short-term" /
 # "short term" stay on their pre-existing routes.
-_SHORT_NOT_TERM = r"short(?![\w-])(?!\s+[-–—]?\s*term\b)"
-# Words after "short" that make it an adjective, an idiom, or an options or
-# duration term ("to short list", "short on time", "sell short puts").
-_SHORT_NOT_VERB = (
-    r"(?!\s+(?:lists?|listed|listing|circuit\w*|changed?|cuts?|on|of|notes?|answers?|"
-    r"summary|summaries|version|overview|sentences?|staffed|sighted|handed|lived|"
-    r"puts?|calls?|strangles?|straddles?|spreads?|condors?|options?|premium|gamma|vega|"
-    r"delta|theta|vol|volatility|dte|dated|duration|maturit\w+|holding|holds?|"
-    r"time\s*frames?|periods?|swings?|covering|interest(?!\s+rates?))\b)"
+_SHORT_NOT_TERM = r"short(?![\w\-–—‑])(?!\s*[-–—‑]?\s*terms?\b)"
+# Options wording within a few words: "sell short OTM puts", "short weekly calls".
+_SHORT_NOT_OPTIONS = (
+    r"(?!(?:\s+\S+){0,3}\s+(?:puts?|calls?|strangles?|straddles?|spreads?|condors?|"
+    r"verticals?|butterfl\w+|options?|premium)\b)"
 )
-_SHORT_VERB = _SHORT_NOT_TERM + _SHORT_NOT_VERB
+# Words after "short" that make it an adjective, an idiom, a duration term or a
+# non-native "briefly" ("to short list", "short on time", "short time trade").
+_SHORT_NOT_VERB = (
+    r"(?!\s+(?:my|your|our|lists?|listed|listing|circuit\w*|changed?|cuts?|on|of|notes?|"
+    r"answers?|brief|horizon|run|bills?|t-bills?|this\s+text|"
+    r"summary|summaries|summari[sz]e|explain|introduce|describe|tell|version|overview|"
+    r"sentences?|staffed|sighted|handed|lived|hills|gamma|vega|delta|theta|vol|volatility|"
+    r"dte|dated|duration|maturit\w+|holding|holds?|time|time\s*frames?|timeframes?|"
+    r"periods?|swings?|trade|trading|covering|interest(?!\s+rates?))\b)"
+)
+_SHORT_VERB = _SHORT_NOT_TERM + _SHORT_NOT_VERB + _SHORT_NOT_OPTIONS
+# Where a clause may stop after "short" or after its object.
+_SHORT_CLAUSE_END = (
+    r"(?=\s*(?:$|[?.!,;:)？。、！]|\s(?:with|here|now|today|tomorrow|if|when|before|"
+    r"after|into|ahead|right\s+now|this\s+week|next\s+week)\b))"
+)
 _SHORT_INTENT_VERB = re.compile(
-    # An intent word governs "to short": "want to short", "stocks to short".
+    # An intent word governs "to short": "want to short", "how to short".
     # A bare preposition does not: "stick to short holding periods".
     r"\b(?:want|wanna|wants|wanted|need|needs|like|love|going|gonna|plan|planning|look|"
-    r"looking|try|trying|how|way|ways|time|when|where|what|which|whether|stocks?|names?|"
-    r"tickers?|candidates?|ideas?|ready|able|mean|means|learn|learning|wish|decided|not|"
-    r"me|us|much|shares)"
+    r"looking|try|trying|how|ways?|time|when|where|what|which|whether|ready|able|mean|means|"
+    r"learn|learning|wish|decided|not|me|us|much)"
     r"\s+to\s+"
     + _SHORT_VERB
+    # A noun before "to short" needs the clause to stop there: "best stocks to
+    # short now", not "rotate from stocks to short Treasuries".
+    + r"|\b(?:stocks?|names?|tickers?|candidates?|ideas?|shares)\s+to\s+"
+    + _SHORT_NOT_TERM
+    + _SHORT_CLAUSE_END
     # "let's short", "help me short".
     + r"|\b(?:let[’']?s|help\s+(?:me|us))\s+"
     + _SHORT_VERB
@@ -396,22 +411,19 @@ _SHORT_INTENT_VERB = re.compile(
     r"(?:i|we|you|they|one|someone)\s+" + _SHORT_VERB + r"|\b(?:i|we|you|they)\s+"
     r"(?:should|can|could|would|will|might|may|must|wanna)\s+" + _SHORT_VERB
 )
-# A report or list noun after the object or ticker asks for a brief document.
-_SHORT_REPORT_WORDS = (
-    r"(?:summary|summaries|reports?|lists?|overviews?|updates?|briefs?|explanations?|"
-    r"analys[ie]s|reviews?|notes?|checklists?|charts?|recaps?)"
-)
+# The whole request is "short <generic object>": "short a stock", "short the
+# market today". "Short stock market summary" and "Short IT sector" are not.
 _SHORT_INTENT_OBJECT = re.compile(
     r"^"
     + _SHORT_NOT_TERM
-    + r"\s+(?:a\s+stock|stocks?|it|this|that|the\s+(?:market|stock|ticker))\b"
-    + r"(?!\s+"
-    + _SHORT_REPORT_WORDS
-    + r"\b)"
+    + r"\s+(?:a\s+stock|stocks|it|(?:this|that|the)\s+(?:market|stock|ticker|rally|bounce)|"
+    r"this|that)\b" + _SHORT_CLAUSE_END
 )
 _SHORT_INTENT_SELL = re.compile(
-    r"\bshort[\s-]+(?:sell|sales?)(?![\w-])(?!\s+off\b)"
-    r"|\bsell(?:ing)?\s+" + _SHORT_VERB
+    r"\bshort[\s-]+(?:sell|sale)(?![\w-])(?!\s+off\b)"
+    + _SHORT_NOT_OPTIONS
+    + r"|\bsell(?:ing)?\s+"
+    + _SHORT_VERB
 )
 # Raw-query ticker form: "short" or "Short" (never all-caps "SHORT") followed by
 # an optional "$" and a ticker. Without "$" the ticker must be uppercase.
@@ -428,18 +440,23 @@ _SHORT_TICKER_STOPLIST = frozenset(
         "XLSX", "DOC", "DOCX", "HTML", "SEC", "FED", "ECB", "BOJ", "PM", "AM", "FYI",
         "YTD", "EPS", "RSI", "EMA", "SMA", "ATR", "MACD", "VWAP", "OTM", "ITM", "ATM",
         "PUT", "PUTS", "CALL", "CALLS", "KPI", "ROI", "DCA", "NISA", "ESG", "PE", "PL",
+        "MA", "WMA", "HMA", "DMA", "BB", "FX", "URL", "SWOT", "TL", "DR", "DD", "COT",
     }
 )  # fmt: skip
-# A determiner or intensifier before "short" marks an adjective ("a short TSLA recap").
-_SHORT_DETERMINER_BEFORE = re.compile(
-    r"(?:^|[^\w$])(?:a|an|the|one|very|quick|brief|some|any|my|your|this|that)\s*,?\s*$",
+# The word before "short" can make it an adjective or a position report ("a short
+# TSLA recap", "funds net short ES", "I am short NVDA"). Only the last few
+# characters are read, so a long query stays linear.
+_SHORT_TICKER_LOOKBACK = 16
+_SHORT_NOT_BEFORE_TICKER = re.compile(
+    r"(?:^|[^\w$])(?:a|an|the|one|very|super|really|quick|brief|and|some|any|my|your|our|"
+    r"this|that|it|net|am|is|are|was|were|be|been|being|stay|remain|already|currently)[ ,]{1,3}$",
     re.IGNORECASE,
 )
 # What may follow the ticker: the end of the clause or a trade qualifier. A noun
-# after it ("short TSLA earnings recap", "short RSI period") is not a trade.
+# after it ("short TSLA earnings recap", "short NVDA stock summary") is not a trade.
 _SHORT_TICKER_AFTER = re.compile(
-    r"\s*(?:$|[?.!,;:)]|\s(?:with|at|here|now|today|tomorrow|if|when|before|after|into|"
-    r"ahead|and|or|stock|shares|this|next)\b)",
+    r"[ \t]*(?:$|[?.!,;:)？。、！]|[ \t](?:with|here|now|today|tomorrow|if|when|before|"
+    r"after|into|ahead|above|below)\b|[ \t]at[ \t]+\$?\d)",
     re.IGNORECASE,
 )
 
@@ -452,7 +469,8 @@ def _has_short_ticker(raw: str) -> bool:
         base = sym.split(".")[0]
         if not sym.isupper() or len(base) < 2 or base in _SHORT_TICKER_STOPLIST:
             continue
-        if _SHORT_DETERMINER_BEFORE.search(raw[: match.start()]):
+        before = raw[max(0, match.start() - _SHORT_TICKER_LOOKBACK) : match.start()]
+        if _SHORT_NOT_BEFORE_TICKER.search(before):
             continue
         if _SHORT_TICKER_AFTER.match(raw, match.end()):
             return True
