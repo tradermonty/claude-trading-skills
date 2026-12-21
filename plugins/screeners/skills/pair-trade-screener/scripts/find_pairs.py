@@ -53,7 +53,11 @@ from _report_provenance import capture, documented
 from evaluation_coverage import SCHEMA_VERSION, validate_evaluation_coverage
 from pair_fmp_client import FMPClient
 from scipy import stats
-from statsmodels_support import MissingDependencyError, require_statsmodels
+from statsmodels_support import (
+    MissingDependencyError,
+    require_engle_granger,
+    require_statsmodels,
+)
 
 # =============================================================================
 # FMP API Functions
@@ -317,17 +321,18 @@ def calculate_beta(prices_a, prices_b):
 
 
 def test_cointegration(prices_a, prices_b, beta):
-    """Test for cointegration using Augmented Dickey-Fuller test"""
-    _, adfuller = require_statsmodels()
+    """Test for cointegration using the Engle-Granger two-step test.
 
-    # ADF test
+    The spread is the residual of a regression fitted on the same data, so the
+    statistic is compared with Engle-Granger critical values (MacKinnon, two
+    variables with a constant) rather than the plain ADF unit-root values.
+    """
+    engle_granger = require_engle_granger()
+
     try:
         aligned_a, aligned_b = _align_finite_prices(prices_a, prices_b)
         spread = aligned_a - (beta * aligned_b)
-        result = adfuller(spread, maxlag=1, regression="c")
-        adf_statistic = result[0]
-        p_value = result[1]
-        critical_values = result[4]
+        adf_statistic, p_value, critical_values = engle_granger(spread)
 
         return {
             "adf_statistic": adf_statistic,
@@ -458,8 +463,12 @@ def _evaluate_pair(symbol_a, symbol_b, prices_a, prices_b, min_correlation):
     }
 
 
-def screen_all_pairs(price_data, min_correlation=0.70, failures=None):
-    """Screen all possible pairs from price data"""
+def screen_all_pairs(price_data, min_correlation=0.70, failures=None, counts=None):
+    """Screen all possible pairs from price data.
+
+    ``counts`` (optional dict) receives ``pairs_tested``: the number of pairs that
+    reached the cointegration test after the correlation filter.
+    """
     print("\n[3/5] Calculating correlations and testing pairs...")
 
     symbols = list(price_data.keys())
@@ -469,6 +478,7 @@ def screen_all_pairs(price_data, min_correlation=0.70, failures=None):
     print(f"  → Minimum correlation: {min_correlation}")
 
     pairs_analyzed = 0
+    pairs_tested = 0
     cointegrated_pairs = []
 
     # Analyze all combinations
@@ -487,9 +497,13 @@ def screen_all_pairs(price_data, min_correlation=0.70, failures=None):
                 failures["analysis_failed"] += 1
             continue
 
+        if result:
+            pairs_tested += 1
         if result and result["is_cointegrated"]:
             cointegrated_pairs.append(result)
 
+    if counts is not None:
+        counts["pairs_tested"] = pairs_tested
     if failures is None:
         print(f"\n  → Found {len(cointegrated_pairs)} cointegrated pairs")
 
@@ -560,11 +574,12 @@ def pair_coverage(symbols, price_data, failures):
     return block
 
 
-def save_results(pairs, output_file, price_basis=None, coverage=None):
+def save_results(pairs, output_file, price_basis=None, coverage=None, pairs_tested=None):
     """Save results to JSON file.
 
     ``price_basis`` (symbol -> "dividend_adjusted" | "adj_close" | "close") is
-    recorded under ``metadata.price_basis`` when given.
+    recorded under ``metadata.price_basis`` when given. ``pairs_tested`` records
+    how many pairs reached the cointegration test (multiple-testing context).
     """
     print(f"\n[5/5] Saving results to {output_file}...")
 
@@ -574,9 +589,12 @@ def save_results(pairs, output_file, price_basis=None, coverage=None):
             "total_pairs": len(pairs),
             "cointegrated_pairs": sum(1 for p in pairs if p["is_cointegrated"]),
             "active_signals": sum(1 for p in pairs if p["signal"] != "NONE"),
+            "cointegration_test": "engle_granger",
         },
         "pairs": pairs,
     }
+    if pairs_tested is not None:
+        output_data["metadata"]["pairs_tested"] = pairs_tested
     if coverage is not None:
         output_data["evaluation_coverage"] = coverage
     if price_basis is not None:
@@ -596,7 +614,7 @@ def save_results(pairs, output_file, price_basis=None, coverage=None):
         print(f"  → Active signals: {output_data['metadata']['active_signals']}")
 
 
-def print_summary(pairs, coverage=None):
+def print_summary(pairs, coverage=None, pairs_tested=None):
     """Print summary to console"""
     print("\n" + "=" * 70)
     print("PAIR TRADING SCREEN SUMMARY")
@@ -620,6 +638,14 @@ def print_summary(pairs, coverage=None):
         reasons = coverage["not_evaluated_reasons"]
         if reasons:
             print("Not evaluated: " + ", ".join(f"{k}={v}" for k, v in reasons.items()))
+    if pairs_tested is not None:
+        print(f"Pairs tested: {pairs_tested}")
+        if pairs_tested > 1:
+            print(
+                f"Multiple-testing note: {pairs_tested} pairs were tested at the 5% "
+                f"Engle-Granger level; about {0.05 * pairs_tested:.1f} false positives are "
+                "expected by chance. Confirm candidates out of sample."
+            )
     print(f"Pairs with trade signals: {len(with_signals)}")
 
     if with_signals:
@@ -765,11 +791,19 @@ Examples:
         print("\nERROR: Need at least 2 stocks with valid data", file=sys.stderr)
         sys.exit(_emit_zero_result(explain_too_few_series(price_data)))
 
-    pairs = screen_all_pairs(price_data, args.min_correlation, failures)
+    pair_counts = {"pairs_tested": 0}
+    pairs = screen_all_pairs(price_data, args.min_correlation, failures, pair_counts)
     coverage = pair_coverage(symbols, price_data, failures)
     ranked_pairs = rank_pairs(pairs) if pairs else []
-    save_results(ranked_pairs, args.output, summarize_price_basis(price_data), coverage)
-    print_summary(ranked_pairs, coverage)
+    pairs_tested = pair_counts["pairs_tested"]
+    save_results(
+        ranked_pairs,
+        args.output,
+        summarize_price_basis(price_data),
+        coverage,
+        pairs_tested=pairs_tested,
+    )
+    print_summary(ranked_pairs, coverage, pairs_tested=pairs_tested)
 
     if not ranked_pairs:
         code = _emit_zero_result(explain_empty_pairs(coverage))

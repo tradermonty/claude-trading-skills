@@ -34,7 +34,11 @@ import numpy as np
 import pandas as pd
 from pair_fmp_client import FMPClient
 from scipy import stats
-from statsmodels_support import MissingDependencyError, require_statsmodels
+from statsmodels_support import (
+    MissingDependencyError,
+    require_engle_granger,
+    require_statsmodels,
+)
 
 # =============================================================================
 # FMP API Functions
@@ -119,16 +123,21 @@ def calculate_hedge_ratio(prices_a, prices_b):
 
 
 def test_cointegration(spread):
-    """Test for cointegration using ADF test"""
-    _, adfuller = require_statsmodels()
+    """Test for cointegration using the Engle-Granger two-step test.
+
+    The spread is the residual of a regression fitted on the same data, so the
+    statistic is compared with Engle-Granger critical values (MacKinnon, two
+    variables with a constant) rather than the plain ADF unit-root values.
+    """
+    engle_granger = require_engle_granger()
 
     try:
-        result = adfuller(spread, maxlag=1, regression="c")
+        adf_statistic, p_value, critical_values = engle_granger(spread)
         return {
-            "adf_statistic": result[0],
-            "p_value": result[1],
-            "critical_values": result[4],
-            "is_cointegrated": bool(result[1] < 0.05),
+            "adf_statistic": adf_statistic,
+            "p_value": p_value,
+            "critical_values": critical_values,
+            "is_cointegrated": bool(p_value < 0.05),
         }
     except Exception as e:
         print(f"ERROR: Cointegration test failed: {e}", file=sys.stderr)
@@ -296,7 +305,7 @@ def print_analysis_report(
     print(f"  Hedge Ratio (Beta): {beta_result['beta']:.4f}")
 
     # Cointegration Results
-    print("\n[ COINTEGRATION TEST ]")
+    print("\n[ ENGLE-GRANGER COINTEGRATION TEST ]")
     print(f"  ADF Statistic: {coint_result['adf_statistic']:.4f}")
     print(f"  P-value: {coint_result['p_value']:.4f}")
     print("  Critical Values:")
@@ -304,13 +313,13 @@ def print_analysis_report(
         print(f"    {key}: {value:.4f}")
 
     if coint_result["is_cointegrated"]:
-        print("  Result: ✅ COINTEGRATED (p < 0.05)")
+        print("  Result: ✅ COINTEGRATED (Engle-Granger p < 0.05)")
         if coint_result["p_value"] < 0.01:
             print("  Strength: ★★★ Very Strong")
         else:
             print("  Strength: ★★ Moderate")
     else:
-        print("  Result: ❌ NOT COINTEGRATED (p ≥ 0.05)")
+        print("  Result: ❌ NOT COINTEGRATED (Engle-Granger p ≥ 0.05)")
 
     # Mean Reversion
     print("\n[ MEAN REVERSION ]")

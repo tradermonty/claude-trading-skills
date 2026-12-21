@@ -44,7 +44,7 @@ Example user requests:
 
 - Python 3.9 or newer
 - An FMP API key with access to the company screener and historical-price endpoints
-- `statsmodels>=0.14,<0.15` for ADF and autoregression calculations
+- `statsmodels>=0.14,<0.15` for Engle-Granger cointegration and autoregression calculations
 
 Set the API key without placing it on the command line or in a committed file:
 
@@ -178,18 +178,27 @@ Beta indicates the share hedge ratio from price-level OLS (`Price_A = alpha + Be
 - Cointegrated pairs mean-revert predictably
 - Non-cointegrated pairs may diverge permanently
 
-**Augmented Dickey-Fuller (ADF) Test:**
+**Engle-Granger Cointegration Test:**
 
 For each correlated pair:
-1. Calculate spread: `Spread = Price_A - (Beta × Price_B)`
-2. Run ADF test on spread series
-3. Check p-value: p < 0.05 indicates cointegration (reject null hypothesis of unit root)
-4. Extract ADF statistic for strength ranking
+1. Estimate the hedge ratio by OLS: `Spread = Price_A - (Beta × Price_B)`
+2. Run the augmented Engle-Granger two-step test on the spread. The spread is a
+   regression residual fitted on the same data, so the ADF statistic is compared
+   with Engle-Granger critical values (MacKinnon, two variables with a constant:
+   about -3.35 at 5%, against -2.87 for a plain unit-root ADF test).
+3. Check p-value: p < 0.05 indicates cointegration (reject null hypothesis of no
+   cointegration)
+4. Extract the ADF statistic and Engle-Granger critical values for strength ranking
 
-**Cointegration Interpretation:**
+**Cointegration Interpretation (Engle-Granger p-value):**
 - p-value < 0.01: Very strong cointegration (★★★)
 - p-value 0.01-0.05: Moderate cointegration (★★)
 - p-value > 0.05: No cointegration (exclude)
+
+**Multiple testing:** the screen reports `pairs_tested` (pairs that reached the
+cointegration test after the correlation filter). At the 5% level, about 5% of
+unrelated pairs are flagged by chance, so with many pairs tested some candidates
+are false positives. Confirm candidates out of sample before trading.
 
 **Half-Life Calculation:**
 
@@ -204,17 +213,13 @@ Half-Life = -log(2) / log(mean_reversion_coefficient)
 
 **Python Implementation:**
 ```python
-from statsmodels.tsa.stattools import adfuller
+from statsmodels.tsa.stattools import coint
 
-# Calculate spread
-spread = price_a - (beta * price_b)
-
-# ADF test
-result = adfuller(spread)
-adf_stat = result[0]
-p_value = result[1]
-
-# Interpret
+# Engle-Granger test (constant trend, one lag); p-value uses the cointegration
+# critical values for two variables with a constant
+statistic, p_value, critical_values = coint(
+    price_a, price_b, trend="c", maxlag=1, autolag=None
+)
 is_cointegrated = p_value < 0.05
 ```
 
@@ -284,7 +289,9 @@ Show evaluated / total requested pairs and the verdict beside the match count.
 Use only the evaluated subset for rankings. If coverage is incomplete and
 there are no matches, report **undetermined** and explain the missing evidence.
 Each pair includes the correlation, hedge ratio,
-ADF result, half-life, current z-score, signal, and generation timestamp. Progress
+Engle-Granger ADF statistic and critical values, half-life, current z-score, signal,
+and generation timestamp. `metadata.pairs_tested` records how many pairs reached
+the cointegration test and `metadata.cointegration_test` is `engle_granger`. Progress
 and a ranked summary are written to stdout. File-system errors produce a concise
 stderr message and a nonzero exit.
 
@@ -300,7 +307,7 @@ two distinct symbols in a custom list. Missing
 
 **Minimum Requirements for Valid Pair:**
 - ✓ Correlation ≥ 0.70 over 2-year period
-- ✓ Cointegration p-value < 0.05 (ADF test)
+- ✓ Cointegration p-value < 0.05 (Engle-Granger test)
 - ✓ Spread stationarity confirmed
 - ✓ Half-life < 90 days
 - ✓ No structural breaks in recent 6 months
@@ -349,7 +356,7 @@ Comprehensive guide to statistical arbitrage and pair trading:
 
 Deep dive into cointegration testing:
 - **What is Cointegration?**: Intuitive explanation
-- **ADF Test**: Step-by-step procedure
+- **Engle-Granger Test**: Step-by-step procedure
 - **P-Value Interpretation**: Statistical significance thresholds
 - **Half-Life Estimation**: AR(1) model approach
 - **Structural Breaks**: Testing for regime changes
@@ -378,7 +385,7 @@ Read `references/common_use_cases.md` for three worked use cases: technology sec
 
 Solutions:
 - Expand universe (lower market cap threshold)
-- Relax cointegration p-value to 0.10
+- Relax cointegration p-value to 0.10 (treat results as exploratory and confirm out of sample)
 - Try different sectors (Utilities often cointegrate well)
 - Increase lookback period to 3 years
 

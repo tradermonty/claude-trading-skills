@@ -4,7 +4,7 @@
 
 1. [What is Cointegration?](#what-is-cointegration)
 2. [Cointegration vs Correlation](#cointegration-vs-correlation)
-3. [Augmented Dickey-Fuller (ADF) Test](#augmented-dickey-fuller-adf-test)
+3. [Engle-Granger Cointegration Test](#engle-granger-cointegration-test)
 4. [Practical Implementation](#practical-implementation)
 5. [Interpreting Results](#interpreting-results)
 6. [Half-Life Estimation](#half-life-estimation)
@@ -132,15 +132,15 @@ Use both as filters:
 
 ---
 
-## Augmented Dickey-Fuller (ADF) Test
+## Engle-Granger Cointegration Test
 
 ### Purpose
 
-The ADF test determines whether a time series has a **unit root** (non-stationary) or is stationary.
+The spread is the residual of a regression fitted on the same data (the hedge ratio is estimated from those prices), so it looks more stationary than an observed series. The **Engle-Granger** two-step test therefore uses its own critical values: the ADF statistic on the residual is compared with MacKinnon's cointegration critical values for two variables with a constant (about **-3.35 at 5%**, against -2.87 for a plain unit-root ADF test).
 
 **Hypotheses:**
-- **Null (H0)**: Series has unit root (non-stationary)
-- **Alternative (H1)**: Series is stationary
+- **Null (H0)**: No cointegration (the spread has a unit root)
+- **Alternative (H1)**: The spread is stationary (the pair is cointegrated)
 
 **For pair trading:**
 - Test the **spread** (not individual prices)
@@ -153,19 +153,21 @@ The ADF test determines whether a time series has a **unit root** (non-stationar
 spread = price_A - (beta * price_B)
 ```
 
-**Step 2: Run ADF Test**
+**Step 2: Run the Engle-Granger Test**
 ```python
-from statsmodels.tsa.stattools import adfuller
+from statsmodels.tsa.stattools import coint
 
-result = adfuller(spread, maxlag=1, regression='c')
-adf_statistic = result[0]
-p_value = result[1]
-critical_values = result[4]
+# Engle-Granger: constant in the cointegrating regression, one lag
+statistic, p_value, critical_values = coint(
+    price_A, price_B, trend='c', maxlag=1, autolag=None
+)
 ```
+
+The skill's scripts use the equivalent form: demean the OLS spread, run `adfuller(demeaned, maxlag=1, autolag=None, regression='n')`, and evaluate the statistic with `statsmodels.tsa.adfvalues.mackinnonp(statistic, regression='c', N=2)` and `mackinnoncrit(N=2, regression='c', nobs=n-1)`.
 
 **Parameters:**
 - `maxlag=1`: Number of lags (typically 1 for daily data)
-- `regression='c'`: Include constant term (drift)
+- `trend='c'`: Constant in the cointegrating regression (Engle-Granger N=2 critical values)
 - Alternatives: `'ct'` (constant + trend), `'n'` (no constant)
 
 **Step 3: Interpret Results**
@@ -176,9 +178,9 @@ else:
     print("Fail to reject null → Not cointegrated")
 ```
 
-### ADF Test Equation
+### ADF Regression on the Residual
 
-The ADF test estimates:
+The ADF regression on the demeaned spread (no constant, since the residual already has mean zero) estimates:
 ```
 ΔSpread(t) = α + β*Spread(t-1) + Σ(γ_i * ΔSpread(t-i)) + ε(t)
 ```
@@ -200,20 +202,22 @@ ADF = β / SE(β)
 
 ### Critical Values
 
-**Standard Critical Values (constant, no trend):**
+**Engle-Granger Critical Values (two variables, constant, MacKinnon):**
 
-| Significance Level | Critical Value |
-|--------------------|----------------|
-| 1% | -3.43 |
-| 5% | -2.86 |
-| 10% | -2.57 |
+| Significance Level | Critical Value (approx.) |
+|--------------------|--------------------------|
+| 1% | -3.90 |
+| 5% | -3.35 |
+| 10% | -3.06 |
+
+Values depend on the sample size; the scripts report the exact values.
 
 **Example:**
 ```
-ADF Statistic: -3.75
-Critical Value (5%): -2.86
+ADF Statistic: -4.20
+Engle-Granger Critical Value (5%): -3.35
 
-Since -3.75 < -2.86 → Reject null → Stationary
+Since -4.20 < -3.35 → Reject null → Cointegrated
 ```
 
 ---
@@ -225,7 +229,7 @@ Since -3.75 < -2.86 → Reject null → Stationary
 ```python
 import pandas as pd
 import numpy as np
-from statsmodels.tsa.stattools import adfuller
+
 from scipy import stats
 
 # Step 1: Load price data
@@ -242,13 +246,12 @@ print(f"Correlation: {r_value:.4f}")
 # Step 3: Calculate spread
 spread = prices_A - (beta * prices_B)
 
-# Step 4: Run ADF test
-adf_result = adfuller(spread, maxlag=1, regression='c')
-
-adf_statistic = adf_result[0]
-p_value = adf_result[1]
-critical_values = adf_result[4]
-n_lags = adf_result[2]
+# Step 4: Run the Engle-Granger test
+adf_statistic, p_value, eg_critical = coint(
+    prices_A, prices_B, trend='c', maxlag=1, autolag=None
+)
+critical_values = {"1%": eg_critical[0], "5%": eg_critical[1], "10%": eg_critical[2]}
+n_lags = 1
 
 # Step 5: Display results
 print("\n=== Cointegration Test Results ===")
@@ -326,8 +329,8 @@ slope, intercept, r_value, p_value, std_err = stats.linregress(prices_MSFT, pric
 beta = slope
 spread = prices_AAPL - (beta * prices_MSFT)
 
-adf_result = adfuller(spread, maxlag=1)
-print(f"AAPL/MSFT Cointegration p-value: {adf_result[1]:.4f}")
+_, p_value, _ = coint(prices_AAPL, prices_MSFT, trend="c", maxlag=1, autolag=None)
+print(f"AAPL/MSFT Engle-Granger p-value: {p_value:.4f}")
 ```
 
 ---
@@ -352,23 +355,22 @@ print(f"AAPL/MSFT Cointegration p-value: {adf_result[1]:.4f}")
 
 ### ADF Statistic Interpretation
 
-**More negative = stronger cointegration:**
+**More negative = stronger evidence against no cointegration.** Compare the statistic with the Engle-Granger critical values (about -3.35 at 5%), not the plain ADF values:
 
 ```
-ADF < -4.0: Very strong (★★★★)
-ADF -3.5 to -4.0: Strong (★★★)
-ADF -3.0 to -3.5: Moderate (★★)
-ADF -2.5 to -3.0: Weak (★)
-ADF > -2.5: Not cointegrated (☆)
+ADF < -4.2: Very strong (p < 0.01, ★★★)
+ADF -4.2 to -3.9: Strong (p near 0.01, ★★★)
+ADF -3.9 to -3.35: Moderate (p 0.01-0.05, ★★)
+ADF > -3.35: Not significant at 5% (exclude, ☆)
 ```
 
 **Example Rankings:**
 
 ```python
-Pair A: ADF = -4.25, p = 0.002 → ★★★★ (Best)
-Pair B: ADF = -3.65, p = 0.018 → ★★★ (Excellent)
-Pair C: ADF = -2.95, p = 0.042 → ★★ (Good)
-Pair D: ADF = -2.45, p = 0.125 → ☆ (Reject)
+Pair A: ADF = -4.40, p = 0.002 → ★★★ (Best)
+Pair B: ADF = -4.05, p = 0.018 → ★★ (Good)
+Pair C: ADF = -3.40, p = 0.042 → ★★ (Good)
+Pair D: ADF = -2.95, p = 0.125 → ☆ (Reject)
 ```
 
 ### Common Mistakes
@@ -381,18 +383,17 @@ adf_result = adfuller(prices_A)  # ❌ Will always fail (prices are random walks
 
 **Correct:**
 ```python
-# RIGHT: Test if SPREAD is stationary
-spread = prices_A - (beta * prices_B)
-adf_result = adfuller(spread)  # ✅ Tests for cointegration
+# RIGHT: Test if SPREAD is stationary with Engle-Granger critical values
+_, p_value, _ = coint(prices_A, prices_B, trend='c', maxlag=1, autolag=None)
 ```
 
 **Mistake 2: Ignoring Lag Selection**
 ```python
 # WRONG: Using too many lags (overfitting)
-adf_result = adfuller(spread, maxlag=20)  # ❌ Too complex
+coint(prices_A, prices_B, trend='c', maxlag=20, autolag=None)  # ❌ Too complex
 
 # RIGHT: Use simple lag structure
-adf_result = adfuller(spread, maxlag=1)  # ✅ Appropriate for daily data
+coint(prices_A, prices_B, trend='c', maxlag=1, autolag=None)  # ✅ Appropriate for daily data
 ```
 
 **Mistake 3: Confusing Correlation with Cointegration**
@@ -555,11 +556,7 @@ for i in range(252, len(prices_A)):
     window_A = prices_A[i-252:i]
     window_B = prices_B[i-252:i]
 
-    slope, intercept = stats.linregress(window_B, window_A)[:2]
-    spread_window = window_A - (slope * window_B)
-
-    adf_result = adfuller(spread_window, maxlag=1)
-    pvalue = adf_result[1]
+    _, pvalue, _ = coint(window_A, window_B, trend="c", maxlag=1, autolag=None)
     rolling_pvalues.append(pvalue)
 
 # Plot rolling p-values
@@ -717,7 +714,7 @@ Before trading a pair, verify:
 ### Statistical Checklist
 - [ ] Correlation ≥ 0.70 (preferably ≥ 0.80)
 - [ ] Cointegration p-value < 0.05 (preferably < 0.03)
-- [ ] ADF statistic < -3.0
+- [ ] ADF statistic below the Engle-Granger 5% critical value (about -3.35)
 - [ ] Half-life 20-60 days
 - [ ] No structural breaks in recent 6 months
 

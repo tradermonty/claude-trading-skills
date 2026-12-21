@@ -205,21 +205,23 @@ beta = slope  # Hedge ratio
 
 ### Step 4: Cointegration Testing
 
-**Augmented Dickey-Fuller (ADF) Test:**
+**Engle-Granger Two-Step Test:**
 
-Tests null hypothesis: "Spread has unit root (non-stationary)"
+Tests null hypothesis: "No cointegration (the spread has a unit root)". The hedge
+ratio is estimated by OLS on the same data, so the ADF statistic on the residual is
+evaluated with MacKinnon's Engle-Granger critical values for two variables with a
+constant (about -3.35 at 5%), not the plain ADF values (-2.87 at 5%).
 
 ```python
-from statsmodels.tsa.stattools import adfuller
+from statsmodels.tsa.stattools import coint
 
 # Calculate spread
 spread = prices_A - (beta * prices_B)
 
-# ADF test
-result = adfuller(spread, maxlag=1, regression='c')
-adf_statistic = result[0]
-p_value = result[1]
-critical_values = result[4]
+# Engle-Granger test (constant, one lag)
+statistic, p_value, critical_values = coint(
+    prices_A, prices_B, trend='c', maxlag=1, autolag=None
+)
 
 # Interpret
 is_cointegrated = p_value < 0.05
@@ -231,12 +233,15 @@ is_cointegrated = p_value < 0.05
 - **p > 0.05**: No cointegration (fail to reject null)
 
 **Critical Values:**
-- ADF stat < critical value (1%) → Very strong evidence
-- ADF stat < critical value (5%) → Moderate evidence
-- ADF stat > critical value (10%) → Weak evidence
+- ADF stat < Engle-Granger critical value (1%) → Very strong evidence
+- ADF stat < Engle-Granger critical value (5%) → Moderate evidence
+- ADF stat > Engle-Granger critical value (10%) → Weak evidence
+
+**Multiple testing:** when many pairs are tested at the 5% level, about 5% of
+unrelated pairs are flagged by chance. The screener reports how many pairs were
+tested (`pairs_tested`) and candidates should be confirmed out of sample.
 
 **Alternative Cointegration Tests:**
-- **Engle-Granger Two-Step**: Similar to ADF
 - **Johansen Test**: Multi-variate cointegration (for >2 stocks)
 - **Phillips-Ouliaris Test**: More robust to structural breaks
 

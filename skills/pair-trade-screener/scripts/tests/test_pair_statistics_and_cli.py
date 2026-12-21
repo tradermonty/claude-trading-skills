@@ -58,6 +58,60 @@ def test_find_pairs_runs_real_cointegration_and_half_life():
     assert find_pairs.calculate_half_life(result["spread"]) > 0
 
 
+def test_find_pairs_engle_granger_matches_statsmodels_coint():
+    from statsmodels.tsa.stattools import coint
+
+    prices_a, prices_b = _cointegrated_prices()
+    beta = find_pairs.calculate_beta(prices_a, prices_b)["beta"]
+
+    result = find_pairs.test_cointegration(prices_a, prices_b, beta)
+    coint_t, coint_p, coint_crit = coint(
+        prices_a.to_numpy(), prices_b.to_numpy(), trend="c", maxlag=1, autolag=None
+    )
+
+    assert result["adf_statistic"] == pytest.approx(coint_t, abs=1e-6)
+    assert result["p_value"] == pytest.approx(coint_p, abs=1e-8)
+    assert result["critical_value_5pct"] == pytest.approx(coint_crit[1], abs=1e-6)
+    assert result["critical_value_5pct"] < -3.0  # Engle-Granger, not the -2.87 ADF value
+
+
+def test_independent_random_walks_are_flagged_near_the_nominal_rate():
+    rng = np.random.default_rng(2)
+    pairs, observations = 200, 500
+    flagged = 0
+    for _ in range(pairs):
+        a = np.cumsum(rng.normal(0, 1, observations))
+        b = np.cumsum(rng.normal(0, 1, observations))
+        beta = np.polyfit(b, a, 1)[0]
+        result = find_pairs.test_cointegration(pd.Series(a), pd.Series(b), beta)
+        assert result is not None
+        flagged += int(result["is_cointegrated"])
+    rate = flagged / pairs
+    # Nominal 5% Engle-Granger size; the plain ADF critical value flags ~14%.
+    assert 0.015 <= rate <= 0.09, rate
+
+
+def test_screen_all_pairs_records_pairs_tested_and_summary_notes_multiple_testing(tmp_path, capsys):
+    prices_a, prices_b = _cointegrated_prices()
+    counts = {}
+    results = find_pairs.screen_all_pairs(
+        {"AAA": prices_a, "BBB": prices_b}, min_correlation=0.5, counts=counts
+    )
+    assert [result["pair"] for result in results] == ["AAA/BBB"]
+    assert counts["pairs_tested"] == 1
+
+    out = tmp_path / "out.json"
+    find_pairs.save_results(results, str(out), pairs_tested=40)
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert payload["metadata"]["pairs_tested"] == 40
+    assert payload["metadata"]["cointegration_test"] == "engle_granger"
+
+    find_pairs.print_summary(results, pairs_tested=40)
+    printed = capsys.readouterr().out
+    assert "Pairs tested: 40" in printed
+    assert "Multiple-testing note: 40 pairs were tested at the 5% Engle-Granger level" in printed
+
+
 def test_analyze_spread_runs_real_statistics():
     prices_a, prices_b = _cointegrated_prices()
     beta = analyze_spread.calculate_hedge_ratio(prices_a, prices_b)
@@ -161,7 +215,7 @@ def test_statistical_api_reports_missing_dependency(monkeypatch, module):
     def missing_dependency():
         raise RuntimeError("statsmodels dependency missing")
 
-    monkeypatch.setattr(module, "require_statsmodels", missing_dependency)
+    monkeypatch.setattr(module, "require_engle_granger", missing_dependency)
     prices_a, prices_b = _cointegrated_prices()
 
     with pytest.raises(RuntimeError, match="statsmodels dependency missing"):
@@ -275,6 +329,8 @@ def test_find_pairs_writes_empty_json_when_no_pairs_are_found(monkeypatch, tmp_p
         "total_pairs": 0,
         "cointegrated_pairs": 0,
         "active_signals": 0,
+        "cointegration_test": "engle_granger",
+        "pairs_tested": 0,
         "price_basis": {"AAA": "unknown", "BBB": "unknown"},
     }
     assert payload["pairs"] == []
