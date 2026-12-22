@@ -1303,6 +1303,35 @@ class TestSkillFlagNavOrderAssignment:
         assert not (docs_dir / "en" / "skills" / "alpha-skill.md").exists()
         assert not (docs_dir / "en" / "skills" / "beta-skill.md").exists()
 
+    def test_scoped_check_uses_global_order_but_only_checks_target(self, tmp_path, capsys):
+        skills = tmp_path / "skills"
+        docs = tmp_path / "docs"
+        for name in ("alpha-skill", "beta-skill", "gamma-target"):
+            self._make_skill(skills, name)
+        args = [
+            "--skills-dir",
+            str(skills),
+            "--docs-dir",
+            str(docs),
+            "--skill",
+            "gamma-target",
+        ]
+        assert main(args) == 0
+        capsys.readouterr()
+
+        # Other skills affect numbering even though their pages are absent.
+        assert main([*args, "--check"]) == 0
+        assert capsys.readouterr().err.count("gamma-target.md matches") == 2
+
+        page = docs / "ja" / "skills" / "gamma-target.md"
+        wrong = page.read_text().replace(
+            f"nav_order: {NAV_ORDER_START + 2}", f"nav_order: {NAV_ORDER_START}"
+        )
+        page.write_text(wrong)
+        assert main([*args, "--check"]) == 1
+        assert f"DRIFT: {page} differs" in capsys.readouterr().err
+        assert page.read_text() == wrong
+
     def test_skill_flag_matches_full_scan_check_nav_order(self, tmp_path, capsys):
         """The nav_order a `--skill`-scoped run assigns must equal what a
         subsequent full-repo `--check` run would independently compute --
