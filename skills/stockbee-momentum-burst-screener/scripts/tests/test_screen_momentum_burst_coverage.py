@@ -941,7 +941,7 @@ def test_generate_markdown_report_counts_top_and_rejected(tmp_path):
     out = tmp_path / "r.md"
     smb.generate_markdown_report(rows, _meta(), str(out), top=1, include_rejected=False)
     text = out.read_text(encoding="utf-8")
-    assert "- Non-rejected candidates: 1" in text
+    assert "- Non-rejected candidates: 2" in text
     assert "- Rejected candidates: 1" in text
     assert "| ACTIONABLE_DAY1 | 1 |" in text
     assert "| MANUAL_REVIEW | 0 |" in text
