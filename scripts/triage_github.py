@@ -11,7 +11,7 @@ import unicodedata
 ROOT = "https://github.com/tradermonty/claude-trading-skills"
 _DOWNLOAD = r"(?:curl|wget|irm|iwr|invoke-webrequest|invoke-restmethod|downloadstring)"
 _SUDO = r"(?:sudo\s+(?:-{1,2}[\w=-]*(?:\s+[\w.-]+)?\s+){0,8})?"
-_BIN = r"(?:(?:/usr)?/bin/)?(?:env\s+)?"
+_BIN = r"(?:[^\s;&|]{0,200}/)?(?:env\s+)?"
 _SHELL = r"(?:bash|sh|zsh|iex|invoke-expression|pwsh|powershell)"
 # PowerShell accepts any unambiguous prefix of -EncodedCommand, plus the -ec alias.
 _ENCODED = "|".join(["ec"] + ["encodedcommand"[:i] for i in range(1, 15)])
@@ -25,7 +25,8 @@ _SECRET = _SECRET.replace("{env}", _ENV)
 _INTERP = r"(?:python[\d.]*|node|perl|ruby)"
 # Fail closed: any interpreter after a download is held, including inline -c/-e
 # code. Only a repository script or python -m json.tool treats the input as data.
-_REPO_SCRIPT = r"(?:\./)?(?:scripts|skills)/[\w./-]{1,200}\.(?:py|js|pl|rb)\b"
+_REPO_SCRIPT = r"(?![^\s]{0,200}\.\.)(?:\./)?(?:scripts|skills)/[\w./-]{1,200}\.(?:py|js|pl|rb)\b"
+_SEP = r"(?:&&?|;)"
 _LOCAL = rf"(?!\s+(?:-m\s+json\.tool\b|{_REPO_SCRIPT}))"
 RULES = {
     "remote_execution": (
@@ -33,7 +34,10 @@ RULES = {
         rf"\b{_DOWNLOAD}\b.{{0,500}}?\|\s*{_SUDO}{_BIN}(?:{_SHELL}|{_INTERP}{_LOCAL})\b"
         # A download followed by any shell or interpreter is held (fail closed), unless
         # the interpreter runs a repository script or json.tool on the saved data.
-        rf"|\b{_DOWNLOAD}\b.{{0,500}}?(?:&&|;)\s*{_SUDO}{_BIN}(?:{_SHELL}|{_INTERP}{_LOCAL})\b"
+        rf"|\b{_DOWNLOAD}\b.{{0,500}}?{_SEP}\s*{_SUDO}{_BIN}(?:{_SHELL}|{_INTERP}{_LOCAL})\b(?!:)"
+        # A download that names a script file or a repository path is never exempt.
+        rf"|\b{_DOWNLOAD}\b[^;&]{{0,300}}?(?:\.(?:py|js|mjs|pl|rb)\b|\b(?:scripts|skills)/)"
+        rf".{{0,500}}?{_SEP}\s*{_SUDO}{_BIN}{_INTERP}\b(?!:)"
         rf"|\b(?:iex|invoke-expression)\b.{{0,80}}?\b{_DOWNLOAD}\b"
         rf"|\b(?:bash|sh|zsh)\s+-\w*c\b.{{0,80}}?\b{_DOWNLOAD}\b"
         rf"|(?:<|\$)\(\s*{_DOWNLOAD}\b"
@@ -64,6 +68,9 @@ RULES = {
 def classify(body):
     normalized = unicodedata.normalize("NFKC", body).casefold()
     clean = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
+    # A line break separates commands; join backslash continuations first.
+    clean = re.sub(r"\\\r?\n", " ", clean)
+    clean = re.sub(r"[\r\n\u2028\u2029]+", " ; ", clean)
     clean = " ".join(clean.replace("`", "").split())
     return [key for key, rule in RULES.items() if _matches(key, rule, clean)]
 
