@@ -7,6 +7,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 - breadth-chart-analyst uses its existing OpenCV dependency for right-edge crops and markers. The CI lock and skill no longer require Pillow.
 
 - Skill maintenance reports a reviewer timeout as a failed automatic score instead of aborting with a traceback, including when the Python fallback times out (#1219).
+- kanchi-dividend-review-monitor: reject malformed input JSON and non-object holdings with a clear CLI error instead of a traceback (#1230). Rebuilt the package and plugin copy.
 
 - Kanchi review queue validates calendar dates before naming outputs. The CANSLIM endpoint probe omits raw provider messages and limits displayed holder data to numeric fields.
 
