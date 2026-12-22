@@ -93,10 +93,10 @@ The default rules are:
 
 | Rule | Default | Triggered State | Release |
 |------|---------|-----------------|---------|
-| Max daily loss | 2.0% of account | HALTED | Next ET weekday |
+| Max daily loss | 2.0% of account | HALTED | Next XNYS session date at midnight ET |
 | Losing streak cooldown | 2 terminal losing theses | COOLDOWN | 24 hours after latest loss exit |
-| Weekly drawdown halt | 5.0% of account | HALTED | Next Monday ET |
-| Monthly drawdown halt | 8.0% of account | HALTED | First day of next month ET |
+| Weekly drawdown halt | 5.0% of account | HALTED | First XNYS session date of next week at midnight ET |
+| Monthly drawdown halt | 8.0% of account | HALTED | First XNYS session date of next month at midnight ET |
 
 Day, week, and month boundaries use `America/New_York`. Date-only producer
 timestamps from `trader-memory-core` are counted on the named ET date. Set
@@ -139,6 +139,12 @@ Or provide a JSON config file:
 
 CLI arguments override config-file values.
 
+Use positive finite values and an integer for the losing streak. Unknown keys are rejected. Save the example as `limits.json` and override just the streak length with this command.
+
+```bash
+python3 skills/drawdown-circuit-breaker/scripts/check_circuit_breaker.py --account-size 100000 --config limits.json --losing-streak-n 4 --output-dir reports/
+```
+
 ### Step 4: Interpret the Decision
 
 Use the generated decision as a gate for new trade risk:
@@ -150,6 +156,8 @@ Use the generated decision as a gate for new trade risk:
 | HALTED | Stop new entries because a drawdown limit is active or account-state data is incomplete; repair/rerun any data warnings before proceeding |
 
 Existing position management remains a human decision. The circuit breaker is designed to prevent new risk escalation after realized damage, not to force liquidation.
+
+Exit 0 means the [decision JSON](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/drawdown-circuit-breaker/references/circuit-breaker-decision.schema.json) was written. Read `recommendation` even on success because `HALTED` also exits 0. If you expect history but see `EMPTY_STATE`, check the working directory and the default `state/theses/th_*.yaml` path before proceeding. On exit 1 (configuration, timestamp, I/O or other evaluation error) or 2 (usage or missing calendar dependency), correct the error and rerun without reusing an old report. Use separate output directories for runs within the same second.
 
 Time-based rules carry an ISO 8601 `active_until`. The non-time-based `incomplete_state_data` rule uses `active_until: null`; its Markdown report says the halt lasts until the state is repaired and the decision is rerun.
 

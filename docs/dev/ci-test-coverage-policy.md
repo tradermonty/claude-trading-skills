@@ -207,9 +207,8 @@ run is authoritative.
 - Its `conftest.py` pointed the sample-chart fixtures at `scripts/assets/`
   instead of the skill's `assets/`, so every test that uses a sample chart was
   silently skipped. The path is fixed and those tests now run.
-- CI's locked environment lacked `opencv-python-headless` and Pillow, so the
-  detectors were only imported through their `cv2` ImportError fallback. Both
-  are now in the `ci` extra (versions from `uv.lock`) and listed under
+- Chart detection and right-edge extraction share `opencv-python-headless`.
+  CI installs it from the locked ci extra. The requirement is listed under
   `matrix.breadth-chart-analyst.requirements`.
 
 ### Status as of 2026-10-15 (final batch)

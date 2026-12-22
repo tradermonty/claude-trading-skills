@@ -28,9 +28,11 @@ def test_every_project_job_uses_locked_environment():
             # Exemptions are keyed by (workflow, job) so a same-named job elsewhere
             # is still checked. `preflight` (fmp-contract-canary.yml) is a bash-only
             # gate: it runs no Python and has no project environment to lock.
+            # `sensitive-paths` runs a stdlib classifier on the base checkout.
             if (name, job_id) in {
                 ("ci.yml", "market-calendar-compat"),
                 ("ci.yml", "dependency-review"),
+                ("ci.yml", "sensitive-paths"),
                 ("fmp-contract-canary.yml", "preflight"),
             }:
                 continue

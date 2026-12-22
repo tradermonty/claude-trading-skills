@@ -82,8 +82,7 @@ matrix:
   breadth-chart-analyst:
     requirements:
     - opencv-python-headless
-    - pillow
-    reason: Install the image libraries the chart detectors and extractor import; versions come from uv.lock.
+    reason: The chart detectors and extractor share OpenCV from uv.lock.
   canslim-screener:
     requirements:
     - beautifulsoup4
