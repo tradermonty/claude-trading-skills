@@ -51,6 +51,10 @@ that an integration, credential, or broker operation is safe.
 
 ## Contribution controls and limits
 
+[Code owners](docs/dev/codeowners.md) lists the security-sensitive paths. A
+read-only CI job shows which of them a pull request changes. Neither one makes
+a review mandatory.
+
 Install both repository pre-commit and pre-push hooks. The private-path guard
 checks the whole active Git index, including forced additions and alternate
 indexes; root CI tests also audit the checkout index. It permits only the two

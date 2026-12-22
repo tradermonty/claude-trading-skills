@@ -954,6 +954,18 @@ def test_wf011_optional_skill_not_in_index(tmp_path: Path) -> None:
     assert "WF011" in codes(findings)
 
 
+@pytest.mark.parametrize("field", ["required_skills", "optional_skills"])
+@pytest.mark.parametrize("invalid_value", ["alpha", 3, True, {"alpha": 1}])
+def test_skill_lists_must_be_lists(tmp_path: Path, field: str, invalid_value: object) -> None:
+    """A non-list skill field is a WF-PARSE error, not per-character ghost skills or a crash."""
+    _setup_minimal_workflow_repo(tmp_path, **{field: invalid_value})
+
+    findings = validate(tmp_path, strict_workflows=True)
+    parse_messages = [f.message for f in findings if f.code == "WF-PARSE"]
+    assert any(field in message for message in parse_messages), findings
+    assert "WF011" not in codes(findings)
+
+
 def test_wf012_artifact_produced_by_step_mismatch(tmp_path: Path) -> None:
     """artifact says produced_by_step=N but step N does not list it in produces."""
     write_skill(tmp_path, "alpha")

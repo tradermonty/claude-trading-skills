@@ -13,7 +13,7 @@ generated: true
 
 > 本セクションは `scripts/generate_quality_dashboard.py` により自動生成されます。手動編集しないでください。
 
-スナップショット基準日: `2026-12-21T14:40:37Z`
+スナップショット基準日: `2026-12-22T14:10:04Z`
 
 ## ライフサイクル
 
@@ -48,24 +48,24 @@ main で現在のベータ期間が始まった日から集計日までの経過
 
 | スキル | ベータ経過日数 |
 |---|---:|
-| `crypto-regime-analyzer` | 154 days |
-| `dividend-growth-ranker` | 14 days |
-| `fxmacrodata-calendar` | 153 days |
-| `manifoldbt-backtester` | 114 days |
-| `mt5-robot-tester` | 133 days |
-| `relative-strength-ranker` | 9 days |
-| `residual-edge-analyzer` | 143 days |
-| `stockbee-20pct-study` | 175 days |
-| `stockbee-episodic-pivot-analyzer` | 176 days |
-| `stockbee-exhaustion-hammer-screener` | 175 days |
-| `stockbee-momentum-burst-screener` | 183 days |
-| `stockbee-setup-fluency-trainer` | 176 days |
-| `strategy-portfolio-analyzer` | 2 days |
-| `strategy-research-journal` | 3 days |
-| `trade-performance-coach` | 210 days |
-| `trading-strategy-auditor` | 5 days |
-| `us-undervalued-growth-screener` | 112 days |
-| `vcp-intraday-entry` | 15 days |
+| `crypto-regime-analyzer` | 155 days |
+| `dividend-growth-ranker` | 15 days |
+| `fxmacrodata-calendar` | 154 days |
+| `manifoldbt-backtester` | 115 days |
+| `mt5-robot-tester` | 134 days |
+| `relative-strength-ranker` | 10 days |
+| `residual-edge-analyzer` | 144 days |
+| `stockbee-20pct-study` | 176 days |
+| `stockbee-episodic-pivot-analyzer` | 177 days |
+| `stockbee-exhaustion-hammer-screener` | 176 days |
+| `stockbee-momentum-burst-screener` | 184 days |
+| `stockbee-setup-fluency-trainer` | 177 days |
+| `strategy-portfolio-analyzer` | 3 days |
+| `strategy-research-journal` | 4 days |
+| `trade-performance-coach` | 211 days |
+| `trading-strategy-auditor` | 6 days |
+| `us-undervalued-growth-screener` | 113 days |
+| `vcp-intraday-entry` | 16 days |
 
 ## スキル別ステータス
 
@@ -74,14 +74,14 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Backtest Expert** (`backtest-expert`) | 本番 | はい | はい | 85.5% |
 | **Breadth Chart Analyst** (`breadth-chart-analyst`) | 本番 | はい | はい | 98.1% |
 | **Breakout Breadth Analyzer** (`breakout-breadth-analyzer`) | その他 (experimental) | はい | はい | 93.0% |
-| **Breakout Trade Planner** (`breakout-trade-planner`) | 本番 | はい | はい | 83.4% |
+| **Breakout Trade Planner** (`breakout-trade-planner`) | 本番 | はい | はい | 83.5% |
 | **CANSLIM Screener** (`canslim-screener`) | 本番 | はい | はい | 97.0% |
 | **Contrarian Setup Gate** (`contrarian-setup-gate`) | 本番 | はい | はい | 98.2% |
 | **COT Contrarian Detector** (`cot-contrarian-detector`) | 本番 | はい | はい | 88.4% |
 | **Cross-Sectional Edge Miner** (`cross-sectional-edge-miner`) | その他 (experimental) | はい | はい | 92.6% |
 | **Crypto Regime Analyzer** (`crypto-regime-analyzer`) | ベータ | はい | はい | 93.7% |
 | **Data Quality Checker** (`data-quality-checker`) | 本番 | はい | はい | 91.0% |
-| **Dividend Growth Pullback Screener** (`dividend-growth-pullback-screener`) | 本番 | はい | はい | 87.5% |
+| **Dividend Growth Pullback Screener** (`dividend-growth-pullback-screener`) | 本番 | はい | はい | 87.2% |
 | **Dividend Growth Ranker** (`dividend-growth-ranker`) | ベータ | はい | はい | 84.7% |
 | **Downtrend Duration Analyzer** (`downtrend-duration-analyzer`) | 本番 | はい | はい | 78.8% |
 | **Drawdown Circuit Breaker** (`drawdown-circuit-breaker`) | 本番 | はい | はい | 90.6% |
@@ -106,13 +106,13 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **FXMacroData Calendar** (`fxmacrodata-calendar`) | ベータ | はい | はい | 96.3% |
 | **IBD Distribution Day Monitor** (`ibd-distribution-day-monitor`) | 本番 | はい | はい | 93.1% |
 | **Institutional Flow Tracker** (`institutional-flow-tracker`) | 本番 | はい | はい | 78.0% |
-| **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | 本番 | はい | はい | 85.4% |
+| **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | 本番 | はい | はい | 86.6% |
 | **Kanchi Dividend SOP** (`kanchi-dividend-sop`) | 本番 | はい | はい | 87.0% |
 | **Kanchi Dividend US Tax Accounting** (`kanchi-dividend-us-tax-accounting`) | 本番 | はい | はい | 100.0% |
 | **Macro Regime Detector** (`macro-regime-detector`) | 本番 | はい | はい | 87.0% |
 | **manifoldbt Backtester** (`manifoldbt-backtester`) | ベータ | はい | はい | 87.8% |
 | **Market Breadth Analyzer** (`market-breadth-analyzer`) | 本番 | はい | はい | 93.5% |
-| **Market Environment Analysis** (`market-environment-analysis`) | 本番 | はい | はい | 87.9% |
+| **Market Environment Analysis** (`market-environment-analysis`) | 本番 | はい | はい | 88.3% |
 | **Market News Analyst** (`market-news-analyst`) | 本番 | いいえ | いいえ | not yet measured |
 | **Market Top Detector** (`market-top-detector`) | 本番 | はい | はい | 88.1% |
 | **MT5 Robot Tester** (`mt5-robot-tester`) | ベータ | はい | はい | 79.0% |
@@ -165,16 +165,16 @@ main で現在のベータ期間が始まった日から集計日までの経過
 
 | 入力 | 測定コミット | 測定 / 実行更新日時 | 出典 |
 |---|---|---|---|
-| catalog | 54b20c2f1a833c03aa597ead937399d3b280431b | 2026-12-21T14:40:37Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
-| per\_skill\_coverage\_pct | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T02:44:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101/artifacts/17401613916 |
-| beta\_since | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T12:25:04Z | skills-index.yaml (first-parent Git history) |
+| catalog | not-yet-measured | not-yet-measured | not-yet-measured |
+| per\_skill\_coverage\_pct | 67525e633376c04e91d259853f2f4951879158e8 | 2026-12-21T16:53:36Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50849032790/artifacts/17458797536 |
+| beta\_since | 6f530aa3e1a3c84d0915e083cd5e86825c508928 | 2026-12-22T14:10:04Z | skills-index.yaml (first-parent Git history) |
 | dual\_axis\_score\_distribution | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T05:09:14Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50732974731/artifacts/17408959122 |
-| open\_high\_severity\_issues | not applicable (live issue state) | 2026-12-21T05:09:36Z | https://github.com/tradermonty/claude-trading-skills/issues |
-| last\_successful\_ci\_timestamp | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T02:44:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101 |
-| drift\_status | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T02:44:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101 |
-| production\_verification\_declarations | 54b20c2f1a833c03aa597ead937399d3b280431b | 2026-12-21T14:40:37Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
-| executed\_smoke\_count | f081990fb2c65bd2a823ad5dc7addb09e3fd2f86 | 2026-12-20T06:22:54Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50590042364/artifacts/17351008405 |
-| workflow\_replay | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T02:44:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101/artifacts/17401801830 |
+| open\_high\_severity\_issues | not applicable (live issue state) | 2026-12-22T14:10:04Z | https://github.com/tradermonty/claude-trading-skills/issues |
+| last\_successful\_ci\_timestamp | 67525e633376c04e91d259853f2f4951879158e8 | 2026-12-21T16:53:36Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50849032790 |
+| drift\_status | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:28:13Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309 |
+| production\_verification\_declarations | 6f530aa3e1a3c84d0915e083cd5e86825c508928 | 2026-12-22T14:10:04Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| executed\_smoke\_count | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:24:09Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988743663/artifacts/17518008327 |
+| workflow\_replay | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:28:13Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309/artifacts/17517677906 |
 | latest\_successful\_live\_sample | not-yet-measured | not-yet-measured | not-yet-measured |
 
 ## 本番スキルの検証宣言
@@ -200,10 +200,10 @@ main で現在のベータ期間が始まった日から集計日までの経過
 
 | 指標 | 値 |
 |---|---|
-| スナップショット基準日: | 2026-12-21T14:40:37Z |
+| スナップショット基準日: | 2026-12-22T14:10:04Z |
 | Dual-axis スコア分布 | 90-100: 0; 80-89: 68; 70-79: 13; &lt;70: 6 (n=87; auto-axis, tests skipped) |
-| 高深刻度の未解決 Issue | 2 |
-| 直近の成功 CI | 2026-12-21T02:44:28Z |
+| 高深刻度の未解決 Issue | 5 |
+| 直近の成功 CI | 2026-12-21T16:53:36Z |
 | パッケージ差分 | clean |
 | ドキュメント差分 | clean |
 | ナビゲータ差分 | clean |

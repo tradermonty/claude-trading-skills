@@ -753,6 +753,15 @@ def _validate_workflow_localization(
     return findings
 
 
+def _workflow_skill_list(wf: dict, field: str, rel_loc: str, findings: list[Finding]) -> list:
+    """Return a workflow skill list; a non-list value is a WF-PARSE error and reads as empty."""
+    value = wf.get(field) or []
+    if isinstance(value, list):
+        return value
+    findings.append(Finding("WF-PARSE", "error", rel_loc, f"`{field}` must be a list"))
+    return []
+
+
 def _validate_workflow_internal(
     workflow_path: Path,
     skills_by_id: dict[str, dict],
@@ -781,8 +790,8 @@ def _validate_workflow_internal(
             )
         )
 
-    required_skills = list(wf.get("required_skills") or [])
-    optional_skills = list(wf.get("optional_skills") or [])
+    required_skills = _workflow_skill_list(wf, "required_skills", rel_loc, findings)
+    optional_skills = _workflow_skill_list(wf, "optional_skills", rel_loc, findings)
 
     # WF008: deprecated skill in required_skills
     for skill_id in required_skills:

@@ -4,12 +4,23 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- stockbee-20pct-study: `scan` emits the `evaluation_coverage` block for the declared universe (offline JSON entries including unusable rows, explicit symbols, or filtered FMP universe rows), with per-symbol reasons for missing or invalid data, failed or empty FMP history, and no bar on or before `--as-of`. A zero-event scan with `partial` or `not_evaluable` coverage is undetermined; `scan --fmp-universe` keeps its `ZERO_RESULT_REASON` codes and exit behavior (Refs #923). Rebuilt the package and plugin copy.
+- Corrected drawdown circuit breaker halt dates in the guides and added a JSON schema and CLI tests for decision reports (#496).
+
+- The skills index validator reports a non-list `required_skills` or `optional_skills` in a workflow manifest as WF-PARSE instead of per-character WF011 findings or a traceback (#1241).
+
+- Added `.github/CODEOWNERS` for security-sensitive paths and a read-only CI job that lists the sensitive paths a pull request changes, including renames and removals. It never runs pull-request code (#1226).
+
+- breadth-chart-analyst uses its existing OpenCV dependency for right-edge crops and markers. The CI lock and skill no longer require Pillow.
+
 - Skill maintenance reports a reviewer timeout as a failed automatic score instead of aborting with a traceback, including when the Python fallback times out (#1219).
+- kanchi-dividend-review-monitor: reject malformed input JSON and non-object holdings with a clear CLI error instead of a traceback (#1230). Rebuilt the package and plugin copy.
 
 - Kanchi review queue validates calendar dates before naming outputs. The CANSLIM endpoint probe omits raw provider messages and limits displayed holder data to numeric fields.
 
 - kanchi-dividend-review-monitor: a missing (`null`) or non-finite entry in `coverage_ratio_history`, `net_debt_history` or `interest_coverage_history` is kept as a gap, so consecutive-period checks no longer bridge it (for example `[1.1, null, 1.2]` is not a two-period breach). canslim-screener: `detect_earnings_acceleration()` uses the `eps` → `epsdiluted` → `netIncomePerShare` fallback chain and reports `unknown` when EPS is missing instead of computing against a 0.01 placeholder or raising TypeError.
 - Strict metadata validation now reports `IDX018` when security review evidence is missing or its skill files have changed. Added four provider skill reviews under #496.
+- stockbee-episodic-pivot-analyzer: honor `earnings_timing` / `timing` in `find_event_index()`, `price_stats_from_bars()`, and `analyze_candidate()` so after-market-close (`amc` / `after_hours` / `after_close`) announcements select the next trading session (`bar_date > event_date`) as the Day 1 EP reaction bar instead of the pre-earnings bar, return empty price stats (`price_event_date: None`) when no post-release session bar exists yet, and prefer the resolved reaction date for momentum enrichment. Rebuilt the package and synced the plugin copy (#1239). AMC momentum enrichment must match the observed reaction date.
 
 - value-dividend-screener: an empty or short dividend history, a non-consecutive dividend history or a non-finite CAGR no longer counts as a measured rejection. Such a symbol keeps its `missing_data` or `insufficient_history` coverage reason, so an FMP-only run whose candidates never reach a measured dividend CAGR ends with `incomplete_evaluation` (exit 1) instead of exit 0 `all_candidates_rejected`; a finite CAGR below 4% (including 0.0%) stays a measured rejection. Updated the evaluation coverage contract and `SKILL.md` (#1198). Rebuilt the package and plugin copy.
 - pair-trade-screener: cointegration decisions now use the Engle-Granger two-step test with MacKinnon's cointegration p-values and critical values for two variables with a constant (about -3.35 at 5%) instead of the plain ADF unit-root p-value, so independent random walks are no longer flagged at roughly 14%. Reports record `metadata.pairs_tested` and `metadata.cointegration_test` (`engle_granger`) and print a multiple-testing note; `SKILL.md` and the cointegration references describe the test and ratings (#1190). Rebuilt the package and plugin copy.
