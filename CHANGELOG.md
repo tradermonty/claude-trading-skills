@@ -4,6 +4,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- Added `.github/CODEOWNERS` for security-sensitive paths and a read-only CI job that lists the sensitive paths a pull request changes, including renames and removals. It never runs pull-request code (#1226).
+
 - Skill maintenance reports a reviewer timeout as a failed automatic score instead of aborting with a traceback, including when the Python fallback times out (#1219).
 
 - Kanchi review queue validates calendar dates before naming outputs. The CANSLIM endpoint probe omits raw provider messages and limits displayed holder data to numeric fields.

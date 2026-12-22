@@ -1,0 +1,34 @@
+# Security-sensitive paths (issue #1226). See docs/dev/codeowners.md.
+# Supported forms only: a root-anchored /file or /dir/, or **/<name-glob>.
+# scripts/report_sensitive_paths.py rejects anything else.
+
+# This file and GitHub configuration
+/.github/CODEOWNERS @tradermonty
+/.github/workflows/ @tradermonty
+/.github/dependabot.yml @tradermonty
+
+# Agent instructions
+/AGENTS.md @tradermonty
+/CLAUDE.md @tradermonty
+
+# Dependency manifests and lockfiles
+/pyproject.toml @tradermonty
+**/requirements*.txt @tradermonty
+/docs/Gemfile @tradermonty
+/uv.lock @tradermonty
+/docs/Gemfile.lock @tradermonty
+
+# Hooks, secret-scan baseline and test policy
+/.pre-commit-config.yaml @tradermonty
+/scripts/hooks/ @tradermonty
+/.secrets.baseline @tradermonty
+/config/ci-test-policy.yaml @tradermonty
+
+# Release and distribution
+/scripts/release_assets.py @tradermonty
+/scripts/package_skills.py @tradermonty
+/scripts/publish_directory_edition.sh @tradermonty
+/.claude-plugin/marketplace.json @tradermonty
+
+# The sensitive-path summary itself
+/scripts/report_sensitive_paths.py @tradermonty

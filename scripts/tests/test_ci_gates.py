@@ -84,3 +84,17 @@ def test_scanner_flags_fictional_token_in_published_formats(tmp_path, monkeypatc
 
 def test_bandit_includes_repository_tools_and_root_python() -> None:
     assert 'bandit -c pyproject.toml -r skills/ scripts/ ./*.py --exclude "*/tests/*"' in CI
+
+
+def test_sensitive_path_summary_never_runs_pull_request_code() -> None:
+    job = CI.split("\n  sensitive-paths:\n", 1)[1].split("\n  # Compatibility smoke", 1)[0]
+    assert "if: github.event_name == 'pull_request'" in job
+    assert "permissions:\n      contents: read\n      pull-requests: read\n    steps:" in job
+    assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in job
+    assert "ref: ${{ github.event.pull_request.base.sha }}" in job
+    assert "persist-credentials: false" in job
+    assert "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0" in job
+    assert "shell: bash" in job
+    run = job.split("run: |\n", 1)[1]
+    assert "${{" not in run
+    assert "classifier not present on the base commit" in run

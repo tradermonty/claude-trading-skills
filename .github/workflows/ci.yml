@@ -488,6 +488,44 @@ jobs:
           fail-on-scopes: runtime, development, unknown
           license-check: false
 
+  # Sensitive path summary (issue #1226): informational only. It checks out
+  # the base commit, reads the changed-file list from the API and never runs
+  # pull-request code. See docs/dev/codeowners.md for the trust boundary.
+  sensitive-paths:
+    name: Sensitive path summary
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Summarize sensitive paths
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [[ ! -f scripts/report_sensitive_paths.py || ! -f .github/CODEOWNERS ]]; then
+            echo "Sensitive path summary skipped: classifier not present on the base commit." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh api --paginate "repos/$REPO/pulls/$PR/files" \
+            --jq '.[] | {filename, status, previous_filename} | tojson' > "$RUNNER_TEMP/files.jsonl"
+          python3 scripts/report_sensitive_paths.py --codeowners .github/CODEOWNERS \
+            --files "$RUNNER_TEMP/files.jsonl" > "$RUNNER_TEMP/summary.md"
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
   # Compatibility smoke (issue #333): exercise the compatibility-sensitive
   # suites on all three OS families at the max supported Python. This is the
   # "supported = CI-enforced" leg that catches Windows/macOS regressions
