@@ -5,6 +5,11 @@ Read the [privacy and data handling policy](docs/en/privacy.md)
 It documents local storage, external providers, redaction limits, retention and
 [tested backup/restore](docs/dev/thesis-backup-restore.md).
 
+## Automated triage
+
+See [agent instructions](AGENTS.md) for handling untrusted reports and
+suspicious fixes. Enforce credential and network limits in the runner.
+
 ## Reporting a vulnerability
 
 GitHub private vulnerability reporting was **disabled** for this repository
@@ -45,6 +50,10 @@ actual tested versions. CI is evidence for the tested snapshot, not a guarantee
 that an integration, credential, or broker operation is safe.
 
 ## Contribution controls and limits
+
+[Code owners](docs/dev/codeowners.md) lists the security-sensitive paths. A
+read-only CI job shows which of them a pull request changes. Neither one makes
+a review mandatory.
 
 Install both repository pre-commit and pre-push hooks. The private-path guard
 checks the whole active Git index, including forced additions and alternate

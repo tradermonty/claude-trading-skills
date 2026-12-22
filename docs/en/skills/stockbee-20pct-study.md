@@ -196,6 +196,7 @@ Important fields:
 - `scores.reversal_risk_score`: risk that the move was low quality or likely to fade
 - `data_quality.flags`: warnings such as short history or possible split noise
 - `outcomes.<horizon>d`: matured or pending forward outcome
+- `evaluation_coverage` (top level of the scan JSON): `universe_size`, `evaluated`, `not_evaluated`, `not_evaluated_reasons` and `verdict` (`complete`, `partial` or `not_evaluable`). The Markdown report and stdout show evaluated / total and the reasons. A zero-event scan with `partial` or `not_evaluable` coverage is **undetermined**, not a quiet day. `enrich`, `update-outcomes`, `summarize` and `backfill` do not emit this block.
 
 ---
 

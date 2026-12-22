@@ -39,7 +39,7 @@ Actively tested in CI:
 
 | OS | Python | Where |
 |----|--------|-------|
-| Linux (`ubuntu-latest`) | 3.11 | `test` / `coverage` / `workflow-replay` jobs, plus `lint` / `metadata` / `security` / `supply-chain` |
+| Linux (`ubuntu-latest`) | 3.11 | `test` / `coverage` / `workflow-replay` jobs, plus `lint` / `metadata` / `security` / `supply-chain` / `sensitive-paths` |
 | Linux (`ubuntu-24.04`) | 3.9 | standalone `market-calendar-compat` clean room |
 | Linux (`ubuntu-24.04`) | 3.9 | `packaged-deps-nightly` clean-room import smoke (daily) |
 | Linux (`ubuntu-24.04`) | 3.11 | docs site build (locked Ruby 3.3.9) |

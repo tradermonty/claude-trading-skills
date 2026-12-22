@@ -93,10 +93,10 @@ state が存在する一方で thesis、ledger event、terminal result のいず
 
 | ルール | デフォルト | トリップ時の状態 | 解除 |
 |--------|------------|------------------|------|
-| 日次最大損失 | 口座の2.0% | HALTED | 次のET平日 |
+| 日次最大損失 | 口座の2.0% | HALTED | 次のXNYS取引日の午前0時（ET） |
 | 連敗クールダウン | 終端 thesis 2連敗 | COOLDOWN | 最後の負け exit から24時間 |
-| 週次ドローダウン停止 | 口座の5.0% | HALTED | 次の月曜ET |
-| 月次ドローダウン停止 | 口座の8.0% | HALTED | 次月1日ET |
+| 週次ドローダウン停止 | 口座の5.0% | HALTED | 翌週最初のXNYS取引日の午前0時（ET） |
+| 月次ドローダウン停止 | 口座の8.0% | HALTED | 翌月最初のXNYS取引日の午前0時（ET） |
 
 日、週、月の境界は `America/New_York` で判定します。`trader-memory-core`
 が日付のみの入力から生成するtimestampは、指定されたET日付のイベントとして扱います。
@@ -140,6 +140,12 @@ JSON config でもまとめて指定できます。
 
 CLI引数は config ファイルの値より優先されます。
 
+各値には正の有限値、連敗数には正の整数を指定します。未知のキーはエラーになります。上記を `limits.json` として保存し、連敗数だけを4に変更する例です。
+
+```bash
+python3 skills/drawdown-circuit-breaker/scripts/check_circuit_breaker.py --account-size 100000 --config limits.json --losing-streak-n 4 --output-dir reports/
+```
+
 ### Step 4: 判定を解釈する
 
 生成された decision を新規トレードリスクのゲートとして使います。
@@ -151,6 +157,8 @@ CLI引数は config ファイルの値より優先されます。
 | HALTED | drawdown limit が有効、または口座state dataが不完全なため新規エントリーを止める。data warning を修復・再実行してから進む |
 
 既存ポジションの管理は人間が判断します。このスキルは、実現損失後に新規リスクを積み増すことを防ぐためのゲートです。
+
+終了コード0は[判定JSON](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/drawdown-circuit-breaker/references/circuit-breaker-decision.schema.json)の出力成功を示します。`HALTED` でも0になるため、必ず `recommendation` を確認します。履歴があるはずなのに `EMPTY_STATE` の場合は、作業ディレクトリから見た `state/theses/th_*.yaml` の場所を確認してください。終了コード1（設定、日時、入出力などのエラー）または2（引数やカレンダー依存関係のエラー）の場合は過去のレポートを使わず、原因を解消して再実行します。同じ秒に複数回実行する場合は出力先を分けてください。
 
 時間ベースのruleはISO 8601形式の `active_until` を持ちます。時間で解除できない `incomplete_state_data` は `active_until: null` とし、Markdown reportにはstateを修復してdecisionを再実行するまでhaltが続くと表示します。
 

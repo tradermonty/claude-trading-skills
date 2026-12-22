@@ -23,7 +23,20 @@ import argparse
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+import cv2
+
+
+def _read(path):
+    image = cv2.imread(os.fspath(path), cv2.IMREAD_UNCHANGED)
+    if image is None:
+        raise ValueError(f"Cannot decode chart: {path}")
+    return image
+
+
+def _save(path, image):
+    params = [cv2.IMWRITE_JPEG_QUALITY, 95] if str(path).lower().endswith((".jpg", ".jpeg")) else []
+    if not cv2.imwrite(os.fspath(path), image, params):
+        raise OSError(f"Cannot write chart: {path}")
 
 
 def extract_right_edge(image_path: str, right_percentage: int = 25, output_path: str = None) -> str:
@@ -39,14 +52,14 @@ def extract_right_edge(image_path: str, right_percentage: int = 25, output_path:
         Path to the extracted image
     """
     # Open the image
-    img = Image.open(image_path)
-    width, height = img.size
+    img = _read(image_path)
+    height, width = img.shape[:2]
 
     # Calculate crop boundaries
     left = int(width * (1 - right_percentage / 100))
 
     # Crop the right portion
-    right_edge = img.crop((left, 0, width, height))
+    right_edge = img[:, left:]
 
     # Determine output path
     if output_path is None:
@@ -54,7 +67,7 @@ def extract_right_edge(image_path: str, right_percentage: int = 25, output_path:
         output_path = f"{base}_right_edge{ext}"
 
     # Save the cropped image
-    right_edge.save(output_path, quality=95)
+    _save(output_path, right_edge)
 
     return output_path
 
@@ -75,46 +88,39 @@ def extract_right_edge_with_marker(
         Tuple of (cropped_image_path, marked_full_image_path)
     """
     # Open the image
-    img = Image.open(image_path)
-    width, height = img.size
+    img = _read(image_path)
+    height, width = img.shape[:2]
 
     # Calculate crop boundaries
     left = int(width * (1 - right_percentage / 100))
 
     # Create a copy for marking
-    marked_img = img.copy()
-    draw = ImageDraw.Draw(marked_img)
-
-    # Draw a semi-transparent overlay on the left (non-analysis) portion
-    # We'll draw vertical lines to indicate the analysis boundary
-    line_color = (255, 0, 0)  # Red
-    line_width = 3
-
-    # Draw vertical line at the boundary
-    draw.line([(left, 0), (left, height)], fill=line_color, width=line_width)
-
-    # Add text label
-    try:
-        # Try to use a default font
-        font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 20)
-    except Exception:
-        font = ImageFont.load_default()
-
-    label = f"← Analysis Region ({right_percentage}%)"
-    draw.text((left + 10, 10), label, fill=line_color, font=font)
+    marked_img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR) if img.ndim == 2 else img.copy()
+    red = (0, 0, 255, 255)
+    cv2.line(marked_img, (left, 0), (left, height - 1), red, 3)
+    cv2.putText(
+        marked_img,
+        f"Analysis Region ({right_percentage}%)",
+        (left + 10, 25),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.55,
+        red,
+        1,
+        cv2.LINE_AA,
+    )
 
     # Save marked full image
     base, ext = os.path.splitext(image_path)
     marked_output_path = f"{base}_marked{ext}"
-    marked_img.save(marked_output_path, quality=95)
+    _save(marked_output_path, marked_img)
 
     # Crop and save the right portion
-    right_edge = img.crop((left, 0, width, height))
+    right_edge = img[:, left:]
 
     if output_path is None:
         output_path = f"{base}_right_edge{ext}"
 
-    right_edge.save(output_path, quality=95)
+    _save(output_path, right_edge)
 
     return output_path, marked_output_path
 

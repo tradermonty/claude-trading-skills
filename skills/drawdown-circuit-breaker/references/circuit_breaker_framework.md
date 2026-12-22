@@ -12,8 +12,8 @@ Read only trader-memory-core thesis YAML files from `state/theses/` or a caller-
 
 Use these fields:
 
-- `status_history[][].realized_pnl` for realized P&L ledger entries
-- `status_history[][].at` for the realized P&L event timestamp
+- `status_history[].realized_pnl` for realized P&L ledger entries
+- `status_history[].at` for the realized P&L event timestamp
 - `status` to identify terminal theses (`CLOSED`, `INVALIDATED`)
 - `exit.actual_date`, falling back to the last terminal `status_history[].at`, parsed and converted to `America/New_York` for terminal trade ordering
 - `outcome.pnl_dollars` for terminal win/loss classification
@@ -41,10 +41,10 @@ Date-only values cover the full ET day; timestamp values are exact cutoffs.
 
 | Rule | Default | State | Active Until |
 |------|---------|-------|--------------|
-| `max_daily_loss` | Realized loss reaches 2.0% of account size on the as-of ET date | `HALTED` | Next ET weekday |
+| `max_daily_loss` | Realized loss reaches 2.0% of account size on the as-of ET date | `HALTED` | Next XNYS session date at midnight ET |
 | `losing_streak_cooldown` | Two consecutive terminal theses have negative `outcome.pnl_dollars` | `COOLDOWN` | 24 hours after the latest losing exit |
-| `weekly_drawdown_halt` | Week-to-date realized loss reaches 5.0% of account size | `HALTED` | Next Monday ET |
-| `monthly_drawdown_halt` | Month-to-date realized loss reaches 8.0% of account size | `HALTED` | First day of next ET month |
+| `weekly_drawdown_halt` | Week-to-date realized loss reaches 5.0% of account size | `HALTED` | First XNYS session date of next week at midnight ET |
+| `monthly_drawdown_halt` | Month-to-date realized loss reaches 8.0% of account size | `HALTED` | First XNYS session date of next month at midnight ET |
 
 Each loss limit is inclusive. Sum the decimal values of all eligible ledger entries, then compare the net loss with `account_size × percentage / 100`. Keep fractional cents on both sides through the comparison. For example, 2% of $10,007.15 equals $200.143. A loss of $200.142 stays below the limit, while $200.143 triggers a halt. JSON and Markdown retain fractional cents when present.
 

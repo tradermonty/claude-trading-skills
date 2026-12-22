@@ -566,7 +566,7 @@ skills:
   category: trade-planning
   status: production
   verification:
-    instruction_contract: not_verified
+    instruction_contract: passed
     unit_tests: passed
     workflow_contract: not_verified
     end_to_end_replay: not_verified
@@ -1123,7 +1123,7 @@ skills:
     data_provenance: not_verified
     financial_logic_review: not_verified
     empirical_validation: not_verified
-    security_review: not_verified
+    security_review: passed
   operational_role:
     type: standalone
     rationale: "Runs an independent distribution-day risk assessment for QQQ or SPY."
@@ -1536,7 +1536,7 @@ skills:
     data_provenance: not_verified
     financial_logic_review: not_verified
     empirical_validation: not_verified
-    security_review: not_verified
+    security_review: passed
   operational_role:
     type: standalone
     rationale: "Provides self-contained options education, pricing, and scenario analysis."
@@ -1636,7 +1636,7 @@ skills:
     data_provenance: not_verified
     financial_logic_review: not_verified
     empirical_validation: not_verified
-    security_review: not_verified
+    security_review: passed
   operational_role:
     type: workflow_step
   summary: Screen post-earnings gap-up stocks for PEAD (Post-Earnings Announcement Drift) patterns.
@@ -2629,7 +2629,7 @@ skills:
     data_provenance: not_verified
     financial_logic_review: not_verified
     empirical_validation: not_verified
-    security_review: not_verified
+    security_review: passed
   operational_role:
     type: workflow_step
   summary: Screen US stocks for high-quality dividend opportunities combining value characteristics (P/E

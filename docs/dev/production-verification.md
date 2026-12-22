@@ -125,3 +125,28 @@ treat index metadata as independently verified fact and does not add verificatio
 the auto, LLM, or final score.
 
 See the [2026-12-16 financial logic review](financial-logic-review-20261216.md) for regression checks on #1088, #1089 and #1090.
+
+### Security review drift
+
+For a production skill with `security_review: passed`, strict metadata validation
+checks the same shipped files and test inputs as the instruction contract. On
+`IDX018`, repeat the [checklist](security-review-checklist.md) or reset the
+axis to `not_verified` in both the baseline and index. Record the reviewer,
+reviewed files, collector command, assessed commit and date. After review, use
+the matching result's `inputs_sha256` in `reports/security_review_evidence.json`.
+For example, to collect the evidence for one skill, run
+
+```bash
+python3 scripts/backfill_security_review.py --skill pead-screener --reviewer-confirmed pead-screener
+```
+
+The collector also emits a digest for unconfirmed skills. A digest by itself
+does not prove the checklist passed. Shared dependencies outside the skill,
+provider behavior and deployed configuration require separate review.
+
+The 19 pre-existing declarations retain their original assessments.
+`drift_baseline_commit` dates the start of change detection for those entries.
+The November 15 inventory at `7b236db9` recorded automated scans without named
+reviewers. Only that historical assessment can use the scan field in place of
+a reviewer, file list and collector. Reassess changed entries under the current
+checklist before renewing a pass.

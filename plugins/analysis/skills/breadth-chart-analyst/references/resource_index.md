@@ -39,7 +39,7 @@ python3 skills/breadth-chart-analyst/scripts/fetch_breadth_csv.py --json  # JSON
 
 ### scripts/extract_chart_right_edge.py
 
-Extracts the rightmost portion of chart images to help focus on latest data points. Requires PIL/Pillow.
+Extracts the rightmost portion of chart images to help focus on latest data points. Uses OpenCV headless 4.12 or later for cropping and marking, including GIF support.
 
 ```bash
 python3 skills/breadth-chart-analyst/scripts/extract_chart_right_edge.py <image_path> --percent 25

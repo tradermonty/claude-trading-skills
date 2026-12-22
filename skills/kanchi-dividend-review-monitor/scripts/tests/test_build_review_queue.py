@@ -1,8 +1,14 @@
 """Unit tests for build_review_queue.py trigger logic."""
 
+import json
+import sys
+
+import pytest
 from build_review_queue import (
     build_report,
     evaluate_holding,
+    float_history,
+    main,
     render_markdown,
     t1_dividend_cut_or_suspension,
     t2_coverage_deterioration,
@@ -466,3 +472,121 @@ def test_unusable_filings_do_not_hide_a_higher_severity_finding() -> None:
     assert result["status"] == "REVIEW"
     t1 = next(f for f in result["findings"] if f["trigger"] == "T1")
     assert t1["status"] == "REVIEW"
+
+
+def test_missing_history_period_breaks_consecutive_breach_review() -> None:
+    """A null between two high ratios must not become a two-period breach."""
+    holding = {
+        "instrument_type": "stock",
+        "cashflow": {
+            "fcf": 100.0,
+            "dividends_paid": 50.0,
+            "coverage_ratio_history": [1.1, None, 1.2],
+        },
+    }
+    assert t2_coverage_deterioration(holding) is None
+
+
+def test_missing_history_period_is_kept_in_evidence() -> None:
+    assert float_history([1.1, None, 1.2]) == [1.1, None, 1.2]
+
+
+def test_two_consecutive_finite_breaches_still_review_after_an_older_gap() -> None:
+    holding = {
+        "instrument_type": "stock",
+        "cashflow": {
+            "fcf": 100.0,
+            "dividends_paid": 50.0,
+            "coverage_ratio_history": [None, 1.1, 1.2],
+        },
+    }
+    finding = t2_coverage_deterioration(holding)
+    assert finding is not None
+    assert finding.trigger == "T2" and finding.status == "REVIEW"
+
+
+def test_missing_last_history_period_keeps_single_period_breach_as_warn() -> None:
+    holding = {
+        "instrument_type": "stock",
+        "cashflow": {
+            "fcf": 100.0,
+            "dividends_paid": 120.0,
+            "coverage_ratio_history": [1.1, None],
+        },
+    }
+    finding = t2_coverage_deterioration(holding)
+    assert finding is not None
+    assert finding.status == "WARN"
+
+
+def test_missing_net_debt_period_breaks_strictly_increasing() -> None:
+    holding = {
+        "balance_sheet": {
+            "net_debt_history": [1000.0, None, 1200.0, 1400.0],
+            "interest_coverage_history": [6.0, 6.1],
+        },
+        "capital_returns": {"buybacks": 10.0, "dividends_paid": 60.0, "fcf": 1000.0},
+    }
+    assert t3_credit_stress_proxy(holding) is None
+
+
+def test_missing_coverage_period_does_not_count_as_falling() -> None:
+    holding = {
+        "balance_sheet": {
+            "net_debt_history": [1000.0, 1200.0, 1400.0],
+            "interest_coverage_history": [4.0, None],
+        },
+        "capital_returns": {"buybacks": 10.0, "dividends_paid": 60.0, "fcf": 1000.0},
+    }
+    finding = t3_credit_stress_proxy(holding)
+    assert finding is not None
+    assert finding.status == "WARN"  # debt_up alone; a null coverage row is not falling
+
+
+def test_sparse_net_debt_history_is_not_evaluated() -> None:
+    holding = {
+        "balance_sheet": {
+            "net_debt_history": [1000.0, None, None],
+            "interest_coverage_history": [6.0, 6.1],
+        },
+    }
+    finding = t3_credit_stress_proxy(holding)
+    assert finding is not None
+    assert finding.status == "NOT_EVALUATED"
+    assert "net_debt_history" in finding.reason
+
+
+def test_report_date_is_a_calendar_date_before_naming_outputs():
+    import pytest
+
+    for value in ("2026-02-29", "2026/01/02", "20260101", "2026-01-02/extra", True, 0, []):
+        with pytest.raises(ValueError, match="as_of"):
+            build_report({"as_of": value, "holdings": []})
+    assert build_report({"as_of": "2024-02-29"})["as_of"] == "2024-02-29"
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ([], "Input JSON must be an object"),
+        ({"holdings": [{}, None]}, r"holdings\[1\] must be an object"),
+    ],
+)
+def test_build_report_rejects_invalid_input_shape(payload, message) -> None:
+    with pytest.raises(ValueError, match=message):
+        build_report(payload)
+
+
+def test_main_reports_bad_holding_without_creating_reports(tmp_path, monkeypatch, capsys) -> None:
+    source = tmp_path / "input.json"
+    source.write_text(json.dumps({"holdings": ["not-an-object"]}), encoding="utf-8")
+    output = tmp_path / "reports"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["build_review_queue.py", "--input", str(source), "--output-dir", str(output)],
+    )
+
+    assert main() == 1
+    assert "holdings[0] must be an object" in capsys.readouterr().err
+    assert not output.exists()
