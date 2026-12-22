@@ -15,18 +15,20 @@ permissions:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      changed: ${{ steps.validated.outputs.changed }}
+      digest: ${{ steps.validated.outputs.digest }}
+      artifact: ${{ steps.validated.outputs.artifact }}
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
       actions: read
       issues: read  # The repository issues endpoint also lists pull requests.
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }}
+          persist-credentials: false
           fetch-depth: 0  # first-parent catalog history for beta entry dates
       - name: Set up Python 3.11
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -41,26 +43,74 @@ jobs:
       # GITHUB_TOKEN-created PRs do not normally trigger other workflows.
       - name: Validate refresh code
         run: |
-          uv run --locked --no-sync pytest scripts/tests/test_collect_dual_axis_scores.py scripts/tests/test_dashboard_beta.py scripts/tests/test_propose_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py
-          uv run --locked --no-sync ruff check scripts/collect_dual_axis_scores.py scripts/dashboard_beta.py scripts/tests/test_collect_dual_axis_scores.py scripts/tests/test_dashboard_beta.py scripts/refresh_quality_dashboard.py scripts/generate_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py scripts/tests/test_propose_quality_dashboard.py
-          uv run --locked --no-sync ruff format --check scripts/collect_dual_axis_scores.py scripts/dashboard_beta.py scripts/tests/test_collect_dual_axis_scores.py scripts/tests/test_dashboard_beta.py scripts/refresh_quality_dashboard.py scripts/generate_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py scripts/tests/test_propose_quality_dashboard.py
+          uv run --locked --no-sync pytest scripts/tests/test_collect_dual_axis_scores.py scripts/tests/test_dashboard_beta.py scripts/tests/test_propose_quality_dashboard.py scripts/tests/test_stage_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py
+          uv run --locked --no-sync ruff check scripts/stage_quality_dashboard.py scripts/collect_dual_axis_scores.py scripts/dashboard_beta.py scripts/tests/test_collect_dual_axis_scores.py scripts/tests/test_dashboard_beta.py scripts/refresh_quality_dashboard.py scripts/generate_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py scripts/tests/test_propose_quality_dashboard.py scripts/tests/test_stage_quality_dashboard.py
+          uv run --locked --no-sync ruff format --check scripts/stage_quality_dashboard.py scripts/collect_dual_axis_scores.py scripts/dashboard_beta.py scripts/tests/test_collect_dual_axis_scores.py scripts/tests/test_dashboard_beta.py scripts/refresh_quality_dashboard.py scripts/generate_quality_dashboard.py scripts/tests/test_refresh_quality_dashboard.py scripts/tests/test_generate_quality_dashboard.py scripts/tests/test_propose_quality_dashboard.py scripts/tests/test_stage_quality_dashboard.py
       - name: Validate publication script syntax
         run: bash -n scripts/propose_quality_dashboard.sh
-      - name: Collect evidence and regenerate both pages
+      - name: Collect evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           uv run --locked --no-sync python scripts/refresh_quality_dashboard.py --repo "$GH_REPO"
+      - name: Generate and validate both pages
+        run: |
           uv run --locked --no-sync python scripts/generate_quality_dashboard.py
           uv run --locked --no-sync python scripts/generate_quality_dashboard.py --check
           uv run --locked --no-sync python scripts/check_docs_site.py source
+      - name: Record validated content and check for changes
+        id: validated
+        run: |
+          digest=$(python3 -I scripts/stage_quality_dashboard.py)
+          files=$(git diff --name-only HEAD -- docs/assets/quality-dashboard-sources.json docs/en/quality-dashboard.md docs/ja/quality-dashboard.md)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "artifact=quality-dashboard-refresh-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          if [[ -n "$files" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No dashboard change." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload proposed snapshot and pages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: quality-dashboard-refresh
+          name: ${{ steps.validated.outputs.artifact }}
           path: |
             docs/assets/quality-dashboard-sources.json
             docs/en/quality-dashboard.md
             docs/ja/quality-dashboard.md
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    needs: refresh
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      needs.refresh.result == 'success' &&
+      needs.refresh.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.refresh.outputs.artifact }}
+          path: ${{ runner.temp }}/dashboard
+      - name: Verify exact artifact contents before staging
+        env:
+          EXPECTED_DIGEST: ${{ needs.refresh.outputs.digest }}
+        run: python3 -I scripts/stage_quality_dashboard.py "$RUNNER_TEMP/dashboard" "$EXPECTED_DIGEST"
       - name: Propose reviewed update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Authenticate Git through gh for this step only.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: "!gh auth git-credential"
         run: bash scripts/propose_quality_dashboard.sh
