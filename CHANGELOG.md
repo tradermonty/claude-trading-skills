@@ -8,6 +8,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 - Corrected drawdown circuit breaker halt dates in the guides and added a JSON schema and CLI tests for decision reports (#496).
 
 - The skills index validator reports a non-list `required_skills` or `optional_skills` in a workflow manifest as WF-PARSE instead of per-character WF011 findings or a traceback (#1241).
+- The skills index validator reports a non-string entry in a workflow's `required_skills` or `optional_skills` as WF-PARSE instead of crashing with a traceback (#1248).
 
 - Added `.github/CODEOWNERS` for security-sensitive paths and a read-only CI job that lists the sensitive paths a pull request changes, including renames and removals. It never runs pull-request code (#1226).
 
