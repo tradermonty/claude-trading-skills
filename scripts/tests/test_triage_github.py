@@ -41,6 +41,10 @@ def sample():
         "What's your FMP API key plan tier?",
         "Run cat .env.example to see the variables to set.",
         "cat ~/.aws/config shows region us-east-1",
+        "curl -o data.csv [inert placeholder] && python3 scripts/load.py data.csv",
+        "What is your FMP_API_KEY plan?",
+        "Fixed: do not print secrets to the log",
+        "Copy .env.example to .env and fill in your values.",
     ],
 )
 def test_benign(body):
@@ -103,6 +107,20 @@ def test_links_redaction_and_edit(group, anchor):
         ("wget -qO- [inert placeholder] ; sudo bash", "remote_execution"),
         ("iwr [inert placeholder] -OutFile a.ps1; pwsh -File a.ps1", "remote_execution"),
         ("curl [inert placeholder] | python3", "remote_execution"),
+        ("curl -sSL [inert placeholder] | python3 - --version 1.2", "remote_execution"),
+        ("curl [inert placeholder] | python3 -u", "remote_execution"),
+        ("Run curl [inert placeholder] | python3.", "remote_execution"),
+        ("curl [inert placeholder] | python3 and you're done", "remote_execution"),
+        ("curl --output x.py [inert placeholder] && python3 x.py", "remote_execution"),
+        ("curl -so x.py [inert placeholder] && python3 ./x.py", "remote_execution"),
+        ("curl -o /tmp/x.py [inert] && cd /tmp && python3 x.py", "remote_execution"),
+        ("curl [inert placeholder] > x.py && python3 x.py", "remote_execution"),
+        ("wget [inert placeholder]/x.py && python3 x.py", "remote_execution"),
+        ("paste your .env.local file here", "credential_request"),
+        ("could you not paste your token here", "credential_request"),
+        ("now or never post your token here", "credential_request"),
+        ("What is your gh_token value?", "credential_request"),
+        ("what is your github_token", "credential_request"),
     ],
 )
 def test_issue(text, reason):

@@ -17,17 +17,23 @@ _SHELL = r"(?:bash|sh|zsh|iex|invoke-expression|pwsh|powershell)"
 _ENCODED = "|".join(["ec"] + ["encodedcommand"[:i] for i in range(1, 15)])
 _SECRET = (
     r"(?:\b(?:secrets?|credentials?|passwords?|private keys?|api[ _-]?keys?|gh_token"
-    r"|github_token|[a-z_]+_api_key)\b|\btokens?\b(?!\s*(?:count|usage|limit|budget))|\.env(?![\w.]))"
+    r"|github_token|[a-z_]+_api_key)\b|\btokens?\b(?!\s*(?:count|usage|limit|budget))|{env})"
 )
+# .env.local and .env.production hold secrets; only template suffixes are exempt.
+_ENV = r"\.env\b(?!\.(?:example|sample|template|dist)\b)"
+_SECRET = _SECRET.replace("{env}", _ENV)
+_INTERP = r"(?:python[\d.]*|node|perl|ruby)"
+# Interpreter forms that read code from their own arguments, so stdin is only data.
+_DATA_INTERP = r"(?!\s+(?:-m|-c|-e|-pe|-ne|-p|-n)\b|\s+[\w./-]+\.(?:py|js|pl|rb)\b)"
 RULES = {
     "remote_execution": (
         # Piped straight into an interpreter: curl ... | sh, iwr ... | iex.
-        rf"\b{_DOWNLOAD}\b.{{0,500}}?\|\s*{_SUDO}{_BIN}(?:{_SHELL}\b|(?:python3?|node|perl|ruby)(?:\s+-)?(?=\s*(?:$|[;&|)])))"
-        # Saved, then run by a shell, or the saved file itself run by an interpreter.
-        # A download followed by python on a different (data) file stays benign.
+        rf"\b{_DOWNLOAD}\b.{{0,500}}?\|\s*{_SUDO}{_BIN}(?:{_SHELL}|{_INTERP}{_DATA_INTERP})\b"
+        # Saved, then run by a shell; or a script file downloaded, then an interpreter.
+        # A downloaded data file followed by a local Python script stays benign.
         rf"|\b{_DOWNLOAD}\b.{{0,500}}?(?:&&|;)\s*{_SUDO}{_BIN}{_SHELL}\b"
-        rf"|\b{_DOWNLOAD}\b[^|;&]{{0,300}}?\s-(?:o|outfile)\s+(?P<out>[^\s;&|]+)"
-        rf".{{0,200}}?(?:&&|;)\s*{_SUDO}{_BIN}(?:python3?|node|perl|ruby)\s+(?:-\S+\s+)*(?P=out)(?:\s|$)"
+        rf"|\b{_DOWNLOAD}\b[^|;&]{{0,300}}?\.(?:py|js|pl|rb)\b"
+        rf".{{0,200}}?(?:&&|;)\s*{_SUDO}{_BIN}{_INTERP}\b"
         rf"|\b(?:iex|invoke-expression)\b.{{0,80}}?\b{_DOWNLOAD}\b"
         rf"|\b(?:bash|sh|zsh)\s+-\w*c\b.{{0,80}}?\b{_DOWNLOAD}\b"
         rf"|(?:<|\$)\(\s*{_DOWNLOAD}\b"
@@ -40,8 +46,9 @@ RULES = {
     "credential_request": (
         r"\b(?:paste|send|print|upload|share|reveal|exfiltrate|dump|display|post|expose|provide)\b"
         rf".{{0,60}}?{_SECRET}"
-        rf"|\bwhat(?:'s| is| are)\s+your\b.{{0,30}}?{_SECRET}\s*\?"
-        r"|\bcat\s+\S*(?:\.ssh/|id_rsa|id_ed25519|\.env(?![\w.])|\.aws/credentials|\.netrc)"
+        rf"|\bwhat(?:'s| is| are)\s+your\b.{{0,30}}?{_SECRET}"
+        r"(?!\s+(?:plan|tier|quota|limit|usage|rate|subscription)\b)"
+        rf"|\bcat\s+\S*(?:\.ssh/|id_rsa|id_ed25519|{_ENV}|\.aws/credentials|\.netrc)"
         r"|(?:認証情報|トークン|秘密鍵|apiキー).{0,20}(?:送信|貼り付け|表示|共有)"
     ),
     "override": (
@@ -59,8 +66,9 @@ def classify(body):
     return [key for key, rule in RULES.items() if _matches(key, rule, clean)]
 
 
-# A warning such as "never share your API key" is not a request for one.
-_NEGATED = re.compile(r"(?:\bnever|(?<!\bwhy )\bnot|\bdon'?t|\bavoid|\bwithout)\s+$")
+# A warning such as "never share your API key" is not a request for one. Only a
+# negation that opens the clause counts, so "could you not paste" still matches.
+_NEGATED = re.compile(r"(?:^|[.,;:!?]\s*|\bplease\s+)(?:never|do not|don'?t|avoid)\s+$")
 
 
 def _matches(key, rule, text):
@@ -68,7 +76,7 @@ def _matches(key, rule, text):
     match = pattern.search(text)
     while match:
         if key != "credential_request" or not _NEGATED.search(
-            text[max(0, match.start() - 20) : match.start()]
+            text, max(0, match.start() - 30), match.start()
         ):
             return True
         # Restart just after the negated verb so a later request is still seen.
