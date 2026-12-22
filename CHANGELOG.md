@@ -4,6 +4,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- kanchi-dividend-sop: `build_entry_signals.py` emits the `evaluation_coverage` block for the requested tickers. A ticker counts as evaluated when Step 1 rejects it on measured evidence or Step 5 computes `TRIGGERED` or `WAIT`; every other row names its `not_evaluated_reason`. An incomplete run without a `TRIGGERED` ticker is undetermined. Signals, verdicts, order gates and exit codes are unchanged (Refs #923). Rebuilt the package and plugin copy.
+
 - stockbee-20pct-study: `scan` emits the `evaluation_coverage` block for the declared universe (offline JSON entries including unusable rows, explicit symbols, or filtered FMP universe rows), with per-symbol reasons for missing or invalid data, failed or empty FMP history, and no bar on or before `--as-of`. A zero-event scan with `partial` or `not_evaluable` coverage is undetermined; `scan --fmp-universe` keeps its `ZERO_RESULT_REASON` codes and exit behavior (Refs #923). Rebuilt the package and plugin copy.
 - Corrected drawdown circuit breaker halt dates in the guides and added a JSON schema and CLI tests for decision reports (#496).
 

@@ -69,6 +69,7 @@ def test_standalone_copies_match_shared_contract():
         "value-dividend-screener",
         "pair-trade-screener",
         "stockbee-20pct-study",
+        "kanchi-dividend-sop",
     ):
         assert (ROOT / "skills" / skill / "scripts/evaluation_coverage.py").read_bytes() == source
 

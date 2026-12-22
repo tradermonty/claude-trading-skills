@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import os
 import sys
 from datetime import date, datetime, timezone
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from dividend_basis import _parse_date, _positive_amount, analyze_dividends, step1_decision
+from evaluation_coverage import build_evaluation_coverage
 from event_scanner import ScanResult, apply_event_cap
 from fmp_client import FMPClient as SharedFMPClient
 from payout_safety import assess_payout_safety
@@ -150,10 +152,27 @@ class FMPClient(SharedFMPClient):
         self.sleep_seconds = sleep_seconds
         self.RATE_LIMIT_DELAY = sleep_seconds
         self.timeout = timeout
+        # (input, ticker) -> evaluation_coverage reason for a response that
+        # carried no usable rows. Reason codes only, never provider text.
+        self.unavailable: dict[tuple[str, str], str] = {}
 
     @property
     def api_calls(self) -> int:
         return self.api_calls_made
+
+    def _note_unavailable(self, name: str, ticker: str, data: Any) -> None:
+        """Record why `ticker` has no usable `name` rows, right after its request."""
+        if isinstance(data, list):
+            reason = "invalid_data" if data else "missing_data"
+        elif self.rate_limit_reached:
+            reason = "rate_limited"
+        elif data is not None or self._last_failure_kind == "invalid_json":
+            reason = "invalid_data"
+        elif (self._last_error or "").startswith("HTTP 402"):
+            reason = "plan_gated"
+        else:
+            reason = "provider_error"
+        self.unavailable[name, ticker] = reason
 
     def get_batch_quotes(self, tickers: list[str]) -> dict[str, dict[str, Any]]:
         """Fetch quotes for all tickers (one /stable quote request per symbol).
@@ -164,11 +183,10 @@ class FMPClient(SharedFMPClient):
         result: dict[str, dict[str, Any]] = {}
         for ticker in tickers:
             data = self._get("quote", {"symbol": ticker})
-            if not isinstance(data, list) or not data:
+            if not isinstance(data, list) or not data or not isinstance(data[0], dict):
+                self._note_unavailable("quote", ticker, data)
                 continue
             row = data[0]
-            if not isinstance(row, dict):
-                continue
             symbol = str(row.get("symbol", "")).strip().upper()
             if symbol:
                 result[symbol] = row
@@ -225,12 +243,14 @@ class FMPClient(SharedFMPClient):
                 )
                 for row in data
             ):
+                self._note_unavailable("dividends", ticker, data)
                 return None
             # /stable rows carry `frequency` (e.g. "Special") but no `label`;
             # map Special to the label dividend_basis reads (#834). "Irregular"
             # is not special. Rows are never de-duplicated by date: a regular
             # and a special payment can share an ex-date.
             return [apply_frequency_special_label(row) for row in data]
+        self._note_unavailable("dividends", ticker, data)
         return None
 
     def get_price_history(self, ticker: str, start: str, end: str) -> list[dict[str, Any]]:
@@ -241,22 +261,26 @@ class FMPClient(SharedFMPClient):
                 {"symbol": ticker, "from": start, "to": end},
             )
         except Exception:  # transport already redacts; never surface raw errors
+            self.unavailable["prices", ticker] = "provider_error"
             return []
-        if isinstance(data, list):
-            return [row for row in data if isinstance(row, dict)]
-        return []
+        rows = [row for row in data if isinstance(row, dict)] if isinstance(data, list) else []
+        if not rows:
+            self._note_unavailable("prices", ticker, data)
+        return rows
 
     def get_splits(self, ticker: str) -> list[dict[str, Any]] | None:
         """Split history rows; None when the request failed (unknown, not 'no splits')."""
         try:
             data = self._request(f"{self.STABLE_URL}/splits", {"symbol": ticker})
         except Exception:
+            self.unavailable["splits", ticker] = "provider_error"
             return None
         if isinstance(data, list) and all(
             isinstance(row, dict) and _parse_date(str(row.get("date", ""))) is not None
             for row in data
         ):
             return [dict(row) for row in data]
+        self._note_unavailable("splits", ticker, data)
         return None
 
     def get_financials(
@@ -635,6 +659,84 @@ def build_entry_row(
     return row
 
 
+def not_evaluated_reason(
+    row: dict[str, Any],
+    quote: dict[str, Any] | None,
+    profile: dict[str, Any] | None,
+    unavailable: dict[str, str],
+) -> str | None:
+    """Return None for a terminal screening decision, else the first input that stopped it.
+
+    Terminal means a measured Step 1 rejection, or a Step 5 signal computed from
+    a usable price and a buy target. `unavailable` maps this ticker's inputs to
+    fetch reasons. Payout safety and the event scan stay pre-order blockers.
+    """
+    basis = row["dividend_basis"]
+    if basis["status"] == "NO-DIVIDEND":
+        # An empty dividend list for a symbol the provider does not know at all
+        # is no evidence that the issuer pays nothing.
+        return None if quote or profile else unavailable.get("quote", "missing_data")
+    price = to_float((quote or {}).get("price"))
+    usable_price = price is not None and math.isfinite(price) and price > 0
+    below_floor = str(row.get("step1_reason")).startswith("regular_yield_")
+    if row.get("step1_verdict") == "FAIL" and (usable_price or not below_floor):
+        return None
+    if basis["latest_declared_annualized"] is None:
+        return _dividend_reason(basis["status"], basis["reasons"], unavailable)
+    if (quote or {}).get("price") is None:
+        return unavailable.get("quote", "missing_data")
+    if not usable_price:
+        return "invalid_data"
+    if row["signal"] in ("TRIGGERED", "WAIT"):
+        return None
+    return _yield_history_reason(row, unavailable)
+
+
+def _dividend_reason(status: str, reasons: list[str], unavailable: dict[str, str]) -> str:
+    if status == "OK":  # readable payments without a cadence have no annual rate
+        return "analysis_failed"
+    if "dividend_history_unavailable" in reasons:
+        return unavailable.get("dividends", "missing_data")
+    if "dividend_split_basis_unverified" in reasons:
+        return unavailable.get("splits", "split_basis_unverified")
+    if any(
+        reason == "no_eligible_dividend_history" or reason.startswith("insufficient_regular_pays")
+        for reason in reasons
+    ):
+        return "insufficient_history"
+    return "invalid_data"
+
+
+def _yield_history_reason(row: dict[str, Any], unavailable: dict[str, str]) -> str:
+    if row["target_withheld_reason"] == "latest_dividend_unconfirmed":
+        return "latest_dividend_unconfirmed"
+    if "prices" in unavailable:
+        return unavailable["prices"]
+    reasons = (row.get("yield_history") or {}).get("reasons") or []
+    if any(reason.endswith("_history_shorter_than_5y") for reason in reasons):
+        return "insufficient_history"
+    if "split_basis_unverified" in reasons:
+        return unavailable.get("splits", "split_basis_unverified")
+    return "missing_data" if reasons else "analysis_failed"
+
+
+def coverage_lines(coverage: dict[str, Any] | None, rows: list[dict[str, Any]]) -> list[str]:
+    """Evaluated / total beside the headline counts, with reasons when incomplete."""
+    if coverage is None:
+        return []
+    lines = [
+        f"- evaluation_coverage: `{coverage['evaluated']}/{coverage['universe_size']}` "
+        f"evaluated (`{coverage['verdict']}`)"
+    ]
+    if coverage["verdict"] == "complete":
+        return lines
+    reasons = ", ".join(f"{k}: {n}" for k, n in coverage["not_evaluated_reasons"].items())
+    lines.append(f"- not_evaluated: {reasons}")
+    if not any(row.get("signal") == "TRIGGERED" for row in rows):
+        lines.append("- No ticker is TRIGGERED, but the result is **undetermined**.")
+    return lines
+
+
 def order_ready(row: dict[str, Any], blockers: list[str]) -> bool:
     """Conservative screening gate; never a broker authorization."""
     return bool(
@@ -645,7 +747,12 @@ def order_ready(row: dict[str, Any], blockers: list[str]) -> bool:
     )
 
 
-def render_markdown(rows: list[dict[str, Any]], as_of: str, alpha_pp: float) -> str:
+def render_markdown(
+    rows: list[dict[str, Any]],
+    as_of: str,
+    alpha_pp: float,
+    evaluation_coverage: dict[str, Any] | None = None,
+) -> str:
     counts = {"TRIGGERED": 0, "WAIT": 0, "ASSUMPTION-REQUIRED": 0}
     verdict_counts: dict[str, int] = {}
     for row in rows:
@@ -663,6 +770,7 @@ def render_markdown(rows: list[dict[str, Any]], as_of: str, alpha_pp: float) -> 
         f"- as_of: `{as_of}`",
         f"- alpha_pp: `{alpha_pp:.2f}`",
         f"- ticker_count: `{len(rows)}`",
+        *coverage_lines(evaluation_coverage, rows),
         "",
         "## Verdict Summary (WS-5 actionable tier)",
         "",
@@ -949,6 +1057,8 @@ def main() -> int:
         scanner = ManualEventScanner(args.events_json)
 
     rows: list[dict[str, Any]] = []
+    outcomes: dict[str, str | None] = {}
+    unavailable = getattr(client, "unavailable", {})
     for ticker in tickers:
         metrics = client.get_ratios(ticker, limit=10)
         history_input = supplied_history.get(ticker)
@@ -990,7 +1100,16 @@ def main() -> int:
             split_history=split_rows,
             require_split_evidence=True,
         )
+        outcomes[ticker] = not_evaluated_reason(
+            row,
+            quotes.get(ticker),
+            profiles.get(ticker),
+            {name: why for (name, symbol), why in unavailable.items() if symbol == ticker},
+        )
+        if outcomes[ticker]:
+            row["not_evaluated_reason"] = outcomes[ticker]
         rows.append(row)
+    coverage = build_evaluation_coverage(outcomes)
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -1014,19 +1133,25 @@ def main() -> int:
             excluded_asset_types=None,
         ),
         "ticker_count": len(tickers),
+        "evaluation_coverage": coverage,
         "api_calls": client.api_calls,
         "rows": rows,
     }
     json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     write_csv(rows, csv_path)
     md_path.write_text(
-        render_markdown(rows, as_of=args.as_of, alpha_pp=args.alpha_pp) + "\n", encoding="utf-8"
+        render_markdown(
+            rows, as_of=args.as_of, alpha_pp=args.alpha_pp, evaluation_coverage=coverage
+        )
+        + "\n",
+        encoding="utf-8",
     )
 
     print(f"Wrote JSON: {json_path}")
     print(f"Wrote CSV: {csv_path}")
     print(f"Wrote MD: {md_path}")
     print(f"API calls: {client.api_calls}")
+    print("\n".join(coverage_lines(coverage, rows)))
     return 0
 
 
