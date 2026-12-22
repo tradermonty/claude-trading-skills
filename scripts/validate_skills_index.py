@@ -1026,7 +1026,7 @@ def _validate_workflow_internal(
 
 
 # ---------------------------------------------------------------------------
-# Production evidence (IDX016, IDX017)
+# Production evidence (IDX016–IDX018)
 # ---------------------------------------------------------------------------
 
 
@@ -1070,6 +1070,22 @@ def instruction_inputs_sha256(folder: Path) -> str:
     return _inputs_digest(folder, _unit_inputs(folder).union(iter_package_files(folder)))
 
 
+def _check_security_reviewer(skill_id: str, fields: dict) -> None:
+    # Preserve the original provenance of the November inventory only.
+    # A new mechanical scan cannot stand in for a checklist review.
+    if (
+        fields.get("assessed_commit")
+        == "7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4"  # pragma: allowlist secret
+        and fields.get("assessed_date") == "2026-11-15"
+        and isinstance(fields.get("scan"), str)
+        and fields["scan"].strip()
+    ):
+        return
+    for key in ("reviewer", "reviewed_files", "collector"):
+        if not isinstance(fields.get(key), str) or not fields[key].strip():
+            raise ValueError(f"{skill_id} needs {key} for security_review")
+
+
 def _evidence_fingerprint(skill_id: str, axis: str, evidence: Any) -> str:
     if not isinstance(evidence, list) or not all(isinstance(e, dict) for e in evidence):
         raise ValueError(f"{skill_id} has invalid {axis} evidence")
@@ -1078,20 +1094,22 @@ def _evidence_fingerprint(skill_id: str, axis: str, evidence: Any) -> str:
         raise ValueError(f"{skill_id} needs one {axis} inputs_sha256")
     fields = {key: value for e in evidence for key, value in e.items()}
     command = fields.get("command")
-    if not isinstance(command, str) or not command.strip():
+    if axis == "security_review":
+        _check_security_reviewer(skill_id, fields)
+    elif not isinstance(command, str) or not command.strip():
         raise ValueError(f"{skill_id} needs a command for {axis}")
     try:
         date.fromisoformat(str(fields.get("assessed_date")))
     except ValueError as exc:
         raise ValueError(f"{skill_id} needs a valid assessed_date for {axis}") from exc
-    if axis == "instruction_contract":
+    if axis in ("instruction_contract", "security_review"):
         commits = [e["assessed_commit"] for e in evidence if "assessed_commit" in e]
         if (
             len(commits) != 1
             or not isinstance(commits[0], str)
             or not re.fullmatch(r"[0-9a-f]{40}", commits[0])
         ):
-            raise ValueError(f"{skill_id} needs one instruction_contract assessed_commit")
+            raise ValueError(f"{skill_id} needs one {axis} assessed_commit")
     return values[0]
 
 
@@ -1118,8 +1136,10 @@ def _check_evidence(
 ) -> list[Finding]:
     if axis == "unit_tests":
         code, fingerprint = "IDX016", unit_test_inputs_sha256
-    else:
+    elif axis == "instruction_contract":
         code, fingerprint = "IDX017", instruction_inputs_sha256
+    else:
+        code, fingerprint = "IDX018", instruction_inputs_sha256
     claimed = [
         sid
         for sid, entry in skills.items()
@@ -1187,7 +1207,7 @@ def validate(
     folders = _scan_skill_folders(project_root)
     findings.extend(_validate_bijection_and_frontmatter(skills_by_id, folders))
     if strict_metadata:
-        for axis in ("unit_tests", "instruction_contract"):
+        for axis in ("unit_tests", "instruction_contract", "security_review"):
             findings.extend(_check_evidence(project_root, skills_by_id, folders, axis))
 
     wf_ref_findings, available_workflows = _validate_workflow_references(

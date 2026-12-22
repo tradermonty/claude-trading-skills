@@ -19,6 +19,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: read
+      issues: read  # The repository issues endpoint also lists pull requests.
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}

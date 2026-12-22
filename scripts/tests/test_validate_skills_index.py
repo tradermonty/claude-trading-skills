@@ -1892,3 +1892,76 @@ def test_instruction_claim_requires_its_own_dated_evidence(tmp_path, change):
         evidence[3]["assessed_date"] = "not-a-date"
     baseline.write_text(yaml.safe_dump(data))
     assert "IDX017" in codes(validate(tmp_path, strict_metadata=True))
+
+
+def _security_evidence_repo(root):
+    import yaml
+    from validate_skills_index import instruction_inputs_sha256
+
+    folder, baseline = _unit_evidence_repo(root)
+    skill = minimal_skill("alpha")
+    skill["verification"]["security_review"] = "passed"
+    write_index(root, [skill])
+    evidence = [
+        {"inputs_sha256": instruction_inputs_sha256(folder)},
+        {"assessed_commit": "b" * 40},
+        {"assessed_date": "2026-12-21"},
+        {"collector": "review command"},
+        {"reviewed_files": "scripts/main.py"},
+        {"reviewer": "fixture"},
+    ]
+    record = {"security_review": {"value": "passed", "evidence": evidence}}
+    baseline.write_text(yaml.safe_dump({"skills": [{"id": "alpha", "overrides": record}]}))
+    assert not validate(root, strict_metadata=True)
+    return folder, baseline
+
+
+@pytest.mark.parametrize(
+    "name", ["scripts/main.py", "scripts/tests/test_cli.py", "requirements.txt", "SKILL.md"]
+)
+def test_security_review_drift_requires_refresh_or_reset(tmp_path, name):
+    folder, _ = _security_evidence_repo(tmp_path)
+    (folder / name).write_text((folder / name).read_text() + "\nchanged\n")
+    assert "IDX018" in codes(validate(tmp_path, strict_metadata=True))
+    assert "IDX018" not in codes(validate(tmp_path))
+    write_index(tmp_path, [minimal_skill("alpha")])
+    assert not validate(tmp_path, strict_metadata=True)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "missing",
+        "duplicate",
+        "no_review",
+        "new_scan",
+        "no_baseline",
+        "bad_date",
+        "bad_commit",
+        "no_files",
+    ],
+)
+def test_security_review_must_have_unique_evidence(tmp_path, failure):
+    import yaml
+
+    _, baseline = _security_evidence_repo(tmp_path)
+    data = yaml.safe_load(baseline.read_text())
+    evidence = data["skills"][0]["overrides"]["security_review"]["evidence"]
+    if failure == "missing":
+        evidence.pop(0)
+    elif failure == "duplicate":
+        evidence.append(evidence[0].copy())
+    elif failure == "no_review":
+        evidence.pop()
+    elif failure == "new_scan":
+        evidence[-1] = {"scan": "clean"}
+    elif failure == "bad_date":
+        evidence[2]["assessed_date"] = "2026-02-30"
+    elif failure == "bad_commit":
+        evidence[1]["assessed_commit"] = "main"
+    elif failure == "no_files":
+        evidence.pop(-2)
+    else:
+        data["skills"].clear()
+    baseline.write_text(yaml.safe_dump(data))
+    assert "IDX018" in codes(validate(tmp_path, strict_metadata=True))

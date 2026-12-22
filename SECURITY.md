@@ -5,6 +5,11 @@ Read the [privacy and data handling policy](docs/en/privacy.md)
 It documents local storage, external providers, redaction limits, retention and
 [tested backup/restore](docs/dev/thesis-backup-restore.md).
 
+## Automated triage
+
+See [agent instructions](AGENTS.md) for handling untrusted reports and
+suspicious fixes. Enforce credential and network limits in the runner.
+
 ## Reporting a vulnerability
 
 GitHub private vulnerability reporting was **disabled** for this repository

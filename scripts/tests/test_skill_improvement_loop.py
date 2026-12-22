@@ -692,6 +692,28 @@ def test_run_auto_score_fallback_on_uv_failure(loop_module, tmp_path: Path, monk
     assert call_log[1][0] == sys.executable
 
 
+@pytest.mark.parametrize("timeout_on_fallback", [False, True], ids=["primary", "fallback"])
+def test_run_auto_score_handles_timeout(
+    loop_module, tmp_path: Path, monkeypatch, caplog, timeout_on_fallback
+):
+    from subprocess import CompletedProcess, TimeoutExpired
+
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd[0])
+        if timeout_on_fallback and len(calls) == 1:
+            return CompletedProcess(cmd, 1, "", "uv error")
+        raise TimeoutExpired(cmd, kwargs["timeout"])
+
+    monkeypatch.setattr(loop_module, "_build_reviewer_cmd", lambda root: ["uv", "reviewer.py"])
+    monkeypatch.setattr(loop_module.subprocess, "run", fake_run)
+
+    assert loop_module.run_auto_score(tmp_path, "test-skill") is None
+    assert calls == (["uv", sys.executable] if timeout_on_fallback else ["uv"])
+    assert "Auto score timed out for test-skill" in caplog.text
+
+
 # ── CalledProcessError and pre-commit integration tests ──
 
 

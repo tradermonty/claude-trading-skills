@@ -373,17 +373,17 @@ def detect_earnings_acceleration(income_statements: list[dict]) -> dict:
         return _acceleration_unknown(recent_error or prior_error or "Year-ago quarter unavailable")
 
     # Most recent quarter vs its date-matched year-ago quarter
-    recent_eps = income_statements[0].get("eps", 0)
-    recent_year_ago_eps = recent_year_ago.get("eps", 0.01)
+    recent_eps = _extract_eps(income_statements[0])
+    recent_year_ago_eps = _extract_eps(recent_year_ago)
+    prior_eps = _extract_eps(income_statements[1])
+    prior_year_ago_eps = _extract_eps(prior_year_ago)
+    if None in (recent_eps, recent_year_ago_eps, prior_eps, prior_year_ago_eps):
+        return _acceleration_unknown("EPS data unavailable for trend analysis")
     recent_growth = (
         ((recent_eps - recent_year_ago_eps) / abs(recent_year_ago_eps)) * 100
         if recent_year_ago_eps
         else 0
     )
-
-    # Prior quarter vs its date-matched year-ago quarter
-    prior_eps = income_statements[1].get("eps", 0)
-    prior_year_ago_eps = prior_year_ago.get("eps", 0.01)
     prior_growth = (
         ((prior_eps - prior_year_ago_eps) / abs(prior_year_ago_eps)) * 100
         if prior_year_ago_eps

@@ -35,12 +35,16 @@ one and also checks the last two historical ratios. Counting the same period
 twice can cause a false escalation. Positive dividends on a non-positive
 denominator or two consecutive ratios above 1.0 give `REVIEW`. Otherwise a
 current ratio above 1.0 or a last historical ratio above 0.8 and rising from
-the preceding one gives `WARN`.
+the preceding one gives `WARN`. A missing or non-finite entry in
+`coverage_ratio_history` stays as a gap (`null` in evidence); consecutive-period
+checks use only the last two finite entries and never bridge the gap.
 
 **T3.** Three strictly increasing net-debt observations give `WARN`. Escalate
 to `REVIEW` if interest coverage is falling or below 2.5, or if buybacks plus
 dividends exceed 110% of positive FCF. Without rising debt, interest coverage
-must be both falling and below 2.5 to trigger `WARN`.
+must be both falling and below 2.5 to trigger `WARN`. A missing entry in
+`net_debt_history` or `interest_coverage_history` breaks the corresponding
+trend check; it is not skipped.
 
 **T6.** A flat payment alone does not trigger T6. T6 consumes the WS-1 `dividend_basis` flags emitted by
 `kanchi-dividend-sop/build_entry_signals.py` (schema v2+). Flags are read

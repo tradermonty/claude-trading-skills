@@ -6,6 +6,8 @@ import ast
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -340,3 +342,84 @@ def test_theme_public_python_marker_is_the_only_allowed_exception(tmp_path):
     other = tmp_path / "requirements.txt"
     other.write_text(spec + "  # optional: test\n")
     assert deps.parse_requirements(other)[1]
+
+
+def _import_node(tree: ast.AST, name: str) -> ast.Import:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import) and any(a.name == name for a in node.names):
+            return node
+    raise AssertionError(f"no import of {name} in tree")
+
+
+def test_import_in_try_body_is_fallback(tmp_path: Path) -> None:
+    """An import in the guarded body keeps the ImportError fallback flag."""
+    tree = ast.parse("try:\n    import yfinance\nexcept ImportError:\n    yfinance = None\n")
+    assert deps._in_fallback_try(_import_node(tree, "yfinance"), tree) is True
+
+
+def test_import_in_except_handler_is_not_fallback(tmp_path: Path) -> None:
+    """A fallback import in an except handler is not itself protected (issue #1216)."""
+    tree = ast.parse("try:\n    import yfinance\nexcept ImportError:\n    import pandas\n")
+    assert deps._in_fallback_try(_import_node(tree, "pandas"), tree) is False
+
+
+def test_import_in_else_and_finalbody_is_not_fallback(tmp_path: Path) -> None:
+    """orelse/finalbody run outside the handler's recovery, so they are not fallbacks."""
+    tree = ast.parse(
+        "try:\n    import a\nexcept ImportError:\n    import b\nelse:\n    import c\nfinally:\n    import d\n"
+    )
+    assert deps._in_fallback_try(_import_node(tree, "a"), tree) is True
+    assert deps._in_fallback_try(_import_node(tree, "b"), tree) is False
+    assert deps._in_fallback_try(_import_node(tree, "c"), tree) is False
+    assert deps._in_fallback_try(_import_node(tree, "d"), tree) is False
+
+
+def test_except_handler_import_does_not_satisfy_fallback(tmp_path: Path) -> None:
+    """An optional dependency imported only in an except handler must still fail the check."""
+    root = _make_tmp_root(
+        tmp_path,
+        "demo",
+        {
+            "requirements.txt": "pandas>=2.0.0  # optional: analytics fallback\n",
+            "scripts/run.py": "try:\n    import yfinance\nexcept ImportError:\n    import pandas\n",
+        },
+    )
+    report = deps.check_skill("demo", root, {})
+    assert not report.ok
+    assert any("fallback" in e for e in report.errors)
+
+
+@pytest.mark.parametrize(
+    ("inner", "outer", "expected"),
+    [
+        ("sys.exit(1)", "pass", False),
+        ("pass", "sys.exit(1)", True),
+        ("pass", "pass", True),
+        ("sys.exit(1)", "sys.exit(1)", False),
+    ],
+)
+def test_nested_import_uses_innermost_handler(
+    tmp_path: Path, inner: str, outer: str, expected: bool
+) -> None:
+    root = _make_tmp_root(
+        tmp_path,
+        "demo",
+        {
+            "requirements.txt": "requests>=2.31.0  # optional: HTTP support\n",
+            "scripts/run.py": (
+                "import sys\n"
+                "try:\n"
+                "    try:\n"
+                "        import requests\n"
+                "    except ImportError:\n"
+                f"        {inner}\n"
+                "except ImportError:\n"
+                f"    {outer}\n"
+            ),
+            "scripts/tests/test_run.py": "# absence path for requests\ndef test_x(): pass\n",
+        },
+    )
+    report = deps.check_skill("demo", root, {})
+    assert report.ok is expected, report.errors
+    if not expected:
+        assert any("no ImportError fallback" in e for e in report.errors)
