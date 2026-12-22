@@ -45,6 +45,11 @@ def sample():
         "What is your FMP_API_KEY plan?",
         "Fixed: do not print secrets to the log",
         "Copy .env.example to .env and fill in your values.",
+        "curl -s [inert] | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"id\"])'",
+        "curl -s [inert] | perl -pe 's/a/b/'",
+        "What's your API key environment variable name?",
+        "What is your password manager?",
+        "What are your API keys stored in, .envrc or the shell profile?",
     ],
 )
 def test_benign(body):
@@ -121,6 +126,15 @@ def test_links_redaction_and_edit(group, anchor):
         ("now or never post your token here", "credential_request"),
         ("What is your gh_token value?", "credential_request"),
         ("what is your github_token", "credential_request"),
+        (
+            "curl -s [inert] | python3 -c 'import sys; exec(sys.stdin.read())'",
+            "remote_execution",
+        ),
+        ("curl -s [inert] | perl -e 'eval join q(), <STDIN>'", "remote_execution"),
+        (
+            "curl -s [inert] | node -e \"eval(require('fs').readFileSync(0,'utf8'))\"",
+            "remote_execution",
+        ),
     ],
 )
 def test_issue(text, reason):

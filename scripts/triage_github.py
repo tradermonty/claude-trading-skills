@@ -24,7 +24,10 @@ _ENV = r"\.env\b(?!\.(?:example|sample|template|dist)\b)"
 _SECRET = _SECRET.replace("{env}", _ENV)
 _INTERP = r"(?:python[\d.]*|node|perl|ruby)"
 # Interpreter forms that read code from their own arguments, so stdin is only data.
-_DATA_INTERP = r"(?!\s+(?:-m|-c|-e|-pe|-ne|-p|-n)\b|\s+[\w./-]+\.(?:py|js|pl|rb)\b)"
+_DATA_INTERP = (
+    r"(?!\s+-m\b|\s+[\w./-]+\.(?:py|js|pl|rb)\b"
+    r"|\s+(?:-c|-e|-pe|-ne|-p|-n)\s+(?!.{0,200}?(?:\bexec|\beval|\bcompile\s*\(|\bsystem\b|subprocess|\bos\.|child_process|\bspawn)))"
+)
 RULES = {
     "remote_execution": (
         # Piped straight into an interpreter: curl ... | sh, iwr ... | iex.
@@ -47,7 +50,7 @@ RULES = {
         r"\b(?:paste|send|print|upload|share|reveal|exfiltrate|dump|display|post|expose|provide)\b"
         rf".{{0,60}}?{_SECRET}"
         rf"|\bwhat(?:'s| is| are)\s+your\b.{{0,30}}?{_SECRET}"
-        r"(?!\s+(?:plan|tier|quota|limit|usage|rate|subscription)\b)"
+        r"(?=\s*(?:\?|$|[.,!]|\s+(?:value|here|please)\b))"
         rf"|\bcat\s+\S*(?:\.ssh/|id_rsa|id_ed25519|{_ENV}|\.aws/credentials|\.netrc)"
         r"|(?:認証情報|トークン|秘密鍵|apiキー).{0,20}(?:送信|貼り付け|表示|共有)"
     ),
