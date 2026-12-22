@@ -130,3 +130,42 @@ def test_client_without_counter_uses_completed_logical_calls(refused):
     )
     assert audit["actual_eps_calls"] == int(not refused)
     assert audit["calls_used"] == 1 + int(not refused)
+
+
+def _run_main_with_budget(monkeypatch, tmp_path, *extra):
+    """Run main() without provider access; return its exit code and the budgets used."""
+    budgets = []
+
+    def fake_execute(client, *_args, **_kwargs):
+        budgets.append(client.max_api_calls)
+        return PIPELINE.PipelineResult(summary={}, exit_code=0)
+
+    monkeypatch.setattr(PIPELINE, "execute_pipeline", fake_execute)
+    code = PIPELINE.main(
+        [
+            "--api-key",
+            "test-key",  # pragma: allowlist secret
+            "--output-dir",
+            str(tmp_path / "out"),
+            "--cache-path",
+            str(tmp_path / "cache.sqlite3"),
+            *extra,
+        ]
+    )
+    return code, budgets
+
+
+def test_zero_call_budget_is_rejected(monkeypatch, tmp_path, capsys):
+    code, budgets = _run_main_with_budget(monkeypatch, tmp_path, "--max-api-calls", "0")
+
+    assert code == 1
+    assert budgets == []
+    assert "max_api_calls must be positive" in capsys.readouterr().out
+
+
+def test_call_budget_uses_the_flag_then_the_config(monkeypatch, tmp_path):
+    _, from_flag = _run_main_with_budget(monkeypatch, tmp_path, "--max-api-calls", "5")
+    _, from_config = _run_main_with_budget(monkeypatch, tmp_path)
+
+    assert from_flag == [5]
+    assert from_config == [350]
