@@ -134,6 +134,20 @@ EP_TYPE_BY_CATALYST = {
 
 GRADE_TO_BONUS = {"A": 8, "B": 4, "C": 0, "D": -4}
 
+AFTER_HOURS_TIMINGS = {
+    "amc",
+    "after_close",
+    "after_hours",
+    "after_market_close",
+    "post_market",
+    "postmarket",
+}
+
+
+def is_after_hours_timing(timing: Any) -> bool:
+    text = str(timing or "").strip().lower().replace("-", "_").replace(" ", "_")
+    return text in AFTER_HOURS_TIMINGS
+
 
 @dataclass
 class PriceStats:
@@ -475,15 +489,27 @@ def average(values: list[float]) -> float | None:
     return sum(cleaned) / len(cleaned)
 
 
-def find_event_index(bars: list[dict[str, Any]], event_date: str | None) -> int | None:
+def find_event_index(
+    bars: list[dict[str, Any]], event_date: str | None, timing: Any = None
+) -> int | None:
     if not bars:
         return None
+    if not event_date and is_after_hours_timing(timing):
+        return None
     if event_date:
+        target = parse_date(event_date)
+        if is_after_hours_timing(timing):
+            # After-market-close releases react on the next trading bar.
+            if target:
+                for idx, bar in enumerate(bars):
+                    bar_date = parse_date(bar["date"])
+                    if bar_date and bar_date > target:
+                        return idx
+            return None
         for idx, bar in enumerate(bars):
             if bar["date"] == event_date:
                 return idx
-        # For after-hours events, use the next trading bar.
-        target = parse_date(event_date)
+        # For weekend/holiday event dates, use the next trading bar.
         if target:
             for idx, bar in enumerate(bars):
                 bar_date = parse_date(bar["date"])
@@ -493,12 +519,20 @@ def find_event_index(bars: list[dict[str, Any]], event_date: str | None) -> int 
 
 
 def price_stats_from_bars(
-    symbol: str, bars: list[dict[str, Any]], event_date: str | None
+    symbol: str,
+    bars: list[dict[str, Any]],
+    event_date: str | None,
+    timing: Any = None,
 ) -> PriceStats:
     bars = normalize_bars(bars)
-    idx = find_event_index(bars, event_date)
-    if idx is None or idx <= 0 or idx >= len(bars):
-        return PriceStats(symbol=symbol, event_date=event_date)
+    idx = find_event_index(bars, event_date, timing=timing)
+    if idx is None:
+        return PriceStats(symbol=symbol, event_date=None)
+    if idx <= 0 or idx >= len(bars):
+        return PriceStats(
+            symbol=symbol,
+            event_date=None if is_after_hours_timing(timing) else event_date,
+        )
 
     bar = bars[idx]
     prev = bars[idx - 1]
@@ -893,6 +927,8 @@ def analyze_candidate(
 ) -> dict[str, Any]:
     symbol = normalize_symbol(event.get("symbol"))
     event_date = normalize_date(event.get("event_date"))
+    timing = event.get("earnings_timing") or event.get("timing")
+    after_hours = is_after_hours_timing(timing)
 
     bars = prices.get(symbol, [])
     if not bars and fmp:
@@ -900,12 +936,19 @@ def analyze_candidate(
         if bars:
             prices[symbol] = bars
     stats = (
-        price_stats_from_bars(symbol, bars, event_date) if bars else PriceStats(symbol, event_date)
+        price_stats_from_bars(symbol, bars, event_date, timing=timing)
+        if bars
+        else PriceStats(symbol, None if after_hours else event_date)
     )
 
-    momentum = momentum_enrichment.get((symbol, event_date)) or momentum_enrichment.get(
-        (symbol, None)
-    )
+    reaction_date = stats.event_date if stats.close is not None else None
+    # The symbol-only alias also points to dated rows. It cannot establish
+    # that the enrichment belongs to the first post-close session.
+    momentum = momentum_enrichment.get((symbol, reaction_date)) if reaction_date else None
+    if not after_hours and not momentum:
+        momentum = momentum_enrichment.get((symbol, event_date)) or momentum_enrichment.get(
+            (symbol, None)
+        )
     record = merge_price_fields(event, stats, momentum)
     catalyst_type = normalize_catalyst_type(record.get("catalyst_type"))
     ep_type = EP_TYPE_BY_CATALYST.get(catalyst_type, "UNCLASSIFIED_EP")
