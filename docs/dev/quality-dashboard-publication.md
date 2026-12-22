@@ -30,8 +30,8 @@ remote refs, releases, or scheduled dispatches are changed by this remediation.
 Before expecting publication to succeed, a maintainer must configure an approved
 PR creation path: allow GitHub Actions to create PRs, or separately configure an
 approved GitHub App token with the required repository access. The current
-workflow uses `github.token` for both checkout credentials and `GH_TOKEN`.
-Do not replace only one of these if using an alternative identity. Treat token
+workflow disables persisted checkout credentials. The final publication step
+uses `GH_TOKEN` for both the GitHub CLI and its Git credential helper. Treat token
 configuration as a separate reviewed change; never place a token in source.
 There is no mandatory permissions-API preflight, because reading repository
 Actions permission settings requires administration access that the scheduled

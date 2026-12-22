@@ -326,8 +326,7 @@ def test_workflow_validates_bot_updates_without_recursive_ci():
     )
     job = workflow["jobs"]["refresh"]
     assert job["permissions"] == {
-        "contents": "write",
-        "pull-requests": "write",
+        "contents": "read",
         "actions": "read",
         "issues": "read",
     }
@@ -339,10 +338,11 @@ def test_workflow_validates_bot_updates_without_recursive_ci():
         "ruff format --check",
         "--check",
         "check_docs_site.py source",
-        "bash scripts/propose_quality_dashboard.sh",
+        "test_stage_quality_dashboard.py",
         "test_propose_quality_dashboard.py",
     ):
         assert required in scripts
+    assert "bash scripts/propose_quality_dashboard.sh" not in scripts
     assert "--force" not in scripts
     publisher = (Path(__file__).resolve().parents[1] / "propose_quality_dashboard.sh").read_text()
     assert "--body-file" in publisher

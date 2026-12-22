@@ -94,12 +94,20 @@ the catalog declarations; collecting them does not re-run skill audits.
 `quality-dashboard-refresh.yml` runs weekly and on manual dispatch. It validates
 the collector and generator, refreshes the snapshot, regenerates both languages,
 checks deterministic drift and docs source links, and uploads the three proposed
-files as `quality-dashboard-refresh` (30-day retention). It opens a PR from a
+files as `quality-dashboard-refresh-<attempt>` (30-day retention). A separate
+job proposes a changed snapshot from a
 unique `automation/quality-dashboard-<run>-<attempt>` branch. If an automation PR
 is already open, it retains the new artifact and skips creating another PR; merge
 or close the pending PR before the next update. Branches are never force-pushed.
 
-The job needs Actions read, Issues read, contents write and pull-requests write.
+Both jobs check out the triggering main SHA without persisting credentials.
+The refresh job only reads contents, Actions and issues. Only evidence collection
+receives its read-only GH_TOKEN. A successful refresh with a nonempty dashboard
+diff enables the publication job with contents and pull-requests write access.
+It downloads the artifact outside the checkout, verifies the exact three paths
+and the digest recorded after validation, then copies the files as data. Only
+the final proposal step receives GH_TOKEN for the CLI and Git credential helper.
+
 Keep `issues: read` explicit. The repository issues endpoint includes pull
 requests, so receiving rows alone does not establish that the token can read
 issues. If the count looks low, compare the open P0/P1 titles and labels
