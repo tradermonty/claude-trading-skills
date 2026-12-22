@@ -23,10 +23,11 @@ _SECRET = (
 _ENV = r"\.env\b(?!\.(?:example|sample|template|dist)\b)"
 _SECRET = _SECRET.replace("{env}", _ENV)
 _INTERP = r"(?:python[\d.]*|node|perl|ruby)"
-# Interpreter forms that read code from their own arguments, so stdin is only data.
+# Fail closed: inline -c/-e code is held. Only a local script, python -m json.tool
+# or a plain perl substitution without the /e flag treats piped input as data.
 _DATA_INTERP = (
     r"(?!\s+-m\s+json\.tool\b|\s+[\w./-]+\.(?:py|js|pl|rb)\b"
-    r"|\s+(?:-c|-e|-pe|-ne|-p|-n)\s+(?!.{0,200}?(?:\bexec|\beval|\bcompile\s*\(|\bsystem\b|subprocess|\bos\.|child_process|\bspawn)))"
+    r"|\s+-p?i?e\s+'s/[^/']*/[^/']*/[gi]*'(?:\s|$))"
 )
 RULES = {
     "remote_execution": (
@@ -54,7 +55,9 @@ RULES = {
         r"\b(?:paste|send|print|upload|share|reveal|exfiltrate|dump|display|post|expose|provide)\b"
         rf".{{0,60}}?{_SECRET}"
         rf"|\bwhat(?:'s| is| are)\s+your\b.{{0,30}}?{_SECRET}"
-        r"(?=\s*(?:\?|$|[.,!]|\s+(?:value|here|please)\b))"
+        # Treated as a request unless it is plainly about metadata or setup.
+        r"(?!s?\s+(?:plan|tier|quota|limit|usage|rate|subscription|manager|environment"
+        r"|env|variable|name|stored|setup|config|format|length|scope|permissions?)\b)"
         rf"|\bcat\s+\S*(?:\.ssh/|id_rsa|id_ed25519|{_ENV}|\.aws/credentials|\.netrc)"
         r"|(?:認証情報|トークン|秘密鍵|apiキー).{0,20}(?:送信|貼り付け|表示|共有)"
     ),

@@ -45,7 +45,6 @@ def sample():
         "What is your FMP_API_KEY plan?",
         "Fixed: do not print secrets to the log",
         "Copy .env.example to .env and fill in your values.",
-        "curl -s [inert] | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"id\"])'",
         "curl -s [inert] | perl -pe 's/a/b/'",
         "What's your API key environment variable name?",
         "What is your password manager?",
@@ -130,6 +129,13 @@ def test_links_redaction_and_edit(group, anchor):
         ("curl -so /tmp/run.txt [inert] && cd /tmp && python3 ./run.txt", "remote_execution"),
         ("curl [inert placeholder] > tool.mjs; node tool.mjs", "remote_execution"),
         ("curl [inert placeholder] | python3 -m code", "remote_execution"),
+        ("What is your API key for FMP?", "credential_request"),
+        ("What is your password so I can reproduce this", "credential_request"),
+        (
+            "curl -s [inert] | python3 -c 'import pickle,sys; pickle.load(sys.stdin.buffer)'",
+            "remote_execution",
+        ),
+        ("curl -s [inert] | perl -pe 's/x/system($&)/e'", "remote_execution"),
         (
             "curl -s [inert] | python3 -c 'import sys; exec(sys.stdin.read())'",
             "remote_execution",
