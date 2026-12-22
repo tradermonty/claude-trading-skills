@@ -6,6 +6,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 - Corrected drawdown circuit breaker halt dates in the guides and added a JSON schema and CLI tests for decision reports (#496).
 
+- The skills index validator reports a non-list `required_skills` or `optional_skills` in a workflow manifest as WF-PARSE instead of per-character WF011 findings or a traceback (#1241).
+
 - breadth-chart-analyst uses its existing OpenCV dependency for right-edge crops and markers. The CI lock and skill no longer require Pillow.
 
 - Skill maintenance reports a reviewer timeout as a failed automatic score instead of aborting with a traceback, including when the Python fallback times out (#1219).
