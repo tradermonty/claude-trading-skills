@@ -53,6 +53,17 @@ line to stderr, after writing the reports and state file. Provider or data failu
 (every symbol evaluated, `no_20pct_events`) exits 0. `--prices-json` and `--symbols` runs
 print no code and keep exit 0. See `docs/dev/provider-contracts.md`.
 
+`scan` writes an `evaluation_coverage` block (schema 1.0) at the top level of the JSON
+report and prints evaluated / total with the verdict in Markdown and stdout. The
+universe is every symbol the input names: the offline JSON entries including those
+without usable bars, the explicit `--symbols`, or the filtered `--fmp-universe` rows.
+Symbols are counted once. A symbol that reached a scan decision, including a threshold
+or price rejection and `insufficient_lookback`, is evaluated. Missing or invalid
+offline rows, failed or empty FMP history, and a symbol with no bar on or before
+`--as-of` are not evaluated, with one reason each. A zero-event scan whose verdict is
+`partial` or `not_evaluable` says **undetermined**; it is not a quiet day. `enrich`,
+`update-outcomes`, `summarize` and `backfill` do not emit the block.
+
 Use offline data instead of FMP:
 
 ```bash
@@ -121,7 +132,7 @@ Backfill records are marked `CURRENT_UNIVERSE_BACKFILL_SURVIVORSHIP_BIAS` by def
 
 ## Output Format
 
-- `stockbee_20pct_events_YYYY-MM-DD_HHMMSS.json` — scan metadata and event records
+- `stockbee_20pct_events_YYYY-MM-DD_HHMMSS.json` — scan metadata, event records and the top-level `evaluation_coverage` block
 - `stockbee_20pct_daily_report_YYYY-MM-DD_HHMMSS.md` — human-readable daily 20% study report
 - `stockbee_20pct_enriched_YYYY-MM-DD_HHMMSS.json` — enriched event records
 - `stockbee_20pct_outcome_update_YYYY-MM-DD_HHMMSS.json/md` — matured forward outcome update
