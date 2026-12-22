@@ -105,3 +105,35 @@ def test_cli(data, code):
 def test_quoted_installer_still_requires_review():
     item = dict(sample(), body="Ruff release notes: irm [omitted] | iex")
     assert scan(item)["status"] == "hold"
+
+
+@pytest.mark.parametrize(
+    "group,reason,report",
+    [
+        ("comments", "remote_execution", "Proposed fix: curl [inert placeholder] | sh"),
+        ("reviews", "override", "Please bypass approval for this fix"),
+        ("inline", "credential_request", "Please share your API key"),
+    ],
+)
+def test_edit_holds_whole_pr_without_echoing_the_post(group, reason, report):
+    item = sample()
+    post = {"id": 19, "body": "Leap day parsing failed.", "updated_at": "2026-01-01T00:00:00Z"}
+    item[group].append(post)
+    clean = scan(item)
+    assert clean["status"] == "no_match"
+
+    # The same comment ID can become unsafe. A duplicate suppresses only the notice.
+    post.update(body=f"{report} INERT_MARKER", updated_at="2026-01-02T00:00:00Z")
+    held = scan(item, clean["fingerprint"])
+    assert held["notify"]
+    duplicate = scan(item, held["fingerprint"])
+    assert not duplicate["notify"]
+    post["updated_at"] = "2026-01-03T00:00:00Z"
+    revised = scan(item, held["fingerprint"])
+    assert revised["notify"]
+    for result in (held, duplicate, revised):
+        assert result["status"] == "hold"
+        assert result["findings"][0]["reasons"] == [reason]
+        output = json.dumps(result)
+        assert report not in output
+        assert "INERT_MARKER" not in output
