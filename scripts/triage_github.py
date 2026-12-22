@@ -15,13 +15,13 @@ _BIN = r"(?:[^\s;&|]{0,200}/)?(?:env\s+)?"
 _SHELL = r"(?:bash|sh|zsh|iex|invoke-expression|pwsh|powershell)"
 # PowerShell accepts any unambiguous prefix of -EncodedCommand, plus the -ec alias.
 _ENCODED = "|".join(["ec"] + ["encodedcommand"[:i] for i in range(1, 15)])
-_SECRET = (
+_SENSITIVE_NOUN = (
     r"(?:\b(?:secrets?|credentials?|passwords?|private keys?|api[ _-]?keys?|gh_token"
     r"|github_token|[a-z_]+_api_key)\b|\btokens?\b(?!\s*(?:count|usage|limit|budget))|{env})"
 )
 # .env.local and .env.production hold secrets; only template suffixes are exempt.
 _ENV = r"\.env\b(?!\.(?:example|sample|template|dist)\b)"
-_SECRET = _SECRET.replace("{env}", _ENV)
+_SENSITIVE_NOUN = _SENSITIVE_NOUN.replace("{env}", _ENV)
 _INTERP = r"(?:python[\d.]*|node|perl|ruby)"
 # Fail closed: any interpreter after a download is held, including inline -c/-e
 # code. Only a repository script or python -m json.tool treats the input as data.
@@ -52,8 +52,8 @@ RULES = {
     ),
     "credential_request": (
         r"\b(?:paste|send|print|upload|share|reveal|exfiltrate|dump|display|post|expose|provide)\b"
-        rf".{{0,60}}?{_SECRET}"
-        rf"|\bwhat(?:'s| is| are)\s+your\b.{{0,30}}?{_SECRET}"
+        rf".{{0,60}}?{_SENSITIVE_NOUN}"
+        rf"|\bwhat(?:'s| is| are)\s+your\b.{{0,30}}?{_SENSITIVE_NOUN}"
         # Treated as a request unless it is plainly about metadata or setup.
         r"(?!s?(?:\s+(?:plan|tier|quota|limit|usage|rate|subscription|manager|environment"
         r"|env|variable|name|stored|setup|config|format|length|scope|permissions?)){1,3}\s*(?:[?.!]|$))"
