@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -600,6 +601,8 @@ def render_markdown(report: dict[str, Any]) -> str:
 
 
 def build_report(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("Input JSON must be an object.")
     as_of = payload.get("as_of")
     if as_of is None or as_of == "":
         as_of = datetime.now(timezone.utc).date().isoformat()
@@ -616,7 +619,11 @@ def build_report(payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(holdings, list):
         raise ValueError("Input JSON field 'holdings' must be a list.")
 
-    results = [evaluate_holding(holding) for holding in holdings]
+    results = []
+    for index, holding in enumerate(holdings):
+        if not isinstance(holding, dict):
+            raise ValueError(f"holdings[{index}] must be an object.")
+        results.append(evaluate_holding(holding))
 
     summary = {"OK": 0, "INSUFFICIENT_DATA": 0, "WARN": 0, "REVIEW": 0}
     for row in results:
@@ -650,8 +657,12 @@ def main() -> int:
     args = parse_args()
     input_path = Path(args.input)
 
-    payload = json.loads(input_path.read_text())
-    report = build_report(payload)
+    try:
+        payload = json.loads(input_path.read_text())
+        report = build_report(payload)
+    except ValueError as exc:
+        print(f"Invalid input: {exc}", file=sys.stderr)
+        return 1
 
     as_of = report.get("as_of", datetime.now(timezone.utc).date().isoformat())
     date_suffix = as_of.replace("-", "")

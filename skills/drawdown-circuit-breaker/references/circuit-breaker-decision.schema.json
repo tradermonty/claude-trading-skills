@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Circuit breaker decision v1.0",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at",
+    "as_of_date",
+    "recommendation",
+    "triggered_rules",
+    "metrics",
+    "account_size",
+    "config",
+    "data_quality",
+    "warnings",
+    "rationale"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "as_of_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "recommendation": {
+      "enum": [
+        "TRADING_ALLOWED",
+        "COOLDOWN",
+        "HALTED"
+      ]
+    },
+    "triggered_rules": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "rule",
+              "threshold",
+              "observed",
+              "active_until",
+              "detail"
+            ],
+            "properties": {
+              "rule": {
+                "enum": [
+                  "max_daily_loss",
+                  "weekly_drawdown_halt",
+                  "monthly_drawdown_halt"
+                ]
+              },
+              "threshold": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "observed": {
+                "type": "number",
+                "exclusiveMaximum": 0
+              },
+              "active_until": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "detail": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "rule",
+              "threshold",
+              "observed",
+              "active_until",
+              "detail"
+            ],
+            "properties": {
+              "rule": {
+                "const": "losing_streak_cooldown"
+              },
+              "threshold": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "observed": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "active_until": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "detail": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "rule",
+              "threshold",
+              "observed",
+              "active_until",
+              "detail"
+            ],
+            "properties": {
+              "rule": {
+                "const": "incomplete_state_data"
+              },
+              "threshold": {
+                "const": "OK_OR_EMPTY_STATE"
+              },
+              "observed": {
+                "const": "PARTIAL"
+              },
+              "active_until": {
+                "type": "null"
+              },
+              "detail": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "realized_pnl_today",
+        "realized_pnl_wtd",
+        "realized_pnl_mtd",
+        "consecutive_losses",
+        "last_loss_exit_at",
+        "theses_scanned"
+      ],
+      "properties": {
+        "realized_pnl_today": {
+          "type": "number"
+        },
+        "realized_pnl_wtd": {
+          "type": "number"
+        },
+        "realized_pnl_mtd": {
+          "type": "number"
+        },
+        "consecutive_losses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_loss_exit_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "theses_scanned": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "account_size": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "config": {
+      "type": "object",
+      "required": [
+        "max_daily_loss_pct",
+        "losing_streak_n",
+        "cooldown_hours",
+        "weekly_drawdown_pct",
+        "monthly_drawdown_pct"
+      ],
+      "properties": {
+        "max_daily_loss_pct": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "losing_streak_n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cooldown_hours": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "weekly_drawdown_pct": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "monthly_drawdown_pct": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "data_quality": {
+      "enum": [
+        "OK",
+        "PARTIAL",
+        "EMPTY_STATE"
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}
