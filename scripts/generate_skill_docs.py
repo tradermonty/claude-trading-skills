@@ -1351,6 +1351,7 @@ def _may_write(path: Path, name: str, args: argparse.Namespace) -> bool:
 
 def _check_drift(
     skill_dirs: list[Path],
+    nav_orders: dict[str, int],
     en_dir: Path,
     ja_dir: Path,
     api_reqs: dict,
@@ -1367,7 +1368,6 @@ def _check_drift(
     (generated:false/absent/HAND_WRITTEN) are never content-compared and never
     reverted.
     """
-    nav_orders = _compute_nav_orders(skill_dirs, overwrite=False)
     drift = False
     for d in skill_dirs:
         if not d.is_dir() or not (d / "SKILL.md").exists():
@@ -1477,6 +1477,7 @@ def main(argv: list[str] | None = None) -> int:
     # expect from a full-repo scan; `skill_dirs` (possibly filtered) drives
     # what actually gets read/written below.
     all_skill_dirs = sorted(args.skills_dir.iterdir())
+    nav_orders = _compute_nav_orders(all_skill_dirs, overwrite=args.overwrite and not args.check)
     skill_dirs = all_skill_dirs
     if args.skill:
         skill_dirs = [args.skills_dir / args.skill]
@@ -1488,16 +1489,11 @@ def main(argv: list[str] | None = None) -> int:
     # never touches the tree or runs the index/catalog updaters.
     if args.check:
         return _check_drift(
-            skill_dirs, en_dir, ja_dir, api_reqs, cli_examples, skill_packages_dir, args
+            skill_dirs, nav_orders, en_dir, ja_dir, api_reqs, cli_examples, skill_packages_dir, args
         )
 
     en_dir.mkdir(parents=True, exist_ok=True)
     ja_dir.mkdir(parents=True, exist_ok=True)
-
-    # Assign nav_orders from the full skill set (shared with --check via
-    # _compute_nav_orders) so `--skill <name>` alone doesn't collapse every
-    # new skill to NAV_ORDER_START.
-    nav_orders = _compute_nav_orders(all_skill_dirs, args.overwrite)
 
     generated_en = 0
     generated_ja = 0
