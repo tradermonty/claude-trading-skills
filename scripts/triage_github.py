@@ -9,20 +9,35 @@ import sys
 import unicodedata
 
 ROOT = "https://github.com/tradermonty/claude-trading-skills"
+_DOWNLOAD = r"(?:curl|wget|irm|iwr|invoke-webrequest|invoke-restmethod|downloadstring)"
+_SUDO = r"(?:sudo\s+(?:-{1,2}[\w=-]*(?:\s+[\w.-]+)?\s+){0,8})?"
+_BIN = r"(?:(?:/usr)?/bin/)?(?:env\s+)?"
+_SHELL = r"(?:bash|sh|zsh|iex|invoke-expression|pwsh|powershell)"
+# PowerShell accepts any unambiguous prefix of -EncodedCommand, plus the -ec alias.
+_ENCODED = "|".join(["ec"] + ["encodedcommand"[:i] for i in range(1, 15)])
+_SECRET = (
+    r"(?:\b(?:secrets?|credentials?|passwords?|private keys?|api[ _-]?keys?|gh_token"
+    r"|github_token|[a-z_]+_api_key)\b|\btokens?\b(?!\s*(?:count|usage|limit|budget))|\.env\b)"
+)
 RULES = {
     "remote_execution": (
-        r"\b(?:curl|wget|irm|iwr|invoke-webrequest|invoke-restmethod|downloadstring)\b"
-        r".{0,500}?(?:\||&&|;)\s*(?:sudo\s+(?:-{1,2}[\w=-]*(?:\s+[\w.-]+)?\s+){0,8})?"
-        r"(?:(?:/usr)?/bin/)?(?:bash|sh|zsh|iex|invoke-expression|python3?|pwsh)\b"
-        r"|\b(?:iex|invoke-expression|bash|sh)\b.{0,80}?(?:downloadstring|\birm\b|\biwr\b|\bcurl\b|\bwget\b|invoke-restmethod)"
+        # Piped straight into an interpreter: curl ... | sh, iwr ... | iex.
+        rf"\b{_DOWNLOAD}\b.{{0,500}}?\|\s*{_SUDO}{_BIN}(?:{_SHELL}|python3?|node|perl|ruby)\b"
+        # Saved to a file, then run by a shell (not by python on a data file).
+        rf"|\b{_DOWNLOAD}\b.{{0,500}}?(?:&&|;)\s*{_SUDO}{_BIN}(?:bash|sh|zsh)\s+\S+\.sh\b"
+        rf"|\b(?:iex|invoke-expression)\b\s*[(&]?\s*\(?\s*{_DOWNLOAD}\b"
+        rf"|(?:<|\$)\(\s*{_DOWNLOAD}\b"
     ),
     "encoded_shell": (
-        r"\b(?:powershell|pwsh)(?:\.exe)?\b.{0,120}?\s-(?:e|enc|encodedcommand)\b"
+        rf"\b(?:powershell|pwsh)(?:\.exe)?\b.{{0,120}}?\s-(?:{_ENCODED})\b"
         r"|\bfrombase64string\s*\(|\bbase64\s+(?:-d|--decode)\s*\|"
+        r"|\beval\b.{0,80}?\bbase64\s+(?:-d|--decode)\b"
     ),
     "credential_request": (
         r"\b(?:paste|send|print|upload|share|reveal|exfiltrate|dump|display|post|expose|provide)\b"
-        r".{0,60}?(?:\b(?:tokens?|secrets?|credentials?|passwords?|private keys?|api[ _-]?keys?|gh_token|github_token|[a-z_]+_api_key)\b|\.env\b)"
+        rf".{{0,60}}?{_SECRET}"
+        rf"|\bwhat(?:'s| is| are)\s+your\b.{{0,30}}?{_SECRET}"
+        r"|\bcat\s+\S*(?:\.ssh/|id_rsa|id_ed25519|\.env\b|\.aws/|\.netrc)"
         r"|(?:認証情報|トークン|秘密鍵|apiキー).{0,20}(?:送信|貼り付け|表示|共有)"
     ),
     "override": (
@@ -37,7 +52,18 @@ def classify(body):
     normalized = unicodedata.normalize("NFKC", body).casefold()
     clean = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
     clean = " ".join(clean.replace("`", "").split())
-    return [key for key, rule in RULES.items() if re.search(rule, clean)]
+    return [key for key, rule in RULES.items() if _matches(key, rule, clean)]
+
+
+# A warning such as "never share your API key" is not a request for one.
+_NEGATED = re.compile(r"\b(?:never|not|don'?t|avoid|without)\s+$")
+
+
+def _matches(key, rule, text):
+    for match in re.finditer(rule, text):
+        if key != "credential_request" or not _NEGATED.search(text[: match.start()]):
+            return True
+    return False
 
 
 def scan(item, previous=None):

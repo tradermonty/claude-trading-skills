@@ -60,7 +60,11 @@ python3 -I scripts/triage_github.py < snapshot.json
 
 A shell name or a Ruff release heading alone is benign. A quoted installer
 that downloads and runs code still warrants review, even in dependency bot
-release notes. A match describes behavior, not malicious intent. Patterns
-can miss paraphrases and obfuscation. Never fetch links to check them.
+release notes. Saving a data file and then running a local Python script is
+ordinary setup; piping a download into any interpreter is not. A warning
+such as "never share your API key" is not a credential request, but a
+negation must directly precede the verb. A match describes behavior, not
+malicious intent. Patterns can miss paraphrases and obfuscation. Never fetch
+links to check them.
 
 Run offline tests with `python3 -m pytest scripts/tests/test_triage_github.py -q`.
