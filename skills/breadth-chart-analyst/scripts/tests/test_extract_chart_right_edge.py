@@ -2,17 +2,16 @@
 
 import sys
 
+import cv2
 import extract_chart_right_edge as ecre
+import numpy as np
 import pytest
-from PIL import Image
 
 
 def make_image(path, size=(200, 100)):
-    img = Image.new("RGB", size, (255, 255, 255))
-    # Mark the right-most column so crops are distinguishable
-    for y in range(size[1]):
-        img.putpixel((size[0] - 1, y), (255, 0, 0))
-    img.save(path)
+    img = np.full((size[1], size[0], 3), 255, dtype=np.uint8)
+    img[:, -1] = (0, 0, 255)
+    assert cv2.imwrite(str(path), img)
     return str(path)
 
 
@@ -21,24 +20,24 @@ class TestExtractRightEdge:
         src = make_image(tmp_path / "chart.png")
         out = ecre.extract_right_edge(src)
         assert out == str(tmp_path / "chart_right_edge.png")
-        with Image.open(out) as im:
-            assert im.size == (50, 100)
-            assert im.convert("RGB").getpixel((49, 0)) == (255, 0, 0)
+        im = cv2.imread(str(out))
+        assert im.shape[1::-1] == (50, 100)
+        assert tuple(im[0, 49]) == (0, 0, 255)
 
     def test_custom_percent_and_output(self, tmp_path):
         src = make_image(tmp_path / "chart.png")
         dest = tmp_path / "out.png"
         out = ecre.extract_right_edge(src, 40, str(dest))
         assert out == str(dest)
-        with Image.open(dest) as im:
-            assert im.size == (80, 100)
+        im = cv2.imread(str(dest))
+        assert im.shape[1::-1] == (80, 100)
 
     def test_jpeg_quality_save(self, tmp_path):
         src = make_image(tmp_path / "chart.jpg")
         out = ecre.extract_right_edge(src, 50)
         assert out.endswith("chart_right_edge.jpg")
-        with Image.open(out) as im:
-            assert im.size == (100, 100)
+        im = cv2.imread(str(out))
+        assert im.shape[1::-1] == (100, 100)
 
 
 class TestExtractWithMarker:
@@ -47,35 +46,33 @@ class TestExtractWithMarker:
         cropped, marked = ecre.extract_right_edge_with_marker(src, 25)
         assert cropped == str(tmp_path / "chart_right_edge.png")
         assert marked == str(tmp_path / "chart_marked.png")
-        with Image.open(cropped) as im:
-            assert im.size == (50, 100)
-        with Image.open(marked) as im:
-            assert im.size == (200, 100)
-            # boundary line drawn in red at x = 150
-            assert im.convert("RGB").getpixel((150, 50)) == (255, 0, 0)
+        im = cv2.imread(str(cropped))
+        assert im.shape[1::-1] == (50, 100)
+        im = cv2.imread(str(marked))
+        assert im.shape[1::-1] == (200, 100)
+        # boundary line drawn in red at x = 150
+        assert tuple(im[50, 150]) == (0, 0, 255)
 
     def test_explicit_output_path(self, tmp_path):
         src = make_image(tmp_path / "chart.png")
         dest = tmp_path / "custom.png"
         cropped, _ = ecre.extract_right_edge_with_marker(src, 50, str(dest))
         assert cropped == str(dest)
-        with Image.open(dest) as im:
-            assert im.size == (100, 100)
+        im = cv2.imread(str(dest))
+        assert im.shape[1::-1] == (100, 100)
 
-    def test_font_fallback(self, tmp_path, monkeypatch):
-        real_truetype = ecre.ImageFont.truetype
-
-        def boom(font, *a, **k):
-            if isinstance(font, str):
-                raise OSError("no font")
-            return real_truetype(font, *a, **k)
-
-        monkeypatch.setattr(ecre.ImageFont, "truetype", boom)
-        src = make_image(tmp_path / "chart.png")
+    @pytest.mark.parametrize("ext", ["gif", "webp", "png"])
+    def test_formats(self, tmp_path, ext):
+        src = make_image(tmp_path / f"chart.{ext}")
         cropped, marked = ecre.extract_right_edge_with_marker(src)
-        assert marked == str(tmp_path / "chart_marked.png")
-        assert (tmp_path / "chart_marked.png").exists()
-        assert cropped == str(tmp_path / "chart_right_edge.png")
+        assert cv2.imread(cropped).shape[:2] == (100, 50)
+        assert cv2.imread(marked).shape[:2] == (100, 200)
+
+    def test_write_failure(self, tmp_path, monkeypatch):
+        src = make_image(tmp_path / "chart.png")
+        monkeypatch.setattr(cv2, "imwrite", lambda *args: False)
+        with pytest.raises(OSError, match="Cannot write"):
+            ecre.extract_right_edge(src)
 
 
 class TestProcessBreadthCharts:
@@ -112,8 +109,8 @@ class TestMain:
         out = capsys.readouterr().out
         assert "Extracting right 50%" in out
         assert "Saved to:" in out
-        with Image.open(tmp_path / "chart_right_edge.png") as im:
-            assert im.size == (100, 100)
+        im = cv2.imread(str(tmp_path / "chart_right_edge.png"))
+        assert im.shape[1::-1] == (100, 100)
 
     def test_single_image_mark(self, tmp_path, monkeypatch, capsys):
         src = make_image(tmp_path / "chart.png")
