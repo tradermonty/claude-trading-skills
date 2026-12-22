@@ -123,7 +123,10 @@ class FakeGitHub:
 
 
 @pytest.fixture
-def root(tmp_path):
+def root(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        refresh, "beta_since", lambda path, sha, ids: dict.fromkeys(ids, "2026-04-01")
+    )
     (tmp_path / "skills-index.yaml").write_text(
         yaml.safe_dump(
             {
@@ -322,7 +325,12 @@ def test_workflow_validates_bot_updates_without_recursive_ci():
         ).read_text()
     )
     job = workflow["jobs"]["refresh"]
-    assert job["permissions"] == {"contents": "write", "pull-requests": "write", "actions": "read"}
+    assert job["permissions"] == {
+        "contents": "write",
+        "pull-requests": "write",
+        "actions": "read",
+        "issues": "read",
+    }
     assert job["steps"][0]["with"]["fetch-depth"] == 0
     scripts = "\n".join(step.get("run", "") for step in job["steps"])
     for required in (
@@ -340,6 +348,20 @@ def test_workflow_validates_bot_updates_without_recursive_ci():
     assert "--body-file" in publisher
     assert "--force " not in publisher
     assert "--force-with-lease=" in publisher
+
+
+def test_missing_all_beta_dates_blocks_refresh(root, monkeypatch):
+    monkeypatch.setattr(refresh, "beta_since", lambda *args: {})
+    with pytest.raises(refresh.RefreshError, match="No beta dates"):
+        refresh.collect(root, FakeGitHub(), NOW, SHA)
+
+
+def test_no_beta_skills_need_no_dates(root):
+    index = root / "skills-index.yaml"
+    index.write_text(yaml.safe_dump({"skills": [{"id": "alpha", "status": "production"}]}))
+    snapshot = refresh.collect(root, FakeGitHub(), NOW, SHA)
+    assert snapshot["beta_since"] == {}
+    assert "beta_since" not in snapshot["input_provenance"]
 
 
 def test_beta_dates_have_their_own_evidence(root, monkeypatch):

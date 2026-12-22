@@ -4,7 +4,7 @@ Use this normalized JSON schema for `build_review_queue.py`.
 
 ## Required Top-Level Fields
 
-- `as_of`: supply a verified ISO calendar date (`YYYY-MM-DD`). Without it the CLI uses the current UTC date, which does not establish input freshness.
+- `as_of`: supply a verified ISO calendar date (`YYYY-MM-DD`). Omitted, null or empty dates default to the current UTC date, which does not establish input freshness. Other values must be valid calendar dates in the stated format or the CLI exits before writing reports.
 - `holdings`: array of ticker records. The script accepts an empty list and defaults a missing list to empty. Verify the intended universe before interpreting a zero count.
 
 ## Optional Top-Level Fields
@@ -83,6 +83,9 @@ Use finite numbers and JSON booleans. Explicitly set `dividend.is_missing` to tr
   non-positive denominator with positive distributions triggers T2 `REVIEW`).
 - Non-finite numbers (NaN, Infinity) are treated as missing inputs, never as
   valid observations.
+- History lists (`coverage_ratio_history`, `net_debt_history`,
+  `interest_coverage_history`) keep missing periods as `null`. A `null` entry is
+  preserved as a gap and breaks consecutive-period checks; it is never dropped.
 
 ## Required Inputs by Trigger
 
