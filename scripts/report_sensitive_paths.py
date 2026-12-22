@@ -115,10 +115,28 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--codeowners", type=Path, required=True)
     parser.add_argument("--files", type=Path, required=True, help="JSON lines from pulls/files")
+    parser.add_argument(
+        "--snapshot",
+        nargs=4,
+        metavar=("BASE_SHA", "HEAD_SHA", "BEFORE", "AFTER"),
+        help="Verify PR metadata before and after pagination against the event",
+    )
     args = parser.parse_args(argv)
     try:
         rules = parse_codeowners(args.codeowners.read_text(encoding="utf-8"))
         files = _read_files(args.files)
+        if args.snapshot:
+            base, head, before, after = args.snapshot
+            expected = {"base": base, "head": head, "count": len(files)}
+            snapshots = [json.loads(Path(p).read_text(encoding="utf-8")) for p in (before, after)]
+            names = {f["filename"] for f in files if isinstance(f.get("filename"), str)}
+            if snapshots != [expected, expected] or len(names - {""}) != len(files):
+                print("## Sensitive paths\n")
+                print(
+                    "**Review incomplete.** PR revision or file count mismatch. "
+                    "Check the full diff manually."
+                )
+                return 0
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

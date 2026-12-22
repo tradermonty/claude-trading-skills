@@ -63,6 +63,14 @@ def test_unsupported_lines_are_rejected(line: str) -> None:
             {"filename": ".github/workflows/ci.yml", "status": "modified"},
             ".github/workflows/ci.yml",
         ),
+        (
+            {"filename": "config/security-exceptions.json", "status": "modified"},
+            "config/security-exceptions.json",
+        ),
+        (
+            {"filename": "scripts/build_directory_edition.py", "status": "modified"},
+            "scripts/build_directory_edition.py",
+        ),
         ({"filename": "uv.lock", "status": "modified"}, "uv.lock"),
         ({"filename": "scripts/hooks/check_x.py", "status": "removed"}, "scripts/hooks/check_x.py"),
         (
@@ -146,3 +154,31 @@ def test_cli_rejects_bad_codeowners(tmp_path: Path, capsys: pytest.CaptureFixtur
     files.write_text("", encoding="utf-8")
     assert rsp.main(["--codeowners", str(owners), "--files", str(files)]) == 1
     assert "unsupported" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("count", "before_head", "after_base", "duplicate", "complete"),
+    [
+        (3000, "head", "base", False, True),
+        (3001, "head", "base", False, False),
+        (3000, "stale", "base", False, False),
+        (3000, "head", "new", False, False),
+        (3000, "head", "base", True, False),
+    ],
+)
+def test_pr_snapshot(tmp_path, capsys, count, before_head, after_base, duplicate, complete):
+    files = tmp_path / "files.jsonl"
+    names = [f"docs/{i}.md" for i in range(3000)]
+    if duplicate:
+        names[-1] = names[0]
+    files.write_text(
+        "".join(json.dumps({"filename": name}) + "\n" for name in names), encoding="utf-8"
+    )
+    before, after = tmp_path / "before", tmp_path / "after"
+    for path, base, head in [(before, "base", before_head), (after, after_base, "head")]:
+        path.write_text(json.dumps(dict(base=base, head=head, count=count)), encoding="utf-8")
+    args = ["--codeowners", str(CODEOWNERS), "--files", str(files)]
+    assert rsp.main(args + ["--snapshot", "base", "head", str(before), str(after)]) == 0
+    output = capsys.readouterr().out
+    assert ("No sensitive paths changed" in output) == complete
+    assert ("Review incomplete" in output) != complete

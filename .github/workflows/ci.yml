@@ -515,14 +515,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [[ ! -f scripts/report_sensitive_paths.py || ! -f .github/CODEOWNERS ]]; then
             echo "Sensitive path summary skipped: classifier not present on the base commit." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          snapshot() {
+            gh api "repos/$REPO/pulls/$PR" --jq '{base: .base.sha, head: .head.sha, count: .changed_files}'
+          }
+          snapshot > "$RUNNER_TEMP/before.json"
           gh api --paginate "repos/$REPO/pulls/$PR/files" \
             --jq '.[] | {filename, status, previous_filename} | tojson' > "$RUNNER_TEMP/files.jsonl"
+          snapshot > "$RUNNER_TEMP/after.json"
           python3 scripts/report_sensitive_paths.py --codeowners .github/CODEOWNERS \
+            --snapshot "$BASE_SHA" "$HEAD_SHA" "$RUNNER_TEMP/before.json" "$RUNNER_TEMP/after.json" \
             --files "$RUNNER_TEMP/files.jsonl" > "$RUNNER_TEMP/summary.md"
           cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
 

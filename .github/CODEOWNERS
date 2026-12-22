@@ -22,11 +22,13 @@
 /.pre-commit-config.yaml @tradermonty
 /scripts/hooks/ @tradermonty
 /.secrets.baseline @tradermonty
+/config/security-exceptions.json @tradermonty
 /config/ci-test-policy.yaml @tradermonty
 
 # Release and distribution
 /scripts/release_assets.py @tradermonty
 /scripts/package_skills.py @tradermonty
+/scripts/build_directory_edition.py @tradermonty
 /scripts/publish_directory_edition.sh @tradermonty
 /.claude-plugin/marketplace.json @tradermonty
 

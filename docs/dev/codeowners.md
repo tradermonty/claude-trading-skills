@@ -11,8 +11,8 @@ Every line names `@tradermonty`. The listed areas are:
 - the CODEOWNERS file, workflows and Dependabot configuration;
 - agent instructions (`AGENTS.md`, `CLAUDE.md`);
 - dependency manifests and lockfiles: `pyproject.toml`, every `requirements*.txt`, `uv.lock`, `docs/Gemfile` and `docs/Gemfile.lock`;
-- hooks and policy: `.pre-commit-config.yaml`, `scripts/hooks/`, `.secrets.baseline` (which can allowlist a secret) and `config/ci-test-policy.yaml` (which can waive tests);
-- release and distribution: `scripts/release_assets.py`, `scripts/package_skills.py`, `scripts/publish_directory_edition.sh` and `.claude-plugin/marketplace.json`;
+- hooks and policy: `.pre-commit-config.yaml`, `scripts/hooks/`, `.secrets.baseline` (which can allowlist a secret), `config/security-exceptions.json` (dependency audit exceptions) and `config/ci-test-policy.yaml` (which can waive tests);
+- release and distribution: `scripts/release_assets.py`, `scripts/package_skills.py`, `scripts/build_directory_edition.py`, `scripts/publish_directory_edition.sh` and `.claude-plugin/marketplace.json`;
 - the classifier, `scripts/report_sensitive_paths.py`.
 
 `**/requirements*.txt` also matches the generated copies under `plugins/` and
@@ -52,8 +52,11 @@ with `contents: read` and `pull-requests: read`. The job:
 
 The summary is informational, and the job passes whether or not sensitive
 paths changed. It fails if the API call fails, or if CODEOWNERS or the file
-list cannot be parsed. The pulls/files endpoint returns at most 3000 files, so
-for a larger pull request the list is incomplete.
+list cannot be parsed. The job compares the event's base and head SHAs with PR metadata
+before and after pagination and checks the number of distinct files against
+both reported counts. A mismatch (including truncation above the 3000-file
+API limit) produces an incomplete-review warning instead of a verdict.
+Review the full diff manually in that case.
 Filenames come from the contributor, so the table renders them as code spans
 with backticks, `|` and control characters replaced.
 

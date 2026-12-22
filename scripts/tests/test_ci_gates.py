@@ -98,3 +98,12 @@ def test_sensitive_path_summary_never_runs_pull_request_code() -> None:
     run = job.split("run: |\n", 1)[1]
     assert "${{" not in run
     assert "classifier not present on the base commit" in run
+    assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in job
+    assert "HEAD_SHA: ${{ github.event.pull_request.head.sha }}" in job
+    assert ".changed_files" in run
+    assert run.index('snapshot > "$RUNNER_TEMP/before.json"') < run.index("gh api --paginate")
+    assert run.index("gh api --paginate") < run.index('snapshot > "$RUNNER_TEMP/after.json"')
+    assert (
+        '--snapshot "$BASE_SHA" "$HEAD_SHA" "$RUNNER_TEMP/before.json" "$RUNNER_TEMP/after.json"'
+        in run
+    )
