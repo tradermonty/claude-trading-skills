@@ -838,6 +838,33 @@ def test_legacy_unconditional_entry_remains_offline(tmp_path):
     assert requester.calls == []
 
 
+CLAUDE_AI_URLS = (
+    "https://claude.ai",
+    "https://claude.ai/customize/plugins/id/"
+    "e1541e8f-0710-4566-945e-448eb1ae5f72%40anthropic-plugin-directory",
+)
+
+
+@pytest.mark.parametrize("url", CLAUDE_AI_URLS)
+def test_committed_claude_ai_exception_excuses_only_403(tmp_path, url):
+    entries = json.loads((ROOT / "config/docs-external-link-allowlist.json").read_text())["entries"]
+    entry = {e["url"]: e for e in entries}[url]
+    errors, report, _, requester = scoped_run(
+        tmp_path, [_response(403), _response(403)], urls=[url], entries=[entry]
+    )
+    assert [call[0] for call in requester.calls] == ["HEAD", "GET"]
+    assert errors == []
+    assert report["results"][url]["outcome"] == "unverifiable"
+    assert report["summary"]["unverifiable"] == 1
+    assert report["summary"]["allowlisted"] == 0
+    errors, report, _, requester = scoped_run(
+        tmp_path / "404", [_response(403), _response(404)], urls=[url], entries=[entry]
+    )
+    assert [call[0] for call in requester.calls] == ["HEAD", "GET"]
+    assert any("HTTP 404" in error for error in errors)
+    assert report["results"][url]["outcome"] == "failed"
+
+
 def test_committed_fmp_exception_is_exact_scoped_and_expiring(tmp_path):
     entries = json.loads((ROOT / "config/docs-external-link-allowlist.json").read_text())["entries"]
     by_url = {entry["url"]: entry for entry in entries}
@@ -847,12 +874,13 @@ def test_committed_fmp_exception_is_exact_scoped_and_expiring(tmp_path):
         FMP_DOCS + "/stable/historical-price-eod-full",
         "https://site.financialmodelingprep.com/faqs?code=chart",
     }
-    assert set(by_url) == fmp_urls | {"https://uptrend-dashboard.streamlit.app"}
-    for url in fmp_urls:
-        fmp = by_url[url]
-        assert fmp["statuses"] == [403]
-        assert fmp["owner"] == "tradermonty"
-        assert fmp["expires_on"] == "2027-06-30"
+    claude_urls = set(CLAUDE_AI_URLS)
+    assert set(by_url) == fmp_urls | claude_urls | {"https://uptrend-dashboard.streamlit.app"}
+    for url in fmp_urls | claude_urls:
+        entry = by_url[url]
+        assert entry["statuses"] == [403]
+        assert entry["owner"] == "tradermonty"
+        assert entry["expires_on"] == "2027-06-30"
     fmp = by_url[FMP_DOCS]
     errors, report, _, _ = scoped_run(tmp_path, [_response(403), _response(403)], entries=[fmp])
     assert errors == []
