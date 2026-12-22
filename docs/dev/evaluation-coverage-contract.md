@@ -6,8 +6,8 @@ identical standalone copies ship in VCP Screener, Exposure Coach,
 Downtrend Duration Analyzer, Stockbee Momentum Burst Screener,
 Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer,
 Uptrend Analyzer, CANSLIM Screener, Dividend Growth Pullback Screener,
-Earnings Trade Analyzer, PEAD Screener, Value Dividend Screener, Pair Trade Screener
-and Stockbee 20% Study.
+Earnings Trade Analyzer, PEAD Screener, Value Dividend Screener, Pair Trade Screener,
+Stockbee 20% Study and Kanchi Dividend SOP.
 
 ```json
 {
@@ -412,12 +412,47 @@ emits its single `ZERO_RESULT_REASON=<code>` line: `incomplete_evaluation`
 when the coverage verdict is not `complete`, `no_20pct_events` when it is.
 `--prices-json` and `--symbols` runs keep exit 0 and emit no `ZERO_RESULT_REASON` line.
 
+## Fourteenth producer: Kanchi dividend entry signals
+
+`kanchi-dividend-sop/scripts/build_entry_signals.py` counts the distinct tickers
+from `--tickers` or `--input`. `build_sop_plan.py` renders a plan template without
+market data and does not emit the block.
+
+A ticker is evaluated when Step 1 rejects it (`FAIL`) on measured evidence, or
+when Step 5 computes `TRIGGERED` or `WAIT` from a usable price and a buy target.
+A below-floor rejection needs a finite positive price; a cut, suspension or
+variable policy needs only the dividend rows. A confirmed empty dividend list
+rejects a ticker that has a quote or a profile. Without either, the provider does
+not know the symbol and the ticker is not evaluated. Without `--yield-floor`
+Step 1 is off, so only the Step 5 signal or a confirmed empty list decides.
+
+Every other ticker gets one reason, from the first input that stopped it in this
+order: dividends, quote, five-year yield history. Failed requests are
+`plan_gated` (HTTP 402), `rate_limited` or `provider_error`. An empty response is
+`missing_data`; an unreadable one, or a price that is not finite and positive, is
+`invalid_data`. Too few regular payments, or less than five years of prices or
+dividends, is `insufficient_history`. `split_basis_unverified` and
+`latest_dividend_unconfirmed` keep the names the row already uses. A payment
+history without a cadence is `analysis_failed`. Rows supplied through
+`--yield-history-json` replace the fetched ones, so their requests do not count.
+
+Payout safety and the event scan are not part of the count. FMP does not provide
+adjusted EPS, so counting them would leave every run incomplete. Their gaps stay
+on the row as `pre_order_blockers`, and `complete` coverage does not make a row
+`order_ready`.
+
+JSON carries the block at the top level, and an unevaluated row names its reason
+in `not_evaluated_reason`. Markdown and stdout show evaluated / total, the verdict
+and the reasons beside the ticker count. An incomplete run without a `TRIGGERED`
+ticker says **undetermined**. Exit codes are unchanged: exit zero means the
+reports were written.
+
 ## Pending producers
 
 The remaining #923 producers are pending separate batches.
-US Undervalued Growth and Kanchi Dividend SOP need accounting across their
-multi-stage filters. Parabolic Short and Theme Detector need definitions for
-their distinct screening units and modes.
+US Undervalued Growth needs accounting across its multi-stage filters.
+Parabolic Short and Theme Detector need definitions for their distinct
+screening units and modes.
 Their reports do not yet provide this guarantee.
 
 ## Consumers and replay
