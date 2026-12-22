@@ -165,7 +165,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 
 | 入力 | 測定コミット | 測定 / 実行更新日時 | 出典 |
 |---|---|---|---|
-| catalog | 54b20c2f1a833c03aa597ead937399d3b280431b | 2026-12-21T14:40:37Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| catalog | not-yet-measured | not-yet-measured | not-yet-measured |
 | per\_skill\_coverage\_pct | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T02:44:28Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101/artifacts/17401613916 |
 | beta\_since | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T12:25:04Z | skills-index.yaml (first-parent Git history) |
 | dual\_axis\_score\_distribution | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T05:09:14Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50732974731/artifacts/17408959122 |

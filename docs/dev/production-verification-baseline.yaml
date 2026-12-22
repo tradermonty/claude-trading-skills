@@ -354,16 +354,26 @@ skills:
 - id: drawdown-circuit-breaker
   profile: executable_workflow_trading
   overrides:
+    instruction_contract:
+      value: passed
+      rationale: "Four documented CLI invocations cover defaults, timestamps, thresholds and file overrides. The guide and decision schema match actual reports for empty state, cooldown, XNYS session halts and incomplete state. Usage and configuration failures produce no report."
+      evidence:
+      - assessed_commit: 7127957cba316779e802dd9a7df0c1337d868899  # pragma: allowlist secret
+      - assessed_date: '2026-12-22'
+      - inputs_sha256: 28ead4301dc1c9993306c261fff2edb5c99844a39f55914464c2f33fe54cf8e4  # pragma: allowlist secret
+      - reviewed: "skills/drawdown-circuit-breaker/SKILL.md and references/circuit_breaker_framework.md against scripts/check_circuit_breaker.py, scripts/tests/test_instruction_contract.py and references/circuit-breaker-decision.schema.json under the same skill"
+      - command: python3 scripts/ci_test_matrix.py install --check drawdown-circuit-breaker && python3 scripts/ci_test_matrix.py run drawdown-circuit-breaker
+      - result: "Both commands exited 0 with Python 3.11.15. 134 tests passed, none skipped."
     unit_tests:
       value: passed
       rationale: "CLI e2e asserts the persisted JSON decision and required keys from check_circuit_breaker.py, inclusive loss limits, and a halt on malformed YAML. Extreme thresholds publish no report. _market_calendar.py covers holidays, early closes, session boundaries and provider failure."
       evidence:
-      - inputs_sha256: 1964fa78ce37a5fef6a12fa11d99b85a5859b32e2530793e2a7e22b4e462b906  # pragma: allowlist secret
+      - inputs_sha256: 931a82efa0542a07a7ba6eed3f3e5d89a04ad53afae5731f7af750b2deae14af  # pragma: allowlist secret
       - command: python3 scripts/ci_test_matrix.py install --check drawdown-circuit-breaker && python3 scripts/ci_test_matrix.py run drawdown-circuit-breaker
-      - result: "Both commands exited 0 with Python 3.12.14. 130 tests passed, none skipped."
-      - tests: skills/drawdown-circuit-breaker/scripts/tests/test_check_circuit_breaker.py and test_market_calendar_contract.py
-      - assessed_commit: f081990fb2c65bd2a823ad5dc7addb09e3fd2f86  # pragma: allowlist secret
-      - assessed_date: '2026-12-19'
+      - result: "Both commands exited 0 with Python 3.11.15. 134 tests passed, none skipped."
+      - tests: skills/drawdown-circuit-breaker/scripts/tests/test_check_circuit_breaker.py, test_instruction_contract.py and test_market_calendar_contract.py
+      - assessed_commit: 7127957cba316779e802dd9a7df0c1337d868899  # pragma: allowlist secret
+      - assessed_date: '2026-12-22'
 - id: dual-axis-skill-reviewer
   profile: meta_workflow
 - id: earnings-calendar
