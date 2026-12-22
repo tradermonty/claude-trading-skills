@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- stockbee-episodic-pivot-analyzer: honor `earnings_timing` / `timing` in `find_event_index()`, `price_stats_from_bars()`, and `analyze_candidate()` so after-market-close (`amc` / `after_hours` / `after_close`) announcements select the next trading session (`bar_date > event_date`) as the Day 1 EP reaction bar instead of the pre-earnings bar, return empty price stats (`price_event_date: None`) when no post-release session bar exists yet, and prefer the resolved reaction date for momentum enrichment. Rebuilt the package and synced the plugin copy (#1239).
 - Skill maintenance reports a reviewer timeout as a failed automatic score instead of aborting with a traceback, including when the Python fallback times out (#1219).
 
 - Kanchi review queue validates calendar dates before naming outputs. The CANSLIM endpoint probe omits raw provider messages and limits displayed holder data to numeric fields.
