@@ -199,6 +199,7 @@ CLI はバックフィルした各レコードに `CURRENT_UNIVERSE_BACKFILL_SUR
 - `scores.reversal_risk_score`: 低品質・反落リスクの目安
 - `data_quality.flags`: 短い履歴、分割疑い、流動性不足などの注意点
 - `outcomes.<horizon>d`: 成熟済みまたは保留中の将来結果
+- `evaluation_coverage`（scan JSON のトップレベル）: `universe_size`、`evaluated`、`not_evaluated`、`not_evaluated_reasons`、`verdict`（`complete` / `partial` / `not_evaluable`）。Markdown レポートと標準出力に評価済み / 全体と理由を表示します。イベント0件でもカバレッジが `partial` または `not_evaluable` の場合は静かな日ではなく **判定不能（undetermined）** です。`enrich`、`update-outcomes`、`summarize`、`backfill` はこのブロックを出力しません。
 
 ---
 

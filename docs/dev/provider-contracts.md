@@ -569,11 +569,12 @@ code did not). The universe-stage cases already exited 1, with no code.
 
 **stockbee-20pct-study `scan --fmp-universe`** (`run_20pct_study.py`,
 `_ZERO_RESULT_REASONS`, `explain_empty_universe`, `explain_empty_scan`; the other
-subcommands and `--prices-json` / `--symbols` scans are unchanged). The reason line is
-printed after the event/state files are written, when the scan detected no event.
-There is no `evaluation_coverage` block in this skill, so completeness comes from its
-own accounting: symbols whose history never arrived (empty, failed or invalid answer)
-plus the existing `skipped.no_as_of_bar` count. Short histories
+subcommands and `--prices-json` / `--symbols` scans emit no reason line). The reason
+line is printed after the event/state files are written, when the scan detected no
+event. Completeness now comes from the top-level `evaluation_coverage` block
+([contract](evaluation-coverage-contract.md#thirteenth-producer-stockbee-20-study-scanning)):
+symbols whose history never arrived (empty, failed or invalid answer) and symbols
+with no bar on or before `--as-of` are not evaluated. Short histories
 (`skipped.insufficient_lookback`) are legitimate decisions and do not make a run
 incomplete. First match wins:
 
@@ -583,8 +584,8 @@ incomplete. First match wins:
 | `universe_empty` | the endpoint returned `[]` | 1 |
 | `universe_missing_required_field:symbol` / `:price` | rows exist but none has a usable `symbol`, or none has a positive `price` (the scan filters `price <= 0`). Checked in that order. `exchangeShortName`/`type` are not checked: a missing value does not drop a row | 1 |
 | `universe_all_filtered` | `symbol` and `price` are usable, yet every row was an ETF/fund or on a non-US exchange | 1 |
-| `incomplete_evaluation` | the universe was selected but at least one symbol's history was unavailable or had no bar on or before `--as-of` | 1 |
-| `no_20pct_events` | every symbol's history was usable and none met the move, price and dollar-volume thresholds; an ordinary quiet day | 0 |
+| `incomplete_evaluation` | the universe was selected but the `evaluation_coverage` verdict is not `complete`: at least one symbol's history was unavailable or had no bar on or before `--as-of` | 1 |
+| `no_20pct_events` | coverage is `complete` and none met the move, price and dollar-volume thresholds; an ordinary quiet day | 0 |
 | *(fallback)* any other reason not in the table | none of the above matched | 1 |
 
 Before this change `scan --fmp-universe` exited 0 in every empty case above and
