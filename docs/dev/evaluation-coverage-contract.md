@@ -6,7 +6,8 @@ identical standalone copies ship in VCP Screener, Exposure Coach,
 Downtrend Duration Analyzer, Stockbee Momentum Burst Screener,
 Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer,
 Uptrend Analyzer, CANSLIM Screener, Dividend Growth Pullback Screener,
-Earnings Trade Analyzer, PEAD Screener, Value Dividend Screener and Pair Trade Screener.
+Earnings Trade Analyzer, PEAD Screener, Value Dividend Screener, Pair Trade Screener
+and Stockbee 20% Study.
 
 ```json
 {
@@ -385,12 +386,38 @@ for the evaluated subset. Fewer than two usable histories produces a JSON
 coverage line on stdout and exits 1 without writing a file. A failed sector
 lookup exits before a symbol universe is known, with a reason on stderr.
 
+## Thirteenth producer: Stockbee 20% study scanning
+
+`stockbee-20pct-study/scripts/run_20pct_study.py scan` counts the declared
+universe once per symbol: the symbols the offline `--prices-json` file names
+(including entries without usable rows), the explicit `--symbols`, or the
+filtered `--fmp-universe` rows. `enrich`, `update-outcomes`, `summarize` and
+`backfill` consume recorded events rather than a screening universe and do not
+emit the block.
+
+A symbol is evaluated when it reaches a scan decision: an event, a threshold,
+price or dollar-volume rejection, or `insufficient_lookback`. Short histories
+stay legitimate decisions under this skill's documented zero-result contract.
+An absent or empty offline entry is `missing_data`, offline rows that yield no
+valid bar are `invalid_data`, an FMP history fetch that failed or returned no
+list body is `provider_error`, and an empty FMP answer is `missing_data`. A
+symbol with no bar on or before `--as-of` is `no_completed_price_data`.
+`--fmp-universe` history failures and `no_as_of_bar` were already counted by
+`explain_empty_scan`; coverage now gives the same split by symbol.
+
+JSON carries the block at the top level. Markdown shows evaluated / total and
+the reasons beside the scan summary, and a zero-event run with `partial` or
+`not_evaluable` coverage says **undetermined**. `scan --fmp-universe` still
+emits its single `ZERO_RESULT_REASON=<code>` line: `incomplete_evaluation`
+when the coverage verdict is not `complete`, `no_20pct_events` when it is.
+`--prices-json` and `--symbols` runs keep exit 0 and emit no reason line.
+
 ## Pending producers
 
 The remaining #923 producers are pending separate batches.
 US Undervalued Growth and Kanchi Dividend SOP need accounting across their
-multi-stage filters. Parabolic Short, Theme Detector and Stockbee
-20% Study need definitions for their distinct screening units and modes.
+multi-stage filters. Parabolic Short and Theme Detector need definitions for
+their distinct screening units and modes.
 Their reports do not yet provide this guarantee.
 
 ## Consumers and replay

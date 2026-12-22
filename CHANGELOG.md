@@ -4,6 +4,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- stockbee-20pct-study: `scan` emits the `evaluation_coverage` block for the declared universe (offline JSON entries including unusable rows, explicit symbols, or filtered FMP universe rows), with per-symbol reasons for missing or invalid data, failed or empty FMP history, and no bar on or before `--as-of`. A zero-event scan with `partial` or `not_evaluable` coverage is undetermined; `scan --fmp-universe` keeps its `ZERO_RESULT_REASON` codes and exit behavior (Refs #923). Rebuilt the package and plugin copy.
+
 - The skills index validator reports a non-list `required_skills` or `optional_skills` in a workflow manifest as WF-PARSE instead of per-character WF011 findings or a traceback (#1241).
 
 - breadth-chart-analyst uses its existing OpenCV dependency for right-edge crops and markers. The CI lock and skill no longer require Pillow.

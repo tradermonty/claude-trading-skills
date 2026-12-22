@@ -37,6 +37,26 @@ except ImportError:  # pragma: no cover - optional dependency
     requests = None
 
 
+def _load_coverage():
+    """Load the vendored evaluation_coverage contract by path."""
+    name = "_stockbee_20pct_study_evaluation_coverage"
+    module = sys.modules.get(name)
+    if module is None:
+        path = Path(__file__).resolve().parent / "evaluation_coverage.py"
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            sys.modules.pop(name, None)
+            raise
+    return module
+
+
+coverage_contract = _load_coverage()
+
+
 class MissingDependencyError(RuntimeError):
     """A runtime dependency required by the selected CLI path is not installed."""
 
@@ -127,6 +147,7 @@ class FMPClient:
         self._client = shared.FMPClient(api_key=self.api_key, max_api_calls=max_api_calls)
         self.cache: dict[str, Any] = {}
         self.last_universe_rows: list | None = None
+        self.last_history_reason: str | None = None
 
     def _call(self, fn, *args, **kwargs):
         try:
@@ -175,8 +196,15 @@ class FMPClient:
         symbol = normalize_symbol(symbol)
         cache_key = f"history:{symbol}:{days}"
         if cache_key in self.cache:
+            self.last_history_reason = None
             return self.cache[cache_key]
         payload = self._call(self._client.fetch_eod_rows, symbol, days, pad_days=20)
+        if payload is None:
+            self.last_history_reason = "provider_error"
+        elif not isinstance(payload, list) or not payload:
+            self.last_history_reason = "missing_data"
+        else:
+            self.last_history_reason = None
         bars = normalize_price_bars(payload, symbol=symbol)
         result = [bar_to_dict(bar) for bar in bars[-days:]]
         self.cache[cache_key] = result
@@ -296,7 +324,14 @@ def normalize_price_bars(payload: Any, symbol: str | None = None) -> list[Bar]:
     return [dedup[d] for d in sorted(dedup)]
 
 
-def load_prices_json(path: PathLike) -> dict[str, list[Bar]]:
+def load_prices_json(
+    path: PathLike, unusable: dict[str, str] | None = None
+) -> dict[str, list[Bar]]:
+    """Read offline OHLCV JSON; every named symbol with unusable rows goes to ``unusable``.
+
+    ``unusable`` maps a symbol to an evaluation_coverage reason: ``missing_data``
+    for absent or empty rows, ``invalid_data`` for rows that yield no valid bar.
+    """
     with open(path, encoding="utf-8") as handle:
         payload = json.load(handle)
 
@@ -304,9 +339,13 @@ def load_prices_json(path: PathLike) -> dict[str, list[Bar]]:
 
     def add_symbol(symbol: str, rows: Any) -> None:
         normalized = normalize_symbol(symbol)
+        if not normalized:
+            return
         bars = normalize_price_bars(rows, symbol=normalized)
         if bars:
             prices[normalized] = bars
+        elif unusable is not None:
+            unusable[normalized] = "missing_data" if not rows else "invalid_data"
 
     if isinstance(payload, dict):
         container = payload.get("prices") or payload.get("data") or payload.get("ohlcv")
@@ -314,19 +353,21 @@ def load_prices_json(path: PathLike) -> dict[str, list[Bar]]:
             for symbol, rows in container.items():
                 add_symbol(symbol, rows)
         elif isinstance(container, list):
-            prices = rows_to_prices_by_symbol(container)
+            prices = rows_to_prices_by_symbol(container, unusable)
         else:
             # Treat a top-level mapping of symbol -> rows as a valid shape.
             for symbol, rows in payload.items():
-                if isinstance(rows, list):
+                if isinstance(rows, list) or rows is None:
                     add_symbol(symbol, rows)
     elif isinstance(payload, list):
-        prices = rows_to_prices_by_symbol(payload)
+        prices = rows_to_prices_by_symbol(payload, unusable)
 
     return {symbol: bars for symbol, bars in prices.items() if bars}
 
 
-def rows_to_prices_by_symbol(rows: list[Any]) -> dict[str, list[Bar]]:
+def rows_to_prices_by_symbol(
+    rows: list[Any], unusable: dict[str, str] | None = None
+) -> dict[str, list[Bar]]:
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
         if not isinstance(row, dict):
@@ -339,6 +380,8 @@ def rows_to_prices_by_symbol(rows: list[Any]) -> dict[str, list[Bar]]:
         bars = normalize_price_bars(items, symbol=symbol)
         if bars:
             result[symbol] = bars
+        elif unusable is not None:
+            unusable[symbol] = "invalid_data"
     return result
 
 
@@ -387,7 +430,11 @@ def explain_empty_universe(rows: Any) -> str:
     return "universe_all_filtered"
 
 
-def explain_empty_scan(diagnostics: dict[str, Any], metadata: dict[str, Any]) -> str:
+def explain_empty_scan(
+    diagnostics: dict[str, Any],
+    metadata: dict[str, Any],
+    evaluation_coverage: dict[str, Any] | None = None,
+) -> str:
     """Reason code for a `scan --fmp-universe` run that detected no event.
 
     Decided from what was evaluated: a symbol whose history never arrived, or that has no bar
@@ -396,6 +443,10 @@ def explain_empty_scan(diagnostics: dict[str, Any], metadata: dict[str, Any]) ->
     """
     if diagnostics.get("universe_reason"):
         return diagnostics["universe_reason"]
+    if evaluation_coverage is not None:
+        if evaluation_coverage["verdict"] != "complete":
+            return "incomplete_evaluation"
+        return "no_20pct_events"
     skipped = metadata.get("skipped", {})
     if diagnostics.get("history_unavailable") or skipped.get("no_as_of_bar"):
         return "incomplete_evaluation"
@@ -403,8 +454,10 @@ def explain_empty_scan(diagnostics: dict[str, Any], metadata: dict[str, Any]) ->
 
 
 def fetch_prices_from_fmp(
-    args: argparse.Namespace, days: int = 320
+    args: argparse.Namespace, days: int = 320, outcomes: dict[str, str | None] | None = None
 ) -> tuple[dict[str, list[Bar]], dict[str, Any]]:
+    if outcomes is None:
+        outcomes = {}
     client = FMPClient(api_key=args.api_key, max_api_calls=args.max_api_calls)
     if args.fmp_universe:
         symbols = client.get_stock_list(limit=args.max_symbols)
@@ -414,19 +467,23 @@ def fetch_prices_from_fmp(
     history_unavailable = 0
     for symbol in symbols:
         try:
-            bars = normalize_price_bars(
-                client.get_historical_prices(symbol, days=days), symbol=symbol
-            )
+            raw = client.get_historical_prices(symbol, days=days)
         except (ApiCallBudgetExceeded, RuntimeError):
             raise
         except Exception as exc:
             print(f"WARN: failed to fetch {symbol}: {exc}", file=sys.stderr)
             history_unavailable += 1
+            outcomes[symbol] = "provider_error"
             continue
+        bars = normalize_price_bars(raw, symbol=symbol)
         if bars:
             prices[symbol] = bars
+            outcomes[symbol] = None
         else:
             history_unavailable += 1
+            outcomes[symbol] = getattr(client, "last_history_reason", None) or (
+                "invalid_data" if raw else "missing_data"
+            )
     stats = client.stats()
     if args.fmp_universe and getattr(args, "command", None) == "scan":
         stats[ZERO_RESULT_DIAGNOSTICS_KEY] = {
@@ -572,6 +629,7 @@ def detect_twenty_pct_events(
     existing_records: list[dict[str, Any]] | None = None,
     episode_gap_days: int = 5,
     extra_data_quality_flags: Iterable[str] | None = None,
+    outcomes: dict[str, str | None] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     existing_records = existing_records or []
     extra_quality_flags = [str(flag) for flag in (extra_data_quality_flags or []) if flag]
@@ -583,7 +641,11 @@ def detect_twenty_pct_events(
         idx = find_as_of_index(bars, as_of)
         if idx is None:
             skipped["no_as_of_bar"] += 1
+            if outcomes is not None:
+                outcomes[symbol] = "no_completed_price_data"
             continue
+        if outcomes is not None:
+            outcomes[symbol] = None
         if idx < lookback_days:
             skipped["insufficient_lookback"] += 1
             continue
@@ -1425,18 +1487,48 @@ def slugify(value: str) -> str:
     return slug or "cohort"
 
 
-def build_daily_report(events: list[dict[str, Any]], metadata: dict[str, Any]) -> str:
+def coverage_summary_lines(evaluation_coverage: dict[str, Any] | None) -> list[str]:
+    """Evaluated / total beside the headline counts, with reasons when incomplete."""
+    if evaluation_coverage is None:
+        return []
+    lines = [
+        f"- Evaluation coverage: {evaluation_coverage['evaluated']}/"
+        f"{evaluation_coverage['universe_size']} evaluated "
+        f"({evaluation_coverage['verdict']})"
+    ]
+    if evaluation_coverage["not_evaluated_reasons"]:
+        reasons = ", ".join(
+            f"{reason}: {count}"
+            for reason, count in evaluation_coverage["not_evaluated_reasons"].items()
+        )
+        lines.append(f"- Not evaluated: {reasons}")
+    return lines
+
+
+def coverage_incomplete(evaluation_coverage: dict[str, Any] | None) -> bool:
+    return evaluation_coverage is not None and evaluation_coverage["verdict"] != "complete"
+
+
+def build_daily_report(
+    events: list[dict[str, Any]],
+    metadata: dict[str, Any],
+    evaluation_coverage: dict[str, Any] | None = None,
+) -> str:
     lines = [
         f"# Stockbee 20% Study — {metadata.get('as_of_requested') or 'latest'}",
         "",
         "## Scan Summary",
         f"- Events detected: {metadata.get('events_detected', len(events))}",
+        *coverage_summary_lines(evaluation_coverage),
         f"- Lookback days: {metadata.get('lookback_days')}",
         f"- Threshold: ±{metadata.get('min_abs_return_pct')}%",
         f"- Min price: {metadata.get('min_price')}",
         f"- Min dollar volume: {metadata.get('min_dollar_volume')}",
         "",
     ]
+    if not events and coverage_incomplete(evaluation_coverage):
+        lines.append("Result undetermined: incomplete evaluation coverage.")
+        lines.append("")
     if metadata.get("skipped"):
         lines.append("## Skipped Counts")
         for reason, count in sorted(metadata["skipped"].items()):
@@ -1594,15 +1686,21 @@ def parse_horizons(value: str) -> list[int]:
 
 
 def load_prices_for_args(
-    args: argparse.Namespace, days: int = 320
+    args: argparse.Namespace, days: int = 320, outcomes: dict[str, str | None] | None = None
 ) -> tuple[dict[str, list[Bar]], dict[str, Any]]:
+    if outcomes is None:
+        outcomes = {}
     if getattr(args, "prices_json", None):
-        return load_prices_json(args.prices_json), {
+        unusable: dict[str, str] = {}
+        prices = load_prices_json(args.prices_json, unusable)
+        outcomes.update(dict.fromkeys(prices))
+        outcomes.update(unusable)
+        return prices, {
             "source": "prices_json",
             "path": args.prices_json,
         }
     if getattr(args, "fmp_universe", False) or getattr(args, "symbols", None):
-        prices, stats = fetch_prices_from_fmp(args, days=days)
+        prices, stats = fetch_prices_from_fmp(args, days=days, outcomes=outcomes)
         stats["source"] = "fmp"
         return prices, stats
     raise ValueError("Provide --prices-json, --symbols, or --fmp-universe.")
@@ -1611,7 +1709,8 @@ def load_prices_for_args(
 def command_scan(args: argparse.Namespace) -> int:
     output_dir = ensure_dir(args.output_dir)
     state = load_state(args.state_file)
-    prices, source_meta = load_prices_for_args(args)
+    outcomes: dict[str, str | None] = {}
+    prices, source_meta = load_prices_for_args(args, outcomes=outcomes)
     diagnostics = source_meta.pop(ZERO_RESULT_DIAGNOSTICS_KEY, None)
     events, metadata = detect_twenty_pct_events(
         prices=prices,
@@ -1623,7 +1722,9 @@ def command_scan(args: argparse.Namespace) -> int:
         include_down_movers=args.include_down_movers,
         existing_records=state,
         episode_gap_days=args.episode_gap_days,
+        outcomes=outcomes,
     )
+    evaluation_coverage = coverage_contract.build_evaluation_coverage(outcomes)
     metadata["data_source"] = source_meta
     if args.as_of is None:
         # The cutoff must include every bar used, including non-qualifying
@@ -1636,13 +1737,22 @@ def command_scan(args: argparse.Namespace) -> int:
     stamp = now_stamp()
     json_path = output_dir / f"stockbee_20pct_events_{stamp}.json"
     md_path = output_dir / f"stockbee_20pct_daily_report_{stamp}.md"
-    write_json(json_path, {"metadata": metadata, "events": events})
-    write_text(md_path, build_daily_report(events, metadata))
+    write_json(
+        json_path,
+        {"metadata": metadata, "events": events, "evaluation_coverage": evaluation_coverage},
+    )
+    write_text(md_path, build_daily_report(events, metadata, evaluation_coverage))
     print(f"Wrote {json_path}")
     print(f"Wrote {md_path}")
     print(f"Updated {args.state_file}")
+    print(
+        f"Evaluation coverage: {evaluation_coverage['evaluated']}/"
+        f"{evaluation_coverage['universe_size']} evaluated ({evaluation_coverage['verdict']})"
+    )
+    if not events and coverage_incomplete(evaluation_coverage):
+        print("Result undetermined: incomplete evaluation coverage.")
     if diagnostics is not None and not events:
-        return _emit_zero_result(explain_empty_scan(diagnostics, metadata))
+        return _emit_zero_result(explain_empty_scan(diagnostics, metadata, evaluation_coverage))
     return 0
 
 
