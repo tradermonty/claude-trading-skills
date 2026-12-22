@@ -196,18 +196,20 @@ class FMPClient:
         symbol = normalize_symbol(symbol)
         cache_key = f"history:{symbol}:{days}"
         if cache_key in self.cache:
-            self.last_history_reason = None
-            return self.cache[cache_key]
+            result, self.last_history_reason = self.cache[cache_key]
+            return result
         payload = self._call(self._client.fetch_eod_rows, symbol, days, pad_days=20)
-        if payload is None:
+        bars = normalize_price_bars(payload, symbol=symbol)
+        if not isinstance(payload, list):
             self.last_history_reason = "provider_error"
-        elif not isinstance(payload, list) or not payload:
+        elif not payload:
             self.last_history_reason = "missing_data"
+        elif not bars:
+            self.last_history_reason = "invalid_data"
         else:
             self.last_history_reason = None
-        bars = normalize_price_bars(payload, symbol=symbol)
         result = [bar_to_dict(bar) for bar in bars[-days:]]
-        self.cache[cache_key] = result
+        self.cache[cache_key] = (result, self.last_history_reason)
         return result
 
     def stats(self) -> dict[str, Any]:
@@ -288,6 +290,8 @@ def normalize_price_bars(payload: Any, symbol: str | None = None) -> list[Bar]:
     else:
         return []
 
+    if not isinstance(rows, list):
+        return []
     bars: list[Bar] = []
     target = normalize_symbol(symbol) if symbol else None
     for row in rows:
@@ -345,20 +349,17 @@ def load_prices_json(
         if bars:
             prices[normalized] = bars
         elif unusable is not None:
-            unusable[normalized] = "missing_data" if not rows else "invalid_data"
+            missing = rows is None or rows == []
+            unusable[normalized] = "missing_data" if missing else "invalid_data"
 
     if isinstance(payload, dict):
-        container = payload.get("prices") or payload.get("data") or payload.get("ohlcv")
-        if isinstance(container, dict):
-            for symbol, rows in container.items():
-                add_symbol(symbol, rows)
-        elif isinstance(container, list):
-            prices = rows_to_prices_by_symbol(container, unusable)
-        else:
-            # Treat a top-level mapping of symbol -> rows as a valid shape.
-            for symbol, rows in payload.items():
-                if isinstance(rows, list) or rows is None:
-                    add_symbol(symbol, rows)
+        # Prefer the first populated wrapper, but never count empty wrappers as tickers.
+        wrappers = [payload[key] for key in ("prices", "data", "ohlcv") if key in payload]
+        if wrappers:
+            payload = next((value for value in wrappers if value), [])
+    if isinstance(payload, dict):
+        for symbol, rows in payload.items():
+            add_symbol(symbol, rows)
     elif isinstance(payload, list):
         prices = rows_to_prices_by_symbol(payload, unusable)
 
@@ -1492,7 +1493,7 @@ def coverage_summary_lines(evaluation_coverage: dict[str, Any] | None) -> list[s
     if evaluation_coverage is None:
         return []
     lines = [
-        f"- Evaluation coverage: {evaluation_coverage['evaluated']}/"
+        f"Evaluation coverage: {evaluation_coverage['evaluated']}/"
         f"{evaluation_coverage['universe_size']} evaluated "
         f"({evaluation_coverage['verdict']})"
     ]
@@ -1501,7 +1502,7 @@ def coverage_summary_lines(evaluation_coverage: dict[str, Any] | None) -> list[s
             f"{reason}: {count}"
             for reason, count in evaluation_coverage["not_evaluated_reasons"].items()
         )
-        lines.append(f"- Not evaluated: {reasons}")
+        lines.append(f"Not evaluated: {reasons}")
     return lines
 
 
@@ -1519,7 +1520,7 @@ def build_daily_report(
         "",
         "## Scan Summary",
         f"- Events detected: {metadata.get('events_detected', len(events))}",
-        *coverage_summary_lines(evaluation_coverage),
+        *(f"- {line}" for line in coverage_summary_lines(evaluation_coverage)),
         f"- Lookback days: {metadata.get('lookback_days')}",
         f"- Threshold: ±{metadata.get('min_abs_return_pct')}%",
         f"- Min price: {metadata.get('min_price')}",
@@ -1745,10 +1746,8 @@ def command_scan(args: argparse.Namespace) -> int:
     print(f"Wrote {json_path}")
     print(f"Wrote {md_path}")
     print(f"Updated {args.state_file}")
-    print(
-        f"Evaluation coverage: {evaluation_coverage['evaluated']}/"
-        f"{evaluation_coverage['universe_size']} evaluated ({evaluation_coverage['verdict']})"
-    )
+    for line in coverage_summary_lines(evaluation_coverage):
+        print(line)
     if not events and coverage_incomplete(evaluation_coverage):
         print("Result undetermined: incomplete evaluation coverage.")
     if diagnostics is not None and not events:

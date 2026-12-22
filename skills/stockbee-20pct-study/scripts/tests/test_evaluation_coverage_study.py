@@ -6,6 +6,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[1] / "run_20pct_study.py"
 spec = importlib.util.spec_from_file_location("run_20pct_study", SCRIPT)
 mod = importlib.util.module_from_spec(spec)
@@ -191,3 +193,58 @@ def test_fmp_all_history_fetches_fail_is_not_evaluable(monkeypatch, tmp_path, ca
     _assert_coverage(report, 2, 0, {"provider_error": 2}, "not_evaluable")
     markdown = next((tmp_path / "out").glob("stockbee_20pct_daily_report_*.md")).read_text()
     assert "Result undetermined: incomplete evaluation coverage." in markdown
+
+
+@pytest.mark.parametrize("wrapper", [None, "prices", "data", "ohlcv"])
+def test_malformed_symbol_stays_in_universe(tmp_path, wrapper, capsys):
+    symbols = {"AAA": _bars(FLAT), "BAD": {"error": "no data"}, "WRONG": "bad"}
+    rc, report, markdown = _scan(tmp_path, {wrapper: symbols} if wrapper else symbols)
+    assert rc == 0
+    _assert_coverage(report, 3, 1, {"invalid_data": 2}, "partial")
+    assert "Result undetermined" in markdown
+    output = capsys.readouterr()
+    assert "Not evaluated: invalid_data: 2" in output.out
+    assert "ZERO_RESULT_REASON" not in output.err
+
+
+@pytest.mark.parametrize("wrapper", ["prices", "data", "ohlcv"])
+def test_empty_wrapper_is_not_a_symbol(tmp_path, wrapper):
+    rc, report, _ = _scan(tmp_path, {wrapper: []})
+    assert rc == 0
+    _assert_coverage(report, 0, 0, {}, "not_evaluable")
+
+
+def test_explicit_symbols_preserve_fmp_failure_reasons_on_cache_hit(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    client = mod.FMPClient(api_key="test")  # pragma: allowlist secret
+    client.session = _Session([], {"BAD": [{"date": "invalid", "close": 5}], "EMPTY": []})
+    monkeypatch.setattr(mod, "FMPClient", lambda **kw: client)
+    rc = mod.main(
+        [
+            "scan",
+            "--symbols",
+            "BAD",
+            "EMPTY",
+            "FAILED",
+            "BAD",
+            "FAILED",
+            "--state-file",
+            str(tmp_path / "state.jsonl"),
+            "--output-dir",
+            str(tmp_path),
+        ]
+    )
+    assert rc == 0
+    report = json.loads(next(tmp_path.glob("stockbee_20pct_events_*.json")).read_text())
+    _assert_coverage(
+        report, 3, 0, {"invalid_data": 1, "missing_data": 1, "provider_error": 1}, "not_evaluable"
+    )
+    output = capsys.readouterr()
+    assert "Not evaluated: invalid_data: 1, missing_data: 1, provider_error: 1" in output.out
+    assert "ZERO_RESULT_REASON" not in output.err
+
+
+def test_populated_wrapper_after_empty_wrapper(tmp_path):
+    rc, report, _ = _scan(tmp_path, {"prices": [], "data": {"AAA": _bars(FLAT)}})
+    assert rc == 0
+    _assert_coverage(report, 1, 1, {}, "complete")

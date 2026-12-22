@@ -398,19 +398,19 @@ emit the block.
 A symbol is evaluated when it reaches a scan decision: an event, a threshold,
 price or dollar-volume rejection, or `insufficient_lookback`. Short histories
 stay legitimate decisions under this skill's documented zero-result contract.
-An absent or empty offline entry is `missing_data`, offline rows that yield no
-valid bar are `invalid_data`, an FMP history fetch that failed or returned no
-list body is `provider_error`, and an empty FMP answer is `missing_data`. A
+An offline null or empty list and an empty FMP list are `missing_data`.
+Malformed offline entries and nonempty histories without a valid bar are
+`invalid_data`. A failed FMP fetch or a non-list response is `provider_error`. A
 symbol with no bar on or before `--as-of` is `no_completed_price_data`.
 `--fmp-universe` history failures and `no_as_of_bar` were already counted by
 `explain_empty_scan`; coverage now gives the same split by symbol.
 
-JSON carries the block at the top level. Markdown shows evaluated / total and
-the reasons beside the scan summary, and a zero-event run with `partial` or
+JSON carries the block at the top level. Markdown and stdout show evaluated / total
+and the reasons for unevaluated symbols. A zero-event run with `partial` or
 `not_evaluable` coverage says **undetermined**. `scan --fmp-universe` still
 emits its single `ZERO_RESULT_REASON=<code>` line: `incomplete_evaluation`
 when the coverage verdict is not `complete`, `no_20pct_events` when it is.
-`--prices-json` and `--symbols` runs keep exit 0 and emit no reason line.
+`--prices-json` and `--symbols` runs keep exit 0 and emit no `ZERO_RESULT_REASON` line.
 
 ## Pending producers
 
