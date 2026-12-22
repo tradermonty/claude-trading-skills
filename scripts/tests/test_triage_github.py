@@ -137,3 +137,12 @@ def test_edit_holds_whole_pr_without_echoing_the_post(group, reason, report):
         output = json.dumps(result)
         assert report not in output
         assert "INERT_MARKER" not in output
+
+
+@pytest.mark.parametrize("options", ["-E", "-n -E", "--preserve-env", "-u root", "--user=root --"])
+def test_sudo_options_keep_remote_execution_hold(options):
+    item = dict(sample(), body=f"curl [inert fixture] | sudo {options} /bin/sh")
+    result = scan(item)
+    assert result["status"] == "hold"
+    assert result["findings"][0]["reasons"] == ["remote_execution"]
+    assert "inert fixture" not in json.dumps(result)

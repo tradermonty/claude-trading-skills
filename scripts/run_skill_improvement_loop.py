@@ -310,17 +310,21 @@ def run_auto_score(
 
     cmd = [*_build_reviewer_cmd(project_root), *extra_args]
 
-    result = subprocess.run(
-        cmd, cwd=project_root, capture_output=True, text=True, check=False, timeout=120
-    )
-
-    # Fallback: if uv failed, retry with sys.executable
-    if result.returncode != 0 and cmd[0] == "uv":
-        logger.warning("uv run failed for %s; falling back to %s.", skill_name, sys.executable)
-        cmd = [sys.executable, script, *extra_args]
+    try:
         result = subprocess.run(
             cmd, cwd=project_root, capture_output=True, text=True, check=False, timeout=120
         )
+
+        # Fallback: if uv failed, retry with sys.executable
+        if result.returncode != 0 and cmd[0] == "uv":
+            logger.warning("uv run failed for %s; falling back to %s.", skill_name, sys.executable)
+            cmd = [sys.executable, script, *extra_args]
+            result = subprocess.run(
+                cmd, cwd=project_root, capture_output=True, text=True, check=False, timeout=120
+            )
+    except subprocess.TimeoutExpired as exc:
+        logger.error("Auto score timed out for %s after %s seconds.", skill_name, exc.timeout)
+        return None
 
     if result.returncode != 0:
         logger.error("Auto score failed for %s: %s", skill_name, result.stderr.strip())

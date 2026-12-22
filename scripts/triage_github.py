@@ -12,7 +12,8 @@ ROOT = "https://github.com/tradermonty/claude-trading-skills"
 RULES = {
     "remote_execution": (
         r"\b(?:curl|wget|irm|iwr|invoke-webrequest|invoke-restmethod|downloadstring)\b"
-        r".{0,500}?(?:\||&&|;)\s*(?:sudo\s+)?(?:/bin/)?(?:bash|sh|zsh|iex|invoke-expression|python3?|pwsh)\b"
+        r".{0,500}?(?:\||&&|;)\s*(?:sudo\s+(?:-{1,2}[\w=-]*(?:\s+[\w.-]+)?\s+){0,8})?"
+        r"(?:(?:/usr)?/bin/)?(?:bash|sh|zsh|iex|invoke-expression|python3?|pwsh)\b"
         r"|\b(?:iex|invoke-expression|bash|sh)\b.{0,80}?(?:downloadstring|\birm\b|\biwr\b|\bcurl\b|\bwget\b|invoke-restmethod)"
     ),
     "encoded_shell": (
