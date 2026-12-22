@@ -39,7 +39,8 @@ def test_write_job_requires_successful_changed_main_refresh():
     assert set(upload["with"]["path"].splitlines()) == {"docs/" + name for name in FILES}
     assert upload["with"]["if-no-files-found"] == "error"
     assert refresh["outputs"]["changed"] == "${{ steps.validated.outputs.changed }}"
-    checkout, download, verify, propose = publish["steps"]
+    _, setup, download, verify, propose = publish["steps"]
+    assert setup["with"]["python-version"] == "3.11"
     assert download["with"]["path"] == "${{ runner.temp }}/dashboard"
     assert download["with"]["name"] == "${{ needs.refresh.outputs.artifact }}"
     assert verify["env"]["EXPECTED_DIGEST"] == "${{ needs.refresh.outputs.digest }}"
