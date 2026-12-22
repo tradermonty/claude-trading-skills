@@ -544,7 +544,9 @@ def _selection_findings(state, fam_id):
     for sel in state.of_kind("selection"):
         if sel["payload"]["family_id"] != fam_id:
             continue
-        trial = state.ents[sel["payload"]["selected_trial_id"]]["payload"]
+        trial = state.recorded_reference(sel["versions"][-1], "selected_trial_id", "trial")[
+            "payload"
+        ]
         if trial.get("variation_kind") in NUISANCE:
             out.append(
                 _finding(

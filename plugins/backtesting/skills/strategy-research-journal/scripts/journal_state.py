@@ -8,7 +8,7 @@ the original values and reasons.
 
 from __future__ import annotations
 
-from journal_io import canonical_bytes, sha256_hex
+from journal_io import StoreError, canonical_bytes, sha256_hex
 from journal_model import ID_FIELD, KIND_OF, norm_id
 
 LINEAGE_FIELDS = (
@@ -120,6 +120,16 @@ class State:
             return None
         if kinds and ent["kind"] not in kinds:
             return None
+        return ent
+
+    def recorded_reference(self, version, field, kind):
+        """Resolve a stored reference, retaining subsequently retracted history."""
+        ent = self.ents.get(version["payload"][field])
+        if ent is None or ent["kind"] != kind:
+            raise StoreError(
+                "validation_failed",
+                f"line {version['seq']}: {field} does not resolve to a {kind}",
+            )
         return ent
 
     def exists_any(self, ident):

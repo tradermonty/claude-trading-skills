@@ -74,7 +74,8 @@ def view_records(state):
             period = p.get("period")
             role = None
             if p.get("holdout_id"):
-                ho = _holdout_at(state.ents[p["holdout_id"]], ver["seq"])
+                holdout = state.recorded_reference(ver, "holdout_id", "holdout")
+                ho = _holdout_at(holdout, ver["seq"])
                 period = period or ho["period"]
                 role = ho["role"]
             out.append(
