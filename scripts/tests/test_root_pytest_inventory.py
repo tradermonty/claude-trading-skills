@@ -155,7 +155,7 @@ def test_namespace_package_isolated_from_foreign_regular_package(tmp_path, monke
 
 
 def test_runbook_full_suite_command_includes_ci_extra():
-    """The documented full root run must install and use the ci extra (PIL, statsmodels)."""
+    """The documented full root run must install and use the ci extra (OpenCV, statsmodels)."""
     text = (ROOT / "docs/dev/maintenance-runbook.md").read_text(encoding="utf-8")
     assert "uv sync --extra dev --extra ci" in text
     assert "uv run --extra dev --extra ci pytest -q" in text

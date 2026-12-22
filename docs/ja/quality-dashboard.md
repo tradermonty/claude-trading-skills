@@ -13,7 +13,7 @@ generated: true
 
 > 本セクションは `scripts/generate_quality_dashboard.py` により自動生成されます。手動編集しないでください。
 
-スナップショット基準日: `2026-12-22T14:04:31Z`
+スナップショット基準日: `2026-12-22T14:10:04Z`
 
 ## ライフサイクル
 
@@ -165,14 +165,14 @@ main で現在のベータ期間が始まった日から集計日までの経過
 
 | 入力 | 測定コミット | 測定 / 実行更新日時 | 出典 |
 |---|---|---|---|
-| catalog | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T14:04:31Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| catalog | 6f530aa3e1a3c84d0915e083cd5e86825c508928 | 2026-12-22T14:10:04Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
 | per\_skill\_coverage\_pct | 67525e633376c04e91d259853f2f4951879158e8 | 2026-12-21T16:53:36Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50849032790/artifacts/17458797536 |
-| beta\_since | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T14:04:31Z | skills-index.yaml (first-parent Git history) |
+| beta\_since | 6f530aa3e1a3c84d0915e083cd5e86825c508928 | 2026-12-22T14:10:04Z | skills-index.yaml (first-parent Git history) |
 | dual\_axis\_score\_distribution | de0ccc385bba674a4d735e88d231db147a02cc05 | 2026-12-21T05:09:14Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50732974731/artifacts/17408959122 |
-| open\_high\_severity\_issues | not applicable (live issue state) | 2026-12-22T14:04:31Z | https://github.com/tradermonty/claude-trading-skills/issues |
+| open\_high\_severity\_issues | not applicable (live issue state) | 2026-12-22T14:10:04Z | https://github.com/tradermonty/claude-trading-skills/issues |
 | last\_successful\_ci\_timestamp | 67525e633376c04e91d259853f2f4951879158e8 | 2026-12-21T16:53:36Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50849032790 |
 | drift\_status | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:28:13Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309 |
-| production\_verification\_declarations | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T14:04:31Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| production\_verification\_declarations | 6f530aa3e1a3c84d0915e083cd5e86825c508928 | 2026-12-22T14:10:04Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
 | executed\_smoke\_count | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:24:09Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988743663/artifacts/17518008327 |
 | workflow\_replay | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:28:13Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309/artifacts/17517677906 |
 | latest\_successful\_live\_sample | not-yet-measured | not-yet-measured | not-yet-measured |
@@ -200,7 +200,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 
 | 指標 | 値 |
 |---|---|
-| スナップショット基準日: | 2026-12-22T14:04:31Z |
+| スナップショット基準日: | 2026-12-22T14:10:04Z |
 | Dual-axis スコア分布 | 90-100: 0; 80-89: 68; 70-79: 13; &lt;70: 6 (n=87; auto-axis, tests skipped) |
 | 高深刻度の未解決 Issue | 5 |
 | 直近の成功 CI | 2026-12-21T16:53:36Z |

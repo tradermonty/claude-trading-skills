@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-22T14:04:31Z",
+  "as_of": "2026-12-22T14:10:04Z",
   "beta_since": {
     "crypto-regime-analyzer": "2026-07-20",
     "dividend-growth-ranker": "2026-12-07",
@@ -38,14 +38,14 @@
   "executed_smoke_count": 40,
   "input_provenance": {
     "beta_since": {
-      "commit": "b1d0c9909422fe83add4c667097401c366404c9e",
-      "measured_at": "2026-12-22T14:04:31Z",
+      "commit": "6f530aa3e1a3c84d0915e083cd5e86825c508928",
+      "measured_at": "2026-12-22T14:10:04Z",
       "source": "skills-index.yaml (first-parent Git history)"
     },
     "catalog": {
-      "commit": "b1d0c9909422fe83add4c667097401c366404c9e",
-      "content_sha256": "b83e2f92f2ae14de8e9f34ed3432f9ceb7727ed4e8bd3a912e980542247d6afa",
-      "measured_at": "2026-12-22T14:04:31Z",
+      "commit": "6f530aa3e1a3c84d0915e083cd5e86825c508928",
+      "content_sha256": "c6152202a339d4517a81865c5cc7f44d52282749eca5dd3030d2185193b3d097",
+      "measured_at": "2026-12-22T14:10:04Z",
       "source": "skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml"
     },
     "drift_status": {
@@ -70,7 +70,7 @@
     },
     "open_high_severity_issues": {
       "commit": "not applicable (live issue state)",
-      "measured_at": "2026-12-22T14:04:31Z",
+      "measured_at": "2026-12-22T14:10:04Z",
       "source": "https://github.com/tradermonty/claude-trading-skills/issues"
     },
     "per_skill_coverage_pct": {
@@ -79,9 +79,9 @@
       "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50849032790/artifacts/17458797536"
     },
     "production_verification_declarations": {
-      "commit": "b1d0c9909422fe83add4c667097401c366404c9e",
-      "content_sha256": "b83e2f92f2ae14de8e9f34ed3432f9ceb7727ed4e8bd3a912e980542247d6afa",
-      "measured_at": "2026-12-22T14:04:31Z",
+      "commit": "6f530aa3e1a3c84d0915e083cd5e86825c508928",
+      "content_sha256": "c6152202a339d4517a81865c5cc7f44d52282749eca5dd3030d2185193b3d097",
+      "measured_at": "2026-12-22T14:10:04Z",
       "source": "skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml"
     },
     "workflow_replay": {
