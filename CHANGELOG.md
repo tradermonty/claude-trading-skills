@@ -4,6 +4,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- Corrected drawdown circuit breaker halt dates in the guides and added a JSON schema and CLI tests for decision reports (#496).
+
 - Skill maintenance reports a reviewer timeout as a failed automatic score instead of aborting with a traceback, including when the Python fallback times out (#1219).
 
 - Kanchi review queue validates calendar dates before naming outputs. The CANSLIM endpoint probe omits raw provider messages and limits displayed holder data to numeric fields.
