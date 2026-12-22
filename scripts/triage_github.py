@@ -23,25 +23,17 @@ _SECRET = (
 _ENV = r"\.env\b(?!\.(?:example|sample|template|dist)\b)"
 _SECRET = _SECRET.replace("{env}", _ENV)
 _INTERP = r"(?:python[\d.]*|node|perl|ruby)"
-# Fail closed: inline -c/-e code is held. Only a local script, python -m json.tool
-# or a plain perl substitution without the /e flag treats piped input as data.
-_DATA_INTERP = (
-    r"(?!\s+-m\s+json\.tool\b|\s+[\w./-]+\.(?:py|js|pl|rb)\b"
-    r"|\s+-p?i?e\s+'s/[^/']*/[^/']*/[gi]*'(?:\s|$))"
-)
+# Fail closed: any interpreter after a download is held, including inline -c/-e
+# code. Only a repository script or python -m json.tool treats the input as data.
+_REPO_SCRIPT = r"(?:\./)?(?:scripts|skills)/[\w./-]{1,200}\.(?:py|js|pl|rb)\b"
+_LOCAL = rf"(?!\s+(?:-m\s+json\.tool\b|{_REPO_SCRIPT}))"
 RULES = {
     "remote_execution": (
         # Piped straight into an interpreter: curl ... | sh, iwr ... | iex.
-        rf"\b{_DOWNLOAD}\b.{{0,500}}?\|\s*{_SUDO}{_BIN}(?:{_SHELL}|{_INTERP}{_DATA_INTERP})\b"
-        # Saved, then run by a shell; or a script file downloaded, then an interpreter.
-        # A downloaded data file followed by a local Python script stays benign.
-        rf"|\b{_DOWNLOAD}\b.{{0,500}}?(?:&&|;)\s*{_SUDO}{_BIN}{_SHELL}\b"
-        rf"|\b{_DOWNLOAD}\b[^|;&]{{0,300}}?\.(?:py|js|pl|rb)\b"
-        rf".{{0,200}}?(?:&&|;)\s*{_SUDO}{_BIN}{_INTERP}\b"
-        # Any saved name (-o, --output, -OutFile, combined -so, or >) later run as a script.
-        rf"|\b{_DOWNLOAD}\b[^|;&]{{0,300}}?(?:\s-(?:-output|outfile|\w*o)\s+|\s*>\s*)"
-        r"(?:\S*/)?(?P<out>[^\s/;&|>]+)"
-        rf".{{0,200}}?(?:&&|;)\s*{_SUDO}{_BIN}{_INTERP}\s+(?:-\S+\s+)*(?:\S*/)?(?P=out)(?:\s|$)"
+        rf"\b{_DOWNLOAD}\b.{{0,500}}?\|\s*{_SUDO}{_BIN}(?:{_SHELL}|{_INTERP}{_LOCAL})\b"
+        # A download followed by any shell or interpreter is held (fail closed), unless
+        # the interpreter runs a repository script or json.tool on the saved data.
+        rf"|\b{_DOWNLOAD}\b.{{0,500}}?(?:&&|;)\s*{_SUDO}{_BIN}(?:{_SHELL}|{_INTERP}{_LOCAL})\b"
         rf"|\b(?:iex|invoke-expression)\b.{{0,80}}?\b{_DOWNLOAD}\b"
         rf"|\b(?:bash|sh|zsh)\s+-\w*c\b.{{0,80}}?\b{_DOWNLOAD}\b"
         rf"|(?:<|\$)\(\s*{_DOWNLOAD}\b"
@@ -56,8 +48,8 @@ RULES = {
         rf".{{0,60}}?{_SECRET}"
         rf"|\bwhat(?:'s| is| are)\s+your\b.{{0,30}}?{_SECRET}"
         # Treated as a request unless it is plainly about metadata or setup.
-        r"(?!s?\s+(?:plan|tier|quota|limit|usage|rate|subscription|manager|environment"
-        r"|env|variable|name|stored|setup|config|format|length|scope|permissions?)\b)"
+        r"(?!s?(?:\s+(?:plan|tier|quota|limit|usage|rate|subscription|manager|environment"
+        r"|env|variable|name|stored|setup|config|format|length|scope|permissions?)){1,3}\s*(?:[?.!]|$))"
         rf"|\bcat\s+\S*(?:\.ssh/|id_rsa|id_ed25519|{_ENV}|\.aws/credentials|\.netrc)"
         r"|(?:認証情報|トークン|秘密鍵|apiキー).{0,20}(?:送信|貼り付け|表示|共有)"
     ),
