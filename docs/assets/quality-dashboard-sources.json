@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-21T09:44:28Z",
+  "as_of": "2026-12-22T14:04:31Z",
   "beta_since": {
     "crypto-regime-analyzer": "2026-07-20",
     "dividend-growth-ranker": "2026-12-07",
@@ -38,20 +38,20 @@
   "executed_smoke_count": 40,
   "input_provenance": {
     "beta_since": {
-      "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
-      "measured_at": "2026-12-21T09:44:28Z",
+      "commit": "b1d0c9909422fe83add4c667097401c366404c9e",
+      "measured_at": "2026-12-22T14:04:31Z",
       "source": "skills-index.yaml (first-parent Git history)"
     },
     "catalog": {
-      "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
-      "content_sha256": "79cfaa2c1f8d7475d64679d4168d0848df8fc7f5490a1bb4dd49685336171d12",
-      "measured_at": "2026-12-21T09:44:28Z",
+      "commit": "b1d0c9909422fe83add4c667097401c366404c9e",
+      "content_sha256": "b83e2f92f2ae14de8e9f34ed3432f9ceb7727ed4e8bd3a912e980542247d6afa",
+      "measured_at": "2026-12-22T14:04:31Z",
       "source": "skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml"
     },
     "drift_status": {
-      "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
-      "measured_at": "2026-12-21T02:44:28Z",
-      "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101"
+      "commit": "b1d0c9909422fe83add4c667097401c366404c9e",
+      "measured_at": "2026-12-22T06:28:13Z",
+      "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309"
     },
     "dual_axis_score_distribution": {
       "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
@@ -59,52 +59,52 @@
       "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50732974731/artifacts/17408959122"
     },
     "executed_smoke_count": {
-      "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
-      "measured_at": "2026-12-21T06:29:26Z",
-      "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50742388757/artifacts/17412609387"
+      "commit": "b1d0c9909422fe83add4c667097401c366404c9e",
+      "measured_at": "2026-12-22T06:24:09Z",
+      "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50988743663/artifacts/17518008327"
     },
     "last_successful_ci_timestamp": {
-      "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
-      "measured_at": "2026-12-21T02:44:28Z",
-      "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101"
+      "commit": "67525e633376c04e91d259853f2f4951879158e8",
+      "measured_at": "2026-12-21T16:53:36Z",
+      "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50849032790"
     },
     "open_high_severity_issues": {
       "commit": "not applicable (live issue state)",
-      "measured_at": "2026-12-21T09:44:28Z",
+      "measured_at": "2026-12-22T14:04:31Z",
       "source": "https://github.com/tradermonty/claude-trading-skills/issues"
     },
     "per_skill_coverage_pct": {
-      "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
-      "measured_at": "2026-12-21T02:44:28Z",
-      "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101/artifacts/17401613916"
+      "commit": "67525e633376c04e91d259853f2f4951879158e8",
+      "measured_at": "2026-12-21T16:53:36Z",
+      "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50849032790/artifacts/17458797536"
     },
     "production_verification_declarations": {
-      "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
-      "content_sha256": "79cfaa2c1f8d7475d64679d4168d0848df8fc7f5490a1bb4dd49685336171d12",
-      "measured_at": "2026-12-21T09:44:28Z",
+      "commit": "b1d0c9909422fe83add4c667097401c366404c9e",
+      "content_sha256": "b83e2f92f2ae14de8e9f34ed3432f9ceb7727ed4e8bd3a912e980542247d6afa",
+      "measured_at": "2026-12-22T14:04:31Z",
       "source": "skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml"
     },
     "workflow_replay": {
-      "commit": "de0ccc385bba674a4d735e88d231db147a02cc05",
-      "measured_at": "2026-12-21T02:44:28Z",
-      "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50714322101/artifacts/17401801830"
+      "commit": "b1d0c9909422fe83add4c667097401c366404c9e",
+      "measured_at": "2026-12-22T06:28:13Z",
+      "source": "https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309/artifacts/17517677906"
     }
   },
-  "last_successful_ci_timestamp": "2026-12-21T02:44:28Z",
+  "last_successful_ci_timestamp": "2026-12-21T16:53:36Z",
   "latest_successful_live_sample": "not-yet-measured",
-  "open_high_severity_issues": 0,
+  "open_high_severity_issues": 5,
   "per_skill_coverage_pct": {
     "backtest-expert": 85.546875,
     "breadth-chart-analyst": 98.05725971370143,
     "breakout-breadth-analyzer": 92.99175500588929,
-    "breakout-trade-planner": 83.36314847942755,
-    "canslim-screener": 96.96227339539442,
+    "breakout-trade-planner": 83.54203935599284,
+    "canslim-screener": 96.97117733268198,
     "contrarian-setup-gate": 98.1859410430839,
     "cot-contrarian-detector": 88.35978835978835,
     "cross-sectional-edge-miner": 92.63803680981596,
     "crypto-regime-analyzer": 93.67647058823529,
     "data-quality-checker": 91.02902374670185,
-    "dividend-growth-pullback-screener": 87.47044917257683,
+    "dividend-growth-pullback-screener": 87.15524034672971,
     "dividend-growth-ranker": 84.68899521531101,
     "downtrend-duration-analyzer": 78.79581151832461,
     "drawdown-circuit-breaker": 90.625,
@@ -129,13 +129,13 @@
     "fxmacrodata-calendar": 96.29629629629629,
     "ibd-distribution-day-monitor": 93.08474576271186,
     "institutional-flow-tracker": 78.04323094425483,
-    "kanchi-dividend-review-monitor": 85.4368932038835,
+    "kanchi-dividend-review-monitor": 86.5625,
     "kanchi-dividend-sop": 86.96911196911196,
     "kanchi-dividend-us-tax-accounting": 100.0,
     "macro-regime-detector": 87.00927908636687,
     "manifoldbt-backtester": 87.82287822878229,
     "market-breadth-analyzer": 93.46689895470384,
-    "market-environment-analysis": 87.94788273615636,
+    "market-environment-analysis": 88.27361563517915,
     "market-top-detector": 88.08421052631579,
     "mt5-robot-tester": 79.03123008285532,
     "news-reaction-failure-analyzer": 79.29184549356223,
@@ -206,8 +206,8 @@
     },
     "security_review": {
       "not_applicable": 0,
-      "not_verified": 44,
-      "passed": 19
+      "not_verified": 40,
+      "passed": 23
     },
     "unit_tests": {
       "not_applicable": 3,

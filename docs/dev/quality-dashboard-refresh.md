@@ -42,7 +42,9 @@ the catalog declarations; collecting them does not re-run skill audits.
   changes to `skills-index.yaml` and dates the current uninterrupted beta period
   from its merge or direct commit in UTC. Re-entry resets the clock. A shallow
   checkout, an edited index or a missing prior observation can leave the start
-  unknown. The generator uses the snapshot date, so elapsed days are reproducible.
+  unknown. If beta skills exist and none can be dated, the refresh stops before
+  replacing the snapshot. Partial results retain only proven dates.
+  The generator uses the snapshot date, so elapsed days are reproducible.
 - **Drift.** Read the metadata job on the latest completed main push to `ci.yml`,
   even when the run failed. Package covers the all-skill check. Docs covers the
   skillset, skill, workflow, README catalog and dashboard checks. Navigator covers
@@ -83,7 +85,7 @@ the catalog declarations; collecting them does not re-run skill audits.
   run/artifact identity mismatches, or a report commit that differs from the
   run `head_sha` fail the refresh. Snapshot schema version 3 stores this metric
   as an object.
-- **Remaining gaps.** The last successful live-data sample still needs an
+- **Remaining gaps.** The [weekly live sample](https://github.com/tradermonty/claude-trading-skills/issues/506) still needs an
   attributable source and stays visible as unmeasured. A successful offline job
   cannot establish when a provider last returned usable data.
 
@@ -97,8 +99,13 @@ unique `automation/quality-dashboard-<run>-<attempt>` branch. If an automation P
 is already open, it retains the new artifact and skips creating another PR; merge
 or close the pending PR before the next update. Branches are never force-pushed.
 
-The job needs Actions read, contents write and pull-requests write. In repository
-Settings → Actions → General, **Allow GitHub Actions to create and approve pull
+The job needs Actions read, Issues read, contents write and pull-requests write.
+Keep `issues: read` explicit. The repository issues endpoint includes pull
+requests, so receiving rows alone does not establish that the token can read
+issues. If the count looks low, compare the open P0/P1 titles and labels
+against the snapshot at collection time using an account with issue access.
+
+In repository Settings → Actions → General, **Allow GitHub Actions to create and approve pull
 requests** must be enabled for PR creation. If repository policy denies it, the
 `gh pr create` step fails visibly; the uploaded evidence remains available. The
 workflow does not approve or merge PRs.

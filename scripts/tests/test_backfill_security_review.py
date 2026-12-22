@@ -145,6 +145,9 @@ def test_confirmation_gate_defaults_fail_closed(tmp_path: Path):
     report = run(load_module(), ["--skill", "vcp-screener"], tmp_path / "reports")
     item = report["results"][0]
     assert item["proposed_value"] == "gap"
+    from validate_skills_index import instruction_inputs_sha256
+
+    assert item["inputs_sha256"] == instruction_inputs_sha256(ROOT / "skills/vcp-screener")
     assert any("not reviewer-confirmed" in r for r in item["gap_reasons"])
 
 
