@@ -1373,7 +1373,8 @@ def generate_markdown_report(
     for row in results:
         counts[row.get("state", "UNKNOWN")] = counts.get(row.get("state", "UNKNOWN"), 0) + 1
 
-    actionable = [r for r in results if r.get("state") != "REJECTED"][:top]
+    non_rejected = [r for r in results if r.get("state") != "REJECTED"]
+    actionable = non_rejected[:top]
     rejected = [r for r in results if r.get("state") == "REJECTED"]
 
     lines = [
@@ -1387,7 +1388,7 @@ def generate_markdown_report(
         "",
         f"- Symbols processed: {metadata['symbols_processed']}",
         *coverage_summary_lines(evaluation_coverage),
-        f"- Non-rejected candidates: {len(actionable)}",
+        f"- Non-rejected candidates: {len(non_rejected)}",
         f"- Rejected candidates: {len(rejected)}",
         f"- Expected completed NYSE session: {metadata.get('expected_session', 'unavailable')}",
         f"- Maximum bar age (sessions): {metadata.get('max_bar_age_sessions', 0)}",
