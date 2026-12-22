@@ -540,27 +540,27 @@ skills:
   overrides:
     instruction_contract:
       value: passed
-      rationale: "The dividend triage trigger, local holdings input, partial data caveats, T1-T6 rules, paired output paths, failure exits and manual handoff match the CLI. The bundled review queue schema covers summary, status (OK/INSUFFICIENT_DATA/WARN/REVIEW), NOT_EVALUATED findings, actions and evidence; missing or non-finite trigger inputs keep a holding out of OK and negative dividends_paid is normalized to its magnitude. T4 ignores non-text items and preserves the existing missing-text reason. T5 requires nonblank trend strings. An unexpectedly empty portfolio requires an operator check."
+      rationale: "The dividend triage trigger, local holdings input, partial data caveats, T1-T6 rules, paired output paths, failure exits and manual handoff match the CLI. The bundled review queue schema covers summary, status (OK/INSUFFICIENT_DATA/WARN/REVIEW), NOT_EVALUATED findings, actions and evidence; missing or non-finite trigger inputs keep a holding out of OK and negative dividends_paid is normalized to its magnitude. T4 ignores non-text items and preserves the existing missing-text reason. T5 requires nonblank trend strings. Invalid top-level and holding shapes fail before report creation. An unexpectedly empty portfolio requires an operator check."
       evidence:
-      - assessed_commit: 4010bb86c80f331350593f4b5bb5080fad78c1fa  # pragma: allowlist secret
-      - assessed_date: '2026-12-21'
-      - inputs_sha256: 3552874cc2bbc9fdd8f4a144f931ef32f9dc3b0274a256dbae161db0926fbd76  # pragma: allowlist secret
+      - assessed_commit: b0f89fef0c0f267d01f3ea018f88116c6f5540b6  # pragma: allowlist secret
+      - assessed_date: '2026-12-22'
+      - inputs_sha256: cbc33fba518e43152031bbc869c1bdd68bfda4f625de73cbcb90ffd437f16fb9  # pragma: allowlist secret
       - reviewed: "skills/kanchi-dividend-review-monitor/SKILL.md against scripts/build_review_queue.py, references/input-schema.md, references/trigger-matrix.md and references/review-queue.schema.json under the same skill"
       - command: python3 -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/kanchi-dividend-us-tax-accounting/scripts/tests skills/position-sizer/scripts/tests scripts/tests/test_kanchi_instruction_contract.py
-      - result: "280 passed on Python 3.12.10 with pytest 9.2.0, exit 0."
+      - result: "283 passed on Python 3.12.10 with pytest 9.2.0, exit 0."
     security_review:
       value: passed
-      rationale: "Local JSON input only, standard library dependencies, no credential reader, network, or shell. Canonical dates are validated before forming default filenames. The operator controls output paths. T2 and T3 keep gaps without emitting raw filing text. Holdings and generated reports remain private operator data. Dependency declarations checked."
+      rationale: "Malformed JSON and non-object holdings fail before writing, with the holding index instead of its contents. Local JSON input only, standard library dependencies, no credential reader, network, or shell. Canonical dates are validated before forming default filenames. The operator controls output paths. T2 and T3 keep gaps without emitting raw filing text. Holdings and generated reports remain private operator data. Dependency declarations checked."
       evidence:
-      - inputs_sha256: 3552874cc2bbc9fdd8f4a144f931ef32f9dc3b0274a256dbae161db0926fbd76  # pragma: allowlist secret
+      - inputs_sha256: cbc33fba518e43152031bbc869c1bdd68bfda4f625de73cbcb90ffd437f16fb9  # pragma: allowlist secret
       - reviewer: OpenAI Codex
-      - assessed_commit: 4010bb86c80f331350593f4b5bb5080fad78c1fa  # pragma: allowlist secret
-      - assessed_date: '2026-12-21'
+      - assessed_commit: b0f89fef0c0f267d01f3ea018f88116c6f5540b6  # pragma: allowlist secret
+      - assessed_date: '2026-12-22'
       - reviewed_files: "Under skills/kanchi-dividend-review-monitor/ including requirements.txt, scripts/build_review_queue.py"
       - checklist: docs/dev/security-review-checklist.md
-      - collector: python scripts/backfill_security_review.py --skill kanchi-dividend-review-monitor --reviewer-confirmed kanchi-dividend-review-monitor --assessed-commit 4010bb86c80f331350593f4b5bb5080fad78c1fa  # pragma: allowlist secret
-      - checks: python scripts/check_skill_deps.py check (exit 0) and python -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/canslim-screener/scripts/tests (798 passed)
-      - transport_tests: python -m pytest -q scripts/tests/test_fmp_client_redaction.py scripts/tests/test_fmp_client_shared_behavior.py (760 passed)
+      - collector: python scripts/backfill_security_review.py --skill kanchi-dividend-review-monitor --reviewer-confirmed kanchi-dividend-review-monitor --assessed-commit b0f89fef0c0f267d01f3ea018f88116c6f5540b6  # pragma: allowlist secret
+      - checks: python scripts/check_skill_deps.py check (exit 0) and python -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests (44 passed)
+      - transport_tests: "Not applicable. The local standard-library CLI makes no network requests."
 - id: kanchi-dividend-sop
   profile: executable_workflow_trading
   overrides:
