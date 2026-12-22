@@ -754,12 +754,17 @@ def _validate_workflow_localization(
 
 
 def _workflow_skill_list(wf: dict, field: str, rel_loc: str, findings: list[Finding]) -> list:
-    """Return a workflow skill list; a non-list value is a WF-PARSE error and reads as empty."""
+    """Return the string entries of a workflow skill list; anything else is a WF-PARSE error."""
     value = wf.get(field) or []
-    if isinstance(value, list):
-        return value
-    findings.append(Finding("WF-PARSE", "error", rel_loc, f"`{field}` must be a list"))
-    return []
+    if not isinstance(value, list):
+        findings.append(Finding("WF-PARSE", "error", rel_loc, f"`{field}` must be a list"))
+        return []
+    for item in value:
+        if not isinstance(item, str):
+            findings.append(
+                Finding("WF-PARSE", "error", rel_loc, f"`{field}` entry {item!r} must be a string")
+            )
+    return [item for item in value if isinstance(item, str)]
 
 
 def _validate_workflow_internal(
