@@ -376,7 +376,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             raw_store_dir = output_dir / "provider-raw"
         if args.stage == "screen-full-snapshot" and _path_is_within(raw_store_dir, output_dir):
             raise ValueError("screen-full-snapshot raw store must be outside the new run directory")
-        max_calls = args.max_api_calls or int(config["max_api_calls"])
+        max_calls = (
+            args.max_api_calls if args.max_api_calls is not None else int(config["max_api_calls"])
+        )
         with FMPClient(
             api_key=args.api_key,
             max_api_calls=max_calls,
