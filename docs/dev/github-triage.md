@@ -62,7 +62,9 @@ A shell name or a Ruff release heading alone is benign. A quoted installer
 that downloads and runs code still warrants review, even in dependency bot
 release notes. Saving a data file and then running a repository script under scripts/ or
 skills/, or `python3 -m json.tool`, is ordinary setup. Any other shell or
-interpreter after a download is held, including inline `-c` or `-e` code. A warning
+interpreter after a download is held, including inline `-c` or `-e` code.
+A script name within 500 characters of a download also holds a later
+interpreter, so two repository scripts after a data download are held. A warning
 such as "never share your API key" is not a credential request, but only a
 negation that opens the clause counts. Template files such as .env.example are
 exempt; .env.local and other variants are not. A match describes behavior, not

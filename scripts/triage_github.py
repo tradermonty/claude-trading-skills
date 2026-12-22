@@ -27,12 +27,9 @@ _INTERP = r"(?:python[\d.]*|node|perl|ruby)"
 # code. Only a repository script or python -m json.tool treats the input as data.
 _REPO_SCRIPT = r"(?!\S{0,1000}\.\.)(?:\./)?(?:scripts|skills)/[\w./-]{1,200}\.(?:py|js|pl|rb)\b"
 _SEP = r"(?:&&?|;)"
-# Text after a download up to an interpreter in command position: the download's
-# own arguments in practice, even when a quoted URL contains ; or &.
-_ARGS = (
-    r"(?:(?!(?:&&?|;|\|)\s*(?:sudo\s+)?(?:\S{0,100}/)?(?:env\s+)?"
-    r"(?:python[\d.]*|node|perl|ruby)\b).){0,500}?"
-)
+# Fail closed: any script name within reach of a download counts, even when it
+# belongs to a later command, because quoting cannot be parsed reliably here.
+_ARGS = r".{0,500}?"
 _LOCAL = rf"(?!\s+(?:-m\s+json\.tool\b|{_REPO_SCRIPT}))"
 RULES = {
     "remote_execution": (
