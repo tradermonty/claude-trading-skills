@@ -13,6 +13,7 @@ from analyze_ep import (  # noqa: E402
     events_from_earnings_json,
     events_from_events_json,
     find_event_index,
+    load_momentum_enrichment,
     load_prices_json,
     price_stats_from_bars,
     sort_results,
@@ -389,3 +390,21 @@ def test_analyze_candidate_amc_matches_momentum_enrichment_on_reaction_date():
     assert res["price_event_date"] == "2025-02-06"
     assert res["close"] == 114.8
     assert res["trade_plan_inputs"]["stop_reference"] == 109.2
+
+
+def test_amc_loader_requires_exact_observed_reaction_date(tmp_path):
+    source = tmp_path / "momentum.json"
+    event = {"symbol": "ACME", "event_date": "2025-02-05", "earnings_timing": "amc"}
+    pre = {"open": 100, "high": 101, "low": 98, "close": 99, "volume": 500000}
+    reaction = {"open": 110, "high": 116, "low": 109, "close": 115, "volume": 4000000}
+    for date_value in ("2025-02-05", "2025-02-07", None):
+        row = {"symbol": "ACME", "setup_date": date_value, "close": 99, "stop_reference": 98}
+        source.write_text(json.dumps({"results": [row]}), encoding="utf-8")
+        enrichment = load_momentum_enrichment(str(source))
+        for bar in (None, reaction):
+            bars = _make_amc_bars(pre, bar)
+            result = analyze_candidate(event, {"ACME": bars}, enrichment, None, max_risk_pct=10)
+            assert result["price_event_date"] == ("2025-02-06" if bar else None)
+            assert result["close"] == (115 if bar else None)
+            assert result["trade_plan_inputs"]["stop_reference"] == (109 if bar else None)
+    assert find_event_index(bars, None, timing="amc") is None

@@ -494,6 +494,8 @@ def find_event_index(
 ) -> int | None:
     if not bars:
         return None
+    if not event_date and is_after_hours_timing(timing):
+        return None
     if event_date:
         target = parse_date(event_date)
         if is_after_hours_timing(timing):
@@ -940,11 +942,13 @@ def analyze_candidate(
     )
 
     reaction_date = stats.event_date if stats.close is not None else None
-    momentum = (
-        (momentum_enrichment.get((symbol, reaction_date)) if reaction_date else None)
-        or (momentum_enrichment.get((symbol, event_date)) if not after_hours else None)
-        or momentum_enrichment.get((symbol, None))
-    )
+    # The symbol-only alias also points to dated rows. It cannot establish
+    # that the enrichment belongs to the first post-close session.
+    momentum = momentum_enrichment.get((symbol, reaction_date)) if reaction_date else None
+    if not after_hours and not momentum:
+        momentum = momentum_enrichment.get((symbol, event_date)) or momentum_enrichment.get(
+            (symbol, None)
+        )
     record = merge_price_fields(event, stats, momentum)
     catalyst_type = normalize_catalyst_type(record.get("catalyst_type"))
     ep_type = EP_TYPE_BY_CATALYST.get(catalyst_type, "UNCLASSIFIED_EP")
