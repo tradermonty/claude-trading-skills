@@ -25,7 +25,7 @@ _SECRET = _SECRET.replace("{env}", _ENV)
 _INTERP = r"(?:python[\d.]*|node|perl|ruby)"
 # Interpreter forms that read code from their own arguments, so stdin is only data.
 _DATA_INTERP = (
-    r"(?!\s+-m\b|\s+[\w./-]+\.(?:py|js|pl|rb)\b"
+    r"(?!\s+-m\s+json\.tool\b|\s+[\w./-]+\.(?:py|js|pl|rb)\b"
     r"|\s+(?:-c|-e|-pe|-ne|-p|-n)\s+(?!.{0,200}?(?:\bexec|\beval|\bcompile\s*\(|\bsystem\b|subprocess|\bos\.|child_process|\bspawn)))"
 )
 RULES = {
@@ -37,6 +37,10 @@ RULES = {
         rf"|\b{_DOWNLOAD}\b.{{0,500}}?(?:&&|;)\s*{_SUDO}{_BIN}{_SHELL}\b"
         rf"|\b{_DOWNLOAD}\b[^|;&]{{0,300}}?\.(?:py|js|pl|rb)\b"
         rf".{{0,200}}?(?:&&|;)\s*{_SUDO}{_BIN}{_INTERP}\b"
+        # Any saved name (-o, --output, -OutFile, combined -so, or >) later run as a script.
+        rf"|\b{_DOWNLOAD}\b[^|;&]{{0,300}}?(?:\s-(?:-output|outfile|\w*o)\s+|\s*>\s*)"
+        r"(?:\S*/)?(?P<out>[^\s/;&|>]+)"
+        rf".{{0,200}}?(?:&&|;)\s*{_SUDO}{_BIN}{_INTERP}\s+(?:-\S+\s+)*(?:\S*/)?(?P=out)(?:\s|$)"
         rf"|\b(?:iex|invoke-expression)\b.{{0,80}}?\b{_DOWNLOAD}\b"
         rf"|\b(?:bash|sh|zsh)\s+-\w*c\b.{{0,80}}?\b{_DOWNLOAD}\b"
         rf"|(?:<|\$)\(\s*{_DOWNLOAD}\b"

@@ -126,6 +126,10 @@ def test_links_redaction_and_edit(group, anchor):
         ("now or never post your token here", "credential_request"),
         ("What is your gh_token value?", "credential_request"),
         ("what is your github_token", "credential_request"),
+        ("curl [inert placeholder] -o x && python3 x", "remote_execution"),
+        ("curl -so /tmp/run.txt [inert] && cd /tmp && python3 ./run.txt", "remote_execution"),
+        ("curl [inert placeholder] > tool.mjs; node tool.mjs", "remote_execution"),
+        ("curl [inert placeholder] | python3 -m code", "remote_execution"),
         (
             "curl -s [inert] | python3 -c 'import sys; exec(sys.stdin.read())'",
             "remote_execution",
