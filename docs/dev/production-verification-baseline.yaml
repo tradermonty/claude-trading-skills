@@ -278,18 +278,9 @@ skills:
   profile: executable_workflow_trading
   overrides:
     security_review:
-      value: passed
-      rationale: "The CLI and environment provide the FMP key. FMP diagnostics redact secrets and requests time out after 30 seconds. The institutional probe uses 10 seconds, reports request exception types and omits raw response data. Public Finviz requests time out after 15 seconds. No shell. Timestamped reports use the operator directory. Unavailable EPS yields an unknown trend when no fallback is usable. Dependency declarations checked."
-      evidence:
-      - inputs_sha256: 83c88f84e9af1e9aa60a448a2cfd52a199519aefd6c185cd4d4c962866a4c19d  # pragma: allowlist secret
-      - reviewer: OpenAI Codex
-      - assessed_commit: 4010bb86c80f331350593f4b5bb5080fad78c1fa  # pragma: allowlist secret
-      - assessed_date: '2026-12-21'
-      - reviewed_files: "Under skills/canslim-screener/ including requirements.txt, scripts/_price_bars.py, scripts/_report_provenance.py, scripts/calculators/earnings_calculator.py, scripts/calculators/growth_calculator.py, scripts/calculators/institutional_calculator.py, scripts/calculators/leadership_calculator.py, scripts/calculators/market_calculator.py, scripts/calculators/new_highs_calculator.py, scripts/calculators/supply_demand_calculator.py, scripts/check_institutional_endpoint.py, scripts/evaluation_coverage.py, scripts/finviz_stock_client.py, scripts/fmp_client.py, scripts/report_generator.py, scripts/scorer.py, scripts/screen_canslim.py"
-      - checklist: docs/dev/security-review-checklist.md
-      - collector: python scripts/backfill_security_review.py --skill canslim-screener --reviewer-confirmed canslim-screener --assessed-commit 4010bb86c80f331350593f4b5bb5080fad78c1fa  # pragma: allowlist secret
-      - checks: python scripts/check_skill_deps.py check (exit 0) and python -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/canslim-screener/scripts/tests (798 passed)
-      - transport_tests: python -m pytest -q scripts/tests/test_fmp_client_redaction.py scripts/tests/test_fmp_client_shared_behavior.py (760 passed)
+      value: not_verified
+      rationale: "Issue #1257 adds a new file output (--observations-dir) and scripts/canslim_observations.py. The 2026-12-21 review predates both. Reassess the full checklist before restoring passed."
+      evidence: []
 - id: contrarian-setup-gate
   profile: executable_workflow_trading
   overrides:

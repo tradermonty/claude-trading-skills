@@ -350,6 +350,42 @@ This may indicate bear market conditions or a universe lacking growth stocks:
 | `--universe` | No | S&P 500 top 40 | Custom list of ticker symbols |
 | `--rs-benchmark` | No | `^GSPC` | Benchmark symbol for L-component RS (e.g. SPY, QQQ, IWM). M component still uses ^GSPC for EMA scale consistency. |
 | `--disable-rs` | No | `false` | Skip L component calculation. Saves the per-stock 365-day price fetch and the custom benchmark fetch (when applicable). L is fixed at neutral 50. |
+| `--observations-dir` | No | off | Also write one local JSON with the evaluation of every requested symbol, before `--top` |
+
+### Per-Symbol Observations
+
+Add `--observations-dir ./private-observations` to compare the names a report
+shows with the ones it leaves out. The run also writes
+`canslim_observations_<run_id>.json` (`canslim-observations/v1`), with one row per
+distinct requested symbol. Reports and API requests stay the same.
+
+| `status` | Meaning | `reason` |
+|---|---|---|
+| `ranked` | every configured component was measured | `thresholds_met` or `below_thresholds` |
+| `ranked_with_fallback` | ranked, but a component was unavailable | the coverage reason |
+| `unavailable` | not ranked | the coverage reason |
+| `not_screened` | a requested symbol past `--max-candidates` | `max_candidates` |
+
+- `rank` is the place before `--top`; the report shows ranks up to `display_limit`.
+  Equal scores keep the report's order. Rows and `content_sha256` (sorted-key JSON
+  of `[config, rows]`) do not depend on `--top`.
+- `ranking_score` is what the report ranks by. `composite_score` is the same number
+  only when every configured component was measured, and null otherwise.
+- An unavailable component of a ranked stock has a null score and its reason in
+  `component_reasons`. A row without a rank has only null scores.
+  Under `--disable-rs`, L is null with reason `disabled`, and the composite still
+  includes the neutral 50.
+- `evaluation_coverage` is the report's block. It counts every row except
+  `not_screened`, which has its own count.
+- `session` is the date of the newest daily bar fetched, or null. `retrieved_at`,
+  `observed_at` and `available_at` are UTC times of this run. The provider's
+  publication time is unknown, so `provider_published_at` is null. For later
+  decisions, use the later of `available_at` and when you received the file.
+
+A run that stops because of RS price gaps writes this file but no reports. A run that
+stops at the S&P 500 quote writes neither. If the file cannot be written, the run
+prints a warning and keeps the reports. Keep these files local and out of source
+control.
 
 ### Default Universe
 
