@@ -156,8 +156,8 @@ _QUOTED = re.compile(r"\s*(['\"])")
 # A command name and its flag pair up when no separator lies between them, so any
 # number of options or operands may sit in between. base64 also stops at a sentence
 # end, so "base64 in the report. Use date -d" is prose.
-_COMMAND_STOP = re.compile(r"[;&|]")
-_SENTENCE_STOP = re.compile(r"[;&|]|[.!?]\s(?!-)")
+_COMMAND_STOP = re.compile(r"[;|]|(?<![<>])&(?!>)")
+_SENTENCE_STOP = re.compile(r"[;|]|(?<![<>])&(?!>)|[.!?]\s(?!-)")
 _DECODERS = (
     (re.compile(r"\bbase64\b"), re.compile(r"\s(?:-\w*d\w*|--decode)\b"), _SENTENCE_STOP),
     (re.compile(r"\bopenssl\s+(?:base64|enc)\b"), re.compile(r"\s-d\b"), _COMMAND_STOP),
@@ -168,6 +168,7 @@ _DECODERS = (
         _COMMAND_STOP,
     ),
 )
+_QUOTE_MARK = re.compile(r"(?<!\w)'|'(?!\w)|[\"\\^]")
 _BASE64_COMMAND = (
     re.compile(r"\bbase64\b"),
     re.compile(r"\s(?:-\w*d\w*|--decode)\b"),
@@ -179,8 +180,8 @@ _CERTUTIL_FETCH = (
     _COMMAND_STOP,
 )
 _FETCH = (
-    re.compile(r"\bfetch\b"),
-    re.compile(r"\s(?:-\w*o\S*|--output\b)|(?:https?|ftp)://"),
+    re.compile(r"(?:^|[;&|(])\s*fetch\s+(?=-|\S*[/\\:])"),
+    re.compile(r"\s(?:-\w*o\S*|--output(?![\w-]))|(?:https?|ftp)://"),
     _COMMAND_STOP,
 )
 _LOADER = (
@@ -197,7 +198,7 @@ def _paired(text, rule):
     if not names:
         return []
     stops = [m.start() for m in stop_re.finditer(text)]
-    quotes = [i for i, c in enumerate(text) if c in "'\"\\^"]
+    quotes = [m.start() for m in _QUOTE_MARK.finditer(text)]
     found = set()
     for flag in flag_re.finditer(text):
         i = bisect.bisect_left(names, flag.start()) - 1
@@ -211,12 +212,15 @@ def _paired(text, rule):
 
 
 def _piped_base64(text):
-    """base64 with a decode flag in a command that ends in a pipe, at any distance."""
+    """base64 with a decode flag in a command that pipes or redirects its output."""
     stops = [m.start() for m in _COMMAND_STOP.finditer(text)]
+    redirects = [i for i, c in enumerate(text) if c == ">"]
     found = []
     for name in _paired(text, _BASE64_COMMAND):
         k = bisect.bisect_left(stops, name)
-        if k < len(stops) and text[stops[k]] == "|":
+        end = stops[k] if k < len(stops) else len(text)
+        redirected = bisect.bisect_left(redirects, name) < bisect.bisect_left(redirects, end)
+        if redirected or (k < len(stops) and text[end] == "|"):
             found.append(name)
     return found
 
@@ -289,6 +293,8 @@ def _remote_run(text):
             return True
     if _ASSIGN_RUN.search(text, first) or _LONG_ASSIGN.search(text, first):
         return True
+    if _MANY_OPTIONS.search(text, first):
+        return True
     done = first
     for start in _ASSIGN_AT.finditer(text, first):
         if start.end() < done:
@@ -359,21 +365,29 @@ def _decoded_run(text):
 # An assignment in a command position followed by a shell or interpreter in the
 # same command is held, whether or not its value could be parsed.
 _ASSIGN_RUN = re.compile(
-    rf"(?:&&?|\|\|?|;)\s*\w{{1,64}}=[^;&|]{{0,500}}?\s{_OPEN}"
+    rf"(?:(?<=\s)&&?|&&?(?=\s)|\|\|?|;)\s*\w{{1,64}}=[^;&|]{{0,500}}?\s{_OPEN}"
     rf"(?:{_RUN_SHELL}|{_RUN_INTERP})(?![\w-])(?!:)"
 )
 # An assignment too long to parse in a command position fails closed.
 _LONG_ASSIGN = re.compile(
-    r"(?:&&?|\|\|?|;)\s*\w{1,64}=(?:\S{200}|\S{0,200}\"[^\"]{200}|\S{0,200}'[^']{200})"
+    r"(?:(?<=\s)&&?|&&?(?=\s)|\|\|?|;)\s*\w{1,64}=(?:\S{200}|\S{0,200}\"[^\"]{200}|\S{0,200}'[^']{200})"
+)
+_WRAPPER_OPTIONS = (
+    r"(?>\s+-[^\s;&|()]{1,64}+(?:\s+(?!-)[^\s;&|()=]{1,64}+(?=\s))?){0,8}"
+    r"(?:\s+\d[^\s;&|()]{0,32}+(?=\s))?"
 )
 _ASSIGN_AT = re.compile(
-    r"(?:&&?|\|\|?|;|\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do"
+    r"(?:(?<=\s)&&?|&&?(?=\s)|\|\|?|;|\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do"
     r"|else|elif|if|while|until|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\b"
-    r"(?>\s+-[^\s;&|()]{1,64}+){0,8})\s*(?=\w{1,64}=)"
+    rf"{_WRAPPER_OPTIONS}|!){{1}}\s*(?=\w{{1,64}}=)"
+)
+_MANY_OPTIONS = re.compile(
+    r"\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|timeout|setsid|stdbuf"
+    r"|ionice|unshare|caffeinate)(?>\s+-[^\s;&|()]{1,64}+(?:\s+(?!-)[^\s;&|()=]{1,64}+(?=\s))?){9}"
 )
 _ASSIGN_NEXT = re.compile(r"\w{1,64}=")
 _ASSIGN_CHAIN = re.compile(
-    rf"(?>(?:\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}(?:\s+|(?=[;&|)]|$))){1, 32})"
+    rf"(?>(?:\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}(?:\s+|(?=[;&|)]|$))){{1,32}})"
 )
 _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")

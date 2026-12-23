@@ -110,6 +110,9 @@ nested substitutions.
 
 ### Exemptions and conservative holds
 
+- An `&` without a space on either side, as in a query string `?a=1&b=2`, does
+  not start a command. `fetch` is a download only at a command position, with an
+  option, a path or a URL after it.
 - `python3 -m json.tool` and repository scripts are exempt, unless a script name,
   a name built from a variable, an archive extraction or a patch appears after
   the download.
