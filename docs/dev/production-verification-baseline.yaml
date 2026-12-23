@@ -907,23 +907,23 @@ skills:
       value: passed
       rationale: "thesis.schema.json validation, financial inputs, equity and futures lifecycles, ingest, review, CLI and concurrent store tests passed. The export checks full records against the index and account map and verifies remaining shares by rounding after each trim. Tests assert the exact JSON snapshot, fractional remainders, the verified empty case, error handling, unchanged inputs and refusal to overwrite a previous export. Path security regressions cover traversal IDs, symlinked thesis files/indexes/state locks and symlinked journal outputs."
       evidence:
-      - inputs_sha256: edbc191e795ad21012164a77d77f9f8d79fd3fd717d30d37b7ddda0114b45d77  # pragma: allowlist secret
-      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 914 passed on Python 3.14.3 with pytest 9.0.2)
+      - inputs_sha256: d865b301c7981363d0ebdceb09bee4e1ba42ecb170261425327905e00d9e0228  # pragma: allowlist secret
+      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 918 passed on Python 3.14.3 with pytest 9.0.2)
       - tests: skills/trader-memory-core/scripts/tests/test_export_memory_positions.py (36 cases), test_thesis_store.py and test_thesis_store_futures.py (#1189 partial-close invalidation regressions), test_security_paths.py (path traversal/symlink regressions), and the existing suite including test_issue847_index_consistency.py
       - export_memory_positions_sha256: 95b52c36a9d35bf4706367d0571d50840cd6546b75fe201c85a11b9b23909169  # pragma: allowlist secret
       - test_export_memory_positions_sha256: 6b16cb03a16acf26b543620118792e3bda0c37ee5fec78a22056295ae27b7ab5  # pragma: allowlist secret
-      - test_security_paths_sha256: 9542da5d308bc31bca7b9a5987dfe7582849b45bc59cf43ca2eed7c3f1714991  # pragma: allowlist secret
+      - test_security_paths_sha256: 784fbe76c1cbd1cacaa236c6a56b2af65a506606cfaa882f9637eae06a422bea  # pragma: allowlist secret
       - thesis_store_sha256: 30f59519e6ca1253ff928cd78ed611c12ca7432424118037941876b582f1c054  # pragma: allowlist secret
       - locking_sha256: 8d63184ee5abc767cdf56b820664206a8fa4cc662e84fa017c64e7032a8203ac  # pragma: allowlist secret
-      - persistence_sha256: 0f17d2df173592590676e7950bbc582455e0010b6b492ce62982d6de4843e749  # pragma: allowlist secret
+      - persistence_sha256: f1abc88c4ba547686b5006b4e525ece23490e0fe92489766afb4e819c60e7904  # pragma: allowlist secret
       - thesis_review_sha256: f8e30201bc8a9187a840d4bf1f9829e74ca544fc3a272a33af28fc111c1ef3d0  # pragma: allowlist secret
       - positions_equity_sha256: 5895b827e006e3b89c3977f360320f906e75bcfdaf08c0a6f0e4d29fc73ef1b6  # pragma: allowlist secret
       - positions_futures_sha256: cde6e9aa486f97dd32f9868214a522095550013f7efd8178f374bb47163b9340  # pragma: allowlist secret
       - validation_sha256: d61b598834a3404929c48846506268229cdd70afe5d9b60c6fb6c0b5f9c0a6bc  # pragma: allowlist secret
       - thesis_schema_sha256: 119bd21c28fc5d6ca23cf0a303f8129082d3e6a78160c8e34ec72e53b5c08483  # pragma: allowlist secret
       - queries_sha256: 6bef1c75805424d5623e64bb820c1cdbb552e39dd4d6abb2f97bd872366ed219  # pragma: allowlist secret
-      - assessed_commit: 49b6bfdac162916a10f86ea01fc03140d625cac0  # pragma: allowlist secret
-      - assessed_change: Issue #496 path security hardening and the added test_security_paths.py regressions.
+      - assessed_commit: 0679c81b3eea10162027c249a3c9a566cd801f34  # pragma: allowlist secret
+      - assessed_change: Issue #496 path security hardening, fingerprint ID validation and the added test_security_paths.py regressions.
       - assessed_date: '2026-12-23'
     workflow_contract:
       value: passed
@@ -959,14 +959,14 @@ skills:
       value: passed
       rationale: "Five-dimension checklist review passed. FMP_API_KEY comes from env/CLI only; the generated client redacts diagnostics and sets a 30-second timeout; fmp_price_adapter emits fixed errors and tests confirm no key or URL appears in stdout/stderr/report/tracebacks; no shell invocation (the launcher uses argument lists); thesis IDs, index files, state locks and journal outputs reject traversal/symlinks with regression tests; requirements.txt passes check_skill_deps. The collector's advisory key_leak_signal on fmp_price_adapter.py was reviewed: it names the environment variable in a fixed error message and never emits a key value."
       evidence:
-      - inputs_sha256: 0875f940c01b76acbda84e5bccca0730a78e3a55a3abe0fa00589bef42e85b7f  # pragma: allowlist secret
+      - inputs_sha256: 68b2ad95886c1e66c629b6ff57478f3b3ddc21f55485ad0c4d34ea105f56a490  # pragma: allowlist secret
       - reviewer: "OpenCode agent (deepseek-v4.1-flash) five-dimension checklist review, 2026-12-23"
-      - assessed_commit: 49b6bfdac162916a10f86ea01fc03140d625cac0  # pragma: allowlist secret
+      - assessed_commit: 0679c81b3eea10162027c249a3c9a566cd801f34  # pragma: allowlist secret
       - assessed_date: '2026-12-23'
-      - reviewed_files: "skills/trader-memory-core/requirements.txt, schemas/thesis.schema.json and scripts/ (_report_provenance.py, export_memory_positions.py, fmp_client.py, fmp_price_adapter.py, thesis_ingest.py, thesis_review.py, thesis_store.py, thesis_store_parts/lifecycle.py, locking.py, persistence.py, positions_equity.py, positions_futures.py, queries.py, validation.py, trader_memory_cli.py)"
+      - reviewed_files: "skills/trader-memory-core/requirements.txt, skills/trader-memory-core/schemas/thesis.schema.json and scripts/ (export_memory_positions.py, fmp_client.py, fmp_price_adapter.py, thesis_ingest.py, thesis_review.py, thesis_store.py, thesis_store_parts/lifecycle.py, locking.py, persistence.py, positions_equity.py, positions_futures.py, queries.py, validation.py, trader_memory_cli.py)"
       - checklist: docs/dev/security-review-checklist.md
-      - collector: python3 scripts/backfill_security_review.py --skill trader-memory-core --reviewer-confirmed trader-memory-core --assessed-commit 49b6bfdac162916a10f86ea01fc03140d625cac0 --output-dir reports/
-      - tests: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 914 passed on Python 3.14.3 with pytest 9.0.2)
+      - collector: python3 scripts/backfill_security_review.py --skill trader-memory-core --reviewer-confirmed trader-memory-core --assessed-commit 0679c81b3eea10162027c249a3c9a566cd801f34 --output-dir reports/
+      - tests: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 918 passed on Python 3.14.3 with pytest 9.0.2)
       - path_review: docs/dev/issue-496-security-review-backfill.md (thesis_id traversal, .lock and journal output symlinks rejected; regression tests in test_security_paths.py)
 - id: trading-skills-navigator
   profile: meta_standalone
