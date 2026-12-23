@@ -168,6 +168,11 @@ _DECODERS = (
         _COMMAND_STOP,
     ),
 )
+_BASE64_COMMAND = (
+    re.compile(r"\bbase64\b"),
+    re.compile(r"\s(?:-\w*d\w*|--decode)\b"),
+    _COMMAND_STOP,
+)
 _CERTUTIL_FETCH = (
     re.compile(r"\bcertutil(?:\.exe)?\b"),
     re.compile(r"\s[-/]urlcache\b"),
@@ -205,8 +210,19 @@ def _paired(text, rule):
     return sorted(found)
 
 
+def _piped_base64(text):
+    """base64 with a decode flag in a command that ends in a pipe, at any distance."""
+    stops = [m.start() for m in _COMMAND_STOP.finditer(text)]
+    found = []
+    for name in _paired(text, _BASE64_COMMAND):
+        k = bisect.bisect_left(stops, name)
+        if k < len(stops) and text[stops[k]] == "|":
+            found.append(name)
+    return found
+
+
 def _decodes(text):
-    return sorted(pos for rule in _DECODERS for pos in _paired(text, rule))
+    return sorted([pos for rule in _DECODERS for pos in _paired(text, rule)] + _piped_base64(text))
 
 
 def _names_after(pattern, text, start):
@@ -273,9 +289,14 @@ def _remote_run(text):
             return True
     if _ASSIGN_RUN.search(text, first) or _LONG_ASSIGN.search(text, first):
         return True
+    done = first
     for start in _ASSIGN_AT.finditer(text, first):
+        if start.end() < done:
+            continue
         chain = _ASSIGN_CHAIN.match(text, start.end())
-        # The chain must end at a word that is not another assignment.
+        done = chain.end() if chain else start.end()
+        # The chain must end at a word that is not another assignment, within the
+        # 32 assignments the wrapper grammar can step over.
         if not chain or _ASSIGN_NEXT.match(text, chain.end()):
             return True
     # source setup or . setup runs a file whose name was given after the download.
@@ -346,10 +367,14 @@ _LONG_ASSIGN = re.compile(
     r"(?:&&?|\|\|?|;)\s*\w{1,64}=(?:\S{200}|\S{0,200}\"[^\"]{200}|\S{0,200}'[^']{200})"
 )
 _ASSIGN_AT = re.compile(
-    r"(?:&&?|\|\|?|;|\b(?:env|sudo|exec|nohup|timeout|command|xargs))\s*(?=\w{1,64}=)"
+    r"(?:&&?|\|\|?|;|\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do"
+    r"|else|elif|if|while|until|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\b"
+    r"(?>\s+-[^\s;&|()]{1,64}+){0,8})\s*(?=\w{1,64}=)"
 )
 _ASSIGN_NEXT = re.compile(r"\w{1,64}=")
-_ASSIGN_CHAIN = re.compile(rf"(?>(?:\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}(?:\s+|(?=[;&|)]|$)))+)")
+_ASSIGN_CHAIN = re.compile(
+    rf"(?>(?:\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}(?:\s+|(?=[;&|)]|$))){1, 32})"
+)
 _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")
 
