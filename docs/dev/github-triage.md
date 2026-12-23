@@ -140,6 +140,11 @@ The following are not detected:
 - Installers that fetch by themselves, such as `npx`, `pip install <url>`,
   `git clone` or `gh release download`.
 - Line breaks other than `\n`, `\r`, U+2028 and U+2029.
+- A wrapper option whose value is an absolute path or a variable, such as
+  `env -C /tmp bash r` or `sudo -D $HOME sh r`. A relative or home path value,
+  and the `--opt=value` form, are read.
+- A command name split by quotes or escapes, such as `b''ash` or `ba\sh`, or run
+  through a variable, such as `r=./r && $r` or `PATH=. r`.
 
 ### Other rules
 

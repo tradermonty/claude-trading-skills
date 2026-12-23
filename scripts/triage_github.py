@@ -168,7 +168,7 @@ _DECODERS = (
         _COMMAND_STOP,
     ),
 )
-_QUOTE_MARK = re.compile(r"(?<!\w)'|'(?!\w)|[\"\\^]")
+_QUOTE_MARK = re.compile(r"(?<!\w)'|'(?!(?:s|t|re|ll|ve|d|m)\b)|[\"\\^]")
 _BASE64_COMMAND = (
     re.compile(r"\bbase64\b"),
     re.compile(r"\s(?:-\w*d\w*|--decode)\b"),
@@ -180,8 +180,13 @@ _CERTUTIL_FETCH = (
     _COMMAND_STOP,
 )
 _FETCH = (
+    re.compile(r"\bfetch\s+(?=-|\S*[/\\:'\"])"),
+    re.compile(r"\s(?:-\w*o\S*|--output(?![\w-]))"),
+    _SENTENCE_STOP,
+)
+_FETCH_URL = (
     re.compile(r"(?:^|[;&|(])\s*fetch\s+(?=-|\S*[/\\:])"),
-    re.compile(r"\s(?:-\w*o\S*|--output(?![\w-]))|(?:https?|ftp)://"),
+    re.compile(r"(?:https?|ftp)://"),
     _COMMAND_STOP,
 )
 _LOADER = (
@@ -276,6 +281,7 @@ def _remote_run(text):
         [m.start() for m in _DOWNLOAD_AT.finditer(text)]
         + _paired(text, _CERTUTIL_FETCH)
         + _paired(text, _FETCH)
+        + _paired(text, _FETCH_URL)
     )
     if not downloads:
         return False
@@ -365,19 +371,19 @@ def _decoded_run(text):
 # An assignment in a command position followed by a shell or interpreter in the
 # same command is held, whether or not its value could be parsed.
 _ASSIGN_RUN = re.compile(
-    rf"(?:(?<=\s)&&?|&&?(?=\s)|\|\|?|;)\s*\w{{1,64}}=[^;&|]{{0,500}}?\s{_OPEN}"
+    rf"(?:&&?|\|\|?|;)\s*\w{{1,64}}=[^;&|]{{0,500}}?\s{_OPEN}"
     rf"(?:{_RUN_SHELL}|{_RUN_INTERP})(?![\w-])(?!:)"
 )
 # An assignment too long to parse in a command position fails closed.
 _LONG_ASSIGN = re.compile(
-    r"(?:(?<=\s)&&?|&&?(?=\s)|\|\|?|;)\s*\w{1,64}=(?:\S{200}|\S{0,200}\"[^\"]{200}|\S{0,200}'[^']{200})"
+    r"(?:&&?|\|\|?|;)\s*\w{1,64}=(?:\S{200}|\S{0,200}\"[^\"]{200}|\S{0,200}'[^']{200})"
 )
 _WRAPPER_OPTIONS = (
     r"(?>\s+-[^\s;&|()]{1,64}+(?:\s+(?!-)[^\s;&|()=]{1,64}+(?=\s))?){0,8}"
     r"(?:\s+\d[^\s;&|()]{0,32}+(?=\s))?"
 )
 _ASSIGN_AT = re.compile(
-    r"(?:(?<=\s)&&?|&&?(?=\s)|\|\|?|;|\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do"
+    r"(?:&&?|\|\|?|;|\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do"
     r"|else|elif|if|while|until|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\b"
     rf"{_WRAPPER_OPTIONS}|!){{1}}\s*(?=\w{{1,64}}=)"
 )
@@ -393,9 +399,19 @@ _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")
 
 
+_URL = re.compile(r"(?:https?|ftp)://[^\s\"'<>`]{1,4000}+")
+
+
+def _mask_queries(text):
+    """Replace & inside a URL with its escape, since there it does not end a command."""
+    return _URL.sub(lambda m: m.group().replace("&", "%26"), text)
+
+
 _UNBOUNDED = {
     # Fetching code through an operating system loader runs it directly.
-    "remote_execution": lambda text: _remote_run(text) or bool(_paired(text, _LOADER)),
+    "remote_execution": lambda text: (
+        _remote_run(_mask_queries(text)) or bool(_paired(text, _LOADER))
+    ),
     "encoded_shell": _decoded_run,
 }
 
