@@ -101,8 +101,8 @@ _ASSIGN_VALUE = (
 )
 _WRAPPER = (
     rf"(?>\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}\s+"
-    r"|\d{0,3}(?:&?>>?|<>|>\||<<?<?)&?\s*(?:[^\s;&|()<>\"'\\]{1,200}+|\"[^\"]{0,200}\""
-    r"|'[^']{0,200}')\s+"
+    r"|\d{0,3}(?:&?>>?|<>|>\||<<?<?)&?\s*"
+    r"(?:[^\s;&|()<>\"'\\]|\\.|\"(?:[^\"\\]|\\.){0,200}\"|'[^']{0,200}'|\$\([^()]{0,200}\)){1,200}+\s+"
     r"|(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"
     r"|while|until|!|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\s+"
     rf"(?>-[^\s;&|()]{{1,64}}\s+(?:{_WRAPPER_VALUE})?){{0,8}}(?:\d[^\s;&|()]{{0,32}}\s+)?){{0,64}}"
@@ -420,18 +420,45 @@ def _mask_queries(text):
 
     An & followed by another parameter is masked. The last one is masked only
     when the command ends after the URL, since an assignment such as A=1 ./a
-    could otherwise prefix a command.
+    could otherwise prefix a command. A quoted URL's quote must open a string,
+    which is decided by scanning each line once, left to right, as a POSIX
+    shell does: a backslash outside single quotes escapes the next character.
     """
+    breaks = [i + 1 for i, c in enumerate(text) if c in "\r\n"]
+    scan = {"line": -1, "pos": 0, "quote": None}
+
+    def quote_at(pos):
+        k = bisect.bisect_right(breaks, pos)
+        line = breaks[k - 1] if k else 0
+        if line != scan["line"]:
+            scan.update(line=line, pos=line, quote=None)
+        i, quote = scan["pos"], scan["quote"]
+        while i < pos:
+            c = text[i]
+            if c == "\\" and quote != "'":
+                i += 2
+                continue
+            if quote is None and c in "'\"":
+                quote = c
+            elif c == quote:
+                quote = None
+            i += 1
+        scan.update(pos=i, quote=quote)
+        # Landing past pos means pos itself was escaped.
+        return "?" if i > pos else quote
 
     def mask(match):
         url = _QUERY_AMP.sub("%26", match.group())
         end, start = match.end(), match.start()
         opener = text[start - 1] if start else ""
-        if opener in "'\"" and opener and text.startswith(opener, end):
-            # A quoted URL must follow whitespace, = or (, as in "https://...".
-            if start >= 2 and not (text[start - 2].isspace() or text[start - 2] in "=("):
+        if opener in "'\"" and opener:
+            # The quote must open a string, scanned from the line start, and the
+            # same quote must close it right after the URL.
+            if not text.startswith(opener, end) or quote_at(start - 1) is not None:
                 return url
             end += 1
+        elif quote_at(start) is not None:
+            return url
         if _URL_END.match(text, end):
             url = _QUERY_LAST.sub("%26", url)
         return url
