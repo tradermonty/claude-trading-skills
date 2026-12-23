@@ -37,7 +37,11 @@ def utc(value):
     )
     if instant.tzinfo is None:
         raise ValueError("include timezone in timestamp")
-    return instant.astimezone(timezone.utc)
+    try:
+        return instant.astimezone(timezone.utc)
+    except OverflowError:
+        # argparse turns ValueError, not OverflowError, into a usage error.
+        raise ValueError("timestamp out of range") from None
 
 
 def mapping(obj):
@@ -142,6 +146,24 @@ def metrics(source, report):
     )
 
 
+def composite_quality(report):
+    """Return (flags, missing_reason) for a report's composite score.
+
+    uptrend-analyzer scores an unavailable component as a neutral 50 and
+    market-breadth-analyzer reweights the rest (50 when none is left), even when
+    worksheet coverage is complete. A composite from fewer than all components,
+    or with no usable component counts, is audit-only; one from no component is
+    missing.
+    """
+    quality = mapping(mapping(report.get("composite")).get("data_quality"))
+    available, total = quality.get("available_count"), quality.get("total_components")
+    if type(available) is not int or type(total) is not int or not 0 <= available <= total:
+        return ["composite_quality_unknown"], None
+    if total == 0 or available == 0:
+        return [], "no_components_available"
+    return (["partial_composite"] if available < total else []), None
+
+
 def observations(pair, cutoff, max_age):
     time, breadth, uptrend = pair
     observed = None if time == "unknown" else utc(time)
@@ -160,24 +182,29 @@ def observations(pair, cutoff, max_age):
             retrieved = None
         coverage = report.get("evaluation_coverage")
         for metric, definition, unit, value in metrics(source, report):
+            extra, reason = composite_quality(report) if unit == "points" else ([], None)
+            row_flags = sorted(set(flags) | set(extra))
+            if cutoff and row_flags:
+                continue
             valid = type(value) in (float, int) and 0 <= value <= (1 if unit == "fraction" else 100)
+            valid = valid and reason is None
             yield {
                 "schema_version": "1.0",
                 "metric": metric,
                 "definition": definition,
                 "unit": unit,
                 "value": value if valid else None,
-                "missing_reason": None if valid else "missing_or_invalid",
+                "missing_reason": None if valid else (reason or "missing_or_invalid"),
                 "source_session": p.get("as_of") if isinstance(p.get("as_of"), str) else None,
                 "run_id": p.get("run_id") if isinstance(p.get("run_id"), str) else None,
                 "retrieved_at": retrieved,
                 "provider_published_at": None,
                 "observed_at": observed.isoformat() if observed else None,
-                "available_at": observed.isoformat() if observed and not flags else None,
+                "available_at": observed.isoformat() if observed and not row_flags else None,
                 "report_sha256": digest,
                 "revision_id": revision,
                 "coverage": None if validate_evaluation_coverage(coverage) else coverage,
-                "flags": flags,
+                "flags": row_flags,
             }
 
 
