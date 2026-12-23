@@ -78,9 +78,13 @@ _RUN_SHELL = (
     r"|eval|iex|invoke-expression|pwsh(?:\.exe)?|powershell(?:\.exe)?|\$\{?shell\}?)"
 )
 _RUN_INTERP = r"(?:python[\d.]*|py|node(?:js)?|deno|bun|perl|ruby|php|lua|osascript)"
+# An option value is never a shell or interpreter name, so env -i bash still names
+# bash. Atomic groups stop repeated wrappers from backtracking combinatorially.
+_WRAPPER_VALUE = rf"(?!(?:{_RUN_SHELL}|{_RUN_INTERP})(?![\w-]))[\w.:{{}}-]{{1,64}}\s+"
 _WRAPPER = (
-    r"(?:\w+=\S*\s+|(?:env|exec|nohup|time|command|builtin|xargs|nice|doas|then|do|else"
-    r"|elif|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\s+(?:-\S+\s+){0,8}(?:\d\S*\s+)?){0,8}"
+    r"(?>\w{1,64}=[^\s;&|()]{0,200}\s+|(?:env|exec|nohup|time|command|builtin|xargs|nice"
+    r"|doas|then|do|else|elif|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\s+"
+    rf"(?>-[^\s;&|()]{{1,64}}\s+(?:{_WRAPPER_VALUE})?){{0,8}}(?:\d[^\s;&|()]{{0,32}}\s+)?){{0,8}}"
 )
 # Sourcing needs a file operand, so "Source: docs" or "source code" is prose.
 _FILE_ARG = r"\s+(?:\S*/|\S+\.\w+\b)"
@@ -88,7 +92,7 @@ _RUN_OTHER = (
     rf"(?:source|\.){_FILE_ARG}"
     # Only a mode that sets an execute bit: chmod 600 .envrc is not held.
     r"|chmod\s+(?:-\S+\s+){0,4}(?:[ugoa]*[+=][rwxst]*x|(?=[0-7]{3,4}\b)[0-7]*[1357][0-7]*\b)"
-    r"|(?:[^\s;&|]*[\\/])?[\w.-]+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|scr)\b(?![\w.-])"
+    r"|(?:[^\s;&|()<>$\"'{}]{0,200}[\\/])?[\w.-]+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|scr)\b(?![\w.-])"
     r"|start(?:-process)?\s+(?:-\S+\s+){0,4}\S+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|js|scr)\b"
 )
 # Running a file by path: relative, home, a variable such as $HOME, a Windows path,
@@ -100,7 +104,7 @@ _RUN_PATH = (
     r"[\w.@~/\\-]*(?![\w.@~/\\:?-])"
 )
 # Quotes, parentheses and braces may wrap a command name: | 'bash', | (bash).
-_OPEN = r"[\"'({\s]*"
+_OPEN = r"[\"'({\s]{0,8}"
 # A command position: the start of the text or just after a separator, a pipe, or
 # an opening substitution. A word followed by ":" is a log line, and a name followed
 # by a version number is checked in _runs. A path is not checked after a single
@@ -179,7 +183,17 @@ def _remote_run(text):
         if quote:
             # A quoted operand reaches its closing quote, whatever separators it holds.
             close = text.find(quote.group(1), quote.end())
-            reach = len(text) if close < 0 else close
+            # Escapes and adjacent quoted segments ('a'\''b', "a\"b") are not parsed
+            # here, so an operand that holds either reaches the end of the text.
+            after = text[close + 1 : close + 3] if close >= 0 else ""
+            # Punctuation that ends a sentence ('import x'.) does not join a segment.
+            ended = after[:1] in ("", " ", ";", "&", "|", ")") or (
+                after[:1] in ".,!?" and after[1:] in ("", " ")
+            )
+            joined = close >= 0 and not ended
+            if close < 0 or joined or "\\" in text[quote.end() : close]:
+                close = len(text)
+            reach = close
             if later < reach:
                 return True
         if bisect.bisect_left(ends, reach) == bisect.bisect_left(ends, later):
