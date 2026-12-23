@@ -99,7 +99,7 @@ still needs verification. It makes no claim that those tests failed or are absen
 | theme-detector | Confirm the CLI output contract and provider fallback paths across the full helper set. Individual ranking tests alone do not cover them. |
 | trade-hypothesis-ideator | Map tests to `ideator_blueprint.py`, `ideator_provenance.py`, `ideator_review.py`. |
 | trading-skills-navigator | Confirm the produced output schema in local fixtures. |
-| uptrend-analyzer | Confirm the produced output schema in local fixtures. |
+| uptrend-analyzer | `test_main_provenance.py` now checks the emitted JSON contract with full and partial sector coverage and refusal to publish without primary rows. Review the remaining helper mappings and run the full matrix row before promoting this axis. |
 | us-market-bubble-detector | Check the full CLI score report shape. A single JSON key assertion does not cover the output contract. |
 | value-dividend-screener | Confirm the produced output schema in local fixtures. |
 | vcp-screener | Map tests to `price_bar_utils.py`. Confirm the produced output schema in local fixtures. |
