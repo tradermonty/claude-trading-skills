@@ -7,7 +7,7 @@ Downtrend Duration Analyzer, Stockbee Momentum Burst Screener,
 Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer,
 Uptrend Analyzer, CANSLIM Screener, Dividend Growth Pullback Screener,
 Earnings Trade Analyzer, PEAD Screener, Value Dividend Screener, Pair Trade Screener,
-Stockbee 20% Study and Kanchi Dividend SOP.
+Stockbee 20% Study, Kanchi Dividend SOP and Parabolic Short Trade Planner.
 
 ```json
 {
@@ -447,12 +447,66 @@ and the reasons beside the ticker count. An incomplete run without a `TRIGGERED`
 ticker says **undetermined**. Exit codes are unchanged: exit zero means the
 reports were written.
 
+## Fifteenth producer: parabolic short screening
+
+`parabolic-short-trade-planner/scripts/screen_parabolic.py` counts the
+distinct declared symbols once: the resolved live universe (S&P 500
+constituents or the first CSV column) or the dry-run fixture's `ticker`
+entries. Empty names are not members. Both modes (`safe_largecap`,
+`classic_qm`) use the same universe and evaluation rules; only thresholds
+differ.
+
+A symbol is evaluated when usable bars reach a candidate score or a
+measured rejection by invalidation rules or the ROC, extension and ATR
+thresholds. `--watch-min-grade` and `--top` run after evaluation and do not
+change coverage. Fewer than 21 usable bars or an undefined ATR is
+`insufficient_history`; a dry-run symbol with no bar on or before `--as-of`
+is also `insufficient_history`.
+
+Live price-history failures are classified immediately after the fetch:
+`rate_limited` (the client stopped on its daily limit), `plan_gated` (HTTP
+402 or a plan-related 403 recognized by the screener), `provider_error`
+(`None` payload), `missing_data` (empty payload, empty history, or valid rows
+only after `--as-of`), or `invalid_data` (non-dict payload, missing or
+non-list history, or an unusable row date). Usable bars take precedence over
+a lingering client rate-limit flag, for example from cache. Symbols never
+attempted because `--max-api-calls` stopped the loop are `not_requested`.
+The existing live fail-closed paths still write no report when every
+attempted price fetch fails.
+
+A live profile fetch returning `None` is `provider_error`; an empty dict or
+list is `missing_data`; a non-empty non-dict is `invalid_data` (or
+`rate_limited` / `plan_gated` from client state). A dry-run candidate with no
+profile (`None` or an empty dict) is `missing_data`; a non-empty non-dict
+profile is `invalid_data`. A candidate that would have applied the
+profile-derived market-cap or listing-age rules but lacks profile evidence
+stays in `candidates` with `evaluation_unavailable.profile` set to that
+reason and counts as not evaluated. A rejected symbol decided on measured
+criteria that do not need the profile (price, earnings, ADV/liquidity, ROC,
+extension or ATR) remains evaluated. A successful profile without optional
+fields such as `days_listed_actual` keeps the screener's existing skip
+behavior and is evaluated.
+
+Duplicate symbols count once. An evaluated result replaces an unevaluated
+reason; an evaluated result is never overwritten by a later unevaluated
+attempt; the first evaluated result and the first unevaluated reason are
+kept. Profile failures are recorded per attempt through the same rules, not
+by overwriting a symbol's valid evaluation.
+
+JSON carries the block at the top level. Markdown and stdout show
+evaluated / total and the verdict with reason counts; an empty report whose
+verdict is `partial` or `not_evaluable` says **undetermined**. Candidate rows
+with missing profile evidence carry `evaluation_unavailable.profile`.
+`data_quality` keeps its legacy attempted / price-fetch-failure meaning and is
+not the coverage verdict. Existing `ZERO_RESULT_REASON` codes and exit
+behavior are unchanged, including when a profile-failed candidate is later
+removed by `--watch-min-grade` or `--top`.
+
 ## Pending producers
 
 The remaining #923 producers are pending separate batches.
 US Undervalued Growth needs accounting across its multi-stage filters.
-Parabolic Short and Theme Detector need definitions for their distinct
-screening units and modes.
+Theme Detector needs definitions for its distinct screening units and modes.
 Their reports do not yet provide this guarantee.
 
 ## Consumers and replay

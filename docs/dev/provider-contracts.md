@@ -652,10 +652,15 @@ exit status 1 and print their code first; the missing `FMP_API_KEY` and usage er
 code. The remaining codes are emitted after the JSON and Markdown reports are written,
 when the final candidate list (after `--watch-min-grade` and `--top`) is empty, and are
 decided from per-symbol outcomes recorded by `screen_one_candidate`: `rejected` (a named
-criterion on usable data), `insufficient_history`, `price_fetch_failed`,
+criterion on usable data), `insufficient_history`, a price-fetch failure reason
+(`provider_error`, `plan_gated`, `rate_limited`, `missing_data` or `invalid_data`),
 `not_attempted` (never reached because `--max-api-calls` stopped the loop) or reaching
 scoring. Both `--dry-run` and live runs emit these codes. First match wins in the order
-below.
+below. A candidate with missing profile evidence is not a price-fetch failure and keeps
+its existing zero-result classification. The top-level `evaluation_coverage` block
+([contract](evaluation-coverage-contract.md#fifteenth-producer-parabolic-short-screening))
+is authoritative for evaluation coverage; `data_quality` retains its legacy attempted /
+price-fetch-failure meaning.
 
 | Code | Condition | Exit |
 |---|---|---|
@@ -664,9 +669,9 @@ below.
 | `earnings_calendar_malformed_rows` | live: the calendar has unparsable rows | 1 |
 | `max_api_calls_exhausted` | live: the budget ran out before any price fetch | 1 |
 | `price_fetch_failed_all` | live: every attempted price fetch failed | 1 |
-| `price_fetch_incomplete` | empty result and at least one price fetch failed (also recorded in `data_quality`) | 1 |
+| `price_fetch_incomplete` | empty result and at least one price fetch failed with `provider_error`, `plan_gated`, `rate_limited`, `missing_data` or `invalid_data` (also recorded in `data_quality`) | 1 |
 | `universe_truncated_by_budget` | empty result and `--max-api-calls` stopped the loop before every symbol was attempted | 1 |
-| `insufficient_history` | empty result and a symbol could not be evaluated: fewer than 21 usable bars, no bar on or before `--as-of`, or an undefined ATR | 1 |
+| `insufficient_history` | empty result and a symbol could not be evaluated: fewer than 21 usable bars, a dry-run symbol with no bar on or before `--as-of`, or an undefined ATR | 1 |
 | `all_filtered_by_watch_grade` | symbols were scored but `--watch-min-grade` removed every one | 0 |
 | `all_truncated_by_top` | symbols passed `--watch-min-grade` but `--top` (<= 0) emptied the list | 0 |
 | `all_rejected_by_thresholds` | every symbol was evaluated and rejected by invalidation rules or the ROC, extension and ATR thresholds; an ordinary quiet day | 0 |
