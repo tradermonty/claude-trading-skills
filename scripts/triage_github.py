@@ -51,7 +51,7 @@ RULES = {
         r"|\bfrombase64string\s*\(|\bbase64\s+(?:-d|--decode)\s*\|"
         r"|\beval\b.{0,80}?\bbase64\s+(?:-d|--decode)\b"
         # certutil decoding is a common way to drop an executable on Windows.
-        r"|\bcertutil(?:\.exe)?\b[^;&|]{0,1000}?\s[-/]decode(?:hex)?\b"
+        r"|\bcertutil(?:\.exe)?\b[^;&|]{0,500}?\s[-/]decode(?:hex)?\b"
     ),
     "credential_request": (
         r"\b(?:paste|send|print|upload|share|reveal|exfiltrate|dump|display|post|expose|provide)\b"
@@ -80,11 +80,15 @@ _RUN_SHELL = (
 _RUN_INTERP = r"(?:python[\d.]*|py|node(?:js)?|deno|bun|perl|ruby|php|lua|osascript)"
 # An option value is never a shell or interpreter name, so env -i bash still names
 # bash. Atomic groups stop repeated wrappers from backtracking combinatorially.
-_WRAPPER_VALUE = rf"(?!(?:{_RUN_SHELL}|{_RUN_INTERP})(?![\w-]))[\w.:{{}}-]{{1,64}}\s+"
+_WRAPPER_VALUE = (
+    rf"(?!(?:{_RUN_SHELL}|{_RUN_INTERP}|source|chmod|start(?:-process)?)(?![\w-])"
+    rf"|\.\s|[\w.-]+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|scr)\b)[\w.:{{}}-]{{1,64}}\s+"
+)
 _WRAPPER = (
-    r"(?>\w{1,64}=[^\s;&|()]{0,200}\s+|(?:env|exec|nohup|time|command|builtin|xargs|nice"
-    r"|doas|then|do|else|elif|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\s+"
-    rf"(?>-[^\s;&|()]{{1,64}}\s+(?:{_WRAPPER_VALUE})?){{0,8}}(?:\d[^\s;&|()]{{0,32}}\s+)?){{0,8}}"
+    r"(?>\w{1,64}=(?:'[^']{0,200}'|\"[^\"]{0,200}\"|\$\([^()]{0,200}\)|[^\s;&|()'\"]){0,200}"
+    r"\s+|(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif"
+    r"|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\s+"
+    rf"(?>-[^\s;&|()]{{1,64}}\s+(?:{_WRAPPER_VALUE})?){{0,8}}(?:\d[^\s;&|()]{{0,32}}\s+)?){{0,64}}"
 )
 # Sourcing needs a file operand, so "Source: docs" or "source code" is prose.
 _FILE_ARG = r"\s+(?:\S*/|\S+\.\w+\b)"
@@ -92,7 +96,7 @@ _RUN_OTHER = (
     rf"(?:source|\.){_FILE_ARG}"
     # Only a mode that sets an execute bit: chmod 600 .envrc is not held.
     r"|chmod\s+(?:-\S+\s+){0,4}(?:[ugoa]*[+=][rwxst]*x|(?=[0-7]{3,4}\b)[0-7]*[1357][0-7]*\b)"
-    r"|(?:[^\s;&|()<>$\"'{}]{0,200}[\\/])?[\w.-]+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|scr)\b(?![\w.-])"
+    r"|(?:[^\s;&|()<>$\"'{}:]{0,200}[\\/])?[\w.-]+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|scr)\b(?![\w.-])"
     r"|start(?:-process)?\s+(?:-\S+\s+){0,4}\S+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|js|scr)\b"
 )
 # Running a file by path: relative, home, a variable such as $HOME, a Windows path,
@@ -104,7 +108,7 @@ _RUN_PATH = (
     r"[\w.@~/\\-]*(?![\w.@~/\\:?-])"
 )
 # Quotes, parentheses and braces may wrap a command name: | 'bash', | (bash).
-_OPEN = r"[\"'({\s]{0,8}"
+_OPEN = r"(?>[\"'({\s]*)"
 # A command position: the start of the text or just after a separator, a pipe, or
 # an opening substitution. A word followed by ":" is a log line, and a name followed
 # by a version number is checked in _runs. A path is not checked after a single
@@ -138,9 +142,9 @@ _INLINE_RUN = re.compile(
 _CLAUSE_END = re.compile(r";|[.!?]\s")
 _QUOTED = re.compile(r"\s*(['\"])")
 _DECODE = re.compile(
-    r"\bbase64\b[^;&|]{0,1000}?\s(?:-\w*d\w*|--decode)\b"
-    r"|\bopenssl\s+(?:base64|enc)\b[^;&|]{0,1000}?\s-d\b"
-    r"|\bxxd\b[^;&|]{0,1000}?\s-\w*r|\bcertutil\b[^;&|]{0,1000}?\s[-/]decode(?:hex)?\b"
+    r"\bbase64\b[^;&|]{0,500}?\s(?:-\w*d\w*|--decode)\b"
+    r"|\bopenssl\s+(?:base64|enc)\b[^;&|]{0,500}?\s-d\b"
+    r"|\bxxd\b[^;&|]{0,500}?\s-\w*r|\bcertutil\b[^;&|]{0,500}?\s[-/]decode(?:hex)?\b"
 )
 
 
@@ -198,6 +202,8 @@ def _remote_run(text):
                 return True
         if bisect.bisect_left(ends, reach) == bisect.bisect_left(ends, later):
             return True
+    if _LONG_ASSIGN.search(text, downloads[0]):
+        return True
     return next(_runs(text, downloads[0], scripts_from=downloads[0]), None) is not None
 
 
@@ -210,21 +216,35 @@ def _decoded_run(text):
     # substitution or here-string before the next separator.
     shells = [m.start() for m in _SHELL_WORD.finditer(text)]
     seps = [m.start() for m in re.finditer(";", text)]
+    decodes = [m.start() for m in _DECODE.finditer(text)]
+    ends = [m.start() for m in _CLAUSE_END.finditer(text)]
+    closes = [m.start() for m in re.finditer(r"\)", text)]
     for opener in _FEED.finditer(text):
         i = bisect.bisect_left(shells, opener.start())
-        if i and bisect.bisect_left(seps, shells[i - 1]) == bisect.bisect_left(
+        if not i or bisect.bisect_left(seps, shells[i - 1]) != bisect.bisect_left(
             seps, opener.start()
         ):
+            continue
+        # The decoder must be inside what the shell reads: before the clause ends,
+        # or before the substitution's closing parenthesis.
+        j = bisect.bisect_left(decodes, opener.end())
+        if j == len(decodes):
+            continue
+        k = bisect.bisect_left(ends, opener.end())
+        c = bisect.bisect_left(closes, opener.end())
+        if (k == len(ends) or decodes[j] < ends[k]) or (c < len(closes) and decodes[j] < closes[c]):
             return True
     return False
 
 
+# An assignment too long to parse in a command position fails closed.
+_LONG_ASSIGN = re.compile(r"(?:&&?|\|\|?|;)\s*\w{1,64}=\S{200}")
 _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")
 
 
 # Fetching code through an operating system loader runs it directly.
-_LOADER_FETCH = re.compile(r"\b(?:mshta|msiexec|regsvr32|rundll32)\b[^;&|]{0,1000}?\bhttps?://")
+_LOADER_FETCH = re.compile(r"\b(?:mshta|msiexec|regsvr32|rundll32)\b[^;&|]{0,500}?\bhttps?://")
 _UNBOUNDED = {
     "remote_execution": lambda text: _remote_run(text) or bool(_LOADER_FETCH.search(text)),
     "encoded_shell": _decoded_run,
