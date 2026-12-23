@@ -49,12 +49,17 @@ def score(row, close):
     values = {k: v for k, v in raw.items() if v is not None}
     if not all(type(v) in (int, float) and 0 <= v <= 100 for v in values.values()):
         raise ValueError("invalid component")
-    for field in ("published_at", "retrieved_at", "max_observation_at"):
-        stamp = datetime.fromisoformat(row[field])
+    observed, published, retrieved = (
+        datetime.fromisoformat(row[field])
+        for field in ("max_observation_at", "published_at", "retrieved_at")
+    )
+    for stamp in (observed, published, retrieved):
         if stamp.utcoffset() != timedelta(0) or stamp > close:
             raise ValueError("late or unverified input")
-    if datetime.fromisoformat(row["published_at"]) > datetime.fromisoformat(row["retrieved_at"]):
+    if published > retrieved:
         raise ValueError("retrieval precedes publication")
+    if observed > published:
+        raise ValueError("publication precedes observation")
     result = scorer.calculate_composite_score(values, available)
     if result["composite_score"] != row["score"] or type(row["score"]) not in (int, float):
         raise ValueError("score mismatch")

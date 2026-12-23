@@ -2,7 +2,7 @@
 
 Run `python -m scripts.market_top_pit ARCHIVE > metrics.json` from the root
 with the locked CI dependencies. The input is a projection of **previously
-audited** archives under the [v1 protocol](../../skills/market-top-detector/references/point_in_time_evaluation.md).
+audited** archives under the [v1 protocol](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/market-top-detector/references/point_in_time_evaluation.md).
 This step starts at the six component scores. It cannot verify provider
 vintages, index membership or how those inputs became component values.
 No historical calibration dataset is included. Never backfill scores from
@@ -19,7 +19,8 @@ current quotes or the illustrative historical analogues.
   `score_version` of `market-top-risk-v1`, the manifest's `code_commit`
   and `config_sha256`, `session` (YYYY-MM-DD), and `as_of` at the actual close.
   Record the **latest** times across sources as `max_observation_at`,
-  `published_at` and `retrieved_at` in ISO 8601 UTC. This implementation
+  `published_at` and `retrieved_at` in ISO 8601 UTC. Require
+  `max_observation_at <= published_at <= retrieved_at <= as_of`. This implementation
   excludes later retrieval even with vintage evidence. Omit unverifiable
   weeks and retain their detailed reasons in the upstream audit.
 - Each row's `raw` object maps `distribution_days`, `leading_stocks`,

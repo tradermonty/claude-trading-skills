@@ -119,6 +119,15 @@ def test_no_archives_has_no_calibration_result():
 
 def test_retrieval_must_follow_publication():
     row, prices = fixture("2017-01-06", 20)
+    row["max_observation_at"] = "2017-01-06T18:00:00Z"
     row["retrieved_at"] = "2017-01-06T19:00:00Z"
     with pytest.raises(ValueError, match="retrieval precedes publication"):
+        pit.evaluate([row], prices)
+
+
+@pytest.mark.parametrize("retrieved", ["18:00", "21:00"])
+def test_observation_must_not_follow_publication(retrieved):
+    row, prices = fixture("2016-01-08", 61)
+    row.update(published_at="2016-01-08T17:00:00Z", retrieved_at=f"2016-01-08T{retrieved}:00Z")
+    with pytest.raises(ValueError, match="publication precedes observation"):
         pit.evaluate([row], prices)
