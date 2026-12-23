@@ -101,7 +101,8 @@ _ASSIGN_VALUE = (
 )
 _WRAPPER = (
     rf"(?>\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}\s+"
-    r"|\d?>>?\s*[^\s;&|()<>]{1,200}\s+"
+    r"|\d{0,3}(?:&?>>?|<>|>\||<<?<?)&?\s*(?:[^\s;&|()<>\"'\\]{1,200}+|\"[^\"]{0,200}\""
+    r"|'[^']{0,200}')\s+"
     r"|(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"
     r"|while|until|!|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\s+"
     rf"(?>-[^\s;&|()]{{1,64}}\s+(?:{_WRAPPER_VALUE})?){{0,8}}(?:\d[^\s;&|()]{{0,32}}\s+)?){{0,64}}"
@@ -411,7 +412,7 @@ _QUERY_AMP = re.compile(rf"&(?=\w{{1,64}}={_QUERY_VALUE}&)")
 _QUERY_LAST = re.compile(rf"&(?=\w{{1,64}}={_QUERY_VALUE}$)")
 # After the URL, the command must end, optionally after a closing quote and one
 # redirect, so that an assignment there cannot prefix a command.
-_URL_END = re.compile(r"[\"']?[ \t]*(?:\d?>>?[ \t]*[^\s;&|]+[ \t]*)?(?:[;&|)\r\n]|$)")
+_URL_END = re.compile(r"[ \t]*(?:\d?>>?[ \t]*[^\s;&|()<>\"'\\$]{1,200}+[ \t]*)?(?:[;&|)\r\n]|$)")
 
 
 def _mask_queries(text):
@@ -424,7 +425,14 @@ def _mask_queries(text):
 
     def mask(match):
         url = _QUERY_AMP.sub("%26", match.group())
-        if _URL_END.match(text, match.end()):
+        end, start = match.end(), match.start()
+        opener = text[start - 1] if start else ""
+        if opener in "'\"" and opener and text.startswith(opener, end):
+            # A quoted URL must follow whitespace, = or (, as in "https://...".
+            if start >= 2 and not (text[start - 2].isspace() or text[start - 2] in "=("):
+                return url
+            end += 1
+        if _URL_END.match(text, end):
             url = _QUERY_LAST.sub("%26", url)
         return url
 
