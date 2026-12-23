@@ -405,8 +405,31 @@ _URL = re.compile(r"(?<![^\s=(])([\"'])(?:https?|ftp)://[^\s\"'<>`\\]{1,4000}+\1
 
 
 def _mask_queries(text):
-    """Replace & inside a quoted URL with its escape, since there it ends no command."""
-    return _URL.sub(lambda m: m.group().replace("&", "%26"), text)
+    """Replace & inside a quoted URL with its escape, since there it ends no command.
+
+    The URL is left as is when it holds a command substitution, or when an
+    unbalanced quote or a backslash comes before it in the same command, since
+    then the quote may not open a string.
+    """
+    stops = [m.start() for m in _COMMAND_STOP.finditer(text)]
+    marks = {c: [i for i, x in enumerate(text) if x == c] for c in "'\"\\"}
+
+    def between(c, begin, end):
+        return bisect.bisect_left(marks[c], end) - bisect.bisect_right(marks[c], begin)
+
+    def mask(match):
+        url = match.group()
+        k = bisect.bisect_left(stops, match.start())
+        begin = stops[k - 1] if k else -1
+        # Earlier quotes in the command must be balanced, with no backslash.
+        open_quote = between("\\", begin, match.start()) or any(
+            between(c, begin, match.start()) % 2 for c in "'\""
+        )
+        if "$(" in url or open_quote:
+            return url
+        return url.replace("&", "%26")
+
+    return _URL.sub(mask, text)
 
 
 _UNBOUNDED = {
