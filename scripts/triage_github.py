@@ -411,17 +411,17 @@ _LONG_ASSIGN = re.compile(
     r"(?:&&?|\|\|?|;)\s*\w{1,64}=(?:\S{200}|\S{0,200}\"[^\"]{200}|\S{0,200}'[^']{200})"
 )
 _WRAPPER_OPTIONS = (
-    r"(?>\s+-[^\s;&|()]{1,64}+(?:\s+(?!-)[^\s;&|()=]{1,64}+(?=\s))?){0,8}"
-    r"(?:\s+\d[^\s;&|()]{0,32}+(?=\s))?"
+    r"(?>\s+-[^\s;&|()<>]{1,64}+(?:\s+(?!-)[^\s;&|()=<>]{1,64}+(?=\s))?){0,8}"
+    r"(?:\s+\d[^\s;&|()<>]{0,32}+(?=\s))?"
 )
 _MANY_OPTIONS = re.compile(
     r"\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|timeout|setsid|stdbuf"
-    r"|ionice|unshare|caffeinate)(?>\s+-[^\s;&|()]{1,64}+(?:\s+(?!-)[^\s;&|()=]{1,64}+(?=\s))?){9}"
+    r"|ionice|unshare|caffeinate)(?>\s+-[^\s;&|()<>]{1,64}+(?:\s+(?!-)[^\s;&|()=<>]{1,64}+(?=\s))?){9}"
 )
 _REDIRECT_START = re.compile(_REDIRECT_OP)
 _REDIRECT_WORD = re.compile(rf"(?>{_REDIRECT})(?:\s|[;&|)]|$)")
 _ASSIGN_NEXT = re.compile(r"\w{1,64}=")
-_PREFIX_AT = re.compile(r"(?:&&?|\|\|?|;|\$\()\s*")
+_PREFIX_AT = re.compile(rf"(?:&&?|\|\|?|;|\$\(|[<>]\(|\s-(?:exec(?:dir)?|ok)\s){_OPEN}")
 _SPACES = re.compile(r"\s*")
 _ASSIGN_UNIT = re.compile(rf"\w{{1,64}}=(?>{_ASSIGN_VALUE}{{0,200}})(?=\s|[;&|)]|$)")
 _WRAPPER_UNIT = re.compile(
@@ -468,11 +468,8 @@ def _mask_queries(text):
                 continue
             if quote != "'" and text.startswith(("$(", "$'", "<<"), i):
                 unknown = True
-            if quote is None and c == "#" and (i == 0 or text[i - 1].isspace()):
-                k = bisect.bisect_right(breaks, i)
-                newline = breaks[k] - 1 if k < len(breaks) else len(text)
-                i = min(newline, pos) if newline > pos else newline
-                continue
+            if quote is None and c == "#" and (i == 0 or not text[i - 1].isalnum()):
+                unknown = True
             if quote is None and c in "'\"":
                 quote = c
             elif c == quote:
