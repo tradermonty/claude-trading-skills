@@ -491,7 +491,7 @@ _PREFIXED_LOCAL = re.compile(rf"{_OPEN}(?:{_RUN_INTERP})(?![\w-])(?!:)")
 _WORD = re.compile(r"[^\s;&|()]*")
 _ARG_WORD = re.compile(r"[^\s;&|()]++")
 _COMMAND_END = re.compile(r"[;&|()\r\n]")
-_SPAN_RISK = re.compile(r"[\"'\\<>`]|\$\(")
+_SPAN_RISK = re.compile(r"[\"'\\<>`$]")
 _ASSIGN_UNIT = re.compile(rf"\w{{1,64}}=(?>{_ASSIGN_VALUE}{{0,200}})(?=\s|[;&|)]|$)")
 _WRAPPER_UNIT = re.compile(
     r"(?:(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"
