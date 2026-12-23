@@ -8,6 +8,7 @@ from scripts.export_market_observations import contract, main
 
 EARLY = "2026-01-05T21:10:00Z"
 LATE = "2026-01-05T22:00:00Z"
+QUALITY = {"available_count": 5, "total_components": 5}
 
 
 @pytest.fixture
@@ -27,7 +28,7 @@ def pair(tmp_path):
                 "components": {
                     component: {key: ratio, "data_available": True, "date": "2026-01-05"}
                 },
-                "composite": {"composite_score": 64},
+                "composite": {"composite_score": 64, "data_quality": dict(QUALITY)},
                 "metadata": {"generated_at": "2026-01-05 13:06:00"},
             }
             if key == "ratio":
@@ -173,3 +174,72 @@ def test_duplicate_json_keys_cannot_hide_late_retrieval(pair, capsys):
     with pytest.raises(SystemExit):
         main(args + ["--as-of", EARLY])
     assert not capsys.readouterr().out
+
+
+def rows_of(capsys):
+    return {r["metric"]: r for r in map(json.loads, capsys.readouterr().out.splitlines())}
+
+
+def edit(path, change):
+    report = json.loads(Path(path).read_text())
+    change(report)
+    Path(path).write_text(json.dumps(report))
+
+
+@pytest.mark.parametrize(
+    ("quality", "flag"),
+    [
+        ({"available_count": 1, "total_components": 5}, "partial_composite"),
+        (None, "composite_quality_unknown"),
+        ({"available_count": "5", "total_components": 5}, "composite_quality_unknown"),
+        ({"available_count": 6, "total_components": 5}, "composite_quality_unknown"),
+        ({"available_count": True, "total_components": True}, "composite_quality_unknown"),
+        ({"available_count": 5.0, "total_components": 5}, "composite_quality_unknown"),
+    ],
+)
+def test_composite_from_neutral_defaults_is_audit_only(pair, capsys, quality, flag):
+    def change(d):
+        if quality is None:
+            d["composite"].pop("data_quality")
+        else:
+            d["composite"]["data_quality"] = quality
+
+    args = pair(change=change)
+    main(args)
+    rows = rows_of(capsys)
+    composite = rows["uptrend_composite"]
+    assert composite["value"] == 64 and flag in composite["flags"]
+    assert composite["available_at"] is None
+    assert all(
+        rows[m]["flags"] == [] for m in ("uptrend_ratio", "breadth_8ma", "breadth_composite")
+    )
+    main(args + ["--as-of", LATE])
+    assert sorted(rows_of(capsys)) == ["breadth_8ma", "breadth_composite", "uptrend_ratio"]
+
+
+def test_zero_total_composite_is_missing(pair, capsys):
+    quality = {"available_count": 0, "total_components": 0}
+    main(pair(change=lambda d: d["composite"].update(data_quality=quality)))
+    row = rows_of(capsys)["uptrend_composite"]
+    assert row["value"] is None and row["missing_reason"] == "no_components_available"
+
+
+def test_no_component_composite_is_missing(pair, capsys):
+    args = pair()
+    edit(
+        args[2],
+        lambda d: d["composite"].update(
+            composite_score=50.0, data_quality={"available_count": 0, "total_components": 6}
+        ),
+    )
+    main(args + ["--as-of", LATE])
+    row = rows_of(capsys)["breadth_composite"]
+    assert row["value"] is None and row["missing_reason"] == "no_components_available"
+
+
+@pytest.mark.parametrize("cutoff", ["0001-01-01T00:00:00+05:00", "9999-12-31T23:59:59-05:00"])
+def test_out_of_range_cutoff_is_a_usage_error(pair, capsys, cutoff):
+    with pytest.raises(SystemExit) as exc:
+        main(pair() + ["--as-of", cutoff])
+    assert exc.value.code == 2
+    assert "Traceback" not in capsys.readouterr().err

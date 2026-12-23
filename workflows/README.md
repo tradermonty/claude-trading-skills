@@ -168,6 +168,12 @@ report metadata must agree with provenance when present. Ambiguous report
 types, mixed runs, inconsistent sessions, missing provenance, malformed or incomplete
 coverage and stale inputs are audit-only. Age is evaluated at cutoff or, for
 audit, receipt (`--max-age-days` defaults to 3 calendar days in the source zone).
+A composite row is checked against `composite.data_quality` in its report.
+Both analyzers substitute for a missing component: uptrend scores it as a neutral
+50, and breadth reweights the remaining components. A composite from fewer than all
+components (`partial_composite`) or with no usable counts
+(`composite_quality_unknown`) is audit-only, while the pair's ratio rows stay
+eligible. A composite from no component is null with `no_components_available`.
 
 上の例では、取得時に両方の分析へ同じ `--run-id` を指定し、各版の
 JSON 2件がそろった時刻を収集ログから渡します。21時30分 UTC 時点では
@@ -181,6 +187,12 @@ JSON 2件がそろった時刻を収集ログから渡します。21時30分 UTC
 JSON のキーが重複していれば処理を中止します。JSONL 1.0 は各版4行で、騰落指数の8日移動平均と
 上昇トレンド比率（0～1）、それぞれの総合点（0～100）を区別します。
 欠損は理由付きの null です。同一の組は重複を除き、改訂版は別々に残します。
+総合点の行は、レポートの `composite.data_quality` と照合します。
+どちらの分析も、欠けた構成要素を補って総合点を出します。上昇トレンドは中立の50として数え、
+騰落は残りの構成要素で重みを配分し直します。構成要素がそろっていない総合点には
+`partial_composite`、件数を読めない総合点には `composite_quality_unknown` を付け、
+監査用だけにします。同じ組の比率の行は時点検索の対象に残ります。
+構成要素が1つもない総合点は、`no_components_available` を理由とする null です。
 
 ### Manual execution
 
