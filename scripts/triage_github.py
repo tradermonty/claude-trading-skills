@@ -401,7 +401,7 @@ _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")
 
 
-_URL = re.compile(r"([\"'])(?:https?|ftp)://[^\s\"'<>`]{1,4000}+\1")
+_URL = re.compile(r"(?<![^\s=(])([\"'])(?:https?|ftp)://[^\s\"'<>`\\]{1,4000}+\1(?=[\s;&|)]|$)")
 
 
 def _mask_queries(text):

