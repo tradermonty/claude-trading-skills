@@ -44,9 +44,19 @@ def mapping(obj):
     return obj if isinstance(obj, dict) else {}
 
 
+def unique_fields(pairs):
+    """Never let the last occurrence silently replace an earlier timestamp or value."""
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON field: {key!r}")
+        obj[key] = value
+    return obj
+
+
 def read_report(path):
     raw = Path(path).read_bytes()
-    report = json.loads(raw)
+    report = json.loads(raw, object_pairs_hook=unique_fields)
     if not isinstance(report, dict):
         raise ValueError(f"{path}: expected a JSON object")
     return hashlib.sha256(raw).hexdigest(), report
@@ -64,8 +74,23 @@ def check_pair(reports, observed, cutoff, max_age):
         flags.add("unknown_availability")
     sessions = []
     for source, report, p in zip(SOURCES, reports, provenance):
-        if SOURCES[source][0] not in mapping(report.get("components")):
+        components = mapping(report.get("components"))
+        expected = SOURCES[source][0]
+        primary = components.get(expected)
+        if not isinstance(primary, dict) or any(
+            name != expected and name in components for name, *_ in SOURCES.values()
+        ):
             flags.add("unverified_input")
+        # Each writer repeats the session in the primary metric and its metadata.
+        # An older report may omit these fields, but they must never disagree.
+        metadata = mapping(report.get("metadata"))
+        dates = [(mapping(primary), "date")]
+        if source == "breadth":
+            dates.append((mapping(metadata.get("data_freshness")), "latest_date"))
+        else:
+            dates.append((metadata, "latest_data_date"))
+        if any(key in block and block[key] != p.get("as_of") for block, key in dates):
+            flags.add("session_mismatch")
         coverage = report.get("evaluation_coverage")
         if validate_evaluation_coverage(coverage):
             flags.add("invalid_coverage")
@@ -77,7 +102,7 @@ def check_pair(reports, observed, cutoff, max_age):
                 flags.add("retrieval_after_observation")
             # Current writers use local wall time. Only offset-aware metadata
             # can independently disprove the caller's receipt timestamp.
-            generated = mapping(report.get("metadata")).get("generated_at")
+            generated = metadata.get("generated_at")
             if generated is not None:
                 stamp = (
                     datetime.fromisoformat(generated.replace("Z", "+00:00"))

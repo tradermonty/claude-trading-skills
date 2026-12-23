@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -23,10 +24,16 @@ def pair(tmp_path):
                     run_id=name,
                 ),
                 "evaluation_coverage": build_evaluation_coverage({"a": None}),
-                "components": {component: {key: ratio, "data_available": True}},
+                "components": {
+                    component: {key: ratio, "data_available": True, "date": "2026-01-05"}
+                },
                 "composite": {"composite_score": 64},
                 "metadata": {"generated_at": "2026-01-05 13:06:00"},
             }
+            if key == "ratio":
+                data["metadata"]["latest_data_date"] = "2026-01-05"
+            else:
+                data["metadata"]["data_freshness"] = {"latest_date": "2026-01-05"}
             if change and key == "ratio":
                 change(data)
             path = tmp_path / (name + key + ".json")
@@ -123,3 +130,46 @@ def test_different_session(pair, capsys):
     args = pair(change=lambda d: d["data_provenance"].update(as_of="2026-01-04"))
     main(args)
     assert "session_mismatch" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("index", "section", "field", "flag"),
+    [
+        (2, "breadth_level_trend", "date", "session_mismatch"),
+        (3, "market_breadth", "date", "session_mismatch"),
+        (2, "data_freshness", "latest_date", "session_mismatch"),
+        (3, "metadata", "latest_data_date", "session_mismatch"),
+        (3, "components", "breadth_level_trend", "unverified_input"),
+        (2, "components", "breadth_level_trend", "unverified_input"),
+    ],
+)
+def test_inconsistent_report_is_audit_only(pair, capsys, index, section, field, flag):
+    args = pair()
+    path = Path(args[index])
+    report = json.loads(path.read_text())
+    targets = {
+        **report["components"],
+        "data_freshness": report["metadata"].setdefault("data_freshness", {}),
+        "metadata": report["metadata"],
+        "components": report["components"],
+    }
+    targets[section][field] = "2026-01-06"
+    path.write_text(json.dumps(report))
+    main(args + ["--as-of", EARLY])
+    assert not capsys.readouterr().out
+    main(args)
+    rows = [json.loads(s) for s in capsys.readouterr().out.splitlines()]
+    assert len(rows) == 4 and all(flag in row["flags"] for row in rows)
+
+
+def test_duplicate_json_keys_cannot_hide_late_retrieval(pair, capsys):
+    args = pair()
+    path = Path(args[3])
+    path.write_text(
+        path.read_text().replace(
+            '"retrieved_at":', '"retrieved_at": "2026-01-05T22:00:00Z", "retrieved_at":'
+        )
+    )
+    with pytest.raises(SystemExit):
+        main(args + ["--as-of", EARLY])
+    assert not capsys.readouterr().out

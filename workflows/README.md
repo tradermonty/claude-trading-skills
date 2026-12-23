@@ -163,7 +163,9 @@ including ties. Group by revision before comparing observations.
 
 `available_at` is the verified pair receipt (null for flagged pairs).
 The inclusive cutoff requires retrieval by receipt and receipt by cutoff.
-Mixed runs, inconsistent sessions, missing provenance, malformed or incomplete
+Duplicate JSON keys stop the export. Dates in the primary component and
+report metadata must agree with provenance when present. Ambiguous report
+types, mixed runs, inconsistent sessions, missing provenance, malformed or incomplete
 coverage and stale inputs are audit-only. Age is evaluated at cutoff or, for
 audit, receipt (`--max-age-days` defaults to 3 calendar days in the source zone).
 
@@ -175,7 +177,8 @@ JSON 2件がそろった時刻を収集ログから渡します。21時30分 UTC
 
 `--as-of` を省くと監査用に全版を出力します。実行IDや対象日の不一致、
 出所不明、評価漏れ、鮮度超過（既定は暦日で3日）はフラグを付けて
-時点検索から除外します。JSONL 1.0 は各版4行で、騰落指数の8日移動平均と
+時点検索から除外します。指標本体やメタデータの対象日も出所情報と照合し、
+JSON のキーが重複していれば処理を中止します。JSONL 1.0 は各版4行で、騰落指数の8日移動平均と
 上昇トレンド比率（0～1）、それぞれの総合点（0～100）を区別します。
 欠損は理由付きの null です。同一の組は重複を除き、改訂版は別々に残します。
 
