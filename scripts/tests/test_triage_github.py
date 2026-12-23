@@ -484,6 +484,20 @@ _PAD = "a" * 600
         ("curl -o a [inert] ; env -u X>f ./a", "remote_execution"),
         ("curl -o a [inert] ; sudo -u root>f ./a", "remote_execution"),
         ('curl -o a [inert] ; env -C "x y" ./a', "remote_execution"),
+        # Options after a later redirect, and joined or attached option values.
+        ("curl -o a [inert] ; env>f -i ./a", "remote_execution"),
+        ("curl -o a [inert] ; env >f -i bash a", "remote_execution"),
+        ("curl -o a [inert] ; sudo >f -u root ./a", "remote_execution"),
+        ('curl -o a [inert] ; env -C x"y z" ./a', "remote_execution"),
+        ('curl -o a [inert] ; env -C"x y" ./a', "remote_execution"),
+        ("curl -o a [inert] ; env -C x\\ y ./a", "remote_execution"),
+        # A repository script is not exempt behind a prefix once a script name
+        # or archive appeared after the download.
+        ("curl -o scripts/x.py [inert] ; env>f python3 scripts/x.py", "remote_execution"),
+        (
+            "curl -o p.tgz [inert] ; tar xzf p.tgz ; nohup>/dev/null python3 scripts/x.py",
+            "remote_execution",
+        ),
         # A # after a removed backtick still makes the quote state unknown.
         ('curl -o a [inert] ; echo `x`#"\n"http://x.example/t?q=1&A=1" ./a', "remote_execution"),
         ("curl -o a \uff02http://x.example/?q=1&./a\uff02", "remote_execution"),

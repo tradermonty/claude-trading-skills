@@ -320,6 +320,24 @@ def _remote_run(text):
     return next(_runs(text, first, scripts_from=first), None) is not None
 
 
+def _prefixed_run(text, first, pos, wrapped):
+    """True if the word at pos, after a stepped-over prefix, runs or hides a command.
+
+    After a wrapper, an option or a word with a quote or backslash that the
+    grammar did not read fails closed. An interpreter running a repository
+    script is exempt only when no script name or archive appeared after the
+    download, as in _runs.
+    """
+    word = _WORD.match(text, pos).group()
+    if wrapped and (word.startswith("-") or any(c in word for c in "'\"\\")):
+        return True
+    run = _PREFIXED_RUN.match(text, pos)
+    if run:
+        return True
+    local = _PREFIXED_LOCAL.match(text, pos)
+    return bool(local) and _SCRIPT_NAME.search(text, first, pos) is not None
+
+
 def _unparsed_prefix(text, first):
     """True if a command prefix after the download does not parse.
 
@@ -332,6 +350,7 @@ def _unparsed_prefix(text, first):
         pos = at.end()
         if pos < done:
             continue
+        wrapped = False
         for units in range(65):
             if _ASSIGN_NEXT.match(text, pos):
                 unit = _ASSIGN_UNIT.match(text, pos)
@@ -340,9 +359,10 @@ def _unparsed_prefix(text, first):
             else:
                 unit = _WRAPPER_UNIT.match(text, pos)
                 if not unit:
-                    if units and _PREFIXED_RUN.match(text, pos):
+                    if units and _prefixed_run(text, first, pos, wrapped):
                         return True
                     break
+                wrapped = True
                 after = _SPACES.match(text, unit.end()).end()
                 if text.startswith("-", after):
                     return True
@@ -417,13 +437,13 @@ _LONG_ASSIGN = re.compile(
 )
 _WRAPPER_OPTIONS = (
     r"(?>\s+-[^\s;&|()<>]{1,64}+"
-    r"(?:\s+(?:\"[^\"]{0,200}\"|'[^']{0,200}'|(?!-)[^\s;&|()=<>\"']{1,64}+)(?=\s|[<>]))?){0,8}"
+    r"(?:\s+(?:\"[^\"]{0,200}\"|'[^']{0,200}'|(?!-)[^\s;&|()=<>\"'\\]{1,64}+)(?=\s|[<>]))?){0,8}"
     r"(?:\s+\d[^\s;&|()<>]{0,32}+(?=\s|[<>]))?"
 )
 _MANY_OPTIONS = re.compile(
     r"\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|timeout|setsid|stdbuf"
     r"|ionice|unshare|caffeinate)(?>\s+-[^\s;&|()<>]{1,64}+"
-    r"(?:\s+(?:\"[^\"]{0,200}\"|'[^']{0,200}'|(?!-)[^\s;&|()=<>\"']{1,64}+)(?=\s|[<>]))?){9}"
+    r"(?:\s+(?:\"[^\"]{0,200}\"|'[^']{0,200}'|(?!-)[^\s;&|()=<>\"'\\]{1,64}+)(?=\s|[<>]))?){9}"
 )
 _REDIRECT_START = re.compile(_REDIRECT_OP)
 _REDIRECT_WORD = re.compile(rf"(?>{_REDIRECT})(?:\s|[;&|)]|$)")
@@ -436,6 +456,8 @@ _PREFIXED_RUN = re.compile(
     rf"{_OPEN}(?:(?:{_RUN_SHELL})(?![\w-])(?!:)|{_RUN_OTHER}|{_RUN_PATH}"
     rf"|(?:{_RUN_INTERP})(?![\w-])(?!:)(?!\s+(?:-m\s+json\.tool\b|{_REPO_SCRIPT})))"
 )
+_PREFIXED_LOCAL = re.compile(rf"{_OPEN}(?:{_RUN_INTERP})(?![\w-])(?!:)")
+_WORD = re.compile(r"[^\s;&|()]*")
 _ASSIGN_UNIT = re.compile(rf"\w{{1,64}}=(?>{_ASSIGN_VALUE}{{0,200}})(?=\s|[;&|)]|$)")
 _WRAPPER_UNIT = re.compile(
     r"(?:(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"
