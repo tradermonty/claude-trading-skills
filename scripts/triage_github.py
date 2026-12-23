@@ -332,7 +332,7 @@ def _unparsed_prefix(text, first):
         pos = at.end()
         if pos < done:
             continue
-        for _ in range(65):
+        for units in range(65):
             if _ASSIGN_NEXT.match(text, pos):
                 unit = _ASSIGN_UNIT.match(text, pos)
             elif _REDIRECT_START.match(text, pos):
@@ -340,6 +340,8 @@ def _unparsed_prefix(text, first):
             else:
                 unit = _WRAPPER_UNIT.match(text, pos)
                 if not unit:
+                    if units and _PREFIXED_RUN.match(text, pos):
+                        return True
                     break
                 after = _SPACES.match(text, unit.end()).end()
                 if text.startswith("-", after):
@@ -414,18 +416,26 @@ _LONG_ASSIGN = re.compile(
     r"(?:&&?|\|\|?|;)\s*\w{1,64}=(?:\S{200}|\S{0,200}\"[^\"]{200}|\S{0,200}'[^']{200})"
 )
 _WRAPPER_OPTIONS = (
-    r"(?>\s+-[^\s;&|()<>]{1,64}+(?:\s+(?!-)[^\s;&|()=<>]{1,64}+(?=\s))?){0,8}"
-    r"(?:\s+\d[^\s;&|()<>]{0,32}+(?=\s))?"
+    r"(?>\s+-[^\s;&|()<>]{1,64}+"
+    r"(?:\s+(?:\"[^\"]{0,200}\"|'[^']{0,200}'|(?!-)[^\s;&|()=<>\"']{1,64}+)(?=\s|[<>]))?){0,8}"
+    r"(?:\s+\d[^\s;&|()<>]{0,32}+(?=\s|[<>]))?"
 )
 _MANY_OPTIONS = re.compile(
     r"\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|timeout|setsid|stdbuf"
-    r"|ionice|unshare|caffeinate)(?>\s+-[^\s;&|()<>]{1,64}+(?:\s+(?!-)[^\s;&|()=<>]{1,64}+(?=\s))?){9}"
+    r"|ionice|unshare|caffeinate)(?>\s+-[^\s;&|()<>]{1,64}+"
+    r"(?:\s+(?:\"[^\"]{0,200}\"|'[^']{0,200}'|(?!-)[^\s;&|()=<>\"']{1,64}+)(?=\s|[<>]))?){9}"
 )
 _REDIRECT_START = re.compile(_REDIRECT_OP)
 _REDIRECT_WORD = re.compile(rf"(?>{_REDIRECT})(?:\s|[;&|)]|$)")
 _ASSIGN_NEXT = re.compile(r"\w{1,64}=")
 _PREFIX_AT = re.compile(rf"(?:&&?|\|\|?|;|\$\(|[<>]\(|\s-(?:exec(?:dir)?|ok)\s){_OPEN}")
 _SPACES = re.compile(r"\s*")
+# A command after a prefix: a shell, a path or another run form, or an
+# interpreter unless it runs a repository script or json.tool.
+_PREFIXED_RUN = re.compile(
+    rf"{_OPEN}(?:(?:{_RUN_SHELL})(?![\w-])(?!:)|{_RUN_OTHER}|{_RUN_PATH}"
+    rf"|(?:{_RUN_INTERP})(?![\w-])(?!:)(?!\s+(?:-m\s+json\.tool\b|{_REPO_SCRIPT})))"
+)
 _ASSIGN_UNIT = re.compile(rf"\w{{1,64}}=(?>{_ASSIGN_VALUE}{{0,200}})(?=\s|[;&|)]|$)")
 _WRAPPER_UNIT = re.compile(
     r"(?:(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"

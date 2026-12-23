@@ -476,6 +476,14 @@ _PAD = "a" * 600
         ("curl -o a [inert] ; env -i >" + "f" * 300 + " ./a", "remote_execution"),
         ('curl -o a [inert] ; env -i>f X="' + "b " * 150 + '" ./a', "remote_execution"),
         ("curl -o a [inert] ; env -i>f " + "-i " * 10 + "./a", "remote_execution"),
+        # A wrapper with an attached redirect, option values before a redirect,
+        # and a quoted option value.
+        ("curl -o a [inert] ; nohup>/dev/null ./a", "remote_execution"),
+        ("curl -o a [inert] ; env>f ./a", "remote_execution"),
+        ("curl -o a [inert] ; env>f bash a", "remote_execution"),
+        ("curl -o a [inert] ; env -u X>f ./a", "remote_execution"),
+        ("curl -o a [inert] ; sudo -u root>f ./a", "remote_execution"),
+        ('curl -o a [inert] ; env -C "x y" ./a', "remote_execution"),
         # A # after a removed backtick still makes the quote state unknown.
         ('curl -o a [inert] ; echo `x`#"\n"http://x.example/t?q=1&A=1" ./a', "remote_execution"),
         ("curl -o a \uff02http://x.example/?q=1&./a\uff02", "remote_execution"),
