@@ -320,22 +320,23 @@ def _remote_run(text):
     return next(_runs(text, first, scripts_from=first), None) is not None
 
 
-def _prefixed_run(text, first, pos, wrapped):
+def _prefixed_run(text, named_at, pos, wrapped):
     """True if the word at pos, after a stepped-over prefix, runs or hides a command.
 
     After a wrapper, an option or a word with a quote or backslash that the
-    grammar did not read fails closed. An interpreter running a repository
-    script is exempt only when no script name or archive appeared after the
-    download, as in _runs.
+    grammar did not read fails closed, as does one holding a $ variable or
+    substitution. An interpreter running a repository script is exempt only when
+    no script name or archive appeared after the download, at named_at, as in
+    _runs.
     """
     word = _WORD.match(text, pos).group()
-    if wrapped and (word.startswith("-") or any(c in word for c in "'\"\\")):
+    if wrapped and (word.startswith("-") or any(c in word for c in "'\"\\$")):
         return True
     run = _PREFIXED_RUN.match(text, pos)
     if run:
         return True
     local = _PREFIXED_LOCAL.match(text, pos)
-    return bool(local) and _SCRIPT_NAME.search(text, first, pos) is not None
+    return bool(local) and named_at <= pos
 
 
 def _unparsed_prefix(text, first):
@@ -345,6 +346,8 @@ def _unparsed_prefix(text, first):
     redirects. Each assignment and redirect must parse as a whole word, and the
     prefix must end within the 64 units the wrapper grammar steps over.
     """
+    named = _SCRIPT_NAME.search(text, first)
+    named_at = named.end() if named else len(text) + 1
     done = first
     for at in _PREFIX_AT.finditer(text, first):
         pos = at.end()
@@ -359,7 +362,7 @@ def _unparsed_prefix(text, first):
             else:
                 unit = _WRAPPER_UNIT.match(text, pos)
                 if not unit:
-                    if units and _prefixed_run(text, first, pos, wrapped):
+                    if units and _prefixed_run(text, named_at, pos, wrapped):
                         return True
                     break
                 wrapped = True

@@ -491,6 +491,8 @@ _PAD = "a" * 600
         ('curl -o a [inert] ; env -C x"y z" ./a', "remote_execution"),
         ('curl -o a [inert] ; env -C"x y" ./a', "remote_execution"),
         ("curl -o a [inert] ; env -C x\\ y ./a", "remote_execution"),
+        ("curl -o a [inert] ; env -C $(pwd) ./a", "remote_execution"),
+        ("curl -o a [inert] ; sudo -u $(id -un) ./a", "remote_execution"),
         # A repository script is not exempt behind a prefix once a script name
         # or archive appeared after the download.
         ("curl -o scripts/x.py [inert] ; env>f python3 scripts/x.py", "remote_execution"),
@@ -722,6 +724,7 @@ def test_fail_closed_keeps_ordinary_setup(body):
         "curl " + "; a=1 >$(" * 10000,
         "curl " + "; env >f a=1 " * 7000,
         "curl " + "# x\n" * 25000 + '"http://x.example/?a=1&b=2"',
+        "curl " + "; >f py -m json.tool " * 4700,
         "base64 " * 7000 + ". -d " * 7000 + "|",
     ],
 )
