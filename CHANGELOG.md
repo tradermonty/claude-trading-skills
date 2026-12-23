@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- parabolic-short-trade-planner: `screen_parabolic.py` emits the top-level `evaluation_coverage` block for the declared universe, with evaluated / total and reasons in Markdown and stdout and an **undetermined** empty result when coverage is incomplete. Candidate rows with missing profile evidence carry `evaluation_unavailable.profile`; existing `ZERO_RESULT_REASON` codes, exit codes and fail-closed no-report paths are unchanged. Reset `security_review` to `not_verified` pending a fresh review of the changed scripts (Refs #923). Rebuilt the package and plugin copy.
 - CANSLIM Screener: opt-in `--observations-dir` writes one row for every requested symbol before top-N truncation, with measured component scores, nulls and reasons for the rest, and symbols past `--max-candidates` (#1257).
 - VCP Screener: opt-in `--observations-dir` exports per-symbol evaluations before top-N truncation, including exclusions and unavailable inputs (#1256).
 - Market observation export: a composite row is checked against the report's `composite.data_quality`. A composite built from fewer than all components (`partial_composite`) or without usable component counts (`composite_quality_unknown`) is audit-only and left out of `--as-of` results, while the pair's ratio rows stay eligible. A composite from no component is null with `no_components_available`. An out-of-range `--as-of` is a usage error instead of a traceback (#1264).

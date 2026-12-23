@@ -16,6 +16,23 @@ SKILL_NAME = "parabolic-short-trade-planner"
 PHASE = "screen"
 
 
+def coverage_summary_lines(evaluation_coverage: dict | None) -> list[str]:
+    """Format coverage counts and reasons for console and Markdown."""
+    if evaluation_coverage is None:
+        return []
+    lines = [
+        f"Evaluation coverage: {evaluation_coverage['evaluated']}/"
+        f"{evaluation_coverage['universe_size']} evaluated "
+        f"({evaluation_coverage['verdict']})"
+    ]
+    reasons = evaluation_coverage.get("not_evaluated_reasons") or {}
+    if reasons:
+        lines.append(
+            "Not evaluated: " + ", ".join(f"{reason}: {count}" for reason, count in reasons.items())
+        )
+    return lines
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
@@ -95,6 +112,7 @@ def build_json_report(
     data_source: str = "FMP",
     data_latency_sec: int = 0,
     generated_at: str | None = None,
+    evaluation_coverage: dict | None = None,
 ) -> dict:
     """Top-level JSON report. ``candidates`` is a list of dicts shaped by
     :func:`render_candidate`.
@@ -125,7 +143,7 @@ def build_json_report(
     else:
         market_data_as_of = md_dates[-1]
         report_warnings = ["mixed_market_data_as_of"]
-    return {
+    report = {
         "schema_version": SCHEMA_VERSION,
         "skill": SKILL_NAME,
         "phase": PHASE,
@@ -142,6 +160,9 @@ def build_json_report(
         "candidates_a_rank": a_count,
         "candidates": candidates,
     }
+    if evaluation_coverage is not None:
+        report["evaluation_coverage"] = evaluation_coverage
+    return report
 
 
 def build_markdown_report(report: dict) -> str:
@@ -154,11 +175,17 @@ def build_markdown_report(report: dict) -> str:
     lines.append(
         f"- Candidates: {report['candidates_total']} (A-rank: {report['candidates_a_rank']})"
     )
+    coverage = report.get("evaluation_coverage")
+    for line in coverage_summary_lines(coverage):
+        lines.append(f"- {line}")
     lines.append(f"- Data source: {report['data_source']}")
     lines.append(f"- Generated at: {report['generated_at']}")
     lines.append("")
     if not report["candidates"]:
         lines.append("_No candidates met the screening thresholds._")
+        if coverage is not None and coverage.get("verdict") != "complete":
+            lines.append("")
+            lines.append("**Result undetermined: incomplete evaluation coverage.**")
         return "\n".join(lines) + "\n"
 
     by_grade: dict[str, list[dict]] = {}
@@ -198,5 +225,9 @@ def build_markdown_report(report: dict) -> str:
                 lines.append(f"- State caps: {', '.join(c['state_caps'])}")
             if c.get("warnings"):
                 lines.append(f"- Warnings: {', '.join(c['warnings'])}")
+            unavailable = c.get("evaluation_unavailable")
+            if isinstance(unavailable, dict) and unavailable:
+                reasons = ", ".join(f"{k}: {v}" for k, v in unavailable.items())
+                lines.append(f"- Evaluation unavailable: {reasons}")
             lines.append("")
     return "\n".join(lines) + "\n"

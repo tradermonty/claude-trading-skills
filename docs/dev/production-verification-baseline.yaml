@@ -694,8 +694,8 @@ skills:
   profile: executable_standalone_trading
   overrides:
     security_review:
-      value: passed
-      rationale: "Five-dimension checklist review passed and the collector reports no mechanical findings: keys from env/CLI only, Alpaca keys in headers; diagnostics carry classes/status only; no shell; all FMP/Alpaca requests use literal timeouts (Alpaca adapters pinned to 10 s / 15 s); live Phase 1 fails closed on failed or malformed universe, earnings calendar and price data (test_live_fail_closed.py); requirements.txt passes check_skill_deps."
+      value: not_verified
+      rationale: "The #923 parabolic coverage changes need a fresh security review after screen_parabolic.py and its tests changed. The previous checklist evidence below is historical."
       evidence:
       - inputs_sha256: 9470c19be46ccc953a4526cc993ac80913ebca2bd31f0c8452a4e16320f64565  # pragma: allowlist secret
       - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret

@@ -126,8 +126,10 @@ python3 skills/parabolic-short-trade-planner/scripts/screen_parabolic.py \
 The diverse CSV is rejection-biased (mega-cap defensives + thin
 mid-caps), so most or all tickers will reject at the soft thresholds
 (`min_roc_5d`, `min_ma20_extension_pct`). **Zero candidates is a PASS
-for this tier** provided `--verbose` shows at least one rejection
-reason, which proves the invalidation path is live.
+for this tier only when `evaluation_coverage.verdict` is `complete`**
+and `--verbose` shows at least one rejection reason, which proves the
+invalidation path is live. `partial` or `not_evaluable` coverage is
+undetermined, not a PASS.
 
 Expected `--verbose` rejection log (one line per rejected ticker,
 under `INFO parabolic_short.screen Universe size: ...`):
@@ -397,21 +399,25 @@ passed; end-to-end incomplete due to live Alpaca outage").
 PASS if all of:
 
 - `check_live_apis.py` exits 0 on the four required gates.
-- Phase 1 produces a v1.0 schema JSON. Candidates may be empty.
+- Phase 1 produces a v1.0 schema JSON with `evaluation_coverage.verdict ==
+  "complete"`. Candidates may be empty.
 - `--verbose` documents at least one rejection reason for at least one
   ticker.
 - (If candidates non-empty) Phase 2 with `--broker none` returns every
   plan as `plan_status: watch_only` with
   `borrow_inventory_unavailable` in `blocking_manual_reasons`.
 
-Zero Phase 1 candidates is **NOT a fail** for Tier 1 — the diverse
-CSV is rejection-biased by design.
+Zero Phase 1 candidates is **NOT a fail** for Tier 1 when coverage is
+`complete` — the diverse CSV is rejection-biased by design. If
+`evaluation_coverage.verdict` is `partial` or `not_evaluable`, the run is
+**undetermined** and fails this tier.
 
 ### Tier 2: minimum-one-plan smoke (Sections 4–6)
 
 PASS if all of:
 
-- Phase 1 produces ≥1 candidate against the relaxed CSV.
+- Phase 1 produces ≥1 candidate against the relaxed CSV with
+  `evaluation_coverage.verdict == "complete"`.
 - Phase 2 with `--broker alpaca` produces ≥1 plan whose schema
   validates against `tests/test_schema_contract.py`.
 - ≥1 plan has `plan_status: actionable` — if none, document in the
@@ -457,7 +463,9 @@ buggy, CSV stale, or FMP transient error).
 5. **Both smoke CSVs age by construction** — current high-fliers,
    ETB liquidity, and mega-cap composition all rotate. Re-curate
    both CSVs quarterly. For the diverse CSV, Tier 1 still passes
-   on staleness (zero candidates is OK). For the relaxed CSV,
+   on staleness (zero candidates is OK) only when
+   `evaluation_coverage.verdict` is `complete`; `partial` or
+   `not_evaluable` is undetermined. For the relaxed CSV,
    staleness drops Tier 2 to "incomplete" (zero candidates) — the
    known failure mode for stale CSV maintenance, distinct from a
    real code bug.

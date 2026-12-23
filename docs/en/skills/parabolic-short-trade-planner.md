@@ -113,6 +113,17 @@ cap and ADV floors, higher 5-day ROC threshold).
 For testing without the API, run `--dry-run --fixture <path>` against a
 JSON fixture (one is shipped at `scripts/tests/fixtures/dry_run_minimal.json`).
 
+Phase 1 JSON includes a top-level `evaluation_coverage` block (schema 1.0):
+distinct declared universe symbols, evaluated count, not-evaluated reasons and
+verdict (`complete`, `partial` or `not_evaluable`). A symbol is evaluated when
+usable bars reach a candidate score or a measured rejection; `--top` and
+`--watch-min-grade` do not change coverage. A candidate with missing profile
+evidence stays in `candidates` with `evaluation_unavailable.profile` and is not
+evaluated. Markdown and stdout show evaluated / total and the reasons. An empty
+report with `partial` or `not_evaluable` coverage says **undetermined**.
+Existing `ZERO_RESULT_REASON` codes and exit behavior are unchanged; `data_quality`
+keeps its legacy meaning and `evaluation_coverage` is authoritative for coverage.
+
 ### Phase 2 — pre-market plan generator
 
 1. Optional: set `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` for live borrow
@@ -189,6 +200,7 @@ Read three top-level fields per ticker:
 - `skills/parabolic-short-trade-planner/scripts/bar_normalizer.py`
 - `skills/parabolic-short-trade-planner/scripts/broker_short_inventory_adapter.py`
 - `skills/parabolic-short-trade-planner/scripts/check_live_apis.py`
+- `skills/parabolic-short-trade-planner/scripts/evaluation_coverage.py`
 - `skills/parabolic-short-trade-planner/scripts/fmp_client.py`
 - `skills/parabolic-short-trade-planner/scripts/generate_pre_market_plan.py`
 - `skills/parabolic-short-trade-planner/scripts/intraday_size_resolver.py`

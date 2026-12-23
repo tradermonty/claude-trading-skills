@@ -91,6 +91,8 @@ python3 skills/parabolic-short-trade-planner/scripts/screen_parabolic.py \
 
 API 無しでテストする場合は、`--dry-run --fixture <path>` で JSON fixture を使う（`scripts/tests/fixtures/dry_run_minimal.json` に同梱）。
 
+Phase 1 JSON にはトップレベルの `evaluation_coverage` ブロック（schema 1.0）が含まれます。宣言された重複除外後のユニバース、評価済み件数、未評価の理由別件数、判定（`complete` / `partial` / `not_evaluable`）を記録します。売買判断に使えるバーから候補スコアまたは測定済みの却下に到達した銘柄を評価済みとし、`--top` と `--watch-min-grade` はカバレッジを変えません。プロフィール証跡が欠けた候補は `candidates` に残しつつ `evaluation_unavailable.profile` を付けて未評価になります。Markdown と標準出力には評価済み / 全体と理由を表示します。0候補でカバレッジが `partial` または `not_evaluable` の場合は **判定不能（undetermined）** と表示します。既存の `ZERO_RESULT_REASON` コードと終了コードは変わりません。`data_quality` は従来の意味を維持し、カバレッジの権威は `evaluation_coverage` です。
+
 ### Phase 2 — 寄り前プラン生成器
 
 1. 任意: ライブ borrow チェックのため `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` を設定。未設定の場合プランナーは `ManualBrokerAdapter` にフォールバックし、全候補を `borrow_inventory_unavailable` / `plan_status: watch_only` でマーク。
@@ -147,6 +149,7 @@ Phase 3 は **idempotent**: 各実行が寄付から `now_et`（または `--now
 - `skills/parabolic-short-trade-planner/scripts/bar_normalizer.py`
 - `skills/parabolic-short-trade-planner/scripts/broker_short_inventory_adapter.py`
 - `skills/parabolic-short-trade-planner/scripts/check_live_apis.py`
+- `skills/parabolic-short-trade-planner/scripts/evaluation_coverage.py`
 - `skills/parabolic-short-trade-planner/scripts/fmp_client.py`
 - `skills/parabolic-short-trade-planner/scripts/generate_pre_market_plan.py`
 - `skills/parabolic-short-trade-planner/scripts/intraday_size_resolver.py`

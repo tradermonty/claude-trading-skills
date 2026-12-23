@@ -190,6 +190,23 @@ carries an additive `data_quality` block (`universe_size`,
 zero-candidate report together with that block before treating it as "no
 setups".
 
+Phase 1 JSON also carries the top-level `evaluation_coverage` block (schema
+1.0): the distinct declared universe symbols, evaluated count, not-evaluated
+count by reason, and verdict (`complete`, `partial` or `not_evaluable`). The
+universe is the resolved live list (S&P 500 or CSV first column) or the dry-run
+fixture tickers, counted once. A symbol is evaluated when usable bars reach a
+candidate score or a measured rejection. `--top` and `--watch-min-grade` do not
+change coverage. Reasons include `insufficient_history`, `not_requested`, and
+the live fetch reasons `rate_limited`, `plan_gated`, `provider_error`,
+`missing_data` and `invalid_data`. A candidate whose live profile fetch failed
+(or a dry-run candidate without a non-empty profile) stays in `candidates` with
+`evaluation_unavailable.profile` set to the reason and is not evaluated.
+Markdown and stdout show evaluated / total, the verdict and the reasons. A
+zero-candidate report with `partial` or `not_evaluable` coverage says
+**undetermined**; existing `ZERO_RESULT_REASON` codes and exit behavior are
+unchanged. `data_quality` keeps its legacy attempted / price-fetch-failure
+meaning; `evaluation_coverage` is authoritative for coverage.
+
 ## Resources
 
 - `references/parabolic_short_methodology.md` — Qullamaggie's 3-trigger
