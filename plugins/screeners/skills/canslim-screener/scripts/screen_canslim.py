@@ -18,7 +18,7 @@ import argparse
 import importlib.util
 import os
 import sys
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Optional
 
@@ -205,10 +205,15 @@ def _not_evaluated(collector, symbol, client, reason=None):
 
 
 def _note_session(sessions, symbol, history):
-    """Keep the date of the newest daily bar already fetched for the symbol."""
+    """Keep the latest valid date of the newest bar in each history fetched for the symbol."""
     bars = history.get("historical") if isinstance(history, dict) else None
-    if sessions is not None and bars and isinstance(bars[0], dict) and bars[0].get("date"):
-        sessions.setdefault(symbol, bars[0]["date"])
+    if sessions is None or not bars or not isinstance(bars[0], dict):
+        return
+    try:
+        newest = date.fromisoformat(str(bars[0].get("date"))[:10]).isoformat()
+    except ValueError:
+        return
+    sessions[symbol] = max(newest, sessions.get(symbol, newest))
 
 
 def _write_optional_observations(args, requested, outcomes, results, sessions, coverage):

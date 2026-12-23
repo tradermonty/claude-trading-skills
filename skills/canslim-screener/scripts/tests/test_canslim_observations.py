@@ -238,10 +238,29 @@ def test_no_temporary_file_is_left_when_the_rename_fails(monkeypatch, tmp_path):
 
 def test_session_is_never_guessed():
     sessions = {}
-    for history in (None, {}, {"historical": []}, {"historical": [{"close": 1}]}, [1]):
+    undated = ({"close": 1}, {"date": None}, {"date": "soon"})
+    for history in (None, {}, {"historical": []}, [1], *({"historical": [bar]} for bar in undated)):
         screen_canslim._note_session(sessions, "A", history)
     assert sessions == {}
-    screen_canslim._note_session(sessions, "A", {"historical": [{"date": "2026-12-22"}]})
-    screen_canslim._note_session(sessions, "A", {"historical": [{"date": "2026-12-21"}]})
     screen_canslim._note_session(None, "A", {"historical": [{"date": "2026-12-21"}]})
+
+
+@pytest.mark.parametrize("dates", [("2026-12-21", "2026-12-22"), ("2026-12-22", "2026-12-21")])
+def test_session_is_the_latest_date_in_either_order(dates):
+    sessions = {}
+    for day in (*dates, "soon"):
+        screen_canslim._note_session(sessions, "A", {"historical": [{"date": day}]})
     assert sessions == {"A": "2026-12-22"}
+
+
+@pytest.mark.parametrize("stale_days", [90, 365])
+def test_session_is_the_newest_bar_of_both_requests(monkeypatch, tmp_path, stale_days):
+    def answer(url, blob):
+        response = _valid_answer(url, blob)
+        if "S004" in blob and "historical" in url and _history_days(url, blob) == stale_days:
+            bars = response.payload
+            del (bars if isinstance(bars, list) else bars["historical"])[0]
+        return response
+
+    _, _, sidecar = _observe(monkeypatch, tmp_path, answer)
+    assert {r["session"] for r in sidecar["rows"]} == {_bars()[0]["date"]}
