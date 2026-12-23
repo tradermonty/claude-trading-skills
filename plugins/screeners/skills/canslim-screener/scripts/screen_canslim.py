@@ -163,6 +163,14 @@ def parse_arguments():
         ),
     )
 
+    parser.add_argument(
+        "--observations-dir",
+        help=(
+            "Also write one local JSON with the evaluation of every requested symbol, "
+            "before the --top limit. The reports and API requests stay the same."
+        ),
+    )
+
     return parser.parse_args()
 
 
@@ -196,6 +204,29 @@ def _not_evaluated(collector, symbol, client, reason=None):
     collector[symbol] = reason
 
 
+def _note_session(sessions, symbol, history):
+    """Keep the date of the newest daily bar already fetched for the symbol."""
+    bars = history.get("historical") if isinstance(history, dict) else None
+    if sessions is not None and bars and isinstance(bars[0], dict) and bars[0].get("date"):
+        sessions.setdefault(symbol, bars[0]["date"])
+
+
+def _write_optional_observations(args, requested, outcomes, results, sessions, coverage):
+    """Write the opt-in sidecar; a failure must not cost the reports."""
+    directory = getattr(args, "observations_dir", None)
+    if not directory:
+        return
+    from canslim_observations import export_observations
+
+    try:
+        target = export_observations(
+            directory, requested, outcomes, results, sessions, coverage, args
+        )
+        print(f"  Observations: {target}")
+    except (OSError, ValueError) as exc:
+        print(f"Warning: could not write observations to {directory!r}: {exc}", file=sys.stderr)
+
+
 def _component_reason(payload, result, fetch_reason=None, measured_rejection=False):
     """Separate unavailable inputs from a measured low score without rescoring."""
     if not payload:
@@ -215,6 +246,7 @@ def analyze_stock(
     rs_price_diagnostics: Optional[list] = None,
     not_evaluated: Optional[dict] = None,
     rs_benchmark_error: Optional[str] = None,
+    sessions: Optional[dict] = None,
 ) -> Optional[dict]:
     """
     Analyze a single stock using CANSLIM Phase 3 components (7 components: C, A, N, S, L, I, M)
@@ -231,6 +263,7 @@ def analyze_stock(
         disable_rs: When True, skip the per-stock 365-day fetch and emit a neutral L=50 result.
         rs_price_diagnostics: Optional collector for candidates excluded due to invalid
                               consumed RS closes. Excluded stocks are never ranked.
+        sessions: Optional collector for the date of the symbol's newest fetched daily bar.
 
     Returns:
         Dict with analysis results, or None if analysis failed
@@ -297,6 +330,7 @@ def analyze_stock(
         historical_prices_error = (
             getattr(client, "_last_error", None) if not historical_prices else None
         )
+        _note_session(sessions, symbol, historical_prices)
         n_result = calculate_newness(quote[0], historical_prices)
         history_required = n_result.get("unavailable_input") == "historical_volume"
         unavailable["N"] = _component_reason(
@@ -362,6 +396,7 @@ def analyze_stock(
             historical_prices_52w_data_error = (
                 getattr(client, "_last_error", None) if not historical_prices_52w_data else None
             )
+            _note_session(sessions, symbol, historical_prices_52w_data)
             historical_prices_52w = (
                 historical_prices_52w_data.get("historical", [])
                 if historical_prices_52w_data
@@ -644,6 +679,7 @@ def _screen(args, client):
 
     results = []
     not_evaluated: dict[str, str] = {}
+    sessions: dict[str, str] = {}
     rs_price_diagnostics = []
     for symbol in universe:
         analysis = analyze_stock(
@@ -656,9 +692,19 @@ def _screen(args, client):
             rs_price_diagnostics=rs_price_diagnostics,
             not_evaluated=not_evaluated,
             rs_benchmark_error=rs_benchmark_error,
+            sessions=sessions,
         )
         if analysis:
             results.append(analysis)
+
+    # Every symbol counts once; fallback-ranked rows still have unavailable evidence.
+    analyzed = {stock.get("symbol") for stock in results}
+    outcomes = {
+        symbol: not_evaluated.get(symbol, None if symbol in analyzed else "invalid_data")
+        for symbol in universe
+    }
+    coverage = _load_coverage().build_evaluation_coverage(outcomes)
+    requested = args.universe or DEFAULT_UNIVERSE
 
     print()
     print(f"✓ Successfully analyzed {len(results)} stocks")
@@ -666,6 +712,7 @@ def _screen(args, client):
 
     if not results and rs_price_diagnostics:
         print("No rankable results: RS price data gaps prevented evaluation.", file=sys.stderr)
+        _write_optional_observations(args, requested, outcomes, results, sessions, coverage)
         sys.exit(_emit_zero_result("incomplete_evaluation"))
 
     # Step 3: Rank by composite score
@@ -720,14 +767,6 @@ def _screen(args, client):
     # Limit to top N for report
     top_results = results[: args.top]
 
-    # Every symbol counts once; fallback-ranked rows still have unavailable evidence.
-    analyzed = {stock.get("symbol") for stock in results}
-    coverage = _load_coverage().build_evaluation_coverage(
-        {
-            symbol: not_evaluated.get(symbol, None if symbol in analyzed else "invalid_data")
-            for symbol in universe
-        }
-    )
     generate_json_report(top_results, metadata, json_file, evaluation_coverage=coverage)
     generate_markdown_report(top_results, metadata, md_file, evaluation_coverage=coverage)
 
@@ -741,6 +780,7 @@ def _screen(args, client):
     )
     print(f"  JSON Report: {json_file}")
     print(f"  Markdown Report: {md_file}")
+    _write_optional_observations(args, requested, outcomes, results, sessions, coverage)
     print()
 
     # No symbol could be evaluated: the reports above are written, but this is a data

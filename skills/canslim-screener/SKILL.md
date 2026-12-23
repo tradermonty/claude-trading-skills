@@ -136,6 +136,63 @@ window scores L on the penalized absolute path, so L stays unavailable.
 A run where no stock could be fetched still writes both reports with verdict
 `not_evaluable`, then exits 1; the RS price gap case above also exits 1.
 
+### Per-symbol observations
+
+Add `--observations-dir ./private-observations` to compare the names a report
+shows with the ones it leaves out. The run also writes
+`canslim_observations_<run_id>.json` (`canslim-observations/v1`), with one row per
+distinct requested symbol. Reports and API requests stay the same.
+
+| `status` | Meaning | `reason` |
+|---|---|---|
+| `ranked` | every configured component was measured | `thresholds_met` or `below_thresholds` |
+| `ranked_with_fallback` | ranked, but a component was unavailable | the coverage reason |
+| `unavailable` | not ranked | the coverage reason |
+| `not_screened` | a requested symbol past `--max-candidates` | `max_candidates` |
+
+- `rank` is the place before `--top`; the report shows ranks up to `display_limit`.
+  Equal scores keep the report's order. Rows and `content_sha256` (sorted-key JSON
+  of `[config, rows]`) do not depend on `--top`.
+- `ranking_score` is what the report ranks by. `composite_score` is the same number
+  only when every configured component was measured, and null otherwise.
+- An unavailable component of a ranked stock has a null score and its reason in
+  `component_reasons`. A row without a rank has only null scores.
+  Under `--disable-rs`, L is null with reason `disabled`, and the composite still
+  includes the neutral 50.
+- `evaluation_coverage` is the report's block. It counts every row except
+  `not_screened`, which has its own count.
+- `session` is the date of the newest daily bar fetched, or null. `retrieved_at`,
+  `observed_at` and `available_at` are UTC times of this run. The provider's
+  publication time is unknown, so `provider_published_at` is null. For later
+  decisions, use the later of `available_at` and when you received the file.
+
+A run that stops because of RS price gaps writes this file but no reports. A run that
+stops at the S&P 500 quote writes neither. If the file cannot be written, the run
+prints a warning and keeps the reports. Keep these files local and out of source
+control.
+
+`--observations-dir ./private-observations` を付けると、レポートに載る銘柄と載らない銘柄を
+後から比較できるように、指定した全銘柄の評価を `canslim_observations_<run_id>.json`
+（`canslim-observations/v1`）へ1銘柄1行で保存します。通常のレポートと API の照会数は変わりません。
+
+| `status` | 意味 | `reason` |
+|---|---|---|
+| `ranked` | 設定された全コンポーネントを実測 | `thresholds_met` または `below_thresholds` |
+| `ranked_with_fallback` | 順位はあるが、未評価のコンポーネントがある | カバレッジの理由 |
+| `unavailable` | 順位なし | カバレッジの理由 |
+| `not_screened` | `--max-candidates` を超えた指定銘柄 | `max_candidates` |
+
+- `rank` は `--top` 適用前の順位です。レポートに載るのは `display_limit` 位までです。同点はレポートと同じ順です。
+  行と `content_sha256`（`[config, rows]` のキー順 JSON）は `--top` に左右されません。
+- `ranking_score` はレポートの順位付けに使った点数です。`composite_score` は全コンポーネントを実測した場合だけ同じ値になり、それ以外は null です。
+- 順位がある銘柄の未評価コンポーネントは点数が null で、理由は `component_reasons` にあります。順位のない行の点数はすべて null です。`--disable-rs` では L が null（理由は `disabled`）になり、合成点には中立の 50 が含まれます。
+- `evaluation_coverage` はレポートと同じ内容です。`not_screened` の行は含まず、別に数えます。
+- `session` は取得済みの日足の最終日で、不明なら null です。`retrieved_at`・`observed_at`・`available_at` はこの実行の UTC 時刻です。
+  提供元の公表時刻は不明なため `provider_published_at` は null です。判断には `available_at` と実際の受領時刻の遅い方を使ってください。
+
+RS の価格欠損で停止した実行では、レポートは出力されませんが、このファイルは保存されます。S&P 500 の気配値が取得できずに停止した場合は、どちらも出力されません。
+書き込みに失敗すると警告を表示し、レポートは残ります。ファイルはローカルに置き、ソース管理に含めないでください。
+
 ### Zero-result reason codes
 
 When the run ends with nothing ranked, the CLI prints one line
