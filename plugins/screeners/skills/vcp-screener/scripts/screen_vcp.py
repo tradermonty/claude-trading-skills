@@ -824,6 +824,29 @@ def run_historical(args, client) -> None:
     print()
 
 
+def _filter_report_candidates(results, args):
+    # Apply prebreakout filter if requested
+    if args.mode == "prebreakout":
+        total_before = len(results)
+        results = [r for r in results if r.get("entry_ready", False)]
+        print(f"  Pre-breakout filter: {total_before} -> {len(results)} candidates")
+        print()
+
+    # Apply strict mode filter if requested
+    if args.strict:
+        total_before = len(results)
+        results = [
+            r
+            for r in results
+            if r.get("valid_vcp", False)
+            and r.get("execution_state") in ("Pre-breakout", "Breakout")
+        ]
+        print(f"  Strict mode filter: {total_before} -> {len(results)} candidates")
+        print()
+
+    return results
+
+
 @capture
 def main():
     args = parse_arguments()
@@ -1190,24 +1213,7 @@ def main():
     results.sort(key=lambda x: x["composite_score"], reverse=True)
 
     analyses = results  # mode/strict rebind results; keep every scored member
-    # Apply prebreakout filter if requested
-    if args.mode == "prebreakout":
-        total_before = len(results)
-        results = [r for r in results if r.get("entry_ready", False)]
-        print(f"  Pre-breakout filter: {total_before} -> {len(results)} candidates")
-        print()
-
-    # Apply strict mode filter if requested
-    if args.strict:
-        total_before = len(results)
-        results = [
-            r
-            for r in results
-            if r.get("valid_vcp", False)
-            and r.get("execution_state") in ("Pre-breakout", "Breakout")
-        ]
-        print(f"  Strict mode filter: {total_before} -> {len(results)} candidates")
-        print()
+    results = _filter_report_candidates(results, args)
 
     # ========================================================================
     # Generate Reports
