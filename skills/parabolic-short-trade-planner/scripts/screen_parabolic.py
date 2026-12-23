@@ -239,6 +239,8 @@ def _bars_on_or_before(bars_recent_first: list[dict], as_of_date: date) -> list[
     """Filter provider or fixture bars at the consumer boundary."""
     filtered: list[dict] = []
     for bar in bars_recent_first:
+        if not isinstance(bar, dict):
+            continue
         try:
             bar_date = date.fromisoformat(str(bar.get("date", ""))[:10])
         except (TypeError, ValueError):

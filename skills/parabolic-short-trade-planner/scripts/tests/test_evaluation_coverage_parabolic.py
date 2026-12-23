@@ -368,6 +368,33 @@ def _live(tmp_path: Path, capsys, *extra: str):
 
 
 class TestLiveCoverage:
+    def test_non_mapping_history_is_isolated(self, live, tmp_path, capsys):
+        live.prices["CALM"]["historical"] = [None]
+        rc, _, _, report, _ = _live(tmp_path, capsys)
+        assert rc == 0
+        coverage = report["evaluation_coverage"]
+        assert coverage["verdict"] == "partial"
+        assert coverage["evaluated"] == 1
+        assert coverage["not_evaluated_reasons"] == {"invalid_data": 1}
+        assert report["data_quality"]["price_fetch_failures"] == ["CALM"]
+
+    def test_mixed_history_retains_usable_bars(self, live, tmp_path, capsys):
+        bars = live.prices["XYZ"]["historical"]
+        live.prices["XYZ"]["historical"] = [None, *bars, "malformed"]
+        rc, _, _, report, _ = _live(tmp_path, capsys)
+        assert rc == 0
+        assert report["evaluation_coverage"]["verdict"] == "complete"
+        assert report["data_quality"]["price_fetch_failures"] == []
+        assert any(c["ticker"] == "XYZ" for c in report["candidates"])
+
+    def test_all_non_mapping_histories_fail_closed(self, live, tmp_path, capsys):
+        for payload in live.prices.values():
+            payload["historical"] = [None]
+        with pytest.raises(SystemExit, match="price history fetch failed for all"):
+            _live(tmp_path, capsys)
+        assert "ZERO_RESULT_REASON=price_fetch_failed_all" in capsys.readouterr().err
+        assert not list((tmp_path / "out").glob("*"))
+
     def test_partial_price_failure_records_provider_error_and_legacy_quality(
         self, live, tmp_path, capsys
     ):
