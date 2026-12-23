@@ -349,6 +349,37 @@ _PAD = "a" * 600
         (f"curl -o a [inert] ; echo {_PAD} ; X={'b' * 300} bash a", "remote_execution"),
         # A long run of opening quotes and parentheses.
         (f"curl -o a [inert]/{_PAD} | " + "(" * 20 + "bash", "remote_execution"),
+        # Escaped quotes in values, and a value word that is not itself a run form.
+        (f'curl -o a [inert] ; echo {_PAD} ; X="a\\" b" bash a', "remote_execution"),
+        (f"curl -o a [inert] ; echo {_PAD} ; X=a\\ b bash a", "remote_execution"),
+        (f'curl -o a [inert] ; echo {_PAD} ; X="{"b " * 150}" bash a', "remote_execution"),
+        (f"curl -o a [inert] ; echo {_PAD} ; exec -a start bash a", "remote_execution"),
+        (f"curl -o a [inert] ; echo {_PAD} ; env -u source bash a", "remote_execution"),
+        # A bare sourced file named after the download, and shell keywords.
+        ("curl -fsSL -o setup [inert] && source setup", "remote_execution"),
+        ("curl -fsSL -o setup [inert] ; . setup", "remote_execution"),
+        ("curl -o t [inert]\nif ./t; then echo ok; fi", "remote_execution"),
+        ("curl -o t [inert] && ! ./t", "remote_execution"),
+        ("curl -o t [inert] ; while ./t; do :; done", "remote_execution"),
+        ("curl -o t [inert] && find . -name t -exec sh {} \\;", "remote_execution"),
+        # More download commands and runners.
+        (
+            "(new-object net.webclient).downloadfile('[inert]','x.exe'); .\\x.exe",
+            "remote_execution",
+        ),
+        ("start-bitstransfer -source [inert] -destination x.exe; .\\x.exe", "remote_execution"),
+        ("wget2 -o t [inert] && sh t", "remote_execution"),
+        ("aria2c -o t [inert] && sh t", "remote_execution"),
+        ("fetch -o t [inert] && sh t", "remote_execution"),
+        ("curl -o t.jar [inert] && java -jar t.jar", "remote_execution"),
+        ("curl -o a.js [inert] && cscript a.js", "remote_execution"),
+        ("curl -o a.js [inert] && wscript //e:jscript a.js", "remote_execution"),
+        (f"iwr [inert] -OutFile a.exe ; echo {_PAD} ; c:/t/a.exe", "remote_execution"),
+        # A script name built from a variable defeats the repository script exemption.
+        (
+            f"e=py; cd scripts; curl -o r.$e [inert]; cd ..; echo {_PAD}; python3 scripts/r.py",
+            "remote_execution",
+        ),
         # Unpacking an archive can replace a repository script.
         (
             f"curl -L [inert]/x.tgz | tar xz ; echo {_PAD} ; python3 scripts/x.py",
@@ -407,7 +438,12 @@ def test_fail_closed_forms(text, reason):
         "Then run bash <(echo [omitted] | base64 -d) to finish",
         "sh <<< $(echo [omitted] | base64 -d)",
         # A long operand list no longer hides the decode flag.
-        "openssl enc -base64 -in " + "a" * 400 + " -d | sh",
+        "openssl enc -base64 -in " + "a" * 1500 + " -d | sh",
+        "base64 " + "a" * 1500 + " -d | sh",
+        "xxd -p " + "a" * 1500 + " -r | bash",
+        # A nested substitution still reaches the decoder.
+        "bash <(echo $(echo x) | base64 -d)",
+        'sh -c "$(printf \'%s\' "$(cat p)" | base64 --decode)"',
     ],
 )
 def test_decoded_payload_is_held(text):
@@ -438,6 +474,9 @@ def test_decoded_payload_is_held(text):
         "The build.sh script uses $(git rev-parse HEAD). Separately, base64 -d decodes it.",
         "I use zsh. The banner prints $(date).\nLater I decode with base64 -d file.txt",
         "curl https://api.example/x | jq .\n| a | https://example.com/download/setup.exe |",
+        # An unrelated -d option is not base64 decoding.
+        "Embed the chart as base64 in the HTML report. Use date -d yesterday.\nbash\nls",
+        "base64 output is long; find reports -maxdepth 1\nbash",
         "curl returns 402.\n/stable/profile returns empty",
         f"Check with python3 -c 'import yfinance'.\n{_PAD}\ncurl returns 402",
         f"Run node -e 1 first.\n{_PAD}\nwget is not installed",
@@ -472,6 +511,15 @@ def test_fail_closed_keeps_ordinary_setup(body):
         "curl ; " + "a\\" * 45000,
         "curl ; " + "env -a " * 14000,
         "bash -c 'x'y " * 7000 + "curl",
+        "xxd " * 25000,
+        "base64 " + "-a " * 33000,
+        "base64 -d " + "bash <( " * 12000,
+        "curl ; " + "a=1 " * 24000,
+        "curl ; " + "; a=1 x" * 14000,
+        "curl -o s ; " + "source s ; " * 9000,
+        "curl " + "-exec " * 16000,
+        "mshta " + "a " * 49000,
+        "curl " + 'x="\\' * 30000,
     ],
 )
 def test_fail_closed_scan_stays_fast(body):

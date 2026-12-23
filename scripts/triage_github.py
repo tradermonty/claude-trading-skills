@@ -73,51 +73,63 @@ RULES = {
 
 # The bounded patterns above cannot see past their windows, so these checks scan the
 # whole text with no distance limit (#1253). They only add holds, never remove one.
+_EXE = r"(?:exe|cmd|bat|ps1|msi|hta|vbs|scr)"
 _RUN_SHELL = (
     r"(?:bash|sh|zsh|dash|ksh|mksh|ash|fish|csh|tcsh|busybox|cmd(?:\.exe)?"
     r"|eval|iex|invoke-expression|pwsh(?:\.exe)?|powershell(?:\.exe)?|\$\{?shell\}?)"
 )
-_RUN_INTERP = r"(?:python[\d.]*|py|node(?:js)?|deno|bun|perl|ruby|php|lua|osascript)"
-# An option value is never a shell or interpreter name, so env -i bash still names
-# bash. Atomic groups stop repeated wrappers from backtracking combinatorially.
-_WRAPPER_VALUE = (
-    rf"(?!(?:{_RUN_SHELL}|{_RUN_INTERP}|source|chmod|start(?:-process)?)(?![\w-])"
-    rf"|\.\s|[\w.-]+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|scr)\b)[\w.:{{}}-]{{1,64}}\s+"
+_RUN_INTERP = (
+    r"(?:python[\d.]*|py|node(?:js)?|deno|bun|perl|ruby|php|lua|osascript|java"
+    r"|[cw]script(?:\.exe)?)"
 )
-_WRAPPER = (
-    r"(?>\w{1,64}=(?:'[^']{0,200}'|\"[^\"]{0,200}\"|\$\([^()]{0,200}\)|[^\s;&|()'\"]){0,200}"
-    r"\s+|(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif"
-    r"|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\s+"
-    rf"(?>-[^\s;&|()]{{1,64}}\s+(?:{_WRAPPER_VALUE})?){{0,8}}(?:\d[^\s;&|()]{{0,32}}\s+)?){{0,64}}"
-)
-# Sourcing needs a file operand, so "Source: docs" or "source code" is prose.
+# Sourcing needs a file operand, so "Source: docs" or "source code" is prose. A bare
+# operand is checked in _remote_run against the names saved after a download.
 _FILE_ARG = r"\s+(?:\S*/|\S+\.\w+\b)"
 _RUN_OTHER = (
     rf"(?:source|\.){_FILE_ARG}"
     # Only a mode that sets an execute bit: chmod 600 .envrc is not held.
     r"|chmod\s+(?:-\S+\s+){0,4}(?:[ugoa]*[+=][rwxst]*x|(?=[0-7]{3,4}\b)[0-7]*[1357][0-7]*\b)"
-    r"|(?:[^\s;&|()<>$\"'{}:]{0,200}[\\/])?[\w.-]+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|scr)\b(?![\w.-])"
-    r"|start(?:-process)?\s+(?:-\S+\s+){0,4}\S+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|js|scr)\b"
+    rf"|(?:[a-z]:)?(?:[^\s;&|()<>$\"'{{}}:]{{0,200}}[\\/])?[\w.-]+\.{_EXE}\b(?![\w.-])"
+    rf"|start(?:-process)?\s+(?:-\S+\s+){{0,4}}\S+\.(?:{_EXE}|js)\b"
+)
+# An option value never begins a shell, an interpreter or another way of running a
+# file, so env -i bash still names bash. A word such as "source" alone is a value.
+# Atomic groups stop repeated wrappers from backtracking combinatorially.
+_WRAPPER_VALUE = rf"(?!(?:{_RUN_SHELL}|{_RUN_INTERP})(?![\w-])|{_RUN_OTHER})[\w.:{{}}-]{{1,64}}\s+"
+_ASSIGN_VALUE = (
+    r"(?:'[^']{0,200}'|\"(?:[^\"\\]|\\.){0,200}\"|\$\([^()]{0,200}\)|\\.|[^\s;&|()'\"\\])"
+)
+_WRAPPER = (
+    rf"(?>\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}\s+"
+    r"|(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"
+    r"|while|until|!|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\s+"
+    rf"(?>-[^\s;&|()]{{1,64}}\s+(?:{_WRAPPER_VALUE})?){{0,8}}(?:\d[^\s;&|()]{{0,32}}\s+)?){{0,64}}"
 )
 # Running a file by path: relative, home, a variable such as $HOME, a Windows path,
 # or an absolute path with at least two segments. An API path such as
 # /stable/profile, a single segment such as a /compact slash command, and a path
 # followed by ":" or "?" are prose or log text.
 _RUN_PATH = (
-    r"(?:(?:\.\.?|~)/|/(?!(?:stable|api|v\d+)/)[\w.@~-]+/|\$\{?\w+\}?\"?[\\/]|\$env:\w+[\\/]|%\w+%[\\/]|\.\.?\\|[a-z]:\\)"
+    r"(?:(?:\.\.?|~)/|/(?!(?:stable|api|v\d+)/)[\w.@~-]+/|\$\{?\w+\}?\"?[\\/]"
+    r"|\$env:\w+[\\/]|%\w+%[\\/]|\.\.?\\|[a-z]:[\\/](?!/))"
     r"[\w.@~/\\-]*(?![\w.@~/\\:?-])"
 )
 # Quotes, parentheses and braces may wrap a command name: | 'bash', | (bash).
 _OPEN = r"(?>[\"'({\s]*)"
-# A command position: the start of the text or just after a separator, a pipe, or
-# an opening substitution. A word followed by ":" is a log line, and a name followed
-# by a version number is checked in _runs. A path is not checked after a single
-# pipe, where it is usually a Markdown table cell.
+# A command position: the start of the text, just after a separator, a pipe or an
+# opening substitution, or the command that find -exec runs. A word followed by
+# ":" is a log line, and a name followed by a version number is checked in _runs.
+# A path is not checked after a single pipe, where it is usually a Markdown table.
+_AT = r"(?:^|&&?|\|\|?|;|\$\(|[<>]\(|\s-(?:exec(?:dir)?|ok)\s)"
+_AT_PATH = r"(?:^|&&?|\|\||;|\$\(|[<>]\(|\s-(?:exec(?:dir)?|ok)\s)"
 _RUN_AT = re.compile(
-    rf"(?:^|&&?|\|\|?|;|\$\(|[<>]\()\s*{_SUDO}{_WRAPPER}{_OPEN}"
+    rf"{_AT}\s*{_SUDO}{_WRAPPER}{_OPEN}"
     rf"(?:{_BIN}(?P<cmd>{_RUN_SHELL}|{_RUN_INTERP})(?![\w-])(?!:)"
     rf"|(?P<other>{_RUN_OTHER}))"
-    rf"|(?:^|&&?|\|\||;|\$\(|[<>]\()\s*{_SUDO}{_WRAPPER}{_OPEN}(?P<path>{_RUN_PATH})"
+    rf"|{_AT_PATH}\s*{_SUDO}{_WRAPPER}{_OPEN}(?P<path>{_RUN_PATH})"
+)
+_SOURCE_BARE = re.compile(
+    rf"{_AT}\s*{_SUDO}{_WRAPPER}{_OPEN}(?:source|\.)\s+(?P<name>[^\s;&|()<>\"']{{1,200}})"
 )
 _VERSION = re.compile(r"\s+(v?\d+(?:\.\d+)*)\b(?![<>&\w.-])")
 _RUN_LOCAL = re.compile(rf"\s+(?:-m\s+json\.tool\b|{_REPO_SCRIPT})")
@@ -125,12 +137,13 @@ _RUN_LOCAL = re.compile(rf"\s+(?:-m\s+json\.tool\b|{_REPO_SCRIPT})")
 # first. After a download it is held, since an archive could have replaced it.
 _ACTIVATE = re.compile(r"(?:source|\.)\s+\.?[\w.-]*/(?:bin|scripts)/activate(?=[\s;&|)]|$)")
 _DOWNLOAD_AT = re.compile(
-    rf"\b{_DOWNLOAD}\b|\bbitsadmin\b|\bcertutil(?:\.exe)?\b[^;&|]{{0,200}}?\s[-/]urlcache\b"
+    rf"\b{_DOWNLOAD}\b|\b(?:bitsadmin|wget2|aria2c|downloadfile|start-bitstransfer)\b"
+    r"|\bfetch\s+(?:-\S+\s+)*-\w*o\b|\bcertutil(?:\.exe)?\b(?:\s+\S{1,2000}+){0,6}?\s[-/]urlcache\b"
 )
-# A script name, or a command that unpacks or patches files, means a later
-# repository script may not be the reviewed one.
+# A script name, a name built from a variable, or a command that unpacks or patches
+# files means a later repository script may not be the reviewed one.
 _SCRIPT_NAME = re.compile(
-    r"\.(?:py|js|mjs|pl|rb)\b|\b(?:scripts|skills)/"
+    r"\.(?:py|js|mjs|pl|rb)\b|\b(?:scripts|skills)/|\.\$\{?\w"
     r"|\b(?:tar|bsdtar|unzip|7za?|expand-archive|cpio|gunzip|patch|git\s+apply)\b"
 )
 # Inline code that could run a download named later in the same command.
@@ -141,11 +154,19 @@ _INLINE_RUN = re.compile(
 # A command separator, line break or sentence end ends the inline code's reach.
 _CLAUSE_END = re.compile(r";|[.!?]\s")
 _QUOTED = re.compile(r"\s*(['\"])")
+# A decoder and its decode flag in the same command: options, and at most a few
+# operands, between them. Possessive runs keep this linear.
+_ARGS6 = r"(?:\s+[^\s;&|]{1,2000}+){0,6}?"
 _DECODE = re.compile(
-    r"\bbase64\b[^;&|]{0,500}?\s(?:-\w*d\w*|--decode)\b"
-    r"|\bopenssl\s+(?:base64|enc)\b[^;&|]{0,500}?\s-d\b"
-    r"|\bxxd\b[^;&|]{0,500}?\s-\w*r|\bcertutil\b[^;&|]{0,500}?\s[-/]decode(?:hex)?\b"
+    r"\bbase64(?:\s+-[\w=-]{1,30}+){0,6}(?:\s+[^\s;&|-][^\s;&|]{0,2000}+)?"
+    r"(?:\s+-[\w=-]{1,30}+){0,6}?\s+(?:-\w*d\w*|--decode)\b"
+    rf"|\bopenssl\s+(?:base64|enc)\b(?:\s+[^\s;&|]{{1,2000}}+){{0,12}}?\s+-d\b"
+    rf"|\bxxd\b{_ARGS6}\s+-\w*r|\bcertutil(?:\.exe)?\b{_ARGS6}\s+[-/]decode(?:hex)?\b"
 )
+
+
+def _names_after(pattern, text, start):
+    return [m.start() for m in pattern.finditer(text, start)]
 
 
 def _runs(text, start=0, scripts_from=None):
@@ -154,9 +175,7 @@ def _runs(text, start=0, scripts_from=None):
     An interpreter running json.tool or a repository script is ordinary setup,
     unless a script name appears between scripts_from and that command.
     """
-    names = []
-    if scripts_from is not None:
-        names = [m.start() for m in _SCRIPT_NAME.finditer(text, scripts_from)]
+    names = _names_after(_SCRIPT_NAME, text, scripts_from) if scripts_from is not None else []
     for match in _RUN_AT.finditer(text, start):
         other = match.group("other")
         if scripts_from is None and other and _ACTIVATE.match(text, match.start("other")):
@@ -175,36 +194,55 @@ def _runs(text, start=0, scripts_from=None):
         yield match
 
 
+def _quoted_reach(text, quote):
+    """Return where a quoted operand ends; escapes or joined segments reach the end."""
+    close = text.find(quote.group(1), quote.end())
+    if close < 0 or "\\" in text[quote.end() : close]:
+        return len(text)
+    after = text[close + 1 : close + 3]
+    # Punctuation that ends a sentence ('import x'.) does not join a segment.
+    ended = after[:1] in ("", " ", ";", "&", "|", ")") or (
+        after[:1] in ".,!?" and after[1:] in ("", " ")
+    )
+    return close if ended else len(text)
+
+
 def _remote_run(text):
     downloads = [m.start() for m in _DOWNLOAD_AT.finditer(text)]
     if not downloads:
         return False
+    first = downloads[0]
     ends = [m.start() for m in _CLAUSE_END.finditer(text)]
     for inline in _INLINE_RUN.finditer(text, 0, downloads[-1]):
         later = downloads[bisect.bisect_right(downloads, inline.start())]
         reach = inline.end()
         quote = _QUOTED.match(text, reach)
         if quote:
-            # A quoted operand reaches its closing quote, whatever separators it holds.
-            close = text.find(quote.group(1), quote.end())
-            # Escapes and adjacent quoted segments ('a'\''b', "a\"b") are not parsed
-            # here, so an operand that holds either reaches the end of the text.
-            after = text[close + 1 : close + 3] if close >= 0 else ""
-            # Punctuation that ends a sentence ('import x'.) does not join a segment.
-            ended = after[:1] in ("", " ", ";", "&", "|", ")") or (
-                after[:1] in ".,!?" and after[1:] in ("", " ")
-            )
-            joined = close >= 0 and not ended
-            if close < 0 or joined or "\\" in text[quote.end() : close]:
-                close = len(text)
-            reach = close
+            reach = _quoted_reach(text, quote)
             if later < reach:
                 return True
         if bisect.bisect_left(ends, reach) == bisect.bisect_left(ends, later):
             return True
-    if _LONG_ASSIGN.search(text, downloads[0]):
+    if _ASSIGN_RUN.search(text, first):
         return True
-    return next(_runs(text, downloads[0], scripts_from=downloads[0]), None) is not None
+    # source setup or . setup runs a file whose name was given after the download.
+    for match in _SOURCE_BARE.finditer(text, first):
+        if text.find(match.group("name"), first, match.start()) >= 0:
+            return True
+    return next(_runs(text, first, scripts_from=first), None) is not None
+
+
+def _matching_close(text):
+    """Map each "(" to its matching ")", or to the end of the text if unbalanced."""
+    stack, close = [], {}
+    for i, char in enumerate(text):
+        if char == "(":
+            stack.append(i)
+        elif char == ")" and stack:
+            close[stack.pop()] = i
+    for i in stack:
+        close[i] = len(text)
+    return close
 
 
 def _decoded_run(text):
@@ -212,39 +250,48 @@ def _decoded_run(text):
         return False
     if next(_runs(text), None) is not None:
         return True
-    # A shell named anywhere, such as after a "$ " prompt, that feeds on a
-    # substitution or here-string before the next separator.
+    # A shell named anywhere, such as after a "$ " prompt, that reads a substitution
+    # or here-string with a decoder inside it.
     shells = [m.start() for m in _SHELL_WORD.finditer(text)]
     seps = [m.start() for m in re.finditer(";", text)]
     decodes = [m.start() for m in _DECODE.finditer(text)]
     ends = [m.start() for m in _CLAUSE_END.finditer(text)]
-    closes = [m.start() for m in re.finditer(r"\)", text)]
+    close = None
     for opener in _FEED.finditer(text):
         i = bisect.bisect_left(shells, opener.start())
         if not i or bisect.bisect_left(seps, shells[i - 1]) != bisect.bisect_left(
             seps, opener.start()
         ):
             continue
-        # The decoder must be inside what the shell reads: before the clause ends,
-        # or before the substitution's closing parenthesis.
         j = bisect.bisect_left(decodes, opener.end())
         if j == len(decodes):
             continue
-        k = bisect.bisect_left(ends, opener.end())
-        c = bisect.bisect_left(closes, opener.end())
-        if (k == len(ends) or decodes[j] < ends[k]) or (c < len(closes) and decodes[j] < closes[c]):
+        if opener.group() == "<<<":
+            k = bisect.bisect_left(ends, opener.end())
+            reach = ends[k] if k < len(ends) else len(text)
+        else:
+            close = close if close is not None else _matching_close(text)
+            reach = close[opener.end() - 1]
+        if decodes[j] < reach:
             return True
     return False
 
 
-# An assignment too long to parse in a command position fails closed.
-_LONG_ASSIGN = re.compile(r"(?:&&?|\|\|?|;)\s*\w{1,64}=\S{200}")
+# An assignment in a command position followed by a shell or interpreter in the
+# same command is held, whether or not its value could be parsed.
+_ASSIGN_RUN = re.compile(
+    rf"(?:&&?|\|\|?|;)\s*\w{{1,64}}=[^;&|]{{0,500}}?\s{_OPEN}"
+    rf"(?:{_RUN_SHELL}|{_RUN_INTERP})(?![\w-])(?!:)"
+)
 _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")
 
 
 # Fetching code through an operating system loader runs it directly.
-_LOADER_FETCH = re.compile(r"\b(?:mshta|msiexec|regsvr32|rundll32)\b[^;&|]{0,500}?\bhttps?://")
+_LOADER_FETCH = re.compile(
+    r"\b(?:mshta|msiexec|regsvr32|rundll32)\b(?:\s+[^\s;&|]{1,2000}+){0,6}?"
+    r"\s+[^\s;&|]{0,40}?https?://"
+)
 _UNBOUNDED = {
     "remote_execution": lambda text: _remote_run(text) or bool(_LOADER_FETCH.search(text)),
     "encoded_shell": _decoded_run,

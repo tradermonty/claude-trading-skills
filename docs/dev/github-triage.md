@@ -64,39 +64,80 @@ release notes. Saving a data file and then running a repository script under scr
 skills/, or `python3 -m json.tool`, is ordinary setup. Any other shell or
 interpreter after a download is held, including inline `-c` or `-e` code.
 A script name anywhere between a download and a later interpreter also holds it,
-so two repository scripts after a data download are held. There is no distance
-limit after a download: a later shell, interpreter, `source` or `.` of a file,
-`chmod` with an execute mode, or a command that runs a file by path or a Windows
-executable by name is held however long the text in between. Quotes, parentheses
-and `$SHELL` do not hide a command. `certutil -urlcache` and `bitsadmin` count as
-downloads, and `mshta`, `msiexec`, `regsvr32` or `rundll32` with a URL is held.
-Base64, `openssl`, `xxd -r` or `certutil` decoding is held when any shell or
-interpreter command appears in the same text, before or after it. Inline `-c` or
-`-e` code or `iex` before a download in the same clause is held too. Because line
-breaks are read as command separators, a line that starts with an interpreter
-name, such as `python3 -m pytest`, is held in a post that also mentions a
-download, and a shell running a repository script is held. Prose that names a
-command after a download, such as `'python3' is not recognized`, is also held,
-because the next word is an argument the author controls. A name followed by a
-version number is not a command unless that number appears after the download,
-where it could be a saved file name. Activating a virtual environment after a
-download is held, since an archive could have replaced the script. A path
-followed by `:` or `?`, a single-segment path such as a `/compact` slash command,
-an API path such as `/stable/profile` and a path in a Markdown table cell are not
-treated as commands. Variable assignments with plain, quoted or `$(...)` values,
-wrappers such as `env`, `timeout`, `setsid` or `sudo` with their options, `eval`,
-`>(...)`, opening quotes or parentheses and Windows variables such as
-`$env:TEMP\` or `%TEMP%\` do not hide a command. An assignment value longer than
-200 characters after a download is held. A quoted `-c` operand reaches its
-closing quote across separators, or the end of the text when it holds escapes or
-joined quoted segments. Unpacking an archive or applying a patch after a
-download removes the repository script exemption. A shell named anywhere that
-reads a substitution or here-string with a decoder inside it is held. A bare
-relative path such as `dir/tool` is not treated as a command. Code that fetches
-or decodes inside an interpreter, such as `python3 -c "exec(urlopen(...).read())"`,
-other decoders such as `uudecode` or `gzip -d` piped to a shell, and more than
-500 characters of operands between a decoder and its flag are not detected. A warning
-such as "never share your API key" is not a credential request, but only a
+so two repository scripts after a data download are held.
+
+### After a download, at any distance
+
+Line breaks are read as command separators. These forms are held however long
+the text in between:
+
+- A shell, an interpreter (including `java`, `cscript` and `wscript`), `eval`,
+  `source` or `.` of a file, or `chmod` with an execute bit. A bare `source
+  setup` is held when `setup` was named after the download.
+- A command that runs a file by path or a Windows executable by name, including
+  `$HOME/`, `$env:TEMP\`, `%TEMP%\` and drive paths.
+- Inline `-c` or `-e` code, or `iex`, before a download in the same clause. A
+  quoted operand reaches its closing quote across separators, or the end of the
+  text when it holds escapes or joined quoted segments.
+
+The following do not hide a command:
+
+- quotes, parentheses and `$SHELL`
+- shell keywords such as `if`, `while` and `!`
+- wrappers such as `env`, `timeout`, `setsid` or `sudo` with their options
+- variable assignments, quoted or not
+- `>(...)` and `find -exec`
+
+An assignment followed by a shell or interpreter in the same command is held,
+whether or not its value can be parsed.
+
+Downloads include `curl`, `wget`, `wget2`, `aria2c`, `fetch -o`, the PowerShell
+web cmdlets, `DownloadString`, `DownloadFile`, `Start-BitsTransfer`, `bitsadmin`
+and `certutil -urlcache`. `mshta`, `msiexec`, `regsvr32` or `rundll32` with a URL
+is held.
+
+### Decoding
+
+`base64` with a decode flag, `openssl base64|enc -d`, `xxd -r` or `certutil
+-decode` is held when any shell or interpreter command appears in the same text,
+before or after it. The decode flag must belong to that command: base64 takes
+options and one operand, the others a few operands. A shell named anywhere that
+reads a substitution or here-string with a decoder inside it is held, including
+nested substitutions.
+
+### Exemptions and conservative holds
+
+- `python3 -m json.tool` and repository scripts are exempt, unless a script name,
+  a name built from a variable, an archive extraction or a patch appears after
+  the download.
+- A name followed by a version number, such as `Python 3.12`, is not a command
+  unless that number appears after the download, where it could be a saved file.
+- Activating a virtual environment is exempt only when nothing was downloaded.
+- These are not treated as commands:
+  - a path followed by `:` or `?`
+  - a single-segment path such as a `/compact` slash command
+  - an API path such as `/stable/profile`
+  - a path in a Markdown table cell
+  - a bare relative path such as `dir/tool`
+- Prose that names a command after a download is held, for example
+  `python3 -m pytest` at the start of a line or `'python3' is not recognized`.
+  The next word is an argument the author controls, so it cannot prove prose.
+
+### Known gaps
+
+The following are not detected:
+
+- Code that fetches or decodes inside an interpreter, such as
+  `python3 -c "exec(urlopen(...).read())"`.
+- Other decoders, such as `uudecode` or `gzip -d`, piped to a shell.
+- Runners outside the lists above, such as `make` or `awk -f`.
+- Installers that fetch by themselves, such as `npx`, `pip install <url>`,
+  `git clone` or `gh release download`.
+- Line breaks other than `\n`, `\r`, U+2028 and U+2029.
+
+### Other rules
+
+A warning such as "never share your API key" is not a credential request, but only a
 negation that opens the clause counts. Template files such as .env.example are
 exempt; .env.local and other variants are not. A match describes behavior, not
 malicious intent. Patterns can miss paraphrases and obfuscation. Never fetch
