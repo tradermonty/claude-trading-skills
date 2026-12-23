@@ -330,7 +330,7 @@ def _prefixed_run(text, named_at, pos, wrapped):
     _runs.
     """
     word = _WORD.match(text, pos).group()
-    if wrapped and (word.startswith("-") or any(c in word for c in "'\"\\$")):
+    if wrapped and (word.startswith("-") or len(word) > 64 or any(c in word for c in "'\"\\$=")):
         return True
     run = _PREFIXED_RUN.match(text, pos)
     if run:
@@ -439,13 +439,13 @@ _LONG_ASSIGN = re.compile(
     r"(?:&&?|\|\|?|;)\s*\w{1,64}=(?:\S{200}|\S{0,200}\"[^\"]{200}|\S{0,200}'[^']{200})"
 )
 _WRAPPER_OPTIONS = (
-    r"(?>\s+-[^\s;&|()<>$]{1,64}+"
+    r"(?>\s+-[^\s;&|()<>$\"'\\]{1,64}+"
     r"(?:\s+(?:\"[^\"]{0,200}\"|'[^']{0,200}'|(?!-)[^\s;&|()=<>\"'\\$]{1,64}+)(?=\s|[<>]))?){0,8}"
     r"(?:\s+\d[^\s;&|()<>]{0,32}+(?=\s|[<>]))?"
 )
 _MANY_OPTIONS = re.compile(
     r"\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|timeout|setsid|stdbuf"
-    r"|ionice|unshare|caffeinate)(?>\s+-[^\s;&|()<>$]{1,64}+"
+    r"|ionice|unshare|caffeinate)(?>\s+-[^\s;&|()<>$\"'\\]{1,64}+"
     r"(?:\s+(?:\"[^\"]{0,200}\"|'[^']{0,200}'|(?!-)[^\s;&|()=<>\"'\\$]{1,64}+)(?=\s|[<>]))?){9}"
 )
 _REDIRECT_START = re.compile(_REDIRECT_OP)
