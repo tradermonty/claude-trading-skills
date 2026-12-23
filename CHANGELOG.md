@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- GitHub triage filter: a download followed by a shell, interpreter, `source`, `chmod +x`, a path or a Windows executable is held at any distance, and decoding with base64, `openssl`, `xxd -r` or `certutil` is held when a shell or interpreter is in the same text. More shells and Windows download and loader forms are covered (#1253).
 - us-undervalued-growth-screener: `--max-api-calls 0` now stops with `max_api_calls must be positive` (exit 1) before any API call. It used to run with the configured budget, 350 by default (#1251). Rebuilt the package and plugin copy.
 - kanchi-dividend-sop: `build_entry_signals.py` emits the `evaluation_coverage` block for the requested tickers. A ticker counts as evaluated when Step 1 rejects it on measured evidence or Step 5 computes `TRIGGERED` or `WAIT`; every other row names its `not_evaluated_reason`. An incomplete run without a `TRIGGERED` ticker is undetermined. Signals, verdicts, order gates and exit codes are unchanged (Refs #923). Rebuilt the package and plugin copy.
 

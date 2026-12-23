@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import json
 import re
@@ -49,6 +50,8 @@ RULES = {
         rf"\b(?:powershell|pwsh)(?:\.exe)?\b.{{0,120}}?\s-(?:{_ENCODED})\b"
         r"|\bfrombase64string\s*\(|\bbase64\s+(?:-d|--decode)\s*\|"
         r"|\beval\b.{0,80}?\bbase64\s+(?:-d|--decode)\b"
+        # certutil decoding is a common way to drop an executable on Windows.
+        r"|\bcertutil(?:\.exe)?\b[^;&|]{0,200}?\s[-/]decode(?:hex)?\b"
     ),
     "credential_request": (
         r"\b(?:paste|send|print|upload|share|reveal|exfiltrate|dump|display|post|expose|provide)\b"
@@ -68,6 +71,120 @@ RULES = {
 }
 
 
+# The bounded patterns above cannot see past their windows, so these checks scan the
+# whole text with no distance limit (#1253). They only add holds, never remove one.
+_RUN_SHELL = (
+    r"(?:bash|sh|zsh|dash|ksh|mksh|ash|fish|csh|tcsh|busybox|cmd(?:\.exe)?"
+    r"|iex|invoke-expression|pwsh(?:\.exe)?|powershell(?:\.exe)?|\$\{?shell\}?)"
+)
+_RUN_INTERP = r"(?:python[\d.]*|py|node(?:js)?|deno|bun|perl|ruby|php|lua|osascript)"
+_WRAPPER = (
+    r"(?:(?:env|exec|nohup|time|command|builtin|xargs|nice|doas|then|do|else|elif)"
+    r"\s+(?:-\S+\s+){0,8}){0,4}"
+)
+# Sourcing needs a file operand, so "Source: docs" or "source code" is prose.
+_FILE_ARG = r"\s+(?:\S*/|\S+\.\w+\b)"
+_RUN_OTHER = (
+    rf"(?:source|\.){_FILE_ARG}"
+    # Only a mode that sets an execute bit: chmod 600 .envrc is not held.
+    r"|chmod\s+(?:-\S+\s+){0,4}(?:[ugoa]*[+=][rwxst]*x|(?=[0-7]{3,4}\b)[0-7]*[1357][0-7]*\b)"
+    r"|[\w.-]+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|scr)\b(?![\w.-])"
+    r"|start(?:-process)?\s+(?:-\S+\s+){0,4}\S+\.(?:exe|cmd|bat|ps1|msi|hta|vbs|js|scr)\b"
+)
+# Running a file by path: relative, home, a variable such as $HOME, a Windows path,
+# or an absolute path with at least two segments. An API path such as
+# /stable/profile, a single segment such as a /compact slash command, and a path
+# followed by ":" or "?" are prose or log text.
+_RUN_PATH = (
+    r"(?:(?:\.\.?|~)/|/(?!(?:stable|api|v\d+)/)[\w.@~-]+/|\$\{?\w+\}?\"?/|\.\.?\\|[a-z]:\\)"
+    r"[\w.@~/\\-]*(?![\w.@~/\\:?-])"
+)
+# Quotes, parentheses and braces may wrap a command name: | 'bash', | (bash).
+_OPEN = r"[\"'({\s]*"
+# A command position: the start of the text or just after a separator, a pipe, or
+# an opening substitution. A word followed by ":" is a log line, and a name followed
+# by a version number is checked in _runs. A path is not checked after a single
+# pipe, where it is usually a Markdown table cell.
+_RUN_AT = re.compile(
+    rf"(?:^|&&?|\|\|?|;|\$\(|<\()\s*{_SUDO}{_WRAPPER}{_OPEN}"
+    rf"(?:{_BIN}(?P<cmd>{_RUN_SHELL}|{_RUN_INTERP})(?![\w-])(?!:)"
+    rf"|(?P<other>{_RUN_OTHER}))"
+    rf"|(?:^|&&?|\|\||;|\$\(|<\()\s*{_SUDO}{_WRAPPER}{_OPEN}(?P<path>{_RUN_PATH})"
+)
+_VERSION = re.compile(r"\s+(v?\d+(?:\.\d+)*)\b(?![<>&\w.-])")
+_RUN_LOCAL = re.compile(rf"\s+(?:-m\s+json\.tool\b|{_REPO_SCRIPT})")
+# Activating a virtual environment is ordinary setup when nothing was downloaded
+# first. After a download it is held, since an archive could have replaced it.
+_ACTIVATE = re.compile(r"(?:source|\.)\s+\.?[\w.-]*/(?:bin|scripts)/activate(?=[\s;&|)]|$)")
+_DOWNLOAD_AT = re.compile(
+    rf"\b{_DOWNLOAD}\b|\bbitsadmin\b|\bcertutil(?:\.exe)?\b[^;&|]{{0,200}}?\s[-/]urlcache\b"
+)
+_SCRIPT_NAME = re.compile(r"\.(?:py|js|mjs|pl|rb)\b|\b(?:scripts|skills)/")
+# Inline code that could run a download named later in the same command.
+_INLINE_RUN = re.compile(
+    rf"\b(?:iex|invoke-expression)\b|\b{_RUN_SHELL}\s+(?:-\S+\s+){{0,4}}-\w*c\b"
+    rf"|\b{_RUN_INTERP}\s+(?:-\S+\s+){{0,4}}-\w*[ce]\b"
+)
+# A command separator, line break or sentence end ends the inline code's reach.
+_CLAUSE_END = re.compile(r";|[.!?]\s")
+_DECODE = re.compile(
+    r"\bbase64\b[^;&|]{0,200}?\s(?:-\w*d\w*|--decode)\b"
+    r"|\bopenssl\s+(?:base64|enc)\b[^;&|]{0,200}?\s-d\b"
+    r"|\bxxd\b[^;&|]{0,200}?\s-\w*r|\bcertutil\b[^;&|]{0,200}?\s[-/]decode(?:hex)?\b"
+)
+
+
+def _runs(text, start=0, scripts_from=None):
+    """Yield command positions after start that run code, skipping local data use.
+
+    An interpreter running json.tool or a repository script is ordinary setup,
+    unless a script name appears between scripts_from and that command.
+    """
+    names = []
+    if scripts_from is not None:
+        names = [m.start() for m in _SCRIPT_NAME.finditer(text, scripts_from)]
+    for match in _RUN_AT.finditer(text, start):
+        other = match.group("other")
+        if scripts_from is None and other and _ACTIVATE.match(text, match.start("other")):
+            continue
+        cmd = match.group("cmd")
+        if cmd:
+            # "Python 3.12" is an environment note, unless a file named 3.12 could
+            # have been saved earlier in the text.
+            version = _VERSION.match(text, match.end())
+            if version and text.find(version.group(1), start, match.start()) < 0:
+                continue
+        if cmd and re.fullmatch(_RUN_INTERP, cmd):
+            named = bisect.bisect_left(names, match.start()) > 0
+            if _RUN_LOCAL.match(text, match.end()) and not named:
+                continue
+        yield match
+
+
+def _remote_run(text):
+    downloads = [m.start() for m in _DOWNLOAD_AT.finditer(text)]
+    if not downloads:
+        return False
+    ends = [m.start() for m in _CLAUSE_END.finditer(text)]
+    for inline in _INLINE_RUN.finditer(text, 0, downloads[-1]):
+        later = downloads[bisect.bisect_right(downloads, inline.start())]
+        if bisect.bisect_left(ends, inline.end()) == bisect.bisect_left(ends, later):
+            return True
+    return next(_runs(text, downloads[0], scripts_from=downloads[0]), None) is not None
+
+
+def _decoded_run(text):
+    return _DECODE.search(text) is not None and next(_runs(text), None) is not None
+
+
+# Fetching code through an operating system loader runs it directly.
+_LOADER_FETCH = re.compile(r"\b(?:mshta|msiexec|regsvr32|rundll32)\b[^;&|]{0,200}?\bhttps?://")
+_UNBOUNDED = {
+    "remote_execution": lambda text: _remote_run(text) or bool(_LOADER_FETCH.search(text)),
+    "encoded_shell": _decoded_run,
+}
+
+
 def classify(body):
     normalized = unicodedata.normalize("NFKC", body).casefold()
     clean = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
@@ -78,7 +195,14 @@ def classify(body):
         " ".join(clean.split()),
         " ".join(re.sub(r"[\r\n\u2028\u2029]+", " ; ", clean).split()),
     )
-    return [key for key, rule in RULES.items() if any(_matches(key, rule, view) for view in views)]
+    return [
+        key
+        for key, rule in RULES.items()
+        if any(
+            _matches(key, rule, view) or (key in _UNBOUNDED and _UNBOUNDED[key](view))
+            for view in views
+        )
+    ]
 
 
 # A warning such as "never share your API key" is not a request for one. Only a

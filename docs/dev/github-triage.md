@@ -63,8 +63,29 @@ that downloads and runs code still warrants review, even in dependency bot
 release notes. Saving a data file and then running a repository script under scripts/ or
 skills/, or `python3 -m json.tool`, is ordinary setup. Any other shell or
 interpreter after a download is held, including inline `-c` or `-e` code.
-A script name within 500 characters of a download also holds a later
-interpreter, so two repository scripts after a data download are held. A warning
+A script name anywhere between a download and a later interpreter also holds it,
+so two repository scripts after a data download are held. There is no distance
+limit after a download: a later shell, interpreter, `source` or `.` of a file,
+`chmod` with an execute mode, or a command that runs a file by path or a Windows
+executable by name is held however long the text in between. Quotes, parentheses
+and `$SHELL` do not hide a command. `certutil -urlcache` and `bitsadmin` count as
+downloads, and `mshta`, `msiexec`, `regsvr32` or `rundll32` with a URL is held.
+Base64, `openssl`, `xxd -r` or `certutil` decoding is held when any shell or
+interpreter command appears in the same text, before or after it. Inline `-c` or
+`-e` code or `iex` before a download in the same clause is held too. Because line
+breaks are read as command separators, a line that starts with an interpreter
+name, such as `python3 -m pytest`, is held in a post that also mentions a
+download, and a shell running a repository script is held. Prose that names a
+command after a download, such as `'python3' is not recognized`, is also held,
+because the next word is an argument the author controls. A name followed by a
+version number is not a command unless that number appears after the download,
+where it could be a saved file name. Activating a virtual environment after a
+download is held, since an archive could have replaced the script. A path
+followed by `:` or `?`, a single-segment path such as a `/compact` slash command,
+an API path such as `/stable/profile` and a path in a Markdown table cell are not
+treated as commands. Code that fetches or decodes inside an interpreter, such as
+`python3 -c "exec(urlopen(...).read())"`, and other decoders such as `uudecode`
+or `gzip -d` piped to a shell, are not detected. A warning
 such as "never share your API key" is not a credential request, but only a
 negation that opens the clause counts. Template files such as .env.example are
 exempt; .env.local and other variants are not. A match describes behavior, not
