@@ -8,6 +8,9 @@ Moved verbatim from `SKILL.md`.
   - Handles argument parsing, API coordination, ranking, reporting
   - Usage: `python3 screen_canslim.py --api-key KEY [options]`
 
+- `canslim_observations.py` - Optional per-symbol sidecar (`--observations-dir`)
+  - One row per requested symbol before `--top`, from the evaluation already made
+
 - `fmp_client.py` - FMP API client wrapper
   - Rate limiting (0.3s between calls)
   - 429 error handling with 60s retry

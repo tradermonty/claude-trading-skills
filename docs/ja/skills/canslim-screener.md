@@ -450,6 +450,31 @@ python3 skills/canslim-screener/scripts/screen_canslim.py [OPTIONS]
 | `--universe` | カスタム銘柄リスト（スペース区切り） | S&P 500トップ40 |
 | `--rs-benchmark` | L コンポーネント用 RS ベンチマーク（SPY, QQQ, IWM 等）。M コンポーネントは EMA スケール一貫性のため `^GSPC` を継続使用。 | `^GSPC` |
 | `--disable-rs` | L コンポーネント計算をスキップ（銘柄ごとの 365 日 fetch とカスタムベンチマーク fetch を節約）。L は中立 50 で固定。 | `false` |
+| `--observations-dir` | 指定した全銘柄の `--top` 適用前の評価を、別のローカル JSON にも保存 | なし |
+
+### 銘柄ごとの観測記録
+
+`--observations-dir ./private-observations` を付けると、レポートに載る銘柄と載らない銘柄を
+後から比較できるように、指定した全銘柄の評価を `canslim_observations_<run_id>.json`
+（`canslim-observations/v1`）へ1銘柄1行で保存します。通常のレポートと API の照会数は変わりません。
+
+| `status` | 意味 | `reason` |
+|---|---|---|
+| `ranked` | 設定された全コンポーネントを実測 | `thresholds_met` または `below_thresholds` |
+| `ranked_with_fallback` | 順位はあるが、未評価のコンポーネントがある | カバレッジの理由 |
+| `unavailable` | 順位なし | カバレッジの理由 |
+| `not_screened` | `--max-candidates` を超えた指定銘柄 | `max_candidates` |
+
+- `rank` は `--top` 適用前の順位です。レポートに載るのは `display_limit` 位までです。同点はレポートと同じ順です。
+  行と `content_sha256`（`[config, rows]` のキー順 JSON）は `--top` に左右されません。
+- `ranking_score` はレポートの順位付けに使った点数です。`composite_score` は全コンポーネントを実測した場合だけ同じ値になり、それ以外は null です。
+- 順位がある銘柄の未評価コンポーネントは点数が null で、理由は `component_reasons` にあります。順位のない行の点数はすべて null です。`--disable-rs` では L が null（理由は `disabled`）になり、合成点には中立の 50 が含まれます。
+- `evaluation_coverage` はレポートと同じ内容です。`not_screened` の行は含まず、別に数えます。
+- `session` は取得済みの日足の最終日で、不明なら null です。`retrieved_at`・`observed_at`・`available_at` はこの実行の UTC 時刻です。
+  提供元の公表時刻は不明なため `provider_published_at` は null です。判断には `available_at` と実際の受領時刻の遅い方を使ってください。
+
+RS の価格欠損で停止した実行では、レポートは出力されませんが、このファイルは保存されます。S&P 500 の気配値が取得できずに停止した場合は、どちらも出力されません。
+書き込みに失敗すると警告を表示し、レポートは残ります。ファイルはローカルに置き、ソース管理に含めないでください。
 
 ### Phase 3.1 出力スキーマ
 
