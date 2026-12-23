@@ -1,5 +1,43 @@
 # Issue #496 security review inventory
 
+## December 23, 2026 UTC
+
+At the implementation commit `49b6bfda` (base `a7472424`), a fresh five-dimension
+review of `trader-memory-core` brings the recorded passes from 21 to 22. On the
+28-skill target set, 6 entries remain unverified: `canslim-screener` (#1257 reset),
+`kanchi-dividend-sop`, `news-reaction-failure-analyzer`, `pair-trade-screener`,
+`theme-detector` and `vcp-screener` (#1256 reset). The December 21 snapshot below
+is historical and predates the #1256/#1257 resets and this review.
+
+| Skill | Boundary checked | Local tests passed |
+|---|---|---:|
+| trader-memory-core | Path traversal and symlink boundaries for thesis IDs, index files, state locks and journal outputs; credentials use env/CLI with redacted diagnostics and a 30-second timeout | 914 |
+
+The check found and fixed local path-boundary defects:
+
+- `_load_thesis` / `_save_thesis` built `state_dir / f"{thesis_id}.yaml"` from
+  unvalidated CLI/index IDs, so `get(state_dir, "../secret")` could read a YAML
+  file outside the state directory. A shared `_safe_thesis_path` now rejects
+  separators, `.`/`..`, NULs, unresolved paths outside the state root and
+  symlinked thesis files.
+- `_load_index` rejects a symlinked `_index.json`; `rebuild_index` and the
+  fingerprint fallback skip symlinked `th_*.yaml` files.
+- The `.lock` file is opened without following symbolic links (rejecting
+  symlink and dangling-symlink lock targets without touching the target).
+- Postmortem and monthly report outputs reject symlinked output files before
+  writing; postmortem path validation happens before the outcome update. The
+  operator-selected parent directory remains the local trust boundary.
+- Regression coverage is in `skills/trader-memory-core/scripts/tests/test_security_paths.py`.
+
+The collector (`scripts/backfill_security_review.py --skill trader-memory-core
+--reviewer-confirmed trader-memory-core --assessed-commit
+49b6bfdac162916a10f86ea01fc03140d625cac0`) reports `clean: true` and
+`proposed_value: passed`; `inputs_sha256` is
+`0875f940c01b76acbda84e5bccca0730a78e3a55a3abe0fa00589bef42e85b7f`. The
+advisory `key_leak_signal` on `fmp_price_adapter.py` was reviewed: it names the
+environment variable in a fixed error message and never prints its value. No
+live provider, account or personal data was used.
+
 ## December 21, 2026 UTC
 
 At `de0ccc38`, the collector identified 28 production skills with a provider
