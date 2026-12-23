@@ -17,14 +17,17 @@ generated: true
 
 ## ライフサイクル
 
-| 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
+| 合計 | 本番 | ベータ | 知識のみ | 実行可能 | 実行可能・テストあり | 実行可能・テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 87 | 63 | 18 | 3 | 84 | 84 | 0 |
+| 87 | 63 | 18 | 3 | 83 | 83 | 0 |
+
+「知識のみ」はカタログの分類です。実行可能なスキルにはテストとパッケージ初期化用ファイルを除くPython コードがあります。テストの有無は `scripts/tests/` または `tests/` 直下の `test_*.py` で判定します。合否はこの集計に含めません。
 
 ## テストカバレッジ
 
 - 全体カバレッジ目標: 75.0%
 - 全体カバレッジ下限: 75.0%
+- テストがある実行可能スキルの割合: 100.0% (83/83)
 - 許容失敗: 0 (目標 0)
 
 ## E2E リプレイ
@@ -113,7 +116,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **manifoldbt Backtester** (`manifoldbt-backtester`) | ベータ | はい | はい | 87.8% |
 | **Market Breadth Analyzer** (`market-breadth-analyzer`) | 本番 | はい | はい | 93.5% |
 | **Market Environment Analysis** (`market-environment-analysis`) | 本番 | はい | はい | 88.3% |
-| **Market News Analyst** (`market-news-analyst`) | 本番 | いいえ | いいえ | not yet measured |
+| **Market News Analyst** (`market-news-analyst`) | 本番 | いいえ | はい | not yet measured |
 | **Market Top Detector** (`market-top-detector`) | 本番 | はい | はい | 88.1% |
 | **MT5 Robot Tester** (`mt5-robot-tester`) | ベータ | はい | はい | 79.0% |
 | **News Reaction Failure Analyzer** (`news-reaction-failure-analyzer`) | 本番 | はい | はい | 79.3% |
@@ -124,10 +127,10 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Portfolio Manager** (`portfolio-manager`) | 本番 | はい | はい | 97.6% |
 | **Position Sizer** (`position-sizer`) | 本番 | はい | はい | 95.1% |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | 本番 | はい | はい | 93.3% |
-| **Quant Method Selector** (`quant-method-selector`) | その他 (experimental) | はい | はい | not yet measured |
+| **Quant Method Selector** (`quant-method-selector`) | その他 (experimental) | いいえ | はい | not yet measured |
 | **Relative Strength Ranker** (`relative-strength-ranker`) | ベータ | はい | はい | 86.2% |
 | **Residual Edge Analyzer** (`residual-edge-analyzer`) | ベータ | はい | はい | 82.4% |
-| **Scenario Analyzer** (`scenario-analyzer`) | 本番 | いいえ | いいえ | not yet measured |
+| **Scenario Analyzer** (`scenario-analyzer`) | 本番 | いいえ | はい | not yet measured |
 | **Sector Analyst** (`sector-analyst`) | 本番 | はい | はい | 80.1% |
 | **Signal Postmortem** (`signal-postmortem`) | 本番 | はい | はい | 80.0% |
 | **Skill Designer** (`skill-designer`) | 本番 | はい | はい | 100.0% |
@@ -151,7 +154,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | ベータ | はい | はい | 95.7% |
 | **Uptrend Analyzer** (`uptrend-analyzer`) | 本番 | はい | はい | 91.9% |
 | **US Market Bubble Detector** (`us-market-bubble-detector`) | 本番 | はい | はい | 96.2% |
-| **US Stock Analysis** (`us-stock-analysis`) | 本番 | いいえ | いいえ | not yet measured |
+| **US Stock Analysis** (`us-stock-analysis`) | 本番 | いいえ | はい | not yet measured |
 | **US Undervalued Growth Screener** (`us-undervalued-growth-screener`) | ベータ | はい | はい | 80.4% |
 | **Value Dividend Screener** (`value-dividend-screener`) | 本番 | はい | はい | 87.0% |
 | **VCP Intraday Entry** (`vcp-intraday-entry`) | ベータ | はい | はい | 87.0% |

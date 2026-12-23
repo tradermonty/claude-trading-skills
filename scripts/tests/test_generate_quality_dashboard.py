@@ -118,6 +118,8 @@ def make_project(root: Path, *, snapshot: bool = False, has_alpha_tests: bool = 
     ):
         _write(root / rel, content)
 
+    for sid in ("alpha", "beta-skill"):
+        _write(root / "skills" / sid / "scripts/run.py", "")
     if has_alpha_tests:
         _write(
             root / "skills/alpha/scripts/tests/test_alpha.py",
@@ -728,6 +730,7 @@ def test_input_evidence_does_not_relabel_historical_coverage(tmp_path: Path, lan
         "config/ci-test-policy.yaml",
         "examples/workflows/replay-coverage.yaml",
         "tests",
+        "skills/alpha/scripts/run.py",
     ],
 )
 def test_changed_static_inputs_invalidate_catalog_attribution_only(
@@ -747,7 +750,9 @@ def test_changed_static_inputs_invalidate_catalog_attribution_only(
     }
     path.write_text(json.dumps(snapshot))
     assert "catalog" in compute_metrics(root)["input_provenance"]
-    if changed == "tests":
+    if changed.endswith("/run.py"):
+        (root / changed).unlink()
+    elif changed == "tests":
         (root / "skills/alpha/scripts/tests/test_alpha.py").unlink()
     else:
         target = root / changed
@@ -816,3 +821,59 @@ def test_live_sample_gap_explained_only_while_unmeasured(tmp_path, lang):
     page = render_page(metrics, lang)
     assert link not in page
     assert f"| {label} | 2026-12-18T13:10:05Z |" in page
+
+
+def test_presence_follows_matrix_discovery(tmp_path: Path) -> None:
+    root = make_project(tmp_path, has_alpha_tests=False)
+    _write(root / "skills/alpha/scripts/tests/conftest.py", "")
+    _write(root / "skills/alpha/scripts/tests/__init__.py", "")
+    _write(root / "skills/beta-skill/tests/test_beta.py", "def test_beta(): pass")
+    metrics = compute_metrics(root)
+    assert metrics["has_tests"]["alpha"] is False
+    assert metrics["has_tests"]["beta-skill"] is True
+    for lang in ("en", "ja"):
+        assert "50.0% (1/2)" in render_page(metrics, lang)
+
+
+def test_no_executable_skills_have_no_test_percentage(tmp_path: Path) -> None:
+    root = make_project(tmp_path)
+    _write(root / "skills-index.yaml", "skills: [{id: meta, knowledge_only: true}]\n")
+    metrics = compute_metrics(root)
+    assert "Executable skills with tests: not yet measured" in render_page(metrics, "en")
+    assert "テストがある実行可能スキルの割合: 未測定" in render_page(metrics, "ja")
+
+
+def test_allowed_failure_deadlines_in_both_languages(tmp_path: Path) -> None:
+    root = make_project(tmp_path)
+    _write(
+        root / "config/ci-test-policy.yaml",
+        """
+allowed_failures:
+  beta-skill: {expires_on: '2027-02-01', issue: 22, reason: example}
+  alpha: {expires_on: 2027-01-01, issue: 11, reason: example}
+  repo-scripts: {issue: 33, reason: missing}
+""",
+    )
+    metrics = compute_metrics(root)
+    for lang, label, unknown in [("en", "Expires", "not yet measured"), ("ja", "期限", "未測定")]:
+        page = render_page(metrics, lang)
+        assert f"alpha (#11) — {label}: 2027-01-01" in page
+        assert f"beta-skill (#22) — {label}: 2027-02-01" in page
+        assert f"repo-scripts (#33) — {label}: {unknown}" in page
+
+
+def test_contract_only_skill_is_not_executable(tmp_path: Path) -> None:
+    from ci_test_matrix import executable_test_inventory
+
+    root = make_project(tmp_path)
+    (root / "skills/alpha/scripts/run.py").unlink()
+    _write(root / "skills/alpha/scripts/__init__.py", "")
+    metrics = compute_metrics(root)
+    rows = metrics["skills_meta"]
+    assert (
+        {r["id"]: r["has_tests"] for r in rows if r["executable"]}
+        == executable_test_inventory(root)
+        == {"beta-skill": False}
+    )
+    assert metrics["has_tests"]["alpha"] is True
+    assert "0.0% (0/1)" in render_page(metrics, "en")

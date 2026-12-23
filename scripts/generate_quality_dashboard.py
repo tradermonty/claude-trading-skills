@@ -92,11 +92,23 @@ def _parse_date(value: Any) -> date | None:
         return None
 
 
+def _is_executable(project_root: Path, skill_id: str) -> bool:
+    """Mirror ci_test_matrix.executable_test_inventory for catalog skills."""
+    scripts = project_root / "skills" / skill_id / "scripts"
+    return any(
+        p.is_file() and p.name != "__init__.py" and "tests" not in p.relative_to(scripts).parts
+        for p in scripts.rglob("*.py")
+    )
+
+
 def _has_tests(project_root: Path, skill_id: str) -> bool:
-    tests_dir = project_root / "skills" / skill_id / "scripts" / "tests"
-    if not tests_dir.is_dir():
-        return False
-    return any(p.suffix == ".py" for p in tests_dir.iterdir())
+    # Match ci_test_matrix discovery without requiring its packaging dependencies.
+    skill = project_root / "skills" / skill_id
+    return any(
+        candidate.is_file()
+        for directory in ("scripts/tests", "tests")
+        for candidate in (skill / directory).glob("test_*.py")
+    )
 
 
 def catalog_fingerprint(project_root: Path) -> str:
@@ -112,8 +124,12 @@ def catalog_fingerprint(project_root: Path) -> str:
         digest.update(path.read_bytes() if path.exists() else b"<missing>")
         digest.update(b"\0")
     for skill in load_index(project_root).get("skills", []):
-        if skill.get("knowledge_only") is not True:
-            digest.update(json.dumps([skill["id"], _has_tests(project_root, skill["id"])]).encode())
+        sid = skill["id"]
+        digest.update(
+            json.dumps(
+                [sid, _is_executable(project_root, sid), _has_tests(project_root, sid)]
+            ).encode()
+        )
     return digest.hexdigest()
 
 
@@ -136,14 +152,10 @@ def compute_metrics(project_root: Path) -> dict[str, Any]:
     beta = sum(1 for s in skills if s.get("status") == "beta")
     other_status = len(skills) - production - beta
     knowledge_only = sum(1 for s in skills if s.get("knowledge_only") is True)
-    executable = len(skills) - knowledge_only
-
-    has_tests_map = {
-        s.get("id", ""): _has_tests(project_root, s.get("id", ""))
-        for s in skills
-        if s.get("knowledge_only") is not True
-    }
-    executable_with_tests = sum(1 for v in has_tests_map.values() if v)
+    executable_ids = {s["id"] for s in skills if _is_executable(project_root, s["id"])}
+    executable = len(executable_ids)
+    has_tests_map = {s["id"]: _has_tests(project_root, s["id"]) for s in skills}
+    executable_with_tests = sum(has_tests_map[sid] for sid in executable_ids)
     executable_without_tests = executable - executable_with_tests
 
     provider_counts = {"fmp": 0, "finviz": 0, "alpaca": 0, "other_external": 0, "offline": 0}
@@ -211,6 +223,7 @@ def compute_metrics(project_root: Path) -> dict[str, Any]:
                 "display_name": s.get("display_name", sid),
                 "status": s.get("status", ""),
                 "knowledge_only": is_knowledge,
+                "executable": sid in executable_ids,
                 "has_tests": has_tests_map.get(sid, False),
             }
         )
@@ -237,6 +250,7 @@ def compute_metrics(project_root: Path) -> dict[str, Any]:
         "workflow_replay": snapshot_value("workflow_replay"),
         "replay_deferred_count": len(deferred),
         "allowed_failures_count": len(allowed_failures),
+        "allowed_failures": allowed_failures,
         "aggregate_coverage_target": agg_target,
         "aggregate_coverage_floor": agg_floor,
         "per_skill_coverage": per_skill_coverage,
@@ -369,11 +383,19 @@ L = {
         "beta": "beta",
         "knowledge_only": "Knowledge-only",
         "executable": "Executable",
-        "with_tests": "With tests",
-        "without_tests": "Without tests",
+        "with_tests": "Executable with tests",
+        "without_tests": "Executable without tests",
         "agg_target": "Aggregate coverage target",
         "agg_floor": "Aggregate coverage floor",
         "agg_waiver": "Aggregate waiver floor",
+        "inventory_note": (
+            "Knowledge-only is a catalog label. Executable skills contain Python code "
+            "outside tests and package initializers. Test presence counts files matching "
+            "`test_*.py` in `scripts/tests/` or `tests/`, regardless of test results."
+        ),
+        "test_share": "Executable skills with tests",
+        "expires": "Expires",
+        "unmeasured": "not yet measured",
         "allowed_failures": "Allowed failures",
         "target_zero": "target 0",
         "covered_workflows": "Workflows listed in replay inventory (not an execution measurement)",
@@ -417,11 +439,19 @@ L = {
         "beta": "ベータ",
         "knowledge_only": "知識のみ",
         "executable": "実行可能",
-        "with_tests": "テストあり",
-        "without_tests": "テストなし",
+        "with_tests": "実行可能・テストあり",
+        "without_tests": "実行可能・テストなし",
         "agg_target": "全体カバレッジ目標",
         "agg_floor": "全体カバレッジ下限",
         "agg_waiver": "全体カバレッジ免除下限",
+        "inventory_note": (
+            "「知識のみ」はカタログの分類です。実行可能なスキルにはテストとパッケージ初期化用ファイルを除く"
+            "Python コードがあります。テストの有無は `scripts/tests/` または `tests/` 直下の "
+            "`test_*.py` で判定します。合否はこの集計に含めません。"
+        ),
+        "test_share": "テストがある実行可能スキルの割合",
+        "expires": "期限",
+        "unmeasured": "未測定",
         "allowed_failures": "許容失敗",
         "target_zero": "目標 0",
         "covered_workflows": "リプレイ一覧のワークフロー数（実行結果の測定ではありません）",
@@ -450,6 +480,23 @@ L = {
         "nav_drift": "ナビゲータ差分",
     },
 }
+
+
+def _test_policy_lines(metrics: dict[str, Any], t: dict[str, str]) -> list[str]:
+    total = metrics["executable"]
+    tested = metrics["executable_with_tests"]
+    share = f"{100 * tested / total:.1f}% ({tested}/{total})" if total else t["unmeasured"]
+    lines = [
+        f"- {t['test_share']}: {share}",
+        f"- {t['allowed_failures']}: {metrics['allowed_failures_count']} ({t['target_zero']})",
+    ]
+    for entry, policy in sorted(metrics["allowed_failures"].items()):
+        expiry = _parse_date(str(policy.get("expires_on")))
+        deadline = expiry.isoformat() if expiry else t["unmeasured"]
+        issue = policy.get("issue")
+        reference = f" (#{issue})" if isinstance(issue, int) else ""
+        lines.append(f"  - {_escape(entry)}{reference} — {t['expires']}: {deadline}")
+    return lines
 
 
 def render_page(metrics: dict[str, Any], lang: str) -> str:
@@ -492,14 +539,14 @@ def render_page(metrics: dict[str, Any], lang: str) -> str:
     )
     buf.append("")
 
+    buf.extend([t["inventory_note"], ""])
+
     # Test coverage
     buf.append(f"## {t['coverage']}")
     buf.append("")
     buf.append(f"- {t['agg_target']}: {_fmt_pct(metrics['aggregate_coverage_target'])}")
     buf.append(f"- {t['agg_floor']}: {_fmt_pct(metrics['aggregate_coverage_floor'])}")
-    buf.append(
-        f"- {t['allowed_failures']}: {metrics['allowed_failures_count']} ({t['target_zero']})"
-    )
+    buf.extend(_test_policy_lines(metrics, t))
     buf.append("")
 
     # End-to-end replay
@@ -566,7 +613,7 @@ def render_page(metrics: dict[str, Any], lang: str) -> str:
             status_disp = t["beta"]
         else:
             status_disp = f"{t['other']} ({_escape(status)})"
-        exec_disp = t["no"] if row["knowledge_only"] else t["yes"]
+        exec_disp = t["yes"] if row["executable"] else t["no"]
         test_disp = t["yes"] if row["has_tests"] else t["no"]
         name = _escape(row["display_name"])
         buf.append(
