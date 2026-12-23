@@ -97,14 +97,14 @@ _RUN_OTHER = (
 # Atomic groups stop repeated wrappers from backtracking combinatorially.
 _WRAPPER_VALUE = rf"(?!(?:{_RUN_SHELL}|{_RUN_INTERP})(?![\w-])|{_RUN_OTHER})[\w.:{{}}-]{{1,64}}\s+"
 _ASSIGN_VALUE = (
-    r"(?:'[^']{0,200}'|\"(?:[^\"\\]|\\.){0,200}\"|\$\([^()]{0,200}\)|\\.|[^\s;&|()'\"\\])"
+    r"(?:'[^']{0,200}'|\"(?:(?!\$\()[^\"\\]|\\.){0,200}\"|\$\([^()]{0,200}\)|\\.|[^\s;&|()'\"\\])"
 )
 # A redirect and its target word of joined substitution, escaped, quoted and
 # plain segments.
 _REDIRECT_OP = r"\d{0,3}(?:&?>>?|<>|>\||<<?<?)&?\s*"
 _REDIRECT = (
-    _REDIRECT_OP
-    + r"(?:\$\([^()]{0,200}\)|\\.|\"(?:[^\"\\]|\\.){0,200}\"|'[^']{0,200}'|[^\s;&|()<>\"'\\]){1,200}+"
+    _REDIRECT_OP + r"(?:\$\([^()]{0,200}\)|\\.|\"(?:(?!\$\()[^\"\\]|\\.){0,200}\"|'[^']{0,200}'"
+    r"|[^\s;&|()<>\"'\\]){1,200}+"
 )
 _WRAPPER = (
     rf"(?>\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}\s+"
@@ -311,26 +311,43 @@ def _remote_run(text):
         return True
     if _MANY_OPTIONS.search(text, first):
         return True
-    done = first
-    for start in _ASSIGN_AT.finditer(text, first):
-        if start.end() < done:
-            continue
-        chain = _ASSIGN_CHAIN.match(text, start.end())
-        done = chain.end() if chain else start.end()
-        # The chain must end at a word that is not another assignment, within the
-        # 32 assignments the wrapper grammar can step over.
-        if not chain or _ASSIGN_NEXT.match(text, chain.end()):
-            return True
-        if _REDIRECT_START.match(text, chain.end()) and not _REDIRECT_WORD.match(text, chain.end()):
-            return True
-    for start in _REDIRECT_AT.finditer(text, first):
-        if not _REDIRECT_WORD.match(text, start.end()):
-            return True
+    if _unparsed_prefix(text, first):
+        return True
     # source setup or . setup runs a file whose name was given after the download.
     for match in _SOURCE_BARE.finditer(text, first):
         if text.find(match.group("name"), first, match.start()) >= 0:
             return True
     return next(_runs(text, first, scripts_from=first), None) is not None
+
+
+def _unparsed_prefix(text, first):
+    """True if a command prefix after the download does not parse.
+
+    At each command position, step over assignments, wrappers with options and
+    redirects. Each assignment and redirect must parse as a whole word, and the
+    prefix must end within the 64 units the wrapper grammar steps over.
+    """
+    done = first
+    for at in _PREFIX_AT.finditer(text, first):
+        pos = at.end()
+        if pos < done:
+            continue
+        for _ in range(65):
+            if _ASSIGN_NEXT.match(text, pos):
+                unit = _ASSIGN_UNIT.match(text, pos)
+            elif _REDIRECT_START.match(text, pos):
+                unit = _REDIRECT_WORD.match(text, pos)
+            else:
+                unit = _WRAPPER_UNIT.match(text, pos)
+                if not unit:
+                    break
+            if not unit:
+                return True
+            pos = _SPACES.match(text, unit.end()).end()
+        else:
+            return True
+        done = pos
+    return False
 
 
 def _matching_close(text):
@@ -397,21 +414,20 @@ _WRAPPER_OPTIONS = (
     r"(?>\s+-[^\s;&|()]{1,64}+(?:\s+(?!-)[^\s;&|()=]{1,64}+(?=\s))?){0,8}"
     r"(?:\s+\d[^\s;&|()]{0,32}+(?=\s))?"
 )
-_ASSIGN_AT = re.compile(
-    r"(?:&&?|\|\|?|;|\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do"
-    r"|else|elif|if|while|until|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\b"
-    rf"{_WRAPPER_OPTIONS}|!){{1}}\s*(?=\w{{1,64}}=)"
-)
 _MANY_OPTIONS = re.compile(
     r"\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|timeout|setsid|stdbuf"
     r"|ionice|unshare|caffeinate)(?>\s+-[^\s;&|()]{1,64}+(?:\s+(?!-)[^\s;&|()=]{1,64}+(?=\s))?){9}"
 )
 _REDIRECT_START = re.compile(_REDIRECT_OP)
-_REDIRECT_AT = re.compile(r"(?:&&?|\|\|?|;)\s*(?=\d{0,3}(?:&?>>?|<>|>\||<<?<?))")
 _REDIRECT_WORD = re.compile(rf"(?>{_REDIRECT})(?:\s|[;&|)]|$)")
 _ASSIGN_NEXT = re.compile(r"\w{1,64}=")
-_ASSIGN_CHAIN = re.compile(
-    rf"(?>(?:\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}(?:\s+|(?=[;&|)]|$))){{1,32}})"
+_PREFIX_AT = re.compile(r"(?:&&?|\|\|?|;|\$\()\s*")
+_SPACES = re.compile(r"\s*")
+_ASSIGN_UNIT = re.compile(rf"\w{{1,64}}=(?>{_ASSIGN_VALUE}{{0,200}})(?=\s|[;&|)]|$)")
+_WRAPPER_UNIT = re.compile(
+    r"(?:(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"
+    r"|while|until|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\b|!)"
+    rf"{_WRAPPER_OPTIONS}(?=\s|$)"
 )
 _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")
@@ -452,6 +468,11 @@ def _mask_queries(text):
                 continue
             if quote != "'" and text.startswith(("$(", "$'", "<<"), i):
                 unknown = True
+            if quote is None and c == "#" and (i == 0 or text[i - 1].isspace()):
+                k = bisect.bisect_right(breaks, i)
+                newline = breaks[k] - 1 if k < len(breaks) else len(text)
+                i = min(newline, pos) if newline > pos else newline
+                continue
             if quote is None and c in "'\"":
                 quote = c
             elif c == quote:
