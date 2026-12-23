@@ -112,7 +112,9 @@ nested substitutions.
 
 - Inside a URL, an `&` that starts a `name=value` parameter, as in `?a=1&b=2`,
   does not start a command. The value may hold a variable such as
-  `$FMP_API_KEY`, but no substitution, quote, separator or path. A body with a
+  `$FMP_API_KEY`, but no substitution, quote, separator or path. The last
+  parameter counts only when the command ends after the URL, optionally after a
+  closing quote and one redirect, since `?q=1&A=1 ./a` runs `./a`. A body with a
   backtick inside a URL, or with a non-ASCII character that normalizes to a
   quote, `&`, `$`, a parenthesis or a backslash, is checked without this rule.
 - `fetch` is a download when an option, a path or a quote follows it, or at a

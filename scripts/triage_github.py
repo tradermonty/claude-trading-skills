@@ -101,6 +101,7 @@ _ASSIGN_VALUE = (
 )
 _WRAPPER = (
     rf"(?>\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}\s+"
+    r"|\d?>>?\s*[^\s;&|()<>]{1,200}\s+"
     r"|(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"
     r"|while|until|!|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\s+"
     rf"(?>-[^\s;&|()]{{1,64}}\s+(?:{_WRAPPER_VALUE})?){{0,8}}(?:\d[^\s;&|()]{{0,32}}\s+)?){{0,64}}"
@@ -404,24 +405,36 @@ _FEED = re.compile(r"<\(|\$\(|<<<")
 _URL = re.compile(r"(?:https?|ftp)://[^\s\"'<>`\\]{1,4000}+")
 # An & that starts a name=value query parameter. The value may hold a variable
 # such as $FMP_API_KEY but no substitution, quote, separator or path.
-_QUERY_AMP = re.compile(r"&(?=\w{1,64}=(?:[^\s&\"'<>;|()`\\$/]|\$(?!\())*+(?:[&\"'\s]|$))")
+_QUERY_VALUE = r"(?:[^\s&\"'<>;|()`\\$/]|\$(?!\())*+"
+# A parameter followed by another one, or the last parameter of the URL.
+_QUERY_AMP = re.compile(rf"&(?=\w{{1,64}}={_QUERY_VALUE}&)")
+_QUERY_LAST = re.compile(rf"&(?=\w{{1,64}}={_QUERY_VALUE}$)")
+# After the URL, the command must end, optionally after a closing quote and one
+# redirect, so that an assignment there cannot prefix a command.
+_URL_END = re.compile(r"[\"']?[ \t]*(?:\d?>>?[ \t]*[^\s;&|]+[ \t]*)?(?:[;&|)\r\n]|$)")
 
 
 def _mask_queries(text):
     """Replace a query-parameter & inside a URL with its escape.
 
-    In a shell, such an & would at most start an assignment, which runs nothing,
-    so masking it never hides a command.
+    An & followed by another parameter is masked. The last one is masked only
+    when the command ends after the URL, since an assignment such as A=1 ./a
+    could otherwise prefix a command.
     """
-    return _URL.sub(lambda m: _QUERY_AMP.sub("%26", m.group()), text)
+
+    def mask(match):
+        url = _QUERY_AMP.sub("%26", match.group())
+        if _URL_END.match(text, match.end()):
+            url = _QUERY_LAST.sub("%26", url)
+        return url
+
+    return _URL.sub(mask, text)
 
 
 _UNBOUNDED = {
     # Fetching code through an operating system loader runs it directly.
-    "remote_execution": lambda text, mask: (
-        _remote_run(_mask_queries(text) if mask else text) or bool(_paired(text, _LOADER))
-    ),
-    "encoded_shell": lambda text, mask: _decoded_run(text),
+    "remote_execution": lambda text: _remote_run(text) or bool(_paired(text, _LOADER)),
+    "encoded_shell": _decoded_run,
 }
 
 
@@ -445,18 +458,23 @@ def classify(body):
     clean = re.sub(r"\\\r?\n", " ", clean).replace("`", "")
     # Prose wraps across lines, while a line break also separates commands. Check
     # both readings and hold if either matches.
-    views = (
-        " ".join(clean.split()),
-        " ".join(re.sub(r"[\r\n\u2028\u2029]+", " ; ", clean).split()),
-    )
+    views = _views(clean)
+    # Query masking reads line ends, so it runs before the lines are joined.
+    masked = _views(_mask_queries(clean)) if mask else views
     return [
         key
         for key, rule in RULES.items()
-        if any(
-            _matches(key, rule, view) or (key in _UNBOUNDED and _UNBOUNDED[key](view, mask))
-            for view in views
-        )
+        if any(_matches(key, rule, view) for view in views)
+        or (key == "remote_execution" and any(_UNBOUNDED[key](view) for view in masked))
+        or (key == "encoded_shell" and any(_UNBOUNDED[key](view) for view in views))
     ]
+
+
+def _views(clean):
+    return (
+        " ".join(clean.split()),
+        " ".join(re.sub(r"[\r\n\u2028\u2029]+", " ; ", clean).split()),
+    )
 
 
 # A warning such as "never share your API key" is not a request for one. Only a
