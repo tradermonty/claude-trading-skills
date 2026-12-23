@@ -568,7 +568,7 @@ out this change; activate them with the installer only when ready.
 | Layer | Current evidence / remaining work |
 |---|---|
 | PR CI | Offline dependency declarations, table/runner regression tests, provider fixtures, and workflow replay; not proof of every CLI failure path |
-| Nightly | Packaged dependency runner records `pass`, `fail`, or `incomplete`; the job is fail-closed since #349, so a `fail` turns the run red. Keyless optional-provider coverage and actual archive execution remain follow-ups |
+| Nightly | Packaged dependency runner records `pass`, `fail`, or `incomplete`; the job is fail-closed since #349, so a `fail` turns the run red. A separate keyless run checks optional-provider suites. Actual archive execution remains a follow-up |
 | Weekly sample | #506 tracks the separate live happy-path sample; it cannot establish fallback, personal-state, or failure-path coverage |
 | Monthly LLM sample | Instruction-only and model-driven checks remain planned under #507; they need separate runtime/cost authorization |
 
@@ -582,6 +582,23 @@ success.
 See [packaged smoke outcomes](packaged-deps-smoke.md#evidence-outcomes-issue-507-partial-implementation)
 for the schema and remaining acceptance gaps. Issue #507 remains open until
 its full set of layers and coverage requirements is met.
+
+### Optional-provider tests without keys
+
+The separate `keyless-nightly.yml` job runs daily at 06:23 UTC and on manual
+dispatch. From the locked dev + CI environment run
+`python -m pytest -q scripts/tests/test_keyless_nightly.py` and
+`python -m scripts.keyless_nightly`. Each optional FMP or Finviz integration
+(including MCP) selects its skill once. Each pytest child starts with a temporary
+home and no inherited provider credentials. No repository secrets are required.
+Tests may supply fictional keys or mock providers. These suite results do not
+establish that every fallback reaches a useful output. The manual options demo
+also has a specific keyless price assertion.
+
+Inspect the 14-day `keyless-results` artifact. Exit 1 indicates a failure
+(including zero collected tests), 2 indicates skipped cases, and 0 requires
+all cases to pass. Both nonzero results fail this job. A missing artifact
+also fails the upload. Provider fault injection remains separate under #507.
 
 ### Smoke and sample inventory
 
