@@ -401,47 +401,45 @@ _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")
 
 
-_URL = re.compile(r"(?<![^\s=(])([\"'])(?:https?|ftp)://[^\s\"'<>`\\]{1,4000}+\1(?=[\s;&|)]|$)")
+_URL = re.compile(r"(?:https?|ftp)://[^\s\"'<>`\\]{1,4000}+")
+# An & that starts a name=value query parameter. The value may hold a variable
+# such as $FMP_API_KEY but no substitution, quote, separator or path.
+_QUERY_AMP = re.compile(r"&(?=\w{1,64}=(?:[^\s&\"'<>;|()`\\$/]|\$(?!\())*+(?:[&\"'\s]|$))")
 
 
 def _mask_queries(text):
-    """Replace & inside a quoted URL with its escape, since there it ends no command.
+    """Replace a query-parameter & inside a URL with its escape.
 
-    The URL is left as is when it holds a command substitution, or when an
-    unbalanced quote or a backslash comes before it in the same command, since
-    then the quote may not open a string.
+    In a shell, such an & would at most start an assignment, which runs nothing,
+    so masking it never hides a command.
     """
-    stops = [m.start() for m in _COMMAND_STOP.finditer(text)]
-    marks = {c: [i for i, x in enumerate(text) if x == c] for c in "'\"\\"}
-
-    def between(c, begin, end):
-        return bisect.bisect_left(marks[c], end) - bisect.bisect_right(marks[c], begin)
-
-    def mask(match):
-        url = match.group()
-        k = bisect.bisect_left(stops, match.start())
-        begin = stops[k - 1] if k else -1
-        # Earlier quotes in the command must be balanced, with no backslash.
-        open_quote = between("\\", begin, match.start()) or any(
-            between(c, begin, match.start()) % 2 for c in "'\""
-        )
-        if "$(" in url or open_quote:
-            return url
-        return url.replace("&", "%26")
-
-    return _URL.sub(mask, text)
+    return _URL.sub(lambda m: _QUERY_AMP.sub("%26", m.group()), text)
 
 
 _UNBOUNDED = {
     # Fetching code through an operating system loader runs it directly.
-    "remote_execution": lambda text: (
-        _remote_run(_mask_queries(text)) or bool(_paired(text, _LOADER))
+    "remote_execution": lambda text, mask: (
+        _remote_run(_mask_queries(text) if mask else text) or bool(_paired(text, _LOADER))
     ),
-    "encoded_shell": _decoded_run,
+    "encoded_shell": lambda text, mask: _decoded_run(text),
 }
 
 
+_TICK_IN_URL = re.compile(r"(?:https?|ftp)://[^\s\"'<>`]{0,4000}+`[^\s\"'<>`.,;:!?)]")
+
+
+def _maskable(body):
+    """True when query masking cannot be fooled by the body's characters."""
+    if _TICK_IN_URL.search(body):
+        return False
+    return not any(
+        ord(c) > 127 and set(unicodedata.normalize("NFKC", c)) & set("'\"&\\`$()")
+        for c in set(body)
+    )
+
+
 def classify(body):
+    mask = _maskable(body)
     normalized = unicodedata.normalize("NFKC", body).casefold()
     clean = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
     clean = re.sub(r"\\\r?\n", " ", clean).replace("`", "")
@@ -455,7 +453,7 @@ def classify(body):
         key
         for key, rule in RULES.items()
         if any(
-            _matches(key, rule, view) or (key in _UNBOUNDED and _UNBOUNDED[key](view))
+            _matches(key, rule, view) or (key in _UNBOUNDED and _UNBOUNDED[key](view, mask))
             for view in views
         )
     ]
