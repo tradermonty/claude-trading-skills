@@ -341,6 +341,9 @@ def _unparsed_prefix(text, first):
                 unit = _WRAPPER_UNIT.match(text, pos)
                 if not unit:
                     break
+                after = _SPACES.match(text, unit.end()).end()
+                if text.startswith("-", after):
+                    return True
             if not unit:
                 return True
             pos = _SPACES.match(text, unit.end()).end()
@@ -427,7 +430,7 @@ _ASSIGN_UNIT = re.compile(rf"\w{{1,64}}=(?>{_ASSIGN_VALUE}{{0,200}})(?=\s|[;&|)]
 _WRAPPER_UNIT = re.compile(
     r"(?:(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"
     r"|while|until|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\b|!)"
-    rf"{_WRAPPER_OPTIONS}(?=\s|$)"
+    rf"{_WRAPPER_OPTIONS}(?=\s|$|[<>])"
 )
 _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")
@@ -468,7 +471,7 @@ def _mask_queries(text):
                 continue
             if quote != "'" and text.startswith(("$(", "$'", "<<"), i):
                 unknown = True
-            if quote is None and c == "#" and (i == 0 or not text[i - 1].isalnum()):
+            if quote is None and c == "#":
                 unknown = True
             if quote is None and c in "'\"":
                 quote = c
