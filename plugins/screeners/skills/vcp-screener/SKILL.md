@@ -286,3 +286,26 @@ Do not treat successful report generation as complete evaluation.
 - `references/fmp_api_endpoints.md` - API endpoints and rate limits
 - `references/minervini_setup_taxonomy.md` - Minervini's setup names (VCP as a trait, cup with handle, cheat, double bottom, IPO base) and the thresholds used by the setup-candidate tier
 - `references/minervini_2021_usic_entries.csv` - Minervini's published 2021 entries, used by `scripts/eval_minervini_recall.py` (reports strict-VCP and setup-tier recall)
+
+### Optional local evaluation archive / 全銘柄の判定記録
+
+Add `--observations-dir ./private-observations` to a current screen (not
+`--history`). Each run writes a separate `vcp_observations_<run_id>.json`
+(`vcp-observations/v1`). Rows cover distinct requested symbols before the
+display limit. A prefilter rejection is evaluated; unavailable input and the
+candidate cap are not. Setup and today's pivot crossing are distinct from
+execution state and report eligibility. A `breakout` row has reason
+`pivot_cross_today`, or `early_entry_today` when only the early trigger fired;
+the `early_entry_today` and `early_entry_level` fields keep the early trigger in
+every row where it was computed. Missing scores and unobserved bar
+sessions are null. The digest covers sorted-key JSON of [config, rows].
+UTC observation and export times describe this run, not provider publication.
+Use the later of export and actual receipt for downstream decisions. No
+additional provider requests. Keep archives local and outside source control.
+
+通常の実行に `--observations-dir ./private-observations` を追加すると、
+上位表示件数に関係なく対象銘柄ごとの評価を別ファイルに保存します。
+当日の突破は、ピボット突破と早期エントリーを理由コードで区別します。
+選外とデータ不足を区別し、未計算値は null のままです。session は取得済みの
+日足の最終日です。公表時刻を推定せず、判断には出力と実際の受領の遅い方を
+使ってください。通常のレポートは変更されません。

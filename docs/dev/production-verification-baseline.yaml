@@ -998,14 +998,9 @@ skills:
   profile: executable_workflow_trading
   overrides:
     security_review:
-      value: passed
-      rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/vcp-screener/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
-      evidence:
-      - inputs_sha256: 133e614edea63bb9294570832b6e0b55fc38d1420cccf6e3f56e1210eec17c8b  # pragma: allowlist secret
-      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
-      - assessed_date: '2026-11-15'
-      - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
-      - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
+      value: not_verified
+      rationale: "Issue #1256 adds a new file output. The previous scan predates this path and the collector cannot establish timeout coverage through the existing coverage_client and recall evaluator delegation. Reassess the full checklist before restoring passed."
+      evidence: []
 - id: weekly-performance-digest
   profile: executable_standalone_trading
   overrides:

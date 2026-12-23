@@ -281,7 +281,12 @@ def parse_arguments():
         help="Forward window for outcome evaluation (default 60)",
     )
 
+    parser.add_argument(
+        "--observations-dir", help="Write a separate local all-member JSON for this screen"
+    )
     args = parser.parse_args()
+    if args.observations_dir and args.history is not None:
+        parser.error("--observations-dir requires a current screen, not --history")
 
     if args.universe and args.universe_us:
         parser.error("--universe and --universe-us cannot be combined")
@@ -819,6 +824,43 @@ def run_historical(args, client) -> None:
     print()
 
 
+def _filter_report_candidates(results, args):
+    # Apply prebreakout filter if requested
+    if args.mode == "prebreakout":
+        total_before = len(results)
+        results = [r for r in results if r.get("entry_ready", False)]
+        print(f"  Pre-breakout filter: {total_before} -> {len(results)} candidates")
+        print()
+
+    # Apply strict mode filter if requested
+    if args.strict:
+        total_before = len(results)
+        results = [
+            r
+            for r in results
+            if r.get("valid_vcp", False)
+            and r.get("execution_state") in ("Pre-breakout", "Breakout")
+        ]
+        print(f"  Strict mode filter: {total_before} -> {len(results)} candidates")
+        print()
+
+    return results
+
+
+def _write_optional_observations(args, outcomes, rejected, analyses, results, sessions, metadata):
+    directory = getattr(args, "observations_dir", None)
+    if not directory:
+        return
+    from vcp_observations import export_observations
+
+    try:
+        export_observations(
+            directory, outcomes, rejected, analyses, results, sessions, metadata, args
+        )
+    except OSError as exc:
+        print(f"Warning: could not write observations to {directory!r}: {exc}", file=sys.stderr)
+
+
 @capture
 def main():
     args = parse_arguments()
@@ -889,6 +931,7 @@ def main():
     symbols = list(dict.fromkeys(sym.strip().upper() for sym in symbols))
     universe_label = "Custom" if args.universe else "US listed" if args.universe_us else "S&P 500"
     universe_desc = f"{universe_label} ({len(symbols)} stocks)"
+    rejected = {}
     outcomes = {sym: "missing_data" for sym in symbols}
     price_bar_gap_exclusions = []
 
@@ -936,6 +979,7 @@ def main():
             pre_filtered.append((sym, likelihood, quote))
             outcomes[sym] = "candidate_limit"
         else:
+            rejected[sym] = "prefilter"
             outcomes[sym] = None
 
     # Sort by Stage 2 likelihood, take top candidates
@@ -971,11 +1015,16 @@ def main():
     print(f"  Fetching 260-day histories for {len(candidate_symbols)} candidates...")
 
     candidate_histories = {}
+    sessions = {}
     for i, sym in enumerate(candidate_symbols):
         if (i + 1) % 20 == 0 or i == len(candidate_symbols) - 1:
             print(f"    Progress: {i + 1}/{len(candidate_symbols)}", flush=True)
         data = client.get_historical_prices(sym, days=260)
         hist = data.get("historical", []) if isinstance(data, dict) else []
+        problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
+        # A validated symbol session is known even when SPY cannot support scoring.
+        if not problem:
+            sessions[sym] = hist[0]["date"]
         if (
             sym in young_only
             and isinstance(hist, list)
@@ -984,9 +1033,9 @@ def main():
         ):
             # held back for the recent-listing check, but its history length rules it out:
             # the same completed pre-filter rejection as before, whatever the benchmark state
+            rejected[sym] = "listing_age"
             outcomes[sym] = None
             continue
-        problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
         if problem:
             outcomes[sym] = failure_reason(client, "historical", sym, problem)
         elif benchmark_problem:
@@ -1029,6 +1078,7 @@ def main():
                 outcomes[sym] = "price_bar_gap"
                 continue
             outcomes[sym] = None  # a completed filter decision either way
+            rejected[sym] = "young_trend"
             if young_stock_trend_ok(hist):
                 trend_passed.append((sym, quote))
             continue
@@ -1052,6 +1102,7 @@ def main():
             outcomes[sym] = "analysis_failed"
             continue
         outcomes[sym] = None
+        rejected[sym] = "trend_template"
         if passes_trend_filter(tt_result, args.trend_min_score):
             trend_passed.append((sym, quote))
 
@@ -1084,6 +1135,7 @@ def main():
             outcomes[sym] = "price_bar_gap"
             continue
         if stale:
+            rejected[sym] = "stale_price"
             print(f"  Skipping {sym} (stale price - likely acquired/pinned)")
             continue
 
@@ -1178,24 +1230,8 @@ def main():
     # Sort by composite score
     results.sort(key=lambda x: x["composite_score"], reverse=True)
 
-    # Apply prebreakout filter if requested
-    if args.mode == "prebreakout":
-        total_before = len(results)
-        results = [r for r in results if r.get("entry_ready", False)]
-        print(f"  Pre-breakout filter: {total_before} -> {len(results)} candidates")
-        print()
-
-    # Apply strict mode filter if requested
-    if args.strict:
-        total_before = len(results)
-        results = [
-            r
-            for r in results
-            if r.get("valid_vcp", False)
-            and r.get("execution_state") in ("Pre-breakout", "Breakout")
-        ]
-        print(f"  Strict mode filter: {total_before} -> {len(results)} candidates")
-        print()
+    analyses = results  # mode/strict rebind results; keep every scored member
+    results = _filter_report_candidates(results, args)
 
     # ========================================================================
     # Generate Reports
@@ -1241,13 +1277,13 @@ def main():
     if price_bar_gap_exclusions:
         metadata["price_bar_gap_exclusions"] = price_bar_gap_exclusions
     coverage = build_evaluation_coverage(outcomes)
-
     generate_json_report(
         top_results, metadata, json_file, all_results=results, evaluation_coverage=coverage
     )
     generate_markdown_report(
         top_results, metadata, md_file, all_results=results, evaluation_coverage=coverage
     )
+    _write_optional_observations(args, outcomes, rejected, analyses, results, sessions, metadata)
 
     # ========================================================================
     # Summary
