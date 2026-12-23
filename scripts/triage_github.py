@@ -99,10 +99,16 @@ _WRAPPER_VALUE = rf"(?!(?:{_RUN_SHELL}|{_RUN_INTERP})(?![\w-])|{_RUN_OTHER})[\w.
 _ASSIGN_VALUE = (
     r"(?:'[^']{0,200}'|\"(?:[^\"\\]|\\.){0,200}\"|\$\([^()]{0,200}\)|\\.|[^\s;&|()'\"\\])"
 )
+# A redirect and its target word of joined substitution, escaped, quoted and
+# plain segments.
+_REDIRECT_OP = r"\d{0,3}(?:&?>>?|<>|>\||<<?<?)&?\s*"
+_REDIRECT = (
+    _REDIRECT_OP
+    + r"(?:\$\([^()]{0,200}\)|\\.|\"(?:[^\"\\]|\\.){0,200}\"|'[^']{0,200}'|[^\s;&|()<>\"'\\]){1,200}+"
+)
 _WRAPPER = (
     rf"(?>\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}\s+"
-    r"|\d{0,3}(?:&?>>?|<>|>\||<<?<?)&?\s*"
-    r"(?:[^\s;&|()<>\"'\\]|\\.|\"(?:[^\"\\]|\\.){0,200}\"|'[^']{0,200}'|\$\([^()]{0,200}\)){1,200}+\s+"
+    rf"|{_REDIRECT}\s+"
     r"|(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"
     r"|while|until|!|timeout|setsid|stdbuf|ionice|unshare|caffeinate)\s+"
     rf"(?>-[^\s;&|()]{{1,64}}\s+(?:{_WRAPPER_VALUE})?){{0,8}}(?:\d[^\s;&|()]{{0,32}}\s+)?){{0,64}}"
@@ -315,6 +321,11 @@ def _remote_run(text):
         # 32 assignments the wrapper grammar can step over.
         if not chain or _ASSIGN_NEXT.match(text, chain.end()):
             return True
+        if _REDIRECT_START.match(text, chain.end()) and not _REDIRECT_WORD.match(text, chain.end()):
+            return True
+    for start in _REDIRECT_AT.finditer(text, first):
+        if not _REDIRECT_WORD.match(text, start.end()):
+            return True
     # source setup or . setup runs a file whose name was given after the download.
     for match in _SOURCE_BARE.finditer(text, first):
         if text.find(match.group("name"), first, match.start()) >= 0:
@@ -395,6 +406,9 @@ _MANY_OPTIONS = re.compile(
     r"\b(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|timeout|setsid|stdbuf"
     r"|ionice|unshare|caffeinate)(?>\s+-[^\s;&|()]{1,64}+(?:\s+(?!-)[^\s;&|()=]{1,64}+(?=\s))?){9}"
 )
+_REDIRECT_START = re.compile(_REDIRECT_OP)
+_REDIRECT_AT = re.compile(r"(?:&&?|\|\|?|;)\s*(?=\d{0,3}(?:&?>>?|<>|>\||<<?<?))")
+_REDIRECT_WORD = re.compile(rf"(?>{_REDIRECT})(?:\s|[;&|)]|$)")
 _ASSIGN_NEXT = re.compile(r"\w{1,64}=")
 _ASSIGN_CHAIN = re.compile(
     rf"(?>(?:\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}(?:\s+|(?=[;&|)]|$))){{1,32}})"
@@ -421,31 +435,40 @@ def _mask_queries(text):
     An & followed by another parameter is masked. The last one is masked only
     when the command ends after the URL, since an assignment such as A=1 ./a
     could otherwise prefix a command. A quoted URL's quote must open a string,
-    which is decided by scanning each line once, left to right, as a POSIX
-    shell does: a backslash outside single quotes escapes the next character.
+    which is decided by scanning left to right, as a POSIX shell does: a
+    backslash outside single quotes escapes the next character.
     """
     breaks = [i + 1 for i, c in enumerate(text) if c in "\r\n"]
-    scan = {"line": -1, "pos": 0, "quote": None}
+    # Two scans, one from the line start and one carried from the text start;
+    # the quote must open a string in both. $(, $' and << make the state unknown.
+    scans = {"line": [-1, 0, None, False], "text": [0, 0, None, False]}
 
-    def quote_at(pos):
-        k = bisect.bisect_right(breaks, pos)
-        line = breaks[k - 1] if k else 0
-        if line != scan["line"]:
-            scan.update(line=line, pos=line, quote=None)
-        i, quote = scan["pos"], scan["quote"]
+    def advance(state, pos):
+        i, quote, unknown = state[1], state[2], state[3]
         while i < pos:
             c = text[i]
             if c == "\\" and quote != "'":
                 i += 2
                 continue
+            if quote != "'" and text.startswith(("$(", "$'", "<<"), i):
+                unknown = True
             if quote is None and c in "'\"":
                 quote = c
             elif c == quote:
                 quote = None
             i += 1
-        scan.update(pos=i, quote=quote)
+        state[1:] = [i, quote, unknown]
         # Landing past pos means pos itself was escaped.
-        return "?" if i > pos else quote
+        return "?" if unknown or i > pos else quote
+
+    def quote_at(pos):
+        k = bisect.bisect_right(breaks, pos)
+        line = breaks[k - 1] if k else 0
+        if scans["line"][0] != line:
+            scans["line"] = [line, line, None, False]
+        in_line = advance(scans["line"], pos)
+        in_text = advance(scans["text"], pos)
+        return in_line if in_line is not None else in_text
 
     def mask(match):
         url = _QUERY_AMP.sub("%26", match.group())
