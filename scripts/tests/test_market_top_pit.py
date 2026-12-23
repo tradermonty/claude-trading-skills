@@ -1,0 +1,133 @@
+"""Fictional sessions and prices only. No measured calibration."""
+
+import hashlib
+import json
+
+import pytest
+
+from scripts import market_top_pit as pit
+
+
+def fixture(day, risk):
+    close, dates = pit.weeks()[day]
+    stamp = close.isoformat()
+    return dict(
+        schema_version=pit.VERSION,
+        score_version="market-top-risk-v1",
+        observation_id=day,
+        as_of=stamp,
+        session=day,
+        raw=dict.fromkeys(pit.KEYS, risk),
+        score=risk,
+        published_at=stamp,
+        retrieved_at=stamp,
+        max_observation_at=stamp,
+    ), dict.fromkeys(dates, 100)
+
+
+def test_end_to_end(tmp_path, capsys):
+    prices = {}
+    rows = []
+    for day, risk, event in [
+        ("2014-01-03", 60, True),
+        ("2014-06-06", 20, False),
+        ("2015-12-24", 61, True),
+        ("2016-01-08", 61, False),
+        ("2016-07-08", 61, True),
+        ("2017-01-06", 40, False),
+    ]:
+        row, window = fixture(day, risk)
+        if event:
+            window[list(window)[-1]] = 90
+        rows.append(row)
+        prices.update(window)
+    rows[-1]["raw"]["sentiment"] = None
+    frozen = dict(code_commit="a" * 40, config_sha256="b" * 64)
+    for row in rows:
+        row.update(frozen)
+    raw = "".join(json.dumps(row) + "\n" for row in rows).encode()
+    quotes = json.dumps(prices).encode()
+    (tmp_path / "scores.jsonl").write_bytes(raw)
+    (tmp_path / "closes.json").write_bytes(quotes)
+    (tmp_path / "manifest.json").write_text(
+        json.dumps(
+            {
+                **frozen,
+                "scores_sha256": hashlib.sha256(raw).hexdigest(),
+                "closes_sha256": hashlib.sha256(quotes).hexdigest(),
+            }
+        )
+    )
+    pit.main([str(tmp_path)])
+    result = json.loads(capsys.readouterr().out)
+    assert result["calibrated_probability"] is False
+    dev = result["splits"]["development"]
+    assert dev["excluded"]["purged"] == 1
+    group = dev["by_mask"]["111111"]
+    assert group["fn"] == group["tn"] == 1
+    assert group["precision"] is None
+    assert group["bands"]["[0,20]"]["non_events"] == 1
+    hold = result["splits"]["holdout"]["by_mask"]
+    assert hold["111110"]["n"] == 1
+    assert hold["111111"]["tp"] == hold["111111"]["fp"] == 1
+    assert hold["111111"]["precision"] == 0.5
+    assert hold["111111"]["bands"]["(60,80]"]["block95"] is None
+    (tmp_path / "closes.json").write_text("{}")
+    with pytest.raises(ValueError, match="hash mismatch"):
+        pit.main([str(tmp_path)])
+
+
+@pytest.mark.parametrize("field", ["published_at", "retrieved_at", "max_observation_at", "as_of"])
+def test_holiday_short_close(field):
+    row, prices = fixture("2015-12-24", 30)
+    row[field] = "2015-12-24T18:00:01Z"
+    with pytest.raises(ValueError):
+        pit.evaluate([row], prices)
+
+
+def test_missing_closes_do_not_count_as_non_events():
+    row, prices = fixture("2020-01-03", 20)
+    prices.pop(list(prices)[10])
+    result = pit.evaluate([row], prices)["splits"]["holdout"]
+    assert result["excluded"]["incomplete_horizon"] == 1
+    assert result["by_mask"] == {}
+
+
+def test_native_correlation_discount_and_duplicates():
+    row, prices = fixture("2016-01-08", 80)
+    with pytest.raises(ValueError, match="score mismatch"):
+        pit.evaluate([row], prices)
+    row["score"] = 77.6
+    with pytest.raises(ValueError, match="duplicate"):
+        pit.evaluate([row, row], prices)
+
+
+def test_uncertainty():
+    assert pit.wilson(0, 0) is None
+    assert pit.wilson(5, 10) == pytest.approx([0.23659, 0.76341], abs=0.00001)
+    assert pit.block_interval([True, False] * 52) == [0.5, 0.5]
+    assert pit.block_interval([None] * 100 + [True] * 4) is None
+
+
+def test_no_archives_has_no_calibration_result():
+    splits = pit.evaluate([], {})["splits"]
+    for split in splits.values():
+        assert split["status"] == "infeasible"
+        assert split["weeks"] == split["excluded"]["missing_archive"]
+        assert split["coverage"] == split["evaluated"] == 0
+
+
+def test_retrieval_must_follow_publication():
+    row, prices = fixture("2017-01-06", 20)
+    row["max_observation_at"] = "2017-01-06T18:00:00Z"
+    row["retrieved_at"] = "2017-01-06T19:00:00Z"
+    with pytest.raises(ValueError, match="retrieval precedes publication"):
+        pit.evaluate([row], prices)
+
+
+@pytest.mark.parametrize("retrieved", ["18:00", "21:00"])
+def test_observation_must_not_follow_publication(retrieved):
+    row, prices = fixture("2016-01-08", 61)
+    row.update(published_at="2016-01-08T17:00:00Z", retrieved_at=f"2016-01-08T{retrieved}:00Z")
+    with pytest.raises(ValueError, match="publication precedes observation"):
+        pit.evaluate([row], prices)
