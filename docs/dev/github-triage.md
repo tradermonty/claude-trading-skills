@@ -100,8 +100,9 @@ is held.
 
 `base64` with a decode flag, `openssl base64|enc -d`, `xxd -r` or `certutil
 -decode` is held when any shell or interpreter command appears in the same text,
-before or after it. The decode flag must belong to that command: base64 takes
-options and one operand, the others a few operands. A shell named anywhere that
+before or after it. The decode flag must be in the same command as the decoder,
+with any number of options or operands between them. For base64 a sentence end
+also ends the command, so `base64 in the report. Use date -d` is prose. A shell named anywhere that
 reads a substitution or here-string with a decoder inside it is held, including
 nested substitutions.
 
