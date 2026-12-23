@@ -21,6 +21,8 @@ def classify(reason, rejection, result):
         return "rejected", rejection
     if (result.get("breakout_today") or {}).get("triggered_today"):
         return "breakout", "pivot_cross_today"
+    if (result.get("early_entry") or {}).get("triggered_today"):
+        return "breakout", "early_entry_today"
     if (result.get("setup_candidate") or {}).get("candidate"):
         return "setup", "setup_candidate"
     if result.get("valid_vcp") and result.get("execution_state") in ("Pre-breakout", "Breakout"):
@@ -39,6 +41,7 @@ def export_observations(
         result = lookup.get(symbol)
         status, code = classify(reason, rejected.get(symbol), result)
         r = result or {}
+        early = r.get("early_entry") or {}
         rows.append(
             {
                 "symbol": symbol,
@@ -53,6 +56,10 @@ def export_observations(
                 "pivot": (r.get("vcp_pattern") or {}).get("pivot_price"),
                 "setup_pivot": (r.get("setup_candidate") or {}).get("pivot_price"),
                 "breakout_pivot": (r.get("breakout_today") or {}).get("pivot_price"),
+                "early_entry_today": early.get("triggered_today")
+                if early.get("data_available")
+                else None,
+                "early_entry_level": early.get("pause_high"),
                 "volume_dry_up_ratio": (r.get("volume_pattern") or {}).get("dry_up_ratio"),
                 "distance_from_pivot_pct": r.get("distance_from_pivot_pct"),
             }

@@ -10,6 +10,25 @@ import screen_vcp
 from vcp_observations import classify
 
 
+def early_only_bars():
+    """Advance, dip, then a close above a tight quiet pause that is below the base high."""
+    closes = [50 + 50 * i / 219 for i in range(220)]
+    closes += [100 - 10 * i / 19 for i in range(20)] + [90 + 2 * i / 11 for i in range(12)]
+    closes += [92.0] * 7 + [94.5]
+    volumes = [1_000_000] * 252 + [500_000] * 7 + [2_000_000]
+    newest = date(2026, 11, 13)
+    return [
+        dict(
+            date=(newest - timedelta(days=i)).isoformat(),
+            close=close,
+            high=close + 0.5,
+            low=close - 0.5,
+            volume=volume,
+        )
+        for i, (close, volume) in enumerate(zip(closes[::-1], volumes[::-1]))
+    ]
+
+
 def run(tmp, monkeypatch, top, symbols, enabled=True, *, missing_spy=False, observations_dir=None):
     calls = []
 
@@ -23,6 +42,8 @@ def run(tmp, monkeypatch, top, symbols, enabled=True, *, missing_spy=False, obse
 
     def bars(name, days):
         calls.append(name)
+        if name == "EARLY":
+            return {"historical": early_only_bars()[:days]}
         return {
             "historical": []
             if name == "GAP" or (missing_spy and name == "SPY")
@@ -87,6 +108,18 @@ def test_quiet(tmp_path, monkeypatch):
     assert obs["rows"][0]["evaluated"]
 
 
+def test_early_only_breakout_matches_report(tmp_path, monkeypatch):
+    _, report, obs = run(tmp_path, monkeypatch, 1, ["EARLY", "LOW"])
+    markdown = next(tmp_path.glob("vcp_screener_*.md")).read_text(encoding="utf-8")
+    assert "| EARLY | early | $92.50 |" in markdown
+    assert not report["results"][0]["breakout_today"]["triggered_today"]
+    rows = {r["symbol"]: r for r in obs["rows"]}
+    assert (rows["EARLY"]["status"], rows["EARLY"]["reason"]) == ("breakout", "early_entry_today")
+    assert rows["EARLY"]["early_entry_today"] is True
+    assert rows["EARLY"]["early_entry_level"] == 92.5
+    assert rows["LOW"]["early_entry_today"] is None and rows["LOW"]["early_entry_level"] is None
+
+
 def test_export_io_error_preserves_both_reports(tmp_path, monkeypatch, capsys):
     blocked = tmp_path / "existing-file"
     blocked.write_text("keep")
@@ -119,3 +152,15 @@ def test_missing_benchmark_keeps_only_known_sessions(tmp_path, monkeypatch):
 )
 def test_classification(analysis, expected):
     assert classify(None, None, analysis)[0] == expected
+
+
+@pytest.mark.parametrize(
+    ("pivot", "reason"), [(False, "early_entry_today"), (True, "pivot_cross_today")]
+)
+def test_early_trigger_outranks_setup_and_yields_to_pivot(pivot, reason):
+    analysis = {
+        "setup_candidate": {"candidate": True},
+        "early_entry": {"triggered_today": True},
+        "breakout_today": {"triggered_today": pivot},
+    }
+    assert classify(None, None, analysis) == ("breakout", reason)
