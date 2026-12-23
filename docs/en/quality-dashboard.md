@@ -17,14 +17,17 @@ Snapshot as of: `2026-12-22T14:10:04Z`
 
 ## Lifecycle
 
-| Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
+| Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 87 | 63 | 18 | 3 | 84 | 84 | 0 |
+| 87 | 63 | 18 | 3 | 83 | 83 | 0 |
+
+Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
 ## Test coverage
 
 - Aggregate coverage target: 75.0%
 - Aggregate coverage floor: 75.0%
+- Executable skills with tests: 100.0% (83/83)
 - Allowed failures: 0 (target 0)
 
 ## End-to-end replay
@@ -113,7 +116,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **manifoldbt Backtester** (`manifoldbt-backtester`) | beta | yes | yes | 87.8% |
 | **Market Breadth Analyzer** (`market-breadth-analyzer`) | production | yes | yes | 93.5% |
 | **Market Environment Analysis** (`market-environment-analysis`) | production | yes | yes | 88.3% |
-| **Market News Analyst** (`market-news-analyst`) | production | no | no | not yet measured |
+| **Market News Analyst** (`market-news-analyst`) | production | no | yes | not yet measured |
 | **Market Top Detector** (`market-top-detector`) | production | yes | yes | 88.1% |
 | **MT5 Robot Tester** (`mt5-robot-tester`) | beta | yes | yes | 79.0% |
 | **News Reaction Failure Analyzer** (`news-reaction-failure-analyzer`) | production | yes | yes | 79.3% |
@@ -124,10 +127,10 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Portfolio Manager** (`portfolio-manager`) | production | yes | yes | 97.6% |
 | **Position Sizer** (`position-sizer`) | production | yes | yes | 95.1% |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | production | yes | yes | 93.3% |
-| **Quant Method Selector** (`quant-method-selector`) | other (experimental) | yes | yes | not yet measured |
+| **Quant Method Selector** (`quant-method-selector`) | other (experimental) | no | yes | not yet measured |
 | **Relative Strength Ranker** (`relative-strength-ranker`) | beta | yes | yes | 86.2% |
 | **Residual Edge Analyzer** (`residual-edge-analyzer`) | beta | yes | yes | 82.4% |
-| **Scenario Analyzer** (`scenario-analyzer`) | production | no | no | not yet measured |
+| **Scenario Analyzer** (`scenario-analyzer`) | production | no | yes | not yet measured |
 | **Sector Analyst** (`sector-analyst`) | production | yes | yes | 80.1% |
 | **Signal Postmortem** (`signal-postmortem`) | production | yes | yes | 80.0% |
 | **Skill Designer** (`skill-designer`) | production | yes | yes | 100.0% |
@@ -151,7 +154,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | beta | yes | yes | 95.7% |
 | **Uptrend Analyzer** (`uptrend-analyzer`) | production | yes | yes | 91.9% |
 | **US Market Bubble Detector** (`us-market-bubble-detector`) | production | yes | yes | 96.2% |
-| **US Stock Analysis** (`us-stock-analysis`) | production | no | no | not yet measured |
+| **US Stock Analysis** (`us-stock-analysis`) | production | no | yes | not yet measured |
 | **US Undervalued Growth Screener** (`us-undervalued-growth-screener`) | beta | yes | yes | 80.4% |
 | **Value Dividend Screener** (`value-dividend-screener`) | production | yes | yes | 87.0% |
 | **VCP Intraday Entry** (`vcp-intraday-entry`) | beta | yes | yes | 87.0% |
