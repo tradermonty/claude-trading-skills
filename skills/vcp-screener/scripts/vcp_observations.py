@@ -29,7 +29,7 @@ def classify(reason, rejection, result):
 
 
 def export_observations(
-    directory, outcomes, rejected, analyses, eligible, histories, metadata, args
+    directory, outcomes, rejected, analyses, eligible, sessions, metadata, args
 ):
     """Do not infer observation availability from the last price bar."""
     lookup = {r["symbol"]: r for r in analyses}
@@ -39,11 +39,10 @@ def export_observations(
         result = lookup.get(symbol)
         status, code = classify(reason, rejected.get(symbol), result)
         r = result or {}
-        history = histories.get(symbol) or []
         rows.append(
             {
                 "symbol": symbol,
-                "session": history[0].get("date") if history else None,
+                "session": sessions.get(symbol),
                 "status": status,
                 "reason": code,
                 "evaluated": reason is None,
@@ -84,14 +83,16 @@ def export_observations(
     dest = Path(directory)
     dest.mkdir(parents=True, exist_ok=True)
     target = dest / f"vcp_observations_{run_id}.json"
-    with tempfile.NamedTemporaryFile(dir=dest, delete=False) as stream:
-        tmp = Path(stream.name)
-        try:
+    stream = tempfile.NamedTemporaryFile(dir=dest, delete=False)
+    tmp = Path(stream.name)
+    try:
+        with stream:
             payload["available_at"] = datetime.now(timezone.utc).isoformat()
             stream.write(json.dumps(payload, allow_nan=False).encode())
             stream.flush()
             os.fsync(stream.fileno())
-            os.replace(tmp, target)
-        finally:
-            tmp.unlink(missing_ok=True)
+        # Close the temporary file before renaming it on Windows.
+        os.replace(tmp, target)
+    finally:
+        tmp.unlink(missing_ok=True)
     return target
