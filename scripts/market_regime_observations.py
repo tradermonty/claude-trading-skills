@@ -297,6 +297,45 @@ def _availability(
     return report_available, available, ("operator_asserted" if asserted else "recorded_at")
 
 
+def _validate_report_timing(
+    skill: str,
+    report: dict,
+    *,
+    session: str | None,
+    available: datetime,
+) -> None:
+    """Reject reports that could not have existed at their asserted availability."""
+    metadata = report.get("metadata")
+    metadata = metadata if isinstance(metadata, dict) else {}
+    generated_at = parse_utc(metadata.get("generated_at"))
+    if generated_at is not None and generated_at > available:
+        raise InputError(f"{skill} report was generated after its available_at")
+
+    if session is None:
+        return
+    components = report.get("components")
+    components = components if isinstance(components, dict) else {}
+    if skill == "market-breadth-analyzer":
+        explicit_sessions = (
+            ("breadth_level_trend.date", components.get("breadth_level_trend"), "date"),
+            (
+                "metadata.data_freshness.latest_date",
+                metadata.get("data_freshness"),
+                "latest_date",
+            ),
+        )
+    else:
+        explicit_sessions = (
+            ("market_breadth.date", components.get("market_breadth"), "date"),
+            ("metadata.latest_data_date", metadata, "latest_data_date"),
+        )
+    for label, block, key in explicit_sessions:
+        if isinstance(block, dict) and key in block and block[key] != session:
+            raise InputError(
+                f"{skill} report {label} does not match data_provenance.as_of"
+            )
+
+
 def _run_id(provenance: Any) -> str | None:
     run_id = provenance.get("run_id") if isinstance(provenance, dict) else None
     return run_id if isinstance(run_id, str) and run_id else None
@@ -325,6 +364,7 @@ def build_records(
     report_available, available, basis = _availability(
         skill, retrieved, report_available_at, recorded_at
     )
+    _validate_report_timing(skill, report, session=session, available=available)
     flags = _provenance_flags(
         provenance,
         retrieved=retrieved,

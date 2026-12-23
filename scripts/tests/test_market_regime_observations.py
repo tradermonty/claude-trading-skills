@@ -149,6 +149,57 @@ def test_asserted_availability_cannot_precede_retrieval_or_be_future(tmp_path, c
     assert rec["recorded_at"] == "2026-12-18T23:00:00Z"
 
 
+def test_generation_time_cannot_follow_asserted_availability(tmp_path, capsys):
+    store = tmp_path / "obs.jsonl"
+    report = breadth_report()
+    report["metadata"] = {"generated_at": "2026-12-19T14:00:00Z"}
+    b = write(tmp_path / "b.json", report)
+    argv = [
+        "export",
+        "--store",
+        str(store),
+        "--breadth",
+        b,
+        "--report-available-at",
+        "2026-12-18T23:00:00Z",
+    ]
+    assert run(argv, capsys=capsys)[0] == 1
+    assert not store.exists()
+
+
+@pytest.mark.parametrize(
+    ("path", "field"),
+    [
+        (("components", "breadth_level_trend"), "date"),
+        (("metadata", "data_freshness"), "latest_date"),
+    ],
+)
+def test_breadth_session_fields_must_match_provenance(
+    tmp_path, capsys, path, field
+):
+    store = tmp_path / "obs.jsonl"
+    report = breadth_report()
+    target = report
+    for key in path:
+        target = target.setdefault(key, {})
+    target[field] = "2026-12-19"
+    b = write(tmp_path / "b.json", report)
+    argv = ["export", "--store", str(store), "--breadth", b]
+    assert run(argv, capsys=capsys)[0] == 1
+    assert not store.exists()
+
+
+def test_uptrend_session_fields_must_match_provenance(tmp_path, capsys):
+    store = tmp_path / "obs.jsonl"
+    report = uptrend_report()
+    report["components"]["market_breadth"]["date"] = "2026-12-19"
+    report["metadata"] = {"latest_data_date": "2026-12-18"}
+    u = write(tmp_path / "u.json", report)
+    argv = ["export", "--store", str(store), "--uptrend", u]
+    assert run(argv, capsys=capsys)[0] == 1
+    assert not store.exists()
+
+
 def test_later_revision_keeps_earlier_value_for_earlier_queries(tmp_path, capsys):
     store = tmp_path / "obs.jsonl"
     first = write(tmp_path / "b1.json", breadth_report(ma8=0.61))
