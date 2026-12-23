@@ -182,7 +182,7 @@ _CERTUTIL_FETCH = (
 _FETCH = (
     re.compile(r"\bfetch\s+(?=-|\S*[/\\:'\"])"),
     re.compile(r"\s(?:-\w*o\S*|--output(?![\w-]))"),
-    _SENTENCE_STOP,
+    _COMMAND_STOP,
 )
 _FETCH_URL = (
     re.compile(r"(?:^|[;&|(])\s*fetch\s+(?=-|\S*[/\\:])"),
@@ -204,6 +204,7 @@ def _paired(text, rule):
         return []
     stops = [m.start() for m in stop_re.finditer(text)]
     quotes = [m.start() for m in _QUOTE_MARK.finditer(text)]
+    apostrophes = [i for i, c in enumerate(text) if c == "'"]
     found = set()
     for flag in flag_re.finditer(text):
         i = bisect.bisect_left(names, flag.start()) - 1
@@ -211,7 +212,8 @@ def _paired(text, rule):
             continue
         name, at = names[i], flag.start()
         quoted = bisect.bisect_right(quotes, name) < bisect.bisect_left(quotes, at)
-        if quoted or bisect.bisect_right(stops, name) == bisect.bisect_left(stops, at):
+        paired = bisect.bisect_left(apostrophes, at) - bisect.bisect_right(apostrophes, name) >= 2
+        if quoted or paired or bisect.bisect_right(stops, name) == bisect.bisect_left(stops, at):
             found.add(name)
     return sorted(found)
 
@@ -399,11 +401,11 @@ _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")
 
 
-_URL = re.compile(r"(?:https?|ftp)://[^\s\"'<>`]{1,4000}+")
+_URL = re.compile(r"([\"'])(?:https?|ftp)://[^\s\"'<>`]{1,4000}+\1")
 
 
 def _mask_queries(text):
-    """Replace & inside a URL with its escape, since there it does not end a command."""
+    """Replace & inside a quoted URL with its escape, since there it ends no command."""
     return _URL.sub(lambda m: m.group().replace("&", "%26"), text)
 
 
