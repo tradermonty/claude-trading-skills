@@ -339,6 +339,23 @@ def _prefixed_run(text, named_at, pos, wrapped):
     return bool(local) and named_at <= pos
 
 
+def _later_run(text, named_at, start):
+    """True if any word of the wrapped command from start runs a command.
+
+    The wrapper grammar may read a runnable word as an option value, or stop at
+    an operand it does not know, such as timeout .5. So every word up to the
+    end of the command, within 64 words and 1000 characters, is checked.
+    """
+    end = _COMMAND_END.search(text, start, start + 1000)
+    end = end.start() if end else min(len(text), start + 1000)
+    for count, word in enumerate(_ARG_WORD.finditer(text, start, end)):
+        if count >= 64:
+            return True
+        if _prefixed_run(text, named_at, word.start(), False):
+            return True
+    return False
+
+
 def _unparsed_prefix(text, first):
     """True if a command prefix after the download does not parse.
 
@@ -353,7 +370,7 @@ def _unparsed_prefix(text, first):
         pos = at.end()
         if pos < done:
             continue
-        wrapped = False
+        wrapped = None
         for units in range(65):
             if _ASSIGN_NEXT.match(text, pos):
                 unit = _ASSIGN_UNIT.match(text, pos)
@@ -362,10 +379,13 @@ def _unparsed_prefix(text, first):
             else:
                 unit = _WRAPPER_UNIT.match(text, pos)
                 if not unit:
-                    if units and _prefixed_run(text, named_at, pos, wrapped):
+                    if units and _prefixed_run(text, named_at, pos, wrapped is not None):
+                        return True
+                    if wrapped is not None and _later_run(text, named_at, wrapped):
                         return True
                     break
-                wrapped = True
+                if wrapped is None:
+                    wrapped = pos
                 after = _SPACES.match(text, unit.end()).end()
                 if text.startswith("-", after):
                     return True
@@ -461,6 +481,8 @@ _PREFIXED_RUN = re.compile(
 )
 _PREFIXED_LOCAL = re.compile(rf"{_OPEN}(?:{_RUN_INTERP})(?![\w-])(?!:)")
 _WORD = re.compile(r"[^\s;&|()]*")
+_ARG_WORD = re.compile(r"[^\s;&|()]++")
+_COMMAND_END = re.compile(r"[;&|()\r\n]")
 _ASSIGN_UNIT = re.compile(rf"\w{{1,64}}=(?>{_ASSIGN_VALUE}{{0,200}})(?=\s|[;&|)]|$)")
 _WRAPPER_UNIT = re.compile(
     r"(?:(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"
