@@ -121,6 +121,7 @@ def _find_by_fingerprint(state_dir: Path, fingerprint: str) -> str | None:
     index = _load_index(state_dir)
     for tid, entry in index.get("theses", {}).items():
         if entry.get("origin_fingerprint") == fingerprint:
+            _safe_thesis_path(state_dir, tid)
             return tid
     # Always fall back to YAML scan (index may be partial)
     for yaml_path in state_dir.glob("th_*.yaml"):
@@ -129,8 +130,10 @@ def _find_by_fingerprint(state_dir: Path, fingerprint: str) -> str | None:
         try:
             thesis = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
             if thesis and thesis.get("origin_fingerprint") == fingerprint:
-                return thesis["thesis_id"]
-        except (OSError, UnicodeDecodeError, yaml.YAMLError, KeyError):
+                candidate = thesis["thesis_id"]
+                _safe_thesis_path(state_dir, candidate)
+                return candidate
+        except (OSError, UnicodeDecodeError, yaml.YAMLError, KeyError, ValueError):
             continue
     return None
 

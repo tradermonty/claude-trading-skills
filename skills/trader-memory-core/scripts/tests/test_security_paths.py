@@ -134,6 +134,63 @@ def test_fingerprint_fallback_skips_symlinked_thesis(tmp_path):
     assert store._find_by_fingerprint(state, fingerprint) is None
 
 
+def test_fingerprint_lookup_rejects_malicious_index_id(tmp_path):
+    state = tmp_path / "state"
+    tid = store.register(state, _make_thesis_data())
+    fingerprint = store.get(state, tid)["origin_fingerprint"]
+    (state / store.INDEX_FILE).write_text(
+        json.dumps({"version": 1, "theses": {"../secret": {"origin_fingerprint": fingerprint}}}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="Invalid thesis ID"):
+        store._find_by_fingerprint(state, fingerprint)
+    with pytest.raises(ValueError, match="Invalid thesis ID"):
+        store.register(state, _make_thesis_data())
+    assert not (tmp_path / "secret.yaml").exists()
+
+
+def test_fingerprint_lookup_skips_malicious_yaml_thesis_id(tmp_path):
+    state = tmp_path / "state"
+    tid = store.register(state, _make_thesis_data())
+    thesis = store.get(state, tid)
+    fingerprint = thesis["origin_fingerprint"]
+    (state / f"{tid}.yaml").unlink()
+    (state / store.INDEX_FILE).write_text(
+        json.dumps({"version": 1, "theses": {}}), encoding="utf-8"
+    )
+    thesis["thesis_id"] = "../secret"
+    bad_yaml = state / "th_bad_div_20260101_abcd.yaml"
+    bad_yaml.write_text(yaml.safe_dump(thesis), encoding="utf-8")
+
+    assert store._find_by_fingerprint(state, fingerprint) is None
+
+
+def test_writer_rejects_symlinked_index_before_changes(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    outside = tmp_path / "outside-index.json"
+    outside.write_text(json.dumps({"version": 1, "theses": {}}), encoding="utf-8")
+    _symlink_or_skip(state / store.INDEX_FILE, outside)
+
+    with pytest.raises(ValueError, match="Invalid thesis index path"):
+        store.register(state, _make_thesis_data())
+    assert outside.read_text(encoding="utf-8") == json.dumps({"version": 1, "theses": {}})
+
+
+def test_validate_state_rejects_symlinked_lock(tmp_path):
+    state = tmp_path / "state"
+    store.register(state, _make_thesis_data())
+    (state / ".lock").unlink()
+    outside = tmp_path / "outside.lock"
+    outside.write_text("ORIGINAL", encoding="utf-8")
+    _symlink_or_skip(state / ".lock", outside)
+
+    with pytest.raises(ValueError, match="symbolic link"):
+        store.validate_state(state)
+    assert outside.read_text(encoding="utf-8") == "ORIGINAL"
+
+
 def test_malicious_index_ids_fail_closed_in_review_paths(tmp_path):
     state, secret = _state_with_secret(tmp_path)
     entry = {
