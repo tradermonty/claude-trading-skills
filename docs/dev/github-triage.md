@@ -102,7 +102,9 @@ is held.
 -decode` is held when any shell or interpreter command appears in the same text,
 before or after it. The decode flag must be in the same command as the decoder,
 with any number of options or operands between them. For base64 a sentence end
-also ends the command, so `base64 in the report. Use date -d` is prose. A shell named anywhere that
+also ends the command unless the flag is piped on, so `base64 in the report. Use
+date -d` is prose. A quote between a command and its flag may hide a separator,
+so they still pair. A shell named anywhere that
 reads a substitution or here-string with a decoder inside it is held, including
 nested substitutions.
 

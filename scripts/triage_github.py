@@ -138,7 +138,6 @@ _RUN_LOCAL = re.compile(rf"\s+(?:-m\s+json\.tool\b|{_REPO_SCRIPT})")
 _ACTIVATE = re.compile(r"(?:source|\.)\s+\.?[\w.-]*/(?:bin|scripts)/activate(?=[\s;&|)]|$)")
 _DOWNLOAD_AT = re.compile(
     rf"\b{_DOWNLOAD}\b|\b(?:bitsadmin|wget2|aria2c|downloadfile|start-bitstransfer)\b"
-    r"|\bfetch\s+(?:-\S{1,64}+\s+){0,8}-\w*o\b"
 )
 # A script name, a name built from a variable, or a command that unpacks or patches
 # files means a later repository script may not be the reviewed one.
@@ -161,6 +160,11 @@ _COMMAND_STOP = re.compile(r"[;&|]")
 _SENTENCE_STOP = re.compile(r"[;&|]|[.!?]\s")
 _DECODERS = (
     (re.compile(r"\bbase64\b"), re.compile(r"\s(?:-\w*d\w*|--decode)\b"), _SENTENCE_STOP),
+    (
+        re.compile(r"\bbase64\b"),
+        re.compile(r"\s(?:-\w*d\w*|--decode)\b(?=[^;&|]{0,500}\|)"),
+        _COMMAND_STOP,
+    ),
     (re.compile(r"\bopenssl\s+(?:base64|enc)\b"), re.compile(r"\s-d\b"), _COMMAND_STOP),
     (re.compile(r"\bxxd\b"), re.compile(r"\s-\w*r"), _COMMAND_STOP),
     (
@@ -174,6 +178,7 @@ _CERTUTIL_FETCH = (
     re.compile(r"\s[-/]urlcache\b"),
     _COMMAND_STOP,
 )
+_FETCH = (re.compile(r"\bfetch\b"), re.compile(r"\s-\w*o\b"), _COMMAND_STOP)
 _LOADER = (
     re.compile(r"\b(?:mshta|msiexec|regsvr32|rundll32)(?:\.exe)?\b"),
     re.compile(r"https?://"),
@@ -188,13 +193,16 @@ def _paired(text, rule):
     if not names:
         return []
     stops = [m.start() for m in stop_re.finditer(text)]
+    quotes = [i for i, c in enumerate(text) if c in "'\""]
     found = set()
     for flag in flag_re.finditer(text):
         i = bisect.bisect_left(names, flag.start()) - 1
-        if i >= 0 and bisect.bisect_right(stops, names[i]) == bisect.bisect_left(
-            stops, flag.start()
-        ):
-            found.add(names[i])
+        if i < 0:
+            continue
+        name, at = names[i], flag.start()
+        quoted = bisect.bisect_right(quotes, name) < bisect.bisect_left(quotes, at)
+        if quoted or bisect.bisect_right(stops, name) == bisect.bisect_left(stops, at):
+            found.add(name)
     return sorted(found)
 
 
@@ -246,7 +254,9 @@ def _quoted_reach(text, quote):
 
 def _remote_run(text):
     downloads = sorted(
-        [m.start() for m in _DOWNLOAD_AT.finditer(text)] + _paired(text, _CERTUTIL_FETCH)
+        [m.start() for m in _DOWNLOAD_AT.finditer(text)]
+        + _paired(text, _CERTUTIL_FETCH)
+        + _paired(text, _FETCH)
     )
     if not downloads:
         return False
@@ -328,7 +338,9 @@ _ASSIGN_RUN = re.compile(
     rf"(?:{_RUN_SHELL}|{_RUN_INTERP})(?![\w-])(?!:)"
 )
 # An assignment too long to parse in a command position fails closed.
-_LONG_ASSIGN = re.compile(r"(?:&&?|\|\|?|;)\s*\w{1,64}=\S{200}")
+_LONG_ASSIGN = re.compile(
+    r"(?:&&?|\|\|?|;)\s*\w{1,64}=(?:\S{200}|\S{0,200}\"[^\"]{200}|\S{0,200}'[^']{200})"
+)
 _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")
 
