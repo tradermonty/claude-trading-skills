@@ -83,7 +83,13 @@ where it could be a saved file name. Activating a virtual environment after a
 download is held, since an archive could have replaced the script. A path
 followed by `:` or `?`, a single-segment path such as a `/compact` slash command,
 an API path such as `/stable/profile` and a path in a Markdown table cell are not
-treated as commands. Code that fetches or decodes inside an interpreter, such as
+treated as commands. Variable assignments, wrappers such as `env`, `timeout` or
+`setsid`, `eval`, `>(...)` and Windows variables such as `$env:TEMP\` or
+`%TEMP%\` do not hide a command. A quoted `-c` operand reaches its closing quote
+across separators. Unpacking an archive or applying a patch after a download
+removes the repository script exemption. A shell named anywhere that reads a
+substitution or here-string holding decoded data is held. A bare relative path
+such as `dir/tool` is not treated as a command. Code that fetches or decodes inside an interpreter, such as
 `python3 -c "exec(urlopen(...).read())"`, and other decoders such as `uudecode`
 or `gzip -d` piped to a shell, are not detected. A warning
 such as "never share your API key" is not a credential request, but only a
