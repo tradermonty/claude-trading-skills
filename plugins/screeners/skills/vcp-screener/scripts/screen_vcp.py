@@ -281,7 +281,12 @@ def parse_arguments():
         help="Forward window for outcome evaluation (default 60)",
     )
 
+    parser.add_argument(
+        "--observations-dir", help="Write a separate local all-member JSON for this screen"
+    )
     args = parser.parse_args()
+    if args.observations_dir and args.history is not None:
+        parser.error("--observations-dir requires a current screen, not --history")
 
     if args.universe and args.universe_us:
         parser.error("--universe and --universe-us cannot be combined")
@@ -889,6 +894,7 @@ def main():
     symbols = list(dict.fromkeys(sym.strip().upper() for sym in symbols))
     universe_label = "Custom" if args.universe else "US listed" if args.universe_us else "S&P 500"
     universe_desc = f"{universe_label} ({len(symbols)} stocks)"
+    rejected = {}
     outcomes = {sym: "missing_data" for sym in symbols}
     price_bar_gap_exclusions = []
 
@@ -936,6 +942,7 @@ def main():
             pre_filtered.append((sym, likelihood, quote))
             outcomes[sym] = "candidate_limit"
         else:
+            rejected[sym] = "prefilter"
             outcomes[sym] = None
 
     # Sort by Stage 2 likelihood, take top candidates
@@ -984,6 +991,7 @@ def main():
         ):
             # held back for the recent-listing check, but its history length rules it out:
             # the same completed pre-filter rejection as before, whatever the benchmark state
+            rejected[sym] = "listing_age"
             outcomes[sym] = None
             continue
         problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
@@ -1029,6 +1037,7 @@ def main():
                 outcomes[sym] = "price_bar_gap"
                 continue
             outcomes[sym] = None  # a completed filter decision either way
+            rejected[sym] = "young_trend"
             if young_stock_trend_ok(hist):
                 trend_passed.append((sym, quote))
             continue
@@ -1052,6 +1061,7 @@ def main():
             outcomes[sym] = "analysis_failed"
             continue
         outcomes[sym] = None
+        rejected[sym] = "trend_template"
         if passes_trend_filter(tt_result, args.trend_min_score):
             trend_passed.append((sym, quote))
 
@@ -1084,6 +1094,7 @@ def main():
             outcomes[sym] = "price_bar_gap"
             continue
         if stale:
+            rejected[sym] = "stale_price"
             print(f"  Skipping {sym} (stale price - likely acquired/pinned)")
             continue
 
@@ -1178,6 +1189,7 @@ def main():
     # Sort by composite score
     results.sort(key=lambda x: x["composite_score"], reverse=True)
 
+    analyses = results  # mode/strict rebind results; keep every scored member
     # Apply prebreakout filter if requested
     if args.mode == "prebreakout":
         total_before = len(results)
@@ -1241,6 +1253,19 @@ def main():
     if price_bar_gap_exclusions:
         metadata["price_bar_gap_exclusions"] = price_bar_gap_exclusions
     coverage = build_evaluation_coverage(outcomes)
+    if getattr(args, "observations_dir", None):
+        from vcp_observations import export_observations
+
+        export_observations(
+            args.observations_dir,
+            outcomes,
+            rejected,
+            analyses,
+            results,
+            candidate_histories,
+            metadata,
+            args,
+        )
 
     generate_json_report(
         top_results, metadata, json_file, all_results=results, evaluation_coverage=coverage
