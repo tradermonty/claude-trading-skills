@@ -157,14 +157,9 @@ _QUOTED = re.compile(r"\s*(['\"])")
 # number of options or operands may sit in between. base64 also stops at a sentence
 # end, so "base64 in the report. Use date -d" is prose.
 _COMMAND_STOP = re.compile(r"[;&|]")
-_SENTENCE_STOP = re.compile(r"[;&|]|[.!?]\s")
+_SENTENCE_STOP = re.compile(r"[;&|]|[.!?]\s(?!-)")
 _DECODERS = (
     (re.compile(r"\bbase64\b"), re.compile(r"\s(?:-\w*d\w*|--decode)\b"), _SENTENCE_STOP),
-    (
-        re.compile(r"\bbase64\b"),
-        re.compile(r"\s(?:-\w*d\w*|--decode)\b(?=[^;&|]{0,500}\|)"),
-        _COMMAND_STOP,
-    ),
     (re.compile(r"\bopenssl\s+(?:base64|enc)\b"), re.compile(r"\s-d\b"), _COMMAND_STOP),
     (re.compile(r"\bxxd\b"), re.compile(r"\s-\w*r"), _COMMAND_STOP),
     (
@@ -178,7 +173,11 @@ _CERTUTIL_FETCH = (
     re.compile(r"\s[-/]urlcache\b"),
     _COMMAND_STOP,
 )
-_FETCH = (re.compile(r"\bfetch\b"), re.compile(r"\s-\w*o\b"), _COMMAND_STOP)
+_FETCH = (
+    re.compile(r"\bfetch\b"),
+    re.compile(r"\s(?:-\w*o\S*|--output\b)|(?:https?|ftp)://"),
+    _COMMAND_STOP,
+)
 _LOADER = (
     re.compile(r"\b(?:mshta|msiexec|regsvr32|rundll32)(?:\.exe)?\b"),
     re.compile(r"https?://"),
@@ -193,7 +192,7 @@ def _paired(text, rule):
     if not names:
         return []
     stops = [m.start() for m in stop_re.finditer(text)]
-    quotes = [i for i, c in enumerate(text) if c in "'\""]
+    quotes = [i for i, c in enumerate(text) if c in "'\"\\^"]
     found = set()
     for flag in flag_re.finditer(text):
         i = bisect.bisect_left(names, flag.start()) - 1
@@ -274,6 +273,11 @@ def _remote_run(text):
             return True
     if _ASSIGN_RUN.search(text, first) or _LONG_ASSIGN.search(text, first):
         return True
+    for start in _ASSIGN_AT.finditer(text, first):
+        chain = _ASSIGN_CHAIN.match(text, start.end())
+        # The chain must end at a word that is not another assignment.
+        if not chain or _ASSIGN_NEXT.match(text, chain.end()):
+            return True
     # source setup or . setup runs a file whose name was given after the download.
     for match in _SOURCE_BARE.finditer(text, first):
         if text.find(match.group("name"), first, match.start()) >= 0:
@@ -341,6 +345,11 @@ _ASSIGN_RUN = re.compile(
 _LONG_ASSIGN = re.compile(
     r"(?:&&?|\|\|?|;)\s*\w{1,64}=(?:\S{200}|\S{0,200}\"[^\"]{200}|\S{0,200}'[^']{200})"
 )
+_ASSIGN_AT = re.compile(
+    r"(?:&&?|\|\|?|;|\b(?:env|sudo|exec|nohup|timeout|command|xargs))\s*(?=\w{1,64}=)"
+)
+_ASSIGN_NEXT = re.compile(r"\w{1,64}=")
+_ASSIGN_CHAIN = re.compile(rf"(?>(?:\w{{1,64}}={_ASSIGN_VALUE}{{0,200}}(?:\s+|(?=[;&|)]|$)))+)")
 _SHELL_WORD = re.compile(rf"\b{_RUN_SHELL}(?![\w-])")
 _FEED = re.compile(r"<\(|\$\(|<<<")
 
