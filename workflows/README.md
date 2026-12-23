@@ -130,6 +130,58 @@ delivered to trader-memory-core**. The data is fictional and is not today's
 market or a buy/sell signal. See the guide for artifact integrity checks,
 interruption recovery, and the optional two-day decision diff.
 
+### Offline observations / 保存済みレポートの観測記録
+
+From the repository root, supply each pair of original JSON files with the
+timestamp when **both exact files** were first observed, from a trusted capture
+log. Use the same explicit `--run-id` for both analyzers at collection time.
+Example with fictional receipts for two versions of one session:
+
+```bash
+python -m scripts.export_market_observations \
+  --pair 2026-01-05T21:10:00Z a/breadth.json a/uptrend.json \
+  --pair 2026-01-05T22:00:00Z b/breadth.json b/uptrend.json \
+  --as-of 2026-01-05T21:30:00Z > observations.jsonl
+```
+
+Only the first pair qualifies here. Omit `--as-of` for an audit including
+flagged inputs. Use `unknown` for an undocumented receipt. Never backdate a
+download from the filename, business date, file mtime or local generation
+time. The receipt is a caller assertion, not proof of historical availability.
+Provider publication and auxiliary source dates are unknown. No network or
+workflow state is used.
+
+JSONL v1.0 has four rows per pair. `breadth_8ma` (smoothed breadth, not
+unsmoothed daily breadth) and `uptrend_ratio` (all worksheet) are fractions
+from 0 to 1. `breadth_composite` and `uptrend_composite` are 0–100 points.
+Each row includes its definition, unit, value or null with a missing reason,
+source session, run ID, coverage, UTC retrieval and observation times, null
+provider publication time, flags and source SHA-256. The revision ID hashes
+the two concatenated hex digests in argument order. Identical pairs retain
+the earliest valid receipt per invocation. All eligible revisions are returned,
+including ties. Group by revision before comparing observations.
+
+`available_at` is the verified pair receipt (null for flagged pairs).
+The inclusive cutoff requires retrieval by receipt and receipt by cutoff.
+Duplicate JSON keys stop the export. Dates in the primary component and
+report metadata must agree with provenance when present. Ambiguous report
+types, mixed runs, inconsistent sessions, missing provenance, malformed or incomplete
+coverage and stale inputs are audit-only. Age is evaluated at cutoff or, for
+audit, receipt (`--max-age-days` defaults to 3 calendar days in the source zone).
+
+上の例では、取得時に両方の分析へ同じ `--run-id` を指定し、各版の
+JSON 2件がそろった時刻を収集ログから渡します。21時30分 UTC 時点では
+初版だけが対象です。確認時刻が不明なら `unknown` を指定してください。
+営業日、ファイル名、ローカル生成時刻から公開時刻を推定しません。
+入力時刻の正しさは収集側で保証する必要があります。
+
+`--as-of` を省くと監査用に全版を出力します。実行IDや対象日の不一致、
+出所不明、評価漏れ、鮮度超過（既定は暦日で3日）はフラグを付けて
+時点検索から除外します。指標本体やメタデータの対象日も出所情報と照合し、
+JSON のキーが重複していれば処理を中止します。JSONL 1.0 は各版4行で、騰落指数の8日移動平均と
+上昇トレンド比率（0～1）、それぞれの総合点（0～100）を区別します。
+欠損は理由付きの null です。同一の組は重複を除き、改訂版は別々に残します。
+
 ### Manual execution
 
 For live market analysis and all other workflows, follow the manifest manually:

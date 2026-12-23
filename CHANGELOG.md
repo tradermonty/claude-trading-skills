@@ -5,7 +5,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 ## [Unreleased]
 
 - VCP Screener: opt-in `--observations-dir` exports per-symbol evaluations before top-N truncation, including exclusions and unavailable inputs (#1256).
-
+- Market Regime Daily: export saved breadth and uptrend report pairs as versioned JSONL, with optional as-of filtering and revision tracking (#1255).
 - GitHub triage filter: after a download, a shell, interpreter, `source`, `chmod +x`, a path or a Windows executable is held at any distance, including behind wrappers, assignments, quotes and shell keywords. A decoder whose decode flag belongs to it is held when a shell or interpreter is in the same text. More download commands, shells and Windows loader forms are covered, and the known gaps are listed in `docs/dev/github-triage.md` (#1253).
 - us-undervalued-growth-screener: `--max-api-calls 0` now stops with `max_api_calls must be positive` (exit 1) before any API call. It used to run with the configured budget, 350 by default (#1251). Rebuilt the package and plugin copy.
 - kanchi-dividend-sop: `build_entry_signals.py` emits the `evaluation_coverage` block for the requested tickers. A ticker counts as evaluated when Step 1 rejects it on measured evidence or Step 5 computes `TRIGGERED` or `WAIT`; every other row names its `not_evaluated_reason`. An incomplete run without a `TRIGGERED` ticker is undetermined. Signals, verdicts, order gates and exit codes are unchanged (Refs #923). Rebuilt the package and plugin copy.
