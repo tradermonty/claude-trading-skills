@@ -344,10 +344,18 @@ def _later_run(text, named_at, start):
 
     The wrapper grammar may read a runnable word as an option value, or stop at
     an operand it does not know, such as timeout .5. So every word up to the
-    end of the command, within 64 words and 1000 characters, is checked.
+    end of the command, within 64 words and 1000 characters, is checked. A
+    longer command, or one whose end a quote, escape, substitution or redirect
+    may hide, fails closed.
     """
-    end = _COMMAND_END.search(text, start, start + 1000)
-    end = end.start() if end else min(len(text), start + 1000)
+    window = start + 1000
+    found = _COMMAND_END.search(text, start, window)
+    if not found and window < len(text):
+        return True
+    end = found.start() if found else len(text)
+    # A quote, escape, substitution or redirect may hide the real command end.
+    if _SPAN_RISK.search(text, start, end + 1):
+        return True
     for count, word in enumerate(_ARG_WORD.finditer(text, start, end)):
         if count >= 64:
             return True
@@ -483,6 +491,7 @@ _PREFIXED_LOCAL = re.compile(rf"{_OPEN}(?:{_RUN_INTERP})(?![\w-])(?!:)")
 _WORD = re.compile(r"[^\s;&|()]*")
 _ARG_WORD = re.compile(r"[^\s;&|()]++")
 _COMMAND_END = re.compile(r"[;&|()\r\n]")
+_SPAN_RISK = re.compile(r"[\"'\\<>`]|\$\(")
 _ASSIGN_UNIT = re.compile(rf"\w{{1,64}}=(?>{_ASSIGN_VALUE}{{0,200}})(?=\s|[;&|)]|$)")
 _WRAPPER_UNIT = re.compile(
     r"(?:(?:env|exec|nohup|time|command|builtin|xargs|nice|sudo|doas|then|do|else|elif|if"
