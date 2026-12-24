@@ -907,8 +907,8 @@ skills:
       value: passed
       rationale: "thesis.schema.json validation, financial inputs, equity and futures lifecycles, ingest, review, CLI and concurrent store tests passed. The export checks full records against the index and account map and verifies remaining shares by rounding after each trim. Tests assert the exact JSON snapshot, fractional remainders, the verified empty case, error handling, unchanged inputs and refusal to overwrite a previous export. Path security regressions cover traversal IDs, symlinked thesis files/indexes/state locks and symlinked journal outputs."
       evidence:
-      - inputs_sha256: 83b82c1149a0306805169d8a85e3d6f7ce5d129ca29055026644b758a4a66a81  # pragma: allowlist secret
-      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 936 passed on Python 3.12.13 with pytest 9.2.0, run in two halves)
+      - inputs_sha256: c73d1446f3f9153c123e0151fd7d1ed0ab622fc1c2e9f0e3e911a5f5c8efb9f7  # pragma: allowlist secret
+      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 950 passed on Python 3.12.13 with pytest 9.2.0)
       - tests: skills/trader-memory-core/scripts/tests/test_export_memory_positions.py (36 cases), test_thesis_store.py and test_thesis_store_futures.py (#1189 partial-close invalidation regressions), test_security_paths.py (path traversal/symlink regressions), and the existing suite including test_issue847_index_consistency.py
       - export_memory_positions_sha256: 95b52c36a9d35bf4706367d0571d50840cd6546b75fe201c85a11b9b23909169  # pragma: allowlist secret
       - test_export_memory_positions_sha256: 6b16cb03a16acf26b543620118792e3bda0c37ee5fec78a22056295ae27b7ab5  # pragma: allowlist secret
@@ -916,14 +916,14 @@ skills:
       - thesis_store_sha256: 30f59519e6ca1253ff928cd78ed611c12ca7432424118037941876b582f1c054  # pragma: allowlist secret
       - locking_sha256: 1bfa6114f94f8ed74a8815759431345c00d8c573c5900c107568339918edefb7  # pragma: allowlist secret
       - persistence_sha256: f1abc88c4ba547686b5006b4e525ece23490e0fe92489766afb4e819c60e7904  # pragma: allowlist secret
-      - thesis_review_sha256: 8de9bb91cf4d48f06dc2b16ec5600661047232e9d3a09bf014e52caa4c0f11d6  # pragma: allowlist secret
+      - thesis_review_sha256: 95f1f8a7f7ccd1a24b1c1c6529a8a2763738390f20caf1cf3d926249c9cdd239  # pragma: allowlist secret
       - positions_equity_sha256: 5895b827e006e3b89c3977f360320f906e75bcfdaf08c0a6f0e4d29fc73ef1b6  # pragma: allowlist secret
       - positions_futures_sha256: cde6e9aa486f97dd32f9868214a522095550013f7efd8178f374bb47163b9340  # pragma: allowlist secret
       - validation_sha256: d61b598834a3404929c48846506268229cdd70afe5d9b60c6fb6c0b5f9c0a6bc  # pragma: allowlist secret
       - thesis_schema_sha256: 119bd21c28fc5d6ca23cf0a303f8129082d3e6a78160c8e34ec72e53b5c08483  # pragma: allowlist secret
       - queries_sha256: 6bef1c75805424d5623e64bb820c1cdbb552e39dd4d6abb2f97bd872366ed219  # pragma: allowlist secret
-      - assessed_commit: 9613bdbf54cd17577cc0b855a0b0662f1f630194  # pragma: allowlist secret
-      - assessed_change: Win rates count only P&L above zero, with regressions in test_thesis_review.py for breakeven, rounded and trimmed trades; assessed after merging PR 1281.
+      - assessed_commit: 2145e571dff8f695ff5bfac9425c6102a66947e3  # pragma: allowlist secret
+      - assessed_change: Win rates take the sign from the recorded prices when a record without a position stores zero dollars, and trades with dollars but no percentage are counted as left out; regressions in test_thesis_review.py.
       - assessed_date: '2026-12-24'
     workflow_contract:
       value: passed
