@@ -121,9 +121,14 @@ The nightly job is fail-closed since #349, so a skill `fail` or a runner crash
 turns the scheduled run red. It does not unpack `.skill` archives; the existing
 runner executes checkout scripts with isolated declared dependencies.
 
-The remaining #507 work includes per-skill HTTP fault injection and redaction,
-keyless optional-provider runs, archive execution, calendar/intraday replays,
-and sampled LLM checks. No scheduled or live run is claimed here.
+The #507 FMP fault-injection and redaction tests cover all 20 FMP-required
+skills (17 production and 3 beta) with 429, timeout and empty-result responses,
+checking the documented exit codes and scanning stdout, stderr and every generated
+report file for the API key. Run them with
+`python -m pytest -q scripts/tests/test_fmp_required_fault_injection.py`.
+Keyless optional-provider runs are covered by `keyless-nightly.yml` (#1262).
+Remaining #507 work includes archive execution, calendar/intraday replays, and
+sampled LLM checks. No scheduled or live run is claimed here.
 
 ## Python-specific public FINVIZ fallback (#671)
 
