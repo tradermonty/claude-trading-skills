@@ -116,6 +116,7 @@ def outcome(row, *, listing="in_scope", decision=None, targets=(), failures=None
         # Normalization is valid, but growth cannot be measured.
         ([estimate(2026, 2.0)], {}, "insufficient_history"),
         ([estimate(2026, 2.0), estimate(2027, 2.2), estimate(2028, None)], {}, "missing_data"),
+        ([*GROWING[:2], estimate(2028, 0.0, numAnalystsEps=0)], {}, "missing_data"),
         # Growth is unmeasured, but another measured value already decides.
         ([estimate(2026, 2.0)], {"price": 200.0}, None),
         ([estimate(2026, 2.0), estimate(2027, 1.0), estimate(2028, -1.0)], {}, None),

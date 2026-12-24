@@ -56,6 +56,11 @@ def fetch_annual_estimates(
     return result["rows"]
 
 
+def _placeholder(eps: Any, analyst_count: Any) -> bool:
+    """A blank or zero EPS without analysts is an empty provider row, not a consensus."""
+    return eps is None or (eps == 0 and analyst_count is None)
+
+
 def _growth_gap(row: Mapping[str, Any], config: Mapping[str, Any]) -> str | None:
     """Why a valid FY1 estimate still cannot be placed in, or kept out of, a lane."""
     if _first_number(row, "eps_growth_pct", "per_share_growth_pct") is not None:
@@ -66,8 +71,11 @@ def _growth_gap(row: Mapping[str, Any], config: Mapping[str, Any]) -> str | None
     periods = row.get("estimate_periods") or []
     if len(periods) < 2:
         return "insufficient_history"
-    end_eps = _first_number(periods[min(len(periods), 3) - 1], "eps_avg")
-    return None if end_eps is not None and end_eps <= 0 else "missing_data"
+    end = periods[min(len(periods), 3) - 1]
+    end_eps = _first_number(end, "eps_avg")
+    if _placeholder(end_eps, end.get("eps_analyst_count")) or end_eps > 0:
+        return "missing_data"
+    return None
 
 
 def _normalization_gap(row: Mapping[str, Any]) -> str | None:
@@ -80,8 +88,7 @@ def _normalization_gap(row: Mapping[str, Any]) -> str | None:
         return "invalid_data"
     if "fy1_estimate_unavailable" in reasons:
         return "insufficient_history" if row.get("fy0_period_end") else "missing_data"
-    # A blank or all-zero placeholder row without analysts is not a consensus.
-    if raw.get("eps") is None or (raw["eps"] == 0 and raw.get("analyst_count") is None):
+    if _placeholder(raw.get("eps"), raw.get("analyst_count")):
         return "missing_data"
     measured = reasons & {
         "fy1_eps_range_crosses_zero",
