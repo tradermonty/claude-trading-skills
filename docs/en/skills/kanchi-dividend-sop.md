@@ -130,7 +130,7 @@ dividends. Specials are classified once on the full history as of the run date, 
 `order_ready` still needs a `CLEAN_CONFIRMED` event scan (`--events-json`) and
 sourced adjusted EPS or the sector metric (`--financials-json`).
 
-The JSON report carries a top-level `evaluation_coverage` block: `universe_size`, `evaluated`, `not_evaluated`, `not_evaluated_reasons` and `verdict` (`complete`, `partial` or `not_evaluable`). A ticker is evaluated when Step 1 rejects it on measured evidence or Step 5 computes `TRIGGERED` or `WAIT`; any other row names its `not_evaluated_reason`. Markdown and stdout show evaluated / total and the reasons. An incomplete run without a `TRIGGERED` ticker is **undetermined**, not a day without entries. Payout safety and the event scan are not counted; `order_ready` still covers them.
+The JSON report carries a top-level `evaluation_coverage` block: `universe_size`, `evaluated`, `not_evaluated`, `not_evaluated_reasons` and `verdict` (`complete`, `partial` or `not_evaluable`). A ticker is evaluated when Step 1 rejects it on measured evidence or Step 5 computes `TRIGGERED` or `WAIT`; any other row names its `not_evaluated_reason`. The CSV has the same column and repeats the run verdict on every row as `coverage_verdict`. Markdown and stdout show evaluated / total and the reasons. An incomplete run without a `TRIGGERED` ticker is **undetermined**, not a day without entries. Payout safety and the event scan are not counted; `order_ready` still covers them.
 
 
 ## 4. Quick Start

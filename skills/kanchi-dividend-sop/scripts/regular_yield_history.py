@@ -61,6 +61,7 @@ class RegularYieldHistory:
     observation_count: int = 0
     expected_observations: int = REGULAR_YIELD_OBSERVATIONS
     coverage_ratio: float = 0.0
+    price_coverage_ratio: float = 0.0  # months with a usable month-end price
     window_start: str | None = None
     window_end: str | None = None
     method: str = METHOD
@@ -76,6 +77,7 @@ class RegularYieldHistory:
             "observation_count": self.observation_count,
             "expected_observations": self.expected_observations,
             "coverage_ratio": self.coverage_ratio,
+            "price_coverage_ratio": self.price_coverage_ratio,
             "window_start": self.window_start,
             "window_end": self.window_end,
             "method": self.method,
@@ -419,6 +421,7 @@ def reconstruct_regular_yield(
         note("dividend_history_shorter_than_5y")
 
     valid: list[dict[str, Any]] = []
+    priced_months = 0
     for key in months:
         entry = prices_by_month.get(key)
         month_end = _month_last_day(*key)
@@ -426,6 +429,7 @@ def reconstruct_regular_yield(
         if entry is None or (month_end - entry[0]).days > 6:
             note("invalid_observation:missing_price_month")
             continue
+        priced_months += 1
         day, close = entry
         basis = analyze_dividends(rows, close, as_of_date=day.isoformat())
         kind = _invalid_kind(basis, rows)
@@ -451,6 +455,7 @@ def reconstruct_regular_yield(
     result.observations = valid
     result.observation_count = len(valid)
     result.coverage_ratio = round(len(valid) / REGULAR_YIELD_OBSERVATIONS, 4)
+    result.price_coverage_ratio = round(priced_months / REGULAR_YIELD_OBSERVATIONS, 4)
     window_end_key = months[-1]
     result.window_start = window_floor.isoformat()
     last_day = _month_last_day(*window_end_key)

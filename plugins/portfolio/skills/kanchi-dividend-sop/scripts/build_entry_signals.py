@@ -28,7 +28,7 @@ from regular_yield_history import (
     reconstruct_regular_yield,
 )
 from sourced_financials import FinancialsInputError, load_financials, merge_financials
-from thresholds import SCHEMA_VERSION, VERDICTS
+from thresholds import REGULAR_YIELD_MIN_COVERAGE, SCHEMA_VERSION, VERDICTS
 from verdict import build_run_context, synthesize_verdict
 
 
@@ -712,12 +712,19 @@ def _yield_history_reason(row: dict[str, Any], unavailable: dict[str, str]) -> s
         return "latest_dividend_unconfirmed"
     if "prices" in unavailable:
         return unavailable["prices"]
-    reasons = (row.get("yield_history") or {}).get("reasons") or []
+    history = row.get("yield_history") or {}
+    reasons = history.get("reasons") or []
     if any(reason.endswith("_history_shorter_than_5y") for reason in reasons):
         return "insufficient_history"
     if "split_basis_unverified" in reasons:
         return unavailable.get("splits", "split_basis_unverified")
-    return "missing_data" if reasons else "analysis_failed"
+    if "price_history_ends_before_window_end" in reasons or (
+        "coverage_below_threshold" in reasons
+        and history["price_coverage_ratio"] < REGULAR_YIELD_MIN_COVERAGE
+    ):
+        return "insufficient_history"
+    # Enough months have a price, but too few of them give a usable yield.
+    return "analysis_failed"
 
 
 def coverage_lines(coverage: dict[str, Any] | None, rows: list[dict[str, Any]]) -> list[str]:
@@ -874,7 +881,11 @@ def render_markdown(
     return "\n".join(lines)
 
 
-def write_csv(rows: list[dict[str, Any]], output_path: Path) -> None:
+def write_csv(
+    rows: list[dict[str, Any]],
+    output_path: Path,
+    evaluation_coverage: dict[str, Any] | None = None,
+) -> None:
     # Verdict/blocker columns are first-class so a CSV-only operator sees
     # the same actionable gate as the JSON (7th-review High).
     fieldnames = [
@@ -917,6 +928,8 @@ def write_csv(rows: list[dict[str, Any]], output_path: Path) -> None:
         "yield_window_end",
         "yield_coverage_ratio",
         "yield_method",
+        "not_evaluated_reason",
+        "coverage_verdict",
         "notes",
     ]
 
@@ -945,6 +958,8 @@ def write_csv(rows: list[dict[str, Any]], output_path: Path) -> None:
             output["yield_window_end"] = yh.get("window_end")
             output["yield_coverage_ratio"] = yh.get("coverage_ratio")
             output["yield_method"] = yh.get("method")
+            # The run verdict repeats on every row: a CSV has no top level.
+            output["coverage_verdict"] = (evaluation_coverage or {}).get("verdict")
             writer.writerow(output)
 
 
@@ -1138,7 +1153,7 @@ def main() -> int:
         "rows": rows,
     }
     json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    write_csv(rows, csv_path)
+    write_csv(rows, csv_path, evaluation_coverage=coverage)
     md_path.write_text(
         render_markdown(
             rows, as_of=args.as_of, alpha_pp=args.alpha_pp, evaluation_coverage=coverage

@@ -432,9 +432,11 @@ order: dividends, quote, five-year yield history. Failed requests are
 `plan_gated` (HTTP 402), `rate_limited` or `provider_error`. An empty response is
 `missing_data`; an unreadable one, or a price that is not finite and positive, is
 `invalid_data`. Too few regular payments, or less than five years of prices or
-dividends, is `insufficient_history`. `split_basis_unverified` and
-`latest_dividend_unconfirmed` keep the names the row already uses. A payment
-history without a cadence is `analysis_failed`. Rows supplied through
+dividends, is `insufficient_history`. So are closes that end before the window
+does, or that leave too many months without a month-end price.
+`split_basis_unverified` and `latest_dividend_unconfirmed` keep the names the row
+already uses. A payment history without a cadence is `analysis_failed`, and so is
+one that gives too few usable months although the prices are there. Rows supplied through
 `--yield-history-json` replace the fetched ones, so their requests do not count.
 
 Payout safety and the event scan are not part of the count. FMP does not provide
@@ -442,8 +444,13 @@ adjusted EPS, so counting them would leave every run incomplete. Their gaps stay
 on the row as `pre_order_blockers`, and `complete` coverage does not make a row
 `order_ready`.
 
+A row whose quote is from another day than `--as-of` (`price_date_mismatch`)
+counts as evaluated: its signal is computed from that price, and the row keeps the
+flag. Coverage says that a decision was reached, not that the price is current.
+
 JSON carries the block at the top level, and an unevaluated row names its reason
-in `not_evaluated_reason`. Markdown and stdout show evaluated / total, the verdict
+in `not_evaluated_reason`. The CSV has the same column and repeats the run verdict
+on every row as `coverage_verdict`. Markdown and stdout show evaluated / total, the verdict
 and the reasons beside the ticker count. An incomplete run without a `TRIGGERED`
 ticker says **undetermined**. Exit codes are unchanged: exit zero means the
 reports were written.
