@@ -134,6 +134,13 @@ def _count_listing_field_usage(usage: dict[str, int], row: Mapping[str, Any]) ->
     usage["marketCap"] += _first_number(row, "marketCap", "mktCap", "market_cap") is not None
 
 
+def _incomplete_listings(row: Mapping[str, Any], normalized: Any) -> set[str]:
+    """Name a common stock dropped for lacking a price or market cap."""
+    symbol = _symbol(row)
+    dropped = normalized is None and symbol != "UNKNOWN" and is_common_stock(row)
+    return {symbol} if dropped else set()
+
+
 def _coverage_count(value: Any) -> int:
     """Length of a list-valued audit field, or the int it already is."""
     if isinstance(value, list):
@@ -176,6 +183,7 @@ def collect_listing_universe(
     query_count = 0
     saturated_leaves: list[dict[str, Any]] = []
     usage = {"rows": 0, "price": 0, "marketCap": 0}
+    incomplete: set[str] = set()
 
     for exchange in EXCHANGES:
         stack: list[tuple[float, float, int]] = [(min_market_cap, max_market_cap, 0)]
@@ -216,6 +224,7 @@ def collect_listing_universe(
             for item in payload:
                 _count_listing_field_usage(usage, item)
                 normalized = normalize_listing(item, exchange)
+                incomplete |= _incomplete_listings(item, normalized)
                 if normalized is not None:
                     rows.append(normalized)
 
@@ -259,6 +268,7 @@ def collect_listing_universe(
         "page_limit": page_limit,
         "query_count": query_count,
         "row_count": len(normalized_rows),
+        "symbols_without_price_or_market_cap": sorted(incomplete - deduped.keys()),
         "bands": sorted(
             leaves,
             key=lambda row: (

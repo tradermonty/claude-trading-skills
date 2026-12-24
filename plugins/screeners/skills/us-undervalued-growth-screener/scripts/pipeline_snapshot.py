@@ -40,6 +40,7 @@ from pipeline_enrichment import (
     select_liquidity_targets,
 )
 from pipeline_universe import _coverage_count, collect_listing_universe, normalize_estimate_frame
+from screen_coverage import screening_coverage
 from screen_universe import DEFAULTS as SCREEN_DEFAULTS
 from screen_universe import _canonical_line, requires_unit_reconciliation, run_layered
 from skill_version import runtime_metadata
@@ -447,6 +448,18 @@ def execute_screen_full_snapshot(
         verification_digest=verification_digest,
     )
 
+    audit["evaluation_coverage"] = screening_coverage(
+        universe_decisions,
+        candidate_decisions,
+        [*universe_rows, *probed_rows],
+        screen_config,
+        acquisition_mode="sharded_snapshot",
+        liquidity_targets=set(liquidity_targets),
+        fetch_failures={},
+        # Absent from snapshots frozen before this field existed.
+        incomplete_listings=enumeration.get("symbols_without_price_or_market_cap", ()),
+    )
+
     universe_path = audit_dir / "universe-audit-results.jsonl"
     candidate_path = audit_dir / "broad-screen-results.jsonl"
     queue_path = audit_dir / "enrichment-queue.json"
@@ -595,6 +608,7 @@ def execute_screen_full_snapshot(
         "stage": "screen-full-snapshot",
         "analysis_as_of": analysis_as_of.isoformat(),
         "conclusion_scope": audit.get("conclusion_scope"),
+        "evaluation_coverage": audit["evaluation_coverage"],
         "economic_screen_scope_complete": bool(verdict.get("ready_for_screening")),
         "estimate_acquisition_mode": "sharded_snapshot",
         "snapshot_id": snapshot_id,
