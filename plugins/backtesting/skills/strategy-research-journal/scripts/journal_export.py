@@ -17,7 +17,7 @@ from journal_counts import (
 from journal_holdout import family_holdouts, lineage_families
 from journal_io import Rejected
 from journal_model import RUN_ID_RE
-from journal_redact import redact, redact_report
+from journal_redact import redact, redact_report, redact_values
 from journal_state import params_digest
 from journal_views import View
 
@@ -219,7 +219,7 @@ def build_trial_ledger(
             {
                 "trial_id": trial["id"],
                 "date": (trial["occurred_at"] or trial["recorded_at"])[:10],
-                "params": redact_report(params)[0]
+                "params": redact_report(redact_values(params))[0]
                 if include_params
                 else {"params_sha256": params_digest(params), "params_key_count": len(params)},
                 "sharpe": None if sharpe is None else sharpe["value"],

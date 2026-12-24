@@ -317,6 +317,12 @@ def cmd_export_ledger(args):
     _emit(info)
 
 
+def _current_umask():
+    mask = os.umask(0o077)
+    os.umask(mask)
+    return mask
+
+
 def _write_atomic(path, data):
     directory = os.path.dirname(path) or "."
     os.makedirs(directory, exist_ok=True)
@@ -328,7 +334,8 @@ def _write_atomic(path, data):
     fd, tmp = tempfile.mkstemp(prefix=".ledger-", suffix=".tmp", dir=directory)
     try:
         with os.fdopen(fd, "wb") as handle:
-            os.fchmod(handle.fileno(), 0o644)
+            # Same mode as a plain open(): 0666 limited by the umask.
+            os.fchmod(handle.fileno(), 0o666 & ~_current_umask())
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())

@@ -1,6 +1,7 @@
 """export-ledger final review round: replays, stale estimates, null Sharpe, params, file mode."""
 
 import json
+import os
 import sys
 
 import journal_fixtures as jf
@@ -80,9 +81,30 @@ def test_include_params_redacts_keys_too(tmp_path):
     assert "12345678" not in out.read_text()
 
 
-def test_output_file_is_a_normal_readable_report(jdir, tmp_path):  # noqa: F811
-    _, out = exported(jdir, tmp_path)
-    assert out.stat().st_mode & 0o777 == 0o644
+@pytest.mark.parametrize("umask, mode", [(0o022, 0o644), (0o077, 0o600)])
+def test_output_file_mode_follows_the_umask(jdir, tmp_path, umask, mode):  # noqa: F811
+    old = os.umask(umask)
+    try:
+        _, out = exported(jdir, tmp_path)
+    finally:
+        os.umask(old)
+    assert out.stat().st_mode & 0o777 == mode
+
+
+def test_include_params_masks_values_under_credential_keys(tmp_path):
+    events = jf.ten_variant()
+    for e in events:
+        if e["type"] == "trial_registered" and e["payload"]["trial_id"] == "t01":
+            e["payload"]["params"] = {
+                "api_key": "abcXYZ",  # pragma: allowlist secret
+                "nested": {"client_secret": "q1w2e3"},  # pragma: allowlist secret
+            }
+    path = tmp_path / "j"
+    jf.make_journal(path, events=events)
+    _, out = exported(str(path), tmp_path, "--include-params")
+    text = out.read_text()
+    assert "abcXYZ" not in text
+    assert "q1w2e3" not in text
 
 
 def test_trial_count_above_the_auditor_limit_is_warned(jdir, tmp_path, capsys, monkeypatch):  # noqa: F811
