@@ -914,7 +914,7 @@ skills:
       - test_export_memory_positions_sha256: 6b16cb03a16acf26b543620118792e3bda0c37ee5fec78a22056295ae27b7ab5  # pragma: allowlist secret
       - test_security_paths_sha256: f8fd0208ca1931bfef535560cd49e446e8e143bd38f8c30913b1c8b26c9d0031  # pragma: allowlist secret
       - thesis_store_sha256: 30f59519e6ca1253ff928cd78ed611c12ca7432424118037941876b582f1c054  # pragma: allowlist secret
-      - locking_sha256: 8d63184ee5abc767cdf56b820664206a8fa4cc662e84fa017c64e7032a8203ac  # pragma: allowlist secret
+      - locking_sha256: 1bfa6114f94f8ed74a8815759431345c00d8c573c5900c107568339918edefb7  # pragma: allowlist secret
       - persistence_sha256: f1abc88c4ba547686b5006b4e525ece23490e0fe92489766afb4e819c60e7904  # pragma: allowlist secret
       - thesis_review_sha256: 8de9bb91cf4d48f06dc2b16ec5600661047232e9d3a09bf014e52caa4c0f11d6  # pragma: allowlist secret
       - positions_equity_sha256: 5895b827e006e3b89c3977f360320f906e75bcfdaf08c0a6f0e4d29fc73ef1b6  # pragma: allowlist secret
@@ -959,16 +959,16 @@ skills:
       value: not_verified
       rationale: "The win-rate fix changed thesis_review.py and its tests, so the skill needs a fresh security review. The previous checklist evidence below is historical."
       evidence:
-      - inputs_sha256: edf20140a42f7d93e2dca445a4a322d1700793a6938708573a96ea4facf654d6  # pragma: allowlist secret
+      - inputs_sha256: b9ae94737470b7e7df6dd45cd34afe4dcef6af597e6bb0483d3a2267ad613e8d  # pragma: allowlist secret
       - reviewer: "OpenCode agent (deepseek-v4.1-flash) five-dimension checklist review, 2026-12-23"
-      - assessed_commit: 3a6886898d8c87c8117e79fc9ae8f6972bd48c1d  # pragma: allowlist secret
-      - assessed_date: '2026-12-23'
+      - assessed_commit: bccb02d7bfcdd279b9edf5a3fe92291bcd179df4  # pragma: allowlist secret
+      - assessed_date: '2026-12-24'
       - reviewed_files: "skills/trader-memory-core/requirements.txt, skills/trader-memory-core/schemas/thesis.schema.json and scripts/ (export_memory_positions.py, fmp_client.py, fmp_price_adapter.py, thesis_ingest.py, thesis_review.py, thesis_store.py, thesis_store_parts/lifecycle.py, locking.py, persistence.py, positions_equity.py, positions_futures.py, queries.py, validation.py, trader_memory_cli.py)"
       - checklist: docs/dev/security-review-checklist.md
-      - collector: python3 scripts/backfill_security_review.py --skill trader-memory-core --reviewer-confirmed trader-memory-core --assessed-commit 3a6886898d8c87c8117e79fc9ae8f6972bd48c1d --output-dir reports/
-      - tests: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 918 passed on Python 3.12.10 with pytest 9.2.0)
+      - collector: python3 scripts/backfill_security_review.py --skill trader-memory-core --reviewer-confirmed trader-memory-core --assessed-commit bccb02d7bfcdd279b9edf5a3fe92291bcd179df4 --output-dir reports/
+      - tests: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 919 passed on Python 3.11.15 with pytest 9.2.0)
       - path_review: docs/dev/issue-496-security-review-backfill.md (thesis_id traversal, .lock and journal output symlinks rejected; regression tests in test_security_paths.py)
-      - delta_review: Claude Code, 2026-12-23; since the checklist review at 0679c81b only test_security_paths.py changed and no shipped file did
+      - delta_review: Claude Code, 2026-12-24; repeated the checklist for PR 1281. locking.py is the only shipped file changed since the 2026-12-23 review. Symlink rejection, O_NOFOLLOW and mode 0600 are unchanged, and the moved write uses the same descriptor under the lock. Unchanged files were partly re-read and otherwise rely on the 2026-12-23 review.
 - id: trading-skills-navigator
   profile: meta_standalone
 - id: uptrend-analyzer

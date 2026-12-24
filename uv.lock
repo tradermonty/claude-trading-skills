@@ -256,6 +256,7 @@ dependencies = [
 [package.optional-dependencies]
 ci = [
     { name = "beautifulsoup4" },
+    { name = "finvizfinance" },
     { name = "lxml" },
     { name = "opencv-python-headless" },
     { name = "pandas-market-calendars" },
@@ -283,6 +284,7 @@ requires-dist = [
     { name = "beautifulsoup4", marker = "extra == 'ci'" },
     { name = "codespell", marker = "extra == 'dev'", specifier = ">=2.3.0" },
     { name = "detect-secrets", marker = "extra == 'dev'", specifier = ">=1.5.0" },
+    { name = "finvizfinance", marker = "extra == 'ci'", specifier = ">=1.5.0" },
     { name = "jsonschema", specifier = ">=4.25.1" },
     { name = "lxml", marker = "extra == 'ci'" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.13" },
@@ -494,6 +496,21 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/40/b8/a74f3f881abc18a1c5a79db682eeaef2913703dc9c1b7abb39b880285f5b/filelock-4.3.3.tar.gz", hash = "sha256:91d2427a74e2a5e78a1c94fc348dc8803b5f3f64dc5d6e6bab10bad29278650f", size = 746439, upload-time = "2026-12-04T18:20:48.789Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/89/27/26e0ff3ad56081f0b33527ca308ff7ca75bbb6783013f63ba4f1f6cfa894/filelock-4.3.3-py3-none-any.whl", hash = "sha256:a03c1dac54ffe24bd0e8478b37aa19d8f89186a9ccc90e2acac88ad809deb3b3", size = 245561, upload-time = "2026-12-04T18:20:47.249Z" },
+]
+
+[[package]]
+name = "finvizfinance"
+version = "1.7.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "beautifulsoup4" },
+    { name = "lxml" },
+    { name = "pandas" },
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/1d/31/766ae8b3f082c5115112a41e2da45f45f155f13b66a05196b04d4653fa12/finvizfinance-1.7.1.tar.gz", hash = "sha256:f911126e574d0242b33065d6f1099200a2311ce88f5c85c26d8191fb11423c65", size = 48947, upload-time = "2026-11-18T14:05:19.873Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7b/30/12e8f8154112dd95293b08f17287f1dd37b1741a27db505aef7e7c15df09/finvizfinance-1.7.1-py3-none-any.whl", hash = "sha256:5313dd5e98760aa039504a2e62f11d16eca9aa26ce25663d367f38386f7f83db", size = 62330, upload-time = "2026-11-18T14:05:18.645Z" },
 ]
 
 [[package]]

@@ -5,6 +5,8 @@ import sys
 import pytest
 import tomllib
 import yaml
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 from scripts import keyless_nightly as nightly
 
@@ -18,6 +20,21 @@ def test_catalog_paths():
     paths = project["tool"]["pytest"]["ini_options"]["testpaths"]
     for name in targets:
         assert f"skills/{name}/scripts/tests" in paths, name
+
+
+def test_locked_environment_covers_optional_suite_requirements():
+    """A package missing from the lock skips its tests, which fails the nightly run."""
+    catalog = yaml.safe_load((nightly.ROOT / "skills-index.yaml").read_text(encoding="utf-8"))
+    lock = tomllib.loads((nightly.ROOT / "uv.lock").read_text(encoding="utf-8"))
+    locked = {package["name"] for package in lock["package"]}
+    missing = {}
+    for name in nightly.selected(catalog["skills"]):
+        path = nightly.ROOT / "skills" / name / "requirements.txt"
+        lines = (row.split("#")[0].strip() for row in path.read_text(encoding="utf-8").splitlines())
+        needed = {canonicalize_name(Requirement(line).name) for line in lines if line}
+        if needed - locked:
+            missing[name] = sorted(needed - locked)
+    assert not missing
 
 
 @pytest.mark.parametrize("names", [[], ["../invalid"], ["same", "same"]])
