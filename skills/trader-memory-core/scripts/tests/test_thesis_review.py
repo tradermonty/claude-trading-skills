@@ -233,6 +233,115 @@ def test_summary_stats_includes_invalidated_with_pnl(tmp_path: Path):
     assert stats["avg_pnl_pct"] == pytest.approx(2.5, abs=0.01)  # (10 + -5) / 2
 
 
+def _close_trades(state_dir: Path, trades, exit_date="2026-04-01T10:00:00+00:00"):
+    """Open and close one long equity thesis per (entry, exit, shares) tuple."""
+    outcomes = []
+    for number, (entry_price, exit_price, shares) in enumerate(trades):
+        tid = thesis_store.register(
+            state_dir, _make_thesis_data(thesis_statement=f"win-rate trade {number}")
+        )
+        thesis_store.transition(state_dir, tid, "ENTRY_READY", "ok")
+        thesis_store.open_position(
+            state_dir, tid, entry_price, "2026-03-01T10:00:00+00:00", shares=shares
+        )
+        closed = thesis_store.close(state_dir, tid, "manual", exit_price, exit_date)
+        outcomes.append(closed["outcome"])
+    return outcomes
+
+
+def _reported_win_rates(state_dir: Path, month="2026-04"):
+    """Return win rates from the summary, its per-type row and the monthly report."""
+    stats = thesis_review.summary_stats(str(state_dir))
+    by_type = stats["by_type"]["dividend_income"]
+    report = Path(thesis_review.monthly_report(str(state_dir), month)).read_text(encoding="utf-8")
+    monthly = next(line for line in report.splitlines() if line.startswith("- Win rate: "))
+    return stats["win_rate"], by_type["win_rate"], monthly.removeprefix("- Win rate: ")
+
+
+@pytest.mark.parametrize(
+    ("trades", "expected"),
+    [
+        # +$100, $0, -$50: one win in three trades
+        ([(100.0, 110.0, 10), (100.0, 100.0, 10), (100.0, 95.0, 10)], 0.3333),
+        # +$100, -$1 on a $50,000 position (pnl_pct rounds to -0.0): one win in two
+        ([(100.0, 110.0, 10), (500.0, 499.99, 100)], 0.5),
+        # +$1 on a $50,000 position (pnl_pct rounds to 0.0), -$50: one win in two
+        ([(500.0, 500.01, 100), (100.0, 95.0, 10)], 0.5),
+        # every trade breakeven: no wins, and no division by zero
+        ([(100.0, 100.0, 10), (50.0, 50.0, 4)], 0.0),
+    ],
+    ids=["breakeven", "tiny-loss", "tiny-gain", "all-breakeven"],
+)
+def test_win_rate_counts_only_positive_pnl(tmp_path: Path, trades, expected):
+    """A win is P&L above zero in the summary, by type and in the monthly report."""
+    state_dir = tmp_path / "theses"
+    _close_trades(state_dir, trades)
+
+    assert _reported_win_rates(state_dir) == (expected, expected, str(expected))
+
+
+def test_tiny_pnl_is_rounded_to_zero_percent(tmp_path: Path):
+    """Real closes store a zero pnl_pct next to a nonzero pnl_dollars."""
+    loss, gain = _close_trades(tmp_path / "theses", [(500.0, 499.99, 100), (500.0, 500.01, 100)])
+
+    assert (loss["pnl_dollars"], loss["pnl_pct"]) == (-1.0, 0.0)
+    assert (gain["pnl_dollars"], gain["pnl_pct"]) == (1.0, 0.0)
+
+
+@pytest.mark.parametrize(
+    ("final_price", "expected"),
+    [
+        (90.0, 0.0),  # trim +$50, final leg -$50: breakeven overall
+        (89.0, 0.0),  # trim +$50, final leg -$55: -$5 overall
+        (91.0, 1.0),  # trim +$50, final leg -$45: +$5 overall
+    ],
+)
+def test_win_rate_uses_cumulative_pnl_after_trim(tmp_path: Path, final_price, expected):
+    """A trimmed trade is classified on all its legs, not on the last one."""
+    state_dir = tmp_path / "theses"
+    opened = "2026-03-01T10:00:00+00:00"
+    tid = thesis_store.register(state_dir, _make_thesis_data(_source_date="2026-03-01"))
+    thesis_store.transition(state_dir, tid, "ENTRY_READY", "ok", event_date=opened)
+    thesis_store.open_position(state_dir, tid, 100.0, opened, shares=10, event_date=opened)
+    thesis_store.trim(state_dir, tid, 5, 110.0, "2026-03-15T10:00:00+00:00")
+    thesis_store.close(state_dir, tid, "manual", final_price, "2026-04-01T10:00:00+00:00")
+
+    assert _reported_win_rates(state_dir) == (expected, expected, str(expected))
+
+
+@pytest.mark.parametrize(
+    ("outcome", "expected"),
+    [
+        ({"pnl_dollars": 1.0, "pnl_pct": 0.0}, True),
+        ({"pnl_dollars": -1.0, "pnl_pct": -0.0}, False),
+        ({"pnl_dollars": 0.0, "pnl_pct": 0.0}, False),
+        ({"pnl_dollars": None, "pnl_pct": 2.0}, True),
+        ({"pnl_pct": 2.0}, True),
+        ({"pnl_pct": 0.0}, False),
+        ({"pnl_pct": -2.0}, False),
+        ({"pnl_dollars": None, "pnl_pct": None}, False),
+    ],
+)
+def test_is_win_prefers_dollars_and_falls_back_to_percent(outcome, expected):
+    assert thesis_review._is_win(outcome) is expected
+
+
+def test_win_rate_is_none_without_recorded_pnl(tmp_path: Path):
+    """No closed trade with P&L leaves the win rate empty."""
+    state_dir = tmp_path / "theses"
+    tid = thesis_store.register(state_dir, _make_thesis_data(_source_date="2026-03-01"))
+    thesis_store.terminate(
+        state_dir, tid, "INVALIDATED", "not interested", event_date="2026-04-01T10:00:00+00:00"
+    )
+
+    stats = thesis_review.summary_stats(str(state_dir))
+    assert (stats["count"], stats["win_rate"], stats["by_type"]) == (0, None, {})
+    report = Path(thesis_review.monthly_report(str(state_dir), "2026-04")).read_text(
+        encoding="utf-8"
+    )
+    assert "- Win rate: None" in report
+
+
 def test_summary_entries_filters_and_groups(tmp_path: Path):
     """Filtered summary should reuse index-backed query fields."""
     state_dir = tmp_path / "theses"
