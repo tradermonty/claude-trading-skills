@@ -907,8 +907,8 @@ skills:
       value: passed
       rationale: "thesis.schema.json validation, financial inputs, equity and futures lifecycles, ingest, review, CLI and concurrent store tests passed. The export checks full records against the index and account map and verifies remaining shares by rounding after each trim. Tests assert the exact JSON snapshot, fractional remainders, the verified empty case, error handling, unchanged inputs and refusal to overwrite a previous export. Path security regressions cover traversal IDs, symlinked thesis files/indexes/state locks and symlinked journal outputs."
       evidence:
-      - inputs_sha256: fd52086be26736aa6011ba89bdeb9cdab1afffeea716550b0afeee3fe19a0f18  # pragma: allowlist secret
-      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 935 passed on Python 3.12.13 with pytest 9.2.0)
+      - inputs_sha256: 83b82c1149a0306805169d8a85e3d6f7ce5d129ca29055026644b758a4a66a81  # pragma: allowlist secret
+      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 936 passed on Python 3.12.13 with pytest 9.2.0, run in two halves)
       - tests: skills/trader-memory-core/scripts/tests/test_export_memory_positions.py (36 cases), test_thesis_store.py and test_thesis_store_futures.py (#1189 partial-close invalidation regressions), test_security_paths.py (path traversal/symlink regressions), and the existing suite including test_issue847_index_consistency.py
       - export_memory_positions_sha256: 95b52c36a9d35bf4706367d0571d50840cd6546b75fe201c85a11b9b23909169  # pragma: allowlist secret
       - test_export_memory_positions_sha256: 6b16cb03a16acf26b543620118792e3bda0c37ee5fec78a22056295ae27b7ab5  # pragma: allowlist secret
@@ -922,8 +922,8 @@ skills:
       - validation_sha256: d61b598834a3404929c48846506268229cdd70afe5d9b60c6fb6c0b5f9c0a6bc  # pragma: allowlist secret
       - thesis_schema_sha256: 119bd21c28fc5d6ca23cf0a303f8129082d3e6a78160c8e34ec72e53b5c08483  # pragma: allowlist secret
       - queries_sha256: 6bef1c75805424d5623e64bb820c1cdbb552e39dd4d6abb2f97bd872366ed219  # pragma: allowlist secret
-      - assessed_commit: 1f6ac4e2b1b45c320222c48caf40fc0e3ac6a9fe  # pragma: allowlist secret
-      - assessed_change: Win rates count only P&L above zero, with regressions in test_thesis_review.py for breakeven, rounded and trimmed trades.
+      - assessed_commit: 9613bdbf54cd17577cc0b855a0b0662f1f630194  # pragma: allowlist secret
+      - assessed_change: Win rates count only P&L above zero, with regressions in test_thesis_review.py for breakeven, rounded and trimmed trades; assessed after merging PR 1281.
       - assessed_date: '2026-12-24'
     workflow_contract:
       value: passed
