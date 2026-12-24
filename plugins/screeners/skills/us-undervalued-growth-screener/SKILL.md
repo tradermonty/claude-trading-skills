@@ -114,7 +114,9 @@ Read `evaluation_coverage` in `run-summary.json` before stating a result. It cou
 symbol in the retrieved listing universe once, as evaluated on measured evidence or with one reason why not. Report
 evaluated / total and the main reasons. A bounded run normally is `partial`. When the verdict
 is not `complete` and no candidate was selected, call the listing universe undetermined, even
-when the exit code is 0.
+when the exit code is 0. `universe_fetch_failed` means that an exchange listing request
+failed and its stocks are missing. Run again before underwriting: the strict final
+evaluation rejects this audit.
 
 Read `references/autonomous-execution.md` before a live minimal-request run.
 

@@ -16,6 +16,7 @@ sys.path[:0] = [str(SCRIPTS), str(SCRIPTS / "tests")]
 
 import evaluation_report  # noqa: E402
 import screen_coverage  # noqa: E402
+from coverage_semantics import derive_ranking_scope_from_audit  # noqa: E402
 from evaluation_coverage import validate_evaluation_coverage  # noqa: E402
 from fmp_client import FMPClient  # noqa: E402
 from normalize_estimates import normalize_symbol  # noqa: E402
@@ -290,6 +291,117 @@ def test_listing_returned_without_a_market_cap_is_missing_data(tmp_path):
     assert summary["listing_universe_count"] == 34
     assert summary["evaluation_coverage"]["universe_size"] == 36
     assert summary["evaluation_coverage"]["not_evaluated_reasons"]["missing_data"] >= 2
+
+
+def answer_exchange(client, exchange, answer):
+    """Replace one exchange's screener answer; ``None`` is a failed request."""
+    listed = client.get_company_screener
+    client.get_company_screener = lambda **kwargs: (
+        answer if kwargs["exchange"] == exchange else listed(**kwargs)
+    )
+    return client
+
+
+def test_discover_with_one_failed_exchange_is_unverified_and_never_complete(tmp_path):
+    client = answer_exchange(BoundedClient(fail=False), "AMEX", None)
+    summary = discover(client, tmp_path / "run").summary
+
+    assert summary["listing_universe_count"] == 24
+    assert summary["listing_enumeration_verified"] is False
+    assert summary["listing_enumeration_complete"] is False
+    block = summary["evaluation_coverage"]
+    assert validate_evaluation_coverage(block) == []
+    assert block["universe_size"] == 25
+    assert block["not_evaluated_reasons"]["universe_fetch_failed"] == 1
+    assert block["verdict"] == "partial"
+    audit = json.loads((tmp_path / "run/audit/listing-enumeration-audit.json").read_text())
+    assert audit["pagination_exhausted"] is False
+    assert audit["failed_leaf_count"] == 1
+    assert audit["retrieved_exchanges"] == ["NASDAQ", "NYSE"]
+    failed = [band for band in audit["bands"] if band.get("request_failed")]
+    assert [(band["exchange"], band["provider_exhausted"]) for band in failed] == [("AMEX", False)]
+
+
+def test_discover_with_a_really_empty_exchange_stays_verified(tmp_path):
+    client = answer_exchange(BoundedClient(fail=False), "AMEX", [])
+    summary = discover(client, tmp_path / "run").summary
+
+    assert summary["listing_enumeration_verified"] is True
+    assert summary["evaluation_coverage"]["universe_size"] == 24
+    assert "universe_fetch_failed" not in summary["evaluation_coverage"]["not_evaluated_reasons"]
+
+
+def test_failed_exchange_is_never_a_marketwide_ranking(tmp_path):
+    def run(client, name):
+        config = PIPELINE.load_config(None)
+        config.update(pre_enrichment_limit=20, provider_prefilter_minimum_pool=3)
+        summary = PIPELINE.execute_pipeline(
+            client, config, analysis_as_of=AS_OF, output_dir=tmp_path / name, include_packets=False
+        ).summary
+        audit = json.loads((tmp_path / name / "audit/broad-screen-audit.json").read_text())
+        derived = derive_ranking_scope_from_audit(audit, deep_dive_count=0)["ranking_scope"]
+        assert derived == summary["ranking_scope"]
+        return derived
+
+    assert run(BoundedClient(fail=False), "listed") == "final_marketwide"
+    failed = answer_exchange(BoundedClient(fail=False), "AMEX", None)
+    assert run(failed, "failed") == "final_scoped"
+
+
+def test_failed_band_after_a_split_keeps_the_good_band():
+    client = FakePipelineClient()
+    listed = client.get_company_screener
+
+    def screener(**kwargs):
+        if kwargs["exchange"] != "NASDAQ":
+            return []
+        return None if kwargs["min_market_cap"] > 1e9 else listed(**kwargs)
+
+    client.get_company_screener = screener
+    rows, audit = PIPELINE.collect_listing_universe(
+        client,
+        min_market_cap=5e8,
+        max_market_cap=4e9,
+        min_price=5.0,
+        page_limit=4,
+        minimum_band_width=1e8,
+        maximum_depth=1,
+    )
+    assert [row["symbol"] for row in rows] == ["T01", "T02", "T03"]
+    assert audit["failed_leaf_count"] == 1
+    assert audit["enumeration_verified"] is False
+
+
+def test_failed_listing_request_blocks_a_complete_verdict():
+    block = screen_coverage.screening_coverage(
+        [{"symbol": "AAA", "listing_decision": {"status": "excluded"}}],
+        [],
+        [],
+        CONFIG,
+        acquisition_mode="bulk",
+        liquidity_targets=set(),
+        fetch_failures={},
+        failed_listing_requests=2,
+    )
+    assert block["verdict"] == "partial"
+    assert block["not_evaluated_reasons"] == {"universe_fetch_failed": 2}
+
+
+def test_snapshot_is_not_frozen_from_a_failed_listing_request(tmp_path):
+    client = answer_exchange(BoundedClient(fail=False), "AMEX", None)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    with pytest.raises(ValueError, match="AMEX"):
+        PIPELINE.execute_collect_estimates(
+            client,
+            PIPELINE.load_config(None),
+            analysis_as_of=now,
+            collection_started_at=now,
+            snapshot_dir=tmp_path / "snapshot",
+            shard_index=0,
+            shard_count=1,
+            resume=False,
+        )
+    assert not (tmp_path / "snapshot").exists()
 
 
 def run_snapshot(client, tmp_path, **snapshot):

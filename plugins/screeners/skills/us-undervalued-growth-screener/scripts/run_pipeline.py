@@ -99,6 +99,7 @@ from pipeline_enrichment import (
 )
 from pipeline_snapshot import (
     _attach_snapshot_attempts,
+    _require_every_listing_request,
     _snapshot_lane_rows,
     execute_collect_estimates,
     execute_screen_full_snapshot,
@@ -126,6 +127,7 @@ from pipeline_universe import (
     diversified_seed,
     economic_scope_complete,
     enrich_listing_from_bulk,
+    failed_listing_bands,
     infer_sector_profile_type,
     market_cap_bucket,
     merge_bulk_rows,
@@ -201,6 +203,7 @@ __all__ = [
     "quality_probe_reserve_calls",
     "reserved_call_budget",
     "economic_scope_complete",
+    "failed_listing_bands",
     "_SECTOR_METRIC_FIELDS",
     "_BLOCKED_SECTOR_PROFILES",
     "mark_sector_profile_exhaustion",
@@ -224,6 +227,7 @@ __all__ = [
     "validate_current_snapshot_collection",
     "_snapshot_lane_rows",
     "_attach_snapshot_attempts",
+    "_require_every_listing_request",
     "execute_screen_full_snapshot",
     "execute_collect_estimates",
     "parse_args",

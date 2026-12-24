@@ -171,11 +171,14 @@ def screening_coverage(
     liquidity_targets: Collection[str],
     fetch_failures: Mapping[str, str],
     incomplete_listings: Collection[str] = (),
+    failed_listing_requests: int = 0,
 ) -> dict[str, Any]:
     """Build the coverage block for every named symbol in the listing universe.
 
     ``incomplete_listings`` are common stocks the provider returned without a
-    price or market cap, which enumeration drops from the universe.
+    price or market cap, which enumeration drops from the universe. Each failed
+    listing request counts as one unevaluated member, because the number of stocks
+    behind it is unknown.
     """
     row_by_symbol = {_symbol(row): row for row in rows}
     pool = {_symbol(row): row["decision"] for row in candidate_decisions}
@@ -203,4 +206,6 @@ def screening_coverage(
             outcomes[symbol] = _outside_pool_outcome(
                 row, _evidence_gap(row, config), config, liquidity_targets
             )
+    for index in range(failed_listing_requests):
+        outcomes[f"failed listing request {index}"] = "universe_fetch_failed"
     return build_evaluation_coverage(outcomes)

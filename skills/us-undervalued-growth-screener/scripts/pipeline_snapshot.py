@@ -39,7 +39,12 @@ from pipeline_enrichment import (
     mark_unit_reconciliation_exhaustion,
     select_liquidity_targets,
 )
-from pipeline_universe import _coverage_count, collect_listing_universe, normalize_estimate_frame
+from pipeline_universe import (
+    _coverage_count,
+    collect_listing_universe,
+    failed_listing_bands,
+    normalize_estimate_frame,
+)
 from screen_coverage import screening_coverage
 from screen_universe import DEFAULTS as SCREEN_DEFAULTS
 from screen_universe import _canonical_line, requires_unit_reconciliation, run_layered
@@ -664,6 +669,16 @@ def execute_screen_full_snapshot(
     )
 
 
+def _require_every_listing_request(enumeration_audit: Mapping[str, Any]) -> None:
+    """Refuse to freeze a universe that misses the stocks of a failed listing request."""
+    failed = sorted({str(band["exchange"]) for band in failed_listing_bands(enumeration_audit)})
+    if failed:
+        raise ValueError(
+            f"FMP company screener request failed for {', '.join(failed)}; the snapshot "
+            "universe was not frozen. Fix the request failure, then run the command again."
+        )
+
+
 def execute_collect_estimates(
     client: FMPClient,
     config: Mapping[str, Any],
@@ -716,6 +731,7 @@ def execute_collect_estimates(
         )
         if not universe_rows:
             raise EmptyUniverseError(client)
+        _require_every_listing_request(enumeration_audit)
         profile_overrides = {
             str(key).upper(): str(value)
             for key, value in (config.get("sector_profile_overrides") or {}).items()

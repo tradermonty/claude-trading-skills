@@ -38,7 +38,7 @@ The program prints one compact JSON object, normally below 20 KB. It does not pr
 ## Retrieval strategy
 
 1. Enumerate NASDAQ, NYSE, and AMEX with the company screener.
-2. If a response reaches the configured limit, recursively split the market-cap band. A listing enumeration is complete only when all leaf bands are unsaturated.
+2. If a response reaches the configured limit, recursively split the market-cap band. A listing enumeration is complete only when every leaf request succeeded and all leaf bands are unsaturated. A failed request is marked `request_failed` in the enumeration audit; it is not an empty exchange.
 3. Attempt bulk ratios, key metrics, income-statement growth, annual analyst estimates, and daily EOD datasets.
 4. If bulk annual estimates cover enough symbols, normalize all covered listings. Otherwise choose a deterministic sector × market-cap seed and use per-symbol estimate calls.
 5. Prefer bulk 20-day EOD volume. If unavailable, rank exact-liquidity work by the four economic lanes and fetch per-symbol history only for the bounded target set.

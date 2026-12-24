@@ -89,7 +89,7 @@ python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py save-c
 
 Claude Codeでは上記のダイレクトランナーから開始します。実行ディレクトリ、上場・候補プール監査、コンパクト候補パケット、`run-summary.json`、`NEXT_ACTION.json` を作成します。ユーザー確認を求めず `NEXT_ACTION.json` に従います。以下の手動コマンドはダイレクトHTTPコードを実行できないホスト用のフォールバックです。
 
-`run-summary.json` と最終レポートの `evaluation_coverage` は、取得した上場銘柄のうち、測定できた根拠で判定した件数と、判定できなかった理由を示します。候補を絞って調べる通常の実行では `partial` になります。`complete` でなく選定銘柄が0件のときは、終了コードが0でも「該当なし」ではなく **undetermined**（判定不能）と読んでください。数え方は[カバレッジ契約](https://github.com/tradermonty/claude-trading-skills/blob/main/docs/dev/evaluation-coverage-contract.md)にあります。
+`run-summary.json` と最終レポートの `evaluation_coverage` は、取得した上場銘柄のうち、測定できた根拠で判定した件数と、判定できなかった理由を示します。候補を絞って調べる通常の実行では `partial` になります。`complete` でなく選定銘柄が0件のときは、終了コードが0でも「該当なし」ではなく **undetermined**（判定不能）と読んでください。理由に `universe_fetch_failed` があるときは、取引所の銘柄一覧の取得に失敗し、その分の銘柄が欠けています。この状態の監査ファイルは最終評価の厳格モードで拒否されるため、個別銘柄の詳細調査に進む前に再実行してください。数え方は[カバレッジ契約](https://github.com/tradermonty/claude-trading-skills/blob/main/docs/dev/evaluation-coverage-contract.md)にあります。
 
 ### ステップ1B — 手動ホストのフォールバック: 実行ディレクトリとライブコンテキストを作成
 

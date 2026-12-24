@@ -41,6 +41,7 @@ from pipeline_universe import (
     diversified_seed,
     economic_scope_complete,
     enrich_listing_from_bulk,
+    failed_listing_bands,
     merge_bulk_rows,
     normalize_estimate_frame,
     reserved_call_budget,
@@ -314,7 +315,7 @@ def execute_pipeline(
                 ),
                 6,
             ),
-            "listing_provider_exhausted": True,
+            "listing_provider_exhausted": bool(enumeration_audit["enumeration_verified"]),
             "estimate_seed_exhausted": True,
             "economic_candidate_universe_exhausted": economic_scope_complete(
                 estimate_acquisition_mode=estimate_acquisition_mode,
@@ -360,6 +361,7 @@ def execute_pipeline(
         liquidity_targets=set(liquidity_targets),
         fetch_failures=fetch_failures,
         incomplete_listings=enumeration_audit["symbols_without_price_or_market_cap"],
+        failed_listing_requests=len(failed_listing_bands(enumeration_audit)),
     )
 
     universe_decisions_path = audit_dir / "universe-audit-results.jsonl"
@@ -424,6 +426,7 @@ def execute_pipeline(
         listing_universe_count=listing_universe_count,
         economic_scope_complete=economic_screen_scope_complete,
         unresolved_queue_count=len(queue),
+        listing_enumeration_verified=bool(enumeration_audit["enumeration_verified"]),
     )
     coverage_block = build_coverage_block(
         ranking_scope=ranking_scope,
