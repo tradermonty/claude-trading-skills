@@ -48,7 +48,7 @@ def empty_industry(name):
 
 @pytest.fixture
 def run_cli(monkeypatch, tmp_path, capsys):
-    def run(rows, *, etf=True, stocks=True, uptrend=True):
+    def run(rows, *, etf=True, stocks=True, uptrend=True, blank=(), config=CONFIG):
         class FakeScanner:
             def __init__(self, *args, **kwargs):
                 pass
@@ -90,6 +90,8 @@ def run_cli(monkeypatch, tmp_path, capsys):
 
         def fetch_industries(provenance=None, **_kwargs):
             provenance.update(source="public", fallback_reason=None)
+            if blank:
+                provenance["blank_names"] = list(blank)
             return [dict(row) for row in rows]
 
         monkeypatch.delenv("FINVIZ_API_KEY", raising=False)
@@ -97,7 +99,7 @@ def run_cli(monkeypatch, tmp_path, capsys):
         monkeypatch.setattr(etf_scanner, "ETFScanner", FakeScanner)
         monkeypatch.setattr(uptrend_client, "fetch_sector_uptrend_data", fetch_uptrend)
         monkeypatch.setattr(finviz_performance_client, "get_industry_performance", fetch_industries)
-        monkeypatch.setattr("config_loader.load_themes_config", lambda _path: (CONFIG, {}))
+        monkeypatch.setattr("config_loader.load_themes_config", lambda _path: (config, {}))
         monkeypatch.setattr(theme_detector, "_live_market_date", lambda: date(2026, 7, 2))
         code = theme_detector.main(["--output-dir", str(tmp_path), "--no-history-update"])
         captured = capsys.readouterr()
@@ -139,7 +141,7 @@ def test_no_usable_industry_performance_is_not_evaluable(run_cli):
     assert "undetermined" in markdown
 
 
-def test_failed_enrichment_leaves_the_theme_unevaluated_with_unchanged_scores(run_cli):
+def test_failed_enrichment_leaves_the_theme_unevaluated_but_scored(run_cli):
     rows = [industry(name) for name in TECH]
     _, report, markdown, _ = run_cli(rows, etf=False, stocks=False, uptrend=False)
 
@@ -154,6 +156,28 @@ def test_failed_enrichment_leaves_the_theme_unevaluated_with_unchanged_scores(ru
     assert (block["evaluated"], block["not_evaluated"], block["verdict"]) == (3, 1, "partial")
     assert block["not_evaluated_reasons"] == {"missing_data": 1}
     assert "3 / 3 industries, 0 / 1 themes" in markdown
+
+
+def test_blank_and_non_finite_industries_are_counted_but_not_ranked(run_cli):
+    """Both must be settled before outlier capping, which would turn +inf into a rankable value."""
+    rows = [industry(name) for name in TECH] + [industry("Steel", perf_1w=float("inf"))]
+    _, report, markdown, _ = run_cli(rows, blank=["Copper"])
+
+    assert {row["name"] for row in report["industry_rankings"]["top"]} == set(TECH)
+    block = report["evaluation_coverage"]
+    assert (block["universe_size"], block["evaluated"]) == (6, 4)
+    assert block["not_evaluated_reasons"] == {"invalid_data": 1, "missing_data": 1}
+    line = next(row for row in markdown.splitlines() if "Evaluation Coverage" in row)
+    assert "invalid_data 1" in line and "missing_data 1" in line
+    assert "undetermined" not in markdown  # a theme was found
+
+
+def test_themes_sharing_a_name_count_separately(run_cli):
+    config = {**CONFIG, "cross_sector": CONFIG["cross_sector"] * 2}
+    _, report, _, _ = run_cli([industry(name) for name in TECH], config=config)
+
+    assert len(report["themes"]["all"]) == 2
+    assert report["evaluation_coverage"]["universe_size"] == 5
 
 
 def test_industry_missing_one_weighted_horizon_is_left_out_of_ranking(run_cli):

@@ -526,6 +526,9 @@ A theme is evaluated when every input that applies to it is available:
   has a 52-week distance. Applies when the theme has representative stocks or
   `--dynamic-stocks` is on.
 
+A theme with no proxy ETF, no expected stocks and no industry mapped to a sector
+has no applicable input, so its industry returns alone make it evaluated.
+
 One delisted static ticker or closed ETF therefore does not make every run
 partial. Unavailable inputs are `missing_data`, because the scanner does not
 report why a fetch failed; the uptrend input is `provider_error` when the whole
