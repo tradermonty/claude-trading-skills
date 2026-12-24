@@ -86,11 +86,11 @@ python3 skills/strategy-research-journal/scripts/journal.py export-ledger \
 Writes `reports/strategy_trial_ledger_<journal_id>_<family>_<asof8>_<digest>.json` for the `trial_ledger` artifact role of `trading-strategy-auditor`. The `run_id` and `strategy_version` must equal the audit manifest's, or the auditor quarantines the file. Add the file to the manifest with its SHA-256 as usual. See [ledger-export.md](references/ledger-export.md).
 
 - Needs exactly one selected trial. Name `--selection-id` when the family has several, `--family` when the journal has several, and `--holdout-id` when the family has several holdouts.
-- Lists every trial of the family. A trial with no scored run is listed with `sharpe` null and counted as `unscored_trials_listed` in the printed summary. A warning follows, because the auditor then reports the Deflated Sharpe as not tested.
+- Lists every trial of the family. A trial with no scored run, or whose run recorded no Sharpe, is listed with `sharpe` null and counted as `unscored_trials_listed` in the printed summary. A warning follows, because the auditor then reports the Deflated Sharpe as not tested.
 - `history_completeness` is the journal's effective completeness. When the hypothesis lineage spans other families, whose trials are not listed, it is exported as `partial` with a warning. A `partial` or `unknown` ledger is valid, and the auditor then reports the trial count as not tested.
 - The file name ends with a digest of the content, so exports with other selectors never replace a file a manifest already pins. Writes are atomic. An existing file with other content is an error.
 - `sharpe_unit` comes from the recorded runs. Mixed units, or no recorded Sharpe, are refused. It never converts a unit.
-- `effective_trials` is the user-supplied `effective_trials_estimated` value with its method, else null. It is never computed.
+- `effective_trials` is the user-supplied `effective_trials_estimated` value with its method, else null. It is never computed. An estimate whose `base_trial_count` differs from the number of scored trials exported is left out with a warning, because it no longer describes the ledger. An estimate outside 2 to the exported count is exported with a warning; the auditor does not test the Deflated Sharpe.
 - `reused` is true when the journal counts more than one access or reports a reuse finding such as a redesign after a view. One plain view is not reuse.
 - If holdout access is not fully known, the holdout is exported as `reused: true` and a warning is printed, because the auditor contract has no unknown and freshness cannot be shown.
 - `params` are a digest and key count unless `--include-params` is given.
@@ -104,7 +104,7 @@ Writes `reports/strategy_trial_ledger_<journal_id>_<family>_<asof8>_<digest>.jso
 ## Output Format
 
 - `reports/strategy_research_journal_snapshot_<journal_id>_<asof8>.{json,md}` and `reports/strategy_research_journal_diff_<from>_<to>_<asof8>.{json,md}`.
-- `reports/strategy_trial_ledger_<journal_id>_<family_id>_<asof8>_<digest>.json` from `export-ledger`; the summary JSON on stdout names the path, the trial count and the excluded count.
+- `reports/strategy_trial_ledger_<journal_id>_<family_id>_<asof8>_<digest>.json` from `export-ledger`; the summary JSON on stdout names the path, the trial count and `unscored_trials_listed`.
 - Queries print JSON, or Markdown with `--format md`. Parameter values appear only as a digest and a key count; `--include-params` adds them to JSON only.
 - Every view is redacted: credentials, e-mail addresses, home-directory paths and long digit runs never appear. Evidence files are hashed and never read or stored.
 - Exit codes: 0 success, 1 I/O, lock, integrity or internal error, 2 usage error or rejected input. Errors go to stderr.

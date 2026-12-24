@@ -17,12 +17,13 @@ from journal_counts import (
 from journal_holdout import family_holdouts, lineage_families
 from journal_io import Rejected
 from journal_model import RUN_ID_RE
-from journal_redact import redact, redact_values
+from journal_redact import redact, redact_report
 from journal_state import params_digest
 from journal_views import View
 
 LEDGER_SCHEMA = "strategy_trial_ledger"
 LEDGER_VERSION = "1.0"
+MAX_ITEMS = 5000  # the auditor's trial list cap
 MAX_TEXT = 200  # the auditor's text cap for strategy_version
 NO_SCORED_RUN = "no scored run recorded"
 REUSE_CODES = frozenset(
@@ -110,7 +111,7 @@ def _holdout(state, fam_id, holdout_id, warnings):
     }
 
 
-def _sharpe_run(state, trial, selected_run_id):
+def _sharpe_run(state, trial, selected_run_id, warnings=None):
     runs = [r for r in state.runs_of_trial(trial["id"]) if r["payload"]["status"] in SCORING]
     if selected_run_id is not None:
         # The selected run is the evidence for the choice; never substitute another.
@@ -120,8 +121,23 @@ def _sharpe_run(state, trial, selected_run_id):
         raise Rejected("selection_unscored", "the selected run is not an effective scored run")
     if not runs:
         return None
-    valid = [r for r in runs if r["payload"]["status"] == "scored"]
-    return max(valid or runs, key=_latest_seq)
+    # A replay repeats a run, so it never supplies or replaces the trial's Sharpe.
+    originals = [r for r in runs if not r["payload"].get("replay_of_run_id")] or runs
+    valid = [r for r in originals if r["payload"]["status"] == "scored"]
+    pool = valid or originals
+    values = {_sharpe_value(r) for r in pool}
+    if len(values) > 1 and warnings is not None:
+        warnings.append(
+            "trial {} has scored runs with different Sharpe values; the latest is used".format(
+                trial["id"]
+            )
+        )
+    return max(pool, key=_latest_seq)
+
+
+def _sharpe_value(run):
+    sharpe = run["payload"].get("sharpe")
+    return None if sharpe is None else sharpe["value"]
 
 
 def _discarded(index, trial_id, selected):
@@ -182,28 +198,28 @@ def build_trial_ledger(
     holdout = _holdout(state, fam_id, holdout_id, warnings)
 
     index = rejection_index(state)
-    rows, sharpes, unscored = [], [], 0
+    rows, sharpes, unscored, scored_count = [], [], 0, 0
     sel_trial_known = False
     for trial in state.trials_of_family(fam_id):
         run = _sharpe_run(
             state,
             trial,
             selection["payload"]["selected_run_id"] if trial["id"] == sel_trial else None,
+            warnings,
         )
         sel_trial_known = sel_trial_known or trial["id"] == sel_trial
-        sharpe = None
-        if run is None:
+        sharpe = None if run is None else run["payload"].get("sharpe")
+        scored_count += run is not None
+        if sharpe is None:
             unscored += 1
         else:
-            sharpe = run["payload"].get("sharpe")
-        if sharpe is not None:
             sharpes.append(sharpe)
         params = trial["payload"]["params"]
         rows.append(
             {
                 "trial_id": trial["id"],
                 "date": (trial["occurred_at"] or trial["recorded_at"])[:10],
-                "params": redact_values(params)
+                "params": redact_report(params)[0]
                 if include_params
                 else {"params_sha256": params_digest(params), "params_key_count": len(params)},
                 "sharpe": None if sharpe is None else sharpe["value"],
@@ -216,8 +232,8 @@ def build_trial_ledger(
         raise Rejected("selection_unscored", "the selected trial is not a trial of the family")
     if unscored:
         warnings.append(
-            f"{unscored} trial(s) have no scored run; they are listed with sharpe null, so the "
-            "auditor reports the Deflated Sharpe as not tested"
+            f"{unscored} trial(s) have no scored run or no recorded Sharpe; they are listed with "
+            "sharpe null, so the auditor reports the Deflated Sharpe as not tested"
         )
     unit, ppy = _units(sharpes)
     completeness = effective_completeness(state, fam_id)
@@ -233,14 +249,24 @@ def build_trial_ledger(
     estimate = latest_estimate(state, fam_id)
     if estimate is not None:
         bad_range = not 2 <= estimate["value"] <= len(rows)
-        bad_base = estimate["base_trial_count"] not in (None, len(rows))
-        if bad_range or bad_base:
+        bad_base = estimate["base_trial_count"] not in (None, scored_count)
+        if bad_base:
             warnings.append(
-                "effective_trials estimate {} (base {}) does not fit the {} exported trials; "
-                "the auditor will not test the Deflated Sharpe".format(
-                    estimate["value"], estimate["base_trial_count"], len(rows)
+                "the effective_trials estimate was made for {} scored trials but {} are exported; it is "
+                "left out because it no longer describes this ledger".format(
+                    estimate["base_trial_count"], scored_count
                 )
             )
+            estimate = None
+        elif bad_range:
+            warnings.append(
+                "effective_trials estimate {} is outside 2..{} (the exported trial count); the "
+                "auditor will not test the Deflated Sharpe".format(estimate["value"], len(rows))
+            )
+    if len(rows) > MAX_ITEMS:
+        warnings.append(
+            f"{len(rows)} trials exceed the auditor limit of {MAX_ITEMS}; it will reject the file"
+        )
     ledger = {
         "schema": LEDGER_SCHEMA,
         "schema_version": LEDGER_VERSION,

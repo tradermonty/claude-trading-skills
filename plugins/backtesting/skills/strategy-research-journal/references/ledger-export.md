@@ -27,20 +27,20 @@ The export is a pure function of a verified prefix of the log (`--as-of` picks t
 | `trials[].trial_id` | the trial ID |
 | `trials[].date` | the trial's `occurred_at` date, else its `recorded_at` date |
 | `trials[].params` | `{params_sha256, params_key_count}`, or the redacted values with `--include-params` |
-| `trials[].sharpe` | the Sharpe value of the selected run (for the selected trial) or the first scored run that is not a replay. Null when that run recorded none |
+| `trials[].sharpe` | the Sharpe value of the selected run (for the selected trial) or the latest effective `scored` run that is not a replay (else the latest `invalid_after_score` one). A replay never supplies it. Null when that run recorded none. A warning names a trial whose runs disagree |
 | `trials[].selected` | true for the one selected trial |
 | `trials[].discarded_reason` | the effective rejection's category and reason, for example `costs: ...`; null for the selected trial and for trials with no rejection |
 | `holdout.period` | the holdout's declared period |
-| `holdout.access_count` | the journal's count of recorded views that overlap the holdout |
+| `holdout.access_count` | the journal's count of recorded views with role `holdout` (or none) that overlap the holdout |
 | `holdout.reused` | true when `access_count` is above 1, when the journal reports a reuse finding (`holdout_overlaps_seen_period`, `holdout_contained_in_seen_period`, `holdout_reused_across_branches`, `holdout_used_for_redesign`), or when access is not fully known. One plain view is not reuse |
 
 Corrections and retractions apply as they do in every view: the latest effective version of each record is used.
 
 ## Which trials are listed
 
-Every trial of the family is listed, so the raw count the auditor reads is the number of trials tried. Replays do not add trials. A trial with no scored run (never run, or only `failed_pre_score`) never produced a Sharpe: it is listed with `sharpe` null and `discarded_reason` `no scored run recorded` unless a rejection names it, counted as `unscored_trials_listed` in the printed summary, and a warning says the auditor will report the Deflated Sharpe as not tested. A rejected trial stays in the list with its `discarded_reason`.
+Every trial of the family is listed, so the raw count the auditor reads is the number of trials tried. Replays do not add trials. A trial with no scored run (never run, or only `failed_pre_score`), or whose scored run recorded no Sharpe, has no Sharpe: it is listed with `sharpe` null and `discarded_reason` `no scored run recorded` unless a rejection names it, counted as `unscored_trials_listed` in the printed summary, and a warning says the auditor will report the Deflated Sharpe as not tested. A rejected trial stays in the list with its `discarded_reason`.
 
-The Sharpe of a trial comes from its latest effective run with status `scored`, else its latest `invalid_after_score` run. For the selected trial it is the run named by `selected_run_id`; if that run is not an effective scored run the export is refused as `selection_unscored`. The rejection and the selection used are the latest effective version of each.
+The Sharpe of a trial comes from its latest effective non-replay run with status `scored`, else its latest non-replay `invalid_after_score` run. A replay repeats a run and never replaces its Sharpe. For the selected trial it is the run named by `selected_run_id`; if that run is not an effective scored run the export is refused as `selection_unscored`. The rejection and the selection used are the latest effective version of each.
 
 The trial list is one family's. Holdout access is judged across the whole hypothesis lineage. When the lineage reaches other families after a pivot, their trials are not listed, so `history_completeness` is exported as `partial` with a warning even if the family is declared complete.
 
@@ -67,5 +67,5 @@ A journal that is not initialized, damaged or locked exits 1 as in every other c
 
 - A ledger with `history_completeness` other than `complete` is valid. The auditor reports the trial count and Deflated Sharpe as not tested.
 - Unknown holdout access (no complete holdout-access declaration, a view without a period, or a scored run without a period) is exported as `reused: true`, with a warning on stderr. The auditor contract has no unknown, and fresh cannot be shown.
-- The raw trial count is not the number of independent trials. Supply an effective-trials estimate with its method through `effective_trials_estimated`; the auditor checks it against the raw count.
+- The raw trial count is not the number of independent trials. Supply an effective-trials estimate with its method through `effective_trials_estimated`; the auditor checks it against the raw count. An estimate whose `base_trial_count` differs from the number of scored trials in the ledger is left out (both fields null) with a warning, so a stale estimate never shrinks the trial count. More than 5000 trials draw a warning, because the auditor rejects a longer list.
 - The file is evidence, not a verdict. Add it to the audit manifest with its SHA-256; the auditor decides.

@@ -83,7 +83,7 @@ def test_ten_variant_maps_and_is_accepted_by_auditor_parser(jdir, tmp_path):
     assert parsed["history_completeness"] == "complete" and len(parsed["trials"]) == 10
 
 
-def test_replay_is_not_a_second_trial_and_uses_first_run_sharpe(jdir, tmp_path):
+def test_replay_is_not_a_second_trial_and_uses_the_original_run_sharpe(jdir, tmp_path):
     doc, _ = exported(jdir, tmp_path)
     t07 = next(t for t in doc["trials"] if t["trial_id"] == "t07")
     assert t07["sharpe"] == pytest.approx(0.4 + 7 / 20.0)
