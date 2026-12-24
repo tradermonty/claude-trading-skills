@@ -32,12 +32,13 @@ The check found and fixed local path-boundary defects:
 
 The collector (`scripts/backfill_security_review.py --skill trader-memory-core
 --reviewer-confirmed trader-memory-core --assessed-commit
-0679c81b3eea10162027c249a3c9a566cd801f34`) reports `mechanical.clean: true` and
+3a6886898d8c87c8117e79fc9ae8f6972bd48c1d`) reports `mechanical.clean: true` and
 `proposed_value: passed`; `inputs_sha256` is
-`68b2ad95886c1e66c629b6ff57478f3b3ddc21f55485ad0c4d34ea105f56a490`. The
+`edf20140a42f7d93e2dca445a4a322d1700793a6938708573a96ea4facf654d6`. The
 advisory `key_leak_signal` on `fmp_price_adapter.py` was reviewed: it names the
 environment variable in a fixed error message and never prints its value. No
-live provider, account or personal data was used.
+live provider, account or personal data was used. After the review at `0679c81b`,
+only the postmortem ordering test changed (`3a688689`); no shipped file did.
 
 ## December 21, 2026 UTC
 
