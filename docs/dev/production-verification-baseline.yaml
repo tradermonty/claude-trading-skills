@@ -346,8 +346,8 @@ skills:
   profile: executable_workflow_trading
   overrides:
     instruction_contract:
-      value: passed
-      rationale: "Four documented CLI invocations cover defaults, timestamps, thresholds and file overrides. The guide and decision schema match actual reports for empty state, cooldown, XNYS session halts and incomplete state. Usage and configuration failures produce no report."
+      value: not_verified
+      rationale: "The break-even sentence in circuit_breaker_framework.md changed after this assessment, and the documented CLI checks have not been repeated since. The previous evidence below is historical."
       evidence:
       - assessed_commit: 7127957cba316779e802dd9a7df0c1337d868899  # pragma: allowlist secret
       - assessed_date: '2026-12-22'
@@ -907,8 +907,8 @@ skills:
       value: passed
       rationale: "thesis.schema.json validation, financial inputs, equity and futures lifecycles, ingest, review, CLI and concurrent store tests passed. The export checks full records against the index and account map and verifies remaining shares by rounding after each trim. Tests assert the exact JSON snapshot, fractional remainders, the verified empty case, error handling, unchanged inputs and refusal to overwrite a previous export. Path security regressions cover traversal IDs, symlinked thesis files/indexes/state locks and symlinked journal outputs."
       evidence:
-      - inputs_sha256: da776b9af4aa50d4719a462694432664a4754a13916f6a984501e849749754a7  # pragma: allowlist secret
-      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 918 passed on Python 3.12.10 with pytest 9.2.0)
+      - inputs_sha256: fd52086be26736aa6011ba89bdeb9cdab1afffeea716550b0afeee3fe19a0f18  # pragma: allowlist secret
+      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=short (exit 0, 935 passed on Python 3.12.13 with pytest 9.2.0)
       - tests: skills/trader-memory-core/scripts/tests/test_export_memory_positions.py (36 cases), test_thesis_store.py and test_thesis_store_futures.py (#1189 partial-close invalidation regressions), test_security_paths.py (path traversal/symlink regressions), and the existing suite including test_issue847_index_consistency.py
       - export_memory_positions_sha256: 95b52c36a9d35bf4706367d0571d50840cd6546b75fe201c85a11b9b23909169  # pragma: allowlist secret
       - test_export_memory_positions_sha256: 6b16cb03a16acf26b543620118792e3bda0c37ee5fec78a22056295ae27b7ab5  # pragma: allowlist secret
@@ -916,15 +916,15 @@ skills:
       - thesis_store_sha256: 30f59519e6ca1253ff928cd78ed611c12ca7432424118037941876b582f1c054  # pragma: allowlist secret
       - locking_sha256: 8d63184ee5abc767cdf56b820664206a8fa4cc662e84fa017c64e7032a8203ac  # pragma: allowlist secret
       - persistence_sha256: f1abc88c4ba547686b5006b4e525ece23490e0fe92489766afb4e819c60e7904  # pragma: allowlist secret
-      - thesis_review_sha256: f8e30201bc8a9187a840d4bf1f9829e74ca544fc3a272a33af28fc111c1ef3d0  # pragma: allowlist secret
+      - thesis_review_sha256: 8de9bb91cf4d48f06dc2b16ec5600661047232e9d3a09bf014e52caa4c0f11d6  # pragma: allowlist secret
       - positions_equity_sha256: 5895b827e006e3b89c3977f360320f906e75bcfdaf08c0a6f0e4d29fc73ef1b6  # pragma: allowlist secret
       - positions_futures_sha256: cde6e9aa486f97dd32f9868214a522095550013f7efd8178f374bb47163b9340  # pragma: allowlist secret
       - validation_sha256: d61b598834a3404929c48846506268229cdd70afe5d9b60c6fb6c0b5f9c0a6bc  # pragma: allowlist secret
       - thesis_schema_sha256: 119bd21c28fc5d6ca23cf0a303f8129082d3e6a78160c8e34ec72e53b5c08483  # pragma: allowlist secret
       - queries_sha256: 6bef1c75805424d5623e64bb820c1cdbb552e39dd4d6abb2f97bd872366ed219  # pragma: allowlist secret
-      - assessed_commit: 3a6886898d8c87c8117e79fc9ae8f6972bd48c1d  # pragma: allowlist secret
-      - assessed_change: Issue #496 path security hardening, fingerprint ID validation and the added test_security_paths.py regressions.
-      - assessed_date: '2026-12-23'
+      - assessed_commit: 1f6ac4e2b1b45c320222c48caf40fc0e3ac6a9fe  # pragma: allowlist secret
+      - assessed_change: Win rates count only P&L above zero, with regressions in test_thesis_review.py for breakeven, rounded and trimmed trades.
+      - assessed_date: '2026-12-24'
     workflow_contract:
       value: passed
       rationale: "The core portfolio replay checks same-account holdings and memory before allocation and again before rebalancing. Tests cover changed inputs, mismatches, fractional quantities and report tampering. The multi-asset replay also validates the partition of accepted and rejected ideas and the resulting thesis state."
@@ -956,8 +956,8 @@ skills:
       - assessed_change: Issue 493 worktree with the core portfolio gate and updated replay fixtures.
       - assessed_date: '2026-12-18'
     security_review:
-      value: passed
-      rationale: "Five-dimension checklist review passed. FMP_API_KEY comes from env/CLI only; the generated client redacts diagnostics and sets a 30-second timeout; fmp_price_adapter emits fixed errors and tests confirm no key or URL appears in stdout/stderr/report/tracebacks; no shell invocation (the launcher uses argument lists); thesis IDs, index files, state locks and journal outputs reject traversal/symlinks with regression tests; requirements.txt passes check_skill_deps. The collector's advisory key_leak_signal on fmp_price_adapter.py was reviewed: it names the environment variable in a fixed error message and never emits a key value."
+      value: not_verified
+      rationale: "The win-rate fix changed thesis_review.py and its tests, so the skill needs a fresh security review. The previous checklist evidence below is historical."
       evidence:
       - inputs_sha256: edf20140a42f7d93e2dca445a4a322d1700793a6938708573a96ea4facf654d6  # pragma: allowlist secret
       - reviewer: "OpenCode agent (deepseek-v4.1-flash) five-dimension checklist review, 2026-12-23"

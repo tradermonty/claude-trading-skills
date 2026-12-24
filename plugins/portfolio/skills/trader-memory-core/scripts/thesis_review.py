@@ -244,6 +244,19 @@ def _render_postmortem(thesis: dict) -> str:
 # -- Summary Stats -------------------------------------------------------------
 
 
+def _is_win(outcome: dict) -> bool:
+    """Return True when realized P&L is above zero.
+
+    The sign comes from pnl_dollars, because pnl_pct is rounded to two decimals
+    and can store a small gain or loss as zero. pnl_pct is the fallback when
+    dollars are missing. Breakeven is not a win.
+    """
+    pnl = outcome.get("pnl_dollars")
+    if pnl is None:
+        pnl = outcome.get("pnl_pct")
+    return pnl is not None and pnl > 0
+
+
 def summary_stats(state_dir: str) -> dict:
     """Compute summary statistics across all terminal theses with P&L.
 
@@ -263,7 +276,6 @@ def summary_stats(state_dir: str) -> dict:
     stats: dict[str, Any] = {
         "count": 0,
         "wins": 0,
-        "losses": 0,
         "total_pnl_pct": 0.0,
         "by_type": {},
     }
@@ -274,23 +286,23 @@ def summary_stats(state_dir: str) -> dict:
         if thesis_store._has_unsupported_equity_short(thesis):
             excluded += 1
             continue
-        pnl_pct = thesis.get("outcome", {}).get("pnl_pct")
+        outcome = thesis.get("outcome", {})
+        pnl_pct = outcome.get("pnl_pct")
         if pnl_pct is None:
             continue
+        is_win = _is_win(outcome)
 
         stats["count"] += 1
         stats["total_pnl_pct"] += pnl_pct
-        if pnl_pct >= 0:
+        if is_win:
             stats["wins"] += 1
-        else:
-            stats["losses"] += 1
 
         ttype = thesis.get("thesis_type", "unknown")
         if ttype not in stats["by_type"]:
             stats["by_type"][ttype] = {"count": 0, "wins": 0, "total_pnl_pct": 0.0}
         stats["by_type"][ttype]["count"] += 1
         stats["by_type"][ttype]["total_pnl_pct"] += pnl_pct
-        if pnl_pct >= 0:
+        if is_win:
             stats["by_type"][ttype]["wins"] += 1
 
     result = {
@@ -447,12 +459,11 @@ def monthly_report(
 
 
 def _render_monthly_report(month: str, start: str, end: str, theses: list[tuple[str, dict]]) -> str:
-    pnl_values = [
-        t.get("outcome", {}).get("pnl_pct")
-        for _, t in theses
-        if t.get("outcome", {}).get("pnl_pct") is not None
+    outcomes = [
+        t.get("outcome", {}) for _, t in theses if t.get("outcome", {}).get("pnl_pct") is not None
     ]
-    wins = sum(1 for p in pnl_values if p >= 0)
+    pnl_values = [outcome["pnl_pct"] for outcome in outcomes]
+    wins = sum(1 for outcome in outcomes if _is_win(outcome))
     avg_pnl = round(sum(pnl_values) / len(pnl_values), 2) if pnl_values else None
 
     distribution: dict[Any, int] = {}
