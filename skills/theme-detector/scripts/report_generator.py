@@ -12,6 +12,7 @@ from typing import Optional
 from zoneinfo import ZoneInfo
 
 from _market_calendar import count_sessions
+from theme_coverage import coverage_line
 
 
 def generate_json_report(
@@ -21,6 +22,7 @@ def generate_json_report(
     metadata: dict,
     *,
     as_of_date: Optional[date] = None,
+    evaluation_coverage: Optional[dict] = None,
 ) -> dict:
     """Create the full JSON output structure.
 
@@ -64,7 +66,7 @@ def generate_json_report(
     what_changed = _summarize_what_changed_today(themes)
     leadership_evidence = _build_leadership_evidence(themes)
 
-    return {
+    report = {
         "report_type": "theme_detector",
         "generated_at": metadata.get("generated_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
         "metadata": metadata,
@@ -87,6 +89,9 @@ def generate_json_report(
         "leadership_evidence": leadership_evidence,
         "data_quality": data_quality,
     }
+    if evaluation_coverage is not None:
+        report["evaluation_coverage"] = evaluation_coverage
+    return report
 
 
 def generate_markdown_report(json_data: dict, top_n_detail: int = 3) -> str:
@@ -122,6 +127,12 @@ def generate_markdown_report(json_data: dict, top_n_detail: int = 3) -> str:
         f"({summary.get('bullish_count', 0)} leading, "
         f"{summary.get('bearish_count', 0)} lagging)"
     )
+    coverage = coverage_line(json_data)
+    if coverage:
+        lines.append(f"**Evaluation Coverage:** {coverage}")
+        if not all_themes and json_data["evaluation_coverage"]["verdict"] != "complete":
+            lines.append("")
+            lines.append("The result is **undetermined**: missing industry data can hide themes.")
     lines.append("")
 
     # Section 1: Theme Dashboard

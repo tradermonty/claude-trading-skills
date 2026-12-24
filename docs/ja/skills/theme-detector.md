@@ -296,6 +296,10 @@ Theme Heatスコア85と45の違いは？投資判断にどう使う？
 
 ## 6. 出力の読み方
 
+### 評価カバレッジ
+
+レポートの冒頭にある **Evaluation Coverage** は、FINVIZの業種と採点したテーマのうち、必要なデータがそろった件数を示します。JSONで `evaluation_unavailable` が空でないテーマは、一部のデータが欠けたまま採点されています。カバレッジが不完全でテーマが0件のときは、「テーマなし」ではなく **undetermined**（判定不能）と読んでください。数え方は[カバレッジ契約](https://github.com/tradermonty/claude-trading-skills/blob/main/docs/dev/evaluation-coverage-contract.md)にあります。
+
 ### テーマダッシュボード
 
 レポートの冒頭にテーマダッシュボードが表示されます：
