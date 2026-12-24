@@ -196,7 +196,7 @@ permalink: /ja/skill-catalog/
 | **Pair Trade Screener** | 共和分検定でペアトレード機会を検出。ヘッジ比率、半減期、z-scoreシグナルを算出 | <span class="badge badge-api">FMP必須</span> |
 | **Stanley Druckenmiller Investment** | ドラッケンミラーの投資哲学をエンコード。マクロポジショニング、非対称リスク/リターン評価 | <span class="badge badge-free">API不要</span> |
 | **Strategy Pivot Designer** | バックテスト停滞時に構造的に異なる戦略ピボット案を生成。4つの決定論的トリガーで局所最適を脱出 | <span class="badge badge-free">API不要</span> |
-| **[Strategy Portfolio Analyzer]({{ '/ja/skills/strategy-portfolio-analyzer/' | relative_url }})** | 同じ資金を複数戦略へ配分する、明示的で全額投資のロングオンリー配分を比較。指定した資金源から調達した候補、同額の現金代替とパッシブ代替、1戦略ずつ外した対照、固定グリッドを扱う。リターンと保有銘柄の冗長性を別々に示し、リスク寄与、符号付きの指標差、危機時の効果と平常時の負担、上限の超過を報告する。重みの最適化も取引の承認もしない。ベータ版の最初の増分で、監査向けペア出力とジャーナル出力は次回 | <span class="badge badge-free">API不要</span> |
+| **[Strategy Portfolio Analyzer]({{ '/ja/skills/strategy-portfolio-analyzer/' | relative_url }})** | 同じ資金を複数戦略へ配分する、明示的で全額投資のロングオンリー配分を比較。指定した資金源から調達した候補、同額の現金代替とパッシブ代替、1戦略ずつ外した対照、固定グリッドを扱う。リターンと保有銘柄の冗長性を別々に示し、リスク寄与、符号付きの指標差、危機時の効果と平常時の負担、上限の超過を報告する。重みの最適化も取引の承認もしない。ベータ版。監査向けの A10 ペアを1組出力でき、ジャーナル出力は次回 | <span class="badge badge-free">API不要</span> |
 
 ---
 

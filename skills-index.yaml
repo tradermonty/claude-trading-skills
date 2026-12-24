@@ -2245,6 +2245,7 @@ skills:
   outputs:
   - strategy_portfolio_analysis_report
   - scenario_nav_series
+  - auditor_a10_pair
   workflows: []
 - id: strategy-research-journal
   display_name: Strategy Research Journal

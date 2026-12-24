@@ -7,6 +7,7 @@ dated net series it declares, and writes deterministic JSON, Markdown and CSV fi
 Usage:
     python3 portfolio_analyzer.py validate --manifest path/to/manifest.json
     python3 portfolio_analyzer.py analyze --manifest path/to/manifest.json --output-dir reports/
+    python3 portfolio_analyzer.py export-auditor --manifest path/to/manifest.json --scenario ID
 
 Descriptive estimates only: no uncertainty test, no research disposition, no trade instruction.
 Exit codes: 0 success, 1 output not writable, reconciliation failure or internal error, 2 usage
@@ -25,10 +26,12 @@ import tempfile
 
 import spa_check as C
 import spa_engine as E
+import spa_export_auditor as XA
 import spa_manifest as M
 import spa_report as R
 
 OUT_PREFIX = "strategy_portfolio_analysis_"
+XA_PREFIX = "strategy_portfolio_auditor_export_"
 AUDIT_TRAIL_AUTO_MAX_CELLS = 2_000_000
 PRIVACY_NOTE = (
     "Raw look-through holdings of the snapshots used for the overlap analysis. This file is "
@@ -54,7 +57,7 @@ def _usage_error(message):
 
 def _check_args(args):
     """Reject string arguments that cannot be printed or stored as UTF-8. Returns an error or None."""
-    for name in ("manifest", "output_dir", "generated_at"):
+    for name in ("manifest", "output_dir", "generated_at", "scenario", "audit_run_id"):
         value = getattr(args, name, None)
         if value is not None and not C.text_ok(value, 4096):
             return f"--{name.replace('_', '-')} is not valid text"
@@ -155,6 +158,39 @@ def cmd_analyze(args):
     return 0
 
 
+def cmd_export_auditor(args):
+    model, errors = M.load(args.manifest)
+    if errors:
+        _print_errors(errors)
+        return 2
+    try:
+        analysis = R.build_analysis(model, "never", None)
+    except E.ReconciliationError as exc:
+        print(f"error: reconciliation_failed ({exc})", file=sys.stderr)
+        return 1
+    try:
+        files, summary = XA.build_export(
+            model,
+            analysis.sims,
+            args.scenario,
+            audit_run_id=args.audit_run_id,
+            generated_at=args.generated_at,
+        )
+    except XA.ExportError as exc:
+        print(f"error: {exc.code} {exc.detail}", file=sys.stderr)
+        return 2
+    for caveat in summary["caveats"]:
+        print(f"note: {caveat}", file=sys.stderr)
+    dirname = f"{XA_PREFIX}{model.manifest_sha256[:12]}_{args.scenario}"
+    try:
+        final = write_outputs(args.output_dir, dirname, files)
+    except OSError as exc:
+        print(f"error: cannot write output ({type(exc).__name__})", file=sys.stderr)
+        return 1
+    print(final)
+    return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         description="Compare funded multi-strategy allocations from a local manifest."
@@ -177,6 +213,18 @@ def build_parser():
         default="auto",
         help="weight and turnover audit-trail files (auto skips very large analyses)",
     )
+    exp = sub.add_parser(
+        "export-auditor", help="export one scenario and its parent as an A10 pair for the auditor"
+    )
+    exp.add_argument("--manifest", required=True, help="path to the manifest JSON")
+    exp.add_argument("--scenario", required=True, help="scenario id to compare with its parent")
+    exp.add_argument("--output-dir", default="reports/", help="directory for the export folder")
+    exp.add_argument("--generated-at", default=None, help="optional timestamp echoed in the export")
+    exp.add_argument(
+        "--audit-run-id",
+        default=None,
+        help="audit manifest run_id to bind into each artifact scope (optional)",
+    )
     return parser
 
 
@@ -188,6 +236,8 @@ def main(argv=None):
     try:
         if args.command == "validate":
             return cmd_validate(args)
+        if args.command == "export-auditor":
+            return cmd_export_auditor(args)
         return cmd_analyze(args)
     except Exception as exc:  # unexpected internal error: report the type only
         print(f"error: internal failure ({type(exc).__name__})", file=sys.stderr)
