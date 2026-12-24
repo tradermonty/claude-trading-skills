@@ -266,3 +266,40 @@ def test_grid_cell_exports_with_trial_history_caveat(tmp_path):
     meta = json.loads((folder / "manifest_fragment.json").read_text(encoding="utf-8"))["spa_export"]
     assert meta["scenario_ids"]["portfolio_with_candidate"] == "g-cg-2"
     assert "grid_cell_trial_history_needed" in meta["caveats"]
+
+
+def test_funded_parent_is_refused(tmp_path, capsys):
+    ws = workspace(tmp_path)
+    ws.manifest["scenarios"].append(
+        funded("second", "cand", [{"from": "div", "to": "cand", "weight": 0.05}], parent="funded")
+    )
+    ws.save()
+    code, folder = run_export(ws, tmp_path, "second")
+    assert code == 2 and folder is None
+    assert "scenario_not_exportable" in capsys.readouterr().err
+
+
+def test_user_alternative_not_funding_its_candidate_is_refused(tmp_path, capsys):
+    ws = workspace(tmp_path)
+    ws.manifest["scenarios"].append(
+        {
+            "id": "other",
+            "label": "Other",
+            "kind": "user_alternative",
+            "parent": "base",
+            "candidate": "cand",
+            "moves": [{"from": "equity", "to": "div", "weight": 0.05}],
+            "selection": "predeclared",
+        }
+    )
+    ws.save()
+    code, folder = run_export(ws, tmp_path, "other")
+    assert code == 2 and folder is None
+    assert "scenario_not_exportable" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("bad", ["", "-x", "a b", "x" * 129])
+def test_invalid_audit_run_id_is_refused(tmp_path, capsys, bad):
+    code, folder = run_export(workspace(tmp_path), tmp_path, "funded", "--audit-run-id=" + bad)
+    assert code == 2 and folder is None
+    assert "run_id_invalid" in capsys.readouterr().err

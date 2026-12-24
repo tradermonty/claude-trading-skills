@@ -28,6 +28,7 @@ NOTICE = (
     "Export only. Not audited. The auditor decides funded identity, uncertainty and disposition."
 )
 HEX_GROUP = re.compile(r"(.{4})(?=.)")
+RUN_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 
 
 class ExportError(Exception):
@@ -97,9 +98,19 @@ def resolve_pair(model, scenario_id):
             "scenario_not_exportable",
             "only a funded candidate, a grid cell or a user alternative with a candidate can be exported",
         )
+    moves = sc["moves"] or []
+    if not moves or any(m.get("to") != sc["candidate"] for m in moves):
+        raise ExportError(
+            "scenario_not_exportable", "every move of the scenario must fund its candidate"
+        )
     parent = by_id.get(sc["parent"])
     if parent is None:
         raise ExportError("scenario_missing", "the scenario has no parent in the analysis")
+    if parent["kind"] != "base":
+        raise ExportError(
+            "scenario_not_exportable",
+            "the parent must be the base scenario; a funded parent has paid its own entry cost",
+        )
     return parent, sc
 
 
@@ -193,6 +204,8 @@ def _honesty_notes(sc, aligned_days):
 
 def build_export(model, sims, scenario_id, *, audit_run_id=None, generated_at=None):
     """Return ``(files, summary)`` for one pair. ``files`` maps relative names to bytes."""
+    if audit_run_id is not None and not RUN_ID_RE.fullmatch(audit_run_id):
+        raise ExportError("run_id_invalid", "audit run id must match the auditor's run_id rule")
     base, sc = resolve_pair(model, scenario_id)
     base_a = scenario_assumptions(model, sims[base["id"]])
     with_a = scenario_assumptions(model, sims[sc["id"]])
@@ -205,7 +218,7 @@ def build_export(model, sims, scenario_id, *, audit_run_id=None, generated_at=No
     start, end = model.dates[0].isoformat(), model.dates[-1].isoformat()
     scope = {"period": {"start": start, "end": end}, "units": "decimal/" + model.currency}
     scope["cost_basis"] = "net"
-    if audit_run_id:
+    if audit_run_id is not None:
         scope["run_id"] = audit_run_id
     calendar, extra = _calendar_block(model)
     files = {BASE_FILE: base_csv.encode("utf-8"), WITH_FILE: with_csv.encode("utf-8")}

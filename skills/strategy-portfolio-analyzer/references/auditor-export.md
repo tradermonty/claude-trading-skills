@@ -11,7 +11,8 @@ The pair is the named scenario (`portfolio_with_candidate`) and its parent (`bas
 | Code | Cause |
 |---|---|
 | `scenario_missing` | unknown id, or the parent is not in the analysis |
-| `scenario_not_exportable` | the base, a generated control (`alt-cash-*`, `alt-passive-*`, `hold-*`), a leave-one-out scenario or a scenario without a candidate |
+| `scenario_not_exportable` | the base, a generated control (`alt-cash-*`, `alt-passive-*`, `hold-*`), a leave-one-out scenario, a scenario without a candidate, a scenario whose moves do not all fund its candidate, or a parent that is not the base |
+| `run_id_invalid` | `--audit-run-id` is empty or does not match the auditor's `run_id` rule |
 | `assumptions_mismatch` | currency, initial capital (relative difference above 1e-9), rebalance, cost model or date list differ between the two scenarios |
 | `series_invalid:<name>` | the exported CSV fails the copied auditor series probes |
 
