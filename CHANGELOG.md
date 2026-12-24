@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- FMP fault-injection smoke coverage: `scripts/tests/test_fmp_required_fault_injection.py` runs all 20 FMP-required skills (production and beta) against 429, timeout and empty-result responses, asserts the documented exit codes, and verifies that the API key never appears in stdout, stderr or generated report files. Refs #507.
 - parabolic-short-trade-planner: `screen_parabolic.py` emits the top-level `evaluation_coverage` block for the declared universe, with evaluated / total and reasons in Markdown and stdout and an **undetermined** empty result when coverage is incomplete. Candidate rows with missing profile evidence carry `evaluation_unavailable.profile`; existing `ZERO_RESULT_REASON` codes, exit codes and fail-closed no-report paths are unchanged. Reset `security_review` to `not_verified` pending a fresh review of the changed scripts (Refs #923). Rebuilt the package and plugin copy.
 - CANSLIM Screener: opt-in `--observations-dir` writes one row for every requested symbol before top-N truncation, with measured component scores, nulls and reasons for the rest, and symbols past `--max-candidates` (#1257).
 - VCP Screener: opt-in `--observations-dir` exports per-symbol evaluations before top-N truncation, including exclusions and unavailable inputs (#1256).

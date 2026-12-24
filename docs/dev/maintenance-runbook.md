@@ -567,7 +567,7 @@ out this change; activate them with the installer only when ready.
 
 | Layer | Current evidence / remaining work |
 |---|---|
-| PR CI | Offline dependency declarations, table/runner regression tests, provider fixtures, and workflow replay; not proof of every CLI failure path |
+| PR CI | Offline dependency declarations, table/runner regression tests, provider fixtures, workflow replay, and FMP fault-injection/redaction tests for all 20 FMP-required skills; not proof of every CLI failure path or every provider |
 | Nightly | Packaged dependency runner records `pass`, `fail`, or `incomplete`; the job is fail-closed since #349, so a `fail` turns the run red. A separate keyless run checks optional-provider suites. Actual archive execution remains a follow-up |
 | Weekly sample | #506 tracks the separate live happy-path sample; it cannot establish fallback, personal-state, or failure-path coverage |
 | Monthly LLM sample | Instruction-only and model-driven checks remain planned under #507; they need separate runtime/cost authorization |
@@ -598,7 +598,11 @@ also has a specific keyless price assertion.
 Inspect the 14-day `keyless-results` artifact. Exit 1 indicates a failure
 (including zero collected tests), 2 indicates skipped cases, and 0 requires
 all cases to pass. Both nonzero results fail this job. A missing artifact
-also fails the upload. Provider fault injection remains separate under #507.
+also fails the upload. FMP provider fault injection is covered separately by
+`python -m pytest -q scripts/tests/test_fmp_required_fault_injection.py`
+(429, timeout and empty-result responses, exit codes, and API-key redaction in
+stdout, stderr and generated report files); other provider failure paths remain
+separate under #507.
 
 ### Smoke and sample inventory
 
