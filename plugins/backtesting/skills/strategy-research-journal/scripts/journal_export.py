@@ -136,6 +136,12 @@ def _discarded(index, trial_id, selected):
     return redact(text)[0]
 
 
+def _clean(text, cap=None):
+    """Redact free text that leaves the journal, within the auditor's text cap."""
+    out = redact(text)[0]
+    return out[:cap] if cap else out
+
+
 def _units(sharpes):
     """(unit, periods_per_year) shared by every trial that has a Sharpe, else a refusal."""
     if not sharpes:
@@ -241,11 +247,13 @@ def build_trial_ledger(
         "run_id": run_id,
         "strategy_version": strategy_version,
         "history_completeness": completeness,
-        "selection_rule": selection["payload"]["selection_rule"],
+        "selection_rule": _clean(selection["payload"]["selection_rule"]),
         "sharpe_unit": unit,
         "periods_per_year": ppy,
         "effective_trials": None if estimate is None else estimate["value"],
-        "effective_trials_method": None if estimate is None else estimate["method"],
+        "effective_trials_method": None
+        if estimate is None
+        else _clean(estimate["method"], MAX_TEXT),
         "trials": rows,
         "holdout": holdout,
     }

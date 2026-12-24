@@ -202,3 +202,42 @@ def test_refusals_write_nothing_and_print_nothing(tmp_path, capsys):
     assert export(str(path), out, run_id="bad id") == 2
     assert capsys.readouterr().out == "" and not out.exists()
     assert base.RUN_ID
+
+
+def test_free_text_fields_are_redacted_and_capped(jdir, tmp_path):  # noqa: F811
+    # Record-time checks (journal_model.py:130) reject credentials, e-mail and paths only,
+    # so account-like IDs and long digit runs still reach the export unless it redacts.
+    risky = "rank by acct AB-12345678 then 123456789012"
+    append_all(
+        jdir,
+        [
+            jf.ev(
+                "selection_made",
+                {
+                    "selection_id": "s-risky",
+                    "family_id": jf.FAMILY,
+                    "hypothesis_id": jf.HYP,
+                    "selected_trial_id": "t07",
+                    "selected_run_id": "BT-2026.05:r7",
+                    "selection_rule": risky,
+                    "candidate_trial_ids": ["t07"],
+                },
+                "ev-sel-risky",
+            ),
+            jf.ev(
+                "effective_trials_estimated",
+                {
+                    "estimate_id": "est-risky",
+                    "family_id": jf.FAMILY,
+                    "value": 4,
+                    "method": "cluster " + "12345678 " * 20,
+                },
+                "ev-est-risky",
+            ),
+        ],
+    )
+    doc, _ = exported(jdir, tmp_path)
+    assert "12345678" not in doc["selection_rule"] and "[REDACTED]" in doc["selection_rule"]
+    assert "12345678" not in doc["effective_trials_method"]
+    assert 0 < len(doc["effective_trials_method"]) <= 200
+    assert auditor_parse(doc)[1] is None
