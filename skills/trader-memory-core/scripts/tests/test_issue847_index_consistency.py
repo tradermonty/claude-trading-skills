@@ -271,6 +271,24 @@ def test_rebuild_and_other_process_writers_share_the_lock(tmp_path):
     assert store.validate_state(tmp_path)["ok"]
 
 
+def test_first_writer_lock_on_empty_file_is_contention_not_an_access_error(tmp_path):
+    """Another process can lock the new file before its first byte is written."""
+    path = tmp_path / ".lock"
+    path.touch()
+    with store._open_lock_stream(path) as holder:
+        assert store._try_state_file_lock(holder)
+        try:
+            with pytest.raises(ValueError, match="State lock busy"):
+                with store._state_lock(tmp_path, timeout=0.05):
+                    pass
+            assert path.stat().st_size == 0  # a waiter must not write
+        finally:
+            store._release_state_file_lock(holder)
+    with store._state_lock(tmp_path, timeout=2):
+        pass
+    assert path.read_bytes() == b"\0"
+
+
 def test_windows_byte_lock_contract(monkeypatch, tmp_path):
     import errno
     import os

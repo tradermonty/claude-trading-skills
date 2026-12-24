@@ -122,16 +122,18 @@ def _state_lock(state_dir: Path, timeout: float | None = None, *, read_only: boo
                 path.mkdir(parents=True, exist_ok=True)
             stream = _open_lock_stream(path / ".lock")
             _OPEN_LOCK_FILES.add(stream)
-            stream.seek(0, os.SEEK_END)
-            if stream.tell() == 0:
-                stream.write(b"\0")
-                stream.flush()
             while not _try_state_file_lock(stream):
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise ValueError("State lock busy; wait for the other writer and retry")
                 time.sleep(min(0.01, remaining))
             locked = True
+            # Initialize only while holding the lock: a Windows byte lock also
+            # blocks writes, so an early write fails if another process got it first.
+            stream.seek(0, os.SEEK_END)
+            if stream.tell() == 0:
+                stream.write(b"\0")
+                stream.flush()
         except OSError as exc:
             # An access check can race with chmod or a read-only mount.
             # Only inspection may proceed without the coordination file. Busy
