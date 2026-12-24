@@ -18,8 +18,12 @@ permissions:
   contents: read
 
 concurrency:
-  # Only superseded PR runs are cancelled; every main analysis completes.
-  group: codeql-${{ github.event_name }}-${{ github.ref }}
+  # A pull request keeps one group per ref, so a newer push cancels the older run.
+  # Every other event gets its own group (run_id), because a shared group keeps
+  # only one pending run and would drop queued main analyses.
+  group: >-
+    codeql-${{ github.event_name == 'pull_request'
+    && format('pr-{0}', github.ref) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -30,7 +34,6 @@ jobs:
     permissions:
       security-events: write
       contents: read
-      actions: read
     strategy:
       fail-fast: false
       matrix:

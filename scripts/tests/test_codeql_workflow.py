@@ -14,20 +14,41 @@ def load():
     return yaml.load(PATH.read_text(), Loader=yaml.BaseLoader)
 
 
+def step(job, action):
+    found = [
+        s for s in job["steps"] if s.get("uses", "").startswith(f"github/codeql-action/{action}@")
+    ]
+    assert len(found) == 1, action
+    return found[0]
+
+
 def test_languages_and_build_mode():
-    config = load()
-    job = config["jobs"]["analyze"]
+    job = load()["jobs"]["analyze"]
     assert job["strategy"]["matrix"]["language"] == ["python", "actions"]
-    init = [s for s in job["steps"] if s.get("uses", "").startswith("github/codeql-action/init@")]
-    assert len(init) == 1
-    assert init[0]["with"]["build-mode"] == "none"
+    init = step(job, "init")
+    assert init["with"]["build-mode"] == "none"
+    assert init["with"]["languages"] == "${{ matrix.language }}"
 
 
-def test_triggers_cover_main_pr_and_schedule():
+def test_analyze_uploads_one_category_per_language():
+    job = load()["jobs"]["analyze"]
+    assert step(job, "analyze")["with"]["category"] == "/language:${{ matrix.language }}"
+
+
+def test_triggers_cover_main_pr_schedule_and_dispatch():
     on = load()["on"]
     assert on["push"]["branches"] == ["main"]
     assert on["pull_request"]["branches"] == ["main"]
     assert on["schedule"]
+    assert "workflow_dispatch" in on
+
+
+def test_only_pull_request_runs_share_a_concurrency_group():
+    concurrency = load()["concurrency"]
+    # Non-PR events must not share a group: a group keeps one pending run only.
+    assert "github.run_id" in concurrency["group"]
+    assert "github.event_name == 'pull_request'" in concurrency["group"]
+    assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
 
 
 def test_least_privilege_permissions():
@@ -36,12 +57,11 @@ def test_least_privilege_permissions():
     assert config["jobs"]["analyze"]["permissions"] == {
         "security-events": "write",
         "contents": "read",
-        "actions": "read",
     }
 
 
 def test_all_actions_pinned_to_full_sha():
     for job in load()["jobs"].values():
-        for step in job["steps"]:
-            if "uses" in step:
-                assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", step["uses"]), step["uses"]
+        for item in job["steps"]:
+            if "uses" in item:
+                assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", item["uses"]), item["uses"]
