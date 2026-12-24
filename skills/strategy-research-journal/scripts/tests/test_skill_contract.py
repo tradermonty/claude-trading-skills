@@ -48,8 +48,9 @@ def test_skill_md_frontmatter():
 
 def test_skill_md_states_what_arrives_next():
     text = (SKILL / "SKILL.md").read_text()
-    assert "Arrives in the next increment" in text
-    assert "strategy_trial_ledger" in text and "plan" in text and "discovery ledger" in text
+    assert "Arrives in a later increment" in text
+    assert "export-ledger" in text and "strategy_trial_ledger" in text
+    assert "quant-method-selector" in text and "discovery ledger" in text
     assert "not statistically independent" in text
 
 

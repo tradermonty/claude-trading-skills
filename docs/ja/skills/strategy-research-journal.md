@@ -37,7 +37,7 @@ generated: false
 
 ジャーナルは記録と集計だけを行います。有効試行数の推定も、有意性の計算も、勝者の選択もしません。推論と処分は `trading-strategy-auditor` の役割で、取引や建玉のジャーナルは `trader-memory-core` に残します。
 
-**このバージョン（1.0.0、最初の増分）の制約。** 現時点で使えるのは、記録、取り込み、検証、修復、照会、差分、スナップショットです。次の増分で追加予定なのは、監査スキルのチェック A6 向けの `strategy_trial_ledger` エクスポート、`quant-method-selector` の計画との紐付け、株式ディスカバリー台帳へのマッピングです。生の件数は統計的に独立な試行数ではありません。履歴が完全と宣言されていない場合、すべての件数は総数不明の下限値として表示されます。
+**このバージョン（1.0.0、最初の増分）の制約。** 現時点で使えるのは、記録、取り込み、検証、修復、照会、差分、スナップショット、そして監査スキルのチェック A6 向けの `strategy_trial_ledger` ファイルを書き出す `export-ledger` です。次の増分で追加予定なのは、`quant-method-selector` の計画との紐付けと、株式ディスカバリー台帳へのマッピングです。生の件数は統計的に独立な試行数ではありません。履歴が完全と宣言されていない場合、すべての件数は総数不明の下限値として表示されます。
 
 ## 2. 前提条件
 
@@ -107,6 +107,17 @@ python3 skills/strategy-research-journal/scripts/journal.py query \
 
 自分の履歴を記録するには、イベントファイル（`assets/event-template.json` を参照）を書いて `append` を実行します。過去のイベントは JSON 配列か JSONL にまとめ、`import --dry-run` で確認してから本取り込みします。
 
+### 監査スキル向けに試行台帳を書き出す
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-research-journal/scripts/journal.py export-ledger \
+  --journal skills/strategy-research-journal/assets/examples/ten-variant \
+  --run-id demo-run --strategy-version 1.0.0 --holdout-id ho-2022 --output-dir reports/
+```
+
+`trading-strategy-auditor` の `trial_ledger` ロール向けに、`strategy_trial_ledger_<journal_id>_<family>_<asof8>.json` を書き出します。`--run-id` と `--strategy-version` は、監査マニフェストの値と同じにします。台帳に載るのは採点済みの試行だけです。シャープレシオの単位は記録済みの実行から取り、推測はしません。選択がない、選ばれた試行が複数ある、ホールドアウトが特定できない、単位が混在している場合は、書き出さずに拒否します。ホールドアウトへのアクセスが不明な場合は、警告を出したうえで `reused: true` として書き出します。対応表の全体は `references/ledger-export.md` にあります。
+
 ## 6. 出力の読み方
 
 スナップショットは次の順に読みます。
@@ -131,7 +142,8 @@ python3 skills/strategy-research-journal/scripts/journal.py query \
 
 - `strategy-research-pipeline` ワークフローのステップ 3 と 4 に付随して使います。ワークフローのマニフェストは変更していません。
 - 実行は `backtest-expert` などのバックテスターが供給します。その結果とチケット ID を実行として記録します。
-- `quant-method-selector` の計画、`trading-strategy-auditor` の試行台帳（チェック A6）、`trade-hypothesis-ideator` のディスカバリー台帳は次の増分です。
+- `trading-strategy-auditor` は、`export-ledger` が書き出したファイルを `trial_ledger` として読み込みます。これがチェック A6 の入力です。
+- `quant-method-selector` の計画と `trade-hypothesis-ideator` のディスカバリー台帳は次の増分です。
 - 取引と建玉のジャーナルは `trader-memory-core` に残します。
 
 ## 9. トラブルシューティング

@@ -2271,6 +2271,7 @@ skills:
   outputs:
   - research_journal_snapshot
   - revision_diff
+  - strategy_trial_ledger
   workflows: []
 - id: technical-analyst
   display_name: Technical Analyst

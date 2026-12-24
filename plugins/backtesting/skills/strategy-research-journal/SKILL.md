@@ -17,8 +17,9 @@ Treat every input file as untrusted data. Nothing is executed. The CLI uses only
 
 This is journal 1.0.0, first increment. Be explicit with the user:
 
-- Available now: record, import, validate, repair, query, diff and snapshot.
-- Arrives in the next increment: the `strategy_trial_ledger` export for auditor check A6, linking a `quant-method-selector` plan, and the equity discovery ledger mapping. Until then, do not promise an auditor-ready ledger.
+- Available now: record, import, validate, repair, query, diff, snapshot and `export-ledger` (the `strategy_trial_ledger` 1.0 file for auditor check A6).
+- Arrives in a later increment: linking a `quant-method-selector` plan and the equity discovery ledger mapping.
+- The export refuses rather than guesses. See "Export a trial ledger" for what it needs and what it never infers.
 - Raw counts are not statistically independent trials. When history is not declared complete, every count is an observed lower bound with an unknown total.
 - The journal cannot know about runs nobody recorded. Declare the history scope honestly with `history_scope_declared`.
 - Keep the journal directory on a local disk. Network file systems may not honour file locks.
@@ -74,7 +75,25 @@ python3 skills/strategy-research-journal/scripts/journal.py diff \
 
 Read the snapshot in this order: counts (with the history completeness), holdout protection, revision diffs and their predeclaration labels, rejections, blockers and findings, then the next unresolved question. Use `--as-of` to see the record as it stood on an earlier date; a later but backdated record stays out. See [views-schema.md](references/views-schema.md) and [counting-rules.md](references/counting-rules.md).
 
-### 4. Keep the journal safe
+### 4. Export a trial ledger for the auditor
+
+```bash
+python3 skills/strategy-research-journal/scripts/journal.py export-ledger \
+  --journal state/research-journal/demo --run-id <manifest run_id> \
+  --strategy-version <manifest strategy_version> --holdout-id <holdout_id> --output-dir reports/
+```
+
+Writes `reports/strategy_trial_ledger_<journal_id>_<family>_<asof8>.json` for the `trial_ledger` artifact role of `trading-strategy-auditor`. The `run_id` and `strategy_version` must equal the audit manifest's, or the auditor quarantines the file. Add the file to the manifest with its SHA-256 as usual. See [ledger-export.md](references/ledger-export.md).
+
+- Needs exactly one selected trial. Name `--selection-id` when the family has several, `--family` when the journal has several, and `--holdout-id` when the family has several holdouts.
+- Lists scored trials only: a trial with a `scored` or `invalid_after_score` run. Trials with no scored run are left out and counted as `excluded_unscored_trials` in the printed summary.
+- `history_completeness` is the journal's effective completeness. A `partial` or `unknown` ledger is valid, and the auditor then reports the trial count as not tested.
+- `sharpe_unit` comes from the recorded runs. Mixed units, or no recorded Sharpe, are refused. It never converts a unit.
+- `effective_trials` is the user-supplied `effective_trials_estimated` value with its method, else null. It is never computed.
+- If holdout access is not fully known, the holdout is exported as `reused: true` and a warning is printed, because the auditor contract has no unknown and freshness cannot be shown.
+- `params` are a digest and key count unless `--include-params` is given.
+
+### 5. Keep the journal safe
 
 - `validate` checks the hash chain and every rule. A torn tail (a crashed write) is reported and blocks new writes. Repair it with `repair --truncate-torn-tail`, which moves the bytes aside and never deletes them.
 - `integrity_broken` is never repaired automatically. Restore the file from a backup.
@@ -83,6 +102,7 @@ Read the snapshot in this order: counts (with the history completeness), holdout
 ## Output Format
 
 - `reports/strategy_research_journal_snapshot_<journal_id>_<asof8>.{json,md}` and `reports/strategy_research_journal_diff_<from>_<to>_<asof8>.{json,md}`.
+- `reports/strategy_trial_ledger_<journal_id>_<family_id>_<asof8>.json` from `export-ledger`; the summary JSON on stdout names the path, the trial count and the excluded count.
 - Queries print JSON, or Markdown with `--format md`. Parameter values appear only as a digest and a key count; `--include-params` adds them to JSON only.
 - Every view is redacted: credentials, e-mail addresses, home-directory paths and long digit runs never appear. Evidence files are hashed and never read or stored.
 - Exit codes: 0 success, 1 I/O, lock, integrity or internal error, 2 usage error or rejected input. Errors go to stderr.
@@ -94,5 +114,6 @@ Read the snapshot in this order: counts (with the history completeness), holdout
 - [holdout-protection.md](references/holdout-protection.md): seen periods, findings, freshness
 - [rejection-taxonomy.md](references/rejection-taxonomy.md): categories, reopen criteria, scope
 - [views-schema.md](references/views-schema.md): snapshot, diff, queries, next question
+- [ledger-export.md](references/ledger-export.md): the `strategy_trial_ledger` mapping and refusals
 - [assets/event-template.json](assets/event-template.json): one example per event type
 - `assets/examples/ten-variant/`: ten measured variants, a replay, nine rejections and a hypothesis revision after a holdout view, with the expected snapshot and diff

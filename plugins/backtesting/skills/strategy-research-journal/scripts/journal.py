@@ -16,6 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import journal_export as export  # noqa: E402
 import journal_store as store  # noqa: E402
 import journal_views as views  # noqa: E402
 from journal_io import (  # noqa: E402
@@ -109,6 +110,21 @@ def build_parser():
     p.add_argument("--journal", required=True)
     p.add_argument("--family")
     p.add_argument("--as-of")
+    p.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR)
+
+    p = sub.add_parser(
+        "export-ledger", help="write a strategy_trial_ledger 1.0 file for auditor check A6"
+    )
+    p.add_argument("--journal", required=True)
+    p.add_argument("--run-id", required=True, help="the audit manifest run_id the ledger binds to")
+    p.add_argument(
+        "--strategy-version", required=True, help="the audit manifest claim strategy_version"
+    )
+    p.add_argument("--family", help="family ID or alias; optional when the journal has one family")
+    p.add_argument("--holdout-id", help="holdout to report; optional when the family has one")
+    p.add_argument("--selection-id", help="selection to use when the family has several")
+    p.add_argument("--as-of")
+    p.add_argument("--include-params", action="store_true", help="write parameter values")
     p.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR)
     return parser
 
@@ -273,6 +289,31 @@ def cmd_snapshot(args):
     sys.stdout.write("\n".join(paths) + "\n")
 
 
+def cmd_export_ledger(args):
+    journal = store.read_journal(args.journal)
+    ledger, info = export.build_trial_ledger(
+        journal,
+        run_id=args.run_id,
+        strategy_version=args.strategy_version,
+        family=args.family,
+        holdout_id=args.holdout_id,
+        selection_id=args.selection_id,
+        as_of=args.as_of,
+        include_params=args.include_params,
+    )
+    stem = "strategy_trial_ledger_{}_{}_{}".format(
+        info["journal_id"], info["family_id"], views.asof8(info["as_of"])
+    )
+    os.makedirs(args.output_dir, exist_ok=True)
+    path = os.path.join(args.output_dir, stem + ".json")
+    with open(path, "wb") as handle:
+        handle.write(pretty_bytes(ledger))
+    for warning in info.pop("warnings"):
+        sys.stderr.write(f"warning: {warning}\n")
+    info["path"] = path
+    _emit(info)
+
+
 COMMANDS = {
     "init": cmd_init,
     "append": cmd_append,
@@ -282,6 +323,7 @@ COMMANDS = {
     "query": cmd_query,
     "diff": cmd_diff,
     "snapshot": cmd_snapshot,
+    "export-ledger": cmd_export_ledger,
 }
 
 
