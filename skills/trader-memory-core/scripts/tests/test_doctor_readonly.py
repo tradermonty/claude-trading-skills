@@ -51,16 +51,16 @@ def test_readonly_lock_open_falls_back_to_diagnostics(tmp_path, monkeypatch, err
     store.register(state, _make_thesis_data())
     (state / ".lock").unlink()
     before = snapshot_bytes(state)
-    original_open = Path.open
+    original_open = store._open_lock_stream
     attempts = []
 
-    def readonly_open(path, *args, **kwargs):
+    def readonly_open(path):
         if path == state / ".lock":
             attempts.append(path)
             raise OSError(error, "synthetic read-only lock location")
-        return original_open(path, *args, **kwargs)
+        return original_open(path)
 
-    monkeypatch.setattr(Path, "open", readonly_open)
+    monkeypatch.setattr(store, "_open_lock_stream", readonly_open)
     assert store.validate_state(state)["ok"] is True
     assert attempts == [state / ".lock"]
     assert snapshot_bytes(state) == before
@@ -105,14 +105,14 @@ def test_doctor_does_not_hide_writer_contention(tmp_path, monkeypatch):
 
 
 def test_doctor_does_not_hide_unrelated_lock_io_error(tmp_path, monkeypatch):
-    original_open = Path.open
+    original_open = store._open_lock_stream
 
-    def broken_open(path, *args, **kwargs):
+    def broken_open(path):
         if path == tmp_path / ".lock":
             raise OSError(errno.EIO, "synthetic storage failure")
-        return original_open(path, *args, **kwargs)
+        return original_open(path)
 
-    monkeypatch.setattr(Path, "open", broken_open)
+    monkeypatch.setattr(store, "_open_lock_stream", broken_open)
     with pytest.raises(ValueError, match="Cannot acquire state lock"):
         store.validate_state(tmp_path)
 
@@ -121,15 +121,14 @@ def test_doctor_does_not_hide_unrelated_lock_io_error(tmp_path, monkeypatch):
 def test_writers_never_use_readonly_lock_fallback(tmp_path, monkeypatch, error):
     tid = store.register(tmp_path, _make_thesis_data())
     before = snapshot_bytes(tmp_path)
-    original_open = Path.open
+    original_open = store._open_lock_stream
 
-    def readonly_open(path, *args, **kwargs):
-        mode = kwargs.get("mode", args[0] if args else "r")
-        if path == tmp_path / ".lock" and any(flag in mode for flag in "wa+"):
+    def readonly_open(path):
+        if path == tmp_path / ".lock":
             raise OSError(error, "synthetic lock permission failure")
-        return original_open(path, *args, **kwargs)
+        return original_open(path)
 
-    monkeypatch.setattr(Path, "open", readonly_open)
+    monkeypatch.setattr(store, "_open_lock_stream", readonly_open)
     with pytest.raises(ValueError, match="Cannot acquire state lock"):
         store.update(tmp_path, tid, {"thesis_statement": "must not be written"})
     assert snapshot_bytes(tmp_path) == before

@@ -72,6 +72,22 @@ def _release_state_file_lock(stream):
         fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
+def _open_lock_stream(path):
+    """Open the coordination file without following a symbolic link."""
+    if path.is_symlink():
+        raise ValueError("State lock path must not be a symbolic link")
+    if os.name == "posix" and hasattr(os, "O_NOFOLLOW"):
+        flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW
+        try:
+            fd = os.open(path, flags, 0o600)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError("State lock path must not be a symbolic link") from None
+            raise
+        return os.fdopen(fd, "r+b")
+    return path.open("a+b")
+
+
 @contextmanager
 def _state_lock(state_dir: Path, timeout: float | None = None, *, read_only: bool = False):
     """Coordinate writers; allow non-mutating inspection of read-only snapshots."""
@@ -104,7 +120,7 @@ def _state_lock(state_dir: Path, timeout: float | None = None, *, read_only: boo
         try:
             if not read_only:
                 path.mkdir(parents=True, exist_ok=True)
-            stream = (path / ".lock").open("a+b")
+            stream = _open_lock_stream(path / ".lock")
             _OPEN_LOCK_FILES.add(stream)
             stream.seek(0, os.SEEK_END)
             if stream.tell() == 0:

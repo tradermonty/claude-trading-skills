@@ -142,6 +142,13 @@ drift `--check`) then `bash scripts/run_all_tests.sh`.
 **CI** (`.github/workflows/ci.yml`): `Lint`, `Test`, `Security`, and
 `Metadata + Workflow checks` (runs the validators + every drift `--check`).
 
+**CodeQL** (`.github/workflows/codeql.yml`, #611): advanced setup scanning
+`python` and `actions` on push to `main`, on pull requests and weekly
+(Monday 05:17 UTC). GitHub's CodeQL *default setup* must stay disabled in
+Settings > Code security; the two setups conflict. Results are under
+Security > Code scanning. Triage new alerts into issues or documented
+dismissals.
+
 **Non-blocking rows and skipped tests** (`scripts/run_all_tests.sh`): the
 script has no skip list. Rows that CI treats as non-blocking are reported as
 `KNOWN FAILURE` and do not fail the run (decided by
