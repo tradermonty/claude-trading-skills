@@ -8,7 +8,7 @@ Acceptance mapping (issue checkbox 6, PR 1):
 | synthetic fixtures regenerate byte-identically | test_examples_regenerate_byte_identical, test_example_analysis_matches_expected |
 | research-only beta under strategy-research | test_skills_index_entry |
 | offline CLI with the documented subcommands | test_cli_help_lists_subcommands |
-| the follow-up exports are not claimed in PR 1 | test_docs_state_that_exports_come_later |
+| the auditor export ships; the journal export is still a follow-up | test_cli_help_lists_subcommands, test_docs_state_the_journal_export_comes_later |
 """
 
 from __future__ import annotations
@@ -137,10 +137,11 @@ def test_cli_help_lists_subcommands():
     )
     assert proc.returncode == 0
     assert "usage:" in proc.stdout and "analyze" in proc.stdout and "validate" in proc.stdout
-    assert "export-auditor" not in proc.stdout
+    assert "export-auditor" in proc.stdout and "export-journal" not in proc.stdout
 
 
-def test_docs_state_that_exports_come_later():
+def test_docs_state_the_journal_export_comes_later():
     text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-    assert "follow-up" in text and "export" in text.lower()
+    assert "follow-up" in text and "export-auditor" in text
+    assert "journal" in text.lower()
     assert "recommended allocation" not in text.lower()

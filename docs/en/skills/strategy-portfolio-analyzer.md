@@ -37,7 +37,7 @@ The analyzer builds the base portfolio, each candidate funded from named sources
 
 All numbers are descriptive. There is no uncertainty interval, no significance test and no research disposition: those belong to `trading-strategy-auditor`. The analyzer never optimizes weights and never gives trade instructions.
 
-**Limits of this version (first increment).** Available now: `validate` and `analyze` with JSON, Markdown and CSV output. Still to come: the A10 pair export for the auditor and the event export for `strategy-research-journal`. Long-only and fully funded only; shorts, leverage, optimizers and band rebalancing are out of scope.
+**Limits of this version (first increment).** Available now: `validate` and `analyze` with JSON, Markdown and CSV output, and `export-auditor` for one A10 pair. Still to come: the event export for `strategy-research-journal`. Long-only and fully funded only; shorts, leverage, optimizers and band rebalancing are out of scope.
 
 ## 2. Prerequisites
 
@@ -92,6 +92,16 @@ python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze
   --manifest path/to/manifest.json --output-dir reports/ --audit-trail never
 ```
 
+Export one scenario and its parent as an A10 pair for the auditor:
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py export-auditor \
+  --manifest path/to/manifest.json --scenario funded --output-dir reports/
+```
+
+The export writes `base_portfolio.csv`, `portfolio_with_candidate.csv` and `manifest_fragment.json`. It is refused, with exit 2, for an unknown scenario, the base, a generated control, a parent that is not the base, or a base that already holds the candidate. A defensive check also confirms the pair shares capital, currency, rebalance, cost model and dates. Merge the fragment into an audit manifest that carries your own claim. The export never writes a claim and never says the pair passed an audit. See `references/auditor-export.md`.
+
 ## 6. Understanding the Output
 
 - `analysis.md`: the lead summary covers predeclared scenarios only, in this order: what changed, what overlaps, cash and passive comparison, crisis benefit and normal-period drag, limit breaches, missing evidence.
@@ -114,7 +124,7 @@ Signed differences read `to` minus `from`: drawdown 20% to 15% is -5 percentage 
 
 ## 8. Combining with Other Skills
 
-- `trading-strategy-auditor`: significance and disposition of the series that go into the manifest. The A10 pair export arrives in a follow-up change.
+- `trading-strategy-auditor`: significance and disposition of the series that go into the manifest. Use `export-auditor` to hand it an A10 pair.
 - `strategy-research-journal`: record every measured allocation. The event export arrives in a follow-up change.
 - `volatility-target-sizer` and `position-sizer`: sizing inside a sleeve, not allocation across sleeves.
 - `portfolio-manager`: brokerage holdings review, a different question.
@@ -133,6 +143,7 @@ Signed differences read `to` minus `from`: drawdown 20% to 15% is -5 percentage 
 ## 10. Reference
 
 - CLI: `portfolio_analyzer.py validate|analyze --manifest PATH [--output-dir DIR] [--audit-trail auto|always|never] [--holdings-detail] [--generated-at TEXT]`
+- CLI: `portfolio_analyzer.py export-auditor --manifest PATH --scenario ID [--output-dir DIR] [--audit-run-id ID] [--generated-at TEXT]`
 - Exit codes: 0 success; 1 write, reconciliation or internal error; 2 usage error or rejected input.
-- References: `manifest-schema.md`, `series-and-alignment.md`, `portfolio-math.md`, `analysis-metrics.md`, `report-schema.md` under `skills/strategy-portfolio-analyzer/references/`.
+- References: `manifest-schema.md`, `series-and-alignment.md`, `portfolio-math.md`, `analysis-metrics.md`, `report-schema.md`, `auditor-export.md` under `skills/strategy-portfolio-analyzer/references/`.
 - Template: `skills/strategy-portfolio-analyzer/assets/manifest-template.json`.

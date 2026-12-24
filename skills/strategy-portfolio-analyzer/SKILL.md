@@ -15,8 +15,9 @@ All numbers are descriptive. The report never says an allocation is recommended,
 
 This is the first increment. Be explicit with the user:
 
-- Available now: `validate` and `analyze`, with JSON, Markdown and CSV output.
-- Arrives in a follow-up change: the export of an A10 pair for `trading-strategy-auditor` and the local event export for `strategy-research-journal`. Until then, do not promise an auditor-ready pair or journal events.
+- Available now: `validate` and `analyze`, with JSON, Markdown and CSV output, and `export-auditor`, which writes one A10 pair for `trading-strategy-auditor`.
+- Arrives in a follow-up change: the local event export for `strategy-research-journal`. Until then, do not promise journal events.
+- The auditor export is an export only. It writes two series and a manifest fragment. It never writes the claim, the candidate's own series or a comparator, and it never says the pair passed an audit.
 - Long-only and fully funded: shorts, leverage, margin, optimizers, band rebalancing and live allocation changes are out of scope. Embedded leverage or shorts inside a strategy are reported as unknown unless declared.
 - No uncertainty intervals, no significance test and no research disposition. Use `trading-strategy-auditor` for those.
 
@@ -76,7 +77,16 @@ Then use `analysis.json` for detail, `scenarios/<id>_nav.csv` for the net NAV of
 
 ## Handoff
 
-For an A10 comparison, `trading-strategy-auditor` needs two separate NAV series with the same capital, rebalance and cost model. The pair export arrives in the follow-up change; the per-scenario `scenarios/<id>_nav.csv` here carries both `nav` and `net_return`, so it is not auditor input. For a research record of every measured allocation, `strategy-research-journal` will receive an event export in the same follow-up.
+For an A10 comparison, `trading-strategy-auditor` needs two separate NAV series with the same capital, rebalance and cost model. The per-scenario `scenarios/<id>_nav.csv` here carries both `nav` and `net_return`, so it is not auditor input. Export the pair instead:
+
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py export-auditor \
+  --manifest path/to/manifest.json --scenario funded --output-dir reports/
+```
+
+`--scenario` names a funded candidate, a grid cell or a user alternative that has a candidate. The parent scenario becomes `base_portfolio`. Generated controls, the base itself and leave-one-out scenarios are refused with exit 2, as are a parent that is not the base, a base that already holds the candidate, a scenario whose moves do not all fund its candidate and an unknown id. The export also checks that the pair shares capital, currency, rebalance, cost model and dates; the manifest-wide assumptions make that a defensive check. The folder holds `base_portfolio.csv`, `portfolio_with_candidate.csv` (both `date,nav`, anchor row equal to the declared capital) and `manifest_fragment.json`. Merge the fragment's `artifacts`, `series`, `calendar` and `stress_windows` into an audit manifest that carries your own claim, with `claim_scope: portfolio` or goal `hedge` or `diversifier`, and set `claim.period` and `as_of` from `spa_export`. See [references/auditor-export.md](references/auditor-export.md).
+
+`spa_export.candidate` records the candidate's id, version and input SHA-256. Check them against the audit claim and the audited series, because the export does not enforce them. A candidate whose input file is byte-identical to a held strategy is refused. `spa_export.claim_provenance_hint.stress_windows` says whether the stress windows were fixed before outcomes; copy it into the claim's provenance only as stated. State the caveats from `spa_export.caveats` when you hand the pair over: a scenario chosen after outcomes, a grid cell that needs a trial history, and fewer than 126 aligned return days, which the auditor cannot test. For a research record of every measured allocation, `strategy-research-journal` will receive an event export in a follow-up change.
 
 ## Resources
 
@@ -85,4 +95,5 @@ For an A10 comparison, `trading-strategy-auditor` needs two separate NAV series 
 - [portfolio-math.md](references/portfolio-math.md): timing, costs, reconciliation and the 99.50 and 99.75 hand check.
 - [analysis-metrics.md](references/analysis-metrics.md): redundancy, risk contributions, stress split, limits.
 - [report-schema.md](references/report-schema.md): output files and JSON structure.
+- [auditor-export.md](references/auditor-export.md): the A10 pair export and the auditor contract it matches.
 - `assets/examples/issue-60-30-10/`: the issue example with expected outputs.
