@@ -11,13 +11,15 @@ Usage:
 
 Descriptive estimates only: no uncertainty test, no research disposition, no trade instruction.
 Exit codes: 0 success, 1 output not writable, reconciliation failure or internal error, 2 usage
-error or rejected input. The auditor and journal exports arrive in a follow-up change.
+error or rejected input. The auditor A10 pair export ships here; the journal export
+arrives in a follow-up change.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import shutil
@@ -175,6 +177,7 @@ def cmd_export_auditor(args):
             args.scenario,
             audit_run_id=args.audit_run_id,
             generated_at=args.generated_at,
+            redundancy_pairs=analysis.report["redundancy"]["returns"]["pairs"],
         )
     except XA.ExportError as exc:
         print(f"error: {exc.code} {exc.detail}", file=sys.stderr)
@@ -182,6 +185,8 @@ def cmd_export_auditor(args):
     for caveat in summary["caveats"]:
         print(f"note: {caveat}", file=sys.stderr)
     dirname = f"{XA_PREFIX}{model.manifest_sha256[:12]}_{args.scenario}"
+    if args.audit_run_id is not None:
+        dirname += "_r" + hashlib.sha256(args.audit_run_id.encode("utf-8")).hexdigest()[:8]
     try:
         final = write_outputs(args.output_dir, dirname, files)
     except OSError as exc:
@@ -201,7 +206,9 @@ def build_parser():
     ana = sub.add_parser("analyze", help="analyze every scenario and write the report folder")
     ana.add_argument("--manifest", required=True, help="path to the manifest JSON")
     ana.add_argument("--output-dir", default="reports/", help="directory for the report folder")
-    ana.add_argument("--generated-at", default=None, help="optional timestamp echoed in the report")
+    ana.add_argument(
+        "--generated-at", default=None, help="optional ISO-8601 timestamp echoed in the report"
+    )
     ana.add_argument(
         "--holdings-detail",
         action="store_true",
@@ -219,7 +226,9 @@ def build_parser():
     exp.add_argument("--manifest", required=True, help="path to the manifest JSON")
     exp.add_argument("--scenario", required=True, help="scenario id to compare with its parent")
     exp.add_argument("--output-dir", default="reports/", help="directory for the export folder")
-    exp.add_argument("--generated-at", default=None, help="optional timestamp echoed in the export")
+    exp.add_argument(
+        "--generated-at", default=None, help="optional ISO-8601 timestamp echoed in the export"
+    )
     exp.add_argument(
         "--audit-run-id",
         default=None,
