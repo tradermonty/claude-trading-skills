@@ -391,6 +391,10 @@ def evaluate_snapshot(
         _mapping(normalized_payload.get("screening_audit")), deep_dive_count=len(candidates)
     )
 
+    evaluation_block = _mapping(normalized_payload.get("screening_audit")).get(
+        "evaluation_coverage"
+    )
+
     return {
         "schema_version": SCHEMA_VERSION,
         "runtime": runtime_metadata(),
@@ -401,6 +405,7 @@ def evaluate_snapshot(
         "ranking_status": ranking_status,
         "ranking_scope": coverage_info.get("ranking_scope"),
         "coverage": coverage_info,
+        **({"evaluation_coverage": deepcopy(evaluation_block)} if evaluation_block else {}),
         "price_basis": deepcopy(price_basis),
         "config": config,
         "global_sources": deepcopy(_list(normalized_payload.get("global_sources"))),

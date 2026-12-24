@@ -72,6 +72,7 @@ def test_standalone_copies_match_shared_contract():
         "kanchi-dividend-sop",
         "parabolic-short-trade-planner",
         "theme-detector",
+        "us-undervalued-growth-screener",
     ):
         assert (ROOT / "skills" / skill / "scripts/evaluation_coverage.py").read_bytes() == source
 

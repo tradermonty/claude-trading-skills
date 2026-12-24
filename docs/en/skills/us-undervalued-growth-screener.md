@@ -224,6 +224,7 @@ python3 skills/us-undervalued-growth-screener/scripts/discovery_recall.py \
 - `skills/us-undervalued-growth-screener/scripts/evaluate_candidates.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_candidate.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_common.py`
+- `skills/us-undervalued-growth-screener/scripts/evaluation_coverage.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_financials.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_ranking.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_report.py`
@@ -239,6 +240,7 @@ python3 skills/us-undervalued-growth-screener/scripts/discovery_recall.py \
 - `skills/us-undervalued-growth-screener/scripts/prepublish_audit.py`
 - `skills/us-undervalued-growth-screener/scripts/research_contract.py`
 - `skills/us-undervalued-growth-screener/scripts/run_pipeline.py`
+- `skills/us-undervalued-growth-screener/scripts/screen_coverage.py`
 - `skills/us-undervalued-growth-screener/scripts/screen_universe.py`
 - `skills/us-undervalued-growth-screener/scripts/screening_semantics.py`
 - `skills/us-undervalued-growth-screener/scripts/skill_version.py`
