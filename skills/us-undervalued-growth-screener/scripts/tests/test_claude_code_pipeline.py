@@ -230,6 +230,10 @@ class FakePipelineClient:
     def get_analyst_estimates(self, symbol, *, period="annual", limit=6):
         raise AssertionError("bulk estimate path should be used")
 
+    def get_analyst_estimates_detailed(self, symbol, *, period="annual", limit=6):
+        rows = self.get_analyst_estimates(symbol, period=period, limit=limit)
+        return {"rows": rows, "status": "ok" if rows else "empty"}
+
     def get_key_metrics_ttm(self, symbol):
         self.api_calls_made += 1
         return [

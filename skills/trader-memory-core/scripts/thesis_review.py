@@ -105,6 +105,15 @@ def generate_postmortem(
             f"Postmortem requires CLOSED or INVALIDATED thesis, got status={thesis['status']}"
         )
 
+    # Validate the output location before mutating the thesis.
+    if journal_dir:
+        j_dir = Path(journal_dir)
+    else:
+        j_dir = state_path.parent / JOURNAL_DIR_NAME
+    pm_path = j_dir / f"pm_{thesis_id}.md"
+    if pm_path.is_symlink():
+        raise ValueError("Output path must not be a symbolic link")
+
     # Unsupported legacy shorts remain inspectable after retirement. Do not
     # calculate long-side metrics or relax update()'s write-time validation.
     # Their historical report masks untrusted accounting without changing state.
@@ -122,14 +131,9 @@ def generate_postmortem(
         thesis_store.update(state_path, thesis_id, {"outcome": outcome_update})
 
     # Generate postmortem from template
-    if journal_dir:
-        j_dir = Path(journal_dir)
-    else:
-        j_dir = state_path.parent / JOURNAL_DIR_NAME
     j_dir.mkdir(parents=True, exist_ok=True)
 
     content = _render_postmortem(thesis)
-    pm_path = j_dir / f"pm_{thesis_id}.md"
     pm_path.write_text(content, encoding="utf-8", newline="\n")
 
     logger.info("Generated postmortem: %s", pm_path)
@@ -435,6 +439,8 @@ def monthly_report(
     else:
         j_dir = Path(journal_dir) if journal_dir else state_path.parent / JOURNAL_DIR_NAME
         out_path = j_dir / f"monthly-review-{month}.md"
+    if out_path.is_symlink():
+        raise ValueError("Output path must not be a symbolic link")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(content, encoding="utf-8")
     return str(out_path)

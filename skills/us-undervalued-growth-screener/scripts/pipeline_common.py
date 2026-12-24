@@ -359,6 +359,8 @@ def _persist_partial_snapshot_diagnostic(
 def _invalidate_final_screen_audit(audit: Mapping[str, Any]) -> dict[str, Any]:
     """Make a pre-packet screen audit explicitly non-authoritative."""
     invalidated = dict(audit)
+    # An interrupted run has no authoritative screen, so it claims no coverage.
+    invalidated.pop("evaluation_coverage", None)
     invalidated.update(
         {
             "status": "incomplete",

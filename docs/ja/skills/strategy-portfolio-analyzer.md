@@ -37,7 +37,7 @@ generated: false
 
 数値はすべて記述的なものです。不確実性の区間、有意性検定、リサーチ上の処分は含みません。それらは `trading-strategy-auditor` の役割です。重みの最適化も売買指示も行いません。
 
-**このバージョンの制限（初回の増分）。** 現在使えるのは `validate` と `analyze` で、出力は JSON、Markdown、CSV です。監査向けの A10 ペア出力と `strategy-research-journal` 向けのイベント出力は後続の変更で追加します。ロングオンリーかつ全額投資のみで、ショート、レバレッジ、最適化、バンド型リバランスは対象外です。
+**このバージョンの制限（初回の増分）。** 現在使えるのは `validate` と `analyze` で、出力は JSON、Markdown、CSV です。さらに `export-auditor` が A10 ペアを1組出力します。`strategy-research-journal` 向けのイベント出力は後続の変更で追加します。ロングオンリーかつ全額投資のみで、ショート、レバレッジ、最適化、バンド型リバランスは対象外です。
 
 ## 2. 前提条件
 
@@ -92,6 +92,16 @@ python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze
   --manifest path/to/manifest.json --output-dir reports/ --audit-trail never
 ```
 
+1つのシナリオとその親を、監査向けの A10 ペアとして出力します。
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py export-auditor \
+  --manifest path/to/manifest.json --scenario funded --output-dir reports/
+```
+
+出力は `base_portfolio.csv`、`portfolio_with_candidate.csv`、`manifest_fragment.json` です。シナリオ ID が不明な場合、基準そのもの、自動生成の対照、親が基準でないシナリオ、基準がすでに候補を保有している組は、終了コード 2 で拒否します。資金、通貨、リバランス、コスト、日付が一致することも防御的に確認します。断片は、自分のクレームを持つ監査マニフェストへ統合してください。クレームはこの出力に含まれず、監査に合格したとも表示しません。詳細は `references/auditor-export.md` を参照してください。
+
 ## 6. 出力の読み方
 
 - `analysis.md`: 冒頭の要約は事前に宣言したシナリオだけを対象にし、次の順に並びます。何が変わったか、何が重なるか、現金とパッシブとの比較、危機時の効果と平常時の負担、上限の超過、不足している証拠。
@@ -114,7 +124,7 @@ python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze
 
 ## 8. 他のスキルとの組み合わせ
 
-- `trading-strategy-auditor`: マニフェストに入れる系列の有意性と処分。A10 ペア出力は後続の変更で追加します。
+- `trading-strategy-auditor`: マニフェストに入れる系列の有意性と処分。A10 ペアは `export-auditor` で渡します。
 - `strategy-research-journal`: 測定した配分をすべて記録します。イベント出力は後続の変更で追加します。
 - `volatility-target-sizer` と `position-sizer`: 枠の内側のサイジングであり、枠をまたぐ配分ではありません。
 - `portfolio-manager`: 証券口座の保有確認で、別の問いです。
@@ -133,6 +143,7 @@ python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze
 ## 10. リファレンス
 
 - CLI: `portfolio_analyzer.py validate|analyze --manifest PATH [--output-dir DIR] [--audit-trail auto|always|never] [--holdings-detail] [--generated-at TEXT]`
+- CLI: `portfolio_analyzer.py export-auditor --manifest PATH --scenario ID [--output-dir DIR] [--audit-run-id ID] [--generated-at TEXT]`
 - 終了コード: 0 は成功、1 は書き込み、整合、内部エラー、2 は使い方の誤りまたは拒否された入力。
-- 参照資料: `skills/strategy-portfolio-analyzer/references/` の `manifest-schema.md`、`series-and-alignment.md`、`portfolio-math.md`、`analysis-metrics.md`、`report-schema.md`。
+- 参照資料: `skills/strategy-portfolio-analyzer/references/` の `manifest-schema.md`、`series-and-alignment.md`、`portfolio-math.md`、`analysis-metrics.md`、`report-schema.md`、`auditor-export.md`。
 - テンプレート: `skills/strategy-portfolio-analyzer/assets/manifest-template.json`。

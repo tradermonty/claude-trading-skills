@@ -45,6 +45,7 @@ from pipeline_universe import (
     normalize_estimate_frame,
     reserved_call_budget,
 )
+from screen_coverage import fetch_annual_estimates, screening_coverage
 from screen_universe import DEFAULTS as SCREEN_DEFAULTS
 from screen_universe import _canonical_line, run_layered
 from skill_version import runtime_metadata
@@ -136,6 +137,7 @@ def execute_pipeline(
         bulk_estimates and bulk_coverage >= float(config["bulk_estimate_minimum_coverage_pct"])
     )
     seed_audit: dict[str, Any] | None = None
+    fetch_failures: dict[str, str] = {}
     if use_bulk_estimates:
         estimate_frame = [row for row in enriched_universe if _symbol(row) in bulk_estimates]
         estimates_by_symbol = bulk_estimates
@@ -171,9 +173,7 @@ def execute_pipeline(
         estimates_by_symbol: dict[str, list[dict[str, Any]]] = {}
         for row in estimate_frame:
             symbol = _symbol(row)
-            estimates_by_symbol[symbol] = client.get_analyst_estimates(
-                symbol, period="annual", limit=6
-            )
+            estimates_by_symbol[symbol] = fetch_annual_estimates(client, symbol, fetch_failures)
         estimate_acquisition_mode = "bounded_per_symbol_fallback"
 
     normalized_estimates = normalize_estimate_frame(
@@ -351,6 +351,17 @@ def execute_pipeline(
         discovery_audit=discovery_audit,
     )
 
+    audit["evaluation_coverage"] = screening_coverage(
+        universe_decisions,
+        candidate_decisions,
+        normalized_estimates,
+        screen_config,
+        acquisition_mode=estimate_acquisition_mode,
+        liquidity_targets=set(liquidity_targets),
+        fetch_failures=fetch_failures,
+        incomplete_listings=enumeration_audit["symbols_without_price_or_market_cap"],
+    )
+
     universe_decisions_path = audit_dir / "universe-audit-results.jsonl"
     candidate_decisions_path = audit_dir / "broad-screen-results.jsonl"
     queue_path = audit_dir / "enrichment-queue.json"
@@ -472,6 +483,7 @@ def execute_pipeline(
         "status": status,
         "analysis_as_of": analysis_as_of.isoformat(),
         "conclusion_scope": audit.get("conclusion_scope"),
+        "evaluation_coverage": audit["evaluation_coverage"],
         # `scope_complete` communicates *listing enumeration* completeness
         # only -- it says nothing about economic (estimate/fundamental)
         # coverage. See `economic_screen_scope_complete` for that.

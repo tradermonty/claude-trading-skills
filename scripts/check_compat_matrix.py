@@ -50,9 +50,14 @@ PYTHON_SUPPORT = "config/python-support.json"
 
 # Jobs that have no ``actions/setup-python`` step, so no Python version can be
 # extracted; they are OS-checked only. ``dependency-review`` runs a third-party
-# action; ``preflight`` is a shell-only gate job. Keyed ``<workflow file>:<job id>``
+# action; ``preflight`` is a shell-only gate job; CodeQL ``analyze`` runs
+# the CodeQL action with build-mode none and no Python setup. Keyed ``<workflow file>:<job id>``
 # so a same-named job in another workflow is not exempt.
-NO_SETUP_PYTHON_JOBS = {"ci.yml:dependency-review", "fmp-contract-canary.yml:preflight"}
+NO_SETUP_PYTHON_JOBS = {
+    "ci.yml:dependency-review",
+    "fmp-contract-canary.yml:preflight",
+    "codeql.yml:analyze",
+}
 
 
 @dataclass

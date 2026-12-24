@@ -100,19 +100,40 @@ def _compute_origin_fingerprint(thesis_data: dict) -> str:
     return hashlib.sha256(content.encode()).hexdigest()[:16]
 
 
+def _safe_thesis_path(state_dir: Path, thesis_id: str) -> Path:
+    """Resolve a thesis file path without allowing traversal or symlinks."""
+    if (
+        not isinstance(thesis_id, str)
+        or not thesis_id
+        or thesis_id in {".", ".."}
+        or any(char in thesis_id for char in ("/", "\\", "\0"))
+    ):
+        raise ValueError("Invalid thesis ID")
+    root = Path(state_dir).resolve(strict=False)
+    path = root / f"{thesis_id}.yaml"
+    if path.resolve(strict=False).parent != root or path.is_symlink():
+        raise ValueError("Invalid thesis ID")
+    return path
+
+
 def _find_by_fingerprint(state_dir: Path, fingerprint: str) -> str | None:
     """Find thesis ID by fingerprint. Index first, always YAML fallback."""
     index = _load_index(state_dir)
     for tid, entry in index.get("theses", {}).items():
         if entry.get("origin_fingerprint") == fingerprint:
+            _safe_thesis_path(state_dir, tid)
             return tid
     # Always fall back to YAML scan (index may be partial)
     for yaml_path in state_dir.glob("th_*.yaml"):
+        if yaml_path.is_symlink():
+            continue
         try:
             thesis = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
             if thesis and thesis.get("origin_fingerprint") == fingerprint:
-                return thesis["thesis_id"]
-        except (OSError, UnicodeDecodeError, yaml.YAMLError, KeyError):
+                candidate = thesis["thesis_id"]
+                _safe_thesis_path(state_dir, candidate)
+                return candidate
+        except (OSError, UnicodeDecodeError, yaml.YAMLError, KeyError, ValueError):
             continue
     return None
 
@@ -156,6 +177,8 @@ def _atomic_write_json(path: Path, data: dict) -> None:
 def _load_index(state_dir: Path) -> dict:
     """Load _index.json or return empty index."""
     idx_path = state_dir / INDEX_FILE
+    if idx_path.is_symlink():
+        raise ValueError("Invalid thesis index path")
     if idx_path.exists():
         try:
             with open(idx_path, encoding="utf-8") as f:
@@ -181,7 +204,7 @@ def _save_index(state_dir: Path, index: dict) -> None:
 
 def _load_thesis(state_dir: Path, thesis_id: str) -> dict:
     """Load a thesis YAML file."""
-    path = state_dir / f"{thesis_id}.yaml"
+    path = _safe_thesis_path(state_dir, thesis_id)
     if not path.exists():
         raise FileNotFoundError(f"Thesis not found: {thesis_id}")
     with open(path, encoding="utf-8") as f:
@@ -191,7 +214,7 @@ def _load_thesis(state_dir: Path, thesis_id: str) -> dict:
 def _save_thesis(state_dir: Path, thesis: dict, *, allow_legacy_short: bool = False) -> None:
     """Validate and save a thesis YAML file atomically."""
     _validate_thesis(thesis, allow_legacy_short=allow_legacy_short)
-    path = state_dir / f"{thesis['thesis_id']}.yaml"
+    path = _safe_thesis_path(state_dir, thesis["thesis_id"])
     _atomic_write_yaml(path, thesis)
 
 
@@ -296,6 +319,8 @@ def rebuild_index(state_dir: Path) -> dict:
     """
     index = {"version": 1, "theses": {}}
     for yaml_path in sorted(state_dir.glob("th_*.yaml")):
+        if yaml_path.is_symlink():
+            continue
         try:
             thesis = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
             if thesis and "thesis_id" in thesis:
