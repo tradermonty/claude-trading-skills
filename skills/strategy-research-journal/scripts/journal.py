@@ -13,9 +13,11 @@ import json
 import math
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import journal_export as export  # noqa: E402
 import journal_store as store  # noqa: E402
 import journal_views as views  # noqa: E402
 from journal_io import (  # noqa: E402
@@ -25,6 +27,7 @@ from journal_io import (  # noqa: E402
     pretty_bytes,
     read_input_file,
     require_utf8_text,
+    sha256_hex,
     strict_loads_bytes,
     valid_date,
 )
@@ -109,6 +112,21 @@ def build_parser():
     p.add_argument("--journal", required=True)
     p.add_argument("--family")
     p.add_argument("--as-of")
+    p.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR)
+
+    p = sub.add_parser(
+        "export-ledger", help="write a strategy_trial_ledger 1.0 file for auditor check A6"
+    )
+    p.add_argument("--journal", required=True)
+    p.add_argument("--run-id", required=True, help="the audit manifest run_id the ledger binds to")
+    p.add_argument(
+        "--strategy-version", required=True, help="the audit manifest claim strategy_version"
+    )
+    p.add_argument("--family", help="family ID or alias; optional when the journal has one family")
+    p.add_argument("--holdout-id", help="holdout to report; optional when the family has one")
+    p.add_argument("--selection-id", help="selection to use when the family has several")
+    p.add_argument("--as-of")
+    p.add_argument("--include-params", action="store_true", help="write parameter values")
     p.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR)
     return parser
 
@@ -273,6 +291,65 @@ def cmd_snapshot(args):
     sys.stdout.write("\n".join(paths) + "\n")
 
 
+def cmd_export_ledger(args):
+    journal = store.read_journal(args.journal)
+    if journal.torn:
+        raise StoreError("torn_tail", "log has a torn tail; run repair --truncate-torn-tail")
+    if store.validate_journal(args.journal)["rule_violations"]:
+        raise StoreError("validation_failed", "rule violations found; run validate and fix them")
+    ledger, info = export.build_trial_ledger(
+        journal,
+        run_id=args.run_id,
+        strategy_version=args.strategy_version,
+        family=args.family,
+        holdout_id=args.holdout_id,
+        selection_id=args.selection_id,
+        as_of=args.as_of,
+        include_params=args.include_params,
+    )
+    for warning in info.pop("warnings"):
+        sys.stderr.write(f"warning: {warning}\n")
+    data = pretty_bytes(ledger)
+    # The content digest keeps exports with different selectors apart: a manifest pins the
+    # SHA-256 of one file, so a later export must never replace it with other content.
+    stem = "strategy_trial_ledger_{}_{}_{}_{}".format(
+        info["journal_id"], info["family_id"], views.asof8(info["as_of"]), sha256_hex(data)[:12]
+    )
+    path = os.path.join(args.output_dir, stem + ".json")
+    _write_atomic(path, data)
+    info["path"] = path
+    _emit(info)
+
+
+def _current_umask():
+    mask = os.umask(0o077)
+    os.umask(mask)
+    return mask
+
+
+def _write_atomic(path, data):
+    directory = os.path.dirname(path) or "."
+    os.makedirs(directory, exist_ok=True)
+    if os.path.exists(path):
+        with open(path, "rb") as handle:
+            if handle.read() != data:
+                raise StoreError("output_conflict", "an existing ledger file has other content")
+        return
+    fd, tmp = tempfile.mkstemp(prefix=".ledger-", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            # Same mode as a plain open(): 0666 limited by the umask.
+            os.fchmod(handle.fileno(), 0o666 & ~_current_umask())
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
 COMMANDS = {
     "init": cmd_init,
     "append": cmd_append,
@@ -282,6 +359,7 @@ COMMANDS = {
     "query": cmd_query,
     "diff": cmd_diff,
     "snapshot": cmd_snapshot,
+    "export-ledger": cmd_export_ledger,
 }
 
 

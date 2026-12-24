@@ -37,7 +37,7 @@ Renaming a strategy cannot reset its history. A new name is an alias of the same
 
 The journal records and counts. It never estimates effective trials, never computes significance and never picks a winner. Inference and disposition belong to `trading-strategy-auditor`. Trade and position journals stay in `trader-memory-core`.
 
-**Limits of this version (1.0.0, first increment).** Available now: record, import, validate, repair, query, diff and snapshot. Still to come: the `strategy_trial_ledger` export for auditor check A6, linking a `quant-method-selector` plan, and the equity discovery ledger mapping. Raw counts are not statistically independent trials, and when history is not declared complete every count is a lower bound with an unknown total.
+**Limits of this version (1.0.0, first increment).** Available now: record, import, validate, repair, query, diff, snapshot and `export-ledger`, the `strategy_trial_ledger` file for auditor check A6. Still to come: linking a `quant-method-selector` plan and the equity discovery ledger mapping. Raw counts are not statistically independent trials, and when history is not declared complete every count is a lower bound with an unknown total.
 
 ## 2. Prerequisites
 
@@ -107,6 +107,17 @@ Answers "have we tried this before?" across every alias and branch. The file hol
 
 To record your own history, write an event file (see `assets/event-template.json`) and run `append`, or collect legacy events in a JSON array or JSONL file and run `import --dry-run` before the real import.
 
+### Export a trial ledger for the auditor
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-research-journal/scripts/journal.py export-ledger \
+  --journal skills/strategy-research-journal/assets/examples/ten-variant \
+  --run-id demo-run --strategy-version 1.0.0 --holdout-id ho-2022 --output-dir reports/
+```
+
+Writes `strategy_trial_ledger_<journal_id>_<family>_<asof8>_<digest>.json` for the `trial_ledger` role of `trading-strategy-auditor`. The digest keeps exports with other selectors from replacing a file a manifest already pins. `--run-id` and `--strategy-version` must equal the audit manifest values. The export lists every trial of the family (a trial with no usable Sharpe, such as an invalid result or an unverified replay, gets a null Sharpe and a warning), takes the holdout from the selected trial's own protocol and the Sharpe unit from the recorded runs, marks the ledger partial when a pivot lineage reaches other families, and refuses instead of guessing when the log is torn or has rule violations, the selected run is an unverified replay, `--strategy-version` differs from the selected run's, or the journal has no selection, several selected trials, an unclear holdout or mixed Sharpe units or frequencies. The checks it does not make are listed under "Known limits" in `references/ledger-export.md`. Unknown holdout access is exported as `reused: true` with a warning. See `references/ledger-export.md` for the full mapping.
+
 ## 6. Understanding the Output
 
 Read the snapshot in this order.
@@ -131,7 +142,8 @@ Read the snapshot in this order.
 
 - Use it alongside steps 3 and 4 of the `strategy-research-pipeline` workflow. Workflow manifests are unchanged.
 - `backtest-expert` and any other backtester supply the runs. Record its outcome and ticket ID as a run.
-- `quant-method-selector` plans, `trading-strategy-auditor` trial ledgers (check A6) and the `trade-hypothesis-ideator` discovery ledger are the next increment.
+- `trading-strategy-auditor` reads the file written by `export-ledger` as its `trial_ledger` artifact (check A6).
+- `quant-method-selector` plans and the `trade-hypothesis-ideator` discovery ledger are the next increment.
 - Keep trade and position journals in `trader-memory-core`.
 
 ## 9. Troubleshooting
