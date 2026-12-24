@@ -128,7 +128,9 @@ level inside the history cannot be detected from data alone; correct it with
 lists the reasons in `notes` as `yield_history:<reason>`. Each row carries a
 `yield_history` summary (status, window, coverage, method, source); the CSV adds
 `yield_history_status`, `yield_window_start`, `yield_window_end`,
-`yield_coverage_ratio` and `yield_method`.
+`yield_coverage_ratio` and `yield_method`. In the summary,
+`price_coverage_ratio` is the share of window months with a usable month-end
+price, so a low `coverage_ratio` beside a full price ratio points at the payments.
 
 When FMP rows are wrong or incomplete, supply verified rows with
 `--yield-history-json`. Supplied data for a ticker replaces the fetched dividend,
@@ -325,8 +327,9 @@ top level of the JSON and prints evaluated / total with the verdict in Markdown 
 stdout. A ticker is evaluated when Step 1 rejects it on measured evidence or Step 5
 computes `TRIGGERED` or `WAIT`. Every other ticker carries one
 `not_evaluated_reason` on its JSON row, such as `plan_gated`, `provider_error`,
-`missing_data` or `insufficient_history`. Report evaluated / total beside the
-signal counts. If no ticker is `TRIGGERED` and the verdict is `partial` or
+`missing_data` or `insufficient_history`. The CSV has the same
+`not_evaluated_reason` column and repeats the run verdict on every row as
+`coverage_verdict`. Report evaluated / total beside the signal counts. If no ticker is `TRIGGERED` and the verdict is `partial` or
 `not_evaluable`, call the result **undetermined**, not "no entries today".
 `complete` coverage does not clear payout-safety or event-scan blockers;
 `order_ready` still decides.

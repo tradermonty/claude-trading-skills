@@ -1,5 +1,6 @@
 """evaluation_coverage for the Step 1 / Step 5 pass (#923). Synthetic and offline."""
 
+import csv
 import json
 import sys
 import uuid
@@ -26,6 +27,20 @@ def dividends(amount=0.5, since=2020):
 def prices(since=date(2021, 9, 1)):
     days = (date.fromisoformat(AS_OF) - since).days + 1
     return [{"date": (since + timedelta(days=n)).isoformat(), "close": 45.0} for n in range(days)]
+
+
+def prices_without(first, last):
+    """Five years of closes with the days from first to last left out."""
+    return [row for row in prices() if not first <= row["date"] <= last]
+
+
+def dividends_without(first, last):
+    """A payment history with the June and December rows from first to last missing."""
+    return [
+        row
+        for row in dividends()
+        if not (first <= row["date"] <= last and row["date"][5:7] in ("06", "12"))
+    ]
 
 
 def healthy(symbol):
@@ -171,6 +186,9 @@ def test_failed_input_names_its_reason(run, endpoint, body, reason):
         ({"prices": prices(date(2025, 1, 1))}, "insufficient_history"),
         ({"dividends": dividends(since=2024)}, "insufficient_history"),
         ({"dividends": dividends()[-1:]}, "insufficient_history"),
+        ({"prices": prices_without("2026-09-20", AS_OF)}, "insufficient_history"),
+        ({"prices": prices_without("2023-01-01", "2024-02-28")}, "insufficient_history"),
+        ({"dividends": dividends_without("2023-01-01", "2024-12-31")}, "analysis_failed"),
         ({"dividends": [{"date": "2026-09-15", "dividend": None}]}, "invalid_data"),
         ({"splits": 402}, "plan_gated"),
         ({"dividends": dividends()[:-1] + [dividends(0.8)[-1]]}, "latest_dividend_unconfirmed"),
@@ -178,6 +196,30 @@ def test_failed_input_names_its_reason(run, endpoint, body, reason):
 )
 def test_unusable_evidence_names_its_reason(run, changes, reason):
     assert reason_for(run, **changes) == reason
+
+
+def test_a_short_price_gap_does_not_hide_an_unusable_payment_history(run):
+    gap = {"prices": prices_without("2023-01-01", "2023-02-28")}
+    assert reason_for(run, **gap) is None  # two months alone do not stop the signal
+    payments = dividends_without("2023-01-01", "2024-12-31")
+    assert reason_for(run, dividends=payments, **gap) == "analysis_failed"
+
+
+def test_the_csv_names_the_reason_and_the_run_verdict(run, tmp_path):
+    payload, _, _ = run({"AAA": healthy("AAA"), "BBB": healthy("BBB") | {"dividends": 402}})
+    with next(tmp_path.glob("*.csv")).open(encoding="utf-8", newline="") as stream:
+        rows = {row["ticker"]: row for row in csv.DictReader(stream)}
+    assert payload["evaluation_coverage"]["verdict"] == "partial"
+    assert {row["coverage_verdict"] for row in rows.values()} == {"partial"}
+    assert rows["AAA"]["not_evaluated_reason"] == ""
+    assert rows["BBB"]["not_evaluated_reason"] == "plan_gated"
+
+
+def test_a_price_from_another_day_still_counts_as_evaluated(run):
+    stale = healthy("AAA") | {"quote": [{"symbol": "AAA", "price": 50.0, "timestamp": 1790000000}]}
+    payload, _, _ = run({"AAA": stale})
+    assert payload["rows"][0]["price_date_mismatch"] is True
+    assert payload["evaluation_coverage"]["verdict"] == "complete"
 
 
 def test_the_first_missing_input_gives_the_reason(run):
