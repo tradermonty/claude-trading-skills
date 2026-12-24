@@ -111,7 +111,7 @@ It must not claim that the entire US small/mid-cap market has no qualifying comp
 ### Evaluation coverage
 
 Read `evaluation_coverage` in `run-summary.json` before stating a result. It counts every
-listed symbol once, as evaluated on measured evidence or with one reason why not. Report
+symbol in the retrieved listing universe once, as evaluated on measured evidence or with one reason why not. Report
 evaluated / total and the main reasons. A bounded run normally is `partial`. When the verdict
 is not `complete` and no candidate was selected, call the listing universe undetermined, even
 when the exit code is 0.

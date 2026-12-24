@@ -359,6 +359,7 @@ def execute_pipeline(
         acquisition_mode=estimate_acquisition_mode,
         liquidity_targets=set(liquidity_targets),
         fetch_failures=fetch_failures,
+        incomplete_listings=enumeration_audit["symbols_without_price_or_market_cap"],
     )
 
     universe_decisions_path = audit_dir / "universe-audit-results.jsonl"

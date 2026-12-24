@@ -38,8 +38,8 @@ def _render_evaluation_coverage(language: str, report: Mapping[str, Any]) -> lis
     if block["not_evaluated_reasons"]:
         reasons = ", ".join(f"{k} {n}" for k, n in block["not_evaluated_reasons"].items())
         line += f" — {_label(language, 'not evaluated', '未評価')}: {reasons}"
-    broad = _mapping(_mapping(report.get("broad_screen")).get("counts"))
-    if block["verdict"] != "complete" and not broad.get("selected"):
+    selected = _mapping(report.get("screening_audit")).get("selected_symbols")
+    if block["verdict"] != "complete" and not selected:
         line += _label(
             language,
             ". No candidate was selected, but the listing universe is **undetermined**.",

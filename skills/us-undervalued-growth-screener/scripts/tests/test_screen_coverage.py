@@ -102,6 +102,9 @@ def outcome(row, *, listing="in_scope", decision=None, targets=(), failures=None
         ([estimate(2026, 2.0, numAnalystsEps=1), estimate(2027, 2.4)], {}, None),
         (GROWING, {"is_pre_operating": True}, None),
         # Missing or unusable evidence is not a rejection.
+        ([estimate(2026, 0.0, numAnalystsEps=0), estimate(2027, 0.0)], {}, "missing_data"),
+        ([estimate(2026, None, numAnalystsEps=1)], {}, "missing_data"),
+        ([estimate(2026, None, epsLow=-1.0, epsHigh=1.0)], {}, "missing_data"),
         ([], {}, "missing_data"),
         ([estimate(2025, 1.8)], {}, "insufficient_history"),
         ([estimate(2026, None), estimate(2027, 2.4)], {}, "missing_data"),
@@ -270,6 +273,24 @@ def test_discover_counts_unseeded_symbols_as_not_requested(tmp_path):
     assert block["verdict"] == "partial"
 
 
+def test_listing_returned_without_a_market_cap_is_missing_data(tmp_path):
+    client = BoundedClient(fail=False)
+    listed = client.get_company_screener
+
+    def screener(**kwargs):
+        rows = [dict(row) for row in listed(**kwargs)]
+        for row in rows:
+            if row["symbol"] in {"B00", "B01"}:
+                row.pop("marketCap", None)
+        return rows
+
+    client.get_company_screener = screener
+    summary = discover(client, tmp_path / "run").summary
+    assert summary["listing_universe_count"] == 34
+    assert summary["evaluation_coverage"]["universe_size"] == 36
+    assert summary["evaluation_coverage"]["not_evaluated_reasons"]["missing_data"] >= 2
+
+
 def run_snapshot(client, tmp_path, **snapshot):
     now = datetime.now(timezone.utc).replace(microsecond=0)
     config = PIPELINE.load_config(None)
@@ -332,6 +353,6 @@ def test_markdown_line():
     assert "4 / 10 (partial) — not evaluated: not_requested 6" in line
     assert "undetermined" in line
     [line] = render(
-        "ja", {"evaluation_coverage": block, "broad_screen": {"counts": {"selected": 2}}}
+        "ja", {"evaluation_coverage": block, "screening_audit": {"selected_symbols": ["AAA"]}}
     )
     assert "評価カバレッジ" in line and "undetermined" not in line

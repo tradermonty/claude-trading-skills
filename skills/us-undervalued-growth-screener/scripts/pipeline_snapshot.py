@@ -456,6 +456,8 @@ def execute_screen_full_snapshot(
         acquisition_mode="sharded_snapshot",
         liquidity_targets=set(liquidity_targets),
         fetch_failures={},
+        # Absent from snapshots frozen before this field existed.
+        incomplete_listings=enumeration.get("symbols_without_price_or_market_cap", ()),
     )
 
     universe_path = audit_dir / "universe-audit-results.jsonl"

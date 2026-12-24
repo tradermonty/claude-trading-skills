@@ -80,9 +80,14 @@ def _normalization_gap(row: Mapping[str, Any]) -> str | None:
         return "invalid_data"
     if "fy1_estimate_unavailable" in reasons:
         return "insufficient_history" if row.get("fy0_period_end") else "missing_data"
-    measured = reasons & {"fy1_eps_range_crosses_zero", "fy1_estimate_dispersion_excessive"}
-    if "non_positive_fy1_eps" in reasons and raw.get("eps") is not None:
-        measured.add("non_positive_fy1_eps")
+    # A blank or all-zero placeholder row without analysts is not a consensus.
+    if raw.get("eps") is None or (raw["eps"] == 0 and raw.get("analyst_count") is None):
+        return "missing_data"
+    measured = reasons & {
+        "fy1_eps_range_crosses_zero",
+        "fy1_estimate_dispersion_excessive",
+        "non_positive_fy1_eps",
+    }
     if (
         "estimate_breadth_below_discovery_minimum" in reasons
         and raw.get("analyst_count") is not None
@@ -158,14 +163,19 @@ def screening_coverage(
     acquisition_mode: str,
     liquidity_targets: Collection[str],
     fetch_failures: Mapping[str, str],
+    incomplete_listings: Collection[str] = (),
 ) -> dict[str, Any]:
-    """Build the coverage block for every named symbol in the listing universe."""
+    """Build the coverage block for every named symbol in the listing universe.
+
+    ``incomplete_listings`` are common stocks the provider returned without a
+    price or market cap, which enumeration drops from the universe.
+    """
     row_by_symbol = {_symbol(row): row for row in rows}
     pool = {_symbol(row): row["decision"] for row in candidate_decisions}
     absent = (
         "not_requested" if acquisition_mode == "bounded_per_symbol_fallback" else "missing_data"
     )
-    outcomes: dict[str, str | None] = {}
+    outcomes: dict[str, str | None] = dict.fromkeys(incomplete_listings, "missing_data")
     for listing in universe_decisions:
         symbol = _symbol(listing)
         if symbol == "UNKNOWN":

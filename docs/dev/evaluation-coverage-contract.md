@@ -507,8 +507,11 @@ removed by `--watch-min-grade` or `--top`.
 
 `us-undervalued-growth-screener` builds the block in `scripts/screen_coverage.py`
 for both the bounded `discover` stage and `screen-full-snapshot`. The universe is
-every named symbol in the retrieved listing universe. Listings the provider did
-not return are outside it, so read the block beside the enumeration audit.
+every named symbol in the retrieved listing universe, plus common stocks the
+provider returned without a price or market cap, which are `missing_data`.
+Listings the provider did not return are outside it. A failed screener request
+for one exchange looks like an empty exchange, and the enumeration audit does
+not flag it either, so check its per-exchange row counts.
 
 A symbol is evaluated when measured evidence decided it: a listing exclusion, a
 measured estimate rejection such as non-positive FY1 EPS, growth and forward P/E
@@ -532,8 +535,10 @@ The block is at the top level of `broad-screen-audit.json`, `run-summary.json`
 evaluated / total and the reasons, or "not reported" for an older audit. With no
 selected candidate and incomplete coverage it says **undetermined**. A bounded
 run normally is `partial`. Existing statuses, `ZERO_RESULT_REASON` codes and exit
-codes are unchanged, so exit 0 can accompany incomplete coverage. A run stopped
-by the call budget during packet generation carries no block.
+codes are unchanged, so exit 0 can accompany incomplete coverage. A
+`screen-full-snapshot` run stopped by the call budget during packet generation
+carries no block. A `discover` run stopped there leaves its earlier audit file,
+with the block, but no `run-summary.json`.
 
 ## Pending producers
 
