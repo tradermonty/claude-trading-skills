@@ -7,7 +7,8 @@ Downtrend Duration Analyzer, Stockbee Momentum Burst Screener,
 Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer,
 Uptrend Analyzer, CANSLIM Screener, Dividend Growth Pullback Screener,
 Earnings Trade Analyzer, PEAD Screener, Value Dividend Screener, Pair Trade Screener,
-Stockbee 20% Study, Kanchi Dividend SOP and Parabolic Short Trade Planner.
+Stockbee 20% Study, Kanchi Dividend SOP, Parabolic Short Trade Planner and
+US Undervalued Growth Screener.
 
 ```json
 {
@@ -502,12 +503,43 @@ not the coverage verdict. Existing `ZERO_RESULT_REASON` codes and exit
 behavior are unchanged, including when a profile-failed candidate is later
 removed by `--watch-min-grade` or `--top`.
 
+## Seventeenth producer: US undervalued growth screening
+
+`us-undervalued-growth-screener` builds the block in `scripts/screen_coverage.py`
+for both the bounded `discover` stage and `screen-full-snapshot`. The universe is
+every named symbol in the retrieved listing universe. Listings the provider did
+not return are outside it, so read the block beside the enumeration audit.
+
+A symbol is evaluated when measured evidence decided it: a listing exclusion, a
+measured estimate rejection such as non-positive FY1 EPS, growth and forward P/E
+outside every research lane, a measured hard filter, or a pool decision with a
+usable FCF yield. `deferred_by_budget` is evaluated, because it ranks measured
+candidates. Otherwise the first matching reason applies:
+
+- `not_requested`: outside the bounded estimate seed, or a lane member whose
+  liquidity or FCF was never requested.
+- `plan_gated`, `rate_limited`, `provider_error`, `invalid_data`: the estimate
+  request failed. The reason comes from the client's last recorded failure.
+- `missing_data`, `insufficient_history`: listing, estimate, growth, liquidity
+  or FCF evidence is absent or too short.
+- `invalid_data`: the estimate series, price or units contradict each other.
+- `unit_reconciliation_required`, `sector_metrics_unavailable`: the generic
+  ratios are not usable for this issuer.
+- `candidate_limit`: a liquid lane member cut by the provider pool cap.
+
+The block is at the top level of `broad-screen-audit.json`, `run-summary.json`
+(also printed to stdout) and the final report JSON. Final Markdown shows
+evaluated / total and the reasons, or "not reported" for an older audit. With no
+selected candidate and incomplete coverage it says **undetermined**. A bounded
+run normally is `partial`. Existing statuses, `ZERO_RESULT_REASON` codes and exit
+codes are unchanged, so exit 0 can accompany incomplete coverage. A run stopped
+by the call budget during packet generation carries no block.
+
 ## Pending producers
 
-The remaining #923 producers are pending separate batches.
-US Undervalued Growth needs accounting across its multi-stage filters.
+One #923 producer is pending a separate batch.
 Theme Detector needs definitions for its distinct screening units and modes.
-Their reports do not yet provide this guarantee.
+Its reports do not yet provide this guarantee.
 
 ## Consumers and replay
 

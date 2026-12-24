@@ -21,10 +21,31 @@ from evaluation_common import (
     _text,
     parse_iso8601,
 )
+from evaluation_coverage import validate_evaluation_coverage
 
 
 def _label(language: str, en: str, ja: str) -> str:
     return ja if language == "ja" else en
+
+
+def _render_evaluation_coverage(language: str, report: Mapping[str, Any]) -> list[str]:
+    """Listing-universe evaluated / total; an older audit has no block."""
+    title = _label(language, "Evaluation coverage", "評価カバレッジ")
+    block = report.get("evaluation_coverage")
+    if validate_evaluation_coverage(block):
+        return [f"- **{title}:** {_label(language, 'not reported', '記録なし')}"]
+    line = f"- **{title}:** {block['evaluated']} / {block['universe_size']} ({block['verdict']})"
+    if block["not_evaluated_reasons"]:
+        reasons = ", ".join(f"{k} {n}" for k, n in block["not_evaluated_reasons"].items())
+        line += f" — {_label(language, 'not evaluated', '未評価')}: {reasons}"
+    broad = _mapping(_mapping(report.get("broad_screen")).get("counts"))
+    if block["verdict"] != "complete" and not broad.get("selected"):
+        line += _label(
+            language,
+            ". No candidate was selected, but the listing universe is **undetermined**.",
+            "。選定銘柄は0件ですが、上場銘柄全体については **undetermined**（判定不能）です。",
+        )
+    return [line]
 
 
 def _missing(language: str) -> str:
@@ -319,6 +340,7 @@ def render_markdown(report: Mapping[str, Any], *, language: str = "en") -> str:
     lines.append(
         f"- **{_label(language, 'Ranking status', 'ランキング状態')}:** {report.get('ranking_status')}"
     )
+    lines.extend(_render_evaluation_coverage(language, report))
     lines.append(
         f"- **{_label(language, 'Strict mode', '厳格モード')}:** {report.get('strict_mode')}"
     )

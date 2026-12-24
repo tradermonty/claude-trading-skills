@@ -37,6 +37,8 @@ LAYOUTS = {
     ),
 }
 PREFIXES = {"evaluate_candidates": "evaluation_", "run_pipeline": "pipeline_"}
+# Vendored contract helper (scripts/evaluation_coverage.py), not a stage.
+NOT_STAGES = {"evaluation_coverage"}
 
 
 def _top_level_names(path: Path) -> list[str]:
@@ -67,8 +69,8 @@ def _imported_modules(path: Path) -> set[str]:
 
 @pytest.mark.parametrize("entry", sorted(LAYOUTS))
 def test_stage_list_matches_directory(entry):
-    found = sorted(p.stem for p in SCRIPTS_DIR.glob(f"{PREFIXES[entry]}*.py"))
-    assert found == sorted(LAYOUTS[entry])
+    found = {p.stem for p in SCRIPTS_DIR.glob(f"{PREFIXES[entry]}*.py")}
+    assert found - NOT_STAGES == set(LAYOUTS[entry])
 
 
 @pytest.mark.parametrize("entry", sorted(LAYOUTS))

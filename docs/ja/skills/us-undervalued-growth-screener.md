@@ -89,6 +89,8 @@ python3 skills/us-undervalued-growth-screener/scripts/manage_run_state.py save-c
 
 Claude Codeでは上記のダイレクトランナーから開始します。実行ディレクトリ、上場・候補プール監査、コンパクト候補パケット、`run-summary.json`、`NEXT_ACTION.json` を作成します。ユーザー確認を求めず `NEXT_ACTION.json` に従います。以下の手動コマンドはダイレクトHTTPコードを実行できないホスト用のフォールバックです。
 
+`run-summary.json` と最終レポートの `evaluation_coverage` は、取得した上場銘柄のうち、測定できた根拠で判定した件数と、判定できなかった理由を示します。候補を絞って調べる通常の実行では `partial` になります。`complete` でなく選定銘柄が0件のときは、終了コードが0でも「該当なし」ではなく **undetermined**（判定不能）と読んでください。数え方は[カバレッジ契約](https://github.com/tradermonty/claude-trading-skills/blob/main/docs/dev/evaluation-coverage-contract.md)にあります。
+
 ### ステップ1B — 手動ホストのフォールバック: 実行ディレクトリとライブコンテキストを作成
 
 ```text
@@ -330,6 +332,7 @@ python3 skills/us-undervalued-growth-screener/scripts/discovery_recall.py \
 - `skills/us-undervalued-growth-screener/scripts/evaluate_candidates.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_candidate.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_common.py`
+- `skills/us-undervalued-growth-screener/scripts/evaluation_coverage.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_financials.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_ranking.py`
 - `skills/us-undervalued-growth-screener/scripts/evaluation_report.py`
@@ -345,6 +348,7 @@ python3 skills/us-undervalued-growth-screener/scripts/discovery_recall.py \
 - `skills/us-undervalued-growth-screener/scripts/prepublish_audit.py`
 - `skills/us-undervalued-growth-screener/scripts/research_contract.py`
 - `skills/us-undervalued-growth-screener/scripts/run_pipeline.py`
+- `skills/us-undervalued-growth-screener/scripts/screen_coverage.py`
 - `skills/us-undervalued-growth-screener/scripts/screen_universe.py`
 - `skills/us-undervalued-growth-screener/scripts/screening_semantics.py`
 - `skills/us-undervalued-growth-screener/scripts/skill_version.py`
