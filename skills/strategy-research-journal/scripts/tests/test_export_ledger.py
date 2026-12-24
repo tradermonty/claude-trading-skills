@@ -164,7 +164,7 @@ def test_no_estimate_leaves_effective_trials_null(jdir, tmp_path):
     assert doc["effective_trials"] is None and doc["effective_trials_method"] is None
 
 
-def test_failed_pre_score_trial_is_left_out_and_reported(jdir, tmp_path, capsys):
+def test_unscored_trial_is_listed_with_null_sharpe_and_warned(jdir, tmp_path, capsys):
     t = jf.trial_and_run(11, status="failed_pre_score")
     t[1]["payload"].pop("metrics")
     t[1]["payload"].pop("sharpe")
@@ -172,9 +172,13 @@ def test_failed_pre_score_trial_is_left_out_and_reported(jdir, tmp_path, capsys)
     append_all(jdir, t)
     capsys.readouterr()
     doc, _ = exported(jdir, tmp_path)
-    assert len(doc["trials"]) == 10
-    assert "t11" not in [x["trial_id"] for x in doc["trials"]]
-    assert json.loads(capsys.readouterr().out)["excluded_unscored_trials"] == 1
+    cap = capsys.readouterr()
+    assert len(doc["trials"]) == 11 and doc["history_completeness"] == "complete"
+    row = next(x for x in doc["trials"] if x["trial_id"] == "t11")
+    assert row["sharpe"] is None and row["discarded_reason"] == "no scored run recorded"
+    assert json.loads(cap.out)["unscored_trials_listed"] == 1
+    assert "no scored run" in cap.err
+    assert auditor_parse(doc)[1] is None
 
 
 def test_partial_history_is_exported_as_partial(tmp_path):

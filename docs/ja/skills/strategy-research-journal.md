@@ -116,7 +116,7 @@ python3 skills/strategy-research-journal/scripts/journal.py export-ledger \
   --run-id demo-run --strategy-version 1.0.0 --holdout-id ho-2022 --output-dir reports/
 ```
 
-`trading-strategy-auditor` の `trial_ledger` ロール向けに、`strategy_trial_ledger_<journal_id>_<family>_<asof8>.json` を書き出します。`--run-id` と `--strategy-version` は、監査マニフェストの値と同じにします。台帳に載るのは採点済みの試行だけです。シャープレシオの単位は記録済みの実行から取り、推測はしません。選択がない、選ばれた試行が複数ある、ホールドアウトが特定できない、単位が混在している場合は、書き出さずに拒否します。ホールドアウトへのアクセスが不明な場合は、警告を出したうえで `reused: true` として書き出します。対応表の全体は `references/ledger-export.md` にあります。
+`trading-strategy-auditor` の `trial_ledger` ロール向けに、`strategy_trial_ledger_<journal_id>_<family>_<asof8>_<digest>.json` を書き出します。末尾のダイジェストにより、別の指定で書き出したファイルが、マニフェストで固定済みのファイルを置き換えることはありません。`--run-id` と `--strategy-version` は、監査マニフェストの値と同じにします。台帳にはファミリーの全試行が載ります。採点済みの実行がない試行は、シャープレシオを null にして警告を出します。ピボットの系譜が他のファミリーに及ぶ場合は、台帳を partial として書き出します。シャープレシオの単位は記録済みの実行から取り、推測はしません。選択がない、選ばれた試行が複数ある、ホールドアウトが特定できない、単位が混在している場合は、書き出さずに拒否します。ホールドアウトへのアクセスが不明な場合は、警告を出したうえで `reused: true` として書き出します。対応表の全体は `references/ledger-export.md` にあります。
 
 ## 6. 出力の読み方
 

@@ -13,6 +13,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -26,6 +27,7 @@ from journal_io import (  # noqa: E402
     pretty_bytes,
     read_input_file,
     require_utf8_text,
+    sha256_hex,
     strict_loads_bytes,
     valid_date,
 )
@@ -301,17 +303,37 @@ def cmd_export_ledger(args):
         as_of=args.as_of,
         include_params=args.include_params,
     )
-    stem = "strategy_trial_ledger_{}_{}_{}".format(
-        info["journal_id"], info["family_id"], views.asof8(info["as_of"])
-    )
-    os.makedirs(args.output_dir, exist_ok=True)
-    path = os.path.join(args.output_dir, stem + ".json")
-    with open(path, "wb") as handle:
-        handle.write(pretty_bytes(ledger))
     for warning in info.pop("warnings"):
         sys.stderr.write(f"warning: {warning}\n")
+    data = pretty_bytes(ledger)
+    # The content digest keeps exports with different selectors apart: a manifest pins the
+    # SHA-256 of one file, so a later export must never replace it with other content.
+    stem = "strategy_trial_ledger_{}_{}_{}_{}".format(
+        info["journal_id"], info["family_id"], views.asof8(info["as_of"]), sha256_hex(data)[:12]
+    )
+    path = os.path.join(args.output_dir, stem + ".json")
+    _write_atomic(path, data)
     info["path"] = path
     _emit(info)
+
+
+def _write_atomic(path, data):
+    directory = os.path.dirname(path) or "."
+    os.makedirs(directory, exist_ok=True)
+    if os.path.exists(path):
+        with open(path, "rb") as handle:
+            if handle.read() != data:
+                raise StoreError("output_conflict", "an existing ledger file has other content")
+        return
+    fd, tmp = tempfile.mkstemp(prefix=".ledger-", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
 
 
 COMMANDS = {

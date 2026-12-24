@@ -14,7 +14,7 @@ from journal_counts import (
     latest_estimate,
     rejection_index,
 )
-from journal_holdout import family_holdouts
+from journal_holdout import family_holdouts, lineage_families
 from journal_io import Rejected
 from journal_model import RUN_ID_RE
 from journal_redact import redact, redact_values
@@ -24,6 +24,15 @@ from journal_views import View
 LEDGER_SCHEMA = "strategy_trial_ledger"
 LEDGER_VERSION = "1.0"
 MAX_TEXT = 200  # the auditor's text cap for strategy_version
+NO_SCORED_RUN = "no scored run recorded"
+REUSE_CODES = frozenset(
+    {
+        "holdout_overlaps_seen_period",
+        "holdout_contained_in_seen_period",
+        "holdout_reused_across_branches",
+        "holdout_used_for_redesign",
+    }
+)
 
 
 def _check_labels(run_id, strategy_version):
@@ -63,7 +72,11 @@ def _selection(state, fam_id, selection_id):
             f"the family has {len(trials)} selected trials; the ledger needs exactly one, "
             "pick a selection with --selection-id",
         )
-    return chosen[-1]
+    return max(chosen, key=_latest_seq)
+
+
+def _latest_seq(ent):
+    return ent["versions"][-1]["seq"]
 
 
 def _holdout(state, fam_id, holdout_id, warnings):
@@ -78,8 +91,12 @@ def _holdout(state, fam_id, holdout_id, warnings):
             f"the family has {len(reports)} holdouts with role holdout; name one with --holdout-id",
         )
     rep = reports[0]
-    reused = rep["freshness"] != "fresh"
+    # A single plain view is the intended use; only more views or a reuse finding is reuse.
+    reused = rep["access_count_journal"] > 1 or any(
+        f["code"] in REUSE_CODES for f in rep["findings"]
+    )
     if not rep["access_known"]:
+        reused = True
         warnings.append(
             "holdout access is not fully known ({}); exported as reused because the auditor "
             "contract has no unknown and freshness cannot be shown".format(
@@ -95,16 +112,16 @@ def _holdout(state, fam_id, holdout_id, warnings):
 
 def _sharpe_run(state, trial, selected_run_id):
     runs = [r for r in state.runs_of_trial(trial["id"]) if r["payload"]["status"] in SCORING]
-    if not runs:
-        return None
     if selected_run_id is not None:
+        # The selected run is the evidence for the choice; never substitute another.
         for run in runs:
             if run["id"] == selected_run_id:
                 return run
-    for run in runs:
-        if not run["payload"].get("replay_of_run_id"):
-            return run
-    return runs[0]
+        raise Rejected("selection_unscored", "the selected run is not an effective scored run")
+    if not runs:
+        return None
+    valid = [r for r in runs if r["payload"]["status"] == "scored"]
+    return max(valid or runs, key=_latest_seq)
 
 
 def _discarded(index, trial_id, selected):
@@ -113,7 +130,7 @@ def _discarded(index, trial_id, selected):
     rejections = index.get(trial_id, [])
     if not rejections:
         return None
-    p = rejections[0]["payload"]
+    p = max(rejections, key=_latest_seq)["payload"]
     reason = p.get("reason")
     text = p["category"] + (": " + reason if reason else "")
     return redact(text)[0]
@@ -160,16 +177,19 @@ def build_trial_ledger(
 
     index = rejection_index(state)
     rows, sharpes, unscored = [], [], 0
+    sel_trial_known = False
     for trial in state.trials_of_family(fam_id):
         run = _sharpe_run(
             state,
             trial,
             selection["payload"]["selected_run_id"] if trial["id"] == sel_trial else None,
         )
+        sel_trial_known = sel_trial_known or trial["id"] == sel_trial
+        sharpe = None
         if run is None:
             unscored += 1
-            continue
-        sharpe = run["payload"].get("sharpe")
+        else:
+            sharpe = run["payload"].get("sharpe")
         if sharpe is not None:
             sharpes.append(sharpe)
         params = trial["payload"]["params"]
@@ -182,19 +202,45 @@ def build_trial_ledger(
                 else {"params_sha256": params_digest(params), "params_key_count": len(params)},
                 "sharpe": None if sharpe is None else sharpe["value"],
                 "selected": trial["id"] == sel_trial,
-                "discarded_reason": _discarded(index, trial["id"], trial["id"] == sel_trial),
+                "discarded_reason": _discarded(index, trial["id"], trial["id"] == sel_trial)
+                or (None if run is not None or trial["id"] == sel_trial else NO_SCORED_RUN),
             }
         )
-    if not any(r["selected"] for r in rows):
-        raise Rejected("selection_unscored", "the selected trial has no scored run")
+    if not sel_trial_known:
+        raise Rejected("selection_unscored", "the selected trial is not a trial of the family")
+    if unscored:
+        warnings.append(
+            f"{unscored} trial(s) have no scored run; they are listed with sharpe null, so the "
+            "auditor reports the Deflated Sharpe as not tested"
+        )
     unit, ppy = _units(sharpes)
+    completeness = effective_completeness(state, fam_id)
+    others = sorted(lineage_families(state, fam_id) - {fam_id})
+    if others:
+        # Holdout access spans the lineage but the trial list is one family's.
+        if completeness == "complete":
+            completeness = "partial"
+        warnings.append(
+            "the hypothesis lineage spans other families ({}); their trials are not listed, so "
+            "the ledger is exported as {}".format(", ".join(others), completeness)
+        )
     estimate = latest_estimate(state, fam_id)
+    if estimate is not None:
+        bad_range = not 2 <= estimate["value"] <= len(rows)
+        bad_base = estimate["base_trial_count"] not in (None, len(rows))
+        if bad_range or bad_base:
+            warnings.append(
+                "effective_trials estimate {} (base {}) does not fit the {} exported trials; "
+                "the auditor will not test the Deflated Sharpe".format(
+                    estimate["value"], estimate["base_trial_count"], len(rows)
+                )
+            )
     ledger = {
         "schema": LEDGER_SCHEMA,
         "schema_version": LEDGER_VERSION,
         "run_id": run_id,
         "strategy_version": strategy_version,
-        "history_completeness": effective_completeness(state, fam_id),
+        "history_completeness": completeness,
         "selection_rule": selection["payload"]["selection_rule"],
         "sharpe_unit": unit,
         "periods_per_year": ppy,
@@ -209,7 +255,7 @@ def build_trial_ledger(
         "as_of": view.as_of,
         "log_prefix_sha256": view.prefix_hash,
         "trials": len(rows),
-        "excluded_unscored_trials": unscored,
+        "unscored_trials_listed": unscored,
         "history_completeness": ledger["history_completeness"],
         "warnings": warnings,
     }

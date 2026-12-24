@@ -116,7 +116,7 @@ python3 skills/strategy-research-journal/scripts/journal.py export-ledger \
   --run-id demo-run --strategy-version 1.0.0 --holdout-id ho-2022 --output-dir reports/
 ```
 
-Writes `strategy_trial_ledger_<journal_id>_<family>_<asof8>.json` for the `trial_ledger` role of `trading-strategy-auditor`. `--run-id` and `--strategy-version` must equal the audit manifest values. The export lists scored trials only, takes the Sharpe unit from the recorded runs, and refuses instead of guessing when the journal has no selection, several selected trials, an unclear holdout or mixed Sharpe units. Unknown holdout access is exported as `reused: true` with a warning. See `references/ledger-export.md` for the full mapping.
+Writes `strategy_trial_ledger_<journal_id>_<family>_<asof8>_<digest>.json` for the `trial_ledger` role of `trading-strategy-auditor`. The digest keeps exports with other selectors from replacing a file a manifest already pins. `--run-id` and `--strategy-version` must equal the audit manifest values. The export lists every trial of the family (a trial with no scored run gets a null Sharpe and a warning), takes the Sharpe unit from the recorded runs, marks the ledger partial when a pivot lineage reaches other families, and refuses instead of guessing when the journal has no selection, several selected trials, an unclear holdout or mixed Sharpe units. Unknown holdout access is exported as `reused: true` with a warning. See `references/ledger-export.md` for the full mapping.
 
 ## 6. Understanding the Output
 
