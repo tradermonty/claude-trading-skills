@@ -48,7 +48,7 @@ Date-only values cover the full ET day; timestamp values are exact cutoffs.
 
 Each loss limit is inclusive. Sum the decimal values of all eligible ledger entries, then compare the net loss with `account_size × percentage / 100`. Keep fractional cents on both sides through the comparison. For example, 2% of $10,007.15 equals $200.143. A loss of $200.142 stays below the limit, while $200.143 triggers a halt. JSON and Markdown retain fractional cents when present.
 
-Break-even terminal theses count as wins. This matches trader-memory-core monthly review behavior, where `pnl >= 0` is classified as a win.
+A break-even terminal thesis (`outcome.pnl_dollars == 0`) ends a losing streak, as a win does. This applies to the streak only: the win rates in trader-memory-core and weekly-performance-digest count a trade as a win only when its P&L is above zero.
 
 If multiple rules trigger, return the strictest state:
 

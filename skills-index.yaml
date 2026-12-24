@@ -566,7 +566,7 @@ skills:
   category: trade-planning
   status: production
   verification:
-    instruction_contract: passed
+    instruction_contract: not_verified
     unit_tests: passed
     workflow_contract: not_verified
     end_to_end_replay: not_verified
@@ -2428,7 +2428,7 @@ skills:
     data_provenance: not_verified
     financial_logic_review: not_verified
     empirical_validation: not_verified
-    security_review: passed
+    security_review: not_verified
   operational_role:
     type: workflow_step
   summary: Track investment theses across their lifecycle — from screening idea to closed position with

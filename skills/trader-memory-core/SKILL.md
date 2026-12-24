@@ -396,7 +396,7 @@ python3 skills/trader-memory-core/scripts/trader_memory_cli.py review \
   --state-dir state/theses/ summary
 ```
 
-Shows win rate, average P&L%, and per-type breakdown across all closed theses.
+Shows win rate, average P&L%, and per-type breakdown across all closed theses. A win has `outcome.pnl_dollars` above zero (`pnl_pct` when dollars are missing). Breakeven trades count in the total but not as wins. The monthly report uses the same rule.
 
 ## Output Format
 
