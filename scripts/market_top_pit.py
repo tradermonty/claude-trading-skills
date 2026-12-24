@@ -136,7 +136,7 @@ def summarize(rows, length):
     )
 
 
-def evaluate(observations, prices):
+def evaluate(observations, prices, *, examples=None):
     calendar = weeks()
     scored = {}
     ids = set()
@@ -167,6 +167,14 @@ def evaluate(observations, prices):
             if isinstance(outcome, str):
                 excluded[outcome] += 1
                 continue
+            if examples is not None and (split, outcome) not in examples:
+                forward = calendar[day][1][1:]
+                low = min(forward, key=prices.__getitem__)
+                change = Decimal(str(prices[low])) / Decimal(str(prices[day])) - 1
+                examples[split, outcome] = (
+                    f"{day}, score {risk}, mask {mask}, minimum forward return "
+                    f"{change:.4%} on {low} ({prices[day]} to {prices[low]})"
+                )
             groups.setdefault(mask, []).append((pos, risk, outcome))
         output[split] = dict(
             weeks=len(days),
@@ -197,9 +205,70 @@ def load(path, digest):
     return data.decode("utf-8")
 
 
+def percent(value):
+    return "N/A" if value is None else f"{value:.2%}"
+
+
+def interval(bounds):
+    return "N/A" if bounds is None else " to ".join(map(percent, bounds))
+
+
+def markdown(result, examples):
+    lines = [
+        "# Market-top outcome analysis",
+        "",
+        "Event: S&P 500 closes at least 10% below the starting close within 40 sessions.",
+        "These observed frequencies do not calibrate the heuristic risk score.",
+        "Partial coverage may introduce selection bias. Infeasible splits have no usable weeks.",
+        "Weekly windows overlap. Wilson intervals are descriptive. N/A means undefined "
+        "or insufficient data for a block interval.",
+        "",
+        "Mask order (1 = available): " + ", ".join(result["component_order"]),
+        "",
+    ]
+    for key in ("schema_version", "code_commit", "config_sha256", "scores_sha256", "closes_sha256"):
+        lines.append(f"- {key}: `{result[key]}`")
+    for split, data in result["splits"].items():
+        lines.extend(
+            [
+                "",
+                f"## {split.title()} ({data['status']})",
+                "",
+                f"Coverage: {data['evaluated']}/{data['weeks']} weeks ({percent(data['coverage'])})",
+                "",
+            ]
+        )
+        for reason, count in sorted(data["excluded"].items()):
+            lines.append(f"- Excluded ({reason}): {count}")
+        for event, name in ((True, "event"), (False, "non-event")):
+            lines.append(f"- First {name}: {examples.get((split, event), 'none observed')}")
+        for mask, group in sorted(data["by_mask"].items()):
+            lines.extend(
+                [
+                    "",
+                    f"### Mask {mask} (n={group['n']})",
+                    "",
+                    f"Alert above 60: TP {group['tp']}, FP (false alarms) {group['fp']}, "
+                    f"FN (misses) {group['fn']}, TN {group['tn']}. "
+                    f"Precision {percent(group['precision'])}, recall {percent(group['recall'])}.",
+                    "",
+                    "| Band | n | Events | Non-events | Rate | Wilson 95% | 52-week block 95% |",
+                    "| --- | ---: | ---: | ---: | ---: | --- | --- |",
+                ]
+            )
+            for name, band in group["bands"].items():
+                lines.append(
+                    f"| {name} | {band['n']} | {band['events']} | {band['non_events']} | "
+                    f"{percent(band['rate'])} | {interval(band['wilson95'])} | "
+                    f"{interval(band['block95'])} |"
+                )
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
+    parser.add_argument("--report", type=Path, help="Create a new Markdown report")
     args = parser.parse_args(argv)
     directory = args.archive
     manifest = json.loads(
@@ -213,12 +282,21 @@ def main(argv=None):
             row[key] != manifest[key] for row in rows
         ):
             raise ValueError(f"invalid or inconsistent {key}")
-    result = evaluate(rows, json.loads(prices, object_pairs_hook=unique))
+    examples = {} if args.report else None
+    result = evaluate(rows, json.loads(prices, object_pairs_hook=unique), examples=examples)
     result["code_commit"] = manifest["code_commit"]
     result["config_sha256"] = manifest["config_sha256"]
     result["scores_sha256"] = manifest["scores_sha256"]
     result["closes_sha256"] = manifest["closes_sha256"]
-    print(json.dumps(result, sort_keys=True, allow_nan=False))
+    payload = json.dumps(result, sort_keys=True, allow_nan=False)
+    if args.report:
+        report = markdown(result, examples)
+        try:
+            with args.report.open("x", encoding="utf-8") as stream:
+                stream.write(report)
+        except OSError as exc:
+            parser.error(str(exc))
+    print(payload)
 
 
 if __name__ == "__main__":
