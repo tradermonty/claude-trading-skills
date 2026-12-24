@@ -8,9 +8,10 @@ are added.
 
 The contract (rounds 6-8 of external review):
 
-- ``final_marketwide``: estimate acquisition was attempted for EVERY
-  listing-universe symbol (exact counts), the economic-scope completeness
-  verdict agrees, and no enrichment queue is unresolved. Only then may an
+- ``final_marketwide``: the listing enumeration is verified, estimate
+  acquisition was attempted for EVERY listing-universe symbol (exact counts),
+  the economic-scope completeness verdict agrees, and no enrichment queue is
+  unresolved. Only then may an
   output be read as a market-wide ranking.
 - ``final_scoped``: a bounded, explicitly audited subset was fully
   processed; conclusions bind only to that subset, never to the market.
@@ -60,12 +61,14 @@ def classify_ranking_scope(
     listing_universe_count: int,
     economic_scope_complete: bool,
     unresolved_queue_count: int,
+    listing_enumeration_verified: bool = True,
 ) -> str:
     """Classify how far a run's conclusion may be generalized.
 
     Listing enumeration completeness never makes a market-wide ranking:
     only attempting economic (estimate) acquisition for EVERY listed symbol
-    does. Empty or impossible work fails closed to ``diagnostic``.
+    does. An unverified enumeration rules it out, because listings are missing.
+    Empty or impossible work fails closed to ``diagnostic``.
     """
     if unresolved_queue_count > 0:
         return "diagnostic"
@@ -75,7 +78,11 @@ def classify_ranking_scope(
         or economic_attempt_count > listing_universe_count
     ):
         return "diagnostic"
-    if economic_scope_complete and economic_attempt_count >= listing_universe_count:
+    if (
+        listing_enumeration_verified
+        and economic_scope_complete
+        and economic_attempt_count >= listing_universe_count
+    ):
         return "final_marketwide"
     return "final_scoped"
 
@@ -179,6 +186,9 @@ def derive_ranking_scope_from_audit(
         and attempted == universe_total
     )
 
+    enumeration = _as_mapping(_as_mapping(audit.get("scope")).get("enumeration"))
+    enumeration_unverified = enumeration.get("verified") is False
+
     if (
         queue_count > 0
         or universe_total <= 0
@@ -188,8 +198,9 @@ def derive_ranking_scope_from_audit(
         or (mode == "sharded_snapshot" and not verified_sharded_snapshot)
     ):
         scope = "diagnostic"
-    elif (mode == "analyst_estimates_bulk" and covered >= universe_total) or (
-        mode == "sharded_snapshot" and verified_sharded_snapshot
+    elif not enumeration_unverified and (
+        (mode == "analyst_estimates_bulk" and covered >= universe_total)
+        or (mode == "sharded_snapshot" and verified_sharded_snapshot)
     ):
         scope = "final_marketwide"
     else:

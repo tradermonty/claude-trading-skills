@@ -552,7 +552,8 @@ class FMPClient:
         max_market_cap: float,
         min_price: float = 5.0,
         limit: int = 10_000,
-    ) -> list[dict[str, Any]]:
+    ) -> list[dict[str, Any]] | None:
+        """Return the matching listings, or ``None`` when the request failed."""
         params = {
             "exchange": exchange,
             "marketCapMoreThan": int(min_market_cap),
@@ -570,7 +571,7 @@ class FMPClient:
             allow_empty=True,
             validate=_valid_records_payload,
         )
-        return [dict(row) for row in data] if isinstance(data, list) else []
+        return [dict(row) for row in data] if isinstance(data, list) else None
 
     def get_quotes(self, symbols: Sequence[str], batch_size: int = 5) -> dict[str, dict[str, Any]]:
         result: dict[str, dict[str, Any]] = {}

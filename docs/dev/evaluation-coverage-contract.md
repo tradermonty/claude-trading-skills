@@ -551,9 +551,10 @@ without a report.
 for both the bounded `discover` stage and `screen-full-snapshot`. The universe is
 every named symbol in the retrieved listing universe, plus common stocks the
 provider returned without a price or market cap, which are `missing_data`.
-Listings the provider did not return are outside it. A failed screener request
-for one exchange looks like an empty exchange, and the enumeration audit does
-not flag it either, so check its per-exchange row counts.
+Other listings the provider did not return are outside it. In `discover`, each
+failed screener request adds one `universe_fetch_failed` member, because the
+number of stocks behind it is unknown, and `listing_enumeration_verified` is
+false. Snapshot collection stops instead of freezing such a universe.
 
 A symbol is evaluated when measured evidence decided it: a listing exclusion, a
 measured estimate rejection such as non-positive FY1 EPS, growth and forward P/E

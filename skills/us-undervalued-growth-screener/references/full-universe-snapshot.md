@@ -23,7 +23,10 @@ python3 scripts/run_pipeline.py \
   `listing-enumeration-audit.json`,
   identified by `snapshot_id` = timestamp + universe SHA-256). Every later
   shard run writes into that frozen snapshot; new listings and delistings go
-  to the NEXT snapshot, never mixed in.
+  to the NEXT snapshot, never mixed in. If a listing request fails for any
+  exchange, the command stops without freezing a universe; run it again.
+  Older snapshots did not have this check: create a new one if
+  `listing-enumeration-audit.json` shows a band with 0 rows.
 - Collection is current-only: a historical or future `--analysis-as-of` is
   rejected before client/cache/raw/snapshot creation. Each row records
   `snapshot_normalization_as_of`; shard manifests aggregate its bounds so a

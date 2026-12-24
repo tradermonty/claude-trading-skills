@@ -59,7 +59,7 @@ def test_screener_uses_company_screener_and_never_calls_v3(tmp_path):
 def test_refused_screener_has_no_v3_fallback_and_names_the_refusal(tmp_path, status):
     session = _Session(status)
     client = _client(tmp_path, session)
-    assert _screen(client) == []
+    assert _screen(client) is None
     assert all("/api/v3/" not in url for url in session.urls)
     assert all(url.endswith("/stable/company-screener") for url in session.urls)
     message = _empty_universe_message(client)
