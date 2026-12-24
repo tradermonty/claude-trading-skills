@@ -78,6 +78,7 @@ def analyzer_workspace(tmp_path, fb):
             "end": ws.dates[140].isoformat(),
         }
     ]
+    ws.strategy("cand")["version"] = "1.0.0"  # the audited claim's strategy version
     ws.save()
     assert ws.dates[0] == date(2024, 1, 3) and ws.dates[-1] == dates[-1]
     return ws
@@ -186,6 +187,16 @@ def test_sessions_calendar_round_trips(tmp_path, fb):
     statuses = {a["id"]: a["status"] for a in report["artifacts"]}
     assert statuses["spa-calendar"] == "verified"
     assert fb.probe_of(report, "A10", "funded_identity")["status"] == "PASS"
+
+
+def test_candidate_version_mismatch_is_quarantined(tmp_path, fb):
+    ws = analyzer_workspace(tmp_path, fb)
+    ws.strategy("cand")["version"] = "v1"
+    ws.save()
+    case = audit_case(tmp_path, fb, export(ws, tmp_path))
+    report = run_audit(case, fb, tmp_path)
+    statuses = {a["id"]: a["status"] for a in report["artifacts"]}
+    assert statuses["spa-with-candidate-nav"] == "quarantined"
 
 
 def test_candidate_input_hash_matches_the_audited_series(tmp_path, fb):

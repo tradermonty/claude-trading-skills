@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import shutil
@@ -176,6 +177,7 @@ def cmd_export_auditor(args):
             args.scenario,
             audit_run_id=args.audit_run_id,
             generated_at=args.generated_at,
+            redundancy_pairs=analysis.report["redundancy"]["returns"]["pairs"],
         )
     except XA.ExportError as exc:
         print(f"error: {exc.code} {exc.detail}", file=sys.stderr)
@@ -183,6 +185,8 @@ def cmd_export_auditor(args):
     for caveat in summary["caveats"]:
         print(f"note: {caveat}", file=sys.stderr)
     dirname = f"{XA_PREFIX}{model.manifest_sha256[:12]}_{args.scenario}"
+    if args.audit_run_id is not None:
+        dirname += "_r" + hashlib.sha256(args.audit_run_id.encode("utf-8")).hexdigest()[:8]
     try:
         final = write_outputs(args.output_dir, dirname, files)
     except OSError as exc:

@@ -141,7 +141,8 @@ def test_run_id_absent_unless_requested(tmp_path):
     assert all("run_id" not in a["scope"] for a in frag["artifacts"])
 
 
-def test_mismatched_assumptions_refused(tmp_path):
+def test_mismatched_assumptions_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(XA, "check_nav", lambda *a: None)  # reach the defensive pair check
     ws = workspace(tmp_path)
     model, sims = model_and_sims(ws)
     tampered = copy.deepcopy(sims)
@@ -355,7 +356,8 @@ def test_candidate_identity_is_bound(tmp_path):
         "input_sha256": entry["sha256"],
     }
     by_id = {a["id"]: a for a in frag["artifacts"]}
-    assert all("strategy_version" not in a["scope"] for a in by_id.values())
+    assert by_id["spa-with-candidate-nav"]["scope"]["strategy_version"] == entry["version"]
+    assert "strategy_version" not in by_id["spa-base-nav"]["scope"]
 
 
 def test_byte_identical_candidate_is_refused(tmp_path, capsys):
@@ -364,6 +366,25 @@ def test_byte_identical_candidate_is_refused(tmp_path, capsys):
     code, folder = run_export(ws, tmp_path)
     assert code == 2 and folder is None
     assert "byte-identical" in capsys.readouterr().err
+
+
+def test_identical_returns_candidate_is_refused(tmp_path, capsys):
+    ws = workspace(tmp_path)
+    vals = [v + 1e-14 for v in synthetic_returns(22, DAYS, 0.0002, 0.004)]
+    ws.rewrite_series("cand", ws.dates, vals)
+    code, folder = run_export(ws, tmp_path)
+    assert code == 2 and folder is None
+    assert "identical to a held strategy" in capsys.readouterr().err
+
+
+def test_near_duplicate_candidate_is_a_caveat(tmp_path):
+    ws = workspace(tmp_path)
+    base = synthetic_returns(22, DAYS, 0.0002, 0.004)
+    vals = [v + 1e-4 * ((i % 3) - 1) for i, v in enumerate(base)]
+    ws.rewrite_series("cand", ws.dates, vals)
+    code, folder = run_export(ws, tmp_path)
+    assert code == 0
+    assert "candidate_near_identical_to:div" in fragment_of(folder)["spa_export"]["caveats"]
 
 
 @pytest.mark.parametrize("fixed,expect", [(None, False), (False, False), (True, True)])
@@ -381,3 +402,47 @@ def test_stress_labels_are_redacted(tmp_path):
     assert code == 0
     text = (folder / "manifest_fragment.json").read_text(encoding="utf-8")
     assert "someone@example.com" not in text
+
+
+def test_audit_run_ids_do_not_overwrite_each_other(tmp_path):
+    ws = workspace(tmp_path)
+    _, one = run_export(ws, tmp_path, "funded", "--audit-run-id", "run-a")
+    _, two = run_export(ws, tmp_path, "funded", "--audit-run-id", "run-b")
+    assert one != two
+    assert one.is_dir() and two.is_dir()
+
+
+def test_nav_checks(tmp_path):
+    ws = workspace(tmp_path)
+    model, sims = model_and_sims(ws)
+    cases = (
+        (lambda n: n.pop(), "length"),
+        (lambda n: n.__setitem__(0, 90.0), "declared capital"),
+        (lambda n: n.__setitem__(5, float("nan")), "not finite"),
+    )
+    for mutate, text in cases:
+        bad = copy.deepcopy(sims)
+        mutate(bad["funded"]["nav"])
+        with pytest.raises(XA.ExportError) as err:
+            XA.build_export(model, bad, "funded")
+        assert text in err.value.detail
+
+
+def test_candidate_version_that_redaction_would_change_is_refused(tmp_path, capsys):
+    ws = workspace(tmp_path)
+    ws.strategy("cand")["version"] = "dev@example.com"
+    ws.save()
+    code, folder = run_export(ws, tmp_path)
+    err = capsys.readouterr()
+    assert code == 2 and folder is None
+    assert "candidate_version_masked" in err.err
+    assert "example.com" not in err.err + err.out
+
+
+def test_ordinary_candidate_version_is_unchanged(tmp_path):
+    ws = workspace(tmp_path)
+    ws.strategy("cand")["version"] = "1.0.0"
+    ws.save()
+    code, folder = run_export(ws, tmp_path)
+    assert code == 0
+    assert fragment_of(folder)["spa_export"]["candidate"]["version"] == "1.0.0"
