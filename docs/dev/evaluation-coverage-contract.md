@@ -7,7 +7,8 @@ Downtrend Duration Analyzer, Stockbee Momentum Burst Screener,
 Stockbee Exhaustion Hammer Screener, Market Breadth Analyzer,
 Uptrend Analyzer, CANSLIM Screener, Dividend Growth Pullback Screener,
 Earnings Trade Analyzer, PEAD Screener, Value Dividend Screener, Pair Trade Screener,
-Stockbee 20% Study, Kanchi Dividend SOP and Parabolic Short Trade Planner.
+Stockbee 20% Study, Kanchi Dividend SOP, Parabolic Short Trade Planner and
+Theme Detector.
 
 ```json
 {
@@ -502,12 +503,49 @@ not the coverage verdict. Existing `ZERO_RESULT_REASON` codes and exit
 behavior are unchanged, including when a profile-failed candidate is later
 removed by `--watch-min-grade` or `--top`.
 
+## Sixteenth producer: theme detection
+
+`theme-detector/scripts/theme_detector.py` combines several inputs, so its
+universe is the declared input set, like Uptrend Analyzer: every industry FINVIZ
+names, plus every theme selected for scoring. Themes cut by `--max-themes` are
+outside the universe. That cut is a configured cap applied before scoring, and
+`metadata.data_sources.theme_selection` records both counts. Its priority can use
+ETF volume, so a failed ETF fetch can change which themes are selected.
+
+An industry is evaluated when its 1W, 1M, 3M and 6M returns are finite. An empty
+one is `missing_data` and a non-finite one is `invalid_data`. Such an industry is
+left out of outlier capping, ranking and theme matching. Industries that FINVIZ
+Elite lists without any value count as `missing_data` too.
+
+A theme is evaluated when every input that applies to it is available:
+
+- `volume_intensity`: at least one proxy ETF has volume data. Applies to themes
+  with proxy ETFs.
+- `uptrend_signal`: every known sector of the theme has an uptrend ratio.
+- `stock_metrics`: at least one representative stock has an RSI and at least one
+  has a 52-week distance. Applies when the theme has representative stocks or
+  `--dynamic-stocks` is on.
+
+One delisted static ticker or closed ETF therefore does not make every run
+partial. Unavailable inputs are `missing_data`, because the scanner does not
+report why a fetch failed; the uptrend input is `provider_error` when the whole
+sector fetch failed. The theme row maps each one in `evaluation_unavailable`, and
+only the first contributes to the counts. Valuation is not required, since a
+missing P/E can be a real result. Scan hits and narrative scores are optional.
+Stale uptrend data stays in the `data_quality` flags.
+
+Scores and ranks are unchanged, so an unevaluated theme keeps its fallback heat.
+If only the ETF, stock and uptrend fetches fail, the industries are still
+evaluated and the verdict is `partial`. Markdown and stderr therefore show the
+industry and theme counts separately beside evaluated / total. If no industry has
+usable returns, the verdict is `not_evaluable`. An empty report with incomplete
+coverage says **undetermined**. FINVIZ returning no industries still exits 1
+without a report.
+
 ## Pending producers
 
-The remaining #923 producers are pending separate batches.
-US Undervalued Growth needs accounting across its multi-stage filters.
-Theme Detector needs definitions for its distinct screening units and modes.
-Their reports do not yet provide this guarantee.
+US Undervalued Growth needs accounting across its multi-stage filters. Its
+reports do not yet provide this guarantee (#923).
 
 ## Consumers and replay
 

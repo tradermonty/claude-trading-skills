@@ -204,8 +204,11 @@ class _GroupCSVError(ValueError):
     """A fixed validation reason that never includes provider-controlled text."""
 
 
-def _elite_csv_rows(text: str) -> list[dict]:
-    """Normalize percentage-point CSV to the public client's decimal ratios."""
+def _elite_csv_rows(text: str, blank_names: Optional[list] = None) -> list[dict]:
+    """Normalize percentage-point CSV to the public client's decimal ratios.
+
+    Groups without any performance value are left out; blank_names collects them.
+    """
     reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")), strict=True)
     required = {"Name", *ELITE_COLUMNS}
     if not reader.fieldnames or not required.issubset(reader.fieldnames):
@@ -234,6 +237,8 @@ def _elite_csv_rows(text: str) -> list[dict]:
             entry[key] = number
         if any(entry[key] is not None for key in ELITE_COLUMNS.values()):
             rows.append(entry)
+        elif blank_names is not None:
+            blank_names.append(name)
     return rows
 
 
@@ -254,9 +259,12 @@ def _get_performance(
                 allow_redirects=False,
             )
             if response.status_code == 200:
-                rows = _elite_csv_rows(response.text)
+                blank_names: list[str] = []
+                rows = _elite_csv_rows(response.text, blank_names)
                 if len(rows) >= ELITE_MIN_ROWS.get(group.lower(), 1):
                     provenance["source"] = "elite"
+                    if blank_names:
+                        provenance["blank_names"] = blank_names
                     return rows
                 provenance["fallback_reason"] = "too_few_rows" if rows else "no_usable_rows"
             else:
@@ -300,7 +308,8 @@ def get_sector_performance(
 
     None resolves FINVIZ_API_KEY; an explicit empty string forces public-only.
     If supplied, provenance receives source (elite/public/unavailable) and a
-    safe fallback_reason (None when Elite did not fail).
+    safe fallback_reason (None when Elite did not fail). blank_names lists the
+    Elite groups left out because every performance value was empty.
     """
     return _get_performance("Sector", api_key, provenance)
 

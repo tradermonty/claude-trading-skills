@@ -45,6 +45,7 @@ from calculators.lifecycle_calculator import (
     valuation_premium_score,
 )
 from calculators.theme_classifier import classify_themes
+from evaluation_coverage import build_evaluation_coverage
 from leadership import aggregate_leadership, blend_theme_heat, load_scan_hits
 from report_generator import generate_json_report, generate_markdown_report, save_reports
 from scorer import (
@@ -52,6 +53,7 @@ from scorer import (
     determine_data_mode,
     score_theme,
 )
+from theme_coverage import coverage_line, split_measured_industries, theme_unavailable
 from theme_history import (
     append_observations,
     build_observation,
@@ -624,6 +626,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.exit(1)
 
     metadata["data_sources"]["finviz_industries"] = len(raw_industries)
+    blank_industries = industry_provenance.pop("blank_names", [])
     metadata["data_sources"]["finviz_industry_performance"] = industry_provenance
     metadata["finviz_mode"] = industry_provenance["source"]
     data_mode = determine_data_mode(fmp_available, industry_provenance["source"] == "elite")
@@ -633,6 +636,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Convert decimal to percentage, filter outliers, and add sector info
     industries = _convert_perf_to_pct(raw_industries)
+    industries, industry_outcomes = split_measured_industries(industries, blank_industries)
     industries = cap_outlier_performances(industries)
     industries = _add_sector_info(industries)
 
@@ -877,6 +881,7 @@ def main(argv: list[str] | None = None) -> int:
     # -----------------------------------------------------------------------
     print("Scoring themes...", file=sys.stderr)
     scored_themes = []
+    outcomes = {("industry", name): why for name, why in industry_outcomes.items()}
 
     for idx, theme in enumerate(themes):
         theme_name = theme["theme_name"]
@@ -1020,6 +1025,16 @@ def main(argv: list[str] | None = None) -> int:
             data_mode,
         )
 
+        evaluation_unavailable = theme_unavailable(
+            theme,
+            volume=volume,
+            sector_uptrend=sector_uptrend,
+            extremity=extremity,
+            price_extreme=price_extreme,
+            stocks_expected=bool(stocks) or selector is not None,
+        )
+        outcomes[("theme", idx)] = next(iter(evaluation_unavailable.values()), None)
+
         # Lifecycle data quality flag
         lifecycle_quality = "sufficient" if theme_stock_metrics else "insufficient"
 
@@ -1040,6 +1055,7 @@ def main(argv: list[str] | None = None) -> int:
             "maturity_coverage": round(maturity_detail["coverage"], 4),
             "maturity_missing_components": maturity_detail["missing_components"],
             "lifecycle_data_quality": lifecycle_quality,
+            "evaluation_unavailable": evaluation_unavailable,
             "representative_stocks": stocks,
             "stock_details": theme_stock_details.get(idx, []),
             "proxy_etfs": theme.get("proxy_etfs", []),
@@ -1100,6 +1116,7 @@ def main(argv: list[str] | None = None) -> int:
         sector_uptrend,
         metadata,
         as_of_date=run_date_value,
+        evaluation_coverage=build_evaluation_coverage(outcomes),
     )
     md_report = generate_markdown_report(json_report, top_n_detail=args.top)
 
@@ -1114,6 +1131,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  JSON:     {paths['json']}", file=sys.stderr)
     print(f"  Markdown: {paths['markdown']}", file=sys.stderr)
     print(f"  Themes:   {len(scored_themes)}", file=sys.stderr)
+    print(f"  Evaluation coverage: {coverage_line(json_report)}", file=sys.stderr)
 
     # Print JSON to stdout for programmatic consumption
     print(json.dumps(json_report, indent=2, default=str))

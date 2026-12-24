@@ -248,6 +248,8 @@ The detector generates:
 - `theme_detector_YYYY-MM-DD_HHMMSS.json` -- Structured data for programmatic use
 - `theme_detector_YYYY-MM-DD_HHMMSS.md` -- Human-readable report
 
+The header shows **Evaluation Coverage**: how many FINVIZ industries and scored themes had the data they need, out of the total. Themes listed with `evaluation_unavailable` in the JSON use fallback scoring. Zero themes with incomplete coverage is **undetermined**, not a quiet market. The counting rules are in the [coverage contract](https://github.com/tradermonty/claude-trading-skills/blob/main/docs/dev/evaluation-coverage-contract.md).
+
 **Report sections:**
 
 1. **Theme Dashboard** -- Top themes table with Heat, Direction, Lifecycle, and Confidence columns

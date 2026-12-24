@@ -197,6 +197,13 @@ ls -lt reports/theme_detector_*.json | head -1
 cat reports/theme_detector_YYYY-MM-DD_HHMMSS.json
 ```
 
+Check `evaluation_coverage` before using the ranking. It counts every FINVIZ
+industry and every scored theme once. When the verdict is not `complete`, report
+evaluated / total with the reasons, and name the themes whose
+`evaluation_unavailable` is not empty: their heat or lifecycle uses fallback
+scoring. Report zero themes with incomplete coverage as undetermined, not as an
+absence of themes.
+
 ### Step 4: Perform Narrative Confirmation via WebSearch
 
 For the top 5 themes (by Theme Heat score), execute WebSearch queries to confirm narrative strength:
@@ -370,7 +377,15 @@ The skill generates two output files in the `reports/` directory:
     "bottom": [...]
   },
   "sector_uptrend": {...},
-  "data_quality": {...}
+  "data_quality": {...},
+  "evaluation_coverage": {
+    "schema_version": "1.0",
+    "universe_size": 166,
+    "evaluated": 165,
+    "not_evaluated": 1,
+    "not_evaluated_reasons": {"missing_data": 1},
+    "verdict": "partial"
+  }
 }
 ```
 
@@ -396,6 +411,7 @@ The skill generates two output files in the `reports/` directory:
 | `leader_candidates` | Evidence-ranked symbols for the theme; not entry/stop/invalidation guidance |
 | `fresh_leadership_symbols` | Current-run symbols with EP9M, range expansion, or new-high evidence |
 | `extended_symbols` | Current-run symbols with 5D+20% evidence; used as overextension evidence only |
+| `evaluation_unavailable` | Applicable inputs this theme lacks, mapped to a reason; empty when fully evaluated |
 | `theme_origin` | `"seed"` (from YAML config) or `"discovered"` (auto-clustered) |
 
 ---
