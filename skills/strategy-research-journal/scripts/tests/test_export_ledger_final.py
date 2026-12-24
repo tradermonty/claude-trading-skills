@@ -7,7 +7,7 @@ import sys
 import journal_fixtures as jf
 import pytest
 import test_export_ledger as base
-from test_export_ledger import append_all, exported, jdir  # noqa: F401
+from test_export_ledger import append_all, export, exported, jdir, manifest_version  # noqa: F401
 
 
 def _replay_of(i, sharpe):
@@ -107,10 +107,9 @@ def test_include_params_masks_values_under_credential_keys(tmp_path):
     assert "q1w2e3" not in text
 
 
-def test_trial_count_above_the_auditor_limit_is_warned(jdir, tmp_path, capsys, monkeypatch):  # noqa: F811
+def test_trial_count_above_the_auditor_limit_is_refused(jdir, tmp_path, capsys, monkeypatch):  # noqa: F811
     import journal_export as je
 
     monkeypatch.setattr(je, "MAX_ITEMS", 5)
-    capsys.readouterr()
-    exported(jdir, tmp_path)
-    assert "auditor limit" in capsys.readouterr().err
+    assert export(jdir, tmp_path / "o") == 2
+    assert "auditor limit" in capsys.readouterr().err and not (tmp_path / "o").exists()

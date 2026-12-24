@@ -23,6 +23,19 @@ RUN_ID = "run-unit-001"
 VERSION = "1.0.0"
 
 
+@pytest.fixture(autouse=True)
+def manifest_version(monkeypatch):
+    """Runs record the strategy version the audit manifest names."""
+    real = jf.trial_and_run
+
+    def patched(*args, **kwargs):
+        events = real(*args, **kwargs)
+        events[1]["payload"]["strategy_version"] = VERSION
+        return events
+
+    monkeypatch.setattr(jf, "trial_and_run", patched)
+
+
 @pytest.fixture()
 def jdir(tmp_path):
     path = tmp_path / "journal"
@@ -264,8 +277,10 @@ def test_uninitialized_journal_is_an_error_exit_1(tmp_path, capsys):
     assert capsys.readouterr().err.startswith("error:")
 
 
-def test_two_holdouts_need_an_explicit_choice(jdir, tmp_path, capsys):
-    assert export(jdir, tmp_path / "o", holdout=None) == 2
+def test_holdout_comes_from_the_selected_trials_protocol(jdir, tmp_path, capsys):
+    doc, _ = exported(jdir, tmp_path, holdout=None)
+    assert doc["holdout"]["period"]["start"] == "2022-01-01"
+    assert export(jdir, tmp_path / "o", holdout="ho-2023") == 2
     assert "holdout" in capsys.readouterr().err
 
 

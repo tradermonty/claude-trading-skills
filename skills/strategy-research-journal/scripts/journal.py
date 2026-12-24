@@ -12,6 +12,7 @@ import argparse
 import json
 import math
 import os
+import stat
 import sys
 import tempfile
 
@@ -293,6 +294,10 @@ def cmd_snapshot(args):
 
 def cmd_export_ledger(args):
     journal = store.read_journal(args.journal)
+    if journal.torn:
+        raise StoreError("torn_tail", "log has a torn tail; run repair --truncate-torn-tail")
+    if store.validate_journal(args.journal)["rule_violations"]:
+        raise StoreError("validation_failed", "rule violations found; run validate and fix them")
     ledger, info = export.build_trial_ledger(
         journal,
         run_id=args.run_id,
@@ -306,6 +311,8 @@ def cmd_export_ledger(args):
     for warning in info.pop("warnings"):
         sys.stderr.write(f"warning: {warning}\n")
     data = pretty_bytes(ledger)
+    if len(data) > export.MAX_BYTES:
+        raise Rejected("ledger_too_large", "the ledger exceeds the auditor's 16 MiB limit")
     # The content digest keeps exports with different selectors apart: a manifest pins the
     # SHA-256 of one file, so a later export must never replace it with other content.
     stem = "strategy_trial_ledger_{}_{}_{}_{}".format(
@@ -323,14 +330,18 @@ def _current_umask():
     return mask
 
 
+def _same_regular_file(path, data):
+    """True when ``path`` is a regular file (not a symlink) holding exactly ``data``."""
+    if not stat.S_ISREG(os.lstat(path).st_mode):
+        return False
+    with open(path, "rb") as handle:
+        return handle.read() == data
+
+
 def _write_atomic(path, data):
+    """Publish ``data`` at ``path`` without ever replacing something that already exists."""
     directory = os.path.dirname(path) or "."
     os.makedirs(directory, exist_ok=True)
-    if os.path.exists(path):
-        with open(path, "rb") as handle:
-            if handle.read() != data:
-                raise StoreError("output_conflict", "an existing ledger file has other content")
-        return
     fd, tmp = tempfile.mkstemp(prefix=".ledger-", suffix=".tmp", dir=directory)
     try:
         with os.fdopen(fd, "wb") as handle:
@@ -339,11 +350,16 @@ def _write_atomic(path, data):
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
+        try:
+            os.link(tmp, path)  # fails when anything, even a symlink, already exists at path
+        except FileExistsError:
+            if not _same_regular_file(path, data):
+                raise StoreError(
+                    "output_conflict", "an existing ledger path holds other content"
+                ) from None
+    finally:
+        if os.path.lexists(tmp):
             os.unlink(tmp)
-        raise
 
 
 COMMANDS = {

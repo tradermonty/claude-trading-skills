@@ -6,7 +6,7 @@ import journal_fixtures as jf
 import pytest
 import test_export_ledger as base
 import test_review_fixes as rf
-from test_export_ledger import append_all, auditor_parse, export, exported, jdir  # noqa: F401
+from test_export_ledger import append_all, auditor_parse, export, exported, jdir, manifest_version  # noqa: F401
 
 
 def _without_redesign():
@@ -107,7 +107,7 @@ def test_selected_run_must_be_an_effective_scored_run(jdir):  # noqa: F811
     view = jv.View(journal_store.read_journal(jdir))
     trial = view.state.get("t07", "trial")
     with pytest.raises(je.Rejected) as exc:
-        je._sharpe_run(view.state, trial, "BT-missing")
+        je._selected_run(view.state, trial, "BT-missing", False)
     assert exc.value.code == "selection_unscored"
 
 
