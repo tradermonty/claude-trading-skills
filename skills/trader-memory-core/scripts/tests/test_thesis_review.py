@@ -326,6 +326,101 @@ def test_is_win_prefers_dollars_and_falls_back_to_percent(outcome, expected):
     assert thesis_review._is_win(outcome) is expected
 
 
+def _close_without_position(state_dir: Path, trades):
+    """Close one pre-share-count record (position is null) per (entry, exit) pair."""
+    outcomes = []
+    for entry_price, exit_price in trades:
+        tid = _create_active_thesis(state_dir, entry_price)
+        thesis = thesis_store.get(state_dir, tid)
+        thesis["position"] = None
+        thesis_store._save_thesis(state_dir, thesis)
+        closed = thesis_store.close(
+            state_dir, tid, "manual", exit_price, "2026-04-01T10:00:00+00:00"
+        )
+        outcomes.append((closed["outcome"]["pnl_dollars"], closed["outcome"]["pnl_pct"]))
+    return outcomes
+
+
+@pytest.mark.parametrize(
+    ("entry_price", "exit_price", "stored", "expected"),
+    [
+        (0.05, 0.054, (0.0, 8.0), 1.0),  # +0.4 cents a share
+        (100.0, 100.004, (0.0, 0.0), 1.0),  # the percentage rounds to zero as well
+        (0.054, 0.05, (0.0, -7.41), 0.0),  # -0.4 cents a share
+        (100.0, 100.0, (0.0, 0.0), 0.0),  # exact breakeven
+        (100.0, 110.0, (10.0, 10.0), 1.0),
+        (100.0, 95.0, (-5.0, -5.0), 0.0),
+    ],
+)
+def test_win_rate_without_position_uses_unrounded_prices(
+    tmp_path: Path, entry_price, exit_price, stored, expected
+):
+    """A per-share gain that rounds to zero dollars is still a win."""
+    state_dir = tmp_path / "theses"
+
+    assert _close_without_position(state_dir, [(entry_price, exit_price)]) == [stored]
+    assert _reported_win_rates(state_dir) == (expected, expected, str(expected))
+
+
+@pytest.mark.parametrize(
+    ("thesis", "expected"),
+    [
+        # a missing price falls back to the percentage
+        ({"outcome": {"pnl_dollars": 0.0, "pnl_pct": 8.0}, "entry": {"actual_price": 0.05}}, True),
+        ({"outcome": {"pnl_dollars": 0.0, "pnl_pct": -7.41}}, False),
+        # nothing in the record shows a gain
+        ({"outcome": {"pnl_dollars": 0.0, "pnl_pct": 0.0}}, False),
+        ({"outcome": {"pnl_dollars": 0.0, "pnl_pct": None}}, False),
+    ],
+)
+def test_zero_dollars_without_prices_never_guesses_a_win(thesis, expected):
+    assert thesis_review._is_winning_trade(thesis) is expected
+
+
+@pytest.mark.parametrize("position", [{"shares": 10}, {"quantity": 1}])
+def test_zero_dollars_with_a_position_stays_breakeven(position):
+    """With a quantity pnl_dollars covers the whole trade, trims included."""
+    thesis = {
+        "outcome": {"pnl_dollars": 0.0, "pnl_pct": 0.0},
+        "position": position,
+        "entry": {"actual_price": 100.0},
+        "exit": {"actual_price": 110.0},
+    }
+
+    assert thesis_review._is_winning_trade(thesis) is False
+
+
+def test_trades_without_pnl_pct_are_left_out_and_counted(tmp_path: Path):
+    """An entry at price 0 has dollars but no percentage; the reports say so."""
+    state_dir = tmp_path / "theses"
+    free_shares, _ = _close_trades(state_dir, [(0.0, 1.0, 10), (100.0, 95.0, 10)])
+    tid = thesis_store.register(state_dir, _make_thesis_data(_source_date="2026-03-01"))
+    thesis_store.terminate(
+        state_dir, tid, "INVALIDATED", "never opened", event_date="2026-04-01T10:00:00+00:00"
+    )
+
+    assert (free_shares["pnl_dollars"], free_shares["pnl_pct"]) == (10.0, None)
+    stats = thesis_review.summary_stats(str(state_dir))
+    assert (stats["count"], stats["win_rate"], stats["avg_pnl_pct"]) == (1, 0.0, -5.0)
+    assert stats["excluded_missing_pnl_pct"] == 1
+    report = Path(thesis_review.monthly_report(str(state_dir), "2026-04")).read_text(
+        encoding="utf-8"
+    )
+    assert "- Theses with P&L: 1\n" in report
+    assert "\nExcluded from win rate and average (no pnl_pct): 1\n" in report
+
+
+def test_missing_pnl_pct_count_is_omitted_when_zero(tmp_path: Path):
+    state_dir = tmp_path / "theses"
+    _close_trades(state_dir, [(100.0, 110.0, 10)])
+
+    assert "excluded_missing_pnl_pct" not in thesis_review.summary_stats(str(state_dir))
+    report = Path(thesis_review.monthly_report(str(state_dir), "2026-04")).read_text(
+        encoding="utf-8"
+    )
+    assert "no pnl_pct" not in report
+
+
 def test_win_rate_is_none_without_recorded_pnl(tmp_path: Path):
     """No closed trade with P&L leaves the win rate empty."""
     state_dir = tmp_path / "theses"

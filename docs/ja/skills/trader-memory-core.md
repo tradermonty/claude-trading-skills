@@ -165,7 +165,8 @@ python3 skills/trader-memory-core/scripts/trader_memory_cli.py store \
 旧データの明示的なショート記録は、SHORTの語を含むものか、SELLだけのものを指します。例はSELL_SHORT、Short position、SELLで、Sell to closeなどはロングのままです。こうした記録は、新たな損益・MAE/MFE計算を拒否します。CLOSED/INVALIDATEDなら参考用のポストモーテムを生成できます。損益・MAE/MFE・評価額・リスクは「—」とし、未対応の旧ショート記録である理由を明記します。価格取得は行わず、thesis/index・既存の損益・出典情報も変更しません。過去の数値の妥当性を保証したり補正したりする機能ではありません。ACTIVE/PARTIALLY_CLOSEDでは引き続き生成を拒否します。
 ただし終了価格を渡さないINVALIDATEDへの無効化とレビュー済み更新は可能で、既存の金額・出典情報は保持します。
 集計・月次レポートは明示的なショートを除外し、除外件数を表示します。summary JSONでは非ゼロ時に
-`excluded_unsupported_equity_shorts`を返します。過去の手動出典にあるBUY・Long positionなどの自由記述は
+`excluded_unsupported_equity_shorts`を返します。`pnl_dollars`はあるが`pnl_pct`がない取引も勝率と平均から除外し、
+件数を表示します（summary JSONでは非ゼロ時に`excluded_missing_pnl_pct`）。過去の手動出典にあるBUY・Long positionなどの自由記述は
 従来のロング会計として扱い、新規direction入力は引き続きLONG限定です。過去の損益を自動補正せず、
 ストップ位置だけで旧記録の方向を推測しません。株式ショートの記録は外部に保管し、先物として偽って登録しないでください。
 
