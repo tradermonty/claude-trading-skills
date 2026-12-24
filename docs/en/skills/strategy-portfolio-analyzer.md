@@ -100,7 +100,7 @@ python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py export-
   --manifest path/to/manifest.json --scenario funded --output-dir reports/
 ```
 
-The export writes `base_portfolio.csv`, `portfolio_with_candidate.csv` and `manifest_fragment.json`. It is refused, with exit 2, for an unknown scenario, the base, a generated control, or a pair whose capital, currency, rebalance, cost model or dates differ. Merge the fragment into an audit manifest that carries your own claim. The export never writes a claim and never says the pair passed an audit. See `references/auditor-export.md`.
+The export writes `base_portfolio.csv`, `portfolio_with_candidate.csv` and `manifest_fragment.json`. It is refused, with exit 2, for an unknown scenario, the base, a generated control, a parent that is not the base, or a base that already holds the candidate. A defensive check also confirms the pair shares capital, currency, rebalance, cost model and dates. Merge the fragment into an audit manifest that carries your own claim. The export never writes a claim and never says the pair passed an audit. See `references/auditor-export.md`.
 
 ## 6. Understanding the Output
 

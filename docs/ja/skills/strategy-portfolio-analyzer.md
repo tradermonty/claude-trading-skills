@@ -100,7 +100,7 @@ python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py export-
   --manifest path/to/manifest.json --scenario funded --output-dir reports/
 ```
 
-出力は `base_portfolio.csv`、`portfolio_with_candidate.csv`、`manifest_fragment.json` です。シナリオ ID が不明な場合、基準そのもの、自動生成の対照、資金、通貨、リバランス、コスト、日付が一致しない組は、終了コード 2 で拒否します。断片は、自分のクレームを持つ監査マニフェストへ統合してください。クレームはこの出力に含まれず、監査に合格したとも表示しません。詳細は `references/auditor-export.md` を参照してください。
+出力は `base_portfolio.csv`、`portfolio_with_candidate.csv`、`manifest_fragment.json` です。シナリオ ID が不明な場合、基準そのもの、自動生成の対照、親が基準でないシナリオ、基準がすでに候補を保有している組は、終了コード 2 で拒否します。資金、通貨、リバランス、コスト、日付が一致することも防御的に確認します。断片は、自分のクレームを持つ監査マニフェストへ統合してください。クレームはこの出力に含まれず、監査に合格したとも表示しません。詳細は `references/auditor-export.md` を参照してください。
 
 ## 6. 出力の読み方
 

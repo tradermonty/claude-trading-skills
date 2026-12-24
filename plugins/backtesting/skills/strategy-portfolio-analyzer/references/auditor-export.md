@@ -11,12 +11,12 @@ The pair is the named scenario (`portfolio_with_candidate`) and its parent (`bas
 | Code | Cause |
 |---|---|
 | `scenario_missing` | unknown id, or the parent is not in the analysis |
-| `scenario_not_exportable` | the base, a generated control (`alt-cash-*`, `alt-passive-*`, `hold-*`), a leave-one-out scenario, a scenario without a candidate, a scenario whose moves do not all fund its candidate, or a parent that is not the base |
+| `scenario_not_exportable` | the base, a generated control (`alt-cash-*`, `alt-passive-*`, `hold-*`), a leave-one-out scenario, a scenario without a candidate, a scenario whose moves do not all fund its candidate, a parent that is not the base, or a base that already holds the candidate (weight above 1e-12), because A10 would then measure more of the candidate, not adding it |
 | `run_id_invalid` | `--audit-run-id` is empty or does not match the auditor's `run_id` rule |
-| `assumptions_mismatch` | currency, initial capital (relative difference above 1e-9), rebalance, cost model or date list differ between the two scenarios |
+| `assumptions_mismatch` | defensive check, normally unreachable from the CLI because the assumptions are manifest-wide: currency, initial capital (relative difference above 1e-9), rebalance, cost model or date list differ between the two scenarios |
 | `series_invalid:<name>` | the exported CSV fails the copied auditor series probes |
 
-A manifest that gives a scenario its own `initial_capital` different from the top level is rejected earlier by `analyze`-time validation as `capital_mismatch`. Input errors print `error: <code> <path> <detail>` on stderr and write nothing.
+`assumptions_mismatch` guards against a future code path that simulates the two scenarios differently. A manifest that gives a scenario its own `initial_capital` different from the top level is rejected earlier by `analyze`-time validation as `capital_mismatch`. Input errors print `error: <code> <path> <detail>` on stderr and write nothing.
 
 The folder is `<output-dir>/strategy_portfolio_auditor_export_<manifest sha256, 12 hex>_<scenario id>/` and is replaced atomically on rerun. Re-runs give identical bytes.
 

@@ -298,6 +298,20 @@ def test_user_alternative_not_funding_its_candidate_is_refused(tmp_path, capsys)
     assert "scenario_not_exportable" in capsys.readouterr().err
 
 
+def test_base_already_holding_the_candidate_is_refused(tmp_path, capsys):
+    ws = workspace(tmp_path)
+    ws.manifest["scenarios"][0]["weights"] = {
+        "equity": 0.5,
+        "div": 0.2,
+        "cand": 0.2,
+        "cash": 0.1,
+    }
+    ws.save()
+    code, folder = run_export(ws, tmp_path, "funded")
+    assert code == 2 and folder is None
+    assert "already holds the candidate" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("bad", ["", "-x", "a b", "x" * 129])
 def test_invalid_audit_run_id_is_refused(tmp_path, capsys, bad):
     code, folder = run_export(workspace(tmp_path), tmp_path, "funded", "--audit-run-id=" + bad)

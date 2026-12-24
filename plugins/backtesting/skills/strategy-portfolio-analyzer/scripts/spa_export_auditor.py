@@ -19,6 +19,7 @@ SCHEMA = "strategy_portfolio_auditor_export"
 SCHEMA_VERSION = "1.0"
 PRODUCER = "strategy-portfolio-analyzer"
 MIN_ALIGNED_DAYS = 126  # the auditor's A5/A10 minimum (auditor_ctx.MIN_ALIGNED_DAYS)
+HELD_TOL = 1e-12  # a parent weight above this counts as already holding the candidate
 CAPITAL_REL_TOL = 1e-9  # the auditor's funded-identity capital tolerance
 BASE_FILE = "base_portfolio.csv"
 WITH_FILE = "portfolio_with_candidate.csv"
@@ -110,6 +111,11 @@ def resolve_pair(model, scenario_id):
         raise ExportError(
             "scenario_not_exportable",
             "the parent must be the base scenario; a funded parent has paid its own entry cost",
+        )
+    if parent["weights"].get(sc["candidate"], 0.0) > HELD_TOL:
+        raise ExportError(
+            "scenario_not_exportable",
+            "the base already holds the candidate; A10 would measure more of it, not adding it",
         )
     return parent, sc
 
