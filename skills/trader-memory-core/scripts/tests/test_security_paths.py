@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import thesis_review
@@ -269,9 +270,13 @@ def test_postmortem_rejects_symlinked_output_before_state_update(tmp_path):
     outside = tmp_path / "outside.md"
     outside.write_text("ORIGINAL", encoding="utf-8")
     _symlink_or_skip(journal / f"pm_{tid}.md", outside)
+    # Real closes make the outcome update visible; without them it only rewrites nulls.
+    prices = SimpleNamespace(get_daily_closes=lambda *_args: [{"close": 95.0}, {"close": 112.0}])
 
     with pytest.raises(ValueError, match="symbolic link"):
-        thesis_review.generate_postmortem(tid, str(state), journal_dir=str(journal))
+        thesis_review.generate_postmortem(
+            tid, str(state), price_adapter=prices, journal_dir=str(journal)
+        )
     assert outside.read_text(encoding="utf-8") == "ORIGINAL"
     assert store.get(state, tid)["outcome"] == before["outcome"]
 
