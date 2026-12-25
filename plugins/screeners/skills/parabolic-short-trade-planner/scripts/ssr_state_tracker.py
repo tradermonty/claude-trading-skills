@@ -64,7 +64,8 @@ def evaluate_ssr(
 
 def state_path(state_dir: str | Path, ticker: str, as_of: str) -> Path:
     """Where today's per-symbol SSR state file lives."""
-    return Path(state_dir) / f"ssr_state_{ticker}_{as_of}.json"
+    safe_ticker = ticker.replace("/", "_").replace("\\", "_")  # stay inside state_dir
+    return Path(state_dir) / f"ssr_state_{safe_ticker}_{as_of}.json"
 
 
 def load_prior_day_state(state_dir: str | Path, ticker: str, as_of: str) -> dict | None:
