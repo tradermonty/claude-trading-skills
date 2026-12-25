@@ -73,7 +73,7 @@ Weekly Performance Digest は、1週間にクローズしたトレードを 1 �
 ```bash
 python3 skills/weekly-performance-digest/scripts/generate_weekly_digest.py \
   --state-dir state/theses \
-  --from-date 2026-06-13 --to-date 2026-06-20 \
+  --from-date 2026-06-14 --to-date 2026-06-20 \
   --output-dir reports/ -v
 ```
 
@@ -86,18 +86,18 @@ python3 skills/weekly-performance-digest/scripts/generate_weekly_digest.py \
 ```bash
 python3 skills/weekly-performance-digest/scripts/generate_weekly_digest.py \
   --state-dir state/theses \
-  --from-date 2026-06-13 --to-date 2026-06-20 \
+  --from-date 2026-06-14 --to-date 2026-06-20 \
   --output-dir reports/ -v
 ```
 
 デフォルト:
 
 - `--state-dir state/theses`
-- `--from-date`: `--to-date` の 7日前
-- `--to-date`: 今日
+- `--from-date`: `--to-date` の 6日前
+- `--to-date`: 今日（UTC）
 - `--output-dir reports/`
 
-日付フラグを省略すると、直近 7 日分を集計します。
+開始日と終了日はどちらも集計に含まれます。日付フラグを省略すると、今日を含む直近 7 日分を集計します。7日ごとに実行すれば、同じ日が重複することも、抜けることもありません。その日のクローズをすべて記録してから実行してください。実行後にクローズしたトレードは、次回のデフォルト集計に含まれません。
 
 ### Step 2: レポートを読む
 

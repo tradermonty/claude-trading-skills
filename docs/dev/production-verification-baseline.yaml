@@ -991,11 +991,12 @@ skills:
   overrides:
     unit_tests:
       value: passed
-      rationale: "Single executable script generate_weekly_digest.py has schema 1.0 and report type assertions, JSON trade count readback, Markdown sections, empty and same-day boundaries, and invalid or inverted date rejection without publishing a report."
+      rationale: "Single executable script generate_weekly_digest.py has schema 1.0 and report type assertions, JSON trade count readback, Markdown sections, empty and same-day boundaries, the default 7-day window at its first and last day, month end, year end and leap day, and invalid or inverted date rejection without publishing a report."
       evidence:
-      - inputs_sha256: 34dbbfa4b6a6f74978b09022e6fa0267cf79ba52490a1fc54b3ae8e59c04cb81  # pragma: allowlist secret
+      - inputs_sha256: 4dfc479266d62f1e4b493298a090ef8d9a6a00b52894b0951bbbfb381063048c  # pragma: allowlist secret
       - command: python3 scripts/ci_test_matrix.py install --check weekly-performance-digest && python3 scripts/ci_test_matrix.py run weekly-performance-digest
-      - result: "Both commands exited 0 with Python 3.12.14. 42 tests passed, none skipped."
+      - result: "Both commands exited 0 with Python 3.11.18. 52 tests passed, none skipped."
       - tests: skills/weekly-performance-digest/scripts/tests/test_generate_weekly_digest.py
-      - assessed_commit: f081990fb2c65bd2a823ad5dc7addb09e3fd2f86  # pragma: allowlist secret
-      - assessed_date: '2026-12-19'
+      - assessed_commit: f6009f354a08fd3587591b07bad780f4896fa7b7  # pragma: allowlist secret
+      - assessed_change: "Assessed with this change applied to that commit: the default start is 6 days before --to-date; regressions in TestDefaultWindow."
+      - assessed_date: '2026-12-25'
