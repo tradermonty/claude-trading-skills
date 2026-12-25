@@ -118,7 +118,7 @@ Check that API keys are configured (see Prerequisites):
 test -n "${FINVIZ_API_KEY:-}" && echo "FINVIZ key configured"
 
 # Verify FMP API key (optional)
-echo $FMP_API_KEY
+test -n "${FMP_API_KEY:-}" && echo "FMP key configured"
 ```
 
 ### Step 2: Execute Theme Detection Script

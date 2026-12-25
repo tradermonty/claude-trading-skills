@@ -619,10 +619,11 @@ class TestSupplyDemandCalculator:
         assert result["up_days_count"] + result["down_days_count"] == 59
         assert result["interpretation"].startswith("Strong Accumulation")
 
-    def test_zero_down_volume_caps_ratio(self):
+    def test_zero_down_volume_is_unusable(self):
         result = calculate_supply_demand(_volume_history(1000, 0))
-        assert result["up_down_ratio"] == 5.0
-        assert result["score"] == 100
+        assert result["up_down_ratio"] is None
+        assert result["score"] == 0
+        assert result["error"] == "No volume recorded on down days"
 
     def test_distribution(self):
         result = calculate_supply_demand(_volume_history(1000, 2500))
@@ -920,7 +921,7 @@ class TestMarketCalculator:
         assert "VIX 25.0" in result["interpretation"]
 
     def test_no_warning_in_uptrend(self):
-        result = calculate_market_direction({"price": 101.0}, _index_history(60))
+        result = calculate_market_direction({"price": 101.0}, _index_history(60), {"price": 20.0})
         assert result["warning"] is None
         assert result["distance_from_ema_pct"] == 1.0
 
