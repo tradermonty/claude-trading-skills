@@ -8,6 +8,7 @@ from pathlib import Path
 import fmp_client
 import pytest
 import screen_parabolic
+from parabolic_live_support import CALENDAR, frozen_datetime, shift_bars
 
 FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "dry_run_minimal.json"
 AS_OF = "2026-04-30"
@@ -20,7 +21,7 @@ def _fixture() -> dict:
 def _bars(ticker: str) -> list[dict]:
     for sym in _fixture()["symbols"]:
         if sym["ticker"] == ticker:
-            return sym["bars"]
+            return shift_bars(sym["bars"])
     raise AssertionError(ticker)
 
 
@@ -113,7 +114,7 @@ def test_non_empty_result_emits_no_reason(tmp_path, capsys):
 
 class FakeClient:
     universe: list = [{"symbol": "XYZ"}, {"symbol": "CALM"}]
-    earnings: list | None = []
+    earnings: list | None = CALENDAR
     prices: dict = {}
 
     def __init__(self, api_key=None):
@@ -139,7 +140,7 @@ class FakeClient:
 def live(monkeypatch):
     class Client(FakeClient):
         universe = [{"symbol": "XYZ"}, {"symbol": "CALM"}]
-        earnings = []
+        earnings = CALENDAR
         prices = {
             "XYZ": {"symbol": "XYZ", "historical": _bars("XYZ")},
             "CALM": {"symbol": "CALM", "historical": _bars("CALM")},
@@ -147,15 +148,8 @@ def live(monkeypatch):
 
     monkeypatch.setattr(fmp_client, "FMPClient", Client)
     monkeypatch.setenv("FMP_API_KEY", "fixture-key")
-    monkeypatch.setattr(screen_parabolic, "datetime", _FixedDatetime)
+    monkeypatch.setattr(screen_parabolic, "datetime", frozen_datetime())
     return Client
-
-
-class _FixedDatetime(screen_parabolic.datetime):
-    @classmethod
-    def now(cls, tz=None):
-        base = screen_parabolic.datetime(2026, 4, 30, 12, 0)
-        return base.replace(tzinfo=tz) if tz else base
 
 
 def _live(tmp_path, capsys, *extra):
@@ -220,6 +214,7 @@ def test_live_non_empty_run_emits_no_reason(live, tmp_path, capsys):
         ("earnings", None, "earnings_calendar_fetch_failed", []),
         ("earnings", {"Error Message": "x"}, "earnings_calendar_fetch_failed", []),
         ("earnings", ["XYZ"], "earnings_calendar_malformed_rows", []),
+        ("earnings", [], "earnings_calendar_incomplete", []),
         ("prices", {"XYZ": None, "CALM": None}, "price_fetch_failed_all", []),
         ("prices", {}, "max_api_calls_exhausted", ["--max-api-calls", "0"]),
     ],

@@ -29,11 +29,16 @@ from _market_calendar import previous_session_before
 SSR_DROP_THRESHOLD_PCT = 10.0
 
 
+class SsrStateError(ValueError):
+    """The prior session's state file exists but does not say whether SSR triggered."""
+
+
 def evaluate_ssr(
     *,
     prior_regular_close: float,
     current_price: float,
     prior_day_state: dict | None = None,
+    prior_state_unreadable: bool = False,
 ) -> dict:
     """Compute the SSR state for a single symbol on the trading day.
 
@@ -43,6 +48,8 @@ def evaluate_ssr(
         prior_day_state: yesterday's stored SSR state, if any. When
             ``ssr_triggered_today`` was True yesterday, today inherits
             ``ssr_carryover_from_prior_day=True`` per Rule 201.
+        prior_state_unreadable: yesterday's file exists but cannot be used.
+            Carryover is then unknown (``None``), not False.
     """
     if prior_regular_close <= 0:
         raise ValueError(f"prior_regular_close must be positive: {prior_regular_close}")
@@ -50,14 +57,16 @@ def evaluate_ssr(
     drop_pct = (prior_regular_close - current_price) / prior_regular_close * 100.0
     triggered_today = drop_pct >= SSR_DROP_THRESHOLD_PCT
 
-    carryover = bool(prior_day_state and prior_day_state.get("ssr_triggered_today"))
+    carryover: bool | None = bool(prior_day_state and prior_day_state.get("ssr_triggered_today"))
+    if prior_state_unreadable:
+        carryover = None
 
     return {
         "ssr_triggered_today": triggered_today,
         "ssr_carryover_from_prior_day": carryover,
         "prior_regular_close": prior_regular_close,
         "prior_regular_close_source": "phase1_inherit",
-        "uptick_rule_active": triggered_today or carryover,
+        "uptick_rule_active": True if triggered_today else carryover,
         "drop_from_prior_close_pct": round(drop_pct, 2),
     }
 
@@ -69,7 +78,13 @@ def state_path(state_dir: str | Path, ticker: str, as_of: str) -> Path:
 
 
 def load_prior_day_state(state_dir: str | Path, ticker: str, as_of: str) -> dict | None:
-    """Read the previous XNYS session's state for Rule 201 carryover."""
+    """Read the previous XNYS session's state for Rule 201 carryover.
+
+    Returns ``None`` when no file was written for that session. Raises
+    :class:`SsrStateError` when a file exists but is unreadable or lacks a
+    boolean ``ssr_triggered_today``: treating it as "no carryover" would drop
+    an active short-sale restriction.
+    """
     try:
         as_of_date = date.fromisoformat(as_of)
     except (TypeError, ValueError):
@@ -78,12 +93,15 @@ def load_prior_day_state(state_dir: str | Path, ticker: str, as_of: str) -> dict
         return None
     prior = previous_session_before("XNYS", as_of_date).session_date.isoformat()
     p = state_path(state_dir, ticker, prior)
-    if not p.exists():
-        return None
     try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        state = json.loads(p.read_text(encoding="utf-8"))
+    except FileNotFoundError:
         return None
+    except (OSError, ValueError, RecursionError) as exc:  # ValueError: invalid UTF-8 or JSON
+        raise SsrStateError(f"unreadable SSR state file {p.name}") from exc
+    if not isinstance(state, dict) or not isinstance(state.get("ssr_triggered_today"), bool):
+        raise SsrStateError(f"SSR state file {p.name} has no boolean ssr_triggered_today")
+    return state
 
 
 def save_state(state_dir: str | Path, ticker: str, as_of: str, state: dict) -> Path:

@@ -21,6 +21,11 @@ for _p in (str(CALCULATORS_DIR), str(SCRIPTS_DIR)):
         sys.path.remove(_p)
     sys.path.insert(0, _p)
 
+# parabolic_live_support.py; appended so nothing here shadows another module.
+_TESTS_DIR = str(Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.append(_TESTS_DIR)
+
 # When the full repo test suite runs, other skills (pead-screener, vcp-screener,
 # market-top-detector, ...) may have already imported their own ``calculators``
 # package and ``fmp_client`` / ``_fmp_compat`` modules under those exact names.

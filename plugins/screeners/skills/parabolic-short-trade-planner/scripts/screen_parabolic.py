@@ -5,7 +5,7 @@ Pipeline:
 
 1. Resolve the universe (S&P 500 by default; CSV override via
    ``--universe finviz-csv --universe-csv path/to/list.csv``).
-2. Fetch the earnings calendar once, then EOD history and company profiles
+2. Fetch the earnings calendar, then EOD history and company profiles
    for individual symbols.
 3. Apply hard invalidation rules (mode-aware) before any scoring.
 4. Score the survivors (5 factors → weighted composite → grade).
@@ -36,9 +36,9 @@ for _p in (str(CALCULATORS_DIR), str(SCRIPTS_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from _market_calendar import count_sessions  # noqa: E402
+from _market_calendar import count_sessions, previous_session_before  # noqa: E402
 from _report_provenance import capture, documented  # noqa: E402
-from bar_normalizer import normalize_bars  # noqa: E402
+from bar_normalizer import normalize_bars, row_date, validated_history  # noqa: E402
 from evaluation_coverage import (  # noqa: E402
     build_evaluation_coverage,
     validate_evaluation_coverage,
@@ -60,6 +60,8 @@ DEFAULT_TOP = 25
 DEFAULT_LOOKBACK_DAYS = 60
 DEFAULT_MIN_ROC_5D = {"safe_largecap": 30.0, "classic_qm": 100.0}
 ET = ZoneInfo("America/New_York")
+# FMP returns at most this many calendar rows and drops the oldest days (gh-672).
+EARNINGS_CALENDAR_ROW_CAP = 4000
 
 # Machine-readable zero-result reasons (Issue #969). One ZERO_RESULT_REASON=<code> line on
 # stderr; an unknown code falls back to exit 1 (docs/dev/provider-contracts.md). The
@@ -69,6 +71,7 @@ _ZERO_RESULT_REASONS = {
     "universe_unavailable": 1,
     "earnings_calendar_fetch_failed": 1,
     "earnings_calendar_malformed_rows": 1,
+    "earnings_calendar_incomplete": 1,
     "max_api_calls_exhausted": 1,
     "price_fetch_failed_all": 1,
     "price_fetch_incomplete": 1,
@@ -84,7 +87,14 @@ _ZERO_RESULT_REASONS = {
 _COVERAGE_DEFAULT = object()
 _EVALUATED_OUTCOMES = frozenset({"candidate", "rejected"})
 _PRICE_FAILURE_REASONS = frozenset(
-    {"provider_error", "plan_gated", "rate_limited", "missing_data", "invalid_data"}
+    {
+        "provider_error",
+        "plan_gated",
+        "rate_limited",
+        "missing_data",
+        "invalid_data",
+        "stale_price_data",
+    }
 )
 
 
@@ -178,6 +188,16 @@ def _iso_date_arg(value: str) -> str:
     return value
 
 
+def _non_negative_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be an integer") from exc
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("must be zero or greater")
+    return parsed
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Parabolic Short — daily screener (Phase 1)")
     p.add_argument("--mode", choices=["safe_largecap", "classic_qm"], default="safe_largecap")
@@ -193,7 +213,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-market-cap", type=float, default=None)
     p.add_argument(
         "--exclude-earnings-within-days",
-        type=int,
+        type=_non_negative_int,
         default=2,
         help="Calendar days; hard-invalidates a candidate when next earnings is within this window (forward-looking).",
     )
@@ -201,7 +221,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--earnings-catalyst-window-days",
         type=int,
         default=10,
-        help="Trading days; emits recent_earnings_catalyst warning when last earnings is within this window (backward-looking).",
+        help="Trading days; emits recent_earnings_catalyst warning when last earnings is within this window (backward-looking; negative disables).",
     )
     p.add_argument("--top", type=int, default=DEFAULT_TOP)
     p.add_argument("--watch-min-grade", choices=["A", "B", "C", "D"], default="C")
@@ -276,18 +296,9 @@ def _bars_on_or_before(bars_recent_first: list[dict], as_of_date: date) -> list[
 
 
 def _resolve_market_data_as_of(bars_recent_first: list[dict]) -> str | None:
-    """Return YYYY-MM-DD of the latest bar, or None if unavailable.
-
-    FMP historical responses are recent-first, so the first element holds
-    the latest session. ``date`` is a string we truncate to YYYY-MM-DD to
-    drop any time component.
-    """
-    if not bars_recent_first:
-        return None
-    raw = bars_recent_first[0].get("date")
-    if not raw:
-        return None
-    return str(raw)[:10]
+    """Return YYYY-MM-DD of the latest bar, or None if no bar has a usable date."""
+    days = (row_date(bar.get("date")) for bar in bars_recent_first)
+    return max((day for day in days if day), default=None)
 
 
 def _index_earnings_events(events: list[dict]) -> dict[str, list[dict]]:
@@ -615,7 +626,10 @@ def run_dry_run(
         ticker = sym.get("ticker")
         if not ticker:
             continue
-        bars = sym["bars"]
+        bars = validated_history(sym["bars"])
+        if bars is None:
+            _record_attempt(outcomes, coverage_outcomes, ticker, "invalid_data")
+            continue
         if ceiling is not None:
             bars = _bars_on_or_before(bars, ceiling)
             if not bars:
@@ -678,6 +692,53 @@ def run_dry_run(
     return out
 
 
+def _fetch_earnings_calendar(client, start: date, end: date, max_api_calls: int) -> list:
+    """Fetch the whole calendar window, or raise ``SystemExit``.
+
+    A response at the provider's row cap has lost its oldest days, so its range
+    is split and fetched again. No market-wide window of two weeks or more is
+    empty, so an empty result means missing data, not a quiet calendar.
+    """
+    suffix = "; the earnings-blackout exclusion cannot be applied, so no report was written"
+    events: list = []
+    pending = [(start, end)]
+    while pending:
+        first, last = pending.pop()
+        if client.api_calls_made >= max_api_calls:
+            raise _fail_closed(
+                "max_api_calls_exhausted",
+                "ERROR: --max-api-calls budget was exhausted before the earnings "
+                "calendar was complete" + suffix,
+            )
+        rows = client.get_earnings_calendar(first.isoformat(), last.isoformat())
+        # None is a failed request; a non-list 200 body (e.g. an FMP error dict)
+        # is equally unusable.
+        if not isinstance(rows, list):
+            raise _fail_closed(
+                "earnings_calendar_fetch_failed",
+                "ERROR: earnings calendar fetch failed" + suffix,
+            )
+        if len(rows) < EARNINGS_CALENDAR_ROW_CAP:
+            events.extend(rows)
+            continue
+        if first == last:
+            raise _fail_closed(
+                "earnings_calendar_incomplete",
+                f"ERROR: earnings calendar for {first} is truncated at the provider row cap"
+                + suffix,
+            )
+        # Retain rows already returned so a later empty half cannot drop them.
+        events.extend(rows)
+        middle = first + (last - first) // 2
+        pending += [(middle + timedelta(days=1), last), (first, middle)]
+    if not events:
+        raise _fail_closed(
+            "earnings_calendar_incomplete",
+            f"ERROR: earnings calendar is empty for {start} to {end}" + suffix,
+        )
+    return events
+
+
 def run_live(
     args: argparse.Namespace,
     run_date: str,
@@ -692,8 +753,9 @@ def run_live(
     ``market_data_as_of`` is then derived from each symbol's latest bar.
 
     Provider failures fail closed: an empty or failed universe fetch, a
-    failed earnings calendar (which would silently disable the
-    earnings-blackout exclusion) or a run in which every price fetch failed
+    failed, empty or truncated earnings calendar (which would silently
+    disable the earnings-blackout exclusion) or a run in which every price
+    fetch failed or returned a malformed or stale history
     raises ``SystemExit`` before any report is written. Partial per-symbol
     price failures are recorded in ``data_quality`` when a dict is passed.
     """
@@ -714,7 +776,7 @@ def run_live(
         )
     logger.info("Universe size: %d", len(symbols))
 
-    # One bulk earnings-calendar fetch covers the catalyst window backward
+    # The bulk earnings calendar covers the catalyst window backward
     # and the blackout window forward. The +7 calendar-day buffer absorbs
     # weekends/holidays at the window edges so per-symbol
     # market_data_as_of values that drift slightly from run_date still
@@ -722,17 +784,9 @@ def run_live(
     catalyst_window = args.earnings_catalyst_window_days
     exclude_window = args.exclude_earnings_within_days
     center = date.fromisoformat(run_date)
-    from_date = (center - timedelta(days=catalyst_window + 7)).isoformat()
-    to_date = (center + timedelta(days=exclude_window + 7)).isoformat()
-    raw_events = client.get_earnings_calendar(from_date, to_date)
-    # None is a failed request; a non-list 200 body (e.g. an FMP error dict)
-    # is equally unusable. Only a list, possibly empty, is a calendar.
-    if not isinstance(raw_events, list):
-        raise _fail_closed(
-            "earnings_calendar_fetch_failed",
-            "ERROR: earnings calendar fetch failed; the earnings-blackout "
-            "exclusion cannot be applied, so no report was written",
-        )
+    from_date = center - timedelta(days=max(catalyst_window, 0) + 7)
+    to_date = center + timedelta(days=exclude_window + 7)
+    raw_events = _fetch_earnings_calendar(client, from_date, to_date, args.max_api_calls)
     malformed = _count_malformed_earnings_rows(raw_events)
     if malformed:
         # A dropped row would leave that symbol with no known earnings date and
@@ -747,6 +801,8 @@ def run_live(
     out: list[dict] = []
     attempted = 0
     price_fetch_failures: list[str] = []
+    stale_symbols: list[dict[str, str]] = []
+    oldest_fresh_bar = previous_session_before("XNYS", center).session_date
     for sym in symbols:
         if client.api_calls_made >= args.max_api_calls:
             logger.warning("Hit max-api-calls budget at %d", client.api_calls_made)
@@ -755,38 +811,26 @@ def run_live(
         bars_payload = client.get_historical_prices(sym, days=args.lookback_days)
         rate_limited = bool(getattr(client, "rate_limit_reached", False))
         last_error = getattr(client, "_last_error", None)
-        historical = bars_payload.get("historical") if isinstance(bars_payload, dict) else None
-        # An empty or unusable history is a fetch failure, not an evaluated symbol.
-        bars_recent_first = (
-            _bars_on_or_before(historical, center) if isinstance(historical, list) else []
+        bars_recent_first, reason = _usable_history(
+            bars_payload, center, rate_limited=rate_limited, last_error=last_error
         )
-        if not bars_recent_first:
-            logger.warning("No usable %s bars on or before --as-of %s", sym, run_date)
+        market_data_as_of = _resolve_market_data_as_of(bars_recent_first)
+        if market_data_as_of and market_data_as_of < oldest_fresh_bar.isoformat():
+            reason = "stale_price_data"
+            stale_symbols.append({"symbol": sym, "latest_bar": market_data_as_of})
+        # An empty, malformed or stale history is a fetch failure, not an evaluated symbol.
+        if reason:
+            logger.warning("No usable %s bars for --as-of %s: %s", sym, run_date, reason)
             price_fetch_failures.append(sym)
-            reason = _classify_price_failure(
-                bars_payload,
-                historical,
-                center,
-                rate_limited=rate_limited,
-                last_error=last_error,
-            )
             _record_attempt(outcomes, coverage_outcomes, sym, reason)
             continue
         profile_raw = client.get_company_profile(sym)
         profile_failure_reason = _profile_failure_reason(profile_raw, client=client)
         profile = profile_raw if isinstance(profile_raw, dict) else {}
-        market_data_as_of = _resolve_market_data_as_of(bars_recent_first)
-        earnings_meta: dict | None = None
-        if market_data_as_of:
-            try:
-                ref_date = datetime.fromisoformat(market_data_as_of).date()
-            except ValueError:
-                ref_date = None
-            if ref_date is not None:
-                earnings_meta = _compute_earnings_metadata(
-                    earnings_by_symbol.get(sym.upper(), []),
-                    ref_date,
-                )
+        earnings_meta = _compute_earnings_metadata(
+            earnings_by_symbol.get(sym.upper(), []),
+            date.fromisoformat(market_data_as_of),
+        )
         c = screen_one_candidate(
             ticker=sym,
             bars_recent_first=bars_recent_first,
@@ -813,7 +857,8 @@ def run_live(
         raise _fail_closed(
             "price_fetch_failed_all",
             f"ERROR: price history fetch failed for all {attempted} attempted "
-            "symbols; refusing to write an empty screen" + _plan_restriction_hint(client),
+            f"symbols ({len(stale_symbols)} stale); refusing to write an empty screen"
+            + _plan_restriction_hint(client),
         )
     for sym in symbols:  # never reached because of the --max-api-calls break
         _record_attempt(outcomes, coverage_outcomes, sym, "not_attempted")
@@ -830,6 +875,7 @@ def run_live(
                 "symbols_attempted": attempted,
                 "symbols_evaluated": attempted - len(price_fetch_failures),
                 "price_fetch_failures": price_fetch_failures,
+                "stale_symbols": stale_symbols,
             }
         )
     return out
@@ -865,17 +911,9 @@ def _plan_restriction_hint(client) -> str:
     return ""
 
 
-def _row_date(value: object) -> date | None:
-    try:
-        return date.fromisoformat(str(value)[:10])
-    except (TypeError, ValueError):
-        return None
-
-
 def _classify_price_failure(
     payload: object,
     historical: object,
-    center: date,
     *,
     rate_limited: bool,
     last_error: object,
@@ -893,11 +931,29 @@ def _classify_price_failure(
         return "invalid_data"
     if "historical" not in payload or not isinstance(historical, list):
         return "invalid_data"
-    if not historical:
-        return "missing_data"
-    if any(not isinstance(row, dict) or _row_date(row.get("date")) is None for row in historical):
-        return "invalid_data"
-    return "missing_data"
+    return "missing_data"  # empty, or every bar is after the as-of date
+
+
+def _usable_history(
+    payload: object,
+    center: date,
+    *,
+    rate_limited: bool,
+    last_error: object,
+) -> tuple[list[dict], str | None]:
+    """Return the bars on or before ``center``, or ``([], reason)``."""
+    historical = payload.get("historical") if isinstance(payload, dict) else None
+    if isinstance(historical, list):
+        rows = validated_history(historical)
+        if rows is None:
+            return [], "invalid_data"
+        bars = _bars_on_or_before(rows, center)
+        if bars:
+            return bars, None
+    reason = _classify_price_failure(
+        payload, historical, rate_limited=rate_limited, last_error=last_error
+    )
+    return [], reason
 
 
 def _profile_failure_reason(
