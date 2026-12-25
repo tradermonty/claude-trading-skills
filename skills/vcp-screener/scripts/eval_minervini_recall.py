@@ -228,10 +228,10 @@ def main(argv=None) -> int:
     p.add_argument("--api-key", default=None)
     args = p.parse_args(argv)
 
-    from fmp_client import FMPClient
+    from coverage_client import CoverageFMPClient, history_problem
 
     try:
-        client = FMPClient(api_key=args.api_key)
+        client = CoverageFMPClient(api_key=args.api_key)
     except ValueError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
@@ -239,14 +239,20 @@ def main(argv=None) -> int:
     spy = (client.get_historical_prices("SPY", days=args.history_days) or {}).get(
         "historical"
     ) or []
-    if not spy:
-        print("ERROR: could not fetch SPY history", file=sys.stderr)
+    problem = history_problem(spy, benchmark=True, check_values=False, min_rows=MIN_BARS)
+    if problem:
+        print(f"ERROR: could not fetch a usable SPY history: {problem}", file=sys.stderr)
         return 1
     results = []
     for sym, ed in entries:
         hist = (client.get_historical_prices(sym, days=args.history_days) or {}).get(
             "historical"
         ) or []
+        # Sessions are selected by date, so unusable dates mean no data, not a miss.
+        problem = history_problem(hist, check_values=False, min_rows=1)
+        if problem:
+            print(f"WARN: no usable history for {sym}: {problem}", file=sys.stderr)
+            hist = []
         r = evaluate_entry(
             sym, ed, hist, spy, window=args.window, below_pct=args.below, above_pct=args.above
         )

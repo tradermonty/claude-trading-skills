@@ -10,6 +10,7 @@ Covers:
 
 import os
 import sys
+from datetime import date, timedelta
 
 import pytest
 
@@ -612,6 +613,14 @@ class TestHistoricalReport:
 # ===========================================================================
 
 
+def _dated(prices):
+    """Give synthetic bars real, distinct, newest-first session dates."""
+    newest = date(2026, 11, 13)
+    return [
+        {**bar, "date": (newest - timedelta(days=i)).isoformat()} for i, bar in enumerate(prices)
+    ]
+
+
 class _StubFMPClient:
     """Minimal FMPClient stand-in for end-to-end testing of run_historical.
     Returns the synthetic histories supplied at construction time and tracks
@@ -649,7 +658,7 @@ class TestRunHistoricalE2E:
         # a real call with synthetic data.
         hist = _make_prices(1500, start=100, daily_change=0.0005)
         spy = _make_prices(1500, start=400, daily_change=0.0003)
-        client = _StubFMPClient(hist, spy)
+        client = _StubFMPClient(_dated(hist), _dated(spy))
 
         args = types.SimpleNamespace(
             ticker="TEST",
