@@ -199,8 +199,12 @@ candidate score or a measured rejection. `--top` and `--watch-min-grade` do not
 change coverage. Reasons include `insufficient_history`, `not_requested`, and
 the live fetch reasons `rate_limited`, `plan_gated`, `provider_error`,
 `missing_data` and `invalid_data`. A candidate whose live profile fetch failed
-(or a dry-run candidate without a non-empty profile) stays in `candidates` with
-`evaluation_unavailable.profile` set to the reason and is not evaluated.
+or whose profile has no usable market cap (the size floor cannot be checked)
+stays in `candidates` with `evaluation_unavailable.profile` set to the reason and
+is not evaluated. Phase 2 lists it as the blocking manual reason
+`phase1_profile_unverified:<reason>`. A symbol is `invalid_data` when a high,
+low or close in its history, or an open or volume in the latest 21 sessions, is
+missing or unusable.
 Markdown and stdout show evaluated / total, the verdict and the reasons. A
 zero-candidate report with `partial` or `not_evaluable` coverage says
 **undetermined**; existing `ZERO_RESULT_REASON` codes and exit behavior are

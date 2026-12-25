@@ -16,10 +16,12 @@ from __future__ import annotations
 import logging
 import os
 from datetime import datetime, timedelta
+from urllib.parse import quote
 
 from broker_short_inventory_adapter import (
     BrokerNotConfiguredError,
     MissingDependencyError,
+    clean_credential,
     missing_requests_message,
 )
 
@@ -47,8 +49,8 @@ class AlpacaMarketDataAdapter(MarketDataAdapter):
         paper: bool = True,
         feed: str = "iex",
     ) -> None:
-        self.api_key = api_key or os.getenv("ALPACA_API_KEY")
-        self.secret_key = secret_key or os.getenv("ALPACA_SECRET_KEY")
+        self.api_key = clean_credential(api_key or os.getenv("ALPACA_API_KEY"))
+        self.secret_key = clean_credential(secret_key or os.getenv("ALPACA_SECRET_KEY"))
         if not self.api_key or not self.secret_key:
             raise BrokerNotConfiguredError(
                 "ALPACA_API_KEY and ALPACA_SECRET_KEY must be set (env vars or constructor args)."
@@ -96,7 +98,7 @@ class AlpacaMarketDataAdapter(MarketDataAdapter):
             "feed": self.feed,
         }
 
-        url = f"{self.base_url}/v2/stocks/{symbol}/bars"
+        url = f"{self.base_url}/v2/stocks/{quote(symbol, safe='')}/bars"
         all_wire_bars: list[dict] = []
         page_token: str | None = None
 

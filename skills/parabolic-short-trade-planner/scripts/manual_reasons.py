@@ -20,6 +20,7 @@ def build_manual_reasons(
     state_caps: list[str] | None,
     warnings: list[str] | None,
     premarket_levels: dict | None,
+    evaluation_unavailable: dict | None = None,
 ) -> dict:
     """Return ``{"blocking": [...], "advisory": [...]}``."""
     blocking: list[str] = []
@@ -41,6 +42,9 @@ def build_manual_reasons(
 
     for cap in state_caps or []:
         blocking.append(f"state_cap:{cap}")
+    # Phase 1 could not check these inputs (e.g. market cap from the profile).
+    for name, reason in (evaluation_unavailable or {}).items():
+        blocking.append(f"phase1_{name}_unverified:{reason}")
     for warn in warnings or []:
         advisory.append(f"warning:{warn}")
 

@@ -195,6 +195,7 @@ def build_plan_for_candidate(
         state_caps=state_caps,
         warnings=warnings,
         premarket_levels=premarket,
+        evaluation_unavailable=candidate.get("evaluation_unavailable"),
     )
 
     size_recipe = build_size_recipe(

@@ -21,7 +21,7 @@ from pathlib import Path
 
 def state_path(state_dir: str | Path, plan_id: str, as_of: str) -> Path:
     """Where today's per-plan state file lives."""
-    safe_plan_id = plan_id.replace("/", "_")  # defensive
+    safe_plan_id = plan_id.replace("/", "_").replace("\\", "_")  # defensive
     return Path(state_dir) / f"intraday_{safe_plan_id}_{as_of}.json"
 
 

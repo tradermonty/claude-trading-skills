@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import sys
 from collections import Counter
@@ -235,6 +236,30 @@ def _count_trading_days(start: date, end: date) -> int:
     )
 
 
+def _is_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _is_positive_number(value: object) -> bool:
+    return _is_number(value) and value > 0
+
+
+def _has_usable_inputs(bars: list[dict]) -> bool:
+    """Check the chronological bars that scoring reads.
+
+    High, low and close feed the moving averages, ATR and 52-week high. Open and
+    volume are only read for the latest 21 sessions, so older gaps do not matter.
+    """
+    return all(
+        _is_positive_number(bar.get(k)) for bar in bars for k in ("high", "low", "close")
+    ) and all(
+        _is_positive_number(bar.get("open"))
+        and _is_number(bar.get("volume"))
+        and bar["volume"] >= 0
+        for bar in bars[-21:]
+    )
+
+
 def _bars_on_or_before(bars_recent_first: list[dict], as_of_date: date) -> list[dict]:
     """Filter provider or fixture bars at the consumer boundary."""
     filtered: list[dict] = []
@@ -403,6 +428,11 @@ def screen_one_candidate(
         _record_attempt(outcomes, coverage_outcomes, ticker, "insufficient_history")
         return None
 
+    if not _has_usable_inputs(bars):
+        logger.debug("Rejected %s: missing or unusable price or volume in history", ticker)
+        _record_attempt(outcomes, coverage_outcomes, ticker, "invalid_data")
+        return None
+
     closes = [b["close"] for b in bars]
     opens = [b["open"] for b in bars]
     highs = [b["high"] for b in bars]
@@ -412,6 +442,10 @@ def screen_one_candidate(
     # Hard invalidation first — a single FMP profile fetch tells us most of
     # what we need; cheap to evaluate before any scoring math.
     market_cap = profile.get("mktCap") if profile else None
+    if not _is_positive_number(market_cap):
+        # The market-cap floor cannot be checked without it.
+        market_cap = None
+        profile_failure_reason = profile_failure_reason or "missing_data"
     days_listed = profile.get("days_listed_actual") if profile else None
     earnings_within_days = earnings_meta.get("earnings_within_days") if earnings_meta else None
     candidate_for_invalidation = {
