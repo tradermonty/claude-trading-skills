@@ -29,27 +29,32 @@
         {
           "change_pct": -0.5,
           "close": 110.37351766943321,
-          "date": "2026-04-23"
+          "date": "2026-04-23",
+          "kind": "distribution"
         },
         {
           "change_pct": -0.5,
           "close": 109.82165008108605,
-          "date": "2026-04-24"
+          "date": "2026-04-24",
+          "kind": "distribution"
         },
         {
           "change_pct": -0.5,
           "close": 109.27254183068062,
-          "date": "2026-04-27"
+          "date": "2026-04-27",
+          "kind": "distribution"
         },
         {
           "change_pct": -0.5,
           "close": 108.72617912152722,
-          "date": "2026-04-28"
+          "date": "2026-04-28",
+          "kind": "distribution"
         },
         {
           "change_pct": -0.5,
           "close": 108.18254822591959,
-          "date": "2026-04-29"
+          "date": "2026-04-29",
+          "kind": "distribution"
         }
       ],
       "indicators": {
@@ -65,7 +70,10 @@
       "parameters": {
         "correction_dd_count": 6,
         "correction_min_drawdown_pct": 0.0,
-        "resume_new_high": "pre_correction_high"
+        "resume_new_high": "pre_correction_high",
+        "stalling_dd": false,
+        "stalling_max_gain_pct": 0.4,
+        "stalling_require_lower_half": true
       },
       "phase": "confirmed",
       "post_ftd_peak_close": 110.92815846174192,
@@ -176,27 +184,32 @@
         {
           "change_pct": -0.5,
           "close": 110.37351766943321,
-          "date": "2026-04-23"
+          "date": "2026-04-23",
+          "kind": "distribution"
         },
         {
           "change_pct": -0.5,
           "close": 109.82165008108605,
-          "date": "2026-04-24"
+          "date": "2026-04-24",
+          "kind": "distribution"
         },
         {
           "change_pct": -0.5,
           "close": 109.27254183068062,
-          "date": "2026-04-27"
+          "date": "2026-04-27",
+          "kind": "distribution"
         },
         {
           "change_pct": -0.5,
           "close": 108.72617912152722,
-          "date": "2026-04-28"
+          "date": "2026-04-28",
+          "kind": "distribution"
         },
         {
           "change_pct": -0.5,
           "close": 108.18254822591959,
-          "date": "2026-04-29"
+          "date": "2026-04-29",
+          "kind": "distribution"
         }
       ],
       "indicators": {
@@ -212,7 +225,10 @@
       "parameters": {
         "correction_dd_count": 6,
         "correction_min_drawdown_pct": 0.0,
-        "resume_new_high": "pre_correction_high"
+        "resume_new_high": "pre_correction_high",
+        "stalling_dd": false,
+        "stalling_max_gain_pct": 0.4,
+        "stalling_require_lower_half": true
       },
       "phase": "confirmed",
       "post_ftd_peak_close": 110.92815846174192,

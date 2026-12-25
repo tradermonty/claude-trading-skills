@@ -476,14 +476,9 @@ skills:
   profile: executable_standalone_trading
   overrides:
     security_review:
-      value: passed
-      rationale: "Automated scan: reads the API key from the environment through the generated FMP client, which masks credential values and sets an explicit network timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/ftd-detector/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
-      evidence:
-      - inputs_sha256: c53bac177abc9f28147557cad09ffaa042e10e13fba46a6e3ab3d4ec3d8b12b2  # pragma: allowlist secret
-      - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
-      - assessed_date: '2026-11-15'
-      - scan: automated scan via scripts/backfill_security_review.py (2026-11-15); reconciliation against integrations[]; no named reviewer
-      - assessed_commit: 7b236db9fb3eceaa8a24ec1d419724c9c8a2eeb4  # pragma: allowlist secret
+      value: not_verified
+      rationale: "Optional stalling-day distribution detection modifies rally_tracker.py and environment-variable parsing. Reassess the full checklist before restoring passed."
+      evidence: []
 - id: futures-position-sizer
   profile: executable_workflow_trading
   overrides:
@@ -501,18 +496,9 @@ skills:
   profile: executable_standalone_trading
   overrides:
     security_review:
-      value: passed
-      rationale: "CLI, safe YAML configuration and environment key resolution. JSON and Markdown recursively redact sensitive fields. Invalid price history and plan restrictions surface as unavailable or errors. The operator supplies the directory and fixed prefix plus timestamp determine report names. Generated FMP requests have a 30-second timeout and redact diagnostics. No shell invocation. Dependency declarations checked."
-      evidence:
-      - inputs_sha256: b32c7b2af6e3330a144feb7cd8f8592e6ef76fb333303482da1291f4c6d3e101  # pragma: allowlist secret
-      - reviewer: OpenAI Codex
-      - assessed_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
-      - assessed_date: '2026-12-21'
-      - reviewed_files: "skills/ibd-distribution-day-monitor/requirements.txt and scripts/ under the same skill (_fmp_compat.py, _market_calendar.py, _report_provenance.py, data_loader.py, distribution_day_tracker.py, exposure_policy.py, fmp_client.py, history_utils.py, ibd_monitor.py, math_utils.py, models.py, report_generator.py, risk_classifier.py, session_sequence.py)"
-      - checklist: docs/dev/security-review-checklist.md
-      - collector: python3 scripts/backfill_security_review.py --skill ibd-distribution-day-monitor --reviewer-confirmed ibd-distribution-day-monitor
-      - command: python -m pytest -q skills/ibd-distribution-day-monitor/scripts/tests (377 passed)
-      - checks: python scripts/check_skill_deps.py check and python -m pytest -q scripts/tests/test_fmp_client_redaction.py scripts/tests/test_fmp_client_shared_behavior.py (760 passed)
+      value: not_verified
+      rationale: "Optional stalling-day distribution detection modifies distribution_day_tracker.py, ibd_monitor.py, and models.py (CLI flags and environment-variable parsing). Reassess the full checklist before restoring passed."
+      evidence: []
 
 - id: institutional-flow-tracker
   profile: executable_standalone_trading

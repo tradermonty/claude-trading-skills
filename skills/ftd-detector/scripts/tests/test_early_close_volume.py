@@ -221,6 +221,7 @@ def test_cycle_projection_keeps_the_volume_reference():
             "date": NEXT_MONDAY,
             "close": 98.9,
             "change_pct": -1.2,
+            "kind": "distribution",
             "volume_reference": {
                 "basis": "previous_full_session",
                 "date": FULL_WEDNESDAY,

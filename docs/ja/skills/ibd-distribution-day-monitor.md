@@ -125,6 +125,8 @@ Claude Code 内では会話形式でも呼び出せます: 「今日の IBD Dist
 8. **エクスポージャポリシー** — TQQQ はリスクに応じて {100, 75, 50, 25}% を目標とし、トレーリングストップも段階的に絞る。QQQ は控えめなバリアント {100, 100, 75, 50}%。推奨はユーザー既存のトレーリングストップを**広げない**—絞ることのみ。
 9. **出力** — JSON は `ensure_ascii=False` で書き出し、日本語の説明文がそのまま round-trip 可能。機微キー（`api_key`, `fmp_api_key`, `token` 等）は両ファイル書き出し前に lowercase 比較でリダクション。
 
+**ストーリングデー（任意）。** 既定はoffで、定義は情報源により異なります。`--stalling-dd on|off`、`--stalling-max-gain-pct`（0〜1.0、既定0.4）、`--stalling-require-lower-half on|off`（既定on）を指定でき、未指定なら環境変数 `FTD_STALLING_DD`、`FTD_STALLING_MAX_GAIN_PCT`、`FTD_STALLING_REQUIRE_LOWER_HALF` を読みます。onのとき、通常のDDではなく、前日比が-0.2%超から上限以下で、出来高が前日より多く、（既定では）日中値幅の下半分で引けた日を `kind: "stalling"` のDDとして数えます。通常のDDは `distribution` です。offのときは出力は変わりません。
+
 ---
 
 ## 5. 使用例
