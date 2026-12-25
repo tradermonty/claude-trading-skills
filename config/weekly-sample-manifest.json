@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "issue": 506,
+  "sample_skills": [
+    {
+      "skill": "market-breadth-analyzer",
+      "command": [
+        "python3",
+        "skills/market-breadth-analyzer/scripts/market_breadth_analyzer.py"
+      ],
+      "forbid_env": [
+        "FMP_API_KEY",
+        "FINVIZ_API_KEY",
+        "ALPACA_API_KEY",
+        "ALPACA_SECRET_KEY"
+      ],
+      "allowed_data_sources": [
+        "public_csv"
+      ],
+      "max_age_days": 7,
+      "min_required_field_coverage": 0.8,
+      "result_fields": {
+        "composite_score": {
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "nullable": false
+        },
+        "zone": {
+          "type": "enum",
+          "values": [
+            "Strong",
+            "Healthy",
+            "Neutral",
+            "Weakening",
+            "Critical"
+          ]
+        },
+        "exposure_guidance": {
+          "type": "text",
+          "pattern": "^[A-Za-z0-9 %().,+-]+$",
+          "max_length": 80
+        },
+        "data_source": {
+          "type": "enum",
+          "values": [
+            "public_csv"
+          ]
+        }
+      }
+    },
+    {
+      "skill": "uptrend-analyzer",
+      "command": [
+        "python3",
+        "skills/uptrend-analyzer/scripts/uptrend_analyzer.py"
+      ],
+      "forbid_env": [
+        "FMP_API_KEY",
+        "FINVIZ_API_KEY",
+        "ALPACA_API_KEY",
+        "ALPACA_SECRET_KEY"
+      ],
+      "allowed_data_sources": [
+        "public_csv"
+      ],
+      "max_age_days": 7,
+      "min_required_field_coverage": 0.8,
+      "result_fields": {
+        "composite_score": {
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "nullable": false
+        },
+        "zone": {
+          "type": "enum",
+          "values": [
+            "Strong Bull",
+            "Bull",
+            "Neutral",
+            "Cautious",
+            "Bear"
+          ]
+        },
+        "exposure_guidance": {
+          "type": "text",
+          "pattern": "^[A-Za-z0-9 %().,+-]+$",
+          "max_length": 80
+        },
+        "data_source": {
+          "type": "enum",
+          "values": [
+            "public_csv"
+          ]
+        }
+      }
+    },
+    {
+      "skill": "macro-regime-detector",
+      "command": [
+        "python3",
+        "skills/macro-regime-detector/scripts/macro_regime_detector.py"
+      ],
+      "forbid_env": [
+        "FMP_API_KEY",
+        "FINVIZ_API_KEY",
+        "ALPACA_API_KEY",
+        "ALPACA_SECRET_KEY"
+      ],
+      "allowed_data_sources": [
+        "yfinance"
+      ],
+      "max_age_days": 7,
+      "min_required_field_coverage": 0.66,
+      "result_fields": {
+        "composite_score": {
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "nullable": true
+        },
+        "regime_label": {
+          "type": "enum",
+          "values": [
+            "Concentration",
+            "Broadening",
+            "Contraction",
+            "Inflationary",
+            "Transitional"
+          ]
+        },
+        "data_source": {
+          "type": "enum",
+          "values": [
+            "yfinance"
+          ]
+        }
+      }
+    }
+  ],
+  "excluded_personal_skills": [
+    "drawdown-circuit-breaker",
+    "kanchi-dividend-review-monitor",
+    "kanchi-dividend-us-tax-accounting",
+    "portfolio-manager",
+    "pre-trade-discipline-gate",
+    "signal-postmortem",
+    "trade-hypothesis-ideator",
+    "trade-performance-coach",
+    "trader-memory-core",
+    "weekly-performance-digest"
+  ]
+}

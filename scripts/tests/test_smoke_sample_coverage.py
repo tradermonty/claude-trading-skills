@@ -10,6 +10,7 @@ import pytest
 
 from scripts import check_skill_deps as deps
 from scripts import ci_test_matrix as matrix
+from scripts import weekly_sample
 from scripts.tests import test_kanchi_personal_smoke as personal_smoke
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,7 +57,10 @@ def personal_tests():
     return {skill: " + ".join(names) for skill, names in tests.items()}
 
 
-def check_inventory(rows, catalog, personal, root=ROOT):
+def check_inventory(rows, catalog, personal, root=ROOT, manifest=None):
+    manifest = manifest or weekly_sample.load_manifest()
+    sample_skills = {entry["skill"] for entry in manifest["sample_skills"]}
+    excluded_personal = set(manifest["excluded_personal_skills"])
     listed = [row["skill"] for row in rows]
     assert len(set(listed)) == len(listed), "duplicate catalog ID in coverage inventory"
     assert set(listed) == catalog, f"catalog mismatch: {sorted(set(listed) ^ catalog)}"
@@ -66,10 +70,19 @@ def check_inventory(rows, catalog, personal, root=ROOT):
         contract, runnable = nightly(skill, root)
         assert row["nightly"] == contract, f"{skill}: nightly"
         assert row["synthetic_cli"] == personal.get(skill, ""), f"{skill}: synthetic_cli"
-        # #506 has no committed sample definitions. Do not infer them from examples.
-        sample = "excluded-personal" if skill in personal else "unavailable"
+        sample = (
+            "sample"
+            if skill in sample_skills
+            else "excluded-personal"
+            if skill in excluded_personal
+            else "unavailable"
+        )
         assert row["weekly_sample"] == sample, f"{skill}: weekly_sample"
-        coverage = "smoke" if runnable or skill in personal else "excluded"
+        smoke = runnable or skill in personal
+        if skill in sample_skills:
+            coverage = "both" if smoke else "sample"
+        else:
+            coverage = "smoke" if smoke else "excluded"
         assert row["coverage"] == coverage, f"{skill}: coverage"
         if coverage == "excluded":
             assert row["reason"].strip(), f"{skill}: reason required"
@@ -90,7 +103,11 @@ def test_catalog_inventory():
         assert all(None not in row and None not in row.values() for row in rows)
     assert not deps.validate_smoke_contracts(ROOT)
     assert not deps.pending_contract_gaps(ROOT)
-    check_inventory(rows, set(matrix.load_skill_metadata(ROOT)), personal_tests())
+    manifest = weekly_sample.load_manifest()
+    assert set(manifest["excluded_personal_skills"]) == set(personal_tests())
+    check_inventory(
+        rows, set(matrix.load_skill_metadata(ROOT)), personal_tests(), manifest=manifest
+    )
 
 
 @pytest.mark.parametrize(

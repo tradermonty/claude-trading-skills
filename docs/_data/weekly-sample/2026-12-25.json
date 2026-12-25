@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "sample_date": "2026-12-25",
+  "skills": [
+    {
+      "skill": "market-breadth-analyzer",
+      "prerequisites_available": true,
+      "exit_code": 0,
+      "as_of": "2026-12-24",
+      "universe_size": 2513,
+      "fetched_count": 2513,
+      "required_field_coverage": 1.0,
+      "result_count": 1,
+      "result": {
+        "composite_score": 45.9,
+        "zone": "Neutral",
+        "exposure_guidance": "60-75%",
+        "data_source": "public_csv"
+      }
+    },
+    {
+      "skill": "uptrend-analyzer",
+      "prerequisites_available": true,
+      "exit_code": 0,
+      "as_of": "2026-12-24",
+      "universe_size": 12,
+      "fetched_count": 12,
+      "required_field_coverage": 1.0,
+      "result_count": 1,
+      "result": {
+        "composite_score": 42.3,
+        "zone": "Neutral",
+        "exposure_guidance": "Reduced Exposure (60-80%)",
+        "data_source": "public_csv"
+      }
+    },
+    {
+      "skill": "macro-regime-detector",
+      "prerequisites_available": true,
+      "exit_code": 0,
+      "as_of": "2026-12-24",
+      "universe_size": 6,
+      "fetched_count": 6,
+      "required_field_coverage": 1.0,
+      "result_count": 1,
+      "result": {
+        "composite_score": 61.0,
+        "regime_label": "Contraction",
+        "data_source": "yfinance"
+      }
+    }
+  ]
+}

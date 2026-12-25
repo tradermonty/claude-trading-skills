@@ -78,6 +78,7 @@ docs/
 | **Skill Catalog** | `en/skill-catalog.md` | Full table of all skills with descriptions and API badges |
 | **Skill Guide (★)** | `en/skills/<name>.md` | Hand-written 10-section detailed guide |
 | **Skill Guide (auto)** | `en/skills/<name>.md` | Auto-generated from SKILL.md: overview, workflow, resources |
+| **Weekly sample** | `en/weekly-sample/<date>/index.md` | Generated from `docs/_data/weekly-sample/<date>.json` by `scripts/weekly_sample.py`; `generated: true` is drift-gated |
 
 Hand-written guides are marked with ★ in `en/skills/index.md` and `ja/skills/index.md`.
 
@@ -106,7 +107,9 @@ translations, were hand-curated after first generation).
 
 > Skill-doc ownership is declared by the per-page `generated:` marker
 > (introduced in #104). The earlier per-skill doc-ownership boolean in
-> `skills-index.yaml` was removed as a follow-up cleanup.
+> `skills-index.yaml` was removed as a follow-up cleanup. The weekly sample
+> pages under `docs/{en,ja}/weekly-sample/` carry `generated: true` and are
+> compared against re-rendered output by `scripts/weekly_sample.py check-docs`.
 
 ---
 
