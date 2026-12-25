@@ -1,0 +1,16 @@
+{
+  "metadata": {"data_source": "yfinance"},
+  "composite": {
+    "composite_score": 61.0,
+    "data_quality": {"available_count": 6, "total_components": 6}
+  },
+  "regime": {"regime_label": "Contraction"},
+  "components": {
+    "concentration": {"data_available": true, "current_date": "2026-12-24"},
+    "yield_curve": {"data_available": true, "current_date": "2026-12-24"},
+    "credit_conditions": {"data_available": true, "current_date": "2026-12-24"},
+    "size_factor": {"data_available": true, "current_date": "2026-12-24"},
+    "equity_bond": {"data_available": true, "current_date": "2026-12-24"},
+    "inflation": {"data_available": true, "current_date": "2026-12-24"}
+  }
+}

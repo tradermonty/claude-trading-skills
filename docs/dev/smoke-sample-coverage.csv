@@ -37,9 +37,9 @@ institutional-flow-tracker,smoke,track_institutional_flow.py --help,,unavailable
 kanchi-dividend-review-monitor,smoke,ineligible,test_kanchi_public_fictional_cli_contract[kanchi-dividend-review-monitor],excluded-personal,
 kanchi-dividend-sop,smoke,build_entry_signals.py --help,,unavailable,
 kanchi-dividend-us-tax-accounting,smoke,ineligible,test_kanchi_public_fictional_cli_contract[kanchi-dividend-us-tax-accounting],excluded-personal,
-macro-regime-detector,smoke,macro_regime_detector.py --help,,unavailable,
+macro-regime-detector,both,macro_regime_detector.py --help,,sample,
 manifoldbt-backtester,smoke,run_backtest.py --help,,unavailable,
-market-breadth-analyzer,smoke,market_breadth_analyzer.py --help,,unavailable,
+market-breadth-analyzer,both,market_breadth_analyzer.py --help,,sample,
 market-environment-analysis,smoke,market_utils.py --help,,unavailable,
 market-news-analyst,excluded,no script,,unavailable,No executable script for a CLI smoke.
 market-top-detector,smoke,market_top_detector.py --help,,unavailable,
@@ -77,7 +77,7 @@ trade-performance-coach,smoke,review_trade_performance.py --help,test_coach_offl
 trader-memory-core,smoke,trader_memory_cli.py --help,test_memory_manual_ingest_persists_idea,excluded-personal,
 trading-skills-navigator,smoke,recommend.py --help,,unavailable,
 trading-strategy-auditor,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
-uptrend-analyzer,smoke,uptrend_analyzer.py --help,,unavailable,
+uptrend-analyzer,both,uptrend_analyzer.py --help,,sample,
 us-market-bubble-detector,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 us-stock-analysis,excluded,no script,,unavailable,No executable script for a CLI smoke.
 us-undervalued-growth-screener,smoke,manage_run_state.py --help,,unavailable,

@@ -576,7 +576,7 @@ out this change; activate them with the installer only when ready.
 |---|---|
 | PR CI | Offline dependency declarations, table/runner regression tests, provider fixtures, workflow replay, and FMP fault-injection/redaction tests for all 20 FMP-required skills; not proof of every CLI failure path or every provider |
 | Nightly | Packaged dependency runner unpacks each committed `.skill` archive with required third-party packages, runs its CLI contract and records `pass`, `fail`, or `incomplete`; the job is fail-closed since #349, so a `fail` turns the run red. A separate keyless run checks optional-provider suites. Most contracts only run `--help` |
-| Weekly sample | #506 tracks the separate live happy-path sample; it cannot establish fallback, personal-state, or failure-path coverage |
+| Weekly sample | #506 tracks the separate live happy-path sample; the reviewed manifest, sanitizer checks, renderer and public CI guard are in place for three keyless skills, while the private runner and scheduled PR remain follow-up work. It cannot establish fallback, personal-state, or failure-path coverage |
 | Monthly LLM sample | Instruction-only and model-driven checks remain planned under #507; they need separate runtime/cost authorization |
 
 Read the nightly artifact's aggregate `outcome` and per-skill rows, not only the
@@ -626,11 +626,14 @@ check the PR test results and the nightly `deps-nightly-smoke.json` artifact.
   or a skill with no executable script receives no nightly credit. A separate
   synthetic CLI test still counts. For example, `portfolio-manager` exercises
   CSV holdings in PR CI while its live broker probe is skipped.
-- Weekly samples are `unavailable` until #506 supplies reviewed definitions.
-  The personal skills are `excluded-personal` from that live layer. Before
-  claiming `sample` or `both`, connect the inventory check to the reviewed
-  sample manifest. Workflow replays, ordinary unit tests, imports and static
-  examples are outside these counts.
+- Weekly samples use the reviewed manifest in
+  `config/weekly-sample-manifest.json`.
+  The personal skills are `excluded-personal` from that live layer. The
+  inventory check reads the manifest, so claiming `sample` or `both` without a
+  manifest entry fails CI. See [`weekly-sample.md`](weekly-sample.md) for the
+  bundle contract, status rules and rendering commands. The private runner and
+  scheduled pull requests remain follow-up work for #506. Workflow replays,
+  ordinary unit tests, imports and static examples are outside these counts.
 
 When adding or renaming a skill, update the CSV in the same PR. Match the
 nightly field to the command(s) in `scripts/check_skill_deps.py`, or record

@@ -1,0 +1,9 @@
+{
+  "data_provenance": {"as_of": "2026-12-24"},
+  "evaluation_coverage": {"universe_size": 2513, "evaluated": 2513},
+  "composite": {
+    "composite_score": 45.9,
+    "zone": "Neutral",
+    "exposure_guidance": "60-75%"
+  }
+}
