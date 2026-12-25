@@ -627,7 +627,7 @@ check the PR test results and the nightly `deps-nightly-smoke.json` artifact.
   synthetic CLI test still counts. For example, `portfolio-manager` exercises
   CSV holdings in PR CI while its live broker probe is skipped.
 - Weekly samples use the reviewed manifest in
-  [`config/weekly-sample-manifest.json`](../../config/weekly-sample-manifest.json).
+  `config/weekly-sample-manifest.json`.
   The personal skills are `excluded-personal` from that live layer. The
   inventory check reads the manifest, so claiming `sample` or `both` without a
   manifest entry fails CI. See [`weekly-sample.md`](weekly-sample.md) for the
