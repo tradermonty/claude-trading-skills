@@ -266,6 +266,12 @@ in the trailing year window, every volume in the trailing 50-bar window, and the
 as-of close. Invalid lows are not filtered out of the minimum. Component gaps,
 including benchmark RS gaps, abort the scan rather than being reported as no pattern.
 
+**Historical mode:** the scan compares the ticker with SPY on equal dates. It exits 1
+without a report when either history is missing, undated, duplicated, out of order or too
+short (`--lookback-days` + 30 sessions, at least 63), when SPY ends more than 7 days before
+the ticker, or when SPY lacks one of the ticker's sessions. Ticker bars outside the SPY
+history are dropped with a warning; `metadata.bars_scanned` counts the rest.
+
 ## Output
 
 Read the top-level `evaluation_coverage` block before interpreting candidates.
@@ -275,6 +281,15 @@ absence of opportunities. Valid filter rejections count as evaluated; missing
 quotes, insufficient history, provider failures and candidate-cap exclusions do
 not. Candidate analysis requires 253 usable benchmark sessions and 30 usable stock sessions: each row needs a valid ISO date and finite positive prices, dates must be distinct and newest-first (duplicate, undated or out-of-order history is not evaluated). Stocks with 30-199 sessions (recent listings) cannot pass the 200-day Trend Template; they enter VCP analysis only when the latest close is within 25% of the high since listing, and are marked `setup_candidate.young_stock: true`. Stocks with fewer than 253 sessions are left out of the cross-sectional RS percentile ranking (they keep their own RS estimate), so admitting them never changes the RS or composite score of an established stock.
 Do not treat successful report generation as complete evaluation.
+
+Two date checks apply to each candidate. When its newest session is more than 7 calendar
+days older than SPY's, the reason is `stale_price_data`; when SPY is the older one, it is
+`benchmark_unavailable`. A provider whose whole feed is old cannot be detected this way, so
+compare the session dates with the market calendar before acting on a result.
+
+Universe rows without a text symbol, US rows with an unreadable exchange, price or volume,
+and symbols outside `A-Z 0-9 ^ . = -` are never requested and count as `invalid_data`. The
+observations export names rows without a symbol `<unidentified row N>`.
 
 - `vcp_screener_YYYY-MM-DD_HHMMSS.json` - Structured results
 - `vcp_screener_YYYY-MM-DD_HHMMSS.md` - Human-readable report

@@ -11,14 +11,37 @@ from fmp_client import FMPClient
 # 200-session moving-average comparison also needs 22 earlier sessions.
 MIN_SCREEN_HISTORY = 253
 
+# Newest candidate and benchmark sessions further apart than this do not describe the
+# same market. Seven calendar days cover long exchange closures and provider lag.
+MAX_SESSION_GAP_DAYS = 7
+
 
 class CoverageFMPClient(FMPClient):
     """Retain only reason codes, never provider bodies, keys or request URLs."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Header errors from requests can quote the key, so refuse it before any request.
+        if not all("!" <= char <= "~" for char in self.api_key):
+            raise ValueError(
+                "FMP API key contains a space, control or non-ASCII character. "
+                "Check FMP_API_KEY or --api-key."
+            )
         self.coverage_failures = {}
         self._coverage_attempts = []
+
+    def _rate_limited_get(self, url, params=None, quiet=False, **retry_state):
+        """Check row shapes before the generated client reads symbols from them."""
+        data = super()._rate_limited_get(url, params, quiet=quiet, **retry_state)
+        if "/historical-price" in url:
+            if data and not _history_shape_ok(data, _requested_symbol(url, params)):
+                # The whole response is unusable: dropping one row would hide a session.
+                self._last_error = "malformed price history response"
+                self._last_failure_kind = "response_contract"
+                return None
+        elif "/quote" in url and isinstance(data, list):
+            return [q for q in data if isinstance(q, dict) and isinstance(q.get("symbol"), str)]
+        return data
 
     def _warn_fallback(self, base_url, is_last, reason):
         if reason:
@@ -52,17 +75,72 @@ class CoverageFMPClient(FMPClient):
         return data
 
 
+def _bars_ok(rows):
+    return isinstance(rows, list) and all(isinstance(row, dict) for row in rows)
+
+
+def _requested_symbol(url, params):
+    symbol = (params or {}).get("symbol")
+    if isinstance(symbol, str) and symbol:
+        return symbol
+    return url.rstrip("/").split("/")[-1]
+
+
+def _history_shape_ok(data, requested=None):
+    """True for the three FMP history shapes when every row and symbol has a usable type.
+
+    In a flat list a missing or null symbol means the requested symbol (the generated
+    client's reading); a different symbol would silently drop a session, so it is not
+    usable. Rows are never dropped here.
+    """
+    if isinstance(data, list):
+        if not _bars_ok(data):
+            return False
+        norm = requested.replace("-", ".") if requested else None
+        for row in data:
+            symbol = row.get("symbol")
+            if symbol is None or symbol == "":
+                continue
+            if not isinstance(symbol, str):
+                return False
+            if norm and symbol.replace("-", ".") != norm:
+                return False
+        return True
+    if not isinstance(data, dict):
+        return False
+    if "historicalStockList" in data:
+        entries = data["historicalStockList"]
+        return _bars_ok(entries) and all(
+            isinstance(entry.get("symbol"), str) and _bars_ok(entry.get("historical"))
+            for entry in entries
+        )
+    if not isinstance(data.get("symbol", ""), str):
+        return False
+    return "historical" not in data or _bars_ok(data["historical"])
+
+
+def unidentified_row(number):
+    """Coverage name for a universe row without a symbol; never a requestable symbol."""
+    return f"<unidentified row {number}>"
+
+
 def failure_reason(client, endpoint, symbol, default="missing_data"):
     return getattr(client, "coverage_failures", {}).get((endpoint, symbol), default)
 
 
 def _valid_number(value, *, positive=True):
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-        and (value > 0 if positive else value >= 0)
-    )
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        finite = math.isfinite(value)
+    except OverflowError:  # an integer too large for a float
+        return False
+    return finite and (value > 0 if positive else value >= 0)
+
+
+def usable_market_cap(value):
+    """Market capitalization for the report, or None when the provider value is not one."""
+    return value if _valid_number(value, positive=False) else None
 
 
 def quote_problem(quote):
@@ -85,9 +163,43 @@ def _session_date(value):
     if not isinstance(value, str) or len(value) != 10:
         return None
     try:
-        return date.fromisoformat(value)
+        session = date.fromisoformat(value)
     except ValueError:
         return None
+    # Python 3.11+ also parses ISO week dates such as 2026-W46-5.
+    return session if session.isoformat() == value else None
+
+
+def session_lag_days(rows, benchmark):
+    """Days from the newest ``rows`` session to the newest benchmark session.
+
+    Positive when ``rows`` is older. Both inputs must have passed ``history_problem``.
+    """
+    return (_session_date(benchmark[0]["date"]) - _session_date(rows[0]["date"])).days
+
+
+def align_with_benchmark(rows, benchmark, *, min_rows):
+    """Pair a ticker history with the benchmark bar of the same date, index by index.
+
+    Both inputs are newest-first and have passed ``history_problem``. Ticker bars outside
+    the benchmark's date range are dropped. Raises ValueError when the rest cannot be
+    compared; the message contains only validated dates and counts.
+    """
+    newest = rows[0]["date"]
+    benchmark = [bar for bar in benchmark if bar["date"] <= newest]
+    if not benchmark:
+        raise ValueError(f"no SPY session on or before {newest}")
+    if -session_lag_days(rows, benchmark) > MAX_SESSION_GAP_DAYS:
+        raise ValueError(f"SPY history ends {benchmark[0]['date']}, too long before {newest}")
+    by_date = {bar["date"]: bar for bar in benchmark}
+    first, last = benchmark[-1]["date"], benchmark[0]["date"]
+    shared = [bar for bar in rows if first <= bar["date"] <= last]
+    missing = [bar["date"] for bar in shared if bar["date"] not in by_date]
+    if missing:
+        raise ValueError(f"SPY history lacks {len(missing)} ticker session(s), first {missing[-1]}")
+    if len(shared) < min_rows:
+        raise ValueError(f"{len(shared)} sessions shared with SPY, {min_rows} needed")
+    return shared, [by_date[bar["date"]] for bar in shared]
 
 
 def history_problem(rows, *, benchmark=False, check_values=True, min_rows=MIN_SCREEN_HISTORY):

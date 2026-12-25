@@ -22,6 +22,7 @@ Output:
 
 import argparse
 import os
+import re
 import sys
 from datetime import datetime
 from typing import Optional
@@ -52,12 +53,101 @@ from calculators.vcp_pattern_calculator import (
     find_vcp_price_gaps,
 )
 from calculators.volume_pattern_calculator import calculate_volume_pattern
-from coverage_client import MIN_SCREEN_HISTORY, failure_reason, history_problem, quote_problem
+from coverage_client import (
+    MAX_SESSION_GAP_DAYS,
+    MIN_SCREEN_HISTORY,
+    align_with_benchmark,
+    failure_reason,
+    history_problem,
+    quote_problem,
+    session_lag_days,
+    unidentified_row,
+    usable_market_cap,
+)
 from coverage_client import CoverageFMPClient as FMPClient
 from evaluation_coverage import build_evaluation_coverage
 from report_generator import generate_json_report, generate_markdown_report
 from scorer import calculate_composite_score
-from us_universe import explain_empty_universe, fetch_us_universe, select_us_universe
+from us_universe import (
+    explain_empty_universe,
+    fetch_us_universe,
+    select_us_universe,
+    unusable_us_rows,
+)
+
+# Symbols become URL parts and report text, so nothing else is requested or displayed.
+_SYMBOL_RE = re.compile(r"[A-Z0-9^][A-Z0-9.^=-]{0,19}")
+_MAX_PROVIDER_TEXT = 120
+
+
+def _provider_text(value, default: str) -> str:
+    """One line of printable provider text, or ``default`` when there is none."""
+    if not isinstance(value, str):
+        return default
+    text = "".join(char if char.isprintable() else " " for char in value)
+    return " ".join(text.split())[:_MAX_PROVIDER_TEXT].strip() or default
+
+
+def _initial_outcomes(symbols, unusable_rows):
+    """Starting coverage decision per symbol, plus the symbols safe to request."""
+    outcomes = {
+        sym: "missing_data" if _SYMBOL_RE.fullmatch(sym) else "invalid_data" for sym in symbols
+    }
+    outcomes.update(dict.fromkeys(unusable_rows, "invalid_data"))
+    requested = [sym for sym in symbols if outcomes[sym] != "invalid_data"]
+    if len(requested) < len(symbols):
+        print(
+            f"  {len(symbols) - len(requested)} unusable universe row(s) or symbol(s) not requested"
+        )
+    return outcomes, requested
+
+
+def _history_outcome(client, sym, hist, benchmark_problem, sp500_history):
+    """(history problem, coverage reason) for one fetched candidate history.
+
+    The reason is None when the history can be scored.
+    """
+    problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
+    if problem:
+        return problem, failure_reason(client, "historical", sym, problem)
+    if benchmark_problem:
+        return None, "benchmark_unavailable"
+    return None, _session_gap_reason(hist, sp500_history)
+
+
+def _listing_age_ruled_out(sym, hist, young_only):
+    """True when a pre-filter young listing is ruled out by its history length."""
+    return (
+        sym in young_only
+        and isinstance(hist, list)
+        and bool(hist)
+        and not (YOUNG_STOCK_MIN_BARS <= len(hist) < YOUNG_STOCK_MAX_BARS)
+    )
+
+
+def _session_gap_reason(hist, sp500_history):
+    """Coverage reason when the newest candidate and benchmark sessions are too far apart."""
+    lag = session_lag_days(hist, sp500_history)
+    if lag > MAX_SESSION_GAP_DAYS:
+        return "stale_price_data"
+    if lag < -MAX_SESSION_GAP_DAYS:
+        return "benchmark_unavailable"
+    return None
+
+
+def _split_constituents(rows) -> tuple:
+    """(rows with a text symbol, coverage names of the other rows)."""
+    if not isinstance(rows, list):
+        return [], []
+    usable, unidentified = [], []
+    for number, row in enumerate(rows, 1):
+        symbol = row.get("symbol") if isinstance(row, dict) else None
+        if isinstance(symbol, str) and symbol.strip():
+            usable.append(row)
+        else:
+            unidentified.append(unidentified_row(number))
+    return usable, unidentified
+
 
 # --universe-us ZERO_RESULT_REASON -> exit code. One `ZERO_RESULT_REASON=<code>` line goes to
 # stderr; an unknown reason falls back to exit 1. Same convention as pead-screener and
@@ -467,7 +557,7 @@ def analyze_stock(
         return None
 
     price = quote.get("price", 0)
-    market_cap = quote.get("marketCap", 0)
+    market_cap = usable_market_cap(quote.get("marketCap", 0))
 
     # 1. Relative Strength (needed for Trend Template criterion 7)
     rs_result = calculate_relative_strength(historical, sp500_history)
@@ -616,7 +706,7 @@ def analyze_stock(
 
 def _quote_volume(quote):
     volume_field = "avgVolume" if quote.get("avgVolume") else "volume"
-    label = f"quote ({quote['date']})" if quote.get("date") else "quote (date unavailable)"
+    label = f"quote ({_provider_text(quote.get('date'), 'date unavailable')})"
     gaps = find_bar_gaps(
         [{**quote, "label": label}],
         [volume_field],
@@ -759,6 +849,27 @@ def run_historical(args, client) -> None:
             f"{len(historical)}; oldest part of the scan window will be truncated."
         )
 
+    # The analyser pairs both series by index, so equal positions must be equal dates.
+    min_rows = max(args.lookback_days + 30, 63)  # scanner minimum; RS needs 63 closes
+    for name, rows in ((ticker, historical), ("SPY", sp500_history)):
+        problem = history_problem(rows, check_values=False, min_rows=min_rows)
+        if problem:
+            print(f"ERROR: Unusable price history for {name}: {problem}", file=sys.stderr)
+            sys.exit(1)
+    fetched = len(historical)
+    try:
+        historical, sp500_history = align_with_benchmark(
+            historical, sp500_history, min_rows=min_rows
+        )
+    except ValueError as exc:
+        print(f"ERROR: Cannot compare {ticker} with SPY: {exc}", file=sys.stderr)
+        sys.exit(1)
+    if len(historical) < fetched:
+        print(
+            f"  WARN: dropped {fetched - len(historical)} {ticker} bars outside the SPY history",
+            file=sys.stderr,
+        )
+
     print(
         f"  Sweeping history (stride={args.stride_days}d, "
         f"lookback={args.lookback_days}d, outcome={args.outcome_days}d)..."
@@ -806,7 +917,8 @@ def run_historical(args, client) -> None:
         "stride_days": args.stride_days,
         "lookback_days": args.lookback_days,
         "outcome_days": args.outcome_days,
-        "bars_fetched": len(historical),
+        "bars_fetched": fetched,
+        "bars_scanned": len(historical),
         "history_range": history_range,
         "tuning_params": analyzer_kwargs,
         "api_stats": client.get_api_stats(),
@@ -898,6 +1010,7 @@ def main():
     print("-" * 70)
 
     # Determine universe
+    unusable_rows = []  # universe rows that cannot be requested; counted in coverage
     if args.universe:
         symbols = args.universe
         universe_desc = f"Custom ({len(symbols)} stocks)"
@@ -914,11 +1027,12 @@ def main():
                 file=sys.stderr,
             )
             sys.exit(_emit_zero_result(explain_empty_universe(rows)))
+        unusable_rows = unusable_us_rows(rows)
         symbols = [c["symbol"] for c in constituents]
         print(f"OK ({len(symbols)} stocks)")
     else:
         print("  Fetching S&P 500 constituents...", end=" ", flush=True)
-        constituents = client.get_sp500_constituents()
+        constituents, unusable_rows = _split_constituents(client.get_sp500_constituents())
         if not constituents:
             print("FAILED")
             print("ERROR: Unable to fetch S&P 500 constituents", file=sys.stderr)
@@ -928,11 +1042,12 @@ def main():
         print(f"OK ({len(symbols)} stocks)")
 
     # Coverage counts unique requested symbols, not repeated input rows.
-    symbols = list(dict.fromkeys(sym.strip().upper() for sym in symbols))
+    symbols = [sym.strip().upper() for sym in symbols]
+    symbols = list(dict.fromkeys(symbols + unusable_rows))
     universe_label = "Custom" if args.universe else "US listed" if args.universe_us else "S&P 500"
     universe_desc = f"{universe_label} ({len(symbols)} stocks)"
     rejected = {}
-    outcomes = {sym: "missing_data" for sym in symbols}
+    outcomes, requested = _initial_outcomes(symbols, unusable_rows)
     price_bar_gap_exclusions = []
 
     # Build sector/name lookup
@@ -940,19 +1055,20 @@ def main():
     name_map = {}
     if not args.universe and constituents:
         for c in constituents:
-            sector_map[c["symbol"]] = c.get("sector", "Unknown")
-            name_map[c["symbol"]] = c.get("name", c["symbol"])
+            sym = c["symbol"].strip().upper()
+            sector_map[sym] = _provider_text(c.get("sector"), "Unknown")
+            name_map[sym] = _provider_text(c.get("name"), sym)
 
     # Batch fetch quotes
     print("  Fetching quotes...", end=" ", flush=True)
-    all_quotes = client.get_batch_quotes(symbols)
+    all_quotes = client.get_batch_quotes(requested)
     print(f"OK ({len(all_quotes)} quotes)")
 
     # Apply pre-filter
     print("  Applying pre-filter...", end=" ", flush=True)
     pre_filtered = []
     young_only = set()  # passed the pre-filter only by skipping the 52-week-low rule
-    for sym in symbols:
+    for sym in requested:
         quote = all_quotes.get(sym)
         if not isinstance(quote, dict) or not quote:
             outcomes[sym] = failure_reason(client, "quote", sym)
@@ -1021,25 +1137,18 @@ def main():
             print(f"    Progress: {i + 1}/{len(candidate_symbols)}", flush=True)
         data = client.get_historical_prices(sym, days=260)
         hist = data.get("historical", []) if isinstance(data, dict) else []
-        problem = history_problem(hist, check_values=False, min_rows=YOUNG_STOCK_MIN_BARS)
+        problem, reason = _history_outcome(client, sym, hist, benchmark_problem, sp500_history)
         # A validated symbol session is known even when SPY cannot support scoring.
         if not problem:
             sessions[sym] = hist[0]["date"]
-        if (
-            sym in young_only
-            and isinstance(hist, list)
-            and hist
-            and not (YOUNG_STOCK_MIN_BARS <= len(hist) < YOUNG_STOCK_MAX_BARS)
-        ):
+        if _listing_age_ruled_out(sym, hist, young_only):
             # held back for the recent-listing check, but its history length rules it out:
             # the same completed pre-filter rejection as before, whatever the benchmark state
             rejected[sym] = "listing_age"
             outcomes[sym] = None
             continue
-        if problem:
-            outcomes[sym] = failure_reason(client, "historical", sym, problem)
-        elif benchmark_problem:
-            outcomes[sym] = "benchmark_unavailable"
+        if reason is not None:
+            outcomes[sym] = reason
         else:
             candidate_histories[sym] = hist
 
@@ -1123,9 +1232,9 @@ def main():
 
         # For custom universe, try to get name from quote
         if not name or name == sym:
-            name = quote.get("name", sym)
+            name = _provider_text(quote.get("name"), sym)
         if not sector or sector == "Unknown":
-            sector = quote.get("sector", "Unknown")
+            sector = _provider_text(quote.get("sector"), "Unknown")
 
         # Skip stale/acquired stocks
         try:

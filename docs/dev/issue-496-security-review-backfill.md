@@ -1,5 +1,53 @@
 # Issue #496 security review inventory
 
+## December 25, 2026 UTC
+
+At the implementation commit `48b61663`, a fresh five-dimension review of
+`vcp-screener` brings the recorded passes on the 28-skill target set from 20 to
+21. Seven entries remain unverified: `canslim-screener`, `kanchi-dividend-sop`,
+`news-reaction-failure-analyzer`, `pair-trade-screener`,
+`parabolic-short-trade-planner`, `theme-detector` and `trader-memory-core`. The
+previous `vcp-screener` pass was reset by #1256; this review covers the
+replacement implementation, including the observations export.
+
+| Skill | Boundary checked | Local tests passed |
+|---|---|---:|
+| vcp-screener | API key handling and redirects, malformed or stale provider data, candidate/SPY date alignment, and Markdown injection from provider text | 929 |
+
+The check found and fixed defects in the reviewed paths:
+
+- An API key with embedded whitespace or control characters was printed in
+  request diagnostics (and non-latin-1 keys raised a traceback); such keys are
+  now refused with a fixed message. A cross-host redirect resent the `apikey`
+  header; the generated client now refuses redirects for this skill only
+  (`refuse_redirects` in `scripts/fmp_client/registry.py`).
+- Malformed quote and history rows raised tracebacks, were silently dropped, or
+  were counted as evaluated. They now count as `invalid_data` (or `missing_data`
+  for absent quotes), huge integers that overflow float conversion are invalid
+  instead of crashing the setup tier, and extreme finite volumes that overflow
+  the averages make the volume component unavailable.
+- Candidate and SPY sessions more than 7 days apart were counted complete; they
+  are now `stale_price_data` / `benchmark_unavailable`. Malformed universe rows
+  and unsafe symbols are never requested and count as `invalid_data`.
+- `--history` compared ticker and SPY bars by position even when their dates
+  differed, and a missing SPY finished with a relative strength of zero. It now
+  pairs bars by date and exits 1 without a report when either history is
+  unusable or a ticker session has no SPY bar.
+- Provider company names, sectors and odd `marketCap` values could inject
+  Markdown/HTML or write invalid JSON; reports now neutralize the text and only
+  write finite market caps. The recall evaluator uses the guarded client and
+  requires a usable SPY history.
+- The observation config read fields through `getattr`, which blocked the
+  collector's timeout proof; the fields are now explicit.
+
+The collector (`scripts/backfill_security_review.py --skill vcp-screener
+--reviewer-confirmed vcp-screener --assessed-commit 48b6166362398e64b61f714f7674696c719db475 --output-dir
+reports/`) reports `mechanical.clean: true` and `proposed_value: passed`;
+`inputs_sha256` is `ab063b3bd2afdcc8ab76dbb1942c19c0a26e6c33269315cfb34f297f7a7615eb`. No live provider request was made: tests use fake
+FMP responses plus loopback HTTP servers for the redirect case. Known limit: a
+provider whose whole feed is stale cannot be detected by the candidate/SPY gap
+check, and other skills keep following redirects.
+
 ## December 23, 2026 UTC
 
 At the implementation commit `0679c81b` (base `a7472424`), a fresh five-dimension

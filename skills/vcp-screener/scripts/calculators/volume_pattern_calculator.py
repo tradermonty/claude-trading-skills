@@ -27,10 +27,34 @@ to avoid contaminating the dry-up ratio with high breakout volume.
 The breakout quality is tracked separately via breakout_volume_score.
 """
 
+import math
 from typing import Optional
 
 from _price_bars import find_bar_gaps, read_price
 from price_bar_utils import find_close_gaps, read_close, unavailable_component
+
+
+def _volume_unavailable(gaps, volumes, volume_indices):
+    """The unavailable-component result for bad consumed volumes, or None when usable.
+
+    Every average below sums a subset of the consumed volumes, so a non-finite total
+    (e.g. several 1e308 bars) is unavailable data, never an exception.
+    """
+    if gaps["bad_bars"]:
+        return unavailable_component(gaps, dry_up_ratio=None, breakout_volume_detected=False)
+    try:
+        finite_total = math.isfinite(sum(volumes[i] for i in sorted(volume_indices)))
+    except OverflowError:
+        finite_total = False
+    if not finite_total:
+        return {
+            "score": 0,
+            "dry_up_ratio": None,
+            "data_available": False,
+            "error": "Volume average is not finite",
+            "breakout_volume_detected": False,
+        }
+    return None
 
 
 def calculate_volume_pattern(
@@ -75,10 +99,11 @@ def calculate_volume_pattern(
         zero_ok=["volume"],
         order="newest_first",
     )
-    if gaps["bad_bars"]:
-        return unavailable_component(gaps, dry_up_ratio=None, breakout_volume_detected=False)
     volumes = [read_price(d, "volume", allow_zero=True) for d in historical_prices]
     closes = [read_close(d) for d in historical_prices]
+    unavailable = _volume_unavailable(gaps, volumes, volume_indices)
+    if unavailable is not None:
+        return unavailable
 
     # 50-day average volume (or available)
     vol_period = min(50, len(volumes))

@@ -278,7 +278,11 @@ class FMPClient:
 # @@IF configurable_timeout
             response = self.session.get(url, params=params, timeout=self.timeout)
 # @@ELSE
+# @@IF refuse_redirects
+            response = self.session.get(url, params=params, timeout=30, allow_redirects=False)
+# @@ELSE
             response = self.session.get(url, params=params, timeout=30)
+# @@ENDIF
 # @@ENDIF
             if response.status_code == 200:
                 self.retry_count = 0

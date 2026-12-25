@@ -17,7 +17,7 @@ class _Refusing:
         self.stable_status = stable_status
         self.text = text
 
-    def get(self, url, params=None, timeout=None):
+    def get(self, url, params=None, timeout=None, allow_redirects=True):
         status = self.stable_status if "/stable/" in url else 403
         return SimpleNamespace(status_code=status, text=self.text, json=list)
 
