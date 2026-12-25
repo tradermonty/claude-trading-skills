@@ -1,6 +1,6 @@
 skill,coverage,nightly,synthetic_cli,weekly_sample,reason
 backtest-expert,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
-breadth-chart-analyst,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
+breadth-chart-analyst,smoke,detect_breadth_values.py --help,,unavailable,
 breakout-breadth-analyzer,smoke,analyze_breakout_breadth.py --help,,unavailable,
 breakout-trade-planner,smoke,plan_breakout_trades.py --help,,unavailable,
 canslim-screener,smoke,screen_canslim.py --help,,unavailable,
@@ -12,17 +12,17 @@ data-quality-checker,excluded,ineligible,,unavailable,No required third-party de
 dividend-growth-pullback-screener,smoke,screen_dividend_growth_rsi.py --help,,unavailable,
 dividend-growth-ranker,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 downtrend-duration-analyzer,smoke,analyze_downtrends.py --help,,unavailable,
-drawdown-circuit-breaker,smoke,pending,test_drawdown_offline_partial_close,excluded-personal,
-dual-axis-skill-reviewer,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
+drawdown-circuit-breaker,smoke,check_circuit_breaker.py --help,test_drawdown_offline_partial_close,excluded-personal,
+dual-axis-skill-reviewer,smoke,run_dual_axis_review.py --help,,unavailable,
 earnings-calendar,smoke,fetch_earnings_fmp.py --help,,unavailable,
 earnings-trade-analyzer,smoke,analyze_earnings_trades.py --help,,unavailable,
 economic-calendar-fetcher,smoke,get_economic_calendar.py --help,,unavailable,
-edge-candidate-agent,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
-edge-concept-synthesizer,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
-edge-hint-extractor,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
-edge-pipeline-orchestrator,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
-edge-signal-aggregator,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
-edge-strategy-designer,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
+edge-candidate-agent,smoke,auto_detect_candidates.py --help,,unavailable,
+edge-concept-synthesizer,smoke,synthesize_edge_concepts.py --help,,unavailable,
+edge-hint-extractor,smoke,build_hints.py --help,,unavailable,
+edge-pipeline-orchestrator,smoke,orchestrate_edge_pipeline.py --help,,unavailable,
+edge-signal-aggregator,smoke,aggregate_signals.py --help,,unavailable,
+edge-strategy-designer,smoke,design_strategy_drafts.py --help,,unavailable,
 edge-strategy-reviewer,smoke,review_strategy_drafts.py --help,,unavailable,
 event-edge-miner,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 exit-manager,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
@@ -35,23 +35,23 @@ fxmacrodata-calendar,excluded,ineligible,,unavailable,No required third-party de
 ibd-distribution-day-monitor,smoke,ibd_monitor.py --help,,unavailable,
 institutional-flow-tracker,smoke,track_institutional_flow.py --help,,unavailable,
 kanchi-dividend-review-monitor,smoke,ineligible,test_kanchi_public_fictional_cli_contract[kanchi-dividend-review-monitor],excluded-personal,
-kanchi-dividend-sop,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
+kanchi-dividend-sop,smoke,build_entry_signals.py --help,,unavailable,
 kanchi-dividend-us-tax-accounting,smoke,ineligible,test_kanchi_public_fictional_cli_contract[kanchi-dividend-us-tax-accounting],excluded-personal,
 macro-regime-detector,smoke,macro_regime_detector.py --help,,unavailable,
-manifoldbt-backtester,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
+manifoldbt-backtester,smoke,run_backtest.py --help,,unavailable,
 market-breadth-analyzer,smoke,market_breadth_analyzer.py --help,,unavailable,
-market-environment-analysis,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
+market-environment-analysis,smoke,market_utils.py --help,,unavailable,
 market-news-analyst,excluded,no script,,unavailable,No executable script for a CLI smoke.
 market-top-detector,smoke,market_top_detector.py --help,,unavailable,
 mt5-robot-tester,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
-news-reaction-failure-analyzer,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
-options-strategy-advisor,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
+news-reaction-failure-analyzer,smoke,analyze_news_reaction.py --help,,unavailable,
+options-strategy-advisor,smoke,black_scholes.py --help,,unavailable,
 pair-trade-screener,smoke,analyze_spread.py --help,,unavailable,
 parabolic-short-trade-planner,smoke,screen_parabolic.py --help + generate_pre_market_plan.py --help,,unavailable,
 pead-screener,smoke,screen_pead.py --help,,unavailable,
-portfolio-manager,smoke,skipped,test_portfolio_offline_long_short,excluded-personal,
+portfolio-manager,smoke,review_csv.py --help,test_portfolio_offline_long_short,excluded-personal,
 position-sizer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
-pre-trade-discipline-gate,smoke,pending,test_gate_journals_over_budget_order,excluded-personal,
+pre-trade-discipline-gate,smoke,check_pre_trade_discipline.py --help,test_gate_journals_over_budget_order,excluded-personal,
 quant-method-selector,excluded,no script,,unavailable,No executable script for a CLI smoke.
 relative-strength-ranker,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 residual-edge-analyzer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
@@ -59,7 +59,7 @@ scenario-analyzer,excluded,no script,,unavailable,No executable script for a CLI
 sector-analyst,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 signal-postmortem,smoke,postmortem_recorder.py --help,test_postmortem_classifies_manual_short_exit,excluded-personal,
 skill-designer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
-skill-idea-miner,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
+skill-idea-miner,smoke,mine_session_logs.py --help,,unavailable,
 skill-integration-tester,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 stanley-druckenmiller-investment,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 stockbee-20pct-study,smoke,run_20pct_study.py --help,,unavailable,
@@ -67,12 +67,12 @@ stockbee-episodic-pivot-analyzer,smoke,analyze_ep.py --help,,unavailable,
 stockbee-exhaustion-hammer-screener,smoke,screen_exhaustion_hammer.py --help,,unavailable,
 stockbee-momentum-burst-screener,smoke,screen_momentum_burst.py --help,,unavailable,
 stockbee-setup-fluency-trainer,smoke,build_model_book.py --help,,unavailable,
-strategy-pivot-designer,excluded,pending,,unavailable,Nightly CLI contract deferred to wave 2.
+strategy-pivot-designer,smoke,detect_stagnation.py --help,,unavailable,
 strategy-portfolio-analyzer,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
 strategy-research-journal,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
 technical-analyst,smoke,check_weekly_price_action.py --help,,unavailable,
 theme-detector,smoke,theme_detector.py --help,,unavailable,
-trade-hypothesis-ideator,smoke,pending,test_ideator_extracts_fictional_journal_evidence + test_ideator_recomputes_priority_from_fictional_card,excluded-personal,
+trade-hypothesis-ideator,smoke,run_hypothesis_ideator.py --help,test_ideator_extracts_fictional_journal_evidence + test_ideator_recomputes_priority_from_fictional_card,excluded-personal,
 trade-performance-coach,smoke,review_trade_performance.py --help,test_coach_offline_rule_violation,excluded-personal,
 trader-memory-core,smoke,trader_memory_cli.py --help,test_memory_manual_ingest_persists_idea,excluded-personal,
 trading-skills-navigator,smoke,recommend.py --help,,unavailable,

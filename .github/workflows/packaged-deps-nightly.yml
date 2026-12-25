@@ -8,7 +8,7 @@ name: Packaged deps nightly smoke
 # intentionally unlocked compatibility probes, not project CI environments.
 # This run also executes the declarative per-skill smoke contracts from
 # check_skill_deps.SMOKE_CONTRACTS via scripts/smoke_contracts_runner.py
-# (issue #349 checklist item 2). The runner exits 0 (pass), 1 (fail) or
+# (issue #349 checklist item 2) from the committed .skill archives (#507). The runner exits 0 (pass), 1 (fail) or
 # 2 (incomplete: pending/skipped contracts, tracked under #507). The step
 # fails on 1 or any other nonzero code and stays green with a warning on 2,
 # so a red run means a real failure; the aggregate `outcome` is in the
