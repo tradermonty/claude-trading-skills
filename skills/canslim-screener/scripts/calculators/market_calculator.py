@@ -16,7 +16,16 @@ Scoring:
 - 0: Bear market (S&P 500 well below 50-EMA OR VIX >30) - DO NOT BUY
 """
 
+import sys
+from pathlib import Path
 from typing import Optional
+
+# Allow running this module directly as well as importing it from the CLI.
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from _price_bars import read_price  # noqa: E402
 
 
 def calculate_market_direction(
@@ -39,7 +48,7 @@ def calculate_market_direction(
             - distance_from_ema_pct: Distance from 50-EMA (%)
             - vix_level: Current VIX level
             - interpretation: Human-readable interpretation
-            - warning: Warning message if bear market (M=0)
+            - warning: Warning message if bear market (M=0) or VIX unavailable
     """
     # Validate input
     if not sp500_quote:
@@ -83,10 +92,8 @@ def calculate_market_direction(
     # Calculate distance from EMA
     distance_from_ema_pct = ((sp500_price / sp500_ema_50) - 1) * 100 if sp500_ema_50 else 0
 
-    # Get VIX level
-    vix_level = None
-    if vix_quote:
-        vix_level = vix_quote.get("price")
+    # Get VIX level (None when the quote is missing or unusable)
+    vix_level = read_price(vix_quote, "price")
 
     # Determine trend
     if distance_from_ema_pct >= 2.0:
@@ -112,6 +119,11 @@ def calculate_market_direction(
         warning = (
             "⚠️ BEAR MARKET - Do not buy stocks regardless of C, A, N scores. "
             "Raise 80-100% cash and wait for market recovery."
+        )
+    elif vix_level is None:
+        warning = (
+            "VIX unavailable - the VIX > 30 panic rule (M=0) was not checked. "
+            "Check VIX before buying."
         )
 
     return {

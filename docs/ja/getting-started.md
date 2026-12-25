@@ -275,7 +275,7 @@ ERROR: FMP API key not found. Set FMP_API_KEY environment variable or use --api-
 ```
 
 **対処:**
-1. 環境変数が正しく設定されているか確認: `echo $FMP_API_KEY`
+1. 環境変数が正しく設定されているか確認: `test -n "${FMP_API_KEY:-}" && echo "FMP key configured"`
 2. シェルの設定ファイル（`.zshrc` / `.bashrc`）に `export FMP_API_KEY=...` を追加して再読み込み
 3. それでもダメな場合は `--api-key` 引数で直接渡す
 

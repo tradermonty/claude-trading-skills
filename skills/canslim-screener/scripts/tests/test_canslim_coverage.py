@@ -1899,7 +1899,7 @@ class TestMain:
             "Insufficient S&P 500 history for 50-day EMA"
         ) in md
 
-    def test_missing_vix_quote_is_tolerated(self, monkeypatch, tmp_path):
+    def test_missing_vix_quote_is_tolerated(self, monkeypatch, tmp_path, capsys):
         market = default_market()
         market["quotes"]["^VIX"] = None
         run_main(
@@ -1907,9 +1907,13 @@ class TestMain:
             ["--universe", "AAA", "--output-dir", str(tmp_path)],
             FakeFMP({"AAA": strong_stock("AAA")}, market=market),
         )
-        report, _ = read_reports(tmp_path)
-        # strong uptrend (90) with no VIX bonus
-        assert report["metadata"]["market_condition"]["M_score"] == 90
+        report, md = read_reports(tmp_path)
+        # strong uptrend (90) with no VIX bonus, but the unchecked panic rule is stated
+        market_condition = report["metadata"]["market_condition"]
+        assert market_condition["M_score"] == 90
+        assert "VIX > 30 panic rule (M=0) was not checked" in market_condition["warning"]
+        assert f"- **⚠️ Warning:** {market_condition['warning']}" in md
+        assert "CANSLIM doesn't work in bear markets" not in capsys.readouterr().out
 
     @pytest.mark.parametrize("quote", [{"symbol": "^GSPC", "price": None}, {}])
     def test_sp500_quote_without_price_fails_closed(self, monkeypatch, tmp_path, capsys, quote):
