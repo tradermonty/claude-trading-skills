@@ -120,15 +120,10 @@ def generate_postmortem(
     if not thesis_store._has_unsupported_equity_short(thesis):
         # Compute MAE/MFE if possible
         mae_mfe = compute_mae_mfe(thesis, price_adapter)
-        outcome_update = {
-            "mae_pct": mae_mfe["mae_pct"],
-            "mfe_pct": mae_mfe["mfe_pct"],
-            "mae_mfe_source": mae_mfe["mae_mfe_source"],
-        }
-        thesis["outcome"].update(outcome_update)
-
-        # Update thesis with MAE/MFE
-        thesis_store.update(state_path, thesis_id, {"outcome": outcome_update})
+        # Without price data nothing was measured, so stored values stay as they are.
+        if mae_mfe["mae_mfe_source"] is not None:
+            thesis["outcome"].update(mae_mfe)
+            thesis_store.update(state_path, thesis_id, {"outcome": mae_mfe})
 
     # Generate postmortem from template
     j_dir.mkdir(parents=True, exist_ok=True)

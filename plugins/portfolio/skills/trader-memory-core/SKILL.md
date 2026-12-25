@@ -66,6 +66,9 @@ optional pairs and existing finite nonpositive-price behavior remain compatible.
 Do not apply this initial-entry rule to an ACTIVE/PARTIALLY_CLOSED long's stop:
 a profitable long may update its stop above original entry. Manual source prices
 remain provenance only; authoritative fills still come from `open-position`.
+Registration, ingest and `update()` reject NaN and ±Infinity in the planned
+target, stop and take-profit fields. JSON ingest logs the record and skips it;
+bulk CSV registers nothing.
 For a backfill with a profit-protecting stop, open the long with its initial stop,
 then update the current stop after activation.
 
@@ -294,7 +297,7 @@ python3 .../trader_memory_cli.py store --state-dir state/theses/ attach-position
   --report reports/position_report.json
 ```
 
-Python: `thesis_store.attach_position(state_dir, thesis_id, report_path)` to link position sizing data. Validates that the report mode is "shares" (not budget).
+Python: `thesis_store.attach_position(state_dir, thesis_id, report_path)` to link position sizing data. Validates that the report mode is "shares" (not budget) and that the report contains no NaN or ±Infinity.
 
 #### Futures positions (contracts / multiplier / direction)
 
@@ -375,9 +378,9 @@ python3 skills/trader-memory-core/scripts/trader_memory_cli.py review \
 
 Generate a structured postmortem in `state/journal/`. MAE/MFE means Maximum Adverse/Favorable Excursion.
 
-The CLI postmortem command stays offline and leaves MAE/MFE null. For optional price-backed metrics, Python callers explicitly pass `FMPPriceAdapter()` as `price_adapter` to `thesis_review.generate_postmortem(...)` (or `compute_mae_mfe`). The adapter reads `FMP_API_KEY`, or accepts an explicit `api_key`, and uses this skill's generated client for the exact inclusive date range on FMP's stable full-history endpoint; there is no v3 fallback. Install `requirements.txt` first, including `requests`. Shared transport rules apply: 30-second request timeout, 0.3-second minimum interval within a client, one 60-second retry on HTTP 429, and redacted failure diagnostics. Each adapter call closes its owned session.
+The CLI postmortem command stays offline and does not calculate MAE/MFE. Values already stored are kept and shown; otherwise they stay null. For optional price-backed metrics, Python callers explicitly pass `FMPPriceAdapter()` as `price_adapter` to `thesis_review.generate_postmortem(...)` (or `compute_mae_mfe`). The adapter reads `FMP_API_KEY`, or accepts an explicit `api_key`, and uses this skill's generated client for the exact inclusive date range on FMP's stable full-history endpoint; there is no v3 fallback. Install `requirements.txt` first, including `requests`. Shared transport rules apply: 30-second request timeout, 0.3-second minimum interval within a client, one 60-second retry on HTTP 429, and redacted failure diagnostics. Each adapter call closes its owned session.
 
-Prices are sorted oldest first and clipped to the requested dates. The adapter prefers a supplied `adjClose`, otherwise uses `close`; it does not assert that a provider `close` is adjusted. Invalid dates, duplicate in-range dates, mismatched symbols, and nonnumeric/nonfinite/nonpositive prices are rejected. Empty history or failed/invalid evidence leaves MAE/MFE null in the review; it is not a zero-excursion result.
+Prices are sorted oldest first and clipped to the requested dates. The adapter prefers a supplied `adjClose`, otherwise uses `close`; it does not assert that a provider `close` is adjusted. Invalid dates, duplicate in-range dates, mismatched symbols, and nonnumeric/nonfinite/nonpositive prices are rejected. Empty history or failed/invalid evidence calculates no MAE/MFE and leaves the stored values unchanged (null if none); it is not a zero-excursion result.
 
 Record the lessons learned on a CLOSED or INVALIDATED thesis with `record-lessons`. This produces the `lessons_log_entry` of the `trade-memory-loop` lessons step; the text lands in `outcome.lessons_learned`.
 
