@@ -517,3 +517,102 @@ class TestMain:
         )
         assert rc == 0
         assert (tmp_path / "reports" / "weekly_digest_2026-06-15.json").exists()
+
+
+def _closed(day_time: str, pnl: float) -> dict:
+    return make_thesis(
+        exit={"actual_date": f"{day_time}+00:00"},
+        outcome={"pnl_dollars": pnl, "pnl_pct": pnl / 100},
+    )
+
+
+def _trimmed(day_time: str, realized: float) -> dict:
+    trim = {"status": "PARTIALLY_CLOSED", "at": f"{day_time}+00:00", "realized_pnl": realized}
+    return make_thesis(status="PARTIALLY_CLOSED", status_history=[trim])
+
+
+class TestDefaultWindow:
+    """Digests run 7 days apart with the default start share no day and miss no day."""
+
+    @pytest.fixture
+    def run(self, tmp_path, monkeypatch):
+        state = tmp_path / "theses"
+        state.mkdir()
+        out = tmp_path / "reports"
+
+        def _run(last_day: str, theses: list[dict], *date_args: str) -> dict:
+            _write_theses(state, theses)
+            # Without date flags the digest ends today; with them, today must not matter.
+            monkeypatch.setattr(gwd, "_today_str", lambda: "2027-06-30" if date_args else last_day)
+            args = ["--state-dir", str(state), "--output-dir", str(out), *date_args]
+            assert gwd.main(args) == 0
+            return json.loads((out / f"weekly_digest_{last_day}.json").read_text("utf-8"))
+
+        return _run
+
+    def test_trade_closed_on_the_run_day_is_in_one_digest(self, run):
+        # Run every Friday. +500 closed on Friday 12-18, -200 on Tuesday 12-22.
+        trades = [_closed("2026-12-18T20:00:00", 500.0), _closed("2026-12-22T20:00:00", -200.0)]
+        summaries = [run(day, trades)["summary"] for day in ("2026-12-18", "2026-12-25")]
+        assert sum(s["total_realized_pnl"] for s in summaries) == 300.0
+        assert [s["total_realized_pnl"] for s in summaries] == [500.0, -200.0]
+        assert [s["total_trades"] for s in summaries] == [1, 1]
+        assert [s["win_rate"] for s in summaries] == [1.0, 0.0]
+
+    def test_three_digests_cover_every_day_once(self, run):
+        # One trade a day for 21 days; the trade on day n made n dollars.
+        trades = [_closed(f"2026-06-{n:02d}T16:00:00", float(n)) for n in range(1, 22)]
+        summaries = [
+            run(day, trades)["summary"] for day in ("2026-06-07", "2026-06-14", "2026-06-21")
+        ]
+        # 1+...+7, 8+...+14 and 15+...+21; together 21 * 22 / 2 = 231.
+        assert [s["total_realized_pnl"] for s in summaries] == [28.0, 77.0, 126.0]
+        assert [s["total_trades"] for s in summaries] == [7, 7, 7]
+
+    @pytest.mark.parametrize(
+        "before, first, last, after",
+        [
+            ("2026-12-18", "2026-12-19", "2026-12-25", "2026-12-26"),
+            ("2026-06-25", "2026-06-26", "2026-07-02", "2026-07-03"),  # month end
+            ("2026-12-26", "2026-12-27", "2027-01-02", "2027-01-03"),  # year end
+            ("2028-02-25", "2028-02-26", "2028-03-03", "2028-03-04"),  # leap day
+        ],
+    )
+    def test_first_and_last_day_are_counted_in_full(
+        self, run, tmp_path, before, first, last, after
+    ):
+        trades = [
+            _closed(f"{before}T23:59:59", 1.0),
+            _closed(f"{first}T00:00:00", 10.0),
+            _closed(f"{last}T23:59:59", 100.0),
+            _closed(f"{after}T00:00:00", 1000.0),
+        ]
+        digest = run(last, trades)
+        assert digest["period"] == {"from": first, "to": last}
+        assert digest["summary"]["total_trades"] == 2
+        assert digest["summary"]["total_realized_pnl"] == 110.0
+        report = (tmp_path / "reports" / f"weekly_digest_{last}.md").read_text(encoding="utf-8")
+        assert f"**Period:** {first} to {last}" in report
+
+    def test_partial_trim_on_the_run_day_is_in_one_digest(self, run):
+        trims = [_trimmed("2026-12-18T23:59:59", 80.0), _trimmed("2026-12-19T00:00:00", 30.0)]
+        blocks = [run(day, trims)["partial_trims"] for day in ("2026-12-18", "2026-12-25")]
+        assert [b["total_realized_pnl"] for b in blocks] == [80.0, 30.0]
+        assert [b["count"] for b in blocks] == [1, 1]
+
+    def test_week_without_trades_does_not_repeat_the_last_run_day(self, run):
+        summary = run("2026-12-25", [_closed("2026-12-18T20:00:00", 500.0)])["summary"]
+        assert summary["total_trades"] == 0
+        assert summary["win_rate"] == 0.0
+        assert summary["total_realized_pnl"] == 0.0
+
+    def test_start_follows_a_given_to_date(self, run):
+        digest = run("2026-12-25", [], "--to-date", "2026-12-25")
+        assert digest["period"] == {"from": "2026-12-19", "to": "2026-12-25"}
+
+    def test_explicit_dates_still_include_both_ends(self, run):
+        trades = [_closed("2026-12-18T00:00:00", 500.0), _closed("2026-12-25T23:59:59", -200.0)]
+        digest = run("2026-12-25", trades, "--from-date", "2026-12-18", "--to-date", "2026-12-25")
+        assert digest["period"] == {"from": "2026-12-18", "to": "2026-12-25"}
+        assert digest["summary"]["total_trades"] == 2
+        assert digest["summary"]["total_realized_pnl"] == 300.0
