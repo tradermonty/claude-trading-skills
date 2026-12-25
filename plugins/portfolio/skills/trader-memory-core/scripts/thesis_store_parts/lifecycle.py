@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     _update_index_entry = thesis_store._update_index_entry
     _valid_finite_number = thesis_store._valid_finite_number
     _validate_equity_long_only = thesis_store._validate_equity_long_only
+    _validate_plan_numbers = thesis_store._validate_plan_numbers
     _validate_thesis = thesis_store._validate_thesis
     logger = thesis_store.logger
 
@@ -144,6 +145,7 @@ def _build_thesis_for_registration(thesis_data: dict) -> dict:
     # Validate complete thesis BEFORE idempotency check —
     # invalid input must fail even if fingerprint matches an existing thesis.
     _validate_thesis(thesis)
+    _validate_plan_numbers(thesis)
     return thesis
 
 
@@ -246,6 +248,8 @@ def update(state_dir: Path, thesis_id: str, fields: dict) -> dict:
                     f"update() outcome.{metric_name} must be null or a finite "
                     f"number, got {metric_value!r}"
                 )
+
+    _validate_plan_numbers(fields)
 
     # Deep merge nested dicts
     _protected = frozenset(

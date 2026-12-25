@@ -221,6 +221,30 @@ def _valid_nonneg_int(value: Any) -> int | None:
     return None
 
 
+_PLAN_NUMBER_FIELDS = {
+    "entry": ("target_price",),
+    "exit": ("stop_loss", "stop_loss_pct", "take_profit", "take_profit_rr"),
+}
+
+
+def _validate_plan_numbers(fields: dict) -> None:
+    """Refuse NaN, Infinity and oversized integers in incoming plan values.
+
+    The JSON Schema accepts them as numbers. Called on new input only, not on
+    every save, so a record that already holds such a value can still be closed
+    or corrected. Other types are left to the schema check.
+    """
+    for section, names in _PLAN_NUMBER_FIELDS.items():
+        values = fields.get(section)
+        if not isinstance(values, dict):
+            continue
+        for name in names:
+            value = values.get(name)
+            is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+            if is_number and _valid_finite_number(value) is None:
+                raise ValueError(f"{section}.{name} must be a finite number")
+
+
 def _validate_equity_expected_price_match(
     field_name: str, expected: Any, report_value: Any
 ) -> None:

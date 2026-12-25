@@ -893,24 +893,24 @@ skills:
       value: passed
       rationale: "thesis.schema.json validation, financial inputs, equity and futures lifecycles, ingest, review, CLI and concurrent store tests passed. The export checks full records against the index and account map and verifies remaining shares by rounding after each trim. Tests assert the exact JSON snapshot, fractional remainders, the verified empty case, error handling, unchanged inputs and refusal to overwrite a previous export. Path security regressions cover traversal IDs, symlinked thesis files/indexes/state locks and symlinked journal outputs."
       evidence:
-      - inputs_sha256: 1dbff10ae49966b8aa3779fd7cf8291a281d7fef2eb0c871ac38bb4ad5913f12  # pragma: allowlist secret
-      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=line (exit 0, 958 passed on Python 3.12.10 with pytest 9.2.0, run in six parts)
-      - tests: skills/trader-memory-core/scripts/tests/test_export_memory_positions.py (36 cases), test_thesis_store.py and test_thesis_store_futures.py (#1189 partial-close invalidation regressions), test_security_paths.py (path traversal/symlink regressions), and the existing suite including test_issue847_index_consistency.py
+      - inputs_sha256: f3335a7c51e9f0823db2919796916fb66e6f53c1f26637e2b48cf2929d6d4197  # pragma: allowlist secret
+      - command: python3 -m pytest -q skills/trader-memory-core/scripts/tests --tb=line (exit 0, 1002 passed on Python 3.12.10 with pytest 9.2.0)
+      - tests: skills/trader-memory-core/scripts/tests/test_export_memory_positions.py (36 cases), test_thesis_store.py and test_thesis_store_futures.py (#1189 partial-close invalidation regressions), test_security_paths.py (path traversal/symlink regressions), test_nonfinite_inputs.py (non-finite input and stored MAE/MFE regressions), and the existing suite including test_issue847_index_consistency.py
       - export_memory_positions_sha256: 95b52c36a9d35bf4706367d0571d50840cd6546b75fe201c85a11b9b23909169  # pragma: allowlist secret
       - test_export_memory_positions_sha256: 6b16cb03a16acf26b543620118792e3bda0c37ee5fec78a22056295ae27b7ab5  # pragma: allowlist secret
       - test_security_paths_sha256: f8fd0208ca1931bfef535560cd49e446e8e143bd38f8c30913b1c8b26c9d0031  # pragma: allowlist secret
       - thesis_store_sha256: 30f59519e6ca1253ff928cd78ed611c12ca7432424118037941876b582f1c054  # pragma: allowlist secret
       - locking_sha256: 1bfa6114f94f8ed74a8815759431345c00d8c573c5900c107568339918edefb7  # pragma: allowlist secret
       - persistence_sha256: f1abc88c4ba547686b5006b4e525ece23490e0fe92489766afb4e819c60e7904  # pragma: allowlist secret
-      - thesis_review_sha256: 95f1f8a7f7ccd1a24b1c1c6529a8a2763738390f20caf1cf3d926249c9cdd239  # pragma: allowlist secret
-      - positions_equity_sha256: 17ed3ac183b3ea8f9f68e94d50e1322ae5e1ee4c97226059a5e59cfd0275a631  # pragma: allowlist secret
+      - thesis_review_sha256: e382e83a21d7e79c92bb05c8321e61d7eeb6005e1b780f64d702c5ec6fa0b3ba  # pragma: allowlist secret
+      - positions_equity_sha256: 29238be7dc5ed4959359eb6a6f2a760935ffe9f1b483e31336b553cebbb7ef04  # pragma: allowlist secret
       - positions_futures_sha256: cde6e9aa486f97dd32f9868214a522095550013f7efd8178f374bb47163b9340  # pragma: allowlist secret
-      - validation_sha256: d61b598834a3404929c48846506268229cdd70afe5d9b60c6fb6c0b5f9c0a6bc  # pragma: allowlist secret
+      - validation_sha256: c0ab2aa14d7e25ed142e630f873a2178e90d01833a7dea8ebb63c3d1651d644a  # pragma: allowlist secret
       - thesis_schema_sha256: 119bd21c28fc5d6ca23cf0a303f8129082d3e6a78160c8e34ec72e53b5c08483  # pragma: allowlist secret
       - queries_sha256: 6bef1c75805424d5623e64bb820c1cdbb552e39dd4d6abb2f97bd872366ed219  # pragma: allowlist secret
-      - assessed_commit: 07e02ac338bff39d0aa9559b8c942040b81842d1  # pragma: allowlist secret
-      - assessed_change: Issue 1285, an invalidation at price zero or after an entry at price zero stores the same P&L as a close; regressions in test_thesis_store.py and test_thesis_review.py.
-      - assessed_date: '2026-12-24'
+      - assessed_commit: 219fb962a60ae89b892b868d56f563c699406712  # pragma: allowlist secret
+      - assessed_change: Issue 496, non-finite position reports and plan values are refused and a postmortem without prices keeps stored MAE/MFE; regressions in test_nonfinite_inputs.py.
+      - assessed_date: '2026-12-25'
     workflow_contract:
       value: passed
       rationale: "The core portfolio replay checks same-account holdings and memory before allocation and again before rebalancing. Tests cover changed inputs, mismatches, fractional quantities and report tampering. The multi-asset replay also validates the partition of accepted and rejected ideas and the resulting thesis state."
@@ -943,7 +943,7 @@ skills:
       - assessed_date: '2026-12-18'
     security_review:
       value: not_verified
-      rationale: "Checklist review of 81db9b76 on 2026-12-24 (Claude Code): credential, data exposure, path and dependency items passed; input/output failed. Open: non-finite values in equity reports are saved as valid, and a postmortem without price data overwrites stored MAE/MFE with null. The checklist evidence below is historical."
+      rationale: "Checklist review of 81db9b76 on 2026-12-24 (Claude Code): credential, data exposure, path and dependency items passed; input/output failed. Both findings were fixed on 2026-12-25: non-finite values in equity reports and plan fields are refused, and a postmortem without price data keeps stored MAE/MFE. The full checklist has not been repeated since the fix. The checklist evidence below is historical."
       evidence:
       - inputs_sha256: b9ae94737470b7e7df6dd45cd34afe4dcef6af597e6bb0483d3a2267ad613e8d  # pragma: allowlist secret
       - reviewer: "OpenCode agent (deepseek-v4.1-flash) five-dimension checklist review, 2026-12-23"
