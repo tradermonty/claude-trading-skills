@@ -207,3 +207,28 @@ def test_cli_flags_and_environment(monkeypatch, capsys):
 def test_replace_keeps_the_other_rule_fields():
     rule = replace(DistributionDayRule(), **resolve_stalling_options())
     assert rule == DistributionDayRule()
+
+
+def test_stalling_after_early_close_uses_previous_full_session_volume():
+    """After a half day (#892), stalling volume compares against the last full session."""
+
+    def make_history(monday_vol):
+        return [
+            day("2025-12-01", 100.2, monday_vol),  # +0.2%, lower-half close
+            day("2025-11-28", 100.0, 400_000),  # Black Friday early close
+            day("2025-11-26", 100.0, 1_000_000),  # last full session
+            day("2025-11-25", 100.0, 1_000_000),
+        ]
+
+    # 900k beats the 400k half day, but not the 1M last full session -> not stalling.
+    records_below, _ = detect_distribution_days(make_history(900_000), on())
+    assert records_below == []
+
+    # 1.1M beats the 1M last full session -> stalling with positive volume_change_pct.
+    records_above, _ = detect_distribution_days(make_history(1_100_000), on())
+    assert len(records_above) == 1
+    rec = records_above[0]
+    assert rec.kind == "stalling"
+    assert rec.volume_reference == "previous_full_session"
+    assert rec.volume_reference_date == "2025-11-26"
+    assert rec.volume_change_pct == pytest.approx(0.1)

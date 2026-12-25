@@ -652,15 +652,7 @@ class _Replay:
         dd_reference_volume = (
             read_price(self.h[dd_reference_idx], "volume") if dd_reference_idx is not None else None
         )
-        kind = None
-        if (
-            close <= prev["close"] * (1 - DD_MIN_DECLINE_PCT / 100)
-            and dd_reference_volume is not None
-            and bar["volume"] > dd_reference_volume
-        ):
-            kind = "distribution"
-        elif self._distribution_kind(bar, prev) == "stalling":
-            kind = "stalling"
+        kind = self._distribution_kind(bar, prev, dd_reference_volume)
         if kind is not None:
             distribution_day = {
                 "idx": t,
@@ -693,10 +685,10 @@ class _Replay:
         else:
             self._update_status(t)
 
-    def _distribution_kind(self, bar, prev):
+    def _distribution_kind(self, bar, prev, reference_volume):
         """ "distribution" for a normal DD, "stalling" for an optional stalling day, else None."""
         close = bar["close"]
-        volume_up = bar["volume"] > prev["volume"]
+        volume_up = reference_volume is not None and bar["volume"] > reference_volume
         if close <= prev["close"] * (1 - DD_MIN_DECLINE_PCT / 100) and volume_up:
             return "distribution"
         if not self.params["stalling_dd"] or not volume_up:

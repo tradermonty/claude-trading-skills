@@ -63,11 +63,7 @@ def detect_distribution_days(
         kind = None
         if pct_change <= rule.min_decline_pct + EPSILON and volume_up:
             kind = "distribution"
-        elif (
-            rule.stalling_dd
-            and today["volume"] > yesterday["volume"]
-            and _is_stalling(today, pct_change, rule)
-        ):
+        elif rule.stalling_dd and volume_up and _is_stalling(today, pct_change, rule):
             kind = "stalling"
         if kind is not None:
             volume_change_pct = today["volume"] / reference["volume"] - 1

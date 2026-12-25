@@ -190,3 +190,51 @@ def test_valid_max_gain_values(monkeypatch, value, expected):
 
 def test_vol_constant_is_exposed():
     assert VOL == 1_000_000
+
+
+def test_stalling_after_early_close_uses_previous_full_session_volume(monkeypatch):
+    """After a half day (#892), stalling volume compares against the last full session."""
+    from rally_tracker import _Replay
+
+    monkeypatch.setenv(DD, "on")
+
+    def make_bar(d, close, vol):
+        return {
+            "date": d,
+            "open": close,
+            "close": close,
+            "high": close + 0.6,
+            "low": close - 0.4,
+            "volume": vol,
+        }
+
+    def step_after_half_day(monday_vol):
+        bars = [
+            make_bar("2025-11-25", 100.0, 1_000_000),
+            make_bar("2025-11-26", 100.0, 1_000_000),  # last full session
+            make_bar("2025-11-28", 100.0, 400_000),  # Black Friday early close
+            make_bar("2025-12-01", 100.2, monday_vol),  # +0.2%, lower-half close
+        ]
+        replay = _Replay(bars, 0)
+        replay.phase = "confirmed"
+        replay.status = "confirmed"
+        replay.ref_low = 90.0
+        replay.peak_close = 100.0
+        replay.peak_idx = 0
+        replay.dds = []
+        replay.ftd = {"ftd_low": 90.0}
+        replay.ftd_low_breached = False
+        replay.regained_sma = False
+        replay._step_confirmed(3)
+        return replay.dds
+
+    # 900k beats the 400k half day, but not the 1M last full session -> not stalling.
+    assert step_after_half_day(900_000) == []
+    # 1.1M beats the 1M last full session -> stalling with previous_full_session reference.
+    dds = step_after_half_day(1_100_000)
+    assert len(dds) == 1
+    assert dds[0]["kind"] == "stalling"
+    assert dds[0]["volume_reference"] == {
+        "basis": "previous_full_session",
+        "date": "2025-11-26",
+    }
