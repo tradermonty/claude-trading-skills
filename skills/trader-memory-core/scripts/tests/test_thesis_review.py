@@ -410,6 +410,27 @@ def test_trades_without_pnl_pct_are_left_out_and_counted(tmp_path: Path):
     assert "\nExcluded from win rate and average (no pnl_pct): 1\n" in report
 
 
+def test_invalidated_total_loss_without_position_is_counted(tmp_path: Path):
+    """An invalidation at price 0 must lower the win rate, not disappear."""
+    state_dir = tmp_path / "theses"
+    _close_trades(state_dir, [(100.0, 110.0, 10)])
+    tid = _create_active_thesis(state_dir, 100.0)
+    thesis = thesis_store.get(state_dir, tid)
+    thesis["position"] = None
+    thesis_store._save_thesis(state_dir, thesis)
+    thesis_store.terminate(
+        state_dir,
+        tid,
+        "INVALIDATED",
+        "worthless",
+        actual_price=0.0,
+        actual_date="2026-04-01T10:00:00+00:00",
+    )
+
+    stats = thesis_review.summary_stats(str(state_dir))
+    assert (stats["count"], stats["win_rate"], stats["avg_pnl_pct"]) == (2, 0.5, -45.0)
+
+
 def test_missing_pnl_pct_count_is_omitted_when_zero(tmp_path: Path):
     state_dir = tmp_path / "theses"
     _close_trades(state_dir, [(100.0, 110.0, 10)])
