@@ -997,9 +997,18 @@ skills:
   profile: executable_workflow_trading
   overrides:
     security_review:
-      value: not_verified
-      rationale: "Issue #1256 adds a new file output. The previous scan predates this path and the collector cannot establish timeout coverage through the existing coverage_client and recall evaluator delegation. Reassess the full checklist before restoring passed."
-      evidence: []
+      value: passed
+      rationale: "Five-dimension checklist review of 48b61663 (2026-12-25): the FMP key comes from the environment or CLI only, keys containing spaces, control or non-ASCII characters are refused without printing them, and the generated client redacts diagnostics and refuses redirects (vcp-screener only) so the apikey header cannot be resent to another host. No shell invocation; ticker and symbol validation constrains history report paths and request URLs. Both network calls carry a literal 30-second timeout; malformed, stale or partial provider data is rejected or counted unevaluated instead of being treated as a valid zero. requirements.txt passes check_skill_deps. Known limit: a provider whose whole feed is old cannot be detected by the candidate/benchmark gap check."
+      evidence:
+      - inputs_sha256: ab063b3bd2afdcc8ab76dbb1942c19c0a26e6c33269315cfb34f297f7a7615eb  # pragma: allowlist secret
+      - reviewer: "Cursor agent (Muse Spark) five-dimension checklist review, with an independent subagent code review over three rounds, 2026-12-25"
+      - assessed_commit: 48b6166362398e64b61f714f7674696c719db475  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - reviewed_files: "skills/vcp-screener/requirements.txt and scripts/ (_fmp_compat.py, _price_bars.py, _report_provenance.py, calculators/breakout_today_calculator.py, calculators/execution_state.py, calculators/forward_outcome.py, calculators/pattern_classifier.py, calculators/pivot_proximity_calculator.py, calculators/relative_strength_calculator.py, calculators/setup_candidate_calculator.py, calculators/setup_rank_calculator.py, calculators/trend_template_calculator.py, calculators/vcp_pattern_calculator.py, calculators/volume_pattern_calculator.py, coverage_client.py, eval_minervini_recall.py, evaluation_coverage.py, fmp_client.py, historical_report.py, historical_scanner.py, price_bar_utils.py, report_generator.py, scorer.py, screen_vcp.py, us_universe.py, vcp_observations.py)"
+      - checklist: docs/dev/security-review-checklist.md
+      - collector: python3 scripts/backfill_security_review.py --skill vcp-screener --reviewer-confirmed vcp-screener --assessed-commit 48b6166362398e64b61f714f7674696c719db475 --output-dir reports/
+      - command: python -m pytest -q skills/vcp-screener/scripts/tests (929 passed)
+      - checks: python3 scripts/check_skill_deps.py check, python3 scripts/generate_fmp_client.py --check, and python3 scripts/check_complexity_ratchet.py all exit 0
 - id: weekly-performance-digest
   profile: executable_standalone_trading
   overrides:
