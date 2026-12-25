@@ -558,12 +558,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--from-date",
         default=None,
-        help="Inclusive start date YYYY-MM-DD (default: 7 days ago).",
+        help="Inclusive start date YYYY-MM-DD (default: 6 days before --to-date).",
     )
     parser.add_argument(
         "--to-date",
         default=None,
-        help="Inclusive end date YYYY-MM-DD (default: today).",
+        help="Inclusive end date YYYY-MM-DD (default: today, UTC).",
     )
     parser.add_argument(
         "--output-dir",
@@ -581,7 +581,8 @@ def main(argv: list[str] | None = None) -> int:
     to_date = args.to_date or _today_str()
     try:
         to_start = _parse_dt(f"{to_date}T00:00:00+00:00")
-        from_date = args.from_date or (to_start - timedelta(days=7)).strftime("%Y-%m-%d")
+        # Both ends count in full, so 7 days start 6 days before the end.
+        from_date = args.from_date or (to_start - timedelta(days=6)).strftime("%Y-%m-%d")
         from_start = _parse_dt(f"{from_date}T00:00:00+00:00")
     except ValueError:
         print(

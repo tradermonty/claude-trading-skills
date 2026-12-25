@@ -46,13 +46,15 @@ P&L and win/loss statistics but are excluded from R averages.
 ```bash
 python3 skills/weekly-performance-digest/scripts/generate_weekly_digest.py \
   --state-dir state/theses \
-  --from-date 2026-06-13 --to-date 2026-06-20 \
+  --from-date 2026-06-14 --to-date 2026-06-20 \
   --output-dir reports/ -v
 ```
 
-Defaults: `--state-dir state/theses`, `--from-date` = 7 days before `--to-date`,
-`--to-date` = today, `--output-dir reports/`. With no date flags it digests the
-trailing 7 days.
+Defaults: `--state-dir state/theses`, `--from-date` = 6 days before `--to-date`,
+`--to-date` = today (UTC), `--output-dir reports/`. Both dates are included, so with
+no date flags it digests the trailing 7 days, today among them. Digests run 7 days
+apart share no day and miss no day. Run it once the day's closes are recorded: a trade
+closed later that day is not in the next default digest.
 
 ### Step 2: Read the report
 
@@ -94,7 +96,7 @@ review process.
 {
   "schema_version": "1.0",
   "report_type": "weekly_performance_digest",
-  "period": {"from": "2026-06-13", "to": "2026-06-20"},
+  "period": {"from": "2026-06-14", "to": "2026-06-20"},
   "generated_at": "2026-06-20T21:39:07Z",
   "summary": {
     "total_trades": 2, "winners": 1, "losers": 1, "breakeven": 0,
