@@ -257,6 +257,31 @@ def _is_win(outcome: dict) -> bool:
     return pnl is not None and pnl > 0
 
 
+def _is_winning_trade(thesis: dict) -> bool:
+    """Apply _is_win, reading past rounding in records without a position.
+
+    Those records store pnl_dollars per share, so a gain below half a cent is
+    saved as zero. The recorded prices are not rounded and decide the sign;
+    pnl_pct is used when a price is missing.
+    """
+    outcome = thesis.get("outcome", {})
+    position = thesis.get("position") or {}
+    has_quantity = position.get("shares") or position.get("quantity")
+    if has_quantity or outcome.get("pnl_dollars") != 0:
+        return _is_win(outcome)
+    entry_price = thesis.get("entry", {}).get("actual_price")
+    exit_price = thesis.get("exit", {}).get("actual_price")
+    if entry_price is not None and exit_price is not None:
+        return exit_price > entry_price
+    return _is_win({"pnl_pct": outcome.get("pnl_pct")})
+
+
+def _lacks_only_pnl_pct(thesis: dict) -> bool:
+    """Return True for a trade with pnl_dollars but no pnl_pct."""
+    outcome = thesis.get("outcome", {})
+    return outcome.get("pnl_pct") is None and outcome.get("pnl_dollars") is not None
+
+
 def summary_stats(state_dir: str) -> dict:
     """Compute summary statistics across all terminal theses with P&L.
 
@@ -281,6 +306,7 @@ def summary_stats(state_dir: str) -> dict:
     }
 
     excluded = 0
+    missing_pct = 0
     for entry in all_terminal:
         thesis = thesis_store.get(state_path, entry["thesis_id"])
         if thesis_store._has_unsupported_equity_short(thesis):
@@ -289,8 +315,9 @@ def summary_stats(state_dir: str) -> dict:
         outcome = thesis.get("outcome", {})
         pnl_pct = outcome.get("pnl_pct")
         if pnl_pct is None:
+            missing_pct += _lacks_only_pnl_pct(thesis)
             continue
-        is_win = _is_win(outcome)
+        is_win = _is_winning_trade(thesis)
 
         stats["count"] += 1
         stats["total_pnl_pct"] += pnl_pct
@@ -323,6 +350,8 @@ def summary_stats(state_dir: str) -> dict:
 
     if excluded:
         result["excluded_unsupported_equity_shorts"] = excluded
+    if missing_pct:
+        result["excluded_missing_pnl_pct"] = missing_pct
     return result
 
 
@@ -446,6 +475,9 @@ def monthly_report(
     content = _render_monthly_report(month, start, end, theses)
     if excluded:
         content += f"\nExcluded unsupported equity shorts: {excluded}\n"
+    missing_pct = sum(_lacks_only_pnl_pct(thesis) for _, thesis in theses)
+    if missing_pct:
+        content += f"\nExcluded from win rate and average (no pnl_pct): {missing_pct}\n"
     if output:
         out_path = Path(output)
     else:
@@ -459,11 +491,9 @@ def monthly_report(
 
 
 def _render_monthly_report(month: str, start: str, end: str, theses: list[tuple[str, dict]]) -> str:
-    outcomes = [
-        t.get("outcome", {}) for _, t in theses if t.get("outcome", {}).get("pnl_pct") is not None
-    ]
-    pnl_values = [outcome["pnl_pct"] for outcome in outcomes]
-    wins = sum(1 for outcome in outcomes if _is_win(outcome))
+    counted = [t for _, t in theses if t.get("outcome", {}).get("pnl_pct") is not None]
+    pnl_values = [t["outcome"]["pnl_pct"] for t in counted]
+    wins = sum(1 for t in counted if _is_winning_trade(t))
     avg_pnl = round(sum(pnl_values) / len(pnl_values), 2) if pnl_values else None
 
     distribution: dict[Any, int] = {}

@@ -180,7 +180,9 @@ records still cannot generate postmortems. They can still be marked reviewed
 or terminated as INVALIDATED without an exit price; these bookkeeping actions
 preserve all existing monetary fields and provenance. Summary statistics and
 monthly reports skip explicit shorts and report their excluded count
-(`excluded_unsupported_equity_shorts` in summary JSON when nonzero).
+(`excluded_unsupported_equity_shorts` in summary JSON when nonzero). They also leave out
+trades with `pnl_dollars` but no `pnl_pct` from the win rate and average, and report that
+count (`excluded_missing_pnl_pct` in summary JSON when nonzero).
 Old manual provenance was free text: BUY, Long position and other non-short
 labels retain legacy long accounting. New direction inputs remain strictly LONG.
 Read-only inspection remains available; no old outcomes are migrated or re-signed.

@@ -396,7 +396,7 @@ python3 skills/trader-memory-core/scripts/trader_memory_cli.py review \
   --state-dir state/theses/ summary
 ```
 
-Shows win rate, average P&L%, and per-type breakdown across all closed theses. A win has `outcome.pnl_dollars` above zero (`pnl_pct` when dollars are missing). Breakeven trades count in the total but not as wins. The monthly report uses the same rule.
+Shows win rate, average P&L%, and per-type breakdown across all closed theses. A win has `outcome.pnl_dollars` above zero (`pnl_pct` when dollars are missing). Breakeven trades count in the total but not as wins. For an older record without a position, a zero `pnl_dollars` can be a rounded per-share gain, so the entry and exit prices decide (`pnl_pct` when a price is missing). Trades with `pnl_dollars` but no `pnl_pct`, such as an entry at price 0, are left out of all these figures and counted in `excluded_missing_pnl_pct` when nonzero. The monthly report uses the same rules.
 
 ## Output Format
 
