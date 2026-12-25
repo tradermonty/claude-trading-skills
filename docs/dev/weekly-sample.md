@@ -81,10 +81,10 @@ Checked in this order:
 
 The order matters: provider failure comes before coverage checks, and stale
 data comes before coverage. `not_evaluable` is checked before `partial_fetch`,
-so a partially fetched `macro-regime-detector` run whose `composite_score` is
-null (for example 4 of 6 components, required-field coverage 2/3) reports
-`not_evaluable`. Reasons are derived by the classifier, not supplied by the
-runner.
+so a partially fetched `macro-regime-detector` run below its four-component
+minimum (for example 3 of 6 components, required-field coverage 2/3, with
+`composite_score` withheld) reports `not_evaluable`. Reasons are derived by the
+classifier, not supplied by the runner.
 
 `NO_MATCHES` is valid only when universe size, successful fetch count, coverage
 and as-of support it; a zero result with partial or low coverage stays

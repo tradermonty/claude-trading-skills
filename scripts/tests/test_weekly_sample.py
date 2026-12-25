@@ -229,6 +229,25 @@ def test_invalid_bundles_fail_validation(bundle, manifest, mutate):
     assert ws.validate_bundle(bundle, manifest)
 
 
+def test_huge_integer_is_a_validation_error_not_an_overflow(bundle, manifest):
+    bundle["skills"][0]["result"]["composite_score"] = 10**400
+    assert ws.validate_bundle(bundle, manifest)
+    bundle = copy.deepcopy(bundle)
+    bundle["skills"][0]["required_field_coverage"] = 10**400
+    assert ws.validate_bundle(bundle, manifest)
+
+
+def test_render_refuses_when_existing_data_has_issues(bundle, manifest, tmp_path):
+    docs = tmp_path / "docs"
+    data_dir = docs / "_data" / "weekly-sample"
+    data_dir.mkdir(parents=True)
+    (data_dir / "2026-12-18.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(ws.DocsIssuesError) as excinfo:
+        ws.render_bundle(bundle, manifest, docs)
+    assert any("2026-12-18.json" in issue for issue in excinfo.value.issues)
+    assert not (docs / "en/weekly-sample/2026-12-25/index.md").exists()
+
+
 def test_duplicate_json_key_and_non_finite_numbers(tmp_path):
     path = tmp_path / "dup.json"
     path.write_text('{"schema_version": 1, "schema_version": 1}', encoding="utf-8")
@@ -303,7 +322,7 @@ def test_classification_statuses_and_priorities(manifest):
 
     macro_spec = _spec(manifest, "macro-regime-detector")
     macro = _entry("macro-regime-detector")
-    macro["fetched_count"] = 4
+    macro["fetched_count"] = 3
     macro["required_field_coverage"] = 2 / 3
     macro["result"]["composite_score"] = None
     assert ws.classify_skill(macro, macro_spec, sample) == ("DEGRADED", "not_evaluable")

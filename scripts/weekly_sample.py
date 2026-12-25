@@ -70,6 +70,14 @@ class ValidationError(Exception):
         self.issues = sorted(set(issues))
 
 
+class DocsIssuesError(Exception):
+    """Existing weekly sample data has issues that block a safe render."""
+
+    def __init__(self, issues: list[str]) -> None:
+        super().__init__("weekly sample docs have issues")
+        self.issues = issues
+
+
 class _DuplicateKey(Exception):
     pass
 
@@ -121,7 +129,11 @@ def _is_int(value: Any) -> bool:
 
 
 def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    return isinstance(value, float) and math.isfinite(value)
 
 
 def _is_safe_text(value: str) -> bool:
@@ -649,12 +661,14 @@ def _collect_bundles(
 def render_bundle(bundle: dict[str, Any], manifest: dict[str, Any], docs_root: Path) -> list[Path]:
     _require_valid(bundle, manifest)
     sample_date = bundle["sample_date"]
+    published, issues = _collect_bundles(docs_root, manifest)
+    if issues:
+        raise DocsIssuesError(issues)
     written: list[Path] = []
     for lang in ("en", "ja"):
         path = docs_root / lang / "weekly-sample" / sample_date / "index.md"
         _write_text(path, _render_date_page(bundle, manifest, lang), docs_root)
         written.append(path)
-    published, _ = _collect_bundles(docs_root, manifest)
     dates = sorted(set(published) | {sample_date}, reverse=True)
     for lang in ("en", "ja"):
         path = docs_root / lang / "weekly-sample" / "index.md"
@@ -732,6 +746,10 @@ def main(argv: list[str] | None = None) -> int:
         issues = check_docs(args.docs_root, manifest)
     except ValidationError as exc:
         return _report_validation(exc)
+    except DocsIssuesError as exc:
+        for issue in exc.issues:
+            print(issue, file=sys.stderr)
+        return 1
     if issues:
         for issue in issues:
             print(issue, file=sys.stderr)
