@@ -35,6 +35,20 @@ class BrokerNotConfiguredError(RuntimeError):
     """Raised when a broker adapter is invoked without required credentials."""
 
 
+def clean_credential(value: str | None) -> str | None:
+    """Strip a credential and refuse one that cannot be an HTTP header value.
+
+    ``requests`` prints the whole value in its ``InvalidHeader`` error, so a stray
+    newline in an environment variable would put the secret in a traceback.
+    """
+    value = (value or "").strip()
+    if any(not "!" <= char <= "~" for char in value):
+        raise BrokerNotConfiguredError(
+            "An Alpaca credential contains whitespace or non-ASCII characters; set it again."
+        )
+    return value or None
+
+
 class MissingDependencyError(RuntimeError):
     """Raised when a runtime dependency (e.g. ``requests``) is not installed.
 

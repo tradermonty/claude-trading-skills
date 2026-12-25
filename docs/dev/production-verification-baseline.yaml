@@ -279,7 +279,7 @@ skills:
   overrides:
     security_review:
       value: not_verified
-      rationale: "Issue #1257 adds a new file output (--observations-dir) and scripts/canslim_observations.py. The 2026-12-21 review predates both. Reassess the full checklist before restoring passed."
+      rationale: "Checklist review of 81db9b76 on 2026-12-24 (Claude Code): credential, path and dependency items passed, including the --observations-dir output; data exposure and input/output failed. The key-printing instruction, the silent missing VIX and the zero-volume score were fixed. Open: a non-finite annual EPS scores 0 as if measured, and a key with an embedded newline is not masked in the requests InvalidHeader text."
       evidence: []
 - id: contrarian-setup-gate
   profile: executable_workflow_trading
@@ -695,7 +695,7 @@ skills:
   overrides:
     security_review:
       value: not_verified
-      rationale: "The #923 parabolic coverage changes need a fresh security review after screen_parabolic.py and its tests changed. The previous checklist evidence below is historical."
+      rationale: "Checklist review of 81db9b76 on 2026-12-24 (Claude Code): credential and dependency items passed; data exposure, path and input/output failed. The Alpaca credential traceback, state-file path, missing market cap and unusable price findings were fixed. Open: authentication headers follow a cross-host redirect, malformed latest rows and stale history are not flagged, an empty earnings calendar and a corrupt SSR state file are accepted, and Alpaca paging has no repeated-token guard. The checklist evidence below is historical."
       evidence:
       - inputs_sha256: 9470c19be46ccc953a4526cc993ac80913ebca2bd31f0c8452a4e16320f64565  # pragma: allowlist secret
       - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
@@ -957,7 +957,7 @@ skills:
       - assessed_date: '2026-12-18'
     security_review:
       value: not_verified
-      rationale: "The win-rate fix changed thesis_review.py and its tests, so the skill needs a fresh security review. The previous checklist evidence below is historical."
+      rationale: "Checklist review of 81db9b76 on 2026-12-24 (Claude Code): credential, data exposure, path and dependency items passed; input/output failed. Open: non-finite values in equity reports are saved as valid, and a postmortem without price data overwrites stored MAE/MFE with null. The checklist evidence below is historical."
       evidence:
       - inputs_sha256: b9ae94737470b7e7df6dd45cd34afe4dcef6af597e6bb0483d3a2267ad613e8d  # pragma: allowlist secret
       - reviewer: "OpenCode agent (deepseek-v4.1-flash) five-dimension checklist review, 2026-12-23"

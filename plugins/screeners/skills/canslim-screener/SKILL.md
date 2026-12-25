@@ -236,8 +236,8 @@ annual-growth evaluation. Rerun prior analyses affected by these missing fields.
 Check if user has FMP API key configured:
 
 ```bash
-# Check environment variable
-echo $FMP_API_KEY
+# Check environment variable without printing the key
+test -n "${FMP_API_KEY:-}" && echo "FMP key configured"
 
 # If not set, prompt user to provide it
 ```

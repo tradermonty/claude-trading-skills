@@ -20,6 +20,16 @@ Scoring:
 - 0 points: Ratio < 0.5 (Strong Distribution)
 """
 
+import sys
+from pathlib import Path
+
+# Allow running this module directly as well as importing it from the CLI.
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from _price_bars import read_price  # noqa: E402
+
 
 def calculate_supply_demand(historical_prices: dict) -> dict:
     """
@@ -87,8 +97,8 @@ def calculate_supply_demand(historical_prices: dict) -> dict:
     previous_close = None
 
     for day in reversed(analysis_period):  # Process chronologically
-        current_close = day.get("close")
-        current_volume = day.get("volume")
+        current_close = read_price(day, "close")
+        current_volume = read_price(day, "volume", allow_zero=True)
 
         if current_close is None or current_volume is None:
             continue  # Skip incomplete data
@@ -123,10 +133,20 @@ def calculate_supply_demand(historical_prices: dict) -> dict:
 
     # Calculate accumulation/distribution ratio
     if avg_down_volume == 0:
-        # Edge case: no volume on down days (extremely bullish, but rare)
-        ratio = 5.0  # Cap at 5.0 to avoid infinity
-    else:
-        ratio = avg_up_volume / avg_down_volume
+        # Ten or more down days without any volume means missing data, not accumulation.
+        return {
+            "score": 0,
+            "error": "No volume recorded on down days",
+            "up_down_ratio": None,
+            "accumulation_detected": False,
+            "avg_up_volume": None,
+            "avg_down_volume": None,
+            "up_days_count": len(up_days),
+            "down_days_count": len(down_days),
+            "interpretation": "Data quality issues",
+            "quality_warning": "Down-day volume is zero; volume data is unusable",
+        }
+    ratio = avg_up_volume / avg_down_volume
 
     # Determine accumulation status
     accumulation_detected = ratio >= 1.5
