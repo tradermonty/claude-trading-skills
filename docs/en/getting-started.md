@@ -275,7 +275,7 @@ ERROR: FMP API key not found. Set FMP_API_KEY environment variable or use --api-
 ```
 
 **Fix:**
-1. Verify the environment variable is set: `echo $FMP_API_KEY`
+1. Verify the environment variable is set: `test -n "${FMP_API_KEY:-}" && echo "FMP key configured"`
 2. Add `export FMP_API_KEY=your_key` to your shell config (`.zshrc` or `.bashrc`) and reload it
 3. As a fallback, pass the key directly with `--api-key YOUR_KEY`
 

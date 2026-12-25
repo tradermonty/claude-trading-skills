@@ -674,7 +674,8 @@ def _screen(args, client):
     if market_data.get("warning"):
         print()
         print(f"⚠️  WARNING: {market_data['warning']}")
-        print("    Consider raising cash allocation. CANSLIM doesn't work in bear markets.")
+        if market_data["score"] == 0:
+            print("    Consider raising cash allocation. CANSLIM doesn't work in bear markets.")
 
     print()
 
