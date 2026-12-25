@@ -17,6 +17,11 @@ class DistributionDayRule:
     expiration_sessions: int = 25
     invalidation_gain_pct: float = 0.05
     invalidation_price_source: str = "high"  # "high" | "close"
+    # Optional stalling days (off by default; the definition varies by source):
+    # no decline beyond -0.2%, a small gain, higher volume, a close in the lower half.
+    stalling_dd: bool = False
+    stalling_max_gain_pct: float = 0.4
+    stalling_require_lower_half: bool = True
 
 
 @dataclass
@@ -48,6 +53,7 @@ class DDRecord:
     # it used the last full-length session as the volume reference (#892).
     volume_reference: str | None = None
     volume_reference_date: str | None = None
+    kind: str = "distribution"  # "distribution" | "stalling"
     # Filled by enrich_records:
     high_since: float | None = None
     invalidation_price: float | None = None

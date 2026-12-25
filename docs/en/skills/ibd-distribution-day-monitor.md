@@ -125,6 +125,8 @@ You can also invoke it conversationally inside Claude Code: "Run the IBD Distrib
 8. **Exposure policy** — TQQQ targets {100, 75, 50, 25}% as risk rises and tightens the trailing stop accordingly. QQQ uses a less aggressive variant ({100, 100, 75, 50}%). The recommendation never **widens** the user's existing trailing stop — it can only tighten it.
 9. **Output** — JSON is written with `ensure_ascii=False` so Japanese explanations survive round-trip. Sensitive keys (`api_key`, `fmp_api_key`, `token`, etc.) are redacted via lowercase comparison before either file is written.
 
+**Optional stalling days.** Optional stalling days (off by default; the definition varies by source). CLI flags `--stalling-dd on|off`, `--stalling-max-gain-pct 0..1.0` (default 0.4) and `--stalling-require-lower-half on|off` (default on) fall back to the environment variables `FTD_STALLING_DD`, `FTD_STALLING_MAX_GAIN_PCT` and `FTD_STALLING_REQUIRE_LOWER_HALF`. When on, a day that is not a normal DD, changes by more than -0.2% and at most the max gain, has volume strictly above the previous session and (by default) closes in the lower half of a valid range is counted as a DD with `kind: "stalling"` (normal ones are `distribution`; the field is emitted only when stalling days are enabled). Stalling days expire like normal DDs. With the options off the output is unchanged.
+
 ---
 
 ## 5. Usage Examples

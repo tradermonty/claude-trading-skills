@@ -11,6 +11,9 @@ A Distribution Day is detected when both conditions hold for the daily bar of an
 
 A small *epsilon* is applied at the boundary so that floating-point noise around 0.2% does not cause flaky detection.
 
+## Stalling days (optional)
+Optional stalling days (off by default; the definition varies by source). CLI flags `--stalling-dd on|off`, `--stalling-max-gain-pct 0..1.0` (default 0.4) and `--stalling-require-lower-half on|off` (default on) fall back to the environment variables `FTD_STALLING_DD`, `FTD_STALLING_MAX_GAIN_PCT` and `FTD_STALLING_REQUIRE_LOWER_HALF`. When on, a day that is not a normal DD, changes by more than -0.2% and at most the max gain, has volume strictly above the previous session and (by default) closes in the lower half of a valid range is counted as a DD with `kind: "stalling"` (normal ones are `distribution`; the field is emitted only when stalling days are enabled). Stalling days expire like normal DDs. With the options off the output is unchanged.
+
 ## Removal Rules
 A Distribution Day is removed from the active count when either:
 

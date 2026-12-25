@@ -29,7 +29,10 @@
       "parameters": {
         "correction_dd_count": 6,
         "correction_min_drawdown_pct": 0.0,
-        "resume_new_high": "pre_correction_high"
+        "resume_new_high": "pre_correction_high",
+        "stalling_dd": false,
+        "stalling_max_gain_pct": 0.4,
+        "stalling_require_lower_half": true
       },
       "phase": "rally",
       "post_ftd_peak_close": null,
@@ -117,7 +120,10 @@
       "parameters": {
         "correction_dd_count": 6,
         "correction_min_drawdown_pct": 0.0,
-        "resume_new_high": "pre_correction_high"
+        "resume_new_high": "pre_correction_high",
+        "stalling_dd": false,
+        "stalling_max_gain_pct": 0.4,
+        "stalling_require_lower_half": true
       },
       "phase": "rally",
       "post_ftd_peak_close": null,

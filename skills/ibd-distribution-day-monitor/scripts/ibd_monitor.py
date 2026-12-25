@@ -20,7 +20,7 @@ import argparse
 import math
 import os
 import sys
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -76,6 +76,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--config", default=None)
     p.add_argument("--api-key", default=None)
     p.add_argument("--output-dir", default="reports/")
+    p.add_argument(
+        "--stalling-dd",
+        default=None,
+        help="on/off: count stalling days as distribution days (default off; "
+        "falls back to FTD_STALLING_DD)",
+    )
+    p.add_argument(
+        "--stalling-max-gain-pct",
+        default=None,
+        help="max gain of a stalling day in percent, 0..1.0 (default 0.4; "
+        "falls back to FTD_STALLING_MAX_GAIN_PCT)",
+    )
+    p.add_argument(
+        "--stalling-require-lower-half",
+        default=None,
+        help="on/off: a stalling day must close in the lower half of its range "
+        "(default on; falls back to FTD_STALLING_REQUIRE_LOWER_HALF)",
+    )
     return p.parse_args(argv)
 
 
@@ -131,6 +149,64 @@ def resolve_api_key(cli_key: str | None, config: dict) -> str:
     if env_key:
         return env_key
     raise ValueError("FMP API key required. Pass --api-key or set FMP_API_KEY env var.")
+
+
+STALLING_MAX_GAIN_RANGE = (0.0, 1.0)
+
+
+def _stalling_warn(message: str) -> None:
+    print(f"ibd-distribution-day-monitor: {message}", file=sys.stderr)
+
+
+def resolve_stalling_options(args: argparse.Namespace | None = None, environ=None) -> dict:
+    """Stalling-day options: a CLI flag wins, then the FTD_STALLING_* environment variable.
+
+    An invalid value warns on stderr and uses the default (off / 0.4 / on).
+    """
+    environ = os.environ if environ is None else environ
+
+    def pick(flag_name: str, env_name: str):
+        value = getattr(args, flag_name, None) if args is not None else None
+        if value is not None:
+            return value, f"--{flag_name.replace('_', '-')}"
+        value = environ.get(env_name)
+        return (value if value not in (None, "") else None), env_name
+
+    options = {
+        "stalling_dd": False,
+        "stalling_max_gain_pct": 0.4,
+        "stalling_require_lower_half": True,
+    }
+    for key, flag, env, default in (
+        ("stalling_dd", "stalling_dd", "FTD_STALLING_DD", False),
+        (
+            "stalling_require_lower_half",
+            "stalling_require_lower_half",
+            "FTD_STALLING_REQUIRE_LOWER_HALF",
+            True,
+        ),
+    ):
+        raw, source = pick(flag, env)
+        if raw is None:
+            continue
+        text = str(raw).strip().lower()
+        if text in ("on", "off"):
+            options[key] = text == "on"
+        else:
+            _stalling_warn(
+                f"invalid {source}={raw!r} (use on or off); using {'on' if default else 'off'}"
+            )
+    raw, source = pick("stalling_max_gain_pct", "FTD_STALLING_MAX_GAIN_PCT")
+    if raw is not None:
+        try:
+            gain = float(raw)
+        except ValueError:
+            gain = None
+        if gain is not None and STALLING_MAX_GAIN_RANGE[0] <= gain <= STALLING_MAX_GAIN_RANGE[1]:
+            options["stalling_max_gain_pct"] = gain
+        else:
+            _stalling_warn(f"invalid {source}={raw!r} (use a number 0..1.0); using 0.4")
+    return options
 
 
 def _build_rule(config: dict) -> DistributionDayRule:
@@ -220,8 +296,12 @@ def _compute_ma_filters(effective_history: list[dict], ma_cfg: dict) -> tuple[di
     }, audit_flags
 
 
-def _record_to_dict(r: DDRecord) -> dict:
-    return asdict(r)
+def _record_to_dict(r: DDRecord, with_kind: bool = False) -> dict:
+    """Output dict; ``kind`` is only emitted when stalling days are enabled."""
+    out = asdict(r)
+    if not with_kind:
+        out.pop("kind", None)
+    return out
 
 
 def _today_dict(effective_history: list[dict], records: list[DDRecord]) -> dict:
@@ -379,8 +459,8 @@ def analyze_index(
         d5_count=d5,
         d15_count=d15,
         d25_count=d25,
-        active_distribution_days=[_record_to_dict(r) for r in active],
-        removed_distribution_days=[_record_to_dict(r) for r in removed],
+        active_distribution_days=[_record_to_dict(r, rule.stalling_dd) for r in active],
+        removed_distribution_days=[_record_to_dict(r, rule.stalling_dd) for r in removed],
         risk_level=risk,
         cluster_state=_build_cluster_state(d5, d15, d25),
         trend_filters=trend_filters,
@@ -455,6 +535,15 @@ def build_payload(
                 "expiration_sessions": rule.expiration_sessions,
                 "invalidation_gain_pct": rule.invalidation_gain_pct,
                 "invalidation_price_source": rule.invalidation_price_source,
+                **(
+                    {
+                        "stalling_dd": True,
+                        "stalling_max_gain_pct": rule.stalling_max_gain_pct,
+                        "stalling_require_lower_half": rule.stalling_require_lower_half,
+                    }
+                    if rule.stalling_dd
+                    else {}
+                ),
             },
             "thresholds_used": {
                 "caution_d25": thresholds.caution_d25,
@@ -549,7 +638,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     client = build_fmp_client(api_key=api_key)
 
-    rule = _build_rule(config)
+    rule = replace(_build_rule(config), **resolve_stalling_options(args))
     thresholds = _build_thresholds(config)
     lookback = int(config.get("lookback_days", 80))
 

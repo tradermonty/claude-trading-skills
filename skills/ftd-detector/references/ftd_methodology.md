@@ -299,6 +299,7 @@ FTD window and day count are details inside `market_in_correction`.
   market in correction, because an FTD (or, unless `FTD_RESUME_NEW_HIGH=off`, a new high) is needed to end a correction; (b) an intraday low below the rally low
   (FTD_INVALIDATED, as before); (c) a drawdown >= 10% from the post-FTD peak close
   (`end_reason` = `deep_drawdown`). (b) wins when several apply on one bar.
+- Optional stalling days: Optional stalling days (off by default; the definition of a stalling day varies by source, so this is a tuning option, not a verified IBD rule). `FTD_STALLING_DD` (`on`/`off`, default `off`) counts a stalling day as a distribution day. A stalling day is not already a normal DD, changes by more than -0.2% and at most `FTD_STALLING_MAX_GAIN_PCT` (number 0 to 1.0, default 0.4, with float tolerance on the boundary), has volume strictly above the previous session, and, when `FTD_STALLING_REQUIRE_LOWER_HALF` is `on` (default `on`), closes in the lower half of a valid high-low range ((close - low) / (high - low) < 0.5; an invalid range is not a stalling day). An invalid value warns on stderr and uses the default. They are marked `kind: "stalling"` and count as DDs.
 - Distribution day: close down >= 0.2% on volume above the previous session, counted after the
   FTD; it expires after 25 sessions or once a later high is >= 5% above its close (same
   defaults as ibd-distribution-day-monitor).
