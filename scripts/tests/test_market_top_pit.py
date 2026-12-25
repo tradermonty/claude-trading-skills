@@ -59,7 +59,33 @@ def test_end_to_end(tmp_path, capsys):
         )
     )
     pit.main([str(tmp_path)])
-    result = json.loads(capsys.readouterr().out)
+    original = capsys.readouterr().out
+    result = json.loads(original)
+    report = tmp_path / "summary.md"
+    pit.main([str(tmp_path), "--report", str(report)])
+    assert capsys.readouterr().out == original
+    text = report.read_text()
+    development, holdout = text.split("## Holdout (partial)")
+    assert "## Development (partial)" in development
+    assert "Excluded (purged): 1" in development
+    assert "2015-12-24" not in text
+    assert (
+        "First event: 2014-01-03, score 60.0, mask 111111, minimum forward return -10.0000%"
+        in development
+    )
+    assert "First non-event: 2014-06-06" in development
+    assert "FN (misses) 1" in development
+    assert "Precision N/A" in development
+    assert "First event: 2016-07-08" in holdout
+    assert "First non-event: 2016-01-08" in holdout
+    assert "Mask 111110 (n=1)" in holdout
+    assert "FP (false alarms) 1" in holdout
+    assert "| (60,80] | 2 | 1 | 1 | 50.00% | 9.45% to 90.55% | N/A |" in holdout
+    assert result["scores_sha256"] in text and result["closes_sha256"] in text
+    with pytest.raises(SystemExit) as error:
+        pit.main([str(tmp_path), "--report", str(tmp_path / "scores.jsonl")])
+    assert error.value.code == 2
+    assert (tmp_path / "scores.jsonl").read_bytes() == raw
     assert result["calibrated_probability"] is False
     dev = result["splits"]["development"]
     assert dev["excluded"]["purged"] == 1
@@ -88,7 +114,9 @@ def test_holiday_short_close(field):
 def test_missing_closes_do_not_count_as_non_events():
     row, prices = fixture("2020-01-03", 20)
     prices.pop(list(prices)[10])
-    result = pit.evaluate([row], prices)["splits"]["holdout"]
+    examples = {}
+    result = pit.evaluate([row], prices, examples=examples)["splits"]["holdout"]
+    assert examples == {}
     assert result["excluded"]["incomplete_horizon"] == 1
     assert result["by_mask"] == {}
 
@@ -131,3 +159,20 @@ def test_observation_must_not_follow_publication(retrieved):
     row.update(published_at="2016-01-08T17:00:00Z", retrieved_at=f"2016-01-08T{retrieved}:00Z")
     with pytest.raises(ValueError, match="publication precedes observation"):
         pit.evaluate([row], prices)
+
+
+def test_examples_follow_calendar_without_exposing_ids():
+    early, prices = fixture("2020-01-03", 20)
+    late, more = fixture("2020-06-05", 40)
+    early["observation_id"] = "private-id"
+    examples = {}
+    result = pit.evaluate([late, early], {**prices, **more}, examples=examples)
+    result.update(
+        code_commit="a" * 40, config_sha256="b" * 64, scores_sha256="c" * 64, closes_sha256="d" * 64
+    )
+    report = pit.markdown(result, examples)
+    assert "Development (infeasible)" in report
+    assert report.count("First event: none observed") == 2
+    assert list(examples) == [("holdout", False)]
+    assert examples["holdout", False].startswith("2020-01-03, score 20")
+    assert "private-id" not in examples["holdout", False]

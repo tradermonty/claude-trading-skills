@@ -45,3 +45,19 @@ intervals (52 calendar weeks, 2,000 replications, seed 515). Missing weeks
 retain their positions. A null block interval means fewer than 104 usable
 observations or an empty resample. Undefined rates are null. These are
 diagnostics for a heuristic score. No fitted probability is produced.
+
+## Optional Markdown report
+
+Run `python -m scripts.market_top_pit ARCHIVE --report summary.md > metrics.json`
+with separate, fresh output paths outside the archive. The CLI refuses to
+overwrite an existing Markdown file. Shell redirection truncates the JSON
+destination before the CLI starts.
+
+The report uses the same evaluated weeks as the JSON output. It shows each
+split's exclusions, availability masks, alert counts and band intervals.
+For each split it selects the earliest eligible event and non-event by
+session date. Ties for the lowest forward close use the earliest session.
+Use the session and file hashes to trace examples to their archived rows.
+Displayed returns are rounded. The event label uses the original closes.
+A missing example means no such outcome was observed among eligible weeks.
+Synthetic test examples provide no historical calibration evidence.
