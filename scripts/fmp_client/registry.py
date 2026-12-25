@@ -45,6 +45,7 @@ class SkillConfig:
     configurable_timeout: bool = False  # new targets may retain a per-instance timeout
     timeout_seconds: int = 30  # literal bound to ``self.timeout`` when configurable_timeout
     pair_history_validation: bool = False  # target-scoped guard before shared normalization
+    refuse_redirects: bool = False  # a redirect would resend the apikey header to its target
     query_auth: bool = False  # send FMP API key as ?apikey= instead of a header
     redaction_template: str = "redaction.py.tmpl"  # optional target-only diagnostic policy
 
@@ -117,6 +118,7 @@ SKILLS: dict[str, SkillConfig] = {
         class_constants=(),
         extensions=("sp500_constituents", "family_a_quote"),
         batch_days=260,
+        refuse_redirects=True,
     ),
     "parabolic-short-trade-planner": SkillConfig(
         skill="parabolic-short-trade-planner",

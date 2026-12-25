@@ -425,7 +425,7 @@
     {
       "path": "skills/vcp-screener/scripts/screen_vcp.py",
       "function": "main",
-      "complexity": 55
+      "complexity": 54
     }
   ]
 }

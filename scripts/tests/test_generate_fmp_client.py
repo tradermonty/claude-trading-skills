@@ -380,3 +380,10 @@ def test_pair_history_guard_is_scoped_to_new_target(gen):
         assert config.pair_history_validation is (skill == "pair-trade-screener")
         assert ("def _pair_history_issue" in output) is (skill == "pair-trade-screener")
         assert ("issue = self._pair_history_issue" in output) is (skill == "pair-trade-screener")
+
+
+def test_redirect_refusal_is_scoped_to_vcp_screener(gen):
+    for skill, config in _skills(gen).items():
+        output = gen.render_fmp_client(config)
+        assert config.refuse_redirects is (skill == "vcp-screener")
+        assert ("allow_redirects=False" in output) is (skill == "vcp-screener")

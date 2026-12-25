@@ -149,7 +149,7 @@ def _ok_bar(b: dict) -> bool:
         return False
     try:
         return all(math.isfinite(float(v)) and float(v) > 0 for v in vals)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return False
 
 

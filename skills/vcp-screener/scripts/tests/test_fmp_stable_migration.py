@@ -34,7 +34,7 @@ class TestHardcodedCallSiteMigratedToStable:
         client = _make_client()
         seen = []
 
-        def mock_get(url, params=None, timeout=None):
+        def mock_get(url, params=None, timeout=None, allow_redirects=True):
             seen.append((url, params or {}))
             return _mock_response(200, [{"symbol": "AAPL"}, {"symbol": "MSFT"}])
 
@@ -55,7 +55,7 @@ class TestFallbackContractPreserved:
         client = _make_client()
         seen = []
 
-        def mock_get(url, params=None, timeout=None):
+        def mock_get(url, params=None, timeout=None, allow_redirects=True):
             seen.append(url)
             if "stable" in url:
                 return _mock_response(403, None, text="Forbidden")

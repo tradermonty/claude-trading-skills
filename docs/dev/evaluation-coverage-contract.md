@@ -47,10 +47,19 @@ finite positive stock highs/lows and nonnegative volume. This also covers the
 non-finite observations are not replaced by zero. Calculator logic is unchanged.
 
 Reasons in this slice: `missing_data`, `invalid_data`, `provider_error`,
-`plan_gated`, `insufficient_history`, `benchmark_unavailable`, `candidate_limit`
+`plan_gated`, `insufficient_history`, `duplicate_sessions`, `unordered_history`,
+`price_bar_gap`, `stale_price_data`, `benchmark_unavailable`, `candidate_limit`
 and `analysis_failed`. An observed HTTP 402 survives a later failed legacy
 fallback as `plan_gated`; a successful fallback is not a coverage failure.
 Only reason codes enter the report, never response bodies or credentials.
+
+A candidate whose newest session is more than 7 calendar days older than the
+benchmark's is `stale_price_data`; when the benchmark is the older one, the reason
+is `benchmark_unavailable`. This compares the two histories only: a feed that is
+old for every symbol is not detected. Universe rows without a text symbol, US
+screener rows with an unreadable exchange, price or volume, and symbols that are
+unsafe to request count as `invalid_data`. Rows rejected by a readable universe
+rule stay outside the universe.
 
 The default candidate cap can leave coverage partial even when all quotes were
 fetched. `--top` and output-mode filters do not change evaluation counts.

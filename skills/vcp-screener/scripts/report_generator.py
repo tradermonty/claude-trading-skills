@@ -9,7 +9,9 @@ Outputs:
 - Markdown: Human-readable ranked list with VCP pattern details
 """
 
+import html
 import json
+import re
 from typing import Optional
 
 from _report_provenance import documented
@@ -19,6 +21,15 @@ from calculators.setup_rank_calculator import (
     ordered_setup_candidates,
     report_finviz_urls,
 )
+
+
+def _md(value) -> str:
+    """Escape provider text so it stays plain text in Markdown paragraphs and tables."""
+    text = html.escape(" ".join(str(value).split()), quote=False)
+    text = re.sub(r"([\\`*_\[\]|~])", r"\\\1", text)
+    # GFM would autolink these; escaping keeps provider text plain text.
+    text = text.replace("://", "\\://").replace("@", "\\@")
+    return text.replace("www.", "www\\.")
 
 
 def generate_json_report(
@@ -92,7 +103,7 @@ def generate_markdown_report(
         )
         lines.append("")
         for exclusion in exclusions:
-            lines.append(f"- **{exclusion['symbol']}:** {exclusion['reason']}")
+            lines.append(f"- **{exclusion['symbol']}:** {_md(exclusion['reason'])}")
         lines.append("")
 
     # Screening funnel
@@ -230,7 +241,7 @@ def generate_markdown_report(
         lines.append("| Sector | Count |")
         lines.append("|--------|-------|")
         for sector, count in sorted(sectors.items(), key=lambda x: -x[1]):
-            lines.append(f"| {sector} | {count} |")
+            lines.append(f"| {_md(sector)} | {count} |")
         lines.append("")
 
     # API usage
@@ -398,7 +409,7 @@ def _format_stock_entry(rank: int, stock: dict) -> list[str]:
     lines = []
 
     # Header — symbol + company name only
-    lines.append(f"### {rank}. {stock['symbol']} - {stock.get('company_name', 'N/A')}")
+    lines.append(f"### {rank}. {stock['symbol']} - {_md(stock.get('company_name', 'N/A'))}")
 
     # 2-axis quality line: Quality (pre-cap) | State | Type + final rating
     quality_rating = stock.get("quality_rating", stock.get("rating", "N/A"))
@@ -423,7 +434,7 @@ def _format_stock_entry(rank: int, stock: dict) -> list[str]:
     )
     lines.append(
         f"**Price:** ${price:.2f} | **Market Cap:** {mcap_str} | "
-        f"**Sector:** {stock.get('sector', 'N/A')}"
+        f"**Sector:** {_md(stock.get('sector', 'N/A'))}"
     )
     lines.append("")
 

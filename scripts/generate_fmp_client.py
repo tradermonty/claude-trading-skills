@@ -50,6 +50,7 @@ FLAGS = (
     "query_auth",
     "configurable_timeout",
     "pair_history_validation",
+    "refuse_redirects",
 )
 
 

@@ -68,8 +68,13 @@ def export_observations(
         k: metadata[k]
         for k in ("universe_description", "max_candidates", "ext_threshold", "tuning_params")
     }
-    for key in ("mode", "min_atr_pct", "max_above_pivot", "max_risk", "no_require_valid_vcp"):
-        config[key] = getattr(args, key)
+    config.update(
+        mode=args.mode,
+        min_atr_pct=args.min_atr_pct,
+        max_above_pivot=args.max_above_pivot,
+        max_risk=args.max_risk,
+        no_require_valid_vcp=args.no_require_valid_vcp,
+    )
     run_id = uuid4().hex
     payload = documented(
         {

@@ -281,6 +281,15 @@ not. Full candidate evaluation needs 253 dated benchmark sessions and 30 dated s
 Displayed top-N and mode filters do not change these counts. This applies to
 cross-sectional screening, not the historical single-ticker mode.
 
+A candidate is also not evaluated when its newest session is more than 7 calendar days
+older than SPY's (`stale_price_data`) or newer by more than 7 days (`benchmark_unavailable`).
+If the provider's whole feed is old, this check cannot see it. Universe rows without a
+usable symbol, and symbols that are unsafe to request, count as `invalid_data`.
+
+**Historical mode:** the ticker is compared with SPY on equal dates. The scan exits 1
+without a report when either history is missing, undated, out of order or too short, when
+SPY ends more than 7 days before the ticker, or when SPY lacks one of the ticker's sessions.
+
 **Consumed price-bar gaps:** Missing, non-finite, boolean or non-positive prices
 make the affected component unavailable, never a zero-priced observation. Finite
 zero volume remains valid. RS validates only return endpoints for both stock and

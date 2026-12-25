@@ -95,9 +95,9 @@ def test_historical_cli_reports_unavailable_without_writing(
     import sys
 
     import screen_vcp
-    from test_historical_vcp import _StubFMPClient
+    from test_historical_vcp import _dated, _StubFMPClient
 
-    history = _make_prices(300)
+    history = _dated(_make_prices(300))
     if value is MISSING:
         history[-1].pop(field)
     else:
@@ -109,7 +109,7 @@ def test_historical_cli_reports_unavailable_without_writing(
     )
     args = screen_vcp.parse_arguments()
     with pytest.raises(SystemExit) as exc:
-        screen_vcp.run_historical(args, _StubFMPClient(history, _make_prices(300)))
+        screen_vcp.run_historical(args, _StubFMPClient(history, _dated(_make_prices(300))))
     assert exc.value.code == 1
     captured = capsys.readouterr()
     assert "VCP price data unavailable" in captured.err
