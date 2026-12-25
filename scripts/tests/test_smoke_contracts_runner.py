@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
@@ -25,7 +26,7 @@ def _fake_cmds(commands):
     anything else (pip install, import probes) succeeds."""
     help_code, help_out = commands.get("help", (0, "usage: demo"))
 
-    def run_command(cmd, timeout=120):
+    def run_command(cmd, timeout=120, cwd=None):
         if "--help" in cmd[2:]:
             return help_code, help_out
         return 0, ""
@@ -38,7 +39,18 @@ def _manifest(root: Path, skill_id: str, text: str) -> Path:
     skill_dir.mkdir(parents=True, exist_ok=True)
     manifest = skill_dir / "requirements.txt"
     manifest.write_text(text, encoding="utf-8")
+    _package(root, skill_id)
     return manifest
+
+
+def _package(root: Path, skill_id: str) -> Path:
+    archive = root / "skill-packages" / f"{skill_id}.skill"
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive, "w") as bundle:
+        for path in sorted((root / "skills" / skill_id).rglob("*")):
+            if path.is_file():
+                bundle.write(path, path.relative_to(root / "skills"))
+    return archive
 
 
 def test_nested_venv_uses_interpreter_links_on_posix(tmp_path, monkeypatch):
@@ -80,7 +92,9 @@ def _base(root, monkeypatch, created=None):
         "create_venv",
         (lambda path: created.append(path) or path) if created is not None else (lambda path: path),
     )
-    monkeypatch.setattr(runner, "run_command", lambda cmd, timeout=120: (0, "usage: demo"))
+    monkeypatch.setattr(
+        runner, "run_command", lambda cmd, timeout=120, cwd=None: (0, "usage: demo")
+    )
     # Fake roots must not see the real table; tests install their own subset.
     monkeypatch.setattr(deps, "SMOKE_CONTRACTS", {})
     monkeypatch.setattr(deps, "PENDING_SMOKE_CONTRACTS", ())
@@ -90,6 +104,7 @@ def _demo_script(root: Path) -> Path:
     script = root / "skills/demo/scripts/run.py"
     script.parent.mkdir(parents=True, exist_ok=True)
     script.write_text("print('demo')\n", encoding="utf-8")
+    _package(root, "demo")
     return script
 
 
@@ -330,3 +345,62 @@ def test_malformed_manifest_cannot_hide_behind_passing_skill(tmp_path, monkeypat
     assert any("malformed" in problem for problem in evidence["table_problems"])
     assert evidence["skills"] == []
     assert created == []
+
+
+def _demo_contract(**kwargs):
+    return deps.SmokeContract("skills/demo/scripts/run.py", ("--help",), **kwargs)
+
+
+def test_contract_executes_the_archive_not_the_checkout(tmp_path, monkeypatch):
+    """A stale or broken archive must not pass because the checkout works."""
+    _manifest(tmp_path, "demo", "demothirdparty>=1.0\n")
+    script = _demo_script(tmp_path)
+    script.write_text("import os; print('archive', os.getcwd())\n", encoding="utf-8")
+    _package(tmp_path, "demo")
+    script.write_text("print('checkout')\n", encoding="utf-8")
+    monkeypatch.setattr(
+        deps, "SMOKE_CONTRACTS", {"demo": [_demo_contract(expect_out=("archive",))]}
+    )
+    unpacked = runner.unpack_archive("demo", tmp_path, tmp_path / "out")
+    rows, errors = runner._contract_rows(Path(sys.executable), "demo", tmp_path, unpacked)
+    assert errors == []
+    assert rows[0]["expect_out_match"] is True
+
+    with zipfile.ZipFile(tmp_path / "skill-packages/demo.skill", "w") as bundle:
+        bundle.writestr("demo/requirements.txt", "demothirdparty>=1.0\n")
+    unpacked = runner.unpack_archive("demo", tmp_path, tmp_path / "without-script")
+    _, errors = runner._contract_rows(Path(sys.executable), "demo", tmp_path, unpacked)
+    assert any("expect_exit 0 got 2" in error for error in errors)
+
+
+def test_install_and_contract_use_the_unpacked_directory(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    _base(root, monkeypatch)
+    _demo_script(root)
+    monkeypatch.setattr(deps, "SMOKE_CONTRACTS", {"demo": [_demo_contract()]})
+    calls = []
+
+    def run_command(cmd, timeout=120, cwd=None):
+        calls.append((cmd, cwd))
+        return 0, ""
+
+    monkeypatch.setattr(runner, "run_command", run_command)
+    assert runner.main(["--output", str(tmp_path / "e.json"), "--root", str(root)]) == 0
+    (install, _), _, (contract, cwd) = calls
+    assert Path(install[-1]) == cwd / "skills/demo/requirements.txt"
+    assert Path(contract[1]) == cwd / "skills/demo/scripts/run.py"
+    assert root not in cwd.parents
+    assert not cwd.exists()
+
+
+def test_missing_archive_fails_the_skill(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    _base(root, monkeypatch)
+    _demo_script(root)
+    (root / "skill-packages/demo.skill").unlink()
+    monkeypatch.setattr(deps, "SMOKE_CONTRACTS", {"demo": [_demo_contract()]})
+    output = tmp_path / "evidence.json"
+    assert runner.main(["--output", str(output), "--root", str(root)]) == 1
+    (row,) = json.loads(output.read_text())["skills"]
+    assert row["outcome"] == "fail"
+    assert "demo.skill" in row["errors"][0]

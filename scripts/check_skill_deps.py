@@ -181,8 +181,8 @@ class SmokeContract:
 
 # Wave 1 (issue #349): contracts dry-run on the 2026-10-03 worktree.
 # ``--help`` contracts assert exit 0 plus a distinctive usage/option
-# substring (the fixture expectation). Wave 2 (see PENDING_SMOKE_CONTRACTS)
-# adds the remaining third-party skills and richer fixture runs.
+# substring (the fixture expectation). Issue #507 added the rest and runs them
+# from the committed ``.skill`` archives.
 SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
     "breakout-trade-planner": [
         SmokeContract(
@@ -343,15 +343,12 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--watch-weeks"),
         )
     ],
+    # check_alpaca_connection.py stays out: it starts a live broker probe at once.
     "portfolio-manager": [
         SmokeContract(
-            "",
-            skip_reason=(
-                "check_alpaca_connection.py has no --help gate: it starts a "
-                "live Alpaca connection probe immediately (would exercise "
-                "broker credentials from a clean room); no offline CLI shape "
-                "is available yet."
-            ),
+            "skills/portfolio-manager/scripts/review_csv.py",
+            ("--help",),
+            expect_out=("usage:", "--input-format"),
         )
     ],
     "signal-postmortem": [
@@ -494,31 +491,138 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--state-dir"),
         )
     ],
+    "breadth-chart-analyst": [
+        SmokeContract(
+            "skills/breadth-chart-analyst/scripts/detect_breadth_values.py",
+            ("--help",),
+            expect_out=("usage:", "image_path"),
+        )
+    ],
+    "drawdown-circuit-breaker": [
+        SmokeContract(
+            "skills/drawdown-circuit-breaker/scripts/check_circuit_breaker.py",
+            ("--help",),
+            expect_out=("usage:", "--max-daily-loss-pct"),
+        )
+    ],
+    "dual-axis-skill-reviewer": [
+        SmokeContract(
+            "skills/dual-axis-skill-reviewer/scripts/run_dual_axis_review.py",
+            ("--help",),
+            expect_out=("usage:", "--llm-review-json"),
+        )
+    ],
+    "edge-candidate-agent": [
+        SmokeContract(
+            "skills/edge-candidate-agent/scripts/auto_detect_candidates.py",
+            ("--help",),
+            expect_out=("usage:", "--ohlcv"),
+        )
+    ],
+    "edge-concept-synthesizer": [
+        SmokeContract(
+            "skills/edge-concept-synthesizer/scripts/synthesize_edge_concepts.py",
+            ("--help",),
+            expect_out=("usage:", "--tickets-dir"),
+        )
+    ],
+    "edge-hint-extractor": [
+        SmokeContract(
+            "skills/edge-hint-extractor/scripts/build_hints.py",
+            ("--help",),
+            expect_out=("usage:", "--max-total-hints"),
+        )
+    ],
+    "edge-pipeline-orchestrator": [
+        SmokeContract(
+            "skills/edge-pipeline-orchestrator/scripts/orchestrate_edge_pipeline.py",
+            ("--help",),
+            expect_out=("usage:", "--review-only"),
+        )
+    ],
+    "edge-signal-aggregator": [
+        SmokeContract(
+            "skills/edge-signal-aggregator/scripts/aggregate_signals.py",
+            ("--help",),
+            expect_out=("usage:", "--min-conviction"),
+        )
+    ],
+    "edge-strategy-designer": [
+        SmokeContract(
+            "skills/edge-strategy-designer/scripts/design_strategy_drafts.py",
+            ("--help",),
+            expect_out=("usage:", "--variants-per-concept"),
+        )
+    ],
+    "kanchi-dividend-sop": [
+        SmokeContract(
+            "skills/kanchi-dividend-sop/scripts/build_entry_signals.py",
+            ("--help",),
+            expect_out=("usage:", "--alpha-pp"),
+        )
+    ],
+    "manifoldbt-backtester": [
+        SmokeContract(
+            "skills/manifoldbt-backtester/scripts/run_backtest.py",
+            ("--help",),
+            expect_out=("usage:", "--spec"),
+        )
+    ],
+    "market-environment-analysis": [
+        SmokeContract(
+            "skills/market-environment-analysis/scripts/market_utils.py",
+            ("--help",),
+            expect_out=("usage:", "--as-of"),
+        )
+    ],
+    "news-reaction-failure-analyzer": [
+        SmokeContract(
+            "skills/news-reaction-failure-analyzer/scripts/analyze_news_reaction.py",
+            ("--help",),
+            expect_out=("usage:", "--z-threshold"),
+        )
+    ],
+    "pre-trade-discipline-gate": [
+        SmokeContract(
+            "skills/pre-trade-discipline-gate/scripts/check_pre_trade_discipline.py",
+            ("--help",),
+            expect_out=("usage:", "--answers-file"),
+        )
+    ],
+    "skill-idea-miner": [
+        SmokeContract(
+            "skills/skill-idea-miner/scripts/mine_session_logs.py",
+            ("--help",),
+            expect_out=("usage:", "--lookback-days"),
+        )
+    ],
+    "strategy-pivot-designer": [
+        SmokeContract(
+            "skills/strategy-pivot-designer/scripts/detect_stagnation.py",
+            ("--help",),
+            expect_out=("usage:", "--plateau-k"),
+        )
+    ],
+    "trade-hypothesis-ideator": [
+        SmokeContract(
+            "skills/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py",
+            ("--help",),
+            expect_out=("usage:", "--hypotheses"),
+        )
+    ],
+    # black_scholes.py is a library with a fixed offline demo. It ignores arguments.
+    "options-strategy-advisor": [
+        SmokeContract(
+            "skills/options-strategy-advisor/scripts/black_scholes.py",
+            ("--help",),
+            expect_out=("BLACK-SCHOLES OPTIONS PRICER",),
+        )
+    ],
 }
 
-# Third-party skills intentionally deferred to wave 2 (dry-run each before
-# promoting; issue #349 follow-up note). Everything third-party NOT listed
-# here is covered by SMOKE_CONTRACTS.
-PENDING_SMOKE_CONTRACTS: tuple[str, ...] = (
-    "breadth-chart-analyst",
-    "drawdown-circuit-breaker",
-    "dual-axis-skill-reviewer",
-    "edge-candidate-agent",
-    "edge-concept-synthesizer",
-    "edge-hint-extractor",
-    "edge-pipeline-orchestrator",
-    "edge-signal-aggregator",
-    "edge-strategy-designer",
-    "kanchi-dividend-sop",
-    "manifoldbt-backtester",
-    "market-environment-analysis",
-    "news-reaction-failure-analyzer",
-    "options-strategy-advisor",
-    "pre-trade-discipline-gate",
-    "skill-idea-miner",
-    "strategy-pivot-designer",
-    "trade-hypothesis-ideator",
-)
+# Third-party skills without a contract yet. Dry-run the CLI from its archive
+# (docs/dev/packaged-deps-smoke.md), then add it to SMOKE_CONTRACTS instead.
+PENDING_SMOKE_CONTRACTS: tuple[str, ...] = ()
 
 # Argument fragments that suggest the contract would drive network I/O or
 # mutate the environment; table validation rejects them outright.

@@ -2,9 +2,10 @@
 """Nightly clean-room smoke runner for per-skill smoke contracts (issue #349).
 
 Consumes the declarative SMOKE_CONTRACTS table from check_skill_deps.py and
-executes, per third-party-required executable skill:
+executes, per third-party-required executable skill, against its committed
+``skill-packages/<id>.skill`` archive (issue #507):
 
-1. a fresh venv installing ONLY the declared requirements, plus
+1. a fresh venv installing ONLY the requirements declared in the archive, plus
 2. a reverse-import probe for every required distribution, plus
 3. each recorded contract command (args, expected exit, expected output
    substrings), or records a pending/skip row when no contract exists yet.
@@ -26,7 +27,9 @@ import os
 import shutil
 import subprocess  # runner-only; check_skill_deps.py must never import this
 import sys
+import tempfile
 import venv
+import zipfile
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
@@ -56,13 +59,23 @@ def reset_venv_dir(path: Path) -> None:
         shutil.rmtree(path)
 
 
-def run_command(cmd: list[str], timeout: int = 120) -> tuple[int, str]:
+def unpack_archive(skill_id: str, root: Path, dest: Path) -> Path:
+    """Unpack the committed archive so that repo-relative contract paths
+    (``skills/<id>/...``) resolve inside ``dest`` instead of the checkout."""
+    with zipfile.ZipFile(root / "skill-packages" / f"{skill_id}.skill") as bundle:
+        bundle.extractall(dest / "skills")
+    return dest
+
+
+def run_command(cmd: list[str], timeout: int = 120, cwd: Path | None = None) -> tuple[int, str]:
     """Isolated behind a module function for unit-test substitution."""
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd)
     return proc.returncode, proc.stdout + proc.stderr
 
 
-def _contract_rows(python: Path, skill_id: str, root: Path) -> tuple[list[dict], list[str]]:
+def _contract_rows(
+    python: Path, skill_id: str, root: Path, unpacked: Path
+) -> tuple[list[dict], list[str]]:
     contracts = deps.SMOKE_CONTRACTS.get(skill_id) or []
     if not contracts and skill_id in deps.PENDING_SMOKE_CONTRACTS:
         return [{"contracts_status": "pending_wave2"}], []
@@ -72,8 +85,8 @@ def _contract_rows(python: Path, skill_id: str, root: Path) -> tuple[list[dict],
         if contract.skip_reason:
             rows.append({"script": "", "skipped": True, "skip_reason": contract.skip_reason})
             continue
-        cmd = [str(python), str(root / contract.script), *contract.args]
-        code, out = run_command(cmd)
+        cmd = [str(python), str(unpacked / contract.script), *contract.args]
+        code, out = run_command(cmd, cwd=unpacked)
         matched = all(token in out for token in contract.expect_out)
         row = {
             "script": contract.script,
@@ -101,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default="deps-nightly-smoke.json")
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
     args = parser.parse_args(argv)
-    root = args.root or REPO_ROOT
+    root = (args.root or REPO_ROOT).resolve()
 
     table_problems = deps.validate_smoke_contracts(root)
     table_problems += deps.pending_contract_gaps(root)
@@ -141,35 +154,45 @@ def main(argv: list[str] | None = None) -> int:
             "contracts": [],
         }
         try:
-            reset_venv_dir(venv_dir)
-            python = create_venv(venv_dir) / "bin" / "python"
-            code, out = run_command(
-                [str(python), "-m", "pip", "install", "-q", "-r", str(manifest)],
-                timeout=600,
-            )
-            if code != 0:
-                raise RuntimeError(f"pip install failed: {out.strip()[:400]}")
-            for entry in required:
-                top = reverse.get(entry.dist.lower(), entry.dist)
-                code, out = run_command([str(python), "-c", f"import {top}"])
+            with tempfile.TemporaryDirectory(prefix="skill-smoke-") as tmp:
+                unpacked = unpack_archive(skill_id, root, Path(tmp).resolve())
+                reset_venv_dir(venv_dir)
+                python = create_venv(venv_dir) / "bin" / "python"
+                code, out = run_command(
+                    [
+                        str(python),
+                        "-m",
+                        "pip",
+                        "install",
+                        "-q",
+                        "-r",
+                        str(unpacked / "skills" / skill_id / "requirements.txt"),
+                    ],
+                    timeout=600,
+                )
                 if code != 0:
+                    raise RuntimeError(f"pip install failed: {out.strip()[:400]}")
+                for entry in required:
+                    top = reverse.get(entry.dist.lower(), entry.dist)
+                    code, out = run_command([str(python), "-c", f"import {top}"], cwd=unpacked)
+                    if code != 0:
+                        row["ok"] = False
+                        row["errors"].append(f"cannot import {top}: {out.strip()[-400:]}")
+                contract_rows, contract_errors = _contract_rows(python, skill_id, root, unpacked)
+                if contract_errors:
                     row["ok"] = False
-                    row["errors"].append(f"cannot import {top}: {out.strip()[-400:]}")
-            contract_rows, contract_errors = _contract_rows(python, skill_id, root)
-            if contract_errors:
-                row["ok"] = False
-                row["errors"].extend(contract_errors)
-            if contract_rows == [{"contracts_status": "pending_wave2"}]:
-                row["contracts_status"] = "pending_wave2"
-            else:
-                row["contracts"] = contract_rows
-                executed = sum(not contract["skipped"] for contract in contract_rows)
-                if not contract_rows:
-                    row["contracts_status"] = "missing"
-                elif executed == len(contract_rows):
-                    row["contracts_status"] = "executed"
+                    row["errors"].extend(contract_errors)
+                if contract_rows == [{"contracts_status": "pending_wave2"}]:
+                    row["contracts_status"] = "pending_wave2"
                 else:
-                    row["contracts_status"] = "partial" if executed else "skipped"
+                    row["contracts"] = contract_rows
+                    executed = sum(not contract["skipped"] for contract in contract_rows)
+                    if not contract_rows:
+                        row["contracts_status"] = "missing"
+                    elif executed == len(contract_rows):
+                        row["contracts_status"] = "executed"
+                    else:
+                        row["contracts_status"] = "partial" if executed else "skipped"
         except Exception as exc:  # noqa: BLE001 - evidence harness must record
             row["ok"] = False
             row["errors"].append(f"harness error: {exc}")
