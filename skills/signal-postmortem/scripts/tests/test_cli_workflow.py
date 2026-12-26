@@ -147,7 +147,7 @@ def test_recorder_to_analyzer_exports_real_feedback(monkeypatch, tmp_path, capsy
     feedback = read_json(analysis / "weight_feedback_2026-10-04.json")
     assert feedback["generated_at"] == "2026-10-04T12:00:00Z"
     assert feedback["min_sample_threshold"] == 8
-    assert feedback["analysis_period"]["total_postmortems"] == 8
+    assert feedback["analysis_period"] == {"days_back": 30, "total_postmortems": 8}
     assert feedback["confidence"] == "LOW"
     assert len(feedback["skill_adjustments"]) == 1
     adjustment = feedback["skill_adjustments"][0]
@@ -169,11 +169,59 @@ def test_recorder_to_analyzer_exports_real_feedback(monkeypatch, tmp_path, capsy
     )
     summary = (analysis / "postmortem_summary_2026-10-04.md").read_text()
     assert "| Overall Accuracy | 75.0% |" in summary
-    assert "| fictional-breakout | 8 | 75.0% | 25.0% | 5.00% |" in summary
+    assert "| fictional-breakout | 8 | 75.0% | 25.0% | 5.00% | 5.00% |" in summary
     assert "| 2026-09 | 8 | 75.0% |" in summary
     assert "| FALSE_POSITIVE_SEVERE | 2 | 25.0% |" in summary
     assert signals_path.read_bytes() == original
     assert {p.name: p.read_bytes() for p in pm_dir.iterdir()} == before
+
+
+def test_correct_short_signals_report_a_gain_in_their_direction(monkeypatch, tmp_path, capsys):
+    source = tmp_path / "signals.json"
+    write_json(source, [signal(i, predicted_direction="SHORT") for i in range(10)])
+    monkeypatch.setattr(recorder, "fetch_price_data", lambda *args: {"2026-09-07": 95.0})
+    recorded = tmp_path / "recorded"
+    cli(
+        monkeypatch,
+        recorder,
+        "--signals-file",
+        source,
+        "--api-key",
+        "fictional-key",
+        "--output-dir",
+        recorded,
+    )
+    pm_dir = recorded / "postmortems"
+    record = read_json(pm_dir / "pm_sig_0.json")
+    assert record["realized_returns"] == pytest.approx({"5d": -0.05})
+    assert record["outcome_category"] == "TRUE_POSITIVE"
+    output = tmp_path / "analysis"
+    cli(monkeypatch, analyzer, "--postmortems-dir", pm_dir, "--summary", "--output-dir", output)
+    summary = (output / "postmortem_summary_2026-10-04.md").read_text()
+    assert "| Avg Return (5d) | Avg Return in Signal Direction (5d) |" in summary
+    assert "| fictional-breakout | 10 | 100.0% | 0.0% | -5.00% | 5.00% |" in summary
+    capsys.readouterr()
+    cli(monkeypatch, analyzer, "--postmortems-dir", pm_dir, "--output-dir", output)
+    printed = capsys.readouterr().out
+    assert "  Avg Return (5d): -5.00%\n" in printed
+    assert "  Avg Return in Signal Direction (5d): 5.00%\n" in printed
+
+
+@pytest.mark.parametrize("args,days", [((), 90), (("--days-back", 45), 45)])
+def test_weight_feedback_records_the_period_used(monkeypatch, tmp_path, args, days):
+    output = tmp_path / "analysis"
+    cli(
+        monkeypatch,
+        analyzer,
+        "--postmortems-dir",
+        analyzer_fixture(tmp_path),
+        *args,
+        "--generate-weight-feedback",
+        "--output-dir",
+        output,
+    )
+    feedback = read_json(output / "weight_feedback_2026-10-04.json")
+    assert feedback["analysis_period"] == {"days_back": days, "total_postmortems": 1}
 
 
 def test_batch_without_key_skips_all_without_inventing_outcomes(monkeypatch, tmp_path, capsys):

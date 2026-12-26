@@ -267,3 +267,45 @@ def test_latest_flag_cli_errors_without_traceback(tmp_path: Path, capsys) -> Non
     assert captured.out == ""
     assert "Release blocked:" in captured.err
     assert "Traceback" not in captured.err
+
+
+def test_verify_download_checks_only_the_requested_asset(source: Path, capsys) -> None:
+    staged = source / "dist"
+    prepare(source, "v1.2.3", staged)
+    asset = staged / "alpha.skill"
+    (staged / "bravo.skill").unlink()
+    args = ["verify-download", "--asset", str(asset)]
+    assert main(args) == 0
+    assert "alpha.skill: OK" in capsys.readouterr().out
+    asset.write_bytes(b"changed")
+    assert main(args) == 1
+    assert "mismatch" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "problem", ["missing", "unlisted", "duplicate", "malformed", "unsorted", "no_manifest"]
+)
+def test_verify_download_requires_the_named_asset_and_valid_manifest(
+    source: Path, problem: str, capsys
+) -> None:
+    staged = source / "dist"
+    prepare(source, "v1.2.3", staged)
+    asset = staged / "alpha.skill"
+    manifest = staged / "SHA256SUMS"
+    lines = manifest.read_text().splitlines(keepends=True)
+    if problem == "missing":
+        asset.unlink()
+    elif problem == "unlisted":
+        manifest.write_text(lines[1])
+    elif problem == "duplicate":
+        manifest.write_text(lines[0] + lines[0])
+    elif problem == "unsorted":
+        manifest.write_text(lines[1] + lines[0])
+    elif problem == "malformed":
+        manifest.write_text(lines[0] + "invalid\n")
+    else:
+        manifest.unlink()
+    assert main(["verify-download", "--asset", str(asset)]) == 1
+    result = capsys.readouterr()
+    assert "OK" not in result.out
+    assert result.err and "Traceback" not in result.err
