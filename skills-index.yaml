@@ -1194,6 +1194,7 @@ skills:
   - holding_style
   outputs:
   - japan_tax_planning_memo
+  workflows: []
 - id: kanchi-dividend-review-monitor
   display_name: Kanchi Dividend Review Monitor
   category: dividend-income
