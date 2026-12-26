@@ -153,11 +153,14 @@ def _load_events(path):
     head = data.lstrip(b"\xef\xbb\xbf \t\r\n")[:1]
     try:
         if head == b"[":
-            obj = strict_loads_bytes(data)
-            return obj
-        if head == b"{" and b"\n{" not in data.strip():
-            return [strict_loads_bytes(data)]
-        return [strict_loads_bytes(line) for line in data.splitlines() if line.strip()]
+            return strict_loads_bytes(data)
+        if head == b"{":
+            # A pretty-printed object can itself contain lines starting with "{".
+            try:
+                return [strict_loads_bytes(data)]
+            except JsonRejected:
+                pass  # Try JSONL, validating each complete record before import.
+        return [strict_loads_bytes(line) for line in data.splitlines() if line.strip(b" \t")]
     except JsonRejected as exc:
         raise Rejected("input_invalid", str(exc)) from None
 

@@ -275,6 +275,7 @@ portfolio パックには、仮説エクスポート時に必要な `edge-candid
 |---|---|---|---|---|
 | **Dividend Growth Pullback Screener** (`dividend-growth-pullback-screener`) | Use this skill to find high-quality dividend growth stocks (12%+ annual dividend growth, 1.5%+ yield) that are experiencing temporary pullbacks, identified by RSI oversold conditions (RSI ≤40). | `fmp` **required**, `finviz` _recommended_ | workflow_step | production |
 | **Dividend Growth Ranker** (`dividend-growth-ranker`) | Ranks regular dividend growth over four completed calendar years with the fixed G1 rules, auditable exclusions, and up to ten 10% target weights plus a BIL remainder. Offline research screen. | `snapshot_json` **required**, `local_calculation` —, `fmp_mcp` optional | standalone | beta |
+| **Japan Trader Tax Guide** (`japan-trader-tax-guide`) | Educational guide for Japan-resident solo traders holding US stocks and ETFs covering New NISA vs tokutei-kouza placement, 10% US dividend withholding and foreign tax credit interplay, and swing-trade capital-gains basics. Not tax advice. | `local_calculation` — | standalone | beta |
 | **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T6) and convert anomalies into OK/WARN/REVIEW states without auto-selling. | `fmp` _recommended_ | workflow_step | production |
 | **Kanchi Dividend SOP** (`kanchi-dividend-sop`) | Convert Kanchi-style dividend investing into a repeatable US-stock operating procedure. | `fmp` _recommended_ | workflow_step | production |
 | **Kanchi Dividend US Tax Accounting** (`kanchi-dividend-us-tax-accounting`) | Provide US dividend tax and account-location workflow for Kanchi-style income portfolios. | `local_calculation` — | workflow_step | production |
@@ -450,7 +451,7 @@ Core + Satellite の主導線は上記の「おすすめの始め方」にまと
 
 ## カスタマイズと貢献
 - トリガー説明や機能メモを調整する場合は、各フォルダ内の`SKILL.md`を更新してください。ZIP化する際はフロントマター`name`がフォルダ名と一致しているか確認してください。
-- 環境構築、テスト、スキル追加の手順は[貢献ガイド](CONTRIBUTING.md)をご覧ください。投稿前に[行動規範](CODE_OF_CONDUCT.md)と[セキュリティ方針](SECURITY.md)もご確認ください。
+- 環境構築、テスト、スキル追加の手順は[貢献ガイド](CONTRIBUTING.md)をご覧ください。投稿前に[行動規範](CODE_OF_CONDUCT.md)と[セキュリティ方針](SECURITY.md)もご確認ください。 [コミュニティガイドと手順の共有](docs/dev/community.md) · GitHub Discussions（準備中）
 - 変更を配布する場合は、最新の内容を反映した`.skill`ファイルを`skill-packages/`に再生成してください。
   ```bash
   python3 scripts/package_skills.py --skill <skill-name>
@@ -482,6 +483,7 @@ Core + Satellite の主導線は上記の「おすすめの始め方」にまと
 - Claude Skillsローンチ概要: https://www.anthropic.com/news/skills
 - Claude Code Skillsガイド: https://docs.claude.com/en/docs/claude-code/skills
 - Financial Modeling Prep API: https://financialmodelingprep.com/developer/docs
+- 関連リポジトリ（サードパーティ補完ツール）: 米国株ウォッチリストの定期価格アラートには [us-watchlist-alerts](https://github.com/eli-alvarado/us-watchlist-alerts) も参照できます
 
 質問や改善案があればissueを作成するか、各スキルフォルダにメモを残しておくと、後から利用するユーザーにもわかりやすくなります。
 

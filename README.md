@@ -275,6 +275,7 @@ The detailed catalog below is **auto-generated** from `skills-index.yaml` by `sc
 |---|---|---|---|---|
 | **Dividend Growth Pullback Screener** (`dividend-growth-pullback-screener`) | Use this skill to find high-quality dividend growth stocks (12%+ annual dividend growth, 1.5%+ yield) that are experiencing temporary pullbacks, identified by RSI oversold conditions (RSI ≤40). | `fmp` **required**, `finviz` _recommended_ | workflow_step | production |
 | **Dividend Growth Ranker** (`dividend-growth-ranker`) | Ranks regular dividend growth over four completed calendar years with the fixed G1 rules, auditable exclusions, and up to ten 10% target weights plus a BIL remainder. Offline research screen. | `snapshot_json` **required**, `local_calculation` —, `fmp_mcp` optional | standalone | beta |
+| **Japan Trader Tax Guide** (`japan-trader-tax-guide`) | Educational guide for Japan-resident solo traders holding US stocks and ETFs covering New NISA vs tokutei-kouza placement, 10% US dividend withholding and foreign tax credit interplay, and swing-trade capital-gains basics. Not tax advice. | `local_calculation` — | standalone | beta |
 | **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T6) and convert anomalies into OK/WARN/REVIEW states without auto-selling. | `fmp` _recommended_ | workflow_step | production |
 | **Kanchi Dividend SOP** (`kanchi-dividend-sop`) | Convert Kanchi-style dividend investing into a repeatable US-stock operating procedure. | `fmp` _recommended_ | workflow_step | production |
 | **Kanchi Dividend US Tax Accounting** (`kanchi-dividend-us-tax-accounting`) | Provide US dividend tax and account-location workflow for Kanchi-style income portfolios. | `local_calculation` — | workflow_step | production |
@@ -479,7 +480,7 @@ not beginner trading steps. See the [Skill Automation Quickstart](docs/dev/skill
 
 ## Customization & Contribution
 - Update `SKILL.md` files to tweak trigger descriptions or capability notes; ensure the frontmatter name matches the folder name when zipping.
-- See the [contribution guide](CONTRIBUTING.md) for setup, tests and adding skills. Read the [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md) before posting.
+- See the [contribution guide](CONTRIBUTING.md) for setup, tests and adding skills. Read the [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md) before posting. [Community guidelines and workflow sharing](docs/dev/community.md) · GitHub Discussions (planned)
 - When distributing updates, regenerate the matching `.skill` file in `skill-packages/` so web-app users get the latest version:
   ```bash
   python3 scripts/package_skills.py --skill <skill-name>
@@ -531,6 +532,7 @@ For each skill's FMP, FINVIZ Elite and Alpaca requirements, see the [API Require
 - Claude Skills launch overview: https://www.anthropic.com/news/skills
 - Claude Code Skills how-to: https://docs.claude.com/en/docs/claude-code/skills
 - Financial Modeling Prep API: https://financialmodelingprep.com/developer/docs
+- See also (complementary third-party repo): for timer-driven US watchlist price alerts, see [us-watchlist-alerts](https://github.com/eli-alvarado/us-watchlist-alerts)
 
 Questions or suggestions? Open an issue or include guidance alongside the relevant skill folder so future users know how to get the most from these trading assistants.
 

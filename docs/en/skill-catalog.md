@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 87 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 88 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -81,6 +81,7 @@ A comprehensive catalog of all 87 Claude Trading Skills organized by category. B
 | `fxmacrodata-calendar` | `standalone` | Fetches official macro calendar data directly for event-risk planning. |
 | `ibd-distribution-day-monitor` | `standalone` | Runs an independent distribution-day risk assessment for QQQ or SPY. |
 | `institutional-flow-tracker` | `standalone` | Produces an independent institutional ownership and flow assessment on demand. |
+| `japan-trader-tax-guide` | `standalone` | Educational Japan tax-planning reference for solo traders holding US stocks; no workflow handoff or broker execution. |
 | `kanchi-dividend-review-monitor` | `workflow_step` | — |
 | `kanchi-dividend-sop` | `workflow_step` | — |
 | `kanchi-dividend-us-tax-accounting` | `workflow_step` | — |
@@ -233,6 +234,7 @@ A comprehensive catalog of all 87 Claude Trading Skills organized by category. B
 | **Kanchi Dividend SOP** | Converts Kanchi-style 5-step dividend investing into a repeatable US-stock workflow. Screening, quality checks, valuation mapping, profit filters, pullback entry planning | <span class="badge badge-optional">FMP Recommended</span> |
 | **Kanchi Dividend Review Monitor** | Forced-review anomaly detection for T1-T6 triggers with deterministic OK/WARN/REVIEW outputs. Local rule-engine script with unit tests for trigger boundaries | <span class="badge badge-optional">FMP Recommended</span> |
 | **Kanchi Dividend US Tax Accounting** | US dividend tax classification and account-location workflow. Qualified vs ordinary assumptions, holding-period checks, and account placement tradeoffs | <span class="badge badge-free">No API</span> |
+| **[Japan Trader Tax Guide]({{ '/en/skills/japan-trader-tax-guide/' | relative_url }})** | Educational guide for Japan-resident solo traders holding US stocks: New NISA vs 特定口座, 10% US withholding and 外国税額控除, and swing-trade capital-gains basics (not tax advice). Beta | <span class="badge badge-free">No API</span> |
 
 ---
 
@@ -424,5 +426,6 @@ A comprehensive catalog of all 87 Claude Trading Skills organized by category. B
 | Exit Manager | -- | -- | -- |
 | Trading Strategy Auditor | -- | -- | -- |
 | Strategy Research Journal | -- | -- | -- |
+| Japan Trader Tax Guide | -- | -- | -- |
 
 "--" means not required. "Required" means the skill cannot run without that provider; "Recommended" means the provider is the preferred path but a fallback exists; "Optional" means it only enhances functionality.

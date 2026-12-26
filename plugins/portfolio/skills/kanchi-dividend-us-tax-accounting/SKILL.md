@@ -120,3 +120,4 @@ Use this minimum rhythm:
 - `references/qualified-dividend-checklist.md`: classification and holding-period checks.
 - `references/account-location-matrix.md`: placement matrix by account type and instrument.
 - `references/annual-tax-memo-template.md`: reusable memo structure.
+- Related skill: `japan-trader-tax-guide` for Japan-resident solo traders holding US stocks (New NISA vs 特定口座, 10% US withholding, and 外国税額控除).
