@@ -34,6 +34,7 @@ futures-position-sizer,excluded,ineligible,,unavailable,No required third-party 
 fxmacrodata-calendar,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 ibd-distribution-day-monitor,smoke,ibd_monitor.py --help,,unavailable,
 institutional-flow-tracker,smoke,track_institutional_flow.py --help,,unavailable,
+japan-trader-tax-guide,excluded,no script,,unavailable,No executable script for a CLI smoke.
 kanchi-dividend-review-monitor,smoke,ineligible,test_kanchi_public_fictional_cli_contract[kanchi-dividend-review-monitor],excluded-personal,
 kanchi-dividend-sop,smoke,build_entry_signals.py --help,,unavailable,
 kanchi-dividend-us-tax-accounting,smoke,ineligible,test_kanchi_public_fictional_cli_contract[kanchi-dividend-us-tax-accounting],excluded-personal,
