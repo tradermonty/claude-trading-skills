@@ -591,3 +591,28 @@ jobs:
       - name: Run cross-platform regression tests
         shell: bash
         run: python -m pytest scripts/tests/test_compat_regressions.py
+
+  required-ci:
+    name: Required CI
+    if: always() && github.event_name == 'pull_request'
+    needs:
+      - lint
+      - docs-cli-examples
+      - discover-tests
+      - test
+      - coverage
+      - metadata
+      - workflow-replay
+      - market-calendar-compat
+      - security
+      - supply-chain
+      - dependency-review
+      - compat-smoke
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require all blocking jobs to succeed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          jq -e 'length > 0 and all(.[]; . == "success")' <<< "$RESULTS"

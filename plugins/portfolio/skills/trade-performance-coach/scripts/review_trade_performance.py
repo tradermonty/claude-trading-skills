@@ -110,7 +110,10 @@ def load_record(path: Path) -> dict[str, Any]:
                 f"pip install -r {Path(__file__).resolve().parents[1] / 'requirements.txt'} "
                 "or supply the record as JSON"
             ) from exc
-        data = yaml.safe_load(text)
+        try:
+            data = yaml.safe_load(text)
+        except yaml.YAMLError as exc:
+            raise ValueError(f"{path}: invalid YAML") from exc
     else:
         data = json.loads(text)
     if not isinstance(data, dict):
@@ -138,6 +141,8 @@ def number(value: Any) -> float | None:
             return None
         result = float(value)
     except (TypeError, ValueError, OverflowError, InvalidOperation):
+        return None
+    if result == 0 and exact != 0:
         return None
     return result if math.isfinite(result) and result >= 0 else None
 
@@ -170,11 +175,92 @@ def validate_numeric_inputs(record: dict[str, Any]) -> None:
 
 
 def boolish(value: Any) -> bool:
-    if isinstance(value, bool):
-        return value
+    if value is None:
+        return False
+    if isinstance(value, (bool, int)) and value in (0, 1):
+        return bool(value)
     if isinstance(value, str):
-        return value.strip().lower() in {"1", "true", "yes", "y"}
-    return bool(value)
+        tag = value.strip().lower()
+        if tag in {"1", "true", "yes", "y"}:
+            return True
+        if tag in {"0", "false", "no", "n"}:
+            return False
+    raise ValueError("expected a boolean flag")
+
+
+def validate_record(record: dict[str, Any]) -> None:
+    for section in (
+        "planned",
+        "actual",
+        "risk_plan",
+        "monthly",
+        "postmortem",
+        "journal",
+        "summary",
+    ):
+        if record.get(section) is not None and not isinstance(record[section], dict):
+            raise ValueError(f"{section} must be an object")
+    for section, fields in {
+        "planned": ("setup_confirmed", "thesis_recorded_before_entry"),
+        "actual": (
+            "entry_before_confirmation",
+            "traded_against_regime",
+            "stop_moved",
+            "stop_move_planned",
+            "premature_exit",
+            "hesitated",
+        ),
+    }.items():
+        for field in fields:
+            try:
+                boolish(deep_get(record, section, field))
+            except ValueError as exc:
+                raise ValueError(f"{section}.{field}: {exc}") from exc
+    if record.get("review_type") not in (
+        None,
+        "single_trade",
+        "partial_close",
+        "monthly_aggregate",
+    ):
+        raise ValueError("invalid review_type")
+    outcome = record.get("outcome") or deep_get(record, "summary", "outcome", default="unknown")
+    if outcome not in (
+        "win",
+        "loss",
+        "breakeven",
+        "open",
+        "mixed",
+        "unknown",
+        "TRUE_POSITIVE",
+        "FALSE_POSITIVE",
+        "FALSE_POSITIVE_SEVERE",
+        "REGIME_MISMATCH",
+        "NEUTRAL",
+    ):
+        raise ValueError("invalid outcome")
+    if deep_get(record, "postmortem", "root_cause") not in (
+        None,
+        "thesis_quality",
+        "execution",
+        "risk_sizing",
+        "market_environment",
+        "rule_violation",
+        "randomness",
+        "unknown",
+    ):
+        raise ValueError("invalid postmortem.root_cause")
+    validate_numeric_inputs(record)
+
+
+def report_filename(name: str) -> str:
+    if (
+        not name.endswith(".json")
+        or len(name) <= 5
+        or name.startswith(".")
+        or re.search(r"[\\/:\x00-\x1f]", name)
+    ):
+        raise ValueError("expected a plain .json filename without directory components")
+    return name
 
 
 def collect_text(record: dict[str, Any]) -> str:
@@ -201,7 +287,7 @@ def collect_text(record: dict[str, Any]) -> str:
 def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
     findings: list[Finding] = []
     thesis_recorded = deep_get(record, "planned", "thesis_recorded_before_entry")
-    if thesis_recorded is False:
+    if thesis_recorded is not None and not boolish(thesis_recorded):
         findings.append(
             Finding(
                 "pre_entry_thesis_record",
@@ -233,7 +319,7 @@ def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
     entry_before_confirmation = boolish(
         deep_get(record, "actual", "entry_before_confirmation", default=False)
     )
-    if entry_before_confirmation or setup_confirmed is False:
+    if entry_before_confirmation or (setup_confirmed is not None and not boolish(setup_confirmed)):
         findings.append(
             Finding(
                 "setup_confirmation",
@@ -631,7 +717,7 @@ def next_session_rules(
 
 
 def build_review(record: dict[str, Any], source_records: list[str]) -> dict[str, Any]:
-    validate_numeric_inputs(record)
+    validate_record(record)
     process = evaluate_process_adherence(record)
     risk_notes = evaluate_risk_discipline(record)
     execution = evaluate_execution_quality(record)
@@ -783,7 +869,7 @@ def main(argv: list[str] | None = None) -> int:
         "--input",
         action="append",
         required=True,
-        help="Input JSON/YAML record. Can be passed multiple times.",
+        help="Input JSON/YAML record. Use one pre-aggregated record for monthly reviews.",
     )
     parser.add_argument(
         "--output-dir",
@@ -798,46 +884,31 @@ def main(argv: list[str] | None = None) -> int:
     input_paths = [Path(p) for p in args.input]
     try:
         records = [load_record(path) for path in input_paths]
-        for source_record in records:
-            validate_numeric_inputs(source_record)
+        if len(records) != 1:
+            for source_record in records:
+                validate_record(source_record)
+            raise ValueError("supply a single pre-aggregated monthly record for multiple trades")
+        report = build_review(records[0], [input_paths[0].as_posix()])
+        default_name = f"trade_performance_coach_{report['review_id']}.json"
+        name = report_filename(default_name if args.json_name is None else args.json_name)
+        out_dir = Path(args.output_dir)
+        json_path = out_dir / name
+        md_path = json_path.with_suffix(".md")
+        for target in [json_path, md_path] if args.markdown else [json_path]:
+            if target.is_symlink() or (
+                target.exists() and (not target.is_file() or target.samefile(input_paths[0]))
+            ):
+                raise ValueError("output must be a regular file distinct from the input")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        if args.markdown:
+            md_path.write_text(render_markdown(report), encoding="utf-8")
     except MissingDependencyError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    if len(input_paths) == 1:
-        record = records[0]
-    else:
-        # Medium 1 (2026-05-24 PR-F review): multi-input mode currently wraps records
-        # without aggregating process/risk/text per trade — the analysis is therefore
-        # shallow. Warn loudly so users supply a pre-aggregated monthly JSON when they
-        # want accurate monthly analysis. A full aggregate_monthly_inputs() implementation
-        # is tracked as follow-up.
-        print(
-            "warning: multi-input mode wraps records without aggregating process/risk/text per trade. "
-            "Pass a single pre-aggregated monthly JSON (with monthly.trades_summary, etc.) for accurate "
-            "monthly analysis. See follow-up: trade-performance-coach: implement multi-input aggregate logic.",
-            file=sys.stderr,
-        )
-        # Monthly aggregate wrapper for multiple records.
-        record = {
-            "review_type": "monthly_aggregate",
-            "trade_id": "monthly_aggregate",
-            "outcome": "mixed",
-            "monthly": {"trades": records},
-            "journal": {"reflection": "Multiple records supplied for aggregate review."},
-        }
-    report = build_review(record, [p.as_posix() for p in input_paths])
-
-    out_dir = Path(args.output_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    json_name = args.json_name or f"trade_performance_coach_{report['review_id']}.json"
-    json_path = out_dir / json_name
-    json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    if args.markdown:
-        md_path = out_dir / json_name.replace(".json", ".md")
-        md_path.write_text(render_markdown(report), encoding="utf-8")
     if args.stdout:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:

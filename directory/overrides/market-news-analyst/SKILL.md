@@ -1,17 +1,17 @@
 ---
 name: market-news-analyst
-description: This skill should be used when analyzing recent market-moving news events and their impact on equity markets and commodities. Use this skill when the user requests analysis of major financial news from the past 10 days, wants to understand market reactions to monetary policy decisions (FOMC, ECB, BOJ), needs assessment of geopolitical events' impact on commodities, or requires comprehensive review of earnings announcements from mega-cap stocks. The skill automatically collects news using WebSearch/WebFetch tools and produces impact-ranked analysis reports. All analysis thinking and output are conducted in English.
+description: This skill should be used when analyzing recent market-moving news events and their impact on equity markets and commodities. Use this skill when the user requests analysis of major financial news from the past 10 days, wants to understand market reactions to monetary policy decisions (FOMC, ECB, BOJ), needs assessment of geopolitical events' impact on commodities, or requires comprehensive review of earnings announcements from mega-cap stocks. The skill automatically collects news using WebSearch and produces impact-ranked analysis reports. All analysis thinking and output are conducted in English.
 ---
 
 # Market News Analyst
 
 ## Overview
 
-This skill enables comprehensive analysis of market-moving news events from the past 10 days, focusing on their impact on US equity markets and commodities. The skill automatically collects news from trusted sources using WebSearch and WebFetch tools, evaluates market impact magnitude, analyzes actual market reactions, and produces structured English reports ranked by market impact significance.
+This skill enables comprehensive analysis of market-moving news events from the past 10 days, focusing on their impact on US equity markets and commodities. The skill automatically collects news from trusted sources using WebSearch, evaluates market impact magnitude, analyzes actual market reactions, and produces structured English reports ranked by market impact significance.
 
 ## Prerequisites
 
-- **Tools:** WebSearch and WebFetch tools must be available for news collection
+- **Tools:** WebSearch must be available for news collection
 - **API Keys:** None required (uses built-in web search capabilities)
 - **Knowledge:** Familiarity with financial markets terminology is helpful but not required
 
@@ -39,9 +39,15 @@ Example user requests:
 
 Follow this structured 6-step workflow when analyzing market news:
 
-### Step 1: News Collection via WebSearch/WebFetch
+### Step 1: News Collection via WebSearch
 
 **Objective:** Gather comprehensive news from the past 10 days covering major market-moving events.
+
+If WebSearch is unavailable or no in-window event can be verified,
+stop before ranking and explain the coverage gap. Distinguish a failed search
+from a completed search with no qualifying events. For partial coverage, list
+the missing sources. Keep events without verifiable price or breadth data
+unscored and outside the rankings. Never substitute a zero for missing data.
 
 **Search Strategy:**
 
@@ -72,13 +78,13 @@ Execute parallel WebSearch queries covering different news categories:
 - Target: Large corporate events beyond mega-caps
 
 **Recommended News Sources (Priority Order):**
-1. Official sources: FederalReserve.gov, SEC.gov (EDGAR), Treasury.gov, BLS.gov
+1. Official sources: Federal Reserve, SEC (EDGAR), US Treasury, Bureau of Labor Statistics
 2. Tier 1 financial news: Bloomberg, Reuters, Wall Street Journal, Financial Times
 3. Specialized: CNBC (real-time), MarketWatch (summaries), S&P Global Platts (commodities)
 
 **Search Execution:**
 - Use WebSearch for broad topic searches
-- Use WebFetch for specific URLs from official sources or major news outlets
+- Verify the original articles and releases from official sources or major news outlets
 - Collect publication dates to ensure news is within 10-day window
 - Capture: Event date, source, headline, key details, market context (pre-market, trading hours, after-hours)
 
@@ -130,16 +136,25 @@ Compare collected news against historical patterns to:
 
 ### Step 3: Impact Magnitude Assessment
 
-**Objective:** Rank each news event by market impact significance.
+**Objective:** Rank events with complete, verified inputs by market impact significance.
+
+Keep events without verifiable price or breadth data unscored and outside the rankings.
+If any required input is missing, do not estimate it or substitute zero. List each
+excluded event and the missing input separately from the rankings.
 
 **Impact Assessment Framework:**
 
-For each news item, evaluate across three dimensions: Read `references/impact_assessment_framework.md` (section "Step 3 detail: Impact Assessment Framework") when scoring events. It holds the three dimensions (asset price impact, breadth, forward-looking significance) with their thresholds.
+Evaluate eligible events across three dimensions: Read `references/impact_assessment_framework.md` (section "Step 3 detail: Impact Assessment Framework") when scoring events. It holds the three dimensions (asset price impact, breadth, forward-looking significance) with their thresholds.
 
 **Impact Score Calculation:**
 
-```
-Impact Score = (Price Impact Score × Breadth Multiplier) + Forward-Looking Modifier
+Impact Score = (Price Impact Score × Breadth Multiplier) × Forward Modifier
+
+Forward Modifier (1 + percentage change):
+Regime Change +50% → 1.5, Trend Confirmation +25% → 1.25,
+Isolated Event 0% → 1.0, Contrary Signal -25% → 0.75
+
+For example, a base score of 30 with Trend Confirmation gives 30 × 1.25 = 37.5.
 
 Price Impact Score:
 - Severe: 10 points
@@ -147,12 +162,14 @@ Price Impact Score:
 - Moderate: 4 points
 - Minor: 2 points
 - Negligible: 1 point
-```
 
 Read `references/impact_assessment_framework.md` (section "Step 3 detail: Example Calculations") for worked impact score examples (FOMC, NVIDIA earnings, geopolitical flare-up, single stock).
 
 **Ranking:**
-After scoring all news items, rank from highest to lowest impact score. This determines report ordering.
+Rank only scored events from highest to lowest impact score.
+If no verified event can be scored, return an empty ranking and explain which
+inputs were missing. For example, if one event scores 20 and another lacks
+breadth data, rank only the first. If the first also lacks price data, rank neither.
 
 ### Step 4: Market Reaction Analysis
 
@@ -301,13 +318,13 @@ Read `references/reference_index.md` for a description of what each reference fi
 
 - All analysis thinking must be conducted in English
 - All output Markdown files must be in English
-- Use WebSearch and WebFetch tools to collect news automatically
+- Use WebSearch to collect news automatically
 - Focus on trusted news sources as defined in references
-- Rank events by impact score (price impact × breadth × forward significance)
+- Rank events by impact score (price impact × breadth × forward factor)
 - Target analysis period: Past 10 days from current date
 - Emphasize US equity markets and commodities as primary analysis subjects
 - FOMC and other central bank policy decisions receive highest priority analysis
 - Distinguish between correlation and causation rigorously
-- Quantify all market reactions with specific percentages
+- Quantify verified market reactions with specific percentages
 - Load appropriate reference files based on news types collected
 - Generate comprehensive reports ranked by market impact (highest impact first)

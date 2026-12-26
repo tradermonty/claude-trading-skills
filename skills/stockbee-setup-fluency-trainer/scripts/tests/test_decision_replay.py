@@ -1102,6 +1102,7 @@ def test_as_of_unverified_when_close_differs_or_bar_missing(env):
     _c, _o, _e, sid = env.replay()
     answers = env.answers(env.blind(sid), {"ZZEN": "enter"})
     drift = _load("prices_bull.json")
+    drift["prices"]["ZZEN"][2]["high"] = 104.0
     drift["prices"]["ZZEN"][2]["close"] = 104.0  # decision-day close 4% away from snapshot.price
     assert env.reveal(sid, answers, _write(env.tmp / "drift.json", drift))[0] == 0
     case = env.reveal_payload()["cases"][0]

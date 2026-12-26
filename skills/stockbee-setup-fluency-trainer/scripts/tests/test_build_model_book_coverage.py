@@ -1240,3 +1240,56 @@ def test_default_model_book_and_parser_defaults():
     assert args.horizons == "3,5"
     assert args.max_api_calls == 200
     assert args.history_days == 80
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"date": "2026-02-29"},
+        {"close": True},
+        {"close": "NaN", "adjClose": 99},
+        {"low": -1},
+        {"high": "inf"},
+        {"open": 10**400},
+    ],
+)
+def test_strict_update_does_not_shift_window(change):
+    with pytest.raises(ValueError):
+        bmb.normalize_price_bars(
+            [{"date": "2026-01-01", "close": 100, **change}, {"date": "2026-01-02", "close": 101}],
+            strict=True,
+        )
+
+
+def test_window_uses_future_sessions_and_rejects_overflow():
+    bars = bmb.normalize_price_bars(
+        [
+            {"date": "2026-01-02", "close": 200},
+            {"date": "2026-01-05", "close": 105, "high": 110, "low": 95},
+            {"date": "2026-01-06", "close": None, "adjClose": 104},
+        ],
+        strict=True,
+    )
+    record = {"setup_date": "2026-01-02", "entry_reference": 100, "stop_reference": 95}
+    result = bmb.calculate_window_outcome(record, bars, 2)
+    assert (result["forward_return_pct"], result["mfe_pct"], result["mae_pct"]) == (4, 10, -5)
+    assert result["stop_hit_date"] == "2026-01-05"
+    with pytest.raises(ValueError):
+        bmb.calculate_window_outcome(record, bars, 0)
+    record["entry_reference"] = 1e-308
+    assert bmb.calculate_window_outcome(record, bars, 2)["matured"] is False
+
+
+@pytest.mark.parametrize(
+    "bad", [{"high": 99}, {"low": 101}, {"date": "2026-02-30"}, {"close": "inf"}]
+)
+def test_invalid_update_preserves_book(tmp_path, bad):
+    book = tmp_path / "book.jsonl"
+    bmb.save_model_book(book, [bmb.make_record(cand(symbol="AAA"))])
+    before = book.read_bytes()
+    prices = tmp_path / "prices.json"
+    prices.write_text(json.dumps({"AAA": [{"date": "2026-06-29", "close": 100, **bad}]}))
+    out = tmp_path / "reports"
+    assert bmb.main(update_argv(book, out) + ["--prices-json", str(prices)]) == 2
+    assert book.read_bytes() == before
+    assert not out.exists()

@@ -1,12 +1,12 @@
 # Impact Assessment Framework
 
-Step 3 detail, moved verbatim from `SKILL.md`.
+Step 3 detail for `SKILL.md`.
 
 ## Step 3 detail: Impact Assessment Framework
 
 **1. Asset Price Impact (Primary Factor):**
 
-Measure actual or estimated price movements:
+Measure verified price movements:
 
 **Equity Markets:**
 - Index-level: S&P 500, Nasdaq 100, Dow Jones

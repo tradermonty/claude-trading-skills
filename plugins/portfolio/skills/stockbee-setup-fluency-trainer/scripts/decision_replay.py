@@ -1331,7 +1331,7 @@ def _load_prices_checked(path: Path) -> tuple[str, dict[str, list]]:
     """Load offline prices, failing with ReplayError on bad bytes, JSON or bar dates."""
     try:
         raw = path.read_bytes()
-        prices = load_prices_json(path)
+        prices = load_prices_json(path, strict=True)
     except OSError as exc:
         raise ReplayError(f"cannot read prices JSON {path}: {exc.strerror or exc}") from exc
     except (ValueError, TypeError, AttributeError) as exc:

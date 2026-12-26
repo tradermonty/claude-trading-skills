@@ -451,7 +451,7 @@ Core + Satellite の主導線は上記の「おすすめの始め方」にまと
 
 ## カスタマイズと貢献
 - トリガー説明や機能メモを調整する場合は、各フォルダ内の`SKILL.md`を更新してください。ZIP化する際はフロントマター`name`がフォルダ名と一致しているか確認してください。
-- 環境構築、テスト、スキル追加の手順は[貢献ガイド](CONTRIBUTING.md)をご覧ください。投稿前に[行動規範](CODE_OF_CONDUCT.md)と[セキュリティ方針](SECURITY.md)もご確認ください。
+- 環境構築、テスト、スキル追加の手順は[貢献ガイド](CONTRIBUTING.md)をご覧ください。投稿前に[行動規範](CODE_OF_CONDUCT.md)と[セキュリティ方針](SECURITY.md)もご確認ください。 [コミュニティガイドと手順の共有](docs/dev/community.md) · GitHub Discussions（準備中）
 - 変更を配布する場合は、最新の内容を反映した`.skill`ファイルを`skill-packages/`に再生成してください。
   ```bash
   python3 scripts/package_skills.py --skill <skill-name>
@@ -483,6 +483,7 @@ Core + Satellite の主導線は上記の「おすすめの始め方」にまと
 - Claude Skillsローンチ概要: https://www.anthropic.com/news/skills
 - Claude Code Skillsガイド: https://docs.claude.com/en/docs/claude-code/skills
 - Financial Modeling Prep API: https://financialmodelingprep.com/developer/docs
+- 関連リポジトリ（サードパーティ補完ツール）: 米国株ウォッチリストの定期価格アラートには [us-watchlist-alerts](https://github.com/eli-alvarado/us-watchlist-alerts) も参照できます
 
 質問や改善案があればissueを作成するか、各スキルフォルダにメモを残しておくと、後から利用するユーザーにもわかりやすくなります。
 

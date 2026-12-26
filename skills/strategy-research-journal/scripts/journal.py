@@ -153,11 +153,14 @@ def _load_events(path):
     head = data.lstrip(b"\xef\xbb\xbf \t\r\n")[:1]
     try:
         if head == b"[":
-            obj = strict_loads_bytes(data)
-            return obj
-        if head == b"{" and b"\n{" not in data.strip():
-            return [strict_loads_bytes(data)]
-        return [strict_loads_bytes(line) for line in data.splitlines() if line.strip()]
+            return strict_loads_bytes(data)
+        if head == b"{":
+            # A pretty-printed object can itself contain lines starting with "{".
+            try:
+                return [strict_loads_bytes(data)]
+            except JsonRejected:
+                pass  # Try JSONL, validating each complete record before import.
+        return [strict_loads_bytes(line) for line in data.splitlines() if line.strip(b" \t")]
     except JsonRejected as exc:
         raise Rejected("input_invalid", str(exc)) from None
 
@@ -245,9 +248,11 @@ def _parse_period(text):
 
 def cmd_query(args):
     journal = store.read_journal(args.journal)
-    tried = _load_json_file(args.tried_params) if args.tried_params else None
-    if tried is not None and not isinstance(tried, dict):
-        raise Rejected("input_invalid", "--tried-params needs a JSON object")
+    tried = None
+    if args.tried_params is not None:
+        tried = _load_json_file(args.tried_params)
+        if not isinstance(tried, dict):
+            raise Rejected("input_invalid", "--tried-params needs a JSON object")
     result = views.run_query(
         journal,
         family=args.family,

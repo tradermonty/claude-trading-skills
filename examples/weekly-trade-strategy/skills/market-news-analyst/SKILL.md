@@ -120,15 +120,19 @@ Compare collected news against historical patterns to:
 
 ### Step 3: Impact Magnitude Assessment
 
-**Objective:** Rank each news event by market impact significance.
+**Objective:** Rank events with complete, verified inputs by market impact significance.
+
+Keep events without verifiable price or breadth data unscored and outside the rankings.
+If any required input is missing, do not estimate it or substitute zero. List each
+excluded event and the missing input separately from the rankings.
 
 **Impact Assessment Framework:**
 
-For each news item, evaluate across three dimensions:
+Evaluate eligible events across three dimensions:
 
 **1. Asset Price Impact (Primary Factor):**
 
-Measure actual or estimated price movements:
+Measure verified price movements:
 
 **Equity Markets:**
 - Index-level: S&P 500, Nasdaq 100, Dow Jones
@@ -212,7 +216,11 @@ Consider future implications:
 **Impact Score Calculation:**
 
 ```
-Impact Score = (Price Impact Score × Breadth Multiplier) + Forward-Looking Modifier
+Impact Score = (Price Impact Score × Breadth Multiplier) × Forward Modifier
+
+Forward Modifier (1 + percentage change):
+Regime Change +50% → 1.5, Trend Confirmation +25% → 1.25,
+Isolated Event 0% → 1.0, Contrary Signal -25% → 0.75
 
 Price Impact Score:
 - Severe: 10 points
@@ -249,7 +257,10 @@ Price Impact Score:
 - **Score: (7 × 1) × 1.0 = 7**
 
 **Ranking:**
-After scoring all news items, rank from highest to lowest impact score. This determines report ordering.
+Rank only scored events from highest to lowest impact score.
+If no verified event can be scored, return an empty ranking and explain which
+inputs were missing. For example, if one event scores 20 and another lacks
+breadth data, rank only the first. If the first also lacks price data, rank neither.
 
 ### Step 4: Market Reaction Analysis
 
@@ -704,7 +715,7 @@ When conducting market news analysis:
 - All output Markdown files must be in English
 - Use WebSearch and WebFetch tools to collect news automatically
 - Focus on trusted news sources as defined in references
-- Rank events by impact score (price impact × breadth × forward significance)
+- Rank events by impact score (price impact × breadth × forward factor)
 - Target analysis period: Past 10 days from current date
 - Emphasize US equity markets and commodities as primary analysis subjects
 - FOMC and other central bank policy decisions receive highest priority analysis

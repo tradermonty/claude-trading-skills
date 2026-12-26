@@ -1,5 +1,6 @@
 """Tests for Leading Stock Calculator"""
 
+import pytest
 from calculators.leading_stock_calculator import (
     CANDIDATE_POOL,
     DEFAULT_LEADING_ETFS,
@@ -269,3 +270,43 @@ class TestPoolBreadth:
         assert result["pool_breadth"]["far_below_pct"] == 75.0
         assert result["score"] == 50
         assert result["signal"].startswith("WARNING")
+
+    @pytest.mark.parametrize("field", ["price", "yearHigh"])
+    @pytest.mark.parametrize(
+        "invalid", [float("nan"), float("inf"), float("-inf"), True, None, "100"]
+    )
+    def test_invalid_candidate_is_equivalent_to_missing(self, field, invalid):
+        quotes = {
+            s: {"price": 100 if i < 10 else 50, "yearHigh": 100}
+            for i, s in enumerate(CANDIDATE_POOL[:-1])
+        }
+        histories = {s: [{"close": 100, "high": 100}] * 60 for s in CANDIDATE_POOL}
+
+        def evaluate():
+            selected = select_dynamic_basket(quotes)
+            return calculate_leading_stock_health(
+                quotes, histories, etf_list=selected, pool_quotes=quotes
+            )
+
+        expected = evaluate()
+        assert expected["score"] == 19
+        assert expected["pool_breadth"]["far_below_pct"] == 47.4
+        quotes[CANDIDATE_POOL[-1]] = {"price": 200, "yearHigh": 100, field: invalid}
+        assert evaluate() == expected
+        assert CANDIDATE_POOL[-1] not in select_dynamic_basket(quotes, top_n=20)
+
+    def test_invalid_pool_does_not_reenter_through_default_basket(self):
+        quotes = {s: {"price": float("nan"), "yearHigh": 100} for s in CANDIDATE_POOL}
+        basket = select_dynamic_basket(quotes)
+        assert basket == DEFAULT_LEADING_ETFS
+        result = calculate_leading_stock_health(quotes, {}, etf_list=basket, pool_quotes=quotes)
+        assert result["pool_breadth"]["pool_size"] == 0
+        assert not result["data_available"]
+        assert result["etfs_evaluated"] == 0
+        assert result["signal"] == "INSUFFICIENT DATA"
+
+    def test_fixed_basket_does_not_require_pool_fields(self):
+        quotes = {s: {"price": 100} for s in DEFAULT_LEADING_ETFS}
+        result = calculate_leading_stock_health(quotes, {}, etf_list=DEFAULT_LEADING_ETFS)
+        assert result["pool_breadth"] is None
+        assert result["etfs_evaluated"] == len(DEFAULT_LEADING_ETFS)

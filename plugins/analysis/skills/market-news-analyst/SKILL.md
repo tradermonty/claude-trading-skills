@@ -43,6 +43,13 @@ Follow this structured 6-step workflow when analyzing market news:
 
 **Objective:** Gather comprehensive news from the past 10 days covering major market-moving events.
 
+In the multi-asset daily workflow, use `hot_themes` to focus the search.
+If WebSearch or WebFetch is unavailable or no in-window event can be verified,
+stop before ranking and explain the coverage gap. Distinguish a failed search
+from a completed search with no qualifying events. For partial coverage, list
+the missing sources. Keep events without verifiable price or breadth data
+unscored and outside the rankings. Never substitute a zero for missing data.
+
 **Search Strategy:**
 
 Execute parallel WebSearch queries covering different news categories:
@@ -130,16 +137,24 @@ Compare collected news against historical patterns to:
 
 ### Step 3: Impact Magnitude Assessment
 
-**Objective:** Rank each news event by market impact significance.
+**Objective:** Rank events with complete, verified inputs by market impact significance.
+
+Keep events without verifiable price or breadth data unscored and outside the rankings.
+If any required input is missing, do not estimate it or substitute zero. List each
+excluded event and the missing input separately from the rankings.
 
 **Impact Assessment Framework:**
 
-For each news item, evaluate across three dimensions: Read `references/impact_assessment_framework.md` (section "Step 3 detail: Impact Assessment Framework") when scoring events. It holds the three dimensions (asset price impact, breadth, forward-looking significance) with their thresholds.
+Evaluate eligible events across three dimensions: Read `references/impact_assessment_framework.md` (section "Step 3 detail: Impact Assessment Framework") when scoring events. It holds the three dimensions (asset price impact, breadth, forward-looking significance) with their thresholds.
 
 **Impact Score Calculation:**
 
 ```
-Impact Score = (Price Impact Score × Breadth Multiplier) + Forward-Looking Modifier
+Impact Score = (Price Impact Score × Breadth Multiplier) × Forward Modifier
+
+Forward Modifier (1 + percentage change):
+Regime Change +50% → 1.5, Trend Confirmation +25% → 1.25,
+Isolated Event 0% → 1.0, Contrary Signal -25% → 0.75
 
 Price Impact Score:
 - Severe: 10 points
@@ -152,7 +167,10 @@ Price Impact Score:
 Read `references/impact_assessment_framework.md` (section "Step 3 detail: Example Calculations") for worked impact score examples (FOMC, NVIDIA earnings, geopolitical flare-up, single stock).
 
 **Ranking:**
-After scoring all news items, rank from highest to lowest impact score. This determines report ordering.
+Rank only scored events from highest to lowest impact score.
+If no verified event can be scored, return an empty ranking and explain which
+inputs were missing. For example, if one event scores 20 and another lacks
+breadth data, rank only the first. If the first also lacks price data, rank neither.
 
 ### Step 4: Market Reaction Analysis
 
@@ -242,6 +260,10 @@ Read `references/correlation_causation_assessment.md` when separating direct imp
 
 **Report Structure:** Read `references/report_template.md` when writing the final report. It holds the full Markdown report structure.
 
+For the optional workflow step, return the executive summary and rankings as
+`catalyst_news_brief` in English Markdown. Include event dates, source links
+and coverage gaps. If Step 1 stopped before ranking, return only the coverage status.
+
 **File Naming Convention:**
 `market_news_analysis_[START_DATE]_to_[END_DATE].md`
 
@@ -303,11 +325,11 @@ Read `references/reference_index.md` for a description of what each reference fi
 - All output Markdown files must be in English
 - Use WebSearch and WebFetch tools to collect news automatically
 - Focus on trusted news sources as defined in references
-- Rank events by impact score (price impact × breadth × forward significance)
+- Rank events by impact score (price impact × breadth × forward factor)
 - Target analysis period: Past 10 days from current date
 - Emphasize US equity markets and commodities as primary analysis subjects
 - FOMC and other central bank policy decisions receive highest priority analysis
 - Distinguish between correlation and causation rigorously
-- Quantify all market reactions with specific percentages
+- Quantify verified market reactions with specific percentages
 - Load appropriate reference files based on news types collected
 - Generate comprehensive reports ranked by market impact (highest impact first)

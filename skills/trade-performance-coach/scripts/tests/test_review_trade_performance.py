@@ -273,3 +273,91 @@ def test_exact_125_percent_risk_is_warning_not_critical():
     record["risk_plan"]["max_risk_per_trade_r"] = 0.6
     report = rpc.build_review(record, ["fixture"])
     assert report["risk_manager_notes"][0]["severity"] == "warning"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"planned": []},
+        {"postmortem": {"root_cause": "invalid"}},
+        {"actual": {"risk_r": "1e-500"}},
+        {"actual": {"stop_moved": "maybe"}},
+        {"actual": {"hesitated": [1]}},
+        {"review_type": "daily"},
+        {"outcome": "invalid"},
+        {"review_id": "folder/name"},
+    ],
+)
+def test_invalid_record_stops_before_output(tmp_path, data):
+    source = tmp_path / "in.json"
+    source.write_text(json.dumps(data))
+    out = tmp_path / "out"
+    assert rpc.main(["--input", str(source), "--output-dir", str(out)]) == 2
+    assert not out.exists()
+
+
+def test_planned_false_string_matches_boolean():
+    record = load("single_trade_clean_loss.json")
+    record["planned"]["setup_confirmed"] = "false"
+    result = rpc.evaluate_process_adherence(record)
+    record["planned"]["setup_confirmed"] = False
+    assert result == rpc.evaluate_process_adherence(record)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--json-name", "report"],
+        ["--json-name", "nested/report.json"],
+        ["--json-name", "input.json"],
+        ["--input", "input.json"],
+    ],
+)
+def test_cli_rejects_ambiguous_output_and_multi_input(tmp_path, monkeypatch, extra):
+    monkeypatch.chdir(tmp_path)
+    source = Path("input.json")
+    source.write_text("{}")
+    assert rpc.main(["--input", "input.json", "--output-dir", ".", "--markdown", *extra]) == 2
+    assert source.read_text() == "{}"
+    assert list(tmp_path.iterdir()) == [tmp_path / source]
+
+
+@pytest.mark.parametrize("suffix", ["yaml", "json"])
+def test_malformed_input(tmp_path, suffix):
+    path = tmp_path / f"in.{suffix}"
+    path.write_text("[")
+    assert rpc.main(["--input", str(path), "--output-dir", str(tmp_path / "out")]) == 2
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize(
+    ("actual", "severity"), [(1, "info"), (1.25, "warning"), (1.26, "critical")]
+)
+def test_risk_boundary_uses_explicit_limit(actual, severity):
+    record = {
+        "planned": {"risk_r": 2},
+        "actual": {"risk_r": actual},
+        "risk_plan": {"max_risk_per_trade_r": 1},
+    }
+    assert rpc.evaluate_risk_discipline(record)[0].severity == severity
+
+
+@pytest.mark.parametrize(
+    ("heat", "losses", "expected"),
+    [
+        (9, 2, {}),
+        (10, 3, {"portfolio_heat": "warning", "drawdown": "warning"}),
+        (10.01, 4, {"portfolio_heat": "critical", "drawdown": "critical"}),
+    ],
+)
+def test_heat_and_loss_boundaries(heat, losses, expected):
+    record = {
+        "risk_plan": {"max_portfolio_heat_r": 10},
+        "actual": {"portfolio_heat_r": heat},
+        "monthly": {"consecutive_losses": losses},
+    }
+    assert {
+        n.topic: n.severity
+        for n in rpc.evaluate_risk_discipline(record)
+        if n.topic != "position_size"
+    } == expected

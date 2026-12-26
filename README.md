@@ -480,7 +480,7 @@ not beginner trading steps. See the [Skill Automation Quickstart](docs/dev/skill
 
 ## Customization & Contribution
 - Update `SKILL.md` files to tweak trigger descriptions or capability notes; ensure the frontmatter name matches the folder name when zipping.
-- See the [contribution guide](CONTRIBUTING.md) for setup, tests and adding skills. Read the [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md) before posting.
+- See the [contribution guide](CONTRIBUTING.md) for setup, tests and adding skills. Read the [Code of Conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md) before posting. [Community guidelines and workflow sharing](docs/dev/community.md) · GitHub Discussions (planned)
 - When distributing updates, regenerate the matching `.skill` file in `skill-packages/` so web-app users get the latest version:
   ```bash
   python3 scripts/package_skills.py --skill <skill-name>
@@ -532,6 +532,7 @@ For each skill's FMP, FINVIZ Elite and Alpaca requirements, see the [API Require
 - Claude Skills launch overview: https://www.anthropic.com/news/skills
 - Claude Code Skills how-to: https://docs.claude.com/en/docs/claude-code/skills
 - Financial Modeling Prep API: https://financialmodelingprep.com/developer/docs
+- See also (complementary third-party repo): for timer-driven US watchlist price alerts, see [us-watchlist-alerts](https://github.com/eli-alvarado/us-watchlist-alerts)
 
 Questions or suggestions? Open an issue or include guidance alongside the relevant skill folder so future users know how to get the most from these trading assistants.
 

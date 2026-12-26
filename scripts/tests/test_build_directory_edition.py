@@ -45,12 +45,6 @@ def _write_manifest(path: Path, skills: list[str], **extra: object) -> Path:
         "example_prompts": {s: f"What drives the research question about {s}?" for s in skills},
         "edition_notice": NOTICE,
     }
-    source_root = path.parent.parent
-    if OTHER_SKILL in skills and (source_root / "skills" / OTHER_SKILL / "SKILL.md").is_file():
-        # Mirror the real edition: market-news-analyst/SKILL.md stays the live text.
-        data["live_unchanged"] = {
-            f"{OTHER_SKILL}/SKILL.md": _built_skill_md_sha(source_root, OTHER_SKILL)
-        }
     data.update(extra)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return path
@@ -86,12 +80,7 @@ def _built_skill_md_sha(src: Path, skill: str) -> str:
 
 @pytest.fixture
 def manifest(src: Path) -> Path:
-    # The real edition keeps market-news-analyst/SKILL.md byte-identical to the live version,
-    # which predates the directory text policy, so the test edition exempts it the same way.
-    live = {f"{OTHER_SKILL}/SKILL.md": _built_skill_md_sha(src, OTHER_SKILL)}
-    return _write_manifest(
-        src / "directory" / "edition.json", [SKILL, OTHER_SKILL], live_unchanged=live
-    )
+    return _write_manifest(src / "directory" / "edition.json", [SKILL, OTHER_SKILL])
 
 
 def _prepare(manifest: Path, src: Path) -> None:
@@ -1215,7 +1204,13 @@ def test_live_unchanged_file_skips_text_policy_only_while_identical(
     manifest: Path, src: Path, tmp_path: Path
 ) -> None:
     skill_md = src / "skills" / OTHER_SKILL / "SKILL.md"
-    assert "WebFetch" in skill_md.read_text(encoding="utf-8")
+    # Simulate a published file that predates the text policy.
+    skill_md.write_text(skill_md.read_text(encoding="utf-8") + "\nUse WebFetch.\n")
+    manifest = _write_manifest(
+        manifest,
+        [SKILL, OTHER_SKILL],
+        live_unchanged={f"{OTHER_SKILL}/SKILL.md": _built_skill_md_sha(src, OTHER_SKILL)},
+    )
     _build(manifest, src, tmp_path / "ok")
     skill_md.write_text(skill_md.read_text(encoding="utf-8") + "\nOne more line.\n")
     errors = _errors(manifest, src, tmp_path / "changed")
@@ -1232,6 +1227,11 @@ def test_live_unchanged_file_skips_text_policy_only_while_identical(
 def test_live_unchanged_does_not_exempt_other_files(
     manifest: Path, src: Path, tmp_path: Path
 ) -> None:
+    manifest = _write_manifest(
+        manifest,
+        [SKILL, OTHER_SKILL],
+        live_unchanged={f"{OTHER_SKILL}/SKILL.md": _built_skill_md_sha(src, OTHER_SKILL)},
+    )
     ref = src / "skills" / OTHER_SKILL / "references" / "report_template.md"
     ref.write_text("intro\nUse WebFetch here.\n")
     errors = _errors(manifest, src, tmp_path / "out")
@@ -1269,11 +1269,9 @@ def test_live_unchanged_manifest_shape_is_validated(value: object, src: Path) ->
     assert any("live_unchanged" in e for e in excinfo.value.errors)
 
 
-def test_real_market_news_skill_md_is_the_live_text() -> None:
+def test_real_edition_has_no_text_policy_exemptions() -> None:
     data = json.loads((REAL_ROOT / "directory" / "edition.json").read_text())
-    # Only this one file is exempt; its built bytes are checked against the recorded
-    # sha256 in test_market_news_analyst_skill_md_is_the_live_version.
-    assert list(data["live_unchanged"]) == ["market-news-analyst/SKILL.md"]
+    assert not data.get("live_unchanged")
 
 
 def test_directory_text_policy_scan_function_names_line_and_reason() -> None:
@@ -1866,18 +1864,32 @@ def _changed_lines(upstream: list[str], built: list[str]) -> tuple[list[str], li
     return removed, added
 
 
-def test_market_news_analyst_skill_md_is_the_live_version(real_out: Path) -> None:
-    # The directory refused every text change to this file, so the edition ships the live
-    # 0.1.1 text byte for byte; live_unchanged records its sha256.
-    built = (_real_skill(real_out, "market-news-analyst") / "SKILL.md").read_bytes()
-    # Pinned to the published file at claude-directory 071b914, so the override and the
-    # manifest entry cannot be changed together without editing this test.
-    live_sha = "a5f214725321112f81e7fe2d9385f4f0847129c8a81fb8e90dbaf0e709ebb899"  # pragma: allowlist secret
-    assert hashlib.sha256(built).hexdigest() == live_sha
-    data = json.loads((REAL_ROOT / "directory" / "edition.json").read_text())
-    assert data["live_unchanged"]["market-news-analyst/SKILL.md"] == live_sha
-    text = built.decode("utf-8")
-    assert text.split("\n")[2].startswith("description: This skill should be used")
+def test_built_market_news_scoring_matches_bundled_references(real_out: Path) -> None:
+    skill = _real_skill(real_out, OTHER_SKILL)
+    text = (skill / "SKILL.md").read_text(encoding="utf-8")
+    template = (skill / "references/report_template.md").read_text(encoding="utf-8")
+    framework = (skill / "references/impact_assessment_framework.md").read_text(encoding="utf-8")
+
+    assert "Impact Score = (Price Impact Score × Breadth Multiplier) × Forward Modifier" in text
+    assert "+ Forward-Looking Modifier" not in text
+    assert "30 × 1.25 = 37.5" in text
+    assert "([Price Score] × [Breadth Multiplier]) × [Forward Modifier]" in template
+    assert "(10 × 3) × 1.25 = 37.5" in framework
+
+
+def test_built_market_news_excludes_unverified_events(real_out: Path) -> None:
+    text = (_real_skill(real_out, OTHER_SKILL) / "SKILL.md").read_text(encoding="utf-8")
+    assert (
+        "Keep events without verifiable price or breadth data unscored and outside the rankings."
+        in " ".join(text.split())
+    )
+    assert "Never substitute a zero for missing data." in text
+    assert "do not estimate it or substitute zero" in text
+    assert "Rank only scored events from highest to lowest impact score" in text
+    assert "scoring all news items" not in text.lower()
+    assert "return an empty ranking and explain which inputs were missing" in " ".join(text.split())
+    framework = _real_skill(real_out, OTHER_SKILL) / "references/impact_assessment_framework.md"
+    assert "estimated price movements" not in framework.read_text(encoding="utf-8").lower()
 
 
 def test_real_plugin_readme_and_example_prompts(real_out: Path) -> None:
