@@ -382,8 +382,16 @@ def test_pair_history_guard_is_scoped_to_new_target(gen):
         assert ("issue = self._pair_history_issue" in output) is (skill == "pair-trade-screener")
 
 
-def test_redirect_refusal_is_scoped_to_vcp_screener(gen):
+def test_redirect_refusal_is_scoped(gen):
+    scoped = {"vcp-screener", "parabolic-short-trade-planner"}
     for skill, config in _skills(gen).items():
         output = gen.render_fmp_client(config)
-        assert config.refuse_redirects is (skill == "vcp-screener")
-        assert ("allow_redirects=False" in output) is (skill == "vcp-screener")
+        assert config.refuse_redirects is (skill in scoped)
+        assert ("allow_redirects=False" in output) is (skill in scoped)
+
+
+def test_strict_history_rows_is_scoped_to_parabolic(gen):
+    for skill, config in _skills(gen).items():
+        output = gen.render_fmp_client(config)
+        assert config.strict_history_rows is (skill == "parabolic-short-trade-planner")
+        assert ("_history_row_date" in output) is (skill == "parabolic-short-trade-planner")

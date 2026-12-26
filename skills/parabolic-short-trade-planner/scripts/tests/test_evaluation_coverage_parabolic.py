@@ -11,6 +11,7 @@ import parabolic_report_generator as report_generator
 import pytest
 import screen_parabolic
 from evaluation_coverage import validate_evaluation_coverage
+from parabolic_live_support import CALENDAR, frozen_datetime, shift_bars
 
 FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "dry_run_minimal.json"
 AS_OF = "2026-04-30"
@@ -23,7 +24,9 @@ def _fixture() -> dict:
 def _symbol(ticker: str) -> dict:
     for sym in _fixture()["symbols"]:
         if sym["ticker"] == ticker:
-            return copy.deepcopy(sym)
+            sym = copy.deepcopy(sym)
+            sym["bars"] = shift_bars(sym["bars"])
+            return sym
     raise AssertionError(ticker)
 
 
@@ -293,7 +296,7 @@ class TestOutcomeTransitions:
 
 class FakeClient:
     universe: list | None = [{"symbol": "XYZ"}, {"symbol": "CALM"}]
-    earnings: list | None = []
+    earnings: list | None = CALENDAR
     prices: dict = {}
     profiles: dict = {}
     fail_state: dict = {}
@@ -345,15 +348,8 @@ def live(monkeypatch):
 
     monkeypatch.setattr(fmp_client, "FMPClient", Client)
     monkeypatch.setenv("FMP_API_KEY", "fixture-key")
-    monkeypatch.setattr(screen_parabolic, "datetime", _FixedDatetime)
+    monkeypatch.setattr(screen_parabolic, "datetime", frozen_datetime())
     return Client
-
-
-class _FixedDatetime(screen_parabolic.datetime):
-    @classmethod
-    def now(cls, tz=None):
-        base = screen_parabolic.datetime(2026, 4, 30, 12, 0)
-        return base.replace(tzinfo=tz) if tz else base
 
 
 def _live(tmp_path: Path, capsys, *extra: str):
@@ -378,14 +374,18 @@ class TestLiveCoverage:
         assert coverage["not_evaluated_reasons"] == {"invalid_data": 1}
         assert report["data_quality"]["price_fetch_failures"] == ["CALM"]
 
-    def test_mixed_history_retains_usable_bars(self, live, tmp_path, capsys):
-        bars = live.prices["XYZ"]["historical"]
-        live.prices["XYZ"]["historical"] = [None, *bars, "malformed"]
-        rc, _, _, report, _ = _live(tmp_path, capsys)
-        assert rc == 0
-        assert report["evaluation_coverage"]["verdict"] == "complete"
-        assert report["data_quality"]["price_fetch_failures"] == []
-        assert any(c["ticker"] == "XYZ" for c in report["candidates"])
+    @pytest.mark.parametrize("position", [0, 5, None])
+    def test_mixed_history_is_invalid_data(self, live, tmp_path, capsys, position):
+        # The malformed row may be the latest session, so the rest is not usable.
+        bars = list(live.prices["XYZ"]["historical"])
+        bars.insert(len(bars) if position is None else position, "malformed")
+        live.prices["XYZ"]["historical"] = bars
+        rc, _, err, report, _ = _live(tmp_path, capsys)
+        assert rc == 1
+        assert report["evaluation_coverage"]["not_evaluated_reasons"] == {"invalid_data": 1}
+        assert report["data_quality"]["price_fetch_failures"] == ["XYZ"]
+        assert report["candidates"] == []
+        assert "ZERO_RESULT_REASON=price_fetch_incomplete" in err
 
     def test_all_non_mapping_histories_fail_closed(self, live, tmp_path, capsys):
         for payload in live.prices.values():

@@ -46,6 +46,7 @@ class SkillConfig:
     timeout_seconds: int = 30  # literal bound to ``self.timeout`` when configurable_timeout
     pair_history_validation: bool = False  # target-scoped guard before shared normalization
     refuse_redirects: bool = False  # a redirect would resend the apikey header to its target
+    strict_history_rows: bool = False  # hand malformed EOD rows to the caller, never drop them
     query_auth: bool = False  # send FMP API key as ?apikey= instead of a header
     redaction_template: str = "redaction.py.tmpl"  # optional target-only diagnostic policy
 
@@ -133,6 +134,8 @@ SKILLS: dict[str, SkillConfig] = {
         class_constants=(),
         extensions=("sp500_constituents", "family_a_quote", "parabolic"),
         batch_days=260,
+        refuse_redirects=True,
+        strict_history_rows=True,
     ),
     "ftd-detector": SkillConfig(
         skill="ftd-detector",

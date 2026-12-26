@@ -21,8 +21,10 @@ from urllib.parse import quote
 from broker_short_inventory_adapter import (
     BrokerNotConfiguredError,
     MissingDependencyError,
+    UnexpectedResponseError,
     clean_credential,
     missing_requests_message,
+    require_ok,
 )
 
 try:
@@ -37,6 +39,8 @@ from market_data_adapter import MarketDataAdapter
 DATA_BASE_URL = "https://data.alpaca.markets"
 TIMEFRAME = "5Min"
 BAR_DURATION = timedelta(minutes=5)
+# One session has at most 78 five-minute bars, so real responses need one page.
+MAX_PAGES = 20
 
 logger = logging.getLogger("parabolic_short.alpaca_market_data")
 
@@ -101,13 +105,20 @@ class AlpacaMarketDataAdapter(MarketDataAdapter):
         url = f"{self.base_url}/v2/stocks/{quote(symbol, safe='')}/bars"
         all_wire_bars: list[dict] = []
         page_token: str | None = None
+        seen_tokens: set[str] = set()
 
-        while True:
+        for _ in range(MAX_PAGES):
             params = dict(params_base)
             if page_token is not None:
                 params["page_token"] = page_token
 
-            response = requests.get(url, headers=self._headers(), params=params, timeout=15.0)
+            response = requests.get(
+                url,
+                headers=self._headers(),
+                params=params,
+                timeout=15.0,
+                allow_redirects=False,
+            )
 
             if response.status_code == 404:
                 logger.info(
@@ -116,13 +127,20 @@ class AlpacaMarketDataAdapter(MarketDataAdapter):
                 )
                 return []
 
-            response.raise_for_status()
+            require_ok(response)
             payload = response.json()
             page_bars = payload.get("bars") or []
             all_wire_bars.extend(page_bars)
             page_token = payload.get("next_page_token")
             if not page_token:
                 break
+            if not isinstance(page_token, str):
+                raise UnexpectedResponseError("Alpaca bars paging returned a non-string page token")
+            if page_token in seen_tokens:
+                raise UnexpectedResponseError("Alpaca bars paging repeated a page token")
+            seen_tokens.add(page_token)
+        else:
+            raise UnexpectedResponseError(f"Alpaca bars paging exceeded {MAX_PAGES} pages")
 
         return _convert_and_filter(all_wire_bars, session=session, until_et=until_et)
 

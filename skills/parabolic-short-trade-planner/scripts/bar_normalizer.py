@@ -18,11 +18,44 @@ HTTP client):
 
 from __future__ import annotations
 
+import re
 import warnings
 from datetime import date
 from typing import Literal
 
 OutputOrder = Literal["chronological", "recent_first"]
+
+# Same rule as ``_history_row_date`` in the generated fmp_client.py.
+_ROW_DATE_RE = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:[T ][0-9]{2}:[0-9]{2}.*)?")
+
+
+def row_date(value: object) -> str | None:
+    """YYYY-MM-DD from a date or datetime string, or ``None`` for anything else."""
+    match = _ROW_DATE_RE.fullmatch(value) if isinstance(value, str) else None
+    if match is None:
+        return None
+    try:
+        return date.fromisoformat(match.group(1)).isoformat()
+    except ValueError:
+        return None
+
+
+def validated_history(rows: list) -> list[dict] | None:
+    """Copy ``rows`` with plain ``YYYY-MM-DD`` dates, or ``None`` if any row is malformed.
+
+    A row that is not a mapping, has no usable date or carries a non-string
+    symbol could be the latest session, so the history around it cannot be
+    trusted.
+    """
+    out: list[dict] = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("symbol") or "", str):
+            return None
+        day = row_date(row.get("date"))
+        if day is None:
+            return None
+        out.append({**row, "date": day})
+    return out
 
 
 def normalize_bars(

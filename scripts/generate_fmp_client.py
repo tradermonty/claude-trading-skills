@@ -51,6 +51,7 @@ FLAGS = (
     "configurable_timeout",
     "pair_history_validation",
     "refuse_redirects",
+    "strict_history_rows",
 )
 
 

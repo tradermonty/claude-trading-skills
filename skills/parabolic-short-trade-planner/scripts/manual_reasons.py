@@ -39,6 +39,8 @@ def build_manual_reasons(
             blocking.append("ssr_active_today")
         if ssr_state.get("ssr_carryover_from_prior_day"):
             blocking.append("ssr_carryover")
+        elif ssr_state.get("ssr_carryover_from_prior_day", False) is None:
+            blocking.append("ssr_prior_state_unreadable")
 
     for cap in state_caps or []:
         blocking.append(f"state_cap:{cap}")

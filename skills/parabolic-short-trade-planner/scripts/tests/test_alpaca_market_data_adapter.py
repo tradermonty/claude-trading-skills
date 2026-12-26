@@ -124,7 +124,7 @@ class TestHappyPath:
     def test_request_uses_rfc3339_utc_for_start_end(self, adapter):
         captured = {}
 
-        def fake_get(url, headers=None, params=None, timeout=None):
+        def fake_get(url, headers=None, params=None, timeout=None, allow_redirects=True):
             captured["params"] = params
             return _alpaca_bars_response([])
 
@@ -206,7 +206,7 @@ class TestRegularSessionFilter:
             _bar_alpaca("2026-11-27T18:05:00Z", 151.0),  # 13:05 ET, after-hours
         ]
 
-        def fake_get(url, headers=None, params=None, timeout=None):
+        def fake_get(url, headers=None, params=None, timeout=None, allow_redirects=True):
             captured["params"] = params
             return _alpaca_bars_response(wire)
 
