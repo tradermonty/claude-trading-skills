@@ -554,12 +554,12 @@ skills:
       value: passed
       rationale: "The annual planning trigger, local holdings prerequisite, as-of date, CLI flags, failure exits and CSV and Markdown handoff match the generator. The annual memo is separate. No JSON or YAML output is produced. This checks the interface only, with no tax or financial correctness claim."
       evidence:
-      - assessed_commit: 28fc9cb0df3754cfcc92def5765978094a8863ac  # pragma: allowlist secret
-      - assessed_date: '2026-12-20'
-      - inputs_sha256: 6059725fd65d2b7cffdfd3a5f3b92619a438bb9dad78acc750ffdd073400005f  # pragma: allowlist secret
-      - reviewed: "skills/kanchi-dividend-us-tax-accounting/SKILL.md against scripts/build_tax_planning_sheet.py and references/input-schema.md under the same skill"
-      - command: python3 -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/kanchi-dividend-us-tax-accounting/scripts/tests skills/position-sizer/scripts/tests scripts/tests/test_kanchi_instruction_contract.py
-      - result: "259 passed on Python 3.12.14, exit 0. CLI examples and resource checks also exited 0."
+      - assessed_commit: fefef046c241db31938fd9b60a8d84fb0c40c906  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - inputs_sha256: 930fc6291e5715662c685b8f3e2f6f5f40f958664cc3f3b029cd8f80dfc2b7ed  # pragma: allowlist secret
+      - reviewed: "Only the Japan guide cross-link changed since the prior assessment. Rechecked SKILL.md against scripts/build_tax_planning_sheet.py and references/input-schema.md under skills/kanchi-dividend-us-tax-accounting."
+      - command: python3 -m pytest -q skills/kanchi-dividend-us-tax-accounting/scripts/tests scripts/tests/test_kanchi_instruction_contract.py
+      - result: "46 passed on Python 3.12.10, exit 0."
 - id: macro-regime-detector
   profile: executable_workflow_trading
   overrides:
