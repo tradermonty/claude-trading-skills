@@ -46,12 +46,14 @@ Collect the user's stated context (no brokerage credentials or account numbers):
 
 ### Step 2 — Evaluate Account Placement (NISA vs 特定口座)
 
-Read `references/nisa_vs_tokutei_and_ftc.md` and evaluate:
+Read `references/nisa_vs_tokutei_and_ftc.md`. The examples assume ordinary
+US portfolio dividends eligible for the treaty rate through a Japanese broker.
+Verify the distribution type and distinguish withholding from final tax:
 - **US dividend holdings in NISA:** Japan's 20.315% tax is exempt, but the 10%
   US withholding tax (with valid W-8BEN) still applies and **cannot** be
   recovered via 外国税額控除.
 - **US dividend holdings in 特定口座:** Subject to 10% US withholding plus
-  20.315% Japan tax on the net amount, with partial or full recovery of the 10%
+  20.315% Japanese withholding on the net amount, with partial or full recovery of the 10%
   US tax possible via 外国税額控除 (up to the taxpayer's credit limit) when
   filing 確定申告.
 - **Capital-gain-focused US growth/swing positions:** NISA exempts Japan's
