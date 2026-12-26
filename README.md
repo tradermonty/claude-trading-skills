@@ -531,6 +531,7 @@ For each skill's FMP, FINVIZ Elite and Alpaca requirements, see the [API Require
 - Claude Skills launch overview: https://www.anthropic.com/news/skills
 - Claude Code Skills how-to: https://docs.claude.com/en/docs/claude-code/skills
 - Financial Modeling Prep API: https://financialmodelingprep.com/developer/docs
+- See also (complementary third-party repo): for timer-driven US watchlist price alerts, see [us-watchlist-alerts](https://github.com/eli-alvarado/us-watchlist-alerts)
 
 Questions or suggestions? Open an issue or include guidance alongside the relevant skill folder so future users know how to get the most from these trading assistants.
 
