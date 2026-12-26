@@ -1884,6 +1884,12 @@ def test_built_market_news_excludes_unverified_events(real_out: Path) -> None:
         in " ".join(text.split())
     )
     assert "Never substitute a zero for missing data." in text
+    assert "do not estimate it or substitute zero" in text
+    assert "Rank only scored events from highest to lowest impact score" in text
+    assert "scoring all news items" not in text.lower()
+    assert "return an empty ranking and explain which inputs were missing" in " ".join(text.split())
+    framework = _real_skill(real_out, OTHER_SKILL) / "references/impact_assessment_framework.md"
+    assert "estimated price movements" not in framework.read_text(encoding="utf-8").lower()
 
 
 def test_real_plugin_readme_and_example_prompts(real_out: Path) -> None:
