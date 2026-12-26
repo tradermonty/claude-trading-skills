@@ -36,6 +36,7 @@
     "canslim-screener": {
       "accuracy": 1.0,
       "avg_return_5d": 1.8,
+      "avg_signal_return_5d": null,
       "false_positive": 0,
       "false_positive_rate": 0.0,
       "false_positive_severe": 0,
@@ -43,11 +44,13 @@
       "regime_mismatch": 0,
       "return_samples_5d": 2,
       "sample_size": 2,
+      "signal_return_samples_5d": 0,
       "true_positive": 1
     },
     "pead-screener": {
       "accuracy": 1.0,
       "avg_return_5d": 2.7,
+      "avg_signal_return_5d": null,
       "false_positive": 0,
       "false_positive_rate": 0.0,
       "false_positive_severe": 0,
@@ -55,11 +58,13 @@
       "regime_mismatch": 0,
       "return_samples_5d": 1,
       "sample_size": 1,
+      "signal_return_samples_5d": 0,
       "true_positive": 1
     },
     "vcp-screener": {
       "accuracy": 0.0,
       "avg_return_5d": -1.35,
+      "avg_signal_return_5d": null,
       "false_positive": 1,
       "false_positive_rate": 0.5,
       "false_positive_severe": 0,
@@ -67,6 +72,7 @@
       "regime_mismatch": 1,
       "return_samples_5d": 2,
       "sample_size": 2,
+      "signal_return_samples_5d": 0,
       "true_positive": 0
     }
   },

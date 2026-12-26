@@ -116,7 +116,10 @@ apply. Actual price change is not quantity-, leverage- or fee-adjusted P&L.
 
 The analyzer includes manual categories in accuracy/source/month counts. The 5d
 mean uses only finite observed 5d values; `return_samples_5d` records coverage and
-an absent mean is null/N/A. Actual exits do not silently supply zero 5d returns.
+an absent mean is null/N/A. `avg_return_5d` is the raw price change;
+`avg_signal_return_5d` reverses the sign for SHORT, omits records without a
+LONG/SHORT direction and has its own count, `signal_return_samples_5d`.
+Actual exits do not silently supply zero 5d returns.
 Historical records are not automatically corrected.
 
 ## Classification Decision Tree

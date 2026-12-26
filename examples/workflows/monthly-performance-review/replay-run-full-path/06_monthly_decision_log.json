@@ -12,7 +12,7 @@
   },
   "monthly_aggregate_root_cause": "Confirmation discipline rather than market regime drove the month's losses.",
   "provenance": {
-    "aggregate_postmortem": "4a0b56e6fa725c4556575b076af61491f17216c64322206cd1a52a5e65674671",
+    "aggregate_postmortem": "22f35795ab0ba4b29b6a725662d7f3b7da208f2dd9e6c92a4d3003d7e038805d",
     "deferred_evidence": "Decision log is transcribed from the human rule-change decision; native trader-memory-core decision/journal persistence remains deferred (issue 294).",
     "execution_mode": "manual_contract",
     "hypothesis_revalidation": "4d6d810ebd11a3449a4706cf8dd3621f7d4c65b0c7e0178688dff943349c3a0a",
