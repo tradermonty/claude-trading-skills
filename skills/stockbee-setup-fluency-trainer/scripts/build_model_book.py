@@ -214,6 +214,8 @@ def normalize_price_bars(
     target = normalize_symbol(symbol) if symbol else None
     for row in rows:
         if not isinstance(row, dict):
+            if strict:
+                raise ValueError("price row must be an object")
             continue
         row_symbol = normalize_symbol(row.get("symbol")) if row.get("symbol") else None
         if target and row_symbol and row_symbol != target:
@@ -265,6 +267,8 @@ def load_prices_json(path: str | Path, *, strict: bool = False) -> dict[str, lis
     if isinstance(data, dict):
         for symbol, payload in data.items():
             norm = normalize_symbol(symbol)
+            if strict and not norm:
+                raise ValueError("price rows require a symbol")
             bars = normalize_price_bars(payload, symbol=norm, strict=strict)
             if bars:
                 result[norm] = bars
@@ -272,8 +276,13 @@ def load_prices_json(path: str | Path, *, strict: bool = False) -> dict[str, lis
         grouped: dict[str, list[dict[str, Any]]] = {}
         for row in data:
             if not isinstance(row, dict):
+                if strict:
+                    raise ValueError("price row must be an object")
                 continue
-            symbol = normalize_symbol(row.get("symbol") or row.get("ticker"))
+            raw_symbol = row.get("symbol") or row.get("ticker")
+            if strict and (not isinstance(raw_symbol, str) or not raw_symbol.strip()):
+                raise ValueError("price row requires a symbol or ticker")
+            symbol = normalize_symbol(raw_symbol)
             if not symbol:
                 continue
             grouped.setdefault(symbol, []).append(row)

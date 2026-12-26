@@ -1071,10 +1071,13 @@ def score_case(
             bars,
             horizon,
         )
-        for key in ("forward_return_pct", "mfe_pct", "mae_pct", "stop_hit", "stop_hit_date"):
-            path[key] = window.get(key)
-        rallied = (not window["stop_hit"]) and window["forward_return_pct"] >= threshold
-        path_class = "rallied" if rallied else "did_not_rally"
+        if not window["matured"]:
+            exclusion = "pending"
+        else:
+            for key in ("forward_return_pct", "mfe_pct", "mae_pct", "stop_hit", "stop_hit_date"):
+                path[key] = window.get(key)
+            rallied = (not window["stop_hit"]) and window["forward_return_pct"] >= threshold
+            path_class = "rallied" if rallied else "did_not_rally"
     return {
         "case_id": case["case_id"],
         "symbol": case["symbol"],

@@ -1997,3 +1997,18 @@ def test_failed_exclusive_session_fallback_is_rolled_back_and_retryable(
     assert _blind_files(env) == []
     assert not list((env.store / "sessions").glob("*.json"))
     assert env.replay(seed=4)[0] == 0  # no failed publication burns the sample
+
+
+def test_overflowing_window_stays_pending(env):
+    report = env.report(mutate=lambda data: data["results"][0].update(price=50.0))
+    prices = _load("prices_bull.json")
+    bars = prices["prices"]["ZZEN"]
+    bars[2] = {"date": bars[2]["date"], "close": 50.0}
+    bars[3]["high"] = 1e308
+    _, _, payload, cases = env.full_cycle(
+        prices=_write(env.tmp / "overflow.json", prices), report=report
+    )
+    assert cases["ZZEN"]["exclusion_reason"] == "pending"
+    assert cases["ZZEN"]["path_class"] is None
+    assert payload["summary"]["pending"] == 1
+    assert payload["summary"]["scored_count"] == 3

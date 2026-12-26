@@ -1293,3 +1293,14 @@ def test_invalid_update_preserves_book(tmp_path, bad):
     assert bmb.main(update_argv(book, out) + ["--prices-json", str(prices)]) == 2
     assert book.read_bytes() == before
     assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    "data", [{"ABC": [None]}, [None], [{}], [{"symbol": " "}], [{"symbol": 123}]]
+)
+def test_strict_prices_reject_unusable_rows(tmp_path, data):
+    path = tmp_path / "prices.json"
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="price row"):
+        bmb.load_prices_json(path, strict=True)
+    assert bmb.load_prices_json(path) == {}
