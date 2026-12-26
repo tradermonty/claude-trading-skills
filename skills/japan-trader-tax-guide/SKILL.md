@@ -75,10 +75,28 @@ Apply the checklist in `references/nisa_vs_tokutei_and_ftc.md`:
 Read `references/swing_trade_capital_gains_jp.md` and summarize:
 - Separate taxation rate (申告分離課税: 20.315% = 15.315% national + 5%
   resident tax).
-- JPY conversion conventions for USD trades (broker-applied TTM/TTS/TTB rates
-  on settlement date, 受け渡し日).
-- Loss offsetting (損益通算) within the same calendar year and 3-year loss
-  carryforward (繰越控除, requires continuous annual filing).
+- [SBI's specified-account annual report](https://faq.sbisec.co.jp/answer/5ed9ebde50df500012206ba6/)
+  (特定口座年間取引報告書) groups trades by settlement date (受渡日).
+  A December trade settling in January falls in the next year's report.
+- Determine FX inputs separately. For foreign cash equities settled in
+  foreign currency in a 特定口座, [SBI Securities](https://search.sbisec.co.jp/v2/popwin/attention/trading/stock_gai_24.html)
+  uses its domestic execution date (国内約定日) TTS for purchases and TTB
+  for sales. Check the broker's rules for other accounts and settlement methods.
+- Example before fees — USD 1,000 × ¥150/USD (domestic execution TTB) =
+  ¥150,000. Using ¥152/USD at settlement would give ¥152,000, overstating
+  proceeds by ¥2,000. Reconcile trade confirmations with the annual report.
+- **Broker handling:** A withholding broker can automatically net current-year
+  losses against eligible dividends received in the same specified account
+  (源泉徴収あり・配当金受入あり). Cross-broker offsets require filing.
+- **On a return:** Under [NTA No. 1474](https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1474.htm),
+  only eligible listed-share dividends declared under separate taxation
+  (申告分離課税) qualify for same-year offsets (損益通算) or deductions of losses
+  carried forward for up to three years (繰越控除).
+- **Example:** Assume ¥50,000 in eligible dividends, no gains, no automatic
+  offset and a ¥30,000 eligible loss (current or carried forward). Under
+  申告分離課税 the loss reduces dividend income to ¥20,000. Under comprehensive
+  taxation (総合課税) the full ¥50,000 remains.
+- File continuously from the loss year to carry losses forward.
 
 ### Step 5 — Cross-Link US-Side Dividend Accounting
 

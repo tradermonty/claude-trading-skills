@@ -10,9 +10,14 @@ rules against National Tax Agency (国税庁) publications and your broker.*
 | Japan capital-gains tax (20.315%) | Exempt | Withheld automatically | Self-filed via 確定申告 |
 | Japan dividend tax (20.315%) | Exempt | Withheld automatically | Self-filed via 確定申告 |
 | US dividend withholding (with W-8BEN) | 10% (not recoverable) | 10% (eligible for 外国税額控除) | 10% (eligible for 外国税額控除) |
-| Loss offsetting (損益通算) | **Not allowed** | Automatic within account; cross-broker via 確定申告 | Via 確定申告 |
+| Loss offsetting (損益通算) | **Not allowed** | Automatic within account for gains and eligible dividends received (配当金受入あり). Cross-broker via 確定申告 | Via 確定申告 |
 | 3-year loss carryforward (繰越控除) | **Not allowed** | Via 確定申告 | Via 確定申告 |
 | Annual contribution limit | 2.4M JPY (成長投資枠) | Unlimited | Unlimited |
+
+For both same-year offsets and three-year carryforward on a return, only
+eligible listed-share dividends declared under 申告分離課税 qualify. Dividends
+under 総合課税 are excluded. Carryforward requires continuous annual filing
+from the loss year. See [NTA No. 1474](https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1474.htm).
 
 ## 2. US Dividend Withholding and Double Taxation
 
