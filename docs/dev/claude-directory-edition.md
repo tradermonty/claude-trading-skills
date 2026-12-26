@@ -118,9 +118,11 @@ Current overrides and exclusions:
   hypothesis goes back to the user, and a plan to run goes to the user's own tools.
 - `market-news-analyst`: `references/report_template.md` renames the Market Positioning
   Insights block to Market Signals, described at the market level. The `SKILL.md`
-  override is the live 0.1.1 text byte for byte: the directory refused every edited
-  version of this file (0.2.2 and 0.2.3) as "text changed in a plugin with commands", so
-  it stays unchanged and is listed in `live_unchanged` (see Validations).
+  override uses WebSearch, names official sources in plain text and applies the
+  upstream scoring and missing-data rules without the repository workflow.
+  Version 0.2.5 removes the 0.1.1 text exemption. Confirm directory acceptance
+  separately because the directory rejected edits in 0.2.2 and 0.2.3 as
+  "text changed in a plugin with commands".
   `references/trusted_news_sources.md` names
   organisations instead of domains.
 - Directory text policy overrides: `quant-method-selector` (`SKILL.md`,
