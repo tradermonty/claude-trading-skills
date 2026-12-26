@@ -1,0 +1,35 @@
+{
+  "name": "tradermonty-research",
+  "version": "0.1.0",
+  "description": "Research calendars with the FMP connector, analyze market breadth, stocks and news, and calculate position sizes. For education only. No broker integration or investment advice.",
+  "author": {
+    "name": "tradermonty",
+    "url": "https://github.com/tradermonty"
+  },
+  "homepage": "https://tradermonty.github.io/claude-trading-skills/",
+  "repository": "https://github.com/tradermonty/claude-trading-skills",
+  "license": "MIT",
+  "keywords": [
+    "trading",
+    "earnings",
+    "economic-calendar",
+    "position-sizing",
+    "market-news"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "TraderMonty Research",
+    "shortDescription": "Market research and sizing",
+    "longDescription": "Research calendars with the FMP connector, analyze market breadth, stocks and news, and calculate position sizes. For education only. No broker integration or investment advice.",
+    "developerName": "tradermonty",
+    "category": "Finance",
+    "capabilities": [
+      "Read"
+    ],
+    "websiteURL": "https://tradermonty.github.io/claude-trading-skills/",
+    "defaultPrompt": [
+      "What major economic releases are coming up this week?",
+      "Size a position: entry 155, stop 148.50, account 100000, risk 1%."
+    ]
+  }
+}
