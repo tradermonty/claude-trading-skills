@@ -248,9 +248,11 @@ def _parse_period(text):
 
 def cmd_query(args):
     journal = store.read_journal(args.journal)
-    tried = _load_json_file(args.tried_params) if args.tried_params else None
-    if tried is not None and not isinstance(tried, dict):
-        raise Rejected("input_invalid", "--tried-params needs a JSON object")
+    tried = None
+    if args.tried_params is not None:
+        tried = _load_json_file(args.tried_params)
+        if not isinstance(tried, dict):
+            raise Rejected("input_invalid", "--tried-params needs a JSON object")
     result = views.run_query(
         journal,
         family=args.family,
