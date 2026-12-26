@@ -483,6 +483,7 @@ Core + Satellite の主導線は上記の「おすすめの始め方」にまと
 - Claude Skillsローンチ概要: https://www.anthropic.com/news/skills
 - Claude Code Skillsガイド: https://docs.claude.com/en/docs/claude-code/skills
 - Financial Modeling Prep API: https://financialmodelingprep.com/developer/docs
+- 関連リポジトリ（サードパーティ補完ツール）: 米国株ウォッチリストの定期価格アラートには [us-watchlist-alerts](https://github.com/eli-alvarado/us-watchlist-alerts) も参照できます
 
 質問や改善案があればissueを作成するか、各スキルフォルダにメモを残しておくと、後から利用するユーザーにもわかりやすくなります。
 
