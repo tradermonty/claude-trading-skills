@@ -49,6 +49,26 @@ def clean_credential(value: str | None) -> str | None:
     return value or None
 
 
+class UnexpectedResponseError(RuntimeError):
+    """The provider answered with something this client must not follow or trust."""
+
+
+def require_ok(response) -> None:
+    """Raise unless the response is HTTP 200.
+
+    ``raise_for_status()`` accepts 3xx. The adapters do not follow redirects,
+    because ``requests`` would resend the APCA-* credentials to the new host.
+    """
+    response.raise_for_status()
+    if response.status_code != 200:
+        detail = (
+            "; redirects are not followed"
+            if 300 <= response.status_code < 400
+            else "; expected HTTP 200"
+        )
+        raise UnexpectedResponseError(f"Alpaca returned HTTP {response.status_code}{detail}")
+
+
 class MissingDependencyError(RuntimeError):
     """Raised when a runtime dependency (e.g. ``requests``) is not installed.
 

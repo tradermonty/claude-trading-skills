@@ -91,7 +91,9 @@ python3 skills/parabolic-short-trade-planner/scripts/screen_parabolic.py \
 
 API 無しでテストする場合は、`--dry-run --fixture <path>` で JSON fixture を使う（`scripts/tests/fixtures/dry_run_minimal.json` に同梱）。
 
-Phase 1 JSON にはトップレベルの `evaluation_coverage` ブロック（schema 1.0）が含まれます。宣言された重複除外後のユニバース、評価済み件数、未評価の理由別件数、判定（`complete` / `partial` / `not_evaluable`）を記録します。売買判断に使えるバーから候補スコアまたは測定済みの却下に到達した銘柄を評価済みとし、`--top` と `--watch-min-grade` はカバレッジを変えません。プロフィール証跡が欠けた候補は `candidates` に残しつつ `evaluation_unavailable.profile` を付けて未評価になります。Markdown と標準出力には評価済み / 全体と理由を表示します。0候補でカバレッジが `partial` または `not_evaluable` の場合は **判定不能（undetermined）** と表示します。既存の `ZERO_RESULT_REASON` コードと終了コードは変わりません。`data_quality` は従来の意味を維持し、カバレッジの権威は `evaluation_coverage` です。
+Phase 1 JSON にはトップレベルの `evaluation_coverage` ブロック（schema 1.0）が含まれます。宣言された重複除外後のユニバース、評価済み件数、未評価の理由別件数、判定（`complete` / `partial` / `not_evaluable`）を記録します。売買判断に使えるバーから候補スコアまたは測定済みの却下に到達した銘柄を評価済みとし、`--top` と `--watch-min-grade` はカバレッジを変えません。プロフィール証跡が欠けた候補は `candidates` に残しつつ `evaluation_unavailable.profile` を付けて未評価になります。Markdown と標準出力には評価済み / 全体と理由を表示します。0候補でカバレッジが `partial` または `not_evaluable` の場合は **判定不能（undetermined）** と表示します。カバレッジ自体は `ZERO_RESULT_REASON` コードや終了コードを変えません。`data_quality` は従来の意味を維持し、カバレッジの権威は `evaluation_coverage` です。
+
+ライブ実行には最新のデータが必要です。最新バーが、実行日より前の直近の NYSE 営業日より古い銘柄は `stale_price_data` となり、`data_quality.stale_symbols` に記録されます。日付のない行や壊れた行を含む履歴は `invalid_data` です。どちらかが1銘柄でもあると、候補が0件の実行は終了コード 1 になります。売買停止や上場廃止の銘柄は CSV ユニバースから外してください。決算カレンダーが空、または途中で切れている場合は、決算前の除外を確認できないため、レポートを書かずに停止します（`earnings_calendar_incomplete`）。
 
 ### Phase 2 — 寄り前プラン生成器
 
@@ -126,7 +128,7 @@ Phase 3 は **idempotent**: 各実行が寄付から `now_et`（または `--now
 ティッカーごとに 3 つのトップレベルフィールドを読む:
 
 - `plan_status`: `actionable`（手動ゲートをクリア可能）または `watch_only`（hard blocker — borrow 不可または SSR active）。
-- `blocking_manual_reasons`: トリガーを引く前にすべて解消する必要がある。
+- `blocking_manual_reasons`: トリガーを引く前にすべて解消する必要がある。`ssr_prior_state_unreadable` は前営業日の SSR ファイルを利用できないことを示す。Rule 201 が有効かどうかをブローカーで確認する。
 - `advisory_manual_reasons`: 注意喚起のみ。例: `manual_locate_required`（常にセット）、`warning:too_early_to_short`。
 
 ---

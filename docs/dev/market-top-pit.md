@@ -58,6 +58,10 @@ split's exclusions, availability masks, alert counts and band intervals.
 For each split it selects the earliest eligible event and non-event by
 session date. Ties for the lowest forward close use the earliest session.
 Use the session and file hashes to trace examples to their archived rows.
-Displayed returns are rounded. The event label uses the original closes.
+Displayed returns are rounded. The event label and lowest session use the
+decimal prices recorded in the archive. For example, from a starting close
+of 100, a low of 90 counts as an event and 90.000000000000001 does not.
+Fractional JSON prices must remain finite and positive when converted to
+a float for range validation.
 A missing example means no such outcome was observed among eligible weeks.
 Synthetic test examples provide no historical calibration evidence.

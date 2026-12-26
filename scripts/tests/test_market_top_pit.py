@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from decimal import Decimal, localcontext
 
 import pytest
 
@@ -46,7 +47,16 @@ def test_end_to_end(tmp_path, capsys):
     for row in rows:
         row.update(frozen)
     raw = "".join(json.dumps(row) + "\n" for row in rows).encode()
-    quotes = json.dumps(prices).encode()
+    # Both literals round to 90.0 as floats, changing the event and the low date.
+    _, dates = pit.weeks()["2016-01-08"]
+    prices[dates[1]] = "first"
+    prices[dates[40]] = "lowest"
+    quotes = (
+        json.dumps(prices)
+        .replace('"first"', "90.000000000000002")
+        .replace('"lowest"', "90.000000000000001")
+        .encode()
+    )
     (tmp_path / "scores.jsonl").write_bytes(raw)
     (tmp_path / "closes.json").write_bytes(quotes)
     (tmp_path / "manifest.json").write_text(
@@ -78,6 +88,7 @@ def test_end_to_end(tmp_path, capsys):
     assert "Precision N/A" in development
     assert "First event: 2016-07-08" in holdout
     assert "First non-event: 2016-01-08" in holdout
+    assert f"on {dates[40]} (100 to 90.000000000000001)" in holdout
     assert "Mask 111110 (n=1)" in holdout
     assert "FP (false alarms) 1" in holdout
     assert "| (60,80] | 2 | 1 | 1 | 50.00% | 9.45% to 90.55% | N/A |" in holdout
@@ -176,3 +187,25 @@ def test_examples_follow_calendar_without_exposing_ids():
     assert list(examples) == [("holdout", False)]
     assert examples["holdout", False].startswith("2020-01-03, score 20")
     assert "private-id" not in examples["holdout", False]
+
+
+def test_exact_threshold_with_long_base_and_low_precision():
+    _, dates = pit.weeks()["2016-01-08"]
+    prices = dict.fromkeys(dates, Decimal("100.000000000000000000000000001"))
+    with localcontext() as context:
+        context.prec = 3
+        prices[dates[-1]] = Decimal("90.0000000000000000000000000009")
+        assert pit.label(dates, prices) is True
+        prices[dates[-1]] = Decimal("90.000000000000000000000000001")
+        assert pit.label(dates, prices) is False
+
+
+@pytest.mark.parametrize(
+    "bad", [True, 0, -1, float("inf"), Decimal("NaN"), Decimal("1e9999"), Decimal("1e-9999")]
+)
+def test_invalid_closing_price(bad):
+    _, dates = pit.weeks()["2016-01-08"]
+    prices = dict.fromkeys(dates, 100)
+    prices[dates[3]] = bad
+    with pytest.raises(ValueError, match="invalid closing price"):
+        pit.label(dates, prices)

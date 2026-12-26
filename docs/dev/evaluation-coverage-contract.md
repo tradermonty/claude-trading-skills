@@ -478,14 +478,17 @@ measured rejection by invalidation rules or the ROC, extension and ATR
 thresholds. `--watch-min-grade` and `--top` run after evaluation and do not
 change coverage. Fewer than 21 usable bars or an undefined ATR is
 `insufficient_history`; a dry-run symbol with no bar on or before `--as-of`
-is also `insufficient_history`.
+is also `insufficient_history`, and one with a malformed history row is
+`invalid_data`.
 
 Live price-history failures are classified immediately after the fetch:
 `rate_limited` (the client stopped on its daily limit), `plan_gated` (HTTP
 402 or a plan-related 403 recognized by the screener), `provider_error`
 (`None` payload), `missing_data` (empty payload, empty history, or valid rows
-only after `--as-of`), or `invalid_data` (non-dict payload, missing or
-non-list history, or an unusable row date). Usable bars take precedence over
+only after `--as-of`), `invalid_data` (non-dict payload, missing or
+non-list history, or any row that is not an object or has no usable date),
+or `stale_price_data` (the latest bar is older than the last XNYS session
+before the run date; live only). Usable bars take precedence over
 a lingering client rate-limit flag, for example from cache. Symbols never
 attempted because `--max-api-calls` stopped the loop are `not_requested`.
 The existing live fail-closed paths still write no report when every
@@ -515,8 +518,8 @@ evaluated / total and the verdict with reason counts; an empty report whose
 verdict is `partial` or `not_evaluable` says **undetermined**. Candidate rows
 with missing profile evidence carry `evaluation_unavailable.profile`.
 `data_quality` keeps its legacy attempted / price-fetch-failure meaning and is
-not the coverage verdict. Existing `ZERO_RESULT_REASON` codes and exit
-behavior are unchanged, including when a profile-failed candidate is later
+not the coverage verdict. Coverage does not change `ZERO_RESULT_REASON` codes
+or exit behavior, including when a profile-failed candidate is later
 removed by `--watch-min-grade` or `--top`.
 
 ## Sixteenth producer: theme detection

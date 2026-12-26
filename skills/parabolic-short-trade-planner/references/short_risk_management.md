@@ -19,7 +19,10 @@ can drift to the aftermarket print.
 `ssr_state_tracker.py` persists per-symbol state to
 `state/parabolic_short/ssr_state_<ticker>_<date>.json` so today's
 `ssr_triggered_today` rolls forward to tomorrow's
-`ssr_carryover_from_prior_day`.
+`ssr_carryover_from_prior_day`. A missing file means no recorded carryover.
+A file that exists but cannot be read, or has no boolean
+`ssr_triggered_today`, sets the carryover to null and adds the blocking
+reason `ssr_prior_state_unreadable`.
 
 ## Borrow inventory: Alpaca specifics
 

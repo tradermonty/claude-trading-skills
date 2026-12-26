@@ -14,6 +14,7 @@ from pathlib import Path
 import fmp_client
 import pytest
 import screen_parabolic
+from parabolic_live_support import CALENDAR, frozen_datetime, shift_bars
 
 FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "dry_run_minimal.json"
 MARKER = "MARKERKEY778"
@@ -23,7 +24,7 @@ def _fixture_bars(ticker: str = "XYZ") -> list[dict]:
     fixture = json.loads(FIXTURE_PATH.read_text())
     for sym in fixture["symbols"]:
         if sym["ticker"] == ticker:
-            return sym["bars"]
+            return shift_bars(sym["bars"])
     raise AssertionError(f"{ticker} missing from fixture")
 
 
@@ -31,7 +32,7 @@ class FakeClient:
     """Stand-in for FMPClient with scripted per-endpoint results."""
 
     universe: list[dict] | None = [{"symbol": "XYZ"}, {"symbol": "BAD"}]
-    earnings: list[dict] | None = []
+    earnings: list[dict] | None = CALENDAR
     prices: dict[str, dict | None] = {}
 
     def __init__(self, api_key: str | None = None) -> None:
@@ -56,7 +57,7 @@ class FakeClient:
 def fake_client(monkeypatch):
     class Client(FakeClient):
         universe = [{"symbol": "XYZ"}, {"symbol": "BAD"}]
-        earnings = []
+        earnings = CALENDAR
         prices = {
             "XYZ": {"symbol": "XYZ", "historical": _fixture_bars()},
             "BAD": None,
@@ -64,6 +65,7 @@ def fake_client(monkeypatch):
 
     monkeypatch.setattr(fmp_client, "FMPClient", Client)
     monkeypatch.setenv("FMP_API_KEY", MARKER)
+    monkeypatch.setattr(screen_parabolic, "datetime", frozen_datetime())
     return Client
 
 
@@ -204,12 +206,15 @@ def test_budget_exhausted_before_any_price_fetch_exits_nonzero(fake_client, tmp_
     assert list(tmp_path.iterdir()) == []
 
 
-def test_valid_empty_earnings_calendar_is_not_a_failure(fake_client, tmp_path, capsys):
+def test_empty_earnings_calendar_exits_nonzero_without_report(fake_client, tmp_path, capsys):
+    # No market-wide window of two weeks or more is empty.
     fake_client.earnings = []
 
-    rc, _ = _run(tmp_path, capsys)
+    with pytest.raises(SystemExit) as exc:
+        _run(tmp_path, capsys)
 
-    assert rc == 0
+    assert "earnings calendar is empty" in str(exc.value.code)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_all_price_fetches_failing_exits_nonzero_without_report(fake_client, tmp_path, capsys):

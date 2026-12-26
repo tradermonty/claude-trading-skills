@@ -119,6 +119,23 @@ _FMP_ENDPOINTS = {
 }
 
 
+_ROW_DATE_RE = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:[T ][0-9]{2}:[0-9]{2}.*)?")
+
+
+def _history_row_date(row) -> Optional[str]:
+    """YYYY-MM-DD of a well-formed EOD row, or None when the row is unusable."""
+    if not isinstance(row, dict) or not isinstance(row.get("symbol") or "", str):
+        return None
+    match = _ROW_DATE_RE.fullmatch(row["date"]) if isinstance(row.get("date"), str) else None
+    if match is None:
+        return None
+    try:
+        datetime.strptime(match.group(1), "%Y-%m-%d")
+    except ValueError:
+        return None
+    return match.group(1)
+
+
 def _normalize_eod_flat_list(data, symbols_str: str, limit: Optional[int] = None):
     """Convert stable/historical-price-eod/full flat list to v3-compatible dict.
 
@@ -145,6 +162,12 @@ def _normalize_eod_flat_list(data, symbols_str: str, limit: Optional[int] = None
         return data
     if not data:
         return None
+    if any(_history_row_date(row) is None for row in data):
+        # Dropping or truncating here would hide the damage from the screener,
+        # which rejects a malformed history as invalid_data.
+        return {"symbol": symbols_str, "historical": list(data)}
+    # Truncation below keeps the first rows, so make newest-first a fact.
+    data = sorted(data, key=_history_row_date, reverse=True)
     norm_target = symbols_str.replace("-", ".")
     matched_symbol = None
     historical = []
@@ -249,7 +272,7 @@ class FMPClient:
         self.last_call_time = time.time()
         self.api_calls_made += 1
         try:
-            response = self.session.get(url, params=params, timeout=30)
+            response = self.session.get(url, params=params, timeout=30, allow_redirects=False)
             if response.status_code == 200:
                 self.retry_count = 0
                 self._last_failure_kind = None

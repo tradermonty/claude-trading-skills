@@ -83,7 +83,7 @@ def check_fmp_historical(api_key: str) -> bool:
         "apikey": api_key,
     }
     try:
-        r = requests.get(FMP_STABLE_HIST, params=params, timeout=15)
+        r = requests.get(FMP_STABLE_HIST, params=params, timeout=15, allow_redirects=False)
     except requests.RequestException as e:
         _print_fail(name, f"network error: {type(e).__name__}")
         return False
@@ -130,7 +130,7 @@ def check_fmp_profile(api_key: str) -> bool:
     last_detail = "no response"
     for url, params in attempts:
         try:
-            r = requests.get(url, params=params, timeout=15)
+            r = requests.get(url, params=params, timeout=15, allow_redirects=False)
         except requests.RequestException as e:
             last_detail = f"network error: {type(e).__name__}"
             continue
@@ -167,7 +167,7 @@ def check_fmp_sp500(api_key: str) -> bool:
     last_detail = "no response"
     for url, params in attempts:
         try:
-            r = requests.get(url, params=params, timeout=15)
+            r = requests.get(url, params=params, timeout=15, allow_redirects=False)
         except requests.RequestException as e:
             last_detail = f"network error (optional gate): {type(e).__name__}"
             continue
@@ -201,7 +201,7 @@ def check_alpaca_assets_aapl(api_key: str, secret: str, paper: bool) -> bool:
     url = f"{base}/v2/assets/AAPL"
     headers = {"APCA-API-KEY-ID": api_key, "APCA-API-SECRET-KEY": secret}
     try:
-        r = requests.get(url, headers=headers, timeout=15)
+        r = requests.get(url, headers=headers, timeout=15, allow_redirects=False)
     except requests.RequestException as e:
         _print_fail(name, f"network error: {type(e).__name__}")
         return False
@@ -243,7 +243,7 @@ def check_alpaca_404_graceful(api_key: str, secret: str, paper: bool) -> bool:
     headers = {"APCA-API-KEY-ID": api_key, "APCA-API-SECRET-KEY": secret}
 
     try:
-        r = requests.get(url, headers=headers, timeout=15)
+        r = requests.get(url, headers=headers, timeout=15, allow_redirects=False)
     except requests.RequestException as e:
         _print_fail(name, f"network error on raw 404 probe: {type(e).__name__}")
         return False
