@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- signal-postmortem: the analyzer now also reports the average 5-day return in the direction of the signal, as `avg_signal_return_5d` and a last column in the summary table. The existing average is the raw price change, so ten SHORT signals that were all right with the price down 5% showed 100.0% accuracy next to -5.00%; the new figure shows 5.00%. The raw average, accuracy, weights and saved records are unchanged. Records without a LONG or SHORT direction are left out of the new figure, and `signal_return_samples_5d` counts the rest. Weight feedback now records the `--days-back` that was used instead of always 90. Reset `security_review` to `not_verified` pending a fresh review of the changed script. Rebuilt the package and plugin copy, and regenerated the monthly review examples.
 - Market News Analyst now multiplies the price and breadth score by the forward factor, matching the worked examples. The skill and both weekly strategy copies exclude events with missing inputs without estimating values or filling gaps with zero. When no verified event can be scored, the report shows an empty ranking and explains why (Refs #496, #1320).
 - Strategy Research Journal now accepts spaces and tabs before any event in a JSONL import (#1315).
 - Workflow validation now reports `WF-PARSE` when `required_skills` or `optional_skills` is explicitly set to a non-list value such as `false`, `0`, `{}`, `""` or `null`. Omitted fields still default to empty lists (#1302).

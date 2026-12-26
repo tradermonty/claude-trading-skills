@@ -111,6 +111,13 @@ outcomes and months but averages only observed finite 5d values, with
 `return_samples_5d` coverage and null/N/A when none exist. Existing fabricated
 records are not automatically repaired; review historical data separately.
 
+The analyzer reports two 5d averages. `avg_return_5d` ("Avg Return (5d)") is the
+raw price change, so it is negative when SHORT signals are right.
+`avg_signal_return_5d` ("Avg Return in Signal Direction (5d)") reverses the sign
+for SHORT. Records without a LONG or SHORT `predicted_direction` are left out of
+it; `signal_return_samples_5d` counts the rest. Weights and the improvement
+backlog use neither average.
+
 ### Step 3: Classify Outcomes
 
 The recorder automatically classifies each signal into one of four categories:

@@ -813,8 +813,8 @@ skills:
   profile: executable_workflow_trading
   overrides:
     security_review:
-      value: passed
-      rationale: "Automated scan: reads the API key from the environment and makes HTTP calls with an explicit timeout; no hard-coded credential, no shell invocation, and no key-bearing request that prints or logs an unredacted exception (heuristic scan of skills/signal-postmortem/scripts clean); a requirements.txt manifest passes `scripts/check_skill_deps.py check`; automated scan via scripts/backfill_security_review.py, 2026-11-15; no named reviewer."
+      value: not_verified
+      rationale: "The signal-direction return and days_back changes edited postmortem_analyzer.py, its tests and the guide after this scan, so the skill needs a fresh security review. The scan evidence below is historical."
       evidence:
       - inputs_sha256: a4ee0887ddec70362f19042224c9133c64c09893e64be9728636cad9cf3b8ec8  # pragma: allowlist secret
       - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret
