@@ -723,6 +723,26 @@
     {
       "category": "dividend-income",
       "difficulty": "beginner",
+      "display_name": "Japan Trader Tax Guide",
+      "id": "japan-trader-tax-guide",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        }
+      ],
+      "operational_role": {
+        "rationale": "Educational Japan tax-planning reference for solo traders holding US stocks; no workflow handoff or broker execution.",
+        "type": "standalone"
+      },
+      "status": "beta",
+      "summary": "Educational guide for Japan-resident solo traders holding US stocks and ETFs covering New NISA vs tokutei-kouza placement, 10% US dividend withholding and foreign tax credit interplay, and swing-trade capital-gains basics. Not tax advice.",
+      "timeframe": "event-driven"
+    },
+    {
+      "category": "dividend-income",
+      "difficulty": "beginner",
       "display_name": "Kanchi Dividend Review Monitor",
       "id": "kanchi-dividend-review-monitor",
       "integrations": [

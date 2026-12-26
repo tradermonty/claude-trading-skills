@@ -1,8 +1,27 @@
 # Learning-loop readiness: numeric evidence
 
-Issue: #196 (remains open). Both learning-loop skills remain beta.
+## Catalog proposal and readiness decision (2026-12-25)
 
-## Scope and evidence
+Refs #196. PR #1299 proposes the production catalog label for
+`trade-performance-coach` and `stockbee-setup-fluency-trainer`. Both are
+beta on the base branch at `0eb3943a`. The proposed labels reflect the
+automated scores below. Approval of the promotion is pending.
+
+Both proposed entries record all eight axes as `not_verified`. Passing CI
+and inclusion in the inventory do not clear any axis. The trainer declares
+FMP and reads its API key, so it joins the pinned production review set.
+The coach neither declares nor reads a paid data integration. Its exclusion
+from this inventory does not waive its own review.
+
+A search of open issue titles, labels and descriptions found no specific
+P0/P1 report naming either skill. #496 tracks evidence across the repository.
+This check cannot rule out indirectly applicable issues. Keep the live gate
+open and repeat the assessment before release. Keep #196 open while the
+evidence and maintainer decision are outstanding.
+
+## Historical numeric review
+
+### Scope and evidence
 
 Assessed base: `40ae281` (2026-09-27 UTC). The deterministic reviewer scored
 trade-performance-coach 100/100 and stockbee-setup-fluency-trainer 96/100,
@@ -33,10 +52,10 @@ fallback, extreme finite risk, JSON/YAML input, and existing/new output director
 - Establish the applicable eight-axis evidence and live high-severity Issue gate
   described in `production-verification.md` before deciding promotion.
 
-No lifecycle or verification metadata is promoted by this change. Use `Refs #196`
+The original numeric fix did not change lifecycle or verification metadata. Use `Refs #196`
 until both skills meet the complete acceptance criteria.
 
-## Review disposition
+## Historical review disposition
 
 Plan round 1 rejected score-only promotion and required distinguishing invalid
 limits from missing values. Round 2 approved this bounded numeric fix, source-level

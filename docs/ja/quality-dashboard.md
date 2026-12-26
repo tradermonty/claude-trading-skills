@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | 実行可能・テストあり | 実行可能・テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 87 | 65 | 16 | 3 | 83 | 83 | 0 |
+| 88 | 65 | 17 | 3 | 83 | 83 | 0 |
 
 「知識のみ」はカタログの分類です。実行可能なスキルにはテストとパッケージ初期化用ファイルを除くPython コードがあります。テストの有無は `scripts/tests/` または `tests/` 直下の `test_*.py` で判定します。合否はこの集計に含めません。
 
@@ -43,7 +43,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 42 |
+| オフライン（外部データなし） | 43 |
 
 ## ベータパイプライン
 
@@ -54,6 +54,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | `crypto-regime-analyzer` | 155 days |
 | `dividend-growth-ranker` | 15 days |
 | `fxmacrodata-calendar` | 154 days |
+| `japan-trader-tax-guide` | not yet measured |
 | `manifoldbt-backtester` | 115 days |
 | `mt5-robot-tester` | 134 days |
 | `relative-strength-ranker` | 10 days |
@@ -107,6 +108,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **FXMacroData Calendar** (`fxmacrodata-calendar`) | ベータ | はい | はい | 96.3% |
 | **IBD Distribution Day Monitor** (`ibd-distribution-day-monitor`) | 本番 | はい | はい | 93.1% |
 | **Institutional Flow Tracker** (`institutional-flow-tracker`) | 本番 | はい | はい | 78.0% |
+| **Japan Trader Tax Guide** (`japan-trader-tax-guide`) | ベータ | いいえ | いいえ | not yet measured |
 | **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | 本番 | はい | はい | 86.6% |
 | **Kanchi Dividend SOP** (`kanchi-dividend-sop`) | 本番 | はい | はい | 87.0% |
 | **Kanchi Dividend US Tax Accounting** (`kanchi-dividend-us-tax-accounting`) | 本番 | はい | はい | 100.0% |

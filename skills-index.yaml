@@ -1174,6 +1174,27 @@ skills:
   outputs:
   - flow_analysis_report
   workflows: []
+- id: japan-trader-tax-guide
+  display_name: Japan Trader Tax Guide
+  category: dividend-income
+  status: beta
+  operational_role:
+    type: standalone
+    rationale: Educational Japan tax-planning reference for solo traders holding US stocks; no workflow handoff or broker execution.
+  summary: Educational guide for Japan-resident solo traders holding US stocks and ETFs covering New NISA vs tokutei-kouza placement, 10% US dividend withholding and foreign tax credit interplay, and swing-trade capital-gains basics. Not tax advice.
+  timeframe: event-driven
+  difficulty: beginner
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Educational Japan tax workflow guidance; no API key required
+  inputs:
+  - account_context
+  - holding_style
+  outputs:
+  - japan_tax_planning_memo
+  workflows: []
 - id: kanchi-dividend-review-monitor
   display_name: Kanchi Dividend Review Monitor
   category: dividend-income
