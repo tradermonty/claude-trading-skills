@@ -17,6 +17,7 @@ Scoring: Weighted average of ETF deterioration signals.
 If 60%+ ETFs are deteriorating, apply 1.3x amplification.
 """
 
+from math import isfinite
 from typing import Optional
 
 from price_bar_utils import gaps, unavailable
@@ -58,6 +59,16 @@ POOL_BREADTH_FAR_BELOW = 0.25
 POOL_BREADTH_WEIGHT = 40
 
 
+def _candidate_proximity(quote: Optional[dict]) -> Optional[float]:
+    """Use the same positive, finite price pair for selection and breadth."""
+    price = bar_price(quote, "price")
+    high = bar_price(quote, "yearHigh")
+    if price is None or high is None:
+        return None
+    ratio = price / high
+    return ratio if isfinite(ratio) else None
+
+
 def _pool_breadth(quotes: dict[str, dict]) -> dict:
     """Share of the candidate pool far below its 52-week high.
 
@@ -67,18 +78,9 @@ def _pool_breadth(quotes: dict[str, dict]) -> dict:
     """
     proximities = []
     for symbol in CANDIDATE_POOL:
-        quote = quotes.get(symbol)
-        if not quote:
-            continue
-        price = quote.get("price", 0)
-        year_high = quote.get("yearHigh", 0)
-        if isinstance(price, bool) or isinstance(year_high, bool):
-            continue
-        if not isinstance(price, (int, float)) or not isinstance(year_high, (int, float)):
-            continue
-        if year_high <= 0 or price <= 0:
-            continue
-        proximities.append(price / year_high)
+        proximity = _candidate_proximity(quotes.get(symbol))
+        if proximity is not None:
+            proximities.append(proximity)
     if not proximities:
         return {
             "pool_size": 0,
@@ -110,14 +112,9 @@ def select_dynamic_basket(quotes: dict[str, dict], top_n: int = 10) -> list[str]
     """
     scored = []
     for symbol in CANDIDATE_POOL:
-        q = quotes.get(symbol)
-        if not q:
+        proximity = _candidate_proximity(quotes.get(symbol))
+        if proximity is None:
             continue
-        price = q.get("price", 0)
-        year_high = q.get("yearHigh", 0)
-        if year_high <= 0 or price <= 0:
-            continue
-        proximity = price / year_high  # 1.0 = at high, 0.5 = 50% below
         scored.append((symbol, proximity))
 
     if len(scored) < 5:
@@ -162,6 +159,9 @@ def calculate_leading_stock_health(
         basket_mode = "static"
         eval_list = list(DEFAULT_LEADING_ETFS)
     pool_breadth = _pool_breadth(pool_quotes) if pool_quotes is not None else None
+    if pool_quotes is not None:
+        # A thin pool falls back to fixed symbols, which can include rejected quotes.
+        quotes = {s: q for s, q in quotes.items() if _candidate_proximity(q) is not None}
     bad = {}
     for symbol in eval_list:
         hist = historical.get(symbol, [])
