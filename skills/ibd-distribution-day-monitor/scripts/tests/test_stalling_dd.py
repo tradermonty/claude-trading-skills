@@ -232,3 +232,32 @@ def test_stalling_after_early_close_uses_previous_full_session_volume():
     assert rec.volume_reference == "previous_full_session"
     assert rec.volume_reference_date == "2025-11-26"
     assert rec.volume_change_pct == pytest.approx(0.1)
+
+
+@pytest.mark.parametrize(
+    "fields, expected",
+    [
+        ({"low": 100.3}, []),
+        ({"high": 100.1}, []),
+        ({"low": "99"}, []),
+        ({"high": "102"}, []),
+        ({"high": float("inf")}, []),
+        ({"low": True, "high": 250}, []),
+        ({"close": "bad"}, []),
+        ({"low": 100.2}, ["stalling"]),
+        ({"high": 100.2}, []),
+    ],
+)
+def test_stalling_range_and_types(fields, expected):
+    bars = history([(100.2, 120), (100, 110)])
+    bars[0].update(fields)
+    assert kinds(detect_distribution_days(bars, on())[0]) == expected
+    assert detect_distribution_days(bars, DistributionDayRule())[0] == []
+
+
+def test_invalid_high_does_not_break_enrichment_of_prior_day():
+    bars = history([(100.2, 120), (100, 110)] + [(101, 100)] * 60)
+    bars[0]["high"] = "102"
+    result, _ = analyze_index("QQQ", "QQQ", bars, {}, on(), RiskThresholds(), None)
+    assert result.d5_count == 1
+    assert result.active_distribution_days[0]["kind"] == "distribution"
