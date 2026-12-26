@@ -67,3 +67,30 @@ For each removed, renamed, or incompatible skill/workflow, add a guide linked fr
 ```
 
 Keep old release assets available for rollback. Never silently rename a package or imply that swapping only a `.skill` archive preserves compatibility with a different-tag workflow manifest.
+
+## Proposed main branch ruleset (#610)
+
+[protect-main.json](protect-main.json) is a **disabled** template. It does
+not change the active release tag ruleset. It targets only main, disallows
+deletion and force pushes, and requires a current PR branch with zero required
+approvals and no bypass actors. Both required checks use GitHub Actions
+(app 15368). Required CI checks the result of each blocking CI job including
+the test matrix. Sensitive path summary is informational. Keep the needs list
+current when adding jobs. Build and validate docs site is a separate check.
+
+1. Merge the aggregate job first. Verify both contexts and their app IDs
+   on a new PR, including a docs-only change. Check that a failed test
+   blocks Required CI. Confirm bots can update their PR branches.
+2. Have a repository administrator review the [GitHub ruleset fields](https://docs.github.com/en/rest/repos/rules)
+   and compare current settings. Only after approval, activate the reviewed
+   branch ruleset and read back the effective rules on main. Do not duplicate
+   an existing ruleset.
+3. Verify a stale branch and a failing PR are blocked. Use an isolated
+   disposable repository with identical rules and a non-bypass actor to test
+   direct push rejection. A [dry run](https://git-scm.com/docs/git-push)
+   sends no update and cannot establish server rejection. Never probe the
+   live default branch with a real write. Record actual enforcement evidence
+   separately from the rehearsal.
+4. If legitimate merges are blocked unexpectedly, an administrator can
+   return this branch ruleset to disabled while investigating. Leave the tag
+   protection unchanged.

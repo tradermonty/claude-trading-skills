@@ -55,6 +55,7 @@ PYTHON_SUPPORT = "config/python-support.json"
 # so a same-named job in another workflow is not exempt.
 NO_SETUP_PYTHON_JOBS = {
     "ci.yml:dependency-review",
+    "ci.yml:required-ci",  # Shell-only aggregation of upstream job results.
     "fmp-contract-canary.yml:preflight",
     "codeql.yml:analyze",
 }
