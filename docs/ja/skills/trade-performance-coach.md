@@ -171,7 +171,7 @@ accept_rules / modify_rules / defer / journal_only
 
 - `skills/trade-performance-coach/scripts/review_trade_performance.py`
 
-## 数値入力の検証とbeta状態
+## 数値入力の検証と検証ステータス
 
 評価に使う `planned.risk_r`、`actual.risk_r`、
 `risk_plan.max_risk_per_trade_r`、`actual.portfolio_heat_r`、
@@ -182,5 +182,4 @@ accept_rules / modify_rules / defer / journal_only
 複数入力も各ファイルを検証し、不正な数値がある場合はフィールド名を表示して終了コード2で終了します。
 その際、レポートは作成・更新しません。
 
-beta状態を維持しています。レポートIDを使った出力パスの安全性と、複数入力を十分に集計しない
-既知の制限は、production昇格前に別途評価が必要です。
+カタログ上のライフサイクルは `production` に昇格しましたが、数値検証だけではすべての検証軸を満たしません。レポートIDを使った出力パスの安全性と、複数入力を十分に集計しない既知の制限は引き続き別途評価が必要であり、監査が完了するまで `verification` 各軸は `not_verified` のままです。

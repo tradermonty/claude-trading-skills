@@ -819,6 +819,8 @@ skills:
   profile: meta_standalone
 - id: stanley-druckenmiller-investment
   profile: executable_workflow_trading
+- id: stockbee-setup-fluency-trainer
+  profile: executable_workflow_trading
 - id: strategy-pivot-designer
   profile: executable_standalone_trading
 - id: technical-analyst
@@ -886,6 +888,8 @@ skills:
       - tests: scripts/tests/test_workflow_replay_multi_asset.py (18 passed); test_workflow_replay.py frozen 11/11 set; test_workflow_replay_trade_memory.py
       - execution: scripts/workflow_replay.py _multi_hypotheses; composite native_cli + manual_contract; skills/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py
       - spec + schema: examples/workflows/multi-asset-opportunity-daily/replay.yaml with replay-contract.schema.json and both golden trees
+- id: trade-performance-coach
+  profile: executable_workflow_trading
 - id: trader-memory-core
   profile: executable_workflow_trading
   overrides:

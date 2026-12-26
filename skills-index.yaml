@@ -2158,7 +2158,16 @@ skills:
 - id: stockbee-setup-fluency-trainer
   display_name: Stockbee Setup Fluency Trainer
   category: trade-memory
-  status: beta
+  status: production
+  verification:
+    instruction_contract: not_verified
+    unit_tests: not_verified
+    workflow_contract: not_verified
+    end_to_end_replay: not_verified
+    data_provenance: not_verified
+    financial_logic_review: not_verified
+    empirical_validation: not_verified
+    security_review: not_verified
   operational_role:
     type: workflow_step
   summary: Build a Stockbee-style setup model book from momentum-burst screener candidates, then update
@@ -2389,7 +2398,16 @@ skills:
 - id: trade-performance-coach
   display_name: Trade Performance Coach
   category: trade-memory
-  status: beta
+  status: production
+  verification:
+    instruction_contract: not_verified
+    unit_tests: not_verified
+    workflow_contract: not_verified
+    end_to_end_replay: not_verified
+    data_provenance: not_verified
+    financial_logic_review: not_verified
+    empirical_validation: not_verified
+    security_review: not_verified
   operational_role:
     type: workflow_step
   summary: Review closed trades, partial exits, and monthly aggregates for process adherence,

@@ -128,9 +128,10 @@ retain the partial-record behavior. The CLI validates every source record,
 including multiple inputs, and returns exit code 2 with a field-specific error
 before creating or modifying reports when a numeric value is invalid.
 
-This skill remains beta. Numeric validation does not establish production
-readiness; report-ID path safety and the documented shallow multi-input wrapper
-still require separate assessment.
+Numeric validation alone does not satisfy all production verification axes;
+report-ID path safety and the documented shallow multi-input wrapper still
+require separate assessment, and the skill's `verification` axes remain
+`not_verified` until audited.
 
 ## Workflow
 
