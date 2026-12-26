@@ -212,7 +212,11 @@ Consider future implications:
 **Impact Score Calculation:**
 
 ```
-Impact Score = (Price Impact Score × Breadth Multiplier) + Forward-Looking Modifier
+Impact Score = (Price Impact Score × Breadth Multiplier) × Forward Modifier
+
+Forward Modifier (1 + percentage change):
+Regime Change +50% → 1.5, Trend Confirmation +25% → 1.25,
+Isolated Event 0% → 1.0, Contrary Signal -25% → 0.75
 
 Price Impact Score:
 - Severe: 10 points
@@ -704,7 +708,7 @@ When conducting market news analysis:
 - All output Markdown files must be in English
 - Use WebSearch and WebFetch tools to collect news automatically
 - Focus on trusted news sources as defined in references
-- Rank events by impact score (price impact × breadth × forward significance)
+- Rank events by impact score (price impact × breadth × forward factor)
 - Target analysis period: Past 10 days from current date
 - Emphasize US equity markets and commodities as primary analysis subjects
 - FOMC and other central bank policy decisions receive highest priority analysis
