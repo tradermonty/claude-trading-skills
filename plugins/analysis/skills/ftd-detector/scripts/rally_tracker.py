@@ -700,7 +700,7 @@ class _Replay:
             return None
         if self.params["stalling_require_lower_half"]:
             high, low = read_price(bar, "high"), read_price(bar, "low")
-            if high is None or low is None or high - low <= 0:
+            if high is None or low is None or high <= low or not low <= close <= high:
                 return None
             if not (close - low) / (high - low) < 0.5:
                 return None
