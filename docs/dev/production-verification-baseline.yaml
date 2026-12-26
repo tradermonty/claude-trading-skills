@@ -871,21 +871,24 @@ skills:
       value: passed
       rationale: Native ingest, update and summarize consume offline inputs. Manual lesson schema and evidence hash checks cover the record-only gate.
       evidence:
-      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
-      - assessed_date: '2026-12-25'
+      - assessed_commit: '55b35fe3ae1164d4af5cab1320d020f3a5e246ca'  # pragma: allowlist secret
+      - assessed_date: '2026-12-26'
       - workflows: 'stockbee-fluency-loop'
-      - command: 'python -m pytest scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py scripts/tests/test_workflow_replay_monthly.py -q --tb=short'
-      - result: '142 passed, exit 0'
+      - command: 'python scripts/ci_test_matrix.py run repo-scripts --coverage-dir coverage-data'
+      - tests: 'scripts/tests/test_workflow_replay.py, scripts/tests/test_workflow_replay_trade_memory.py, scripts/tests/test_workflow_replay_monthly.py'
+      - result: 'The repo-scripts suite including the replay contracts exited 0. The trainer suite also exited 0.'
+      - ci_run: 'https://github.com/tradermonty/claude-trading-skills/actions/runs/51981466533'
     end_to_end_replay:
       value: passed
       rationale: Both variants run the three native commands. Full path adds a manual lesson fixture. Corrupt state, missing prices and failed publication exercise failure and rollback paths.
       evidence:
-      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
-      - assessed_date: '2026-12-25'
+      - assessed_commit: '55b35fe3ae1164d4af5cab1320d020f3a5e246ca'  # pragma: allowlist secret
+      - assessed_date: '2026-12-26'
       - workflows: 'stockbee-fluency-loop'
-      - command: 'python scripts/workflow_replay.py check'
-      - result: 'Exit 0. Committed goldens current.'
-      - tests: 'python -m pytest scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py scripts/tests/test_workflow_replay_monthly.py -q --tb=short'
+      - command: 'python3 scripts/workflow_replay.py check --report workflow-replay-report.json'
+      - result: 'Exit 0. Both required-only and full-path passed with no golden differences for stockbee-fluency-loop.'
+      - tests: 'Failure and rollback tests ran in the repo-scripts suite recorded under workflow_contract.'
+      - ci_job: 'https://github.com/tradermonty/claude-trading-skills/actions/runs/51981466533/job/160718979890'
     security_review:
       value: not_verified
       rationale: No complete five-dimension reviewer confirmation for this revision. The credential inventory and repository CI alone are insufficient.

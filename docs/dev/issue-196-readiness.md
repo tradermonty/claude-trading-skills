@@ -26,7 +26,16 @@ The open GitHub issue query covered titles, labels and bodies. No specific
 P0 or P1 report against either skill was found. #496 tracks repository-wide
 verification gaps and remains relevant. Recheck applicability at release.
 
-## Evidence for cda5bb3a
+## Trainer workflow checks on 2026-12-26
+
+[CI for 55b35fe3](https://github.com/tradermonty/claude-trading-skills/actions/runs/51981466533)
+checked the stricter price loader. The trainer and repository test suites
+passed, including the handoff and rollback tests. The [offline replay](https://github.com/tradermonty/claude-trading-skills/actions/runs/51981466533/job/160718979890)
+matched the committed outputs for both required-only and full-path runs.
+These checks refresh only the trainer's workflow contract and replay evidence.
+The seven open checks above remain open.
+
+## Historical evidence for cda5bb3a
 
 The deterministic reviewer scored the coach 100/100 (103 tests) and the
 trainer 96/100 (286 tests), above 90. The three replay suites recorded in
