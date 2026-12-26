@@ -78,3 +78,25 @@ def test_news_availability_and_workflow_handoff() -> None:
     assert "hot_themes" in text
     assert "catalyst_news_brief" in text
     assert "reports/" in text and "upon user request" in text
+
+
+def test_ranking_excludes_incomplete_events_in_all_prompts() -> None:
+    weekly = SKILL_DIR.parents[1] / "examples/weekly-trade-strategy"
+    framework = SKILL_DIR / "references/impact_assessment_framework.md"
+    for prompt in (
+        SKILL_MD,
+        weekly / "skills/market-news-analyst/SKILL.md",
+        weekly / ".claude/skills/market-news-analyst/SKILL.md",
+    ):
+        text = " ".join(prompt.read_text(encoding="utf-8").split())
+        instructions = text + (framework.read_text(encoding="utf-8") if prompt == SKILL_MD else "")
+        assert "estimated price movements" not in instructions.lower(), prompt
+        assert "Measure verified price movements:" in instructions, prompt
+        assert "scoring all news items" not in text.lower(), prompt
+        step = text.split("### Step 3:", 1)[1].split("### Step 4:", 1)[0]
+        assert "Impact Score = (Price Impact Score × Breadth Multiplier) × Forward Modifier" in step
+        assert "without verifiable price or breadth data unscored and outside the rankings" in step
+        assert "do not estimate it or substitute zero" in step
+        ranking = step.split("**Ranking:**", 1)[1]
+        assert "Rank only scored events from highest to lowest impact score" in ranking
+        assert "return an empty ranking and explain which inputs were missing" in ranking
