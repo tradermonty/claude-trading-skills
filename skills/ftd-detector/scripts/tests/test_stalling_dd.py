@@ -238,3 +238,29 @@ def test_stalling_after_early_close_uses_previous_full_session_volume(monkeypatc
         "basis": "previous_full_session",
         "date": "2025-11-26",
     }
+
+
+@pytest.mark.parametrize(
+    "field, offset, expected",
+    [("low", 0.1, []), ("high", -0.1, []), ("low", 0, ["stalling"]), ("high", 0, [])],
+)
+def test_stalling_close_relative_to_range(monkeypatch, field, offset, expected):
+    base = base_history()
+    bar = stalling_bar(base[-1], 0.2)
+    bar[field] = bar["close"] + offset
+    assert kinds(run(base + [bar])) == []
+    monkeypatch.setenv(DD, "on")
+    assert kinds(run(base + [bar])) == expected
+
+
+@pytest.mark.parametrize("field", ["high", "low", "close"])
+def test_nonnumeric_stalling_fields(monkeypatch, field):
+    monkeypatch.setenv(DD, "on")
+    base = base_history()
+    bar = stalling_bar(base[-1], 0.2)
+    bar[field] = str(bar[field])
+    result = run(base + [bar])
+    if field == "high":
+        assert kinds(result) == []
+    else:
+        assert result["data_gap"] is True
