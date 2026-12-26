@@ -1478,6 +1478,18 @@ def test_reveal_bad_prices_fail_cleanly_without_writing(env, kind):
     assert env.reveal(sid, answers)[0] == 0  # the session is still usable
 
 
+def test_reveal_rejects_malformed_price_container_even_with_valid_session_prices(env):
+    sid, answers = _single_case(env)
+    prices = _load("prices_bull.json")
+    prices["prices"]["OTHER"] = {"bars": None}
+    bad = _write(env.tmp / "bad_shape.json", prices)
+    result = env.reveal(sid, answers, bad)
+    _assert_no_traceback(result)
+    assert result[0] == 1 and "OTHER" in result[2]
+    _assert_nothing_revealed(env, sid)
+    assert env.reveal(sid, answers)[0] == 0
+
+
 @pytest.mark.parametrize("which", ["decisions", "answers"])
 def test_non_utf8_inputs_fail_cleanly(env, which):
     bad = env.tmp / "bad.bin"

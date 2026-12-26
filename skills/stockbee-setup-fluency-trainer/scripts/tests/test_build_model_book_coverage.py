@@ -1335,3 +1335,44 @@ def test_strict_prices_reject_unusable_rows(tmp_path, data):
     with pytest.raises(ValueError, match="price row"):
         bmb.load_prices_json(path, strict=True)
     assert bmb.load_prices_json(path) == {}
+
+
+@pytest.mark.parametrize(
+    "data, reason",
+    [
+        (None, "symbol mapping"),
+        (42, "symbol mapping"),
+        ("oops", "symbol mapping"),
+        ({"prices": [{"symbol": "AAA", "date": "2026-06-29", "close": 100}]}, "'prices'"),
+        ({"prices": None}, "'prices'"),
+        ({"AAA": "oops"}, "'AAA'"),
+        ({"AAA": {"data": []}}, "'AAA'"),
+        ({"AAA": {"bars": None}}, "'AAA'"),
+        ({"prices": {"AAA": {"historical": {}}}}, "'AAA'"),
+        ({"AAA": [{"date": "2026-06-29", "close": 100}], "BBB": {"bars": 1}}, "'BBB'"),
+    ],
+)
+def test_invalid_price_shape_aborts_update_before_writing(tmp_path, capsys, data, reason):
+    book = tmp_path / "book.jsonl"
+    bmb.save_model_book(book, [bmb.make_record(cand(symbol="AAA"))])
+    before = book.read_bytes()
+    prices = tmp_path / "prices.json"
+    prices.write_text(json.dumps(data), encoding="utf-8")
+    out = tmp_path / "reports"
+
+    assert bmb.main(update_argv(book, out) + ["--prices-json", str(prices)]) == 2
+    captured = capsys.readouterr()
+    assert str(prices) in captured.err and reason in captured.err
+    assert "Updated outcomes" not in captured.out
+    assert book.read_bytes() == before
+    assert not out.exists()
+
+
+def test_strict_price_shapes_allow_empty_arrays_and_wrapped_bars(tmp_path):
+    prices = tmp_path / "prices.json"
+    rows = [{"date": "2026-06-29", "close": 100}]
+    data = {"AAA": {"bars": rows}, "BBB": {"historical": rows}, "CCC": [], "DDD": {"bars": []}}
+    prices.write_text(json.dumps({"prices": data}), encoding="utf-8")
+    loaded = bmb.load_prices_json(prices, strict=True)
+    assert set(loaded) == {"AAA", "BBB"}
+    assert loaded["AAA"][0].close == loaded["BBB"][0].close == 100

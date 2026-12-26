@@ -199,18 +199,19 @@ def normalize_price_bars(
 
     Supported shapes:
     - [{date, open, high, low, close, volume}, ...]
-    - {"historical": [...]}
+    - {"historical": [...]} or {"bars": [...]}
     - {"prices": {"AAPL": [...]}} handled by load_prices_json, not here
     - FMP stable flat list that may include a per-row symbol field
     """
-    rows: Any
-    if isinstance(payload, dict) and "historical" in payload:
-        rows = payload.get("historical") or []
-    elif isinstance(payload, dict) and "bars" in payload:
-        rows = payload.get("bars") or []
-    elif isinstance(payload, list):
-        rows = payload
-    else:
+    rows = payload
+    if isinstance(payload, dict):
+        rows = payload.get("historical", payload.get("bars"))
+    if not isinstance(rows, list):
+        if strict:
+            raise ValueError(
+                f"{symbol or '<unknown>'!r}: expected a price array or an object "
+                "with a 'historical' or 'bars' array"
+            )
         return []
 
     bars = []
@@ -271,8 +272,13 @@ def load_prices_json(path: str | Path, *, strict: bool = False) -> dict[str, lis
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
 
-    if isinstance(data, dict) and "prices" in data and isinstance(data["prices"], dict):
-        data = data["prices"]
+    if isinstance(data, dict) and "prices" in data:
+        if isinstance(data["prices"], dict):
+            data = data["prices"]
+        elif strict:
+            raise ValueError("'prices' must be an object mapping symbols to prices")
+    elif strict and not isinstance(data, (dict, list)):
+        raise ValueError("expected a symbol mapping or an array of price rows")
 
     result: dict[str, list[Bar]] = {}
     if isinstance(data, dict):
