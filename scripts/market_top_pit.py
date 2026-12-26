@@ -8,7 +8,7 @@ import json
 import re
 from collections import Counter
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import Context, Decimal, localcontext
 from functools import lru_cache
 from importlib import import_module
 from pathlib import Path
@@ -73,9 +73,19 @@ def label(window, prices):
     quotes = [prices.get(day) for day in window]
     if len(quotes) != 41 or any(v is None for v in quotes):
         return "incomplete_horizon"
-    if not all(type(v) in (int, float) and 0 < v < float("inf") for v in quotes):
+    # Preserve the previous JSON float magnitude limits, but never round prices
+    # to binary floats for ranking or threshold comparisons.
+    if not all(
+        (type(v) in (int, float) and 0 < v < float("inf"))
+        or (isinstance(v, Decimal) and v.is_finite() and 0 < float(v) < float("inf"))
+        for v in quotes
+    ):
         raise ValueError("invalid closing price")
-    return Decimal(str(min(quotes[1:]))) <= Decimal("0.9") * Decimal(str(quotes[0]))
+    base = Decimal(str(quotes[0]))
+    low = min(Decimal(str(value)) for value in quotes[1:])
+    # Multiplication by nine can add one significant digit.
+    with localcontext(Context(prec=len(base.as_tuple().digits) + 1)):
+        return low <= Decimal("0.9") * base
 
 
 def wilson(events, n):
@@ -283,7 +293,9 @@ def main(argv=None):
         ):
             raise ValueError(f"invalid or inconsistent {key}")
     examples = {} if args.report else None
-    result = evaluate(rows, json.loads(prices, object_pairs_hook=unique), examples=examples)
+    result = evaluate(
+        rows, json.loads(prices, object_pairs_hook=unique, parse_float=Decimal), examples=examples
+    )
     result["code_commit"] = manifest["code_commit"]
     result["config_sha256"] = manifest["config_sha256"]
     result["scores_sha256"] = manifest["scores_sha256"]
