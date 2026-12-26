@@ -975,7 +975,7 @@ skills:
       - reviewed: 'SKILL.md, references/output-contract.md, scripts/review_trade_performance.py and the report schema under skills/trade-performance-coach'
     unit_tests:
       value: passed
-      rationale: The only helper has complete, partial and monthly records, six numeric fields with boundary cases, malformed and missing input, dependency failure, preserved outputs and schema assertions.
+      rationale: Single executable script with complete, partial and monthly records, six numeric fields with boundary cases, malformed and missing input, dependency failure, preserved outputs and schema assertions.
       evidence:
       - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
       - assessed_date: '2026-12-25'
