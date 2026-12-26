@@ -1420,7 +1420,7 @@ skills:
   status: production
   knowledge_only: true
   verification:
-    instruction_contract: not_verified
+    instruction_contract: passed
     unit_tests: not_applicable
     workflow_contract: not_verified
     end_to_end_replay: not_verified

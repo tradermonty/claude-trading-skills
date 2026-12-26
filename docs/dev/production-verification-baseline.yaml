@@ -617,6 +617,16 @@ skills:
 - id: market-news-analyst
   profile: knowledge_standalone_trading
   overrides:
+    instruction_contract:
+      value: passed
+      rationale: "The ten-day news trigger, required web tools, missing-source behavior and scoring factors match the worked examples and Markdown report template. The optional daily workflow takes hot_themes and returns catalyst_news_brief. This knowledge skill has no CLI or JSON/YAML output. Live news retrieval and workflow replay were not assessed."
+      evidence:
+      - assessed_commit: 8a002321ddfe6a525bf5d7654af3396e1c68e6bf  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - inputs_sha256: af950ef58aef1cdbc6c59c2bf5507eabcbf841a59e41110f933b85b1f994d180  # pragma: allowlist secret
+      - reviewed: "skills/market-news-analyst/SKILL.md against references/impact_assessment_framework.md, references/report_template.md and step 3 of workflows/multi-asset-opportunity-daily.yaml"
+      - command: python3 -m pytest -q skills/market-news-analyst/scripts/tests
+      - result: "5 passed on Python 3.11.15, exit 0, offline."
     workflow_contract:
       value: not_verified
       rationale: The skill is referenced by a canonical workflow, but no complete skill handoff contract audit is recorded.
