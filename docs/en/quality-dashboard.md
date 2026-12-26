@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-22T14:10:04Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 87 | 63 | 18 | 3 | 83 | 83 | 0 |
+| 88 | 63 | 19 | 3 | 83 | 83 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -43,7 +43,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 42 |
+| offline (no external data source) | 43 |
 
 ## Beta pipeline
 
@@ -54,6 +54,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | `crypto-regime-analyzer` | 155 days |
 | `dividend-growth-ranker` | 15 days |
 | `fxmacrodata-calendar` | 154 days |
+| `japan-trader-tax-guide` | not yet measured |
 | `manifoldbt-backtester` | 115 days |
 | `mt5-robot-tester` | 134 days |
 | `relative-strength-ranker` | 10 days |
@@ -109,6 +110,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **FXMacroData Calendar** (`fxmacrodata-calendar`) | beta | yes | yes | 96.3% |
 | **IBD Distribution Day Monitor** (`ibd-distribution-day-monitor`) | production | yes | yes | 93.1% |
 | **Institutional Flow Tracker** (`institutional-flow-tracker`) | production | yes | yes | 78.0% |
+| **Japan Trader Tax Guide** (`japan-trader-tax-guide`) | beta | no | no | not yet measured |
 | **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | production | yes | yes | 86.6% |
 | **Kanchi Dividend SOP** (`kanchi-dividend-sop`) | production | yes | yes | 87.0% |
 | **Kanchi Dividend US Tax Accounting** (`kanchi-dividend-us-tax-accounting`) | production | yes | yes | 100.0% |
