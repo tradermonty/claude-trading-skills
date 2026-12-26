@@ -1458,7 +1458,7 @@ skills:
     data_provenance: not_verified
     financial_logic_review: not_verified
     empirical_validation: not_verified
-    security_review: passed
+    security_review: not_verified
   operational_role:
     type: workflow_step
   summary: Assesses heuristic market top risk using O'Neil Distribution Days, Minervini Leading Stock Deterioration,
