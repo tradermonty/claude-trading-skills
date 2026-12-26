@@ -1478,6 +1478,16 @@ def test_reveal_bad_prices_fail_cleanly_without_writing(env, kind):
     assert env.reveal(sid, answers)[0] == 0  # the session is still usable
 
 
+@pytest.mark.parametrize("key", ["historical", "bars"])
+def test_reveal_rejects_top_level_price_wrapper_before_writing(env, key):
+    sid, answers = _single_case(env)
+    bad = _write(env.tmp / "wrapper.json", {key: [{"date": "2026-06-29", "close": 100}]})
+    result = env.reveal(sid, answers, bad)
+    _assert_no_traceback(result)
+    assert result[0] == 1 and f"top-level {key!r}" in result[2]
+    _assert_nothing_revealed(env, sid)
+
+
 def test_reveal_rejects_malformed_price_container_even_with_valid_session_prices(env):
     sid, answers = _single_case(env)
     prices = _load("prices_bull.json")

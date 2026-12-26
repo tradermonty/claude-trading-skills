@@ -195,12 +195,11 @@ def parse_date(value: str) -> date:
 def normalize_price_bars(
     payload: Any, symbol: str | None = None, *, strict: bool = False
 ) -> list[Bar]:
-    """Normalize several common OHLCV JSON shapes into oldest -> newest bars.
+    """Normalize one symbol's OHLCV payload into oldest -> newest bars.
 
-    Supported shapes:
+    Supported per-symbol shapes (see load_prices_json for the file format):
     - [{date, open, high, low, close, volume}, ...]
     - {"historical": [...]} or {"bars": [...]}
-    - {"prices": {"AAPL": [...]}} handled by load_prices_json, not here
     - FMP stable flat list that may include a per-row symbol field
     """
     rows = payload
@@ -268,9 +267,17 @@ def normalize_price_bars(
 
 
 def load_prices_json(path: str | Path, *, strict: bool = False) -> dict[str, list[Bar]]:
-    """Load offline prices by symbol for no-API outcome updates."""
+    """Load a symbol map, optionally under 'prices', or rows with symbol/ticker."""
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+
+    if strict and isinstance(data, dict):
+        for key in ("historical", "bars"):
+            if key in data:
+                raise ValueError(
+                    f"top-level {key!r} requires a symbol mapping, "
+                    f'e.g. {{"AAPL": {{"{key}": [...]}}}}'
+                )
 
     if isinstance(data, dict) and "prices" in data:
         if isinstance(data["prices"], dict):

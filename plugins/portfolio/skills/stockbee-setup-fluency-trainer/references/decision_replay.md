@@ -143,6 +143,8 @@ Answers are `[{case_id, decision, reason}]`, validated like capture decisions an
 
 Use the same JSON format as `build_model_book.py update --prices-json`. Supply a flat array of rows with a `symbol` or `ticker`, or a symbol mapping optionally wrapped in `{"prices": {...}}`. Each symbol maps to an array of bars or an object with a `historical` or `bars` array. Use `YYYY-MM-DD` for trading dates. Include the last bar on or before `decision_date` and the next `horizon_days` bars.
 
+Put `historical` and `bars` under a symbol, as in `{"AAPL": {"bars": [{"date": "2026-06-29", "close": 100}]}}`. Both commands reject these lowercase keys at the file root before writing. For the ticker `BARS`, use uppercase or put the symbol mapping inside `prices`.
+
 Per case, the path is measured from `snapshot.price` (not from a pivot buy-stop fill) over the next `horizon_days` bars using the shared `calculate_window_outcome`.
 
 - `rallied`: matured, no stop hit, and forward close return at least `rally_threshold_pct`. Otherwise `did_not_rally`.

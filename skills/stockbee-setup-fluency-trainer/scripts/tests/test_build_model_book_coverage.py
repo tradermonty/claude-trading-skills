@@ -1345,6 +1345,9 @@ def test_strict_prices_reject_unusable_rows(tmp_path, data):
         ("oops", "symbol mapping"),
         ({"prices": [{"symbol": "AAA", "date": "2026-06-29", "close": 100}]}, "'prices'"),
         ({"prices": None}, "'prices'"),
+        ({"historical": [{"date": "2026-06-29", "close": 100}]}, "top-level 'historical'"),
+        ({"bars": [{"date": "2026-06-29", "close": 100}]}, "top-level 'bars'"),
+        ({"AAA": [{"date": "2026-06-29", "close": 100}], "bars": []}, "top-level 'bars'"),
         ({"AAA": "oops"}, "'AAA'"),
         ({"AAA": {"data": []}}, "'AAA'"),
         ({"AAA": {"bars": None}}, "'AAA'"),
@@ -1366,6 +1369,16 @@ def test_invalid_price_shape_aborts_update_before_writing(tmp_path, capsys, data
     assert "Updated outcomes" not in captured.out
     assert book.read_bytes() == before
     assert not out.exists()
+
+
+def test_price_wrapper_names_do_not_reserve_ticker_symbols(tmp_path):
+    prices = tmp_path / "prices.json"
+    rows = [{"date": "2026-06-29", "close": 100}]
+    for data in ({"BARS": rows}, {"prices": {"bars": rows}}, {"BARS": {"bars": rows}}):
+        prices.write_text(json.dumps(data), encoding="utf-8")
+        assert bmb.load_prices_json(prices, strict=True)["BARS"][0].close == 100
+    prices.write_text(json.dumps({"bars": rows}), encoding="utf-8")
+    assert bmb.load_prices_json(prices)["BARS"][0].close == 100
 
 
 def test_strict_price_shapes_allow_empty_arrays_and_wrapped_bars(tmp_path):
