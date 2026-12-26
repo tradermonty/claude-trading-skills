@@ -1338,7 +1338,7 @@ def _load_prices_checked(path: Path) -> tuple[str, dict[str, list]]:
     except OSError as exc:
         raise ReplayError(f"cannot read prices JSON {path}: {exc.strerror or exc}") from exc
     except (ValueError, TypeError, AttributeError) as exc:
-        raise ReplayError(f"prices JSON {path} is not valid UTF-8 JSON price data: {exc}") from exc
+        raise ReplayError(f"prices JSON {path}: {exc}") from exc
     for symbol, bars in prices.items():
         for bar in bars:
             if not ISO_DATE_FULL_RE.match(bar.date):

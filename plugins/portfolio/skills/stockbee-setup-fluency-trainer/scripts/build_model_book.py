@@ -134,7 +134,10 @@ class FMPClient:
         if data is None:
             self.failed_requests += 1
             return []
-        bars = normalize_price_bars(data, symbol=symbol, strict=True)
+        try:
+            bars = normalize_price_bars(data, symbol=symbol, strict=True)
+        except ValueError as exc:
+            raise ValueError(f"FMP: {exc}") from exc
         result = [bar_to_dict(b) for b in bars[-days:]]
         self.cache[cache_key] = result
         return result
@@ -212,28 +215,36 @@ def normalize_price_bars(
 
     bars = []
     target = normalize_symbol(symbol) if symbol else None
-    for row in rows:
+    for bar_no, row in enumerate(rows, 1):
         if not isinstance(row, dict):
             if strict:
-                raise ValueError("price row must be an object")
+                raise ValueError(
+                    f"{target or '<unknown>'!r} bar {bar_no}: price row must be an object"
+                )
             continue
         row_symbol = normalize_symbol(row.get("symbol")) if row.get("symbol") else None
         if target and row_symbol and row_symbol != target:
             continue
-        dt = str(row.get("date") or row.get("datetime") or "")[:10]
+        context = f"{target or row_symbol or '<unknown>'!r} bar {bar_no}"
+        raw_date = row.get("date")
+        if not raw_date and "datetime" in row:
+            raw_date = row["datetime"]
+        dt = str(raw_date or "")[:10]
         try:
             valid_date = date.fromisoformat(dt).isoformat() == dt
         except ValueError:
             valid_date = False
         if not valid_date:
             if strict:
-                raise ValueError("invalid trading date")
+                # Report the offending field, never the entire row or a nested payload.
+                value = type(raw_date).__name__ if isinstance(raw_date, (dict, list)) else raw_date
+                raise ValueError(f"{context}: invalid trading date {value!r:.80}")
             continue
         raw_close = row.get("close")
         close = to_float(row.get("adjClose") if raw_close is None else raw_close)
         if close <= 0:
             if strict:
-                raise ValueError(f"invalid close on {dt}")
+                raise ValueError(f"{context}: invalid close on {dt}")
             continue
         # Missing values support close-only feeds. Invalid supplied prices do
         # not count as observations. Zero extrema are legacy missing sentinels.
@@ -242,10 +253,10 @@ def normalize_price_bars(
         low = min(open_, close) if row.get("low") is None else to_float(row["low"], -1)
         if open_ <= 0 or high < 0 or low < 0:
             if strict:
-                raise ValueError(f"invalid OHLC on {dt}")
+                raise ValueError(f"{context}: invalid OHLC on {dt}")
             continue
         if strict and (high < max(open_, close) or low <= 0 or low > min(open_, close)):
-            raise ValueError(f"inconsistent OHLC on {dt}")
+            raise ValueError(f"{context}: inconsistent OHLC on {dt}")
         high = high or close
         low = low or close
         volume = to_int(row.get("volume"))
@@ -274,14 +285,14 @@ def load_prices_json(path: str | Path, *, strict: bool = False) -> dict[str, lis
                 result[norm] = bars
     elif isinstance(data, list):
         grouped: dict[str, list[dict[str, Any]]] = {}
-        for row in data:
+        for row_no, row in enumerate(data, 1):
             if not isinstance(row, dict):
                 if strict:
-                    raise ValueError("price row must be an object")
+                    raise ValueError(f"price row {row_no} must be an object")
                 continue
             raw_symbol = row.get("symbol") or row.get("ticker")
             if strict and (not isinstance(raw_symbol, str) or not raw_symbol.strip()):
-                raise ValueError("price row requires a symbol or ticker")
+                raise ValueError(f"price row {row_no} requires a symbol or ticker")
             symbol = normalize_symbol(raw_symbol)
             if not symbol:
                 continue
@@ -950,7 +961,10 @@ def build_prices_for_update(
     args: argparse.Namespace, records: list[dict[str, Any]]
 ) -> tuple[dict[str, list[Bar]], dict[str, Any] | None]:
     if args.prices_json:
-        return load_prices_json(args.prices_json, strict=True), None
+        try:
+            return load_prices_json(args.prices_json, strict=True), None
+        except ValueError as exc:
+            raise ValueError(f"prices JSON {args.prices_json}: {exc}") from exc
 
     client = FMPClient(api_key=args.api_key, max_api_calls=args.max_api_calls)
     prices: dict[str, list[Bar]] = {}

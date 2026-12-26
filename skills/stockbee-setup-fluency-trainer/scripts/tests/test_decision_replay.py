@@ -1469,7 +1469,11 @@ def test_reveal_bad_prices_fail_cleanly_without_writing(env, kind):
         )
         prices["prices"][symbol][3]["date"] = bad_value
         bad = _write(env.tmp / "bad.json", prices)
-    _assert_no_traceback(env.reveal(sid, answers, bad))
+    result = env.reveal(sid, answers, bad)
+    _assert_no_traceback(result)
+    assert str(bad) in result[2]
+    if kind != "binary":
+        assert symbol in result[2] and bad_value in result[2]
     _assert_nothing_revealed(env, sid)
     assert env.reveal(sid, answers)[0] == 0  # the session is still usable
 

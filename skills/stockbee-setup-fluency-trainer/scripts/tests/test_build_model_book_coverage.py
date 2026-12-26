@@ -133,6 +133,14 @@ def test_get_stable_success_and_stats(monkeypatch):
     }
 
 
+def test_fmp_bad_bar_identifies_symbol_and_date(monkeypatch):
+    rows = [{"date": "2026-06-24", "close": 100, "low": 101}]
+    client, _ = make_client(monkeypatch, [FakeResponse(200, rows)])
+    with pytest.raises(ValueError, match="FMP.*BRK-B.*inconsistent OHLC on 2026-06-24"):
+        client.get_historical_prices("brk.b")
+    assert not client.cache
+
+
 def test_get_historical_prices_caches(monkeypatch):
     rows = [{"date": "2026-06-22", "close": 5}]
     client, session = make_client(monkeypatch, [FakeResponse(200, rows)])
@@ -1281,18 +1289,41 @@ def test_window_uses_future_sessions_and_rejects_overflow():
 
 
 @pytest.mark.parametrize(
-    "bad", [{"high": 99}, {"low": 101}, {"date": "2026-02-30"}, {"close": "inf"}]
+    "bad, reason",
+    [
+        ({"high": 99}, "inconsistent OHLC"),
+        ({"low": 101}, "inconsistent OHLC"),
+        ({"date": "2026-02-30"}, "invalid trading date"),
+        ({"close": "inf"}, "invalid close"),
+        ({"open": -1}, "invalid OHLC"),
+    ],
 )
-def test_invalid_update_preserves_book(tmp_path, bad):
+def test_invalid_update_preserves_book(tmp_path, capsys, bad, reason):
     book = tmp_path / "book.jsonl"
     bmb.save_model_book(book, [bmb.make_record(cand(symbol="AAA"))])
     before = book.read_bytes()
     prices = tmp_path / "prices.json"
-    prices.write_text(json.dumps({"AAA": [{"date": "2026-06-29", "close": 100, **bad}]}))
+    valid = {"date": "2026-06-29", "close": 100}
+    prices.write_text(json.dumps({"BBB": [valid], "AAA": [{**valid, **bad}]}))
     out = tmp_path / "reports"
     assert bmb.main(update_argv(book, out) + ["--prices-json", str(prices)]) == 2
+    err = capsys.readouterr().err
+    assert str(prices) in err and "AAA" in err and reason in err
+    assert bad.get("date", valid["date"]) in err
     assert book.read_bytes() == before
     assert not out.exists()
+
+
+def test_flat_prices_identify_ticker_and_untruncated_datetime(tmp_path):
+    path = tmp_path / "prices.json"
+    rows = [
+        {"symbol": "AAA", "date": "2026-06-29", "close": 100},
+        {"ticker": "bbb", "datetime": "2026-02-30T16:00:00", "close": 101},
+    ]
+    path.write_text(json.dumps(rows))
+    with pytest.raises(ValueError, match="BBB.*invalid trading date.*2026-02-30T16:00:00"):
+        bmb.load_prices_json(path, strict=True)
+    assert list(bmb.load_prices_json(path)) == ["AAA"]
 
 
 @pytest.mark.parametrize(
