@@ -1482,7 +1482,7 @@
       "operational_role": {
         "type": "workflow_step"
       },
-      "status": "beta",
+      "status": "production",
       "summary": "Build a Stockbee-style setup model book from momentum-burst screener candidates, then update 3-day and 5-day forward outcomes with MFE/MAE, stop-hit status, outcome tags, and cohort statistics.",
       "timeframe": "daily"
     },
@@ -1635,7 +1635,7 @@
       "operational_role": {
         "type": "workflow_step"
       },
-      "status": "beta",
+      "status": "production",
       "summary": "Review closed trades, partial exits, and monthly aggregates for process adherence, risk discipline, execution quality, and evidence-based trading behavior patterns, then produce next-session operating rules.",
       "timeframe": "event-driven"
     },

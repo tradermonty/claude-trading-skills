@@ -829,6 +829,70 @@ skills:
   profile: meta_standalone
 - id: stanley-druckenmiller-investment
   profile: executable_workflow_trading
+- id: stockbee-setup-fluency-trainer
+  profile: executable_workflow_trading
+  overrides:
+    instruction_contract:
+      value: not_verified
+      rationale: Model book, ingest, update, summary and decision replay outputs need complete referenced machine-readable schemas.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - path: 'docs/dev/issue-196-readiness.md'
+    unit_tests:
+      value: not_verified
+      rationale: 286 local tests passed, including offline replay and OHLC checks. Conformance to schemas across all helper outputs is not established.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - path: 'docs/dev/issue-196-readiness.md'
+    data_provenance:
+      value: not_verified
+      rationale: As-of exclusion tests exist for replay. Source and as-of coverage for every model book update including stale price inputs remains incomplete.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - path: 'docs/dev/issue-196-readiness.md'
+    financial_logic_review:
+      value: not_verified
+      rationale: The two-session fixture checks return, MFE, MAE and stop equality. Entry and stop fallback semantics and price adjustment consistency across providers still require independent review.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - path: 'docs/dev/issue-196-readiness.md'
+    empirical_validation:
+      value: not_verified
+      rationale: Cohort expectancy is used for setup filtering. No pinned point-in-time cost-aware study establishes that use.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - path: 'docs/dev/issue-196-readiness.md'
+    workflow_contract:
+      value: passed
+      rationale: Native ingest, update and summarize consume offline inputs. Manual lesson schema and evidence hash checks cover the record-only gate.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - workflows: 'stockbee-fluency-loop'
+      - command: 'python -m pytest scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py scripts/tests/test_workflow_replay_monthly.py -q --tb=short'
+      - result: '142 passed, exit 0'
+    end_to_end_replay:
+      value: passed
+      rationale: Both variants run the three native commands. Full path adds a manual lesson fixture. Corrupt state, missing prices and failed publication exercise failure and rollback paths.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - workflows: 'stockbee-fluency-loop'
+      - command: 'python scripts/workflow_replay.py check'
+      - result: 'Exit 0. Committed goldens current.'
+      - tests: 'python -m pytest scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py scripts/tests/test_workflow_replay_monthly.py -q --tb=short'
+    security_review:
+      value: not_verified
+      rationale: No complete five-dimension reviewer confirmation for this revision. The credential inventory and repository CI alone are insufficient.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - checklist: 'docs/dev/security-review-checklist.md'
 - id: strategy-pivot-designer
   profile: executable_standalone_trading
 - id: technical-analyst
@@ -896,6 +960,78 @@ skills:
       - tests: scripts/tests/test_workflow_replay_multi_asset.py (18 passed); test_workflow_replay.py frozen 11/11 set; test_workflow_replay_trade_memory.py
       - execution: scripts/workflow_replay.py _multi_hypotheses; composite native_cli + manual_contract; skills/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py
       - spec + schema: examples/workflows/multi-asset-opportunity-daily/replay.yaml with replay-contract.schema.json and both golden trees
+- id: trade-performance-coach
+  profile: executable_workflow_trading
+  overrides:
+    instruction_contract:
+      value: passed
+      rationale: SKILL.md specifies when to use one record, prerequisites, flags, output naming and failure behavior. The CLI JSON and both workflow reports validate against assets/performance_coach_report.schema.json.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - inputs_sha256: 'd19b5799bc7b043dc22c0e037710a35103adc575d463643891eb69e40a8c94c5'  # pragma: allowlist secret
+      - command: 'python -m pytest -q skills/trade-performance-coach/scripts/tests'
+      - result: '103 passed, exit 0. Resource and CLI example checks passed.'
+      - reviewed: 'SKILL.md, references/output-contract.md, scripts/review_trade_performance.py and the report schema under skills/trade-performance-coach'
+    unit_tests:
+      value: passed
+      rationale: Single executable script with complete, partial and monthly records, six numeric fields with boundary cases, malformed and missing input, dependency failure, preserved outputs and schema assertions.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - inputs_sha256: 'cc747819f2431425e7c760fff94be6823a99c8c32d773e6fd3f43dbe17c19063'  # pragma: allowlist secret
+      - command: 'python -m pytest -q skills/trade-performance-coach/scripts/tests'
+      - result: '103 passed, exit 0 on Python 3.12.14'
+      - tests: 'skills/trade-performance-coach/scripts/tests/test_review_trade_performance.py and test_missing_dependency_exit.py'
+    data_provenance:
+      value: not_applicable
+      rationale: The coach processes user records only. It makes no external or market-data claim. source_records and generated_at identify the local review.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - path: 'skills/trade-performance-coach/scripts/review_trade_performance.py'
+    empirical_validation:
+      value: not_applicable
+      rationale: Process findings and rule reminders make no performance or predictive claim. Signal labels are supplied observations.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - path: 'skills/trade-performance-coach/SKILL.md'
+    financial_logic_review:
+      value: passed
+      rationale: Only risk multiples and loss counts drive numeric rules. The checks do not infer cash, prices, dates, currency conversions or returns. Explicit limits override planned risk. Boundary calculations and rejection cases are recorded in the readiness note.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - command: 'python -m pytest -q skills/trade-performance-coach/scripts/tests'
+      - result: '103 passed, exit 0'
+      - review: 'docs/dev/issue-196-readiness.md'
+    workflow_contract:
+      value: passed
+      rationale: Both full paths run the coach CLI and validate its report against the bundled schema. Manual gate fixtures exercise invalid actions and stale decisions.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - workflows: 'trade-memory-loop and monthly-performance-review'
+      - command: 'python -m pytest scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py scripts/tests/test_workflow_replay_monthly.py -q --tb=short'
+      - result: '142 passed, exit 0'
+    end_to_end_replay:
+      value: passed
+      rationale: Required-only variants omit the optional coach. Both full paths execute it with recorded human decisions. Invalid handoffs and publication rollback are exercised.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - workflows: 'trade-memory-loop and monthly-performance-review'
+      - command: 'python scripts/workflow_replay.py check'
+      - result: 'Exit 0. Committed goldens current.'
+      - tests: 'python -m pytest scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py scripts/tests/test_workflow_replay_monthly.py -q --tb=short'
+    security_review:
+      value: not_verified
+      rationale: No complete five-dimension reviewer confirmation for this revision. The credential inventory and repository CI alone are insufficient.
+      evidence:
+      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
+      - assessed_date: '2026-12-25'
+      - checklist: 'docs/dev/security-review-checklist.md'
 - id: trader-memory-core
   profile: executable_workflow_trading
   overrides:

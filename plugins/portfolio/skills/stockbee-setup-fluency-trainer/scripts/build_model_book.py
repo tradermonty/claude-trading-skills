@@ -134,7 +134,7 @@ class FMPClient:
         if data is None:
             self.failed_requests += 1
             return []
-        bars = normalize_price_bars(data, symbol=symbol)
+        bars = normalize_price_bars(data, symbol=symbol, strict=True)
         result = [bar_to_dict(b) for b in bars[-days:]]
         self.cache[cache_key] = result
         return result
@@ -155,22 +155,22 @@ def normalize_symbol(value: Any) -> str:
 
 def to_float(value: Any, default: float = 0.0) -> float:
     try:
-        if value is None or value == "":
+        if value is None or isinstance(value, bool) or value == "":
             return default
         result = float(value)
         if math.isnan(result) or math.isinf(result):
             return default
         return result
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
 def to_int(value: Any, default: int = 0) -> int:
     try:
-        if value is None or value == "":
+        if value is None or isinstance(value, bool) or value == "":
             return default
         return int(float(value))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -189,7 +189,9 @@ def parse_date(value: str) -> date:
     return datetime.strptime(value[:10], "%Y-%m-%d").date()
 
 
-def normalize_price_bars(payload: Any, symbol: str | None = None) -> list[Bar]:
+def normalize_price_bars(
+    payload: Any, symbol: str | None = None, *, strict: bool = False
+) -> list[Bar]:
     """Normalize several common OHLCV JSON shapes into oldest -> newest bars.
 
     Supported shapes:
@@ -212,31 +214,48 @@ def normalize_price_bars(payload: Any, symbol: str | None = None) -> list[Bar]:
     target = normalize_symbol(symbol) if symbol else None
     for row in rows:
         if not isinstance(row, dict):
+            if strict:
+                raise ValueError("price row must be an object")
             continue
         row_symbol = normalize_symbol(row.get("symbol")) if row.get("symbol") else None
         if target and row_symbol and row_symbol != target:
             continue
         dt = str(row.get("date") or row.get("datetime") or "")[:10]
-        if len(dt) != 10:
+        try:
+            valid_date = date.fromisoformat(dt).isoformat() == dt
+        except ValueError:
+            valid_date = False
+        if not valid_date:
+            if strict:
+                raise ValueError("invalid trading date")
             continue
-        open_ = to_float(row.get("open"), default=to_float(row.get("close")))
-        high = to_float(row.get("high"), default=max(open_, to_float(row.get("close"))))
-        low = to_float(row.get("low"), default=min(open_, to_float(row.get("close"))))
-        close = to_float(row.get("close"), default=to_float(row.get("adjClose")))
-        volume = to_int(row.get("volume"))
+        raw_close = row.get("close")
+        close = to_float(row.get("adjClose") if raw_close is None else raw_close)
         if close <= 0:
+            if strict:
+                raise ValueError(f"invalid close on {dt}")
             continue
-        # If high/low are absent in a close-only feed, keep them equal to close so
-        # forward return still works but MFE/MAE is conservative.
-        high = high if high > 0 else close
-        low = low if low > 0 else close
+        # Missing values support close-only feeds. Invalid supplied prices do
+        # not count as observations. Zero extrema are legacy missing sentinels.
+        open_ = close if row.get("open") is None else to_float(row["open"])
+        high = max(open_, close) if row.get("high") is None else to_float(row["high"], -1)
+        low = min(open_, close) if row.get("low") is None else to_float(row["low"], -1)
+        if open_ <= 0 or high < 0 or low < 0:
+            if strict:
+                raise ValueError(f"invalid OHLC on {dt}")
+            continue
+        if strict and (high < max(open_, close) or low <= 0 or low > min(open_, close)):
+            raise ValueError(f"inconsistent OHLC on {dt}")
+        high = high or close
+        low = low or close
+        volume = to_int(row.get("volume"))
         bars.append(Bar(date=dt, open=open_, high=high, low=low, close=close, volume=volume))
 
     dedup: dict[str, Bar] = {b.date: b for b in bars}
     return [dedup[k] for k in sorted(dedup.keys())]
 
 
-def load_prices_json(path: str | Path) -> dict[str, list[Bar]]:
+def load_prices_json(path: str | Path, *, strict: bool = False) -> dict[str, list[Bar]]:
     """Load offline prices by symbol for no-API outcome updates."""
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
@@ -248,20 +267,27 @@ def load_prices_json(path: str | Path) -> dict[str, list[Bar]]:
     if isinstance(data, dict):
         for symbol, payload in data.items():
             norm = normalize_symbol(symbol)
-            bars = normalize_price_bars(payload, symbol=norm)
+            if strict and not norm:
+                raise ValueError("price rows require a symbol")
+            bars = normalize_price_bars(payload, symbol=norm, strict=strict)
             if bars:
                 result[norm] = bars
     elif isinstance(data, list):
         grouped: dict[str, list[dict[str, Any]]] = {}
         for row in data:
             if not isinstance(row, dict):
+                if strict:
+                    raise ValueError("price row must be an object")
                 continue
-            symbol = normalize_symbol(row.get("symbol") or row.get("ticker"))
+            raw_symbol = row.get("symbol") or row.get("ticker")
+            if strict and (not isinstance(raw_symbol, str) or not raw_symbol.strip()):
+                raise ValueError("price row requires a symbol or ticker")
+            symbol = normalize_symbol(raw_symbol)
             if not symbol:
                 continue
             grouped.setdefault(symbol, []).append(row)
         for symbol, rows in grouped.items():
-            bars = normalize_price_bars(rows, symbol=symbol)
+            bars = normalize_price_bars(rows, symbol=symbol, strict=strict)
             if bars:
                 result[symbol] = bars
     return result
@@ -507,6 +533,8 @@ def calculate_window_outcome(
     horizon: int,
 ) -> dict[str, Any]:
     """Calculate forward close return plus MFE/MAE for N future trading days."""
+    if type(horizon) is not int or horizon <= 0:
+        raise ValueError("horizon must be a positive integer")
     entry = to_float(record.get("entry_reference"))
     stop = to_float(record.get("stop_reference"))
     if entry <= 0:
@@ -528,6 +556,9 @@ def calculate_window_outcome(
     fwd = ((close_bar.close / entry) - 1.0) * 100.0
     mfe = ((max_high / entry) - 1.0) * 100.0
     mae = ((min_low / entry) - 1.0) * 100.0
+
+    if not all(math.isfinite(value) for value in (fwd, mfe, mae)):
+        return {"horizon_days": horizon, "matured": False, "reason": "nonfinite_return"}
 
     stop_hit = False
     stop_hit_date = None
@@ -919,14 +950,14 @@ def build_prices_for_update(
     args: argparse.Namespace, records: list[dict[str, Any]]
 ) -> tuple[dict[str, list[Bar]], dict[str, Any] | None]:
     if args.prices_json:
-        return load_prices_json(args.prices_json), None
+        return load_prices_json(args.prices_json, strict=True), None
 
     client = FMPClient(api_key=args.api_key, max_api_calls=args.max_api_calls)
     prices: dict[str, list[Bar]] = {}
     symbols = requested_symbols(records)
     for symbol in symbols:
         raw = client.get_historical_prices(symbol, days=args.history_days)
-        bars = normalize_price_bars(raw, symbol=symbol)
+        bars = normalize_price_bars(raw, symbol=symbol, strict=True)
         if bars:
             prices[symbol] = bars
     return prices, client.stats()
@@ -1045,7 +1076,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.func(args)
-    except MissingDependencyError as exc:
+    except (MissingDependencyError, ValueError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 

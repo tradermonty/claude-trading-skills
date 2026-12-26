@@ -1,44 +1,68 @@
-# Learning-loop readiness: numeric evidence
+# Learning-loop promotion review
 
-Issue: #196 (remains open). Both learning-loop skills remain beta.
+## Decision on 2026-12-25 (Pacific)
 
-## Scope and evidence
+Keep #196 open. PR #1299 proposes production labels. Both skills remain
+beta on main at 5c150c69. Do not merge the promotion until the seven open
+checks below have evidence, the live issue gate is refreshed and the
+revised PR has been reviewed.
 
-Assessed base: `40ae281` (2026-09-27 UTC). The deterministic reviewer scored
-trade-performance-coach 100/100 and stockbee-setup-fluency-trainer 96/100,
-with nine tests per skill. The improvement-loop threshold is 90. These are
-automated-axis scores, not independent financial or security approval.
+| Verification axis | Trade Performance Coach | Stockbee Setup Fluency Trainer |
+|---|---|---|
+| Instructions | Passed | Reference schemas for all model book and replay outputs |
+| Unit tests | Passed | Demonstrate schema conformance across helpers |
+| Workflow contract | Passed | Passed |
+| End-to-end replay | Passed | Passed |
+| Data provenance | No external data claims | Cover source, as-of and stale inputs across updates |
+| Financial logic | Passed for process rules | Review reference price fallbacks and adjustment consistency |
+| Empirical validation | No predictive or performance claims | Validate cohort filters point in time with costs |
+| Security review | Pending checklist | Pending checklist including the FMP integration |
 
-Inspection found that NaN risk could yield a within-limit finding, an invalid
-maximum could silently fall back to planned risk, and huge integers could raise
-conversion overflow. The coach now validates its six consumed numeric fields
-before analysis and before any CLI report writes. Zero and numeric strings remain
-supported; missing/null values keep existing semantics. Loss counts must be whole
-numbers. Invalid numeric evidence returns CLI exit code 2, including multi-input
-sources. Existing output files are preserved on this rejection path.
+The trainer reads an FMP credential and belongs in the proposed production
+inventory. The coach uses local records. Both require the skill-specific
+review described in [the checklist](security-review-checklist.md).
 
-Regressions cover all six fields, nonfinite and negative values, booleans, bad
-strings, conversion overflow, fractional loss counts, valid boundaries, null
-fallback, extreme finite risk, JSON/YAML input, and existing/new output directories.
+The open GitHub issue query covered titles, labels and bodies. No specific
+P0 or P1 report against either skill was found. #496 tracks repository-wide
+verification gaps and remains relevant. Recheck applicability at release.
 
-## Remaining promotion work
+## Evidence for cda5bb3a
 
-- Report IDs and explicit output names still need a path-safety assessment.
-- Multiple source records still use the documented shallow wrapper; validation
-  of each source does not implement aggregation.
-- Other input structures, boolean semantics, and malformed-file handling need
-  a complete instruction/error-contract assessment.
-- The trainer has not received a full independent financial/security audit in
-  this slice. Its automated score alone does not establish readiness.
-- Establish the applicable eight-axis evidence and live high-severity Issue gate
-  described in `production-verification.md` before deciding promotion.
+The deterministic reviewer scored the coach 100/100 (103 tests) and the
+trainer 96/100 (286 tests), above 90. The three replay suites recorded in
+[the baseline](production-verification-baseline.yaml) passed all 142 tests.
+The offline golden comparison passed. No live provider or broker was used.
 
-No lifecycle or verification metadata is promoted by this change. Use `Refs #196`
-until both skills meet the complete acceptance criteria.
+### Coach
 
-## Review disposition
+The helper consumes five risk quantities in R and one whole loss count.
+Prices, trade dates, quantities and conversion rates are not used to
+compute monetary outcomes. With planned risk 2R and an explicit cap of 1R,
+actual risk of 1R is within the limit. At 1.25R the excess is exactly 25%
+and triggers a warning. At 1.26R the excess is 26% and is critical.
+With a heat cap of 10R, 9R is exactly 90%, 10R warns and 10.01R breaches.
+Loss counts of two, three and four give no drawdown note, warning and
+critical respectively. Tests exercise these boundaries, missing limits,
+negative and nonfinite inputs, overflow and malformed records.
 
-Plan round 1 rejected score-only promotion and required distinguishing invalid
-limits from missing values. Round 2 approved this bounded numeric fix, source-level
-validation, output-preservation tests, and explicit remaining gaps. Implementation
-review and final command results are recorded in the draft PR.
+Both workflow reports now validate against the same schema including
+signal-postmortem labels. These labels are preserved without inferring
+cash profitability. Repeated input files previously produced a shallow
+wrapper. The CLI now requires a single pre-aggregated monthly record.
+Names, flags and file errors are checked before writing. Separate report
+writes do not provide transactional recovery from disk errors.
+
+### Trainer
+
+The offline fixture excludes the setup day. For entry 100, the next two
+sessions reach 110 and 95 and finish at 104. The expected result is +4%
+forward return, +10% MFE, -5% MAE and a stop touch at 95 on day one.
+Nonfinite results stay pending. Invalid calendar dates and inconsistent
+OHLC values stop updates before model book writes. The mixed scenario
+fixture now has lows at or below both open and close. The as-of drift
+fixture retains a changed close within the high. Neither change alters
+the expected decisions.
+
+The fluency replay exercises native ingest, update and summary with a
+recorded manual journal gate. The two coach workflows use the optional
+coach only on their full paths. Manual decisions remain fixture inputs.

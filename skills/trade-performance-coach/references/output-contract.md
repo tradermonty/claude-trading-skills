@@ -10,7 +10,7 @@
   "source_records": ["string"],
   "overall_verdict": "OK | WARN | REVIEW_REQUIRED | RULE_VIOLATION | COOL_DOWN",
   "summary": {
-    "outcome": "win | loss | breakeven | open | mixed | unknown",
+    "outcome": "win | loss | breakeven | open | mixed | unknown | TRUE_POSITIVE | FALSE_POSITIVE | FALSE_POSITIVE_SEVERE | REGIME_MISMATCH | NEUTRAL",
     "primary_root_cause": "thesis_quality | execution | risk_sizing | market_environment | rule_violation | randomness | unknown",
     "secondary_root_causes": ["string"],
     "confidence": "low | medium | high"

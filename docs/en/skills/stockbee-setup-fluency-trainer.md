@@ -104,7 +104,13 @@ python3 skills/stockbee-setup-fluency-trainer/scripts/build_model_book.py update
   --output-dir reports/
 ```
 
-The update step records:
+Use calendar dates (YYYY-MM-DD) and positive finite prices. A close-only
+feed supplies no intraday extremes. Its high and low default to the close.
+Invalid dates or nonfinite OHLC values stop the update (exit 2) or reveal
+(exit 1) before publication. Correct the source file and retry. Returns that
+overflow remain pending. Horizons count future trading sessions only.
+
+The update step records the following metrics.
 
 - Forward close return for each horizon
 - MFE and MAE over each horizon

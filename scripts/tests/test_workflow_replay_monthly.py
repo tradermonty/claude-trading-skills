@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import jsonschema
 import pytest
 import yaml
 
@@ -156,6 +157,8 @@ def test_full_path_runs_coach_backtest_and_reviews_skill(tmp_path: Path) -> None
     assert report["steps"][4]["executor_mode"] == "native_cli"
 
     coach = json.loads((output / "03_monthly_performance_coach_report.json").read_text())
+    schema = ROOT / "skills/trade-performance-coach/assets/performance_coach_report.schema.json"
+    jsonschema.validate(coach, json.loads(schema.read_text()))
     patterns = json.loads((output / "03_monthly_behavior_patterns.json").read_text())
     backtest = json.loads((output / "04_hypothesis_revalidation.json").read_text())
     skill = json.loads((output / "05_skill_review_findings.json").read_text())

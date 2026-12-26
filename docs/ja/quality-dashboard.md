@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | 実行可能・テストあり | 実行可能・テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 88 | 63 | 19 | 3 | 83 | 83 | 0 |
+| 88 | 65 | 17 | 3 | 83 | 83 | 0 |
 
 「知識のみ」はカタログの分類です。実行可能なスキルにはテストとパッケージ初期化用ファイルを除くPython コードがあります。テストの有無は `scripts/tests/` または `tests/` 直下の `test_*.py` で判定します。合否はこの集計に含めません。
 
@@ -63,10 +63,8 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | `stockbee-episodic-pivot-analyzer` | 177 days |
 | `stockbee-exhaustion-hammer-screener` | 176 days |
 | `stockbee-momentum-burst-screener` | 184 days |
-| `stockbee-setup-fluency-trainer` | 177 days |
 | `strategy-portfolio-analyzer` | 3 days |
 | `strategy-research-journal` | 4 days |
-| `trade-performance-coach` | 211 days |
 | `trading-strategy-auditor` | 6 days |
 | `us-undervalued-growth-screener` | 113 days |
 | `vcp-intraday-entry` | 16 days |
@@ -143,14 +141,14 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Stockbee Episodic Pivot Analyzer** (`stockbee-episodic-pivot-analyzer`) | ベータ | はい | はい | 85.3% |
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | ベータ | はい | はい | 87.6% |
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | ベータ | はい | はい | 85.8% |
-| **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | ベータ | はい | はい | 89.3% |
+| **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | 本番 | はい | はい | 89.3% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | 本番 | はい | はい | 94.1% |
 | **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | ベータ | はい | はい | 94.5% |
 | **Strategy Research Journal** (`strategy-research-journal`) | ベータ | はい | はい | 91.4% |
 | **Technical Analyst** (`technical-analyst`) | 本番 | はい | はい | 79.5% |
 | **Theme Detector** (`theme-detector`) | 本番 | はい | はい | 86.1% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | 本番 | はい | はい | 72.9% |
-| **Trade Performance Coach** (`trade-performance-coach`) | ベータ | はい | はい | 96.2% |
+| **Trade Performance Coach** (`trade-performance-coach`) | 本番 | はい | はい | 96.2% |
 | **Trader Memory Core** (`trader-memory-core`) | 本番 | はい | はい | 86.8% |
 | **Trading Skills Navigator** (`trading-skills-navigator`) | 本番 | はい | はい | 88.2% |
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | ベータ | はい | はい | 95.7% |

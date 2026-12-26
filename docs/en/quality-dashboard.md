@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-22T14:10:04Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 88 | 63 | 19 | 3 | 83 | 83 | 0 |
+| 88 | 65 | 17 | 3 | 83 | 83 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -63,10 +63,8 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | `stockbee-episodic-pivot-analyzer` | 177 days |
 | `stockbee-exhaustion-hammer-screener` | 176 days |
 | `stockbee-momentum-burst-screener` | 184 days |
-| `stockbee-setup-fluency-trainer` | 177 days |
 | `strategy-portfolio-analyzer` | 3 days |
 | `strategy-research-journal` | 4 days |
-| `trade-performance-coach` | 211 days |
 | `trading-strategy-auditor` | 6 days |
 | `us-undervalued-growth-screener` | 113 days |
 | `vcp-intraday-entry` | 16 days |
@@ -143,14 +141,14 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Stockbee Episodic Pivot Analyzer** (`stockbee-episodic-pivot-analyzer`) | beta | yes | yes | 85.3% |
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | beta | yes | yes | 87.6% |
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | beta | yes | yes | 85.8% |
-| **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | beta | yes | yes | 89.3% |
+| **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | production | yes | yes | 89.3% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | production | yes | yes | 94.1% |
 | **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | beta | yes | yes | 94.5% |
 | **Strategy Research Journal** (`strategy-research-journal`) | beta | yes | yes | 91.4% |
 | **Technical Analyst** (`technical-analyst`) | production | yes | yes | 79.5% |
 | **Theme Detector** (`theme-detector`) | production | yes | yes | 86.1% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | production | yes | yes | 72.9% |
-| **Trade Performance Coach** (`trade-performance-coach`) | beta | yes | yes | 96.2% |
+| **Trade Performance Coach** (`trade-performance-coach`) | production | yes | yes | 96.2% |
 | **Trader Memory Core** (`trader-memory-core`) | production | yes | yes | 86.8% |
 | **Trading Skills Navigator** (`trading-skills-navigator`) | production | yes | yes | 88.2% |
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | beta | yes | yes | 95.7% |

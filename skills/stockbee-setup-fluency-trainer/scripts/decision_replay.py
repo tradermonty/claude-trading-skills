@@ -1071,10 +1071,13 @@ def score_case(
             bars,
             horizon,
         )
-        for key in ("forward_return_pct", "mfe_pct", "mae_pct", "stop_hit", "stop_hit_date"):
-            path[key] = window.get(key)
-        rallied = (not window["stop_hit"]) and window["forward_return_pct"] >= threshold
-        path_class = "rallied" if rallied else "did_not_rally"
+        if not window["matured"]:
+            exclusion = "pending"
+        else:
+            for key in ("forward_return_pct", "mfe_pct", "mae_pct", "stop_hit", "stop_hit_date"):
+                path[key] = window.get(key)
+            rallied = (not window["stop_hit"]) and window["forward_return_pct"] >= threshold
+            path_class = "rallied" if rallied else "did_not_rally"
     return {
         "case_id": case["case_id"],
         "symbol": case["symbol"],
@@ -1331,7 +1334,7 @@ def _load_prices_checked(path: Path) -> tuple[str, dict[str, list]]:
     """Load offline prices, failing with ReplayError on bad bytes, JSON or bar dates."""
     try:
         raw = path.read_bytes()
-        prices = load_prices_json(path)
+        prices = load_prices_json(path, strict=True)
     except OSError as exc:
         raise ReplayError(f"cannot read prices JSON {path}: {exc.strerror or exc}") from exc
     except (ValueError, TypeError, AttributeError) as exc:

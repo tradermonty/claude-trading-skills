@@ -124,13 +124,23 @@ non-null values must be finite and nonnegative. Numeric strings and zero are
 accepted; consecutive losses must be a whole number. Booleans, negative values,
 NaN, infinity, malformed strings, and conversion overflow are rejected. An
 explicitly invalid maximum never falls back to planned risk. Missing/null fields
-retain the partial-record behavior. The CLI validates every source record,
-including multiple inputs, and returns exit code 2 with a field-specific error
-before creating or modifying reports when a numeric value is invalid.
+retain the partial-record behavior. Use one JSON object or one YAML mapping
+(requires PyYAML). Supply one pre-aggregated record for a month. Repeating
+`--input` returns exit 2 because the helper cannot aggregate trades.
+Use booleans for flags. The parser also accepts 1/0 and case-insensitive
+true/false, yes/no and y/n. Omit unknown flags or set them to null.
+Postmortem classifications such as TRUE_POSITIVE are preserved as signal
+labels, not converted into trade profitability. See the output schema for
+the complete list.
 
-This skill remains beta. Numeric validation does not establish production
-readiness; report-ID path safety and the documented shallow multi-input wrapper
-still require separate assessment.
+`--json-name` must be a plain, non-hidden filename ending in `.json`.
+Otherwise the default uses the review or trade ID, which must not contain
+path separators or a colon. Use `--markdown` for a sibling .md file and
+`--stdout` to print the JSON in addition to saving it. Invalid records,
+malformed files and invalid names return exit 2 before report writes.
+On I/O errors (also exit 2) check both destinations before retrying.
+Use a dedicated output directory. Existing reports with the same name
+are replaced. Keep journal files and source paths private.
 
 ## Workflow
 

@@ -67,6 +67,7 @@ def test_enumeration_pins_target_skills(collector):
         "pead-screener",
         "portfolio-manager",
         "signal-postmortem",
+        "stockbee-setup-fluency-trainer",
         "technical-analyst",
         "theme-detector",
         "trader-memory-core",
