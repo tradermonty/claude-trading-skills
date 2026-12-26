@@ -16,7 +16,7 @@ class _Refusing:
         self.text = text
         self.headers = {}
 
-    def get(self, url, params=None, timeout=None):
+    def get(self, url, params=None, timeout=None, allow_redirects=True):
         return SimpleNamespace(status_code=self.status, text=self.text, json=list)
 
 

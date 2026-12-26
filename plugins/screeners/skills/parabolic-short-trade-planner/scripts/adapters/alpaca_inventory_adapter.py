@@ -28,6 +28,7 @@ from broker_short_inventory_adapter import (
     MissingDependencyError,
     clean_credential,
     missing_requests_message,
+    require_ok,
 )
 
 try:
@@ -65,7 +66,7 @@ class AlpacaInventoryAdapter(BrokerShortInventoryAdapter):
 
     def get_inventory_status(self, symbol: str) -> dict:
         url = f"{self.base_url}/v2/assets/{quote(symbol, safe='')}"
-        response = requests.get(url, headers=self._headers(), timeout=10.0)
+        response = requests.get(url, headers=self._headers(), timeout=10.0, allow_redirects=False)
 
         # Paper accounts have a smaller asset universe than live; missing
         # tickers must degrade to a blocking-but-non-fatal status so a
@@ -83,7 +84,7 @@ class AlpacaInventoryAdapter(BrokerShortInventoryAdapter):
                 "error": "asset_not_found",
             }
 
-        response.raise_for_status()
+        require_ok(response)
         data = response.json()
 
         # Only a JSON boolean true counts; a string such as "false" must not.

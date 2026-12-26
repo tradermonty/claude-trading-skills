@@ -653,8 +653,8 @@ code. The remaining codes are emitted after the JSON and Markdown reports are wr
 when the final candidate list (after `--watch-min-grade` and `--top`) is empty, and are
 decided from per-symbol outcomes recorded by `screen_one_candidate`: `rejected` (a named
 criterion on usable data), `insufficient_history`, a price-fetch failure reason
-(`provider_error`, `plan_gated`, `rate_limited`, `missing_data` or `invalid_data`),
-`not_attempted` (never reached because `--max-api-calls` stopped the loop) or reaching
+(`provider_error`, `plan_gated`, `rate_limited`, `missing_data`, `invalid_data` or
+`stale_price_data`), `not_attempted` (never reached because `--max-api-calls` stopped the loop) or reaching
 scoring. Both `--dry-run` and live runs emit these codes. First match wins in the order
 below. A candidate with missing profile evidence is not a price-fetch failure and keeps
 its existing zero-result classification. The top-level `evaluation_coverage` block
@@ -667,9 +667,10 @@ price-fetch-failure meaning.
 | `universe_unavailable` | live: the universe fetch returned no symbols (provider failure and empty universe are not distinguishable here) | 1 |
 | `earnings_calendar_fetch_failed` | live: the earnings calendar is `None` or a non-list body | 1 |
 | `earnings_calendar_malformed_rows` | live: the calendar has unparsable rows | 1 |
-| `max_api_calls_exhausted` | live: the budget ran out before any price fetch | 1 |
-| `price_fetch_failed_all` | live: every attempted price fetch failed | 1 |
-| `price_fetch_incomplete` | empty result and at least one price fetch failed with `provider_error`, `plan_gated`, `rate_limited`, `missing_data` or `invalid_data` (also recorded in `data_quality`) | 1 |
+| `earnings_calendar_incomplete` | live: the calendar is empty for the whole window, or a single day is at the 4,000-row provider cap | 1 |
+| `max_api_calls_exhausted` | live: the budget ran out before the calendar was complete or before any price fetch | 1 |
+| `price_fetch_failed_all` | live: every attempted price fetch failed or returned a malformed or stale history | 1 |
+| `price_fetch_incomplete` | empty result and at least one price fetch failed with `provider_error`, `plan_gated`, `rate_limited`, `missing_data`, `invalid_data` or `stale_price_data` (also recorded in `data_quality`) | 1 |
 | `universe_truncated_by_budget` | empty result and `--max-api-calls` stopped the loop before every symbol was attempted | 1 |
 | `insufficient_history` | empty result and a symbol could not be evaluated: fewer than 21 usable bars, a dry-run symbol with no bar on or before `--as-of`, or an undefined ATR | 1 |
 | `all_filtered_by_watch_grade` | symbols were scored but `--watch-min-grade` removed every one | 0 |
@@ -1010,7 +1011,7 @@ endpoints, and are excluded.
 | `quote` | ✅ `quote.v2.json` | see ownership table above | — |
 | `historical-price-eod/full` | ✅ `historical-price-eod-full.v2.json` | see ownership table above | — |
 | `historical-price-eod/dividend-adjusted` | ✅ `historical-price-eod-dividend-adjusted.v2.json` | pair-trade-screener (SPY fixture window 2026-10-26..2026-10-30; plan-tier availability unverified) | — |
-| `earnings-calendar` (v3 alias: `earning_calendar`) | ✅ `earnings-calendar.v2.json` | pead-screener, earnings-trade-analyzer, ibd-distribution-day-monitor call `get_earnings_calendar`; vcp-screener/parabolic-short-trade-planner vendor the same v3→stable compat rename but do not call it | — |
+| `earnings-calendar` (v3 alias: `earning_calendar`) | ✅ `earnings-calendar.v2.json` | pead-screener, earnings-trade-analyzer, ibd-distribution-day-monitor, parabolic-short-trade-planner call `get_earnings_calendar`; vcp-screener vendors the same v3→stable compat rename but does not call it | — |
 | `company-screener` | ✅ `company-screener.v2.json` | dividend-growth-pullback-screener, downtrend-duration-analyzer, institutional-flow-tracker, pair-trade-screener, stockbee-20pct-study, stockbee-exhaustion-hammer-screener, stockbee-momentum-burst-screener, us-undervalued-growth-screener, value-dividend-screener, vcp-screener `--universe-us` — the stockbee three are generated-client consumers (`fetch_screener_rows`, stable-only, no v3 fallback) | consumer reason codes → slice 2b |
 | `sp500-constituent` (v3 alias: `sp500_constituent`) | ✅ `sp500-constituent.v1.json` | vcp-screener, parabolic-short-trade-planner call `get_sp500_constituents`; pead-screener/earnings-trade-analyzer/ibd-distribution-day-monitor vendor the compat rename but do not call it | covered |
 | `income-statement` | ✅ `income-statement.v2.json` | canslim-screener, dividend-growth-pullback-screener, value-dividend-screener — ad-hoc consumers (their own inline FMP fetch layer) | — |

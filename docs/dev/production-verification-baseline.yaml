@@ -681,7 +681,7 @@ skills:
   overrides:
     security_review:
       value: not_verified
-      rationale: "Checklist review of 81db9b76 on 2026-12-24 (Claude Code): credential and dependency items passed; data exposure, path and input/output failed. The Alpaca credential traceback, state-file path, missing market cap and unusable price findings were fixed. Open: authentication headers follow a cross-host redirect, malformed latest rows and stale history are not flagged, an empty earnings calendar and a corrupt SSR state file are accepted, and Alpaca paging has no repeated-token guard. The checklist evidence below is historical."
+      rationale: "Checklist review of 81db9b76 on 2026-12-24 (Claude Code): credential and dependency items passed; data exposure, path and input/output failed. The Alpaca credential traceback, state-file path, missing market cap and unusable price findings were fixed. A follow-up on 2026-12-25 fixed the rest: FMP and Alpaca redirects are refused, malformed and stale histories are reported, an empty or truncated earnings calendar stops the run, a corrupt SSR state file is a blocking reason, and Alpaca paging is bounded. The full checklist has not been repeated on the changed scripts, so the axis stays not_verified. The checklist evidence below is historical."
       evidence:
       - inputs_sha256: 9470c19be46ccc953a4526cc993ac80913ebca2bd31f0c8452a4e16320f64565  # pragma: allowlist secret
       - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret

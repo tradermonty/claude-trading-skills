@@ -55,7 +55,12 @@ from manual_reasons import (  # noqa: E402
 from orl_plan_builder import build_orl_plan  # noqa: E402
 from parabolic_scorer import grade_at_or_above  # noqa: E402
 from size_recipe_builder import build_size_recipe  # noqa: E402
-from ssr_state_tracker import evaluate_ssr, load_prior_day_state, save_state  # noqa: E402
+from ssr_state_tracker import (  # noqa: E402
+    SsrStateError,
+    evaluate_ssr,
+    load_prior_day_state,
+    save_state,
+)
 from vwap_fail_plan_builder import build_vwap_fail_plan  # noqa: E402
 
 logger = logging.getLogger("parabolic_short.plan")
@@ -179,11 +184,17 @@ def build_plan_for_candidate(
         # Treat the screener's close as both prior_close and "current" — the
         # MVP doesn't pull premarket prints, so SSR can only tell us about
         # carryover, not "today triggered" until aftermarket is wired up.
-        prior_state = load_prior_day_state(ssr_state_dir, ticker, as_of)
+        prior_state, unreadable = None, False
+        try:
+            prior_state = load_prior_day_state(ssr_state_dir, ticker, as_of)
+        except SsrStateError as exc:
+            logger.warning("%s: %s; check SSR at the broker", ticker, exc)
+            unreadable = True
         ssr_state = evaluate_ssr(
             prior_regular_close=prior_close,
             current_price=prior_close,
             prior_day_state=prior_state,
+            prior_state_unreadable=unreadable,
         )
         save_state(ssr_state_dir, ticker, as_of, ssr_state)
 
@@ -269,7 +280,8 @@ def _classify_plan_status(blocking_reasons: list[str]) -> str:
     """Classify the plan into ``actionable`` / ``watch_only``.
 
     - ``actionable``: no blocking reasons OR only "manual gate" blockers
-      (HTB fee, premarket high/low unavailable, state caps) that the
+      (HTB fee, premarket high/low unavailable, unreadable prior SSR
+      state, state caps) that the
       trader can clear by checking with the broker.
     - ``watch_only``: at least one hard blocker (borrow unavailable, SSR
       active/carryover) means today is off-limits regardless of manual

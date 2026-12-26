@@ -121,8 +121,16 @@ usable bars reach a candidate score or a measured rejection; `--top` and
 evidence stays in `candidates` with `evaluation_unavailable.profile` and is not
 evaluated. Markdown and stdout show evaluated / total and the reasons. An empty
 report with `partial` or `not_evaluable` coverage says **undetermined**.
-Existing `ZERO_RESULT_REASON` codes and exit behavior are unchanged; `data_quality`
+Coverage itself does not change `ZERO_RESULT_REASON` codes or exit behavior; `data_quality`
 keeps its legacy meaning and `evaluation_coverage` is authoritative for coverage.
+
+A live run needs current data. A symbol whose latest bar is older than the last
+NYSE session before the run date is `stale_price_data` and is listed in
+`data_quality.stale_symbols`. A history with an undated or malformed row is
+`invalid_data`. Either one makes a run without candidates exit 1, so remove
+halted or delisted symbols from a CSV universe. An empty or truncated earnings
+calendar stops the run without a report (`earnings_calendar_incomplete`),
+because the earnings blackout cannot be checked.
 
 ### Phase 2 — pre-market plan generator
 
@@ -176,7 +184,8 @@ Read three top-level fields per ticker:
 - `plan_status`: `actionable` (manual gates can be cleared) or
   `watch_only` (hard blockers — borrow unavailable or SSR active).
 - `blocking_manual_reasons`: must all be resolved before pulling the
-  trigger.
+  trigger. `ssr_prior_state_unreadable` means the previous session's SSR
+  file cannot be used; check at the broker whether Rule 201 is active.
 - `advisory_manual_reasons`: heads-up only, e.g.
   `manual_locate_required` (always set), `warning:too_early_to_short`.
 
