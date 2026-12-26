@@ -3,7 +3,7 @@
 GitHub Discussions is planned. Until the categories and pinned rules are live,
 use [Issues](https://github.com/tradermonty/claude-trading-skills/issues)
 for reproducible bugs and focused improvements. See the
-[security policy](../../SECURITY.md) for private reporting.
+[security policy](https://github.com/tradermonty/claude-trading-skills/blob/main/SECURITY.md) for private reporting.
 
 Discussions は準備中です。再現可能な不具合や具体的な改善提案は上記の
 Issues へ、セキュリティ上の問題は公開せず上記の報告手順に沿ってください。
@@ -11,12 +11,12 @@ Issues へ、セキュリティ上の問題は公開せず上記の報告手順�
 ## Welcome / はじめに
 
 Share how you research and review decisions. Use fictional examples.
-Follow the [Code of Conduct](../../CODE_OF_CONDUCT.md). No investment advice,
+Follow the [Code of Conduct](https://github.com/tradermonty/claude-trading-skills/blob/main/CODE_OF_CONDUCT.md). No investment advice,
 individual buy or sell recommendations, solicitation or profit guarantees.
 Remove names, credentials, account details, actual trades and screenshots
 containing personal data. Check pasted logs and generated reports as well.
 
-調査手順や振り返りの工夫を架空の例で共有しましょう。[行動規範](../../CODE_OF_CONDUCT.md)
+調査手順や振り返りの工夫を架空の例で共有しましょう。[行動規範](https://github.com/tradermonty/claude-trading-skills/blob/main/CODE_OF_CONDUCT.md)
 を守り、投資助言、個別銘柄の売買推奨、勧誘、利益保証は控えてください。
 氏名、認証情報、口座情報、実取引の記録は載せず、画像やログ、生成レポートも投稿前に確認してください。
 
