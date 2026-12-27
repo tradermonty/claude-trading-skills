@@ -23,14 +23,24 @@ Reassess the financial rules before recording a production pass.
 | Data provenance | No external data claims | Cover source, as-of and stale inputs across updates |
 | Financial logic | Recheck the corrected boundaries at promotion | Review reference price fallbacks and adjustment consistency |
 | Empirical validation | No predictive or performance claims | Validate cohort filters point in time with costs |
-| Security review | Reviewed 2026-12-26, input/output failed (see review below) | Pending checklist including the FMP integration |
+| Security review | Checklist passed at fdf31fbf, repeat at promotion (see review below) | Pending checklist including the FMP integration |
 
 The [coach checklist review at 62d031d8](https://github.com/tradermonty/claude-trading-skills/commit/2eb11e0dd7792223edb9456ca0e2a2f905404916)
 reported failures for incomplete setup and regime evidence, omitted risk
 limits, deeply nested inputs, YAML expansion and report ID handling.
-The arithmetic changes here do not clear those findings. Refer to the
+The arithmetic changes in #1299 did not clear those findings. Refer to the
 linked review for its scope, reviewer and evidence. Keep the production
 baseline limited to production skills.
+
+#1328 fixed them. Separate Claude agents that did not write the fixes then
+repeated the checklist. Two earlier versions, 944b545c and 507cca75, failed on
+input/output. The third review, at fdf31fbf, passed all five dimensions with no
+blocking finding. It ran on macOS with Python 3.14.6 and PyYAML 6.0.3, and did
+not cover Windows, concurrent writers or PyYAML's own supply chain. The change
+that records this result also fixes two of its non-blocking points: chasing a
+Morgan stock was not tagged, and the proposed risk cap could exceed the
+trader's own limit. That change edits the reviewed script, so the pass does not
+carry over to a promotion. Repeat the review at the promotion revision.
 
 The trainer reads an FMP credential and will need to join the production
 inventory on promotion. The coach uses local records. Both require the skill-specific

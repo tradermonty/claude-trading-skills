@@ -987,3 +987,42 @@ def test_replacing_a_report_keeps_its_permissions(tmp_path):
     assert rpc.main(args) == 0
     assert target.stat().st_mode & 0o777 == 0o600
     assert json.loads(target.read_text(encoding="utf-8"))["overall_verdict"] == "OK"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Bought JPMorgan chasing the breakout above plan.",
+        "Bought JP Morgan, then chased it.",
+        "I bought JPMorgan chased above plan.",
+        "JPMorgan Chase broke out and I chased it.",
+    ],
+)
+def test_chasing_a_morgan_stock_is_still_matched(line):
+    report = rpc.build_review(edited("journal", reflection=line), ["f"])
+    assert [t["tag"] for t in report["behavioral_pattern_tags"]] == ["fomo_entry"]
+    assert report["overall_verdict"] == "REVIEW_REQUIRED"
+
+
+@pytest.mark.parametrize(
+    "planned, maximum, actual, cap",
+    [
+        (0.25, 0.25, 0.4, "0.25R"),
+        (0.25, 1, 0.4, "0.25R"),
+        (1, 0.25, 0.4, "0.25R"),
+        (0.25, None, 0.4, "0.25R"),
+        (None, "0.1234567", 0.4, "0.1234567R"),
+        (0, 0, 0.4, "0R"),
+        (0.5, 0.5, 0.6, "0.5R"),
+        (1, 1, 1.8, "0.5R"),
+    ],
+)
+def test_proposed_cap_never_exceeds_the_traders_own_limit(planned, maximum, actual, cap):
+    record = edited("planned", risk_r=planned)
+    record["risk_plan"]["max_risk_per_trade_r"] = maximum
+    record["actual"]["risk_r"] = actual
+    rules = [r["rule"] for r in rpc.build_review(record, ["f"])["next_session_operating_rules"]]
+    assert [r for r in rules if r.startswith("Cap risk at ")] == [
+        f"Cap risk at {cap} for the next two trades unless the trader explicitly modifies "
+        "the risk plan in the journal."
+    ]

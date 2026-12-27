@@ -835,7 +835,7 @@ def evaluate_execution_quality(record: dict[str, Any]) -> list[ExecutionFinding]
 
 
 # Whole words only: "purchase" contains "chase", and JPMorgan Chase is a bank.
-CHASED = r"(?<!morgan )\bchas(?:e|ed|ing)\b"
+CHASED = r"(?<!morgan )\bchase\b|\bchas(?:ed|ing)\b"
 
 # The size of a loss, in digits or words: "1.5r", "$1,500", "2%", "one-r", "about two percent".
 LOSS_AMOUNT = r"(?:-?\$?\d[\d,]*(?:\.\d+)?(?:[a-z]\w*)?%?|(?:one|two|three|four|five|half)-r)"
@@ -1034,7 +1034,7 @@ def infer_root_cause(record: dict[str, Any], findings: list[Finding], notes: lis
 
 
 def next_session_rules(
-    verdict: str, notes: list[RiskNote], tags: list[BehaviorTag]
+    verdict: str, notes: list[RiskNote], tags: list[BehaviorTag], record: dict[str, Any]
 ) -> list[dict[str, str]]:
     rules: list[dict[str, str]] = []
 
@@ -1048,8 +1048,14 @@ def next_session_rules(
     # is "unverifiable", not "exceeded", so it gets a different rule asking the
     # trader to record planned/actual risk next time.
     if any(t.tag == "size_creep" for t in tags):
+        # Never propose more risk than the trader already allows.
+        limits = [
+            number(deep_get(record, "planned", "risk_r")),
+            number(deep_get(record, "risk_plan", "max_risk_per_trade_r")),
+        ]
+        cap = min([Decimal("0.5"), *(Decimal(str(x)) for x in limits if x is not None)])
         add(
-            "Cap risk at 0.5R for the next two trades unless the trader explicitly modifies the risk plan in the journal.",
+            f"Cap risk at {cap.normalize()}R for the next two trades unless the trader explicitly modifies the risk plan in the journal.",
             "next_two_trades",
             "size_creep tag",
             "Actual risk exceeded the stated risk plan.",
@@ -1136,7 +1142,7 @@ def build_review(record: dict[str, Any], source_records: list[str]) -> dict[str,
         "risk_manager_notes": [n.to_dict() for n in risk_notes],
         "execution_quality_assessment": [e.to_dict() for e in execution],
         "behavioral_pattern_tags": [t.to_dict() for t in tags],
-        "next_session_operating_rules": next_session_rules(verdict, risk_notes, tags),
+        "next_session_operating_rules": next_session_rules(verdict, risk_notes, tags, record),
         "coach_questions": [t.reflection_question for t in tags[:4]],
         "human_decision_gate": {
             "question": "Do you accept these temporary operating rules, modify them, defer the decision, or journal this review only?",
