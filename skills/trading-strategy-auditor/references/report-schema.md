@@ -23,6 +23,8 @@
 | `redactions` | count of redacted substrings |
 | `trade_authorization` | always `NOT_AUTHORIZED` |
 
+With `leave_one_out: ["calendar_year"]` the A7 record holds the probe `leave_one_year_out`, whose `observed` has `label`, `pair`, `minimum_sessions_left`, `full_sample`, `years` and `years_the_lead_depends_on`; the Markdown and HTML show it as a table. Without the request nothing is added. Fields are defined in [audit-checklist.md](audit-checklist.md).
+
 Status values: `PASS`, `WARN`, `FAIL`, `NOT_TESTED`, and `NOT_APPLICABLE` at check level only.
 
 ## Disposition, first matching rule

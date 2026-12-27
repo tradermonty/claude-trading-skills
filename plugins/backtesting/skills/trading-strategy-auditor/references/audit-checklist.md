@@ -61,6 +61,7 @@ Origins are in brackets. A probe that needs an imported file stays `NOT_TESTED` 
 | A6 | `deflated_sharpe` | optional (advancement with `min_dsr`) | Bailey and Lopez de Prado. Needs a complete ledger and at least 30 returns. The effective trial count is bounded to 2 or more and no more than the raw count; the raw count is labelled a conservative upper bound. Annualized trial Sharpes are divided by the square root of the periods per year. Identical trial Sharpes leave nothing to deflate: NOT_TESTED, never a DSR value |
 | A7 | `sensitivity_variants` | advancement | no variant may flip the sign, and at least 80% of the variants (`fragility_share_min`) must meet the minimum improvement. Needs a predeclared grid (`predeclared_grid` and `sensitivity_grid` provenance). The imported base must match the recomputed improvement |
 | A7 | `concentration` | advancement | share of the total paired excess from the top 5 days and from the top calendar month, each at most `concentration_max` (0.5) |
+| A7 | `leave_one_year_out` | info | only with `leave_one_out: ["calendar_year"]`; see below. It never changes a status or the disposition |
 | A7 | `ml_ablation` | advancement if `has_ml_component` | needs an ablation variant |
 | A7 | `residual_sensitivity` | info | residual-edge model variants, shown as untrusted text |
 | A8 | `exposure_matched_control` | advancement | the paired interval of the strategy against the control. A control the strategy does not beat is `explained_by_simpler_control` (HOLD). Returns identical to the control never support a timing claim |
@@ -71,6 +72,31 @@ Origins are in brackets. A probe that needs an imported file stays `NOT_TESTED` 
 | A10 | `funded_identity` | testability | computed from the declared `initial_capital`, currency, rebalance, cost model and alignment. All three declared fields are needed on both series; a missing one is NOT_TESTED, a difference is FAIL. NAV levels are not read as capital |
 | A10 | `incremental` | advancement | paired interval of the portfolio with the candidate against the base portfolio |
 | A10 | `hedge_split` | testability for hedge | computed: stress benefit inside windows, annualized drag outside. Without the base portfolio the contribution is unverified. Every window and the normal period need at least 5 sessions; otherwise NOT_TESTED with `stress_window_unobserved` |
+
+## Leave one calendar year out
+
+`concentration` looks at days and one month, so a gain spread over a single year passes it. With `leave_one_out: ["calendar_year"]` in the manifest, each calendar year is removed in turn, on the same dates from the strategy and the comparator. Years are taken by calendar date, so the first and last may be partial; `sessions_removed` shows their size.
+
+This is a sensitivity on masked returns, not a rerun. The sessions around the gap are joined and compounded as if consecutive, so positions, capital and signals that would have carried across it are not rebuilt, and a drawdown can span the gap.
+
+| Field | Meaning |
+|---|---|
+| `sessions_left` | return sessions that remain; below 126 (the `paired_inputs` minimum) the year is not tested and its figures are null |
+| `strategy_return`, `comparator_return`, `return_difference` | compounded over the sessions left, strategy minus comparator |
+| `annualized_difference` | the same with each side annualized geometrically over the sessions left |
+| `strategy_max_drawdown`, `comparator_max_drawdown` | on the joined path |
+| `paired_excess` | sum of the daily differences over the sessions left |
+| `share_of_total_excess` | sum for the removed year over the sum for the full sample, as in `concentration`; null when that total is not positive. Above 100% means the other years lost |
+
+A lead counts as gone when the paired excess or the return difference is above `metric_abs` in the full sample and at or below it without the year.
+
+| Status | Meaning |
+|---|---|
+| WARN | the lead is gone without at least one year, listed in `years_the_lead_depends_on` |
+| NOT_TESTED | no year removes the lead, but at least one could not be tested; or there is no lead in the full sample; or the series are not verified and aligned |
+| PASS | every year was left out and some lead remained. How much is in the table; it is not evidence of robustness |
+
+The status looks at the return lead only, also when `primary_metric` is a drawdown or a Sharpe ratio.
 
 ## Full Audit evidence checklist
 

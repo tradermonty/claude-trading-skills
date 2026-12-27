@@ -6,6 +6,8 @@ import html
 import json
 import re
 
+from auditor_series import pct
+
 DISCLAIMER = "research only; not approval to trade"
 MAX_CELL = 400
 _MD_SPECIAL = re.compile(r"([|\\`*_\[\]()#])")
@@ -115,6 +117,7 @@ def render_markdown(report):
                 f"{md_escape(note)} |"
             )
     out += _md_scope_lines(report)
+    out += _md_leave_one_out(report)
     out += ["", "## Series validation", ""]
     out += [f"- {md_escape(line)}" for line in _series_lines(report)] or [
         _series_empty_text(report)
@@ -169,6 +172,63 @@ def _md_scope_lines(report):
     return [""] + lines if lines else []
 
 
+LEAVE_ONE_OUT_TITLE = "Leave one calendar year out"
+LEAVE_ONE_OUT_HEAD = (
+    "Left out",
+    "Sessions left",
+    "Strategy return",
+    "Comparator return",
+    "Difference",
+    "Annualized difference",
+    "Strategy max drawdown",
+    "Comparator max drawdown",
+    "Share of total excess",
+)
+_LEAVE_ONE_OUT_KEYS = (
+    "strategy_return",
+    "comparator_return",
+    "return_difference",
+    "annualized_difference",
+    "strategy_max_drawdown",
+    "comparator_max_drawdown",
+)
+
+
+def _percent(value, missing):
+    return missing if value is None else pct(value)
+
+
+def _leave_one_out(report):
+    """Return (note, table rows) of the diagnostic, or None when the report does not hold it."""
+    for _check, probe in _check_rows(report):
+        if probe and probe["id"] == "leave_one_year_out" and probe["observed"]:
+            obs = probe["observed"]
+            break
+    else:
+        return None
+    full = obs["full_sample"]
+    rows = [["none", full["sessions"]] + [_percent(full[k], "") for k in _LEAVE_ONE_OUT_KEYS]]
+    rows[0].append("")
+    for row in obs["years"]:
+        cells = [_percent(row[k], "not tested") for k in _LEAVE_ONE_OUT_KEYS]
+        share = _percent(row["share_of_total_excess"], "undefined")
+        rows.append([row["year"], row["sessions_left"], *cells, share])
+    note = (
+        f"{' vs '.join(obs['pair'])}. This is a {obs['label']}. It never changes the disposition."
+    )
+    return note, rows
+
+
+def _md_leave_one_out(report):
+    found = _leave_one_out(report)
+    if found is None:
+        return []
+    note, rows = found
+    out = ["", f"## {LEAVE_ONE_OUT_TITLE}", "", md_escape(note), ""]
+    out += ["| " + " | ".join(LEAVE_ONE_OUT_HEAD) + " |", "|---" * len(LEAVE_ONE_OUT_HEAD) + "|"]
+    return out + ["| " + " | ".join(md_escape(x) for x in row) + " |" for row in rows]
+
+
 # ---------------------------------------------------------------------------
 # HTML
 # ---------------------------------------------------------------------------
@@ -193,6 +253,7 @@ def render_html(report):
     parts += [f"<p>Mode note: {h(n)}</p>" for n in report["mode_notes"]]
     parts += ["<h2>Blocking reasons</h2>"] + _html_blockers(report)
     parts += ["<h2>Checks</h2>"] + _html_checks(report)
+    parts += _html_leave_one_out(report)
     parts += ["<h2>Series validation</h2><ul>"]
     parts += [f"<li>{h(line)}</li>" for line in _series_lines(report)] or [
         f"<li>{h(_series_empty_text(report))}</li>"
@@ -251,6 +312,19 @@ def _html_checks(report):
                     f"{h(_compact(scope.get('untested_inputs')) or 'none')}</td></tr>"
                 )
     return rows + ["</table>"]
+
+
+def _html_leave_one_out(report):
+    found = _leave_one_out(report)
+    if found is None:
+        return []
+    note, rows = found
+    out = [f"<h2>{h(LEAVE_ONE_OUT_TITLE)}</h2>", f"<p>{h(note)}</p>", "<table><tr>"]
+    out += [f"<th>{h(x)}</th>" for x in LEAVE_ONE_OUT_HEAD] + ["</tr>"]
+    for row in rows:
+        cells = "".join(f"<td>{h(x)}</td>" for x in row)
+        out.append(f'<tr data-left-out="{h(row[0])}">{cells}</tr>')
+    return out + ["</table>"]
 
 
 def _html_missing(report):
