@@ -25,6 +25,7 @@ edge-signal-aggregator,smoke,aggregate_signals.py --help,,unavailable,
 edge-strategy-designer,smoke,design_strategy_drafts.py --help,,unavailable,
 edge-strategy-reviewer,smoke,review_strategy_drafts.py --help,,unavailable,
 event-edge-miner,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
+execution-feasibility-analyzer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 exit-manager,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 exposure-coach,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 failed-rally-screener,smoke,screen_failed_rally.py --help,,unavailable,
