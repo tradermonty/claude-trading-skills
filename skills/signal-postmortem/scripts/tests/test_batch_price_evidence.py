@@ -36,6 +36,27 @@ def test_unobserved_primary_is_skipped(monkeypatch, signal, prices):
     assert process(monkeypatch, signal, prices) is None
 
 
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {},
+        {"direction": "SHORT"},
+        *({"predicted_direction": v} for v in (None, "", "short", "Long", "BUY", 1, ["LONG"])),
+    ],
+)
+def test_unknown_direction_is_skipped_before_prices(monkeypatch, capsys, signal, fields):
+    def no_request(*args):
+        raise AssertionError("Prices requested for a signal that cannot be judged")
+
+    monkeypatch.setattr(recorder, "fetch_price_data", no_request)
+    del signal["predicted_direction"]
+    signal.update(fields)
+    assert recorder.process_signal(signal, [5], "fictional-key") is None
+    warning = capsys.readouterr().err
+    assert "predicted_direction for FICTION on 2026-09-01 must be LONG or SHORT" in warning
+    assert f"got {fields.get('predicted_direction')!r}; signal skipped" in warning
+
+
 @pytest.mark.parametrize("price", [True, "110", None, 0, -1, float("nan"), float("inf"), 10**400])
 def test_invalid_exit_is_skipped(monkeypatch, signal, price):
     assert process(monkeypatch, signal, {"2026-09-06": price}) is None

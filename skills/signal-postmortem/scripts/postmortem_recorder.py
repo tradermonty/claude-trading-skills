@@ -261,6 +261,16 @@ def process_signal(
         print(f"Warning: Signal missing ticker or date: {signal}", file=sys.stderr)
         return None
 
+    # As in manual_postmortem: an unknown direction can be neither right nor wrong.
+    direction = signal.get("predicted_direction")
+    if direction not in ("LONG", "SHORT"):
+        print(
+            f"Warning: predicted_direction for {ticker} on {signal_date} must be LONG or SHORT, "
+            f"got {direction!r}; signal skipped",
+            file=sys.stderr,
+        )
+        return None
+
     # Calculate date range for price fetching
     try:
         sig_dt = datetime.strptime(signal_date, "%Y-%m-%d")
@@ -531,7 +541,10 @@ def main():
     print(f"Skipped {len(signals) - len(results)}/{len(signals)} signals")
     print(f"Saved batch summary: {summary_file}")
     if not results:
-        print("Error: No signals had sufficient observed price evidence", file=sys.stderr)
+        print(
+            "Error: No signal had a LONG or SHORT direction and sufficient observed price evidence",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
 
