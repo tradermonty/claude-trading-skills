@@ -177,14 +177,14 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | open\_high\_severity\_issues | not applicable (live issue state) | 2026-12-22T14:10:04Z | https://github.com/tradermonty/claude-trading-skills/issues |
 | last\_successful\_ci\_timestamp | 67525e633376c04e91d259853f2f4951879158e8 | 2026-12-21T16:53:36Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50849032790 |
 | drift\_status | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:28:13Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309 |
-| production\_verification\_declarations | 6f530aa3e1a3c84d0915e083cd5e86825c508928 | 2026-12-22T14:10:04Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| production\_verification\_declarations | not-yet-measured | not-yet-measured | skills-index.yaml |
 | executed\_smoke\_count | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:24:09Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988743663/artifacts/17518008327 |
 | workflow\_replay | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:28:13Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309/artifacts/17517677906 |
 | latest\_successful\_live\_sample | not-yet-measured | not-yet-measured | not-yet-measured |
 
 ## 本番スキルの検証宣言
 
-カタログ上の宣言です。この収集処理は元の監査を再実行しません。
+現在の skills-index.yaml で本番に指定されたスキルの検証宣言を集計しています。監査の再実行は行いません。
 
 | Axis | passed | not_verified | not_applicable |
 |---|---:|---:|---:|
@@ -192,8 +192,8 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | empirical\_validation | 0 | 55 | 8 |
 | end\_to\_end\_replay | 4 | 33 | 26 |
 | financial\_logic\_review | 0 | 62 | 1 |
-| instruction\_contract | 3 | 60 | 0 |
-| security\_review | 23 | 40 | 0 |
+| instruction\_contract | 4 | 59 | 0 |
+| security\_review | 17 | 46 | 0 |
 | unit\_tests | 16 | 44 | 3 |
 | workflow\_contract | 4 | 33 | 26 |
 

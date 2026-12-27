@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -129,33 +130,88 @@ def check_size(root: Any) -> None:
         stack.extend((child, depth + 1) for child in children)
 
 
+def unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("record repeats a key in one object")
+    return result
+
+
+def check_yaml_keys(root: Any) -> None:
+    """Reject repeated keys, which PyYAML would silently resolve to the last value."""
+    stack, seen = [root], set()
+    while stack:
+        node = stack.pop()
+        if id(node) in seen or not isinstance(getattr(node, "value", None), list):
+            continue
+        seen.add(id(node))
+        keys = []
+        for child in node.value:
+            if isinstance(child, tuple):
+                if isinstance(child[0].value, str):
+                    keys.append((child[0].tag, child[0].value))
+                stack.extend(child)
+            else:
+                stack.append(child)
+        if len(set(keys)) != len(keys):
+            raise ValueError("record repeats a key in one object")
+
+
+def parse_yaml(text: str, yaml: Any) -> Any:
+    class RecordLoader(yaml.SafeLoader):
+        """Keep 1:30 as text. YAML 1.1 would read it as the number 90."""
+
+        def construct_yaml_int(self, node: Any) -> Any:
+            return node.value if ":" in node.value else super().construct_yaml_int(node)
+
+        def construct_yaml_float(self, node: Any) -> Any:
+            return node.value if ":" in node.value else super().construct_yaml_float(node)
+
+    RecordLoader.add_constructor("tag:yaml.org,2002:int", RecordLoader.construct_yaml_int)
+    RecordLoader.add_constructor("tag:yaml.org,2002:float", RecordLoader.construct_yaml_float)
+    try:
+        loader = RecordLoader(text)
+        root = loader.get_single_node()
+    except yaml.YAMLError as exc:
+        raise ValueError("invalid YAML") from exc
+    # Check before construction: merge keys multiply while they are resolved.
+    check_size(root)
+    check_yaml_keys(root)
+    if root is None:
+        return None
+    try:
+        return loader.construct_document(root)
+    except RecursionError:
+        raise
+    except Exception as exc:
+        # PyYAML raises many types for a bad tagged value, and some repeat the value.
+        raise ValueError("invalid YAML value") from exc
+
+
 def load_record(path: Path) -> dict[str, Any]:
     """Load JSON, or YAML if PyYAML is available."""
+    if path.stat().st_size > MAX_TEXT:
+        raise ValueError(f"{path}: record is too large")
     text = path.read_text(encoding="utf-8")
-    if path.suffix.lower() in {".yaml", ".yml"}:
-        try:
-            import yaml  # type: ignore
-        except ImportError as exc:  # pragma: no cover - environment dependent
-            raise MissingDependencyError(
-                "PyYAML library not found (required for YAML input). "
-                "Install this skill's dependencies: "
-                f"pip install -r {Path(__file__).resolve().parents[1] / 'requirements.txt'} "
-                "or supply the record as JSON"
-            ) from exc
-        try:
-            # Check before construction: merge keys multiply while they are resolved.
-            check_size(yaml.compose(text, Loader=yaml.SafeLoader))
-            data = yaml.safe_load(text)
-        except yaml.YAMLError as exc:
-            raise ValueError(f"{path}: invalid YAML") from exc
-        except RecursionError as exc:
-            raise ValueError(f"{path}: record is nested too deeply") from exc
-    else:
-        try:
-            data = json.loads(text)
-        except RecursionError as exc:
-            raise ValueError(f"{path}: record is nested too deeply") from exc
-    check_size(data)
+    try:
+        if path.suffix.lower() in {".yaml", ".yml"}:
+            try:
+                import yaml  # type: ignore
+            except ImportError as exc:  # pragma: no cover - environment dependent
+                raise MissingDependencyError(
+                    "PyYAML library not found (required for YAML input). "
+                    "Install this skill's dependencies: "
+                    f"pip install -r {Path(__file__).resolve().parents[1] / 'requirements.txt'} "
+                    "or supply the record as JSON"
+                ) from exc
+            data = parse_yaml(text, yaml)
+        else:
+            data = json.loads(text, object_pairs_hook=unique_pairs)
+        check_size(data)
+    except RecursionError as exc:
+        raise ValueError(f"{path}: record is nested too deeply") from exc
+    except ValueError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
     if not isinstance(data, dict):
         raise ValueError(f"{path} must contain a JSON/YAML object")
     return data
@@ -173,7 +229,7 @@ def deep_get(data: dict[str, Any], *keys: str, default: Any = None) -> Any:
 def number(value: Any) -> float | None:
     if value is None:
         return None
-    if isinstance(value, bool):
+    if isinstance(value, bool) or (isinstance(value, str) and "_" in value):
         return None
     try:
         exact = Decimal(str(value))
@@ -199,6 +255,15 @@ NUMERIC_FIELDS = (
     ("monthly", "rule_violations"),
 )
 COUNT_FIELDS = {"consecutive_losses", "rule_violations"}
+PRICE_FIELDS = (
+    ("planned", "entry"),
+    ("planned", "stop"),
+    ("planned", "target"),
+    ("actual", "entry"),
+    ("actual", "exit"),
+    ("actual", "partial_exit"),
+)
+EXIT_FIELDS = {"exit", "partial_exit"}  # A position can expire or be written off at zero.
 
 
 def validate_numeric_inputs(record: dict[str, Any]) -> None:
@@ -215,6 +280,14 @@ def validate_numeric_inputs(record: dict[str, Any]) -> None:
             if key in COUNT_FIELDS:
                 requirement = "a finite nonnegative whole number"
             raise ValueError(f"{section}.{key} must be {requirement}; booleans are invalid")
+    for section, key in PRICE_FIELDS:
+        value = deep_get(record, section, key)
+        if value is None:
+            continue
+        parsed = number(value)
+        if parsed is None or (parsed == 0 and key not in EXIT_FIELDS):
+            requirement = "nonnegative" if key in EXIT_FIELDS else "positive"
+            raise ValueError(f"{section}.{key} must be a finite {requirement} price")
 
 
 def boolish(value: Any) -> bool:
@@ -365,7 +438,7 @@ def collect_text(record: dict[str, Any]) -> str:
         parts.extend(str(x) for x in emotions)
     elif emotions:
         parts.append(str(emotions))
-    return "\n".join(parts).lower()
+    return "\n".join(parts).lower().replace("\u2019", "'")
 
 
 def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
@@ -400,9 +473,8 @@ def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
         )
 
     setup_confirmed = deep_get(record, "planned", "setup_confirmed")
-    entry_before_confirmation = boolish(
-        deep_get(record, "actual", "entry_before_confirmation", default=False)
-    )
+    entry_flag = deep_get(record, "actual", "entry_before_confirmation")
+    entry_before_confirmation = boolish(entry_flag)
     if entry_before_confirmation or (setup_confirmed is not None and not boolish(setup_confirmed)):
         findings.append(
             Finding(
@@ -412,12 +484,14 @@ def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
                 "critical",
             )
         )
-    elif setup_confirmed is None:
+    elif setup_confirmed is None or entry_flag is None:
         findings.append(
             Finding(
                 "setup_confirmation",
                 "unclear",
-                "No explicit planned.setup_confirmed field was provided",
+                "No explicit planned.setup_confirmed field was provided"
+                if setup_confirmed is None
+                else "No explicit actual.entry_before_confirmation field was provided",
                 "warning",
             )
         )
@@ -447,7 +521,8 @@ def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
             )
         )
 
-    stop_moved = boolish(deep_get(record, "actual", "stop_moved", default=False))
+    stop_flag = deep_get(record, "actual", "stop_moved")
+    stop_moved = boolish(stop_flag)
     stop_move_planned = boolish(deep_get(record, "actual", "stop_move_planned", default=False))
     if stop_moved and not stop_move_planned:
         findings.append(
@@ -456,6 +531,15 @@ def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
                 "missed",
                 "Stop was moved after entry without evidence of a pre-defined stop-change rule",
                 "critical",
+            )
+        )
+    elif stop_flag is None:
+        findings.append(
+            Finding(
+                "stop_change_rule",
+                "unclear",
+                "No explicit actual.stop_moved field was provided",
+                "warning",
             )
         )
 
@@ -469,8 +553,68 @@ def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
                 "warning",
             )
         )
+    elif violations is None and record.get("review_type") == "monthly_aggregate":
+        findings.append(
+            Finding(
+                "recorded_rule_violations",
+                "unclear",
+                "No monthly.rule_violations count was provided for a monthly review",
+                "warning",
+            )
+        )
+
+    root_cause = deep_get(record, "postmortem", "root_cause")
+    if root_cause in PROCESS_ROOT_CAUSES:
+        findings.append(
+            Finding(
+                "recorded_root_cause",
+                "missed",
+                f"postmortem.root_cause={root_cause}",
+                "warning",
+            )
+        )
+
+    price_problem = contradictory_prices(record)
+    if price_problem:
+        findings.append(Finding("price_consistency", "unclear", price_problem, "warning"))
 
     return findings
+
+
+# The trader's own postmortem already says the process failed.
+PROCESS_ROOT_CAUSES = {"rule_violation", "execution", "risk_sizing"}
+
+
+def contradictory_prices(record: dict[str, Any]) -> str | None:
+    """Describe prices that disagree with each other. A gap can be real, so never reject."""
+
+    def price(section: str, key: str) -> Decimal | None:
+        value = number(deep_get(record, section, key))
+        return None if value is None else Decimal(str(value))
+
+    entry, stop, target = (price("planned", key) for key in ("entry", "stop", "target"))
+    if entry is None or stop is None:
+        return None
+    if stop == entry:
+        return "planned.stop equals planned.entry"
+    side = 1 if stop < entry else -1
+    if target is not None and (target - entry) * side <= 0:
+        return "planned.stop and planned.target are on the same side of planned.entry"
+    leaving = price("actual", "exit")
+    if leaving is None:
+        return None
+    if (stop - leaving) * side > abs(entry - stop) * Decimal("0.25"):
+        return (
+            "actual.exit is beyond planned.stop by more than 25% of the planned stop distance; "
+            "check for a gap, a moved stop or a wrong price"
+        )
+    entered = price("actual", "entry")
+    if entered is not None and record.get("review_type") in (None, "single_trade"):
+        gain = (leaving - entered) * side
+        outcome = record_outcome(record)
+        if (outcome == "win" and gain < 0) or (outcome == "loss" and gain > 0):
+            return "outcome disagrees with actual.entry and actual.exit"
+    return None
 
 
 def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
@@ -480,7 +624,8 @@ def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
     max_r = number(deep_get(record, "risk_plan", "max_risk_per_trade_r"))
     reference_r = max_r if max_r is not None else planned_r
     if actual_r is not None and reference_r is not None:
-        if actual_r > reference_r * 1.25:
+        # Compare decimal thresholds without rounding a boundary down in binary.
+        if Decimal(str(actual_r)) > Decimal(str(reference_r)) * Decimal("1.25"):
             notes.append(
                 RiskNote(
                     "position_size",
@@ -496,6 +641,16 @@ def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
                     "Actual risk exceeded the plan by a small amount.",
                     "warning",
                     f"actual.risk_r={actual_r:g}, reference_r={reference_r:g}",
+                )
+            )
+        elif planned_r is not None and actual_r > planned_r:
+            notes.append(
+                RiskNote(
+                    "position_size",
+                    "Actual risk exceeded the planned risk but stayed within the maximum.",
+                    "warning",
+                    f"actual.risk_r={actual_r:g}, planned.risk_r={planned_r:g}, "
+                    f"reference_r={reference_r:g}",
                 )
             )
         else:
@@ -529,7 +684,7 @@ def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
                     f"portfolio_heat_r={heat:g}, max_portfolio_heat_r={max_heat:g}",
                 )
             )
-        elif heat > max_heat * 0.9:
+        elif Decimal(str(heat)) > Decimal(str(max_heat)) * Decimal("0.9"):
             notes.append(
                 RiskNote(
                     "portfolio_heat",
@@ -553,7 +708,7 @@ def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
     max_weekly_loss = number(deep_get(record, "risk_plan", "max_weekly_loss_r"))
     if weekly_loss is not None and max_weekly_loss is not None:
         breached = weekly_loss > 0 and weekly_loss >= max_weekly_loss
-        if breached or weekly_loss > max_weekly_loss * 0.9:
+        if breached or Decimal(str(weekly_loss)) > Decimal(str(max_weekly_loss)) * Decimal("0.9"):
             notes.append(
                 RiskNote(
                     "loss_limit",
@@ -584,13 +739,23 @@ def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
                 f"monthly.consecutive_losses={consecutive_losses:g}",
             )
         )
+    elif consecutive_losses is None and record.get("review_type") == "monthly_aggregate":
+        notes.append(
+            RiskNote(
+                "drawdown",
+                "Drawdown is unclear because the consecutive-loss count is missing.",
+                "warning",
+                "Missing monthly.consecutive_losses for a monthly review",
+            )
+        )
 
     return notes
 
 
 def evaluate_execution_quality(record: dict[str, Any]) -> list[ExecutionFinding]:
     findings: list[ExecutionFinding] = []
-    if boolish(deep_get(record, "actual", "entry_before_confirmation", default=False)):
+    entry_flag = deep_get(record, "actual", "entry_before_confirmation")
+    if boolish(entry_flag):
         findings.append(
             ExecutionFinding(
                 "entry",
@@ -599,12 +764,22 @@ def evaluate_execution_quality(record: dict[str, Any]) -> list[ExecutionFinding]
                 "critical",
             )
         )
+    elif entry_flag is None:
+        findings.append(
+            ExecutionFinding(
+                "entry",
+                "Entry timing is unclear because the record does not say whether entry came "
+                "before confirmation.",
+                "actual.entry_before_confirmation is missing",
+                "warning",
+            )
+        )
     else:
         findings.append(
             ExecutionFinding(
                 "entry",
                 "No explicit early-entry issue was detected from the provided record.",
-                "actual.entry_before_confirmation is false or absent",
+                "actual.entry_before_confirmation is false",
                 "info",
             )
         )
@@ -678,7 +853,7 @@ def detect_behavioral_patterns(
 
     if boolish(deep_get(record, "actual", "entry_before_confirmation", default=False)) or has_any(
         text,
-        [r"didn'?t want to miss", r"fomo", CHASED, r"miss the move", r"moving fast"],
+        [r"did(?:n'?t| not) want to miss", r"fomo", CHASED, r"miss the move", r"moving fast"],
     ):
         add(
             "fomo_entry",
@@ -696,7 +871,7 @@ def detect_behavioral_patterns(
         )
 
     if boolish(deep_get(record, "actual", "premature_exit", default=False)) or has_any(
-        text, [r"got scared", r"took it off early", r"couldn'?t hold"]
+        text, [r"got scared", r"took it off early", r"could(?:n'?t| not) hold"]
     ):
         add(
             "premature_exit",
@@ -705,7 +880,9 @@ def detect_behavioral_patterns(
             "What rule did the exit satisfy, or was it driven by discomfort?",
         )
 
-    if has_any(text, [r"easy money", r"can'?t lose", r"sure thing", r"increased size after win"]):
+    if has_any(
+        text, [r"easy money", r"can(?:'?t|not) lose", r"sure thing", r"increased size after win"]
+    ):
         add(
             "overconfidence_after_winner",
             "medium",
@@ -729,7 +906,8 @@ def detect_behavioral_patterns(
     actual_r = number(deep_get(record, "actual", "risk_r"))
     max_r = number(deep_get(record, "risk_plan", "max_risk_per_trade_r"))
     planned_r = number(deep_get(record, "planned", "risk_r"))
-    reference_r = max_r if max_r is not None else planned_r
+    # Risk above the plan counts even when a looser maximum still allows it.
+    reference_r = min((r for r in (max_r, planned_r) if r is not None), default=None)
     if actual_r is not None and reference_r is not None and actual_r > reference_r:
         add(
             "size_creep",
@@ -758,7 +936,9 @@ def detect_behavioral_patterns(
         )
 
     # Missing evidence is not a deviation, so only missed rules count.
-    if len([f for f in findings if f.status == "missed"]) >= 3:
+    # The recorded root cause restates another finding, so it is left out.
+    missed = [f for f in findings if f.status == "missed" and f.rule != "recorded_root_cause"]
+    if len(missed) >= 3:
         add(
             "rule_drift",
             "medium",
@@ -808,9 +988,11 @@ def determine_verdict(
     consecutive_losses = number(deep_get(record, "monthly", "consecutive_losses")) or 0
     if critical_count >= 2 or (revenge and consecutive_losses >= 2) or consecutive_losses >= 4:
         return "COOL_DOWN"
-    if critical_count >= 1:
+    if critical_count >= 1 or deep_get(record, "postmortem", "root_cause") == "rule_violation":
         return "RULE_VIOLATION"
-    if any(getattr(x, "severity", "") == "warning" for x in all_severities):
+    if any(getattr(x, "severity", "") == "warning" for x in all_severities) or any(
+        t.tag != "no_pattern_detected" for t in tags
+    ):
         return "REVIEW_REQUIRED"
     return "OK"
 
@@ -879,6 +1061,13 @@ def next_session_rules(
             "next_month",
             "unplanned stop move",
             "Stop discipline protects the loss limit and keeps outcomes reviewable.",
+        )
+    if not rules and verdict != "OK":
+        add(
+            "Before the next similar trade, resolve each warning or possible pattern in this review in the journal.",
+            "next_trade",
+            f"{verdict} verdict",
+            "The review found missing evidence, a deviation or a possible behavior pattern.",
         )
     if not rules:
         add(
@@ -973,7 +1162,7 @@ def infer_confidence(review_quality: int, process: list[Finding], notes: list[Ri
 
 def render_markdown(report: dict[str, Any]) -> str:
     lines = [
-        f"# Trade Performance Coach Report: {report['review_id']}",
+        f"# Trade Performance Coach Report: `{report['review_id']}`",
         "",
         f"**Verdict:** `{report['overall_verdict']}`",
         f"**Review type:** `{report['review_type']}`",
@@ -1031,6 +1220,21 @@ def render_markdown(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def write_all(outputs: list[tuple[Path, bytes]]) -> None:
+    """Write every report beside its target first, so a failed write changes nothing."""
+    staged = [
+        (target, target.with_name(f".{target.name}.{os.getpid()}.tmp")) for target, _ in outputs
+    ]
+    try:
+        for (_, temporary), (_, content) in zip(staged, outputs):
+            temporary.write_bytes(content)
+        for target, temporary in staged:
+            os.replace(temporary, target)
+    finally:
+        for _, temporary in staged:
+            temporary.unlink(missing_ok=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Review trade performance records.")
     parser.add_argument(
@@ -1067,20 +1271,23 @@ def main(argv: list[str] | None = None) -> int:
                 target.exists() and (not target.is_file() or target.samefile(input_paths[0]))
             ):
                 raise ValueError("output must be a regular file distinct from the input")
+            if target.exists() and not os.access(target, os.W_OK):
+                raise ValueError("an existing output file is not writable")
         # Encode both reports first so bad text cannot leave a partial pair.
         outputs = [(json_path, json.dumps(report, indent=2, sort_keys=True) + "\n")]
         if args.markdown:
             outputs.append((md_path, render_markdown(report)))
         encoded = [(target, text.encode("utf-8")) for target, text in outputs]
         out_dir.mkdir(parents=True, exist_ok=True)
-        for target, content in encoded:
-            target.write_bytes(content)
+        write_all(encoded)
     except MissingDependencyError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     if args.stdout:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:

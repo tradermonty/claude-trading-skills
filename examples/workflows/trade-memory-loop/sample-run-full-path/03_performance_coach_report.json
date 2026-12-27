@@ -13,10 +13,10 @@
   "disclaimer": "This review is for trading-process improvement only. It is not financial advice, investment advice, therapy, mental-health diagnosis, or a trading signal. The human trader remains responsible for all decisions and risk.",
   "execution_quality_assessment": [
     {
-      "evidence": "actual.entry_before_confirmation is false or absent",
-      "finding": "No explicit early-entry issue was detected from the provided record.",
+      "evidence": "actual.entry_before_confirmation is missing",
+      "finding": "Entry timing is unclear because the record does not say whether entry came before confirmation.",
       "phase": "entry",
-      "severity": "info"
+      "severity": "warning"
     }
   ],
   "generated_at": "2026-02-27T16:30:00+00:00",
@@ -57,6 +57,12 @@
       "rule": "market_regime_gate",
       "severity": "warning",
       "status": "unclear"
+    },
+    {
+      "evidence": "No explicit actual.stop_moved field was provided",
+      "rule": "stop_change_rule",
+      "severity": "warning",
+      "status": "unclear"
     }
   ],
   "review_id": "trade-memory-loop-fictional-exmpl",
@@ -71,8 +77,8 @@
   ],
   "schema_version": 1,
   "scores": {
-    "execution_score": 100,
-    "process_score": 70,
+    "execution_score": 85,
+    "process_score": 55,
     "review_quality_score": 52,
     "risk_score": 85
   },

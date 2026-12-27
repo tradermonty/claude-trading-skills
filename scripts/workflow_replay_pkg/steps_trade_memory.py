@@ -245,13 +245,13 @@ def _trade_memory_coach(
         "planned": {
             "thesis": closed["thesis_statement"],
             "thesis_recorded_before_entry": created_at <= entered_at,
-            "entry_price": closed["entry"]["actual_price"],
-            "stop_price": closed["exit"]["stop_loss"],
+            "entry": closed["entry"]["actual_price"],
+            "stop": closed["exit"]["stop_loss"],
             "market_regime": closed["market_context"]["regime"],
         },
         "actual": {
-            "entry_price": closed["entry"]["actual_price"],
-            "exit_price": closed["exit"]["actual_price"],
+            "entry": closed["entry"]["actual_price"],
+            "exit": closed["exit"]["actual_price"],
         },
         "postmortem": {
             "root_cause": postmortem["manual_root_cause"]["classification"],

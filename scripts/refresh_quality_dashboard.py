@@ -26,8 +26,8 @@ from generate_quality_dashboard import (
     NOT_YET_MEASURED,
     catalog_fingerprint,
     load_index,
+    verification_counts,
 )
-from validate_skills_index import VERIFICATION_AXES
 from workflow_replay_pkg.constants import VARIANTS
 
 
@@ -457,17 +457,7 @@ def collect(root: Path, github: GitHub, measured_at: str, commit: str) -> dict[s
         "measured_at": measured_at,
         "source": "skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml",
     }
-    axes = {}
-    for axis in sorted(VERIFICATION_AXES):
-        axes[axis] = {
-            status: sum(
-                s.get("verification", {}).get(axis, "not_verified") == status
-                for s in skills
-                if s.get("status") == "production"
-            )
-            for status in ("passed", "not_verified", "not_applicable")
-        }
-    snapshot["production_verification_declarations"] = axes
+    snapshot["production_verification_declarations"] = verification_counts(skills)
     provenance["production_verification_declarations"] = dict(provenance["catalog"])
 
     issues = github.pages("issues?state=open&per_page=100")
