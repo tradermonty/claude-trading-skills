@@ -1561,6 +1561,30 @@
     {
       "category": "strategy-research",
       "difficulty": "advanced",
+      "display_name": "Strategy Ablation Analyzer",
+      "id": "strategy-ablation-analyzer",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Measure each rule's contribution by adding or removing it from a strategy. Compare paired net returns and drawdowns against cash and exposure-matched controls, and check interactions between rules.",
+      "timeframe": "research"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
       "display_name": "Strategy Pivot Designer",
       "id": "strategy-pivot-designer",
       "integrations": [

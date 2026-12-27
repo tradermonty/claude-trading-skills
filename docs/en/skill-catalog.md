@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 91 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 92 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -118,6 +118,7 @@ A comprehensive catalog of all 91 Claude Trading Skills organized by category. B
 | `stockbee-exhaustion-hammer-screener` | `workflow_step` | — |
 | `stockbee-momentum-burst-screener` | `workflow_step` | — |
 | `stockbee-setup-fluency-trainer` | `workflow_step` | — |
+| `strategy-ablation-analyzer` | `research_only` | — |
 | `strategy-pivot-designer` | `research_only` | — |
 | `strategy-portfolio-analyzer` | `research_only` | — |
 | `strategy-research-journal` | `research_only` | — |
@@ -260,6 +261,7 @@ A comprehensive catalog of all 91 Claude Trading Skills organized by category. B
 | **[Blind Backtest Replication]({{ '/en/skills/blind-backtest-replication/' | relative_url }})** | Compare a frozen independent implementation with the author’s backtest after all reviewers submit. Identify the first mismatch and export A1 replay evidence. | <span class="badge badge-free">No API</span> |
 | **[Lookahead Bias Tester]({{ '/en/skills/lookahead-bias-tester/' | relative_url }})** | Check whether removing or changing future data alters earlier decisions, orders or NAV. Report untested inputs and export A2 perturbation evidence. | <span class="badge badge-free">No API</span> |
 | **[Execution Feasibility Analyzer]({{ '/en/skills/execution-feasibility-analyzer/' | relative_url }})** | Replay orders against available prices, cash and settlement dates. Compare feasible fills with idealized results and export a ledger and A4 fills. | <span class="badge badge-free">No API</span> |
+| **[Strategy Ablation Analyzer]({{ '/en/skills/strategy-ablation-analyzer/' | relative_url }})** | Measure each rule's contribution to net returns and drawdowns. Check interactions and compare against holding cash or matching market exposure. | <span class="badge badge-free">No API</span> |
 | **[Trading Strategy Auditor]({{ '/en/skills/trading-strategy-auditor/' | relative_url }})** | Audits a completed backtest before forward testing: binds evidence files to the run by SHA-256, recomputes metrics from dated NAV or return series, and ends with one research disposition (INVALID_BACKTEST, INSUFFICIENT_EVIDENCE, ARCHIVE, HOLD, SHADOW_REVIEW_CANDIDATE). Beta; SHADOW_REVIEW_CANDIDATE needs complete, predeclared evidence, so most runs end INSUFFICIENT_EVIDENCE or HOLD, and it never authorizes live trading | <span class="badge badge-free">No API</span> |
 | **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** | Keeps an offline, append-only research journal for a strategy family: hypothesis revisions, every trial and run, holdout views, selections and rejections with reasons. Counts attempts transparently, flags validation periods already seen, and never authorizes trading. Exports a `strategy_trial_ledger` file for the auditor's check A6. Beta; quant-plan linking and the discovery ledger mapping arrive later | <span class="badge badge-free">No API</span> |
 
@@ -338,6 +340,7 @@ A comprehensive catalog of all 91 Claude Trading Skills organized by category. B
 - **[Blind Backtest Replication]({{ '/en/skills/blind-backtest-replication/' | relative_url }})** -- Compare blinded submissions against a frozen reference run
 - **[Lookahead Bias Tester]({{ '/en/skills/lookahead-bias-tester/' | relative_url }})** -- Test earlier decisions against changes to future inputs
 - **[Execution Feasibility Analyzer]({{ '/en/skills/execution-feasibility-analyzer/' | relative_url }})** -- Check whether orders could be funded and filled
+- **[Strategy Ablation Analyzer]({{ '/en/skills/strategy-ablation-analyzer/' | relative_url }})** -- Compare a strategy with and without each rule under the same capital and cost assumptions
 - **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** -- Keep an append-only record of every trial, revision, rejection and holdout view
 
 ---
@@ -415,6 +418,7 @@ A comprehensive catalog of all 91 Claude Trading Skills organized by category. B
 | Stockbee Exhaustion Hammer Screener | Required | -- | -- |
 | Stockbee Momentum Burst Screener | Required | -- | -- |
 | Stockbee Setup Fluency Trainer | Optional | -- | -- |
+| Strategy Ablation Analyzer | -- | -- | -- |
 | Strategy Pivot Designer | -- | -- | -- |
 | Strategy Portfolio Analyzer | -- | -- | -- |
 | Technical Analyst | Optional | -- | -- |

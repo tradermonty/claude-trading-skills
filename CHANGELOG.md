@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `strategy-ablation-analyzer` (experimental) — Compare paired backtests with and without each rule. Check whether the benefit survives matching exposure, measure interactions and export trial IDs and A7 sensitivity evidence. (#1334)
 - `execution-feasibility-analyzer` (experimental) — Replay orders against available prices, cash and settlement dates. Compare feasible fills with idealized results and export a ledger and A4 fills. (#1333)
 - `lookahead-bias-tester` (experimental) — Check whether removing or changing future data alters earlier decisions, orders or NAV. Report untested inputs and export A2 perturbation evidence. (#1332)
 - `blind-backtest-replication` (experimental) — Compare a frozen independent implementation with the author’s backtest after all reviewers submit. Identify the first mismatch and export A1 replay evidence. (#1331)

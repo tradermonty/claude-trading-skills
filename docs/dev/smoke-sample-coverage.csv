@@ -71,6 +71,7 @@ stockbee-episodic-pivot-analyzer,smoke,analyze_ep.py --help,,unavailable,
 stockbee-exhaustion-hammer-screener,smoke,screen_exhaustion_hammer.py --help,,unavailable,
 stockbee-momentum-burst-screener,smoke,screen_momentum_burst.py --help,,unavailable,
 stockbee-setup-fluency-trainer,smoke,build_model_book.py --help,,unavailable,
+strategy-ablation-analyzer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 strategy-pivot-designer,smoke,detect_stagnation.py --help,,unavailable,
 strategy-portfolio-analyzer,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
 strategy-research-journal,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
