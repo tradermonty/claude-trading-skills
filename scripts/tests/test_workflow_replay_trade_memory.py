@@ -8,6 +8,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import jsonschema
 import pytest
 import yaml
 
@@ -118,6 +119,8 @@ def test_full_path_runs_coach_and_evaluates_fixture_metrics(tmp_path: Path) -> N
         "manual_contract",
     ]
     coach = json.loads((output / "03_performance_coach_report.json").read_text())
+    schema = ROOT / "skills/trade-performance-coach/assets/performance_coach_report.schema.json"
+    jsonschema.validate(coach, json.loads(schema.read_text()))
     rules = load_yaml(output / "03_next_session_operating_rules.yaml")
     backtest = json.loads((output / "04_backtest_validation.json").read_text())
     updated = load_yaml(output / "05_closed_thesis_with_lessons.yaml")

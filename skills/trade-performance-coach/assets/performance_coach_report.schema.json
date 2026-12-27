@@ -29,7 +29,7 @@
       "type": "object",
       "required": ["outcome", "primary_root_cause", "secondary_root_causes", "confidence"],
       "properties": {
-        "outcome": {"enum": ["win", "loss", "breakeven", "open", "mixed", "unknown"]},
+        "outcome": {"enum": ["win", "loss", "breakeven", "open", "mixed", "unknown", "TRUE_POSITIVE", "FALSE_POSITIVE", "FALSE_POSITIVE_SEVERE", "REGIME_MISMATCH", "NEUTRAL"]},
         "primary_root_cause": {"enum": ["thesis_quality", "execution", "risk_sizing", "market_environment", "rule_violation", "randomness", "unknown"]},
         "secondary_root_causes": {"type": "array", "items": {"type": "string"}},
         "confidence": {"enum": ["low", "medium", "high"]}
