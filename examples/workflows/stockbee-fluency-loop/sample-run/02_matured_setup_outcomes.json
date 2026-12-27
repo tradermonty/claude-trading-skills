@@ -6,6 +6,32 @@
     5
   ],
   "model_book": "$STATE/model_book.jsonl",
+  "price_coverage": {
+    "EXMPL1": {
+      "as_of": "2026-06-26",
+      "bar_count": 6
+    },
+    "EXMPL2": {
+      "as_of": "2026-06-26",
+      "bar_count": 6
+    },
+    "EXMPL3": {
+      "as_of": "2026-06-26",
+      "bar_count": 6
+    },
+    "EXMPL4": {
+      "as_of": "2026-06-26",
+      "bar_count": 6
+    },
+    "EXMPL5": {
+      "as_of": "2026-06-26",
+      "bar_count": 6
+    },
+    "EXMPL6": {
+      "as_of": "2026-06-26",
+      "bar_count": 6
+    }
+  },
   "prices_source": "$INPUT/prices.json",
   "schema_version": "1.0",
   "skill": "stockbee-setup-fluency-trainer",

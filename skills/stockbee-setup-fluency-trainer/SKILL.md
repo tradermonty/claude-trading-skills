@@ -165,6 +165,22 @@ Each JSONL record includes:
 - `stockbee_setup_fluency_replay_blind_<session_id>.json/md` - Blind view without decisions or later prices
 - `stockbee_setup_fluency_replay_reveal_YYYY-MM-DD_HHMMSS.json/md` - Reveal with rule adherence, path and quadrants
 
+Validate each JSON document or individual JSONL row against
+`assets/trainer-output.schema.json` (JSON Schema 2020-12). The model book
+uses the model definition. Reports use ingest, update and summary. Decision
+replay uses capture, ledger, session, blind, answers, abandoned, reveal and
+history. Older update reports may lack price coverage. Regenerate them
+from the original price data before applying the new contract.
+
+For each requested symbol, check `price_coverage` in the update JSON.
+`as_of` is the latest normalized session in the supplied series and
+`bar_count` counts unique sessions. A null date and zero bars mean no
+prices. Compare the date with the intended cutoff. A date before the setup
+cannot support a forward outcome. A recent date alone cannot establish
+that every trading session is present. This describes the current input,
+including symbols skipped under pending-only updates. Previously matured
+records may use an earlier source.
+
 ## Resources
 
 - `references/model_book_schema.md` - JSONL schema and lifecycle states

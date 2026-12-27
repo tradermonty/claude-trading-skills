@@ -195,8 +195,6 @@ errors (also exit 2) check both destinations before retrying.
 Use a dedicated output directory. Existing reports with the same name
 are replaced. Keep journal files and source paths private.
 
-This skill remains beta. Input validation does not establish production readiness.
-
 ## Workflow
 
 ### Step 1 — Collect source records

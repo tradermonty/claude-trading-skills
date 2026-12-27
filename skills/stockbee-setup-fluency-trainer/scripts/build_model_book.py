@@ -660,6 +660,8 @@ def update_record_outcomes(
             record["update_error"] = "missing_prices"
             skipped_no_prices += 1
             continue
+        if record.get("update_error") == "missing_prices":
+            record.pop("update_error")
         outcomes = dict(record.get("outcomes") or {})
         for horizon in horizons:
             outcomes[f"{horizon}d"] = calculate_window_outcome(record, bars, horizon)
@@ -1028,6 +1030,13 @@ def command_update(args: argparse.Namespace) -> int:
         "model_book": args.model_book,
         "horizons": list(horizons),
         "prices_source": args.prices_json or "fmp",
+        "price_coverage": {
+            symbol: {
+                "as_of": prices[symbol][-1].date if prices.get(symbol) else None,
+                "bar_count": len(prices.get(symbol, [])),
+            }
+            for symbol in requested_symbols(records)
+        },
         "update": stats,
         "api_stats": api_stats,
     }

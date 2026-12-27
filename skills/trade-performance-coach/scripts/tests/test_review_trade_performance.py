@@ -1026,3 +1026,30 @@ def test_proposed_cap_never_exceeds_the_traders_own_limit(planned, maximum, actu
         f"Cap risk at {cap} for the next two trades unless the trader explicitly modifies "
         "the risk plan in the journal."
     ]
+
+
+@pytest.mark.parametrize("limit", [0, 9, 18, 36, 72, 100, 125, 300])
+def test_risk_limits_against_integer_hundredths(limit):
+    """Independent integer comparisons cover equality and crossing in 0.01R steps."""
+    for actual in range(402):
+        record = {
+            "risk_plan": {
+                "max_risk_per_trade_r": limit / 100,
+                "max_portfolio_heat_r": limit / 100,
+                "max_weekly_loss_r": limit / 100,
+            },
+            "actual": {
+                "risk_r": actual / 100,
+                "portfolio_heat_r": actual / 100,
+                "weekly_loss_r": actual / 100,
+            },
+        }
+        notes = {n.topic: n.severity for n in rpc.evaluate_risk_discipline(record)}
+        near = "warning" if 10 * actual > 9 * limit else None
+        assert notes["position_size"] == (
+            "critical" if 4 * actual > 5 * limit else "warning" if actual > limit else "info"
+        ), actual
+        assert notes.get("portfolio_heat") == ("critical" if actual > limit else near), actual
+        assert notes.get("loss_limit") == ("critical" if actual and actual >= limit else near), (
+            actual
+        )
