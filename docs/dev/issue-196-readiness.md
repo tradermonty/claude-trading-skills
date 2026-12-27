@@ -16,7 +16,7 @@ revised PR has been reviewed.
 | Data provenance | No external data claims | Cover source, as-of and stale inputs across updates |
 | Financial logic | Passed for process rules | Review reference price fallbacks and adjustment consistency |
 | Empirical validation | No predictive or performance claims | Validate cohort filters point in time with costs |
-| Security review | Pending checklist | Pending checklist including the FMP integration |
+| Security review | Reviewed 2026-12-26, input/output failed (see baseline) | Pending checklist including the FMP integration |
 
 The trainer reads an FMP credential and belongs in the proposed production
 inventory. The coach uses local records. Both require the skill-specific

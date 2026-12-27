@@ -1028,10 +1028,12 @@ skills:
       - tests: 'python -m pytest scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py scripts/tests/test_workflow_replay_monthly.py -q --tb=short'
     security_review:
       value: not_verified
-      rationale: No complete five-dimension reviewer confirmation for this revision. The credential inventory and repository CI alone are insufficient.
+      rationale: "Checklist review of 62d031d8 on 2026-12-26 (Claude Opus 5.6): credential, data exposure, path and dependency items passed; input/output failed. Open: missing setup_confirmed or market_regime and unrecognized regime values return OK without a notice; portfolio heat without a limit and max_weekly_loss_r are ignored silently; deeply nested JSON or YAML exits 1 with a traceback; nested YAML aliases in summary expand without a bound; an unencodable trade_id leaves a JSON report and an empty Markdown file; a multiline trade_id can add a false decision gate to the Markdown report."
       evidence:
-      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
-      - assessed_date: '2026-12-25'
+      - assessed_commit: '62d031d8a7b60e4f775d99fcb90dd35ca7e5bb18'  # pragma: allowlist secret
+      - assessed_date: '2026-12-26'
+      - reviewer: 'Claude (Opus 5.6)'
+      - reviewed_files: 'SKILL.md, requirements.txt, scripts/review_trade_performance.py, references/*.md and assets/performance_coach_report.schema.json under skills/trade-performance-coach'
       - checklist: 'docs/dev/security-review-checklist.md'
 - id: trader-memory-core
   profile: executable_workflow_trading
