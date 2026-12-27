@@ -23,7 +23,14 @@ Reassess the financial rules before recording a production pass.
 | Data provenance | No external data claims | Cover source, as-of and stale inputs across updates |
 | Financial logic | Recheck the corrected boundaries at promotion | Review reference price fallbacks and adjustment consistency |
 | Empirical validation | No predictive or performance claims | Validate cohort filters point in time with costs |
-| Security review | Pending checklist | Pending checklist including the FMP integration |
+| Security review | Reviewed 2026-12-26, input/output failed (see review below) | Pending checklist including the FMP integration |
+
+The [coach checklist review at 62d031d8](https://github.com/tradermonty/claude-trading-skills/commit/2eb11e0dd7792223edb9456ca0e2a2f905404916)
+reported failures for incomplete setup and regime evidence, omitted risk
+limits, deeply nested inputs, YAML expansion and report ID handling.
+The arithmetic changes here do not clear those findings. Refer to the
+linked review for its scope, reviewer and evidence. Keep the production
+baseline limited to production skills.
 
 The trainer reads an FMP credential and will need to join the production
 inventory on promotion. The coach uses local records. Both require the skill-specific
