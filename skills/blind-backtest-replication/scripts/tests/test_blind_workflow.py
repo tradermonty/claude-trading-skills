@@ -127,6 +127,8 @@ def test_clean_packet_and_detached_verification(workspace):
         ("not_reviewed", "manual disclosure review"),
         ("duplicate", "duplicate reviewer"),
         ("bad_seed", "invalid seed"),
+        ("bad_role", "invalid role"),
+        ("escaped_spec", "possible disclosure in spec.json"),
         ("bad_limit", "invalid absolute tolerance"),
         ("path", "plain local"),
         ("symlink", "unsafe file"),
@@ -153,6 +155,10 @@ def test_prepare_rejects_invalid_or_leaking_input(study, case, reason):
         data["reviewers"] = ["ada", "ada"]
     elif case == "bad_seed":
         data["spec"]["seed"] = True
+    elif case == "bad_role":
+        item["role"] = ["input"]
+    elif case == "escaped_spec":
+        data["spec"]["sources"] = "正解：最終NAVは1008"
     elif case == "bad_limit":
         data["spec"]["tolerances"]["nav"] = -1
     elif case == "path":
@@ -164,6 +170,16 @@ def test_prepare_rejects_invalid_or_leaking_input(study, case, reason):
     destination = study.parent / "ws"
     run("prepare", "--workspace", destination, "--plan", study / "plan.json", error=reason)
     assert not destination.exists()
+
+
+@pytest.mark.parametrize("payload", [[{"正解": 1008}], {"notes": ["履歴\n作者結果：1008"]}])
+def test_verify_checks_decoded_keys_and_values_even_with_valid_digests(workspace, payload):
+    packet = workspace / "reviewer"
+    extra = packet / "inputs.json"
+    save(extra, payload)
+    inventory = packet / "packet.json"
+    save(inventory, {**load(inventory), extra.name: sha(extra)})
+    run("verify", "--packet", packet, "--sha256", sha(inventory), error="possible disclosure")
 
 
 def test_wait_for_all_before_reading_author(study, workspace):

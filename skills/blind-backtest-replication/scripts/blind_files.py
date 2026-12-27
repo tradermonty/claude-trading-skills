@@ -84,13 +84,17 @@ def _finite(value):
     return number
 
 
-def decode(data):
-    obj = json.loads(
+def _load_json(data):
+    return json.loads(
         data.decode("utf-8-sig"),
         object_pairs_hook=_unique,
         parse_float=_finite,
         parse_constant=_finite,
     )
+
+
+def decode(data):
+    obj = _load_json(data)
     require(isinstance(obj, dict), "expected a JSON object")
     return obj
 
@@ -166,7 +170,8 @@ def verify_plan(plan):
             name = leaf(item["name"]).lower()
             require(name not in names, "conflicting filename")
             names.add(name)
-            require(item["role"] in allowed, f"invalid role in {group}")
+            role = item["role"]
+            require(isinstance(role, str) and role in allowed, f"invalid role in {group}")
             roles.append(item["role"])
             words(item["required_for"], "required_for")
             require(
@@ -178,18 +183,36 @@ def verify_plan(plan):
             require("input" in roles, "missing input for replication")
 
 
+def _json_strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from _json_strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _json_strings(item)
+
+
+def _discloses(text):
+    return "\x00" in text or DISCLOSURE.search(text)
+
+
 def check_disclosure(files, author_hashes):
     for name, data in files.items():
+        extension = Path(name).suffix.lower()
         require(
-            Path(name).suffix.lower() in {".csv", ".md", ".txt", ".json"},
+            extension in {".csv", ".md", ".txt", ".json"},
             "reviewer material must be plain text",
         )
         content = data.decode("utf-8-sig")
         suspect = (
             digest(data) in author_hashes
             or SUSPICIOUS_NAME.search(name)
-            or DISCLOSURE.search(content)
-            or "\x00" in content
+            or _discloses(content)
+            # JSON escapes can hide text that will be visible to the reviewer.
+            or (extension == ".json" and any(map(_discloses, _json_strings(_load_json(data)))))
         )
         require(not suspect, f"possible disclosure in {name}, manual review required")
 
