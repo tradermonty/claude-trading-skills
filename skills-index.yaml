@@ -2546,7 +2546,16 @@ skills:
 - id: trade-performance-coach
   display_name: Trade Performance Coach
   category: trade-memory
-  status: beta
+  status: production
+  verification:
+    instruction_contract: passed
+    unit_tests: passed
+    workflow_contract: passed
+    end_to_end_replay: passed
+    data_provenance: not_applicable
+    financial_logic_review: passed
+    empirical_validation: not_applicable
+    security_review: passed
   operational_role:
     type: workflow_step
   summary: Review closed trades, partial exits, and monthly aggregates for process adherence,
