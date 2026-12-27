@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全88個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全89個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -85,6 +85,7 @@ permalink: /ja/skill-catalog/
 | `kanchi-dividend-review-monitor` | `workflow_step` | — |
 | `kanchi-dividend-sop` | `workflow_step` | — |
 | `kanchi-dividend-us-tax-accounting` | `workflow_step` | — |
+| `lookahead-bias-tester` | `research_only` | — |
 | `macro-regime-detector` | `workflow_step` | — |
 | `manifoldbt-backtester` | `research_only` | — |
 | `market-breadth-analyzer` | `workflow_step` | — |
@@ -254,6 +255,7 @@ permalink: /ja/skill-catalog/
 | **[Cross-Sectional Edge Miner]({{ '/ja/skills/cross-sectional-edge-miner/' | relative_url }})** | 個別株の3つの選別指標を同じ時点の単純モメンタムと比較し、順位相関・五分位別収益・売買費用の影響を測定 | <span class="badge badge-free">API不要</span> |
 | **[Event Edge Miner]({{ '/ja/skills/event-edge-miner/' | relative_url }})** | 決算発表直前の予想と実績の差、初動、決算集中日ごとに同業他社との収益差を検証 | <span class="badge badge-free">API不要</span> |
 | **[Quant Method Selector]({{ '/ja/skills/quant-method-selector/' | relative_url }})** | トレード研究の問いに合わせて、統計検定、特徴量の診断、機械学習、検証方法を選ぶ。単純な比較対象、採用しない手法とその理由、情報漏れを防ぐ検証設計、最初の実験を示す。研究設計の相談用で、データ取得、モデル学習、バックテストの実行機能は持たない。experimental | <span class="badge badge-free">API不要</span> |
+| **[Lookahead Bias Tester]({{ '/ja/skills/lookahead-bias-tester/' | relative_url }})** | 未来のデータを削除・変更し、過去の判断、注文、純資産に影響が出るかを検査します。未検査の入力を示し、監査項目 A2 の証拠を出力します。 | <span class="badge badge-free">API不要</span> |
 | **[Trading Strategy Auditor]({{ '/ja/skills/trading-strategy-auditor/' | relative_url }})** | 完了したバックテストをフォワードテストの前に監査。証拠ファイルを SHA-256 で実行に結び付け、日次の NAV またはリターン系列から指標を再計算し、研究上の処分を 1 つ出力する（INVALID_BACKTEST、INSUFFICIENT_EVIDENCE、ARCHIVE、HOLD、SHADOW_REVIEW_CANDIDATE）。ベータ版。SHADOW_REVIEW_CANDIDATE には完全で事前宣言された証拠が必要なため、実行の多くは INSUFFICIENT_EVIDENCE か HOLD で終わる。実取引は承認しない | <span class="badge badge-free">API不要</span> |
 | **[Strategy Research Journal]({{ '/ja/skills/strategy-research-journal/' | relative_url }})** | 戦略ファミリーのリサーチ記録をオフラインの追記専用ジャーナルとして保持。仮説の改訂、全試行と実行、ホールドアウトの閲覧、理由つきの選択と却下を残し、試行数を透明に集計し、閲覧済みの検証期間を警告する。取引は承認しない。監査スキルのチェック A6 向けに `strategy_trial_ledger` を書き出せる。ベータ版で、計画との紐付けとディスカバリー台帳へのマッピングは次回 | <span class="badge badge-free">API不要</span> |
 
@@ -318,6 +320,7 @@ permalink: /ja/skill-catalog/
 - **[manifoldbt Backtester]({{ '/ja/skills/manifoldbt-backtester/' | relative_url }})** - Executes a strategy spec and produces the metrics backtest-expert scores _(EN, awaiting translation)_
 - **Strategy Pivot Designer** - 停滞した戦略から新しいアプローチを生成
 - **[Strategy Portfolio Analyzer]({{ '/ja/skills/strategy-portfolio-analyzer/' | relative_url }})** - 候補の資金調達が複数戦略の配分に与える影響を、現金とパッシブの対照と比べる
+- **[Lookahead Bias Tester]({{ '/ja/skills/lookahead-bias-tester/' | relative_url }})** - 将来の入力を変えて過去の判定への影響を調べる
 - **[Strategy Research Journal]({{ '/ja/skills/strategy-research-journal/' | relative_url }})** - 全試行、改訂、却下、ホールドアウト閲覧を追記専用で記録
 
 ### ポートフォリオを管理したい
@@ -337,6 +340,7 @@ permalink: /ja/skill-catalog/
 | スキル | FMP | FINVIZ Elite | Alpaca |
 |-------|-----|--------------|--------|
 | Exit Manager | - | - | - |
+| Lookahead Bias Tester | - | - | - |
 | Trading Strategy Auditor | - | - | - |
 | Strategy Research Journal | - | - | - |
 | Backtest Expert | - | - | - |

@@ -117,6 +117,7 @@ testpaths = [
     "skills/kanchi-dividend-review-monitor/scripts/tests",
     "skills/kanchi-dividend-sop/scripts/tests",
     "skills/kanchi-dividend-us-tax-accounting/scripts/tests",
+    "skills/lookahead-bias-tester/scripts/tests",
     "skills/macro-regime-detector/scripts/tests",
     "skills/manifoldbt-backtester/scripts/tests",
     "skills/market-breadth-analyzer/scripts/tests",

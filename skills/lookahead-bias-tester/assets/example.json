@@ -1,0 +1,122 @@
+{
+  "run_id": "demo-1330",
+  "strategy_version": "1.0",
+  "runner": "demo",
+  "runner_version": "1.0",
+  "seed": 42,
+  "training_window_sessions": 0,
+  "execution_lag_sessions": 1,
+  "tolerance": {
+    "weight_abs": 1e-09,
+    "nav_rel": 1e-09
+  },
+  "decision_times": [
+    "2025-01-06T16:00:00-05:00",
+    "2025-01-07T16:00:00-05:00",
+    "2025-01-08T16:00:00-05:00",
+    "2025-01-09T16:00:00-05:00",
+    "2025-01-10T16:00:00-05:00"
+  ],
+  "cutoffs": [
+    "2025-01-08T16:00:00-05:00",
+    "2025-01-09T16:00:00-05:00"
+  ],
+  "decision_inputs": {
+    "close_price": {
+      "kind": "price",
+      "availability": "effective_and_published",
+      "rows": [
+        {
+          "event_at": "2025-01-06T16:00:00-05:00",
+          "available_at": "2025-01-06T16:00:00-05:00",
+          "key": "DEMO",
+          "value": 100
+        },
+        {
+          "event_at": "2025-01-07T16:00:00-05:00",
+          "available_at": "2025-01-07T16:00:00-05:00",
+          "key": "DEMO",
+          "value": 101
+        },
+        {
+          "event_at": "2025-01-08T16:00:00-05:00",
+          "available_at": "2025-01-08T16:00:00-05:00",
+          "key": "DEMO",
+          "value": 102
+        },
+        {
+          "event_at": "2025-01-09T16:00:00-05:00",
+          "available_at": "2025-01-09T16:00:00-05:00",
+          "key": "DEMO",
+          "value": 103
+        },
+        {
+          "event_at": "2025-01-10T16:00:00-05:00",
+          "available_at": "2025-01-10T16:00:00-05:00",
+          "key": "DEMO",
+          "value": 104
+        }
+      ]
+    }
+  },
+  "baseline": {
+    "input_sha256": "68b24d740f727202d02a996df4a0e92cf9208636f8b76bf8ce92beabd7e0bcf8",
+    "seed": 42,
+    "records": [
+      {
+        "at": "2025-01-06T16:00:00-05:00",
+        "decision": "enter",
+        "selection": [
+          "DEMO"
+        ],
+        "orders": {
+          "DEMO": 2
+        },
+        "weights": {
+          "DEMO": 0.0
+        },
+        "nav": 1000
+      },
+      {
+        "at": "2025-01-07T16:00:00-05:00",
+        "decision": "hold",
+        "selection": [],
+        "orders": {},
+        "weights": {
+          "DEMO": 0.20159680638722555
+        },
+        "nav": 1002
+      },
+      {
+        "at": "2025-01-08T16:00:00-05:00",
+        "decision": "hold",
+        "selection": [],
+        "orders": {},
+        "weights": {
+          "DEMO": 0.20318725099601595
+        },
+        "nav": 1004
+      },
+      {
+        "at": "2025-01-09T16:00:00-05:00",
+        "decision": "hold",
+        "selection": [],
+        "orders": {},
+        "weights": {
+          "DEMO": 0.2047713717693837
+        },
+        "nav": 1006
+      },
+      {
+        "at": "2025-01-10T16:00:00-05:00",
+        "decision": "hold",
+        "selection": [],
+        "orders": {},
+        "weights": {
+          "DEMO": 0.20634920634920634
+        },
+        "nav": 1008
+      }
+    ]
+  }
+}

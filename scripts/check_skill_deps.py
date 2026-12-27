@@ -282,6 +282,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--min-market-cap"),
         )
     ],
+    "lookahead-bias-tester": [
+        SmokeContract(
+            "skills/lookahead-bias-tester/scripts/lookahead.py",
+            ("--help",),
+            expect_out=("usage:", "--manifest"),
+        )
+    ],
     "macro-regime-detector": [
         SmokeContract(
             "skills/macro-regime-detector/scripts/macro_regime_detector.py",
