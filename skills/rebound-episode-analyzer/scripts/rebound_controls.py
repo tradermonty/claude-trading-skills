@@ -3,28 +3,33 @@
 import math
 import random
 from collections import deque
+from decimal import Decimal
 
 
 def _inclusive_limit(value):
-    # Subtracting decimal quotes in binary can move a boundary match just
-    # above its limit, e.g. a 4% drawdown minus 3% compared with 1%.
+    # Allow roundoff in the final comparison of gaps and normalized distances.
     return value + max(5e-16, value * 1e-12)
 
 
 def _features(bars, last_target, lookback):
     # features[i] uses observations strictly before i, even for a control.
+    # Keep decimal quotes through feature subtraction. Converting earlier can
+    # break a tie just by changing the unit of the same prices from dollars to cents.
     features = [(None, None)]
-    peak = 0.0
+    peak = Decimal(0)
+    previous = None
     returns = deque(maxlen=lookback)
     for i in range(last_target):
-        close = bars[i]["close"]
+        close = Decimal(str(bars[i]["close"]))
         peak = max(peak, close)
-        if i:
-            returns.append(close / bars[i - 1]["close"] - 1)
+        if previous is not None:
+            returns.append((close - previous) / previous)
+        previous = close
         volatility = None
         if len(returns) == lookback:
-            mean = math.fsum(returns) / lookback
-            volatility = math.hypot(*(x - mean for x in returns)) / math.sqrt(lookback - 1)
+            mean = sum(returns) / lookback
+            variance = sum((x - mean) ** 2 for x in returns) / (lookback - 1)
+            volatility = variance.sqrt()
         features.append(((peak - close) / peak, volatility))
     return features
 
@@ -45,7 +50,7 @@ def _select(features, flags, target, horizon, rules, used, rng):
             continue
         eligible += 1
         dd, vol = features[day]
-        dd_gap, vol_gap = abs(dd - drawdown), abs(vol - volatility)
+        dd_gap, vol_gap = float(abs(dd - drawdown)), float(abs(vol - volatility))
         if dd_gap > dd_bound or vol_gap > vol_bound:
             continue
         qualifying += 1
@@ -62,6 +67,12 @@ def _select(features, flags, target, horizon, rules, used, rng):
     nearest = [pair for pair in available if pair[0] <= tie_bound]
     distance, chosen = rng.choice(nearest) if len(nearest) > 1 else nearest[0]
     return chosen, distance, len(available), None
+
+
+def _reported_features(features, index):
+    if index is None:
+        return None, None
+    return tuple(float(value) if value is not None else None for value in features[index])
 
 
 def match_controls(study, flags, first_indices):
@@ -83,15 +94,17 @@ def match_controls(study, flags, first_indices):
         index, distance, count, reason = _select(features, flags, target, horizon, rules, used, rng)
         if index is not None:
             used.add(index)
+        prior_dd, prior_vol = _reported_features(features, target)
+        control_dd, control_vol = _reported_features(features, index)
         matches[target] = {
             "index": index,
             "date": bars[index]["date"] if index is not None else None,
             "reason": reason,
             "candidate_count": count,
-            "prior_drawdown": features[target][0],
-            "prior_volatility": features[target][1],
-            "control_drawdown": features[index][0] if index is not None else None,
-            "control_volatility": features[index][1] if index is not None else None,
+            "prior_drawdown": prior_dd,
+            "prior_volatility": prior_vol,
+            "control_drawdown": control_dd,
+            "control_volatility": control_vol,
             "distance": distance,
         }
     return matches

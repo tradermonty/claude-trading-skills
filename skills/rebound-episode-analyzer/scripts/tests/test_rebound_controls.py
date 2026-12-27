@@ -8,7 +8,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from rebound_analysis import analyze
 from rebound_controls import match_controls
+from rebound_input import read_study, validate
 
 
 def _study(prices):
@@ -86,7 +88,63 @@ def test_mathematically_tied_controls_do_not_depend_on_binary_roundoff():
     assert {r["index"] for r in rows} == {4, 7}
     for row in rows:
         assert row["candidate_count"] == 2
-        assert row["distance"] == abs(row["control_drawdown"] - row["prior_drawdown"]) / 0.01
+        assert row["distance"] == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize(
+    "cents,indices",
+    [
+        # Two flat windows with 3.00% and 2.98% drawdowns around 2.99%.
+        (
+            [
+                10000,
+                9700,
+                9700,
+                9700,
+                9500,
+                9900,
+                9100,
+                9702,
+                9702,
+                9702,
+                9500,
+                9100,
+                9900,
+                9701,
+                9701,
+                9701,
+                8500,
+                9000,
+                9400,
+            ],
+            {4, 10},
+        ),
+        # Zero drawdown, sample volatilities proportional to 6, 10 and 8 bp.
+        (
+            [10000, 10000, 10006, 20000, 20000, 20020, 30000, 30000, 30024, 26000, 27000, 28000],
+            {3, 6},
+        ),
+    ],
+)
+def test_seeded_matches_and_control_effect_are_invariant_to_price_units(cents, indices):
+    study = read_study(Path(__file__).resolve().parents[2] / "assets" / "example.json")
+    study.update(cost_bps=0, exit_sessions=1, resamples=100)
+    study["match"].update(lookback=2, drawdown_tolerance=0.01, volatility_tolerance=0.001)
+    dates = [bar["date"] for bar in study["bars"]]
+
+    def episode(prices, seed):
+        bars = [{"date": d, "close": p} for d, p in zip(dates, prices)]
+        return analyze(validate(dict(study, bars=bars, seed=seed)))["episodes"][0]
+
+    selected = set()
+    for seed in (42, 0):
+        dollars = episode([p / 100 for p in cents], seed)
+        pennies = episode(cents, seed)
+        assert dollars["control_date"] == pennies["control_date"]
+        assert dollars["match"] == pennies["match"]
+        assert dollars["control_delta"] == pennies["control_delta"]
+        selected.add(dollars["match"]["index"])
+    assert selected == indices
 
 
 def test_closest_candidate_wins_and_future_edits_cannot_move_it():

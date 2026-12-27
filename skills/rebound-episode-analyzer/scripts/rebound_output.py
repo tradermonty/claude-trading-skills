@@ -3,6 +3,8 @@
 import csv
 import json
 from pathlib import Path
+from sys import platform
+from tempfile import TemporaryDirectory
 
 from rebound_analysis import HORIZONS
 from rebound_input import require
@@ -135,9 +137,25 @@ def summary(report):
 
 
 def write_report(report, directory):
+    """Publish all five artifacts together, even when a write is interrupted."""
     out = Path(directory)
-    out.mkdir(exist_ok=True, parents=True)
-    require(not out.is_symlink() and not any(out.iterdir()), "use a new or empty output directory")
+    require(
+        not out.is_symlink() and (not out.exists() or (out.is_dir() and not any(out.iterdir()))),
+        "use a new or empty output directory",
+    )
+    out.parent.mkdir(exist_ok=True, parents=True)
+    # Stage on the same filesystem so the rename exposes only complete reports.
+    with TemporaryDirectory(dir=out.parent, prefix=".rebound-") as temp:
+        staged = Path(temp) / "report"
+        staged.mkdir(mode=0o700)
+        _write_files(report, staged)
+        if platform == "win32" and out.exists():
+            # Windows rename requires an absent target. rmdir refuses nonempty paths.
+            out.rmdir()
+        staged.rename(out)
+
+
+def _write_files(report, out):
     with (out / "report.json").open("x", encoding="utf-8") as handle:
         json.dump(report, handle, allow_nan=False, indent=2)
         handle.write("\n")

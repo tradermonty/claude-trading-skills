@@ -27,7 +27,7 @@ Read the [study contract](references/contract.md). Choose a drawdown threshold o
 
 ### 2. Run the fictional example
 
-From the repository root, choose a new output directory.
+From the repository root, choose a new output directory under a writable parent. The analyzer stages all five files beside the destination and publishes them together after the last write succeeds.
 
 ```bash
 python3 skills/rebound-episode-analyzer/scripts/rebound.py --input skills/rebound-episode-analyzer/assets/example.json --output-dir reports/rebound-demo
@@ -41,7 +41,7 @@ Start with the episode count, incomplete trades and missing matches. Compare bot
 
 ## Output Format
 
-- `summary.md` and `report.json` show coverage, paired effects, intervals, regime groups and the most influential episode for each estimate.
+- `summary.md` shows coverage, paired effects, regime groups and the interval and most influential episode for the incremental return when available. See `report.json` for intervals and influence by estimate.
 - `episodes.csv` retains every decline. `signal_map.csv` connects signal dates to decisions, entries and hypothetical forward windows.
 - `auditor_episodes.csv` contains eligible first fills and recovery dates. Review censored episodes separately before using this evidence.
 

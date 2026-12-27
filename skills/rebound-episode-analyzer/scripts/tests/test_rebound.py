@@ -12,6 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import rebound
+import rebound_output
 from rebound_analysis import analyze
 from rebound_episodes import group
 from rebound_input import read_study, validate
@@ -241,6 +242,66 @@ def test_cli_rejects_bad_inputs_and_preserves_old_results(tmp_path, capsys):
     assert rebound.main(args) == 0
     assert rebound.main(args) == 2
     assert "new or empty" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_cli_failed_write_leaves_no_partial_report_and_can_retry(tmp_path, monkeypatch, existing):
+    out = tmp_path / "results"
+    if existing:
+        out.mkdir()
+    args = ["--input", str(EXAMPLE), "--output-dir", str(out)]
+    write_csv = rebound_output._csv
+
+    def fail_mid_write(path, keys, rows):
+        if path.name == "signal_map.csv":
+            path.write_text("partial")
+            raise OSError("disk full")
+        write_csv(path, keys, rows)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(rebound_output, "_csv", fail_mid_write)
+        assert rebound.main(args) == 2
+    assert list(tmp_path.iterdir()) == ([out] if existing else [])
+    assert not existing or not any(out.iterdir())
+    if existing:
+        # Exercise the Windows empty-target fallback on all CI platforms.
+        monkeypatch.setattr(rebound_output, "platform", "win32")
+    assert rebound.main(args) == 0
+    assert {p.name for p in out.iterdir()} == {
+        "report.json",
+        "summary.md",
+        "episodes.csv",
+        "signal_map.csv",
+        "auditor_episodes.csv",
+    }
+
+
+def test_interruption_cleans_staging_directory(tmp_path, monkeypatch):
+    def interrupt(report):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(rebound_output, "summary", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        write_report(analyze(tape([100, 90, 95])), tmp_path / "results")
+    assert not any(tmp_path.iterdir())
+
+
+def test_publication_preserves_concurrent_results(tmp_path, monkeypatch):
+    out = tmp_path / "results"
+    out.mkdir()
+    write_csv = rebound_output._csv
+
+    def competing_writer(path, keys, rows):
+        write_csv(path, keys, rows)
+        if path.name == "auditor_episodes.csv":
+            (out / "report.json").write_text("other run")
+
+    monkeypatch.setattr(rebound_output, "_csv", competing_writer)
+    with pytest.raises(OSError):
+        write_report(analyze(tape([100, 90, 95])), out)
+    assert list(tmp_path.iterdir()) == [out]
+    assert list(out.iterdir()) == [out / "report.json"]
+    assert (out / "report.json").read_text() == "other run"
 
 
 @pytest.mark.parametrize(
