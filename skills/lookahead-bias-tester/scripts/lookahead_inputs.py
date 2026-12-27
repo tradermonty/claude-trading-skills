@@ -211,6 +211,11 @@ def cases(plan):
     """Yield one full repeat, then separate truncation and replacement per input."""
     validate(plan)
     original = {k: v for k, v in plan.items() if k not in ("baseline", "cutoffs", "tolerance")}
+    # Python callers can share specs or rows across inputs. A single deepcopy
+    # preserves those aliases and would perturb the control input as well.
+    original["decision_inputs"] = {
+        name: deepcopy(spec) for name, spec in original["decision_inputs"].items()
+    }
     yield "repeat", {}, _job(original, original["decision_times"][-1])
     for i, cutoff in enumerate(plan["cutoffs"], 1):
         for j, key in enumerate(sorted(plan["decision_inputs"]), 1):

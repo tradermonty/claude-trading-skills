@@ -40,7 +40,7 @@ def demo(data, end_at):
             {
                 "at": at,
                 "decision": "enter" if pending else "hold",
-                "selection": ["DEMO"] if pending else [],
+                "selection": ["DEMO"] if pending or shares else [],
                 "orders": {"DEMO": pending} if pending else {},
                 "weights": {"DEMO": shares * close / nav},
                 "nav": nav,

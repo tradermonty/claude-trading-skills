@@ -1,5 +1,7 @@
 """Offline invariance, coverage and A2 integration tests."""
 
+import csv
+import json
 import subprocess
 import sys
 from copy import deepcopy
@@ -61,6 +63,27 @@ def test_example_and_endpoints(plan):
         assert doc["perturbed_inputs"] == ["close_price"]
     assert [r["nav"] for r in plan["baseline"]["records"]] == [1000, 1002, 1004, 1006, 1008]
     assert la.run(plan, adapter=la.demo) == (report, files)
+
+
+def test_demo_matches_frozen_replication_trace(plan):
+    # Compare independent fixtures. Equal ending NAV alone would miss a different trade.
+    source = SKILL.parent / "blind-backtest-replication" / "assets" / "demo"
+    spec = la.read(source / "plan.json")["spec"]
+    for field in ("run_id", "strategy_version", "seed"):
+        assert plan[field] == spec[field]
+    with (source / "author.csv").open(encoding="utf-8", newline="") as stream:
+        trace = list(csv.DictReader(stream))
+    records = plan["baseline"]["records"]
+    assert [r["at"][:10] for r in records] == [t["date"] for t in trace] == spec["calendar"]
+    for row, expected in zip(records, trace):
+        assert row["selection"] == [expected["selection"]]
+        assert row["decision"] == expected["signal"]
+        qty = row["orders"].get("DEMO")
+        assert (f"BUY-{qty}" if qty else "-") == expected["order"]
+        assert row["weights"]["DEMO"] == pytest.approx(
+            float(expected["weight"]), abs=spec["tolerances"]["weight"]
+        )
+        assert row["nav"] == float(expected["nav"])
 
 
 @pytest.mark.parametrize(
@@ -183,6 +206,29 @@ def test_history_cutoff_and_multiple_input_types(plan):
     assert report["status"] == "PASS"
     assert report["tested_inputs"] == sorted(plan["decision_inputs"])
     assert len(files) == 16
+
+
+@pytest.mark.parametrize("share_spec", [False, True])
+def test_shared_python_inputs_are_perturbed_independently(plan, share_spec):
+    source = plan["decision_inputs"]["close_price"]
+    plan["decision_inputs"]["other_price"] = source if share_spec else dict(source)
+
+    def adapter(data, end_at):
+        # A deliberately leaky rule compares the entire overlapping price series.
+        inputs = data["decision_inputs"]
+        pairs = zip(inputs["close_price"]["rows"], inputs["other_price"]["rows"])
+        records = simulate(data, end_at)
+        if any(a["value"] != b["value"] for a, b in pairs):
+            records[0]["decision"] = "changed"
+        return records
+
+    freeze(plan, adapter)
+    serialized = json.loads(la.encode(plan))
+    report, docs = la.run(plan, adapter=adapter)
+    assert report["status"] == "FAIL"
+    assert docs["c1_i1_replace_future_with_noise"]["result"]["decisions_changed"] == 1
+    assert la.prepare(plan) == la.prepare(serialized)
+    assert (report, docs) == la.run(serialized, adapter=adapter)
 
 
 def test_observable_decisions_before_close(plan):

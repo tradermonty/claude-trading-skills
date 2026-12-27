@@ -184,6 +184,13 @@ class SmokeContract:
 # substring (the fixture expectation). Issue #507 added the rest and runs them
 # from the committed ``.skill`` archives.
 SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
+    "blind-backtest-replication": [
+        SmokeContract(
+            "skills/blind-backtest-replication/scripts/replicate.py",
+            ("--help",),
+            expect_out=("usage:", "prepare"),
+        )
+    ],
     "breakout-trade-planner": [
         SmokeContract(
             "skills/breakout-trade-planner/scripts/plan_breakout_trades.py",

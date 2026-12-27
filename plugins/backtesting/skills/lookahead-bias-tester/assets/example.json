@@ -3,7 +3,7 @@
   "strategy_version": "1.0",
   "runner": "demo",
   "runner_version": "1.0",
-  "seed": 42,
+  "seed": 7,
   "training_window_sessions": 0,
   "execution_lag_sessions": 1,
   "tolerance": {
@@ -60,8 +60,8 @@
     }
   },
   "baseline": {
-    "input_sha256": "68b24d740f727202d02a996df4a0e92cf9208636f8b76bf8ce92beabd7e0bcf8",
-    "seed": 42,
+    "input_sha256": "b87e04e5c18eb819b4c81c9a91821d3203f2d8b74027d8f47706de216112cfc5",
+    "seed": 7,
     "records": [
       {
         "at": "2025-01-06T16:00:00-05:00",
@@ -80,7 +80,9 @@
       {
         "at": "2025-01-07T16:00:00-05:00",
         "decision": "hold",
-        "selection": [],
+        "selection": [
+          "DEMO"
+        ],
         "orders": {},
         "weights": {
           "DEMO": 0.20159680638722555
@@ -90,7 +92,9 @@
       {
         "at": "2025-01-08T16:00:00-05:00",
         "decision": "hold",
-        "selection": [],
+        "selection": [
+          "DEMO"
+        ],
         "orders": {},
         "weights": {
           "DEMO": 0.20318725099601595
@@ -100,7 +104,9 @@
       {
         "at": "2025-01-09T16:00:00-05:00",
         "decision": "hold",
-        "selection": [],
+        "selection": [
+          "DEMO"
+        ],
         "orders": {},
         "weights": {
           "DEMO": 0.2047713717693837
@@ -110,7 +116,9 @@
       {
         "at": "2025-01-10T16:00:00-05:00",
         "decision": "hold",
-        "selection": [],
+        "selection": [
+          "DEMO"
+        ],
         "orders": {},
         "weights": {
           "DEMO": 0.20634920634920634

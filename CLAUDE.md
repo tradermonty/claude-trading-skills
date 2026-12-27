@@ -240,6 +240,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | Skill | FMP API | FINVIZ Elite | Alpaca | Notes |
 |-------|---------|--------------|--------|-------|
 | **Backtest Expert** | ❌ Not used | ❌ Not used | ❌ Not used | User provides strategy parameters |
+| **Blind Backtest Replication** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library; Frozen study plan, reviewer and author files, submission records |
 | **Breadth Chart Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | Chart screenshot input |
 | **Breakout Breadth Analyzer** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional daily update of split-adjusted daily bars using FMP_API_KEY, cached locally |
 | **Breakout Trade Planner** | ❌ Not used | ❌ Not used | ❌ Not used | Consumes VCP screener output; pure calculation + Alpaca order templates |
