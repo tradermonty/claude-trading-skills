@@ -41,3 +41,40 @@ def test_cohort():
 def test_reject_invalid_cohort(bad):
     with pytest.raises(ValueError):
         summarize(cohort(bad))
+
+
+NO_REPLY = "1,15,1,none,2,1," + ",".join([""] * 8) + "\n"
+
+
+def test_followup_nonresponse_preserves_initial_results():
+    report = summarize(cohort(DONE * 9 + NO_REPLY + DROP + "0,discarded\n"))
+    assert report["participants"] == 11
+    assert report["completed"] == 10
+    assert report["completion_rate"] == 10 / 11
+    assert report["drop_off"]["setup"] == 1
+    assert report["rates"]["recovered"] == 10 / 21
+    assert report["day30_respondents"] == 10
+    assert report["day30_nonresponses"] == 1
+    assert report["retention_rate_day30"] == 9 / 10
+    assert report["counts"]["rule_changes"] == 9
+    assert report["rates"]["journal_done"] == 2 / 3
+
+
+def test_no_followup_is_distinct_from_observed_zero():
+    missing = summarize(cohort(NO_REPLY * 10))
+    assert missing["day30_respondents"] == 0
+    assert missing["day30_nonresponses"] == 10
+    assert missing["retention_rate_day30"] is None
+    assert all(missing["counts"][field] is None for field in FIELDS[6:])
+    assert missing["rates"]["overrides"] is None
+    observed = summarize(cohort(NO_REPLY * 10 + DROP))
+    assert observed["retention_rate_day30"] == 0
+    assert observed["counts"]["breaches"] == 0
+
+
+@pytest.mark.parametrize(
+    "row", [NO_REPLY.rstrip("\n")[:-1] + "\n", NO_REPLY.replace(",,,,", ",1,,,", 1)]
+)
+def test_reject_truncated_or_partial_followup(row):
+    with pytest.raises(ValueError):
+        summarize(cohort(DONE * 10 + row))
