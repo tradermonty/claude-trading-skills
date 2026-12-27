@@ -81,6 +81,7 @@ addopts = "--import-mode=importlib -p scripts.pytest_firstparty_warnings"
 testpaths = [
     "scripts/tests",
     "skills/backtest-expert/scripts/tests",
+    "skills/blind-backtest-replication/scripts/tests",
     "skills/breadth-chart-analyst/scripts/tests",
     "skills/breakout-breadth-analyzer/scripts/tests",
     "skills/breakout-trade-planner/scripts/tests",

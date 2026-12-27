@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | 実行可能・テストあり | 実行可能・テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 88 | 63 | 19 | 3 | 83 | 83 | 0 |
+| 89 | 63 | 19 | 3 | 84 | 84 | 0 |
 
 「知識のみ」はカタログの分類です。実行可能なスキルにはテストとパッケージ初期化用ファイルを除くPython コードがあります。テストの有無は `scripts/tests/` または `tests/` 直下の `test_*.py` で判定します。合否はこの集計に含めません。
 
@@ -27,7 +27,7 @@ generated: true
 
 - 全体カバレッジ目標: 75.0%
 - 全体カバレッジ下限: 75.0%
-- テストがある実行可能スキルの割合: 100.0% (83/83)
+- テストがある実行可能スキルの割合: 100.0% (84/84)
 - 許容失敗: 0 (目標 0)
 
 ## E2E リプレイ
@@ -43,7 +43,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 43 |
+| オフライン（外部データなし） | 44 |
 
 ## ベータパイプライン
 
@@ -76,6 +76,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | スキル | ステータス | 実行可能 | テスト | カバレッジ |
 |---|---|---|---|---|
 | **Backtest Expert** (`backtest-expert`) | 本番 | はい | はい | 85.5% |
+| **Blind Backtest Replication** (`blind-backtest-replication`) | その他 (experimental) | はい | はい | not yet measured |
 | **Breadth Chart Analyst** (`breadth-chart-analyst`) | 本番 | はい | はい | 98.1% |
 | **Breakout Breadth Analyzer** (`breakout-breadth-analyzer`) | その他 (experimental) | はい | はい | 93.0% |
 | **Breakout Trade Planner** (`breakout-trade-planner`) | 本番 | はい | はい | 83.5% |

@@ -22,6 +22,7 @@ Hand-written guides (marked with ★) follow a detailed 10-section structure. Au
 | Skill | Description | API |
 |-------|-------------|-----|
 | [Backtest Expert]({{ '/en/skills/backtest-expert/' | relative_url }}) ★ | Expert guidance for systematic backtesting of trading strategies | <span class="badge badge-free">No API</span> |
+| [Blind Backtest Replication]({{ '/en/skills/blind-backtest-replication/' | relative_url }}) ★ | Prepare separate reviewer and author bundles, freeze each independent backtest submission before opening results,... | <span class="badge badge-free">No API</span> |
 | [Breadth Chart Analyst]({{ '/en/skills/breadth-chart-analyst/' | relative_url }}) | This skill should be used when analyzing market breadth charts, specifically the S&P 500 Breadth Index (200-Day MA... | <span class="badge badge-free">No API</span> |
 | [Breakout Breadth Analyzer]({{ '/en/skills/breakout-breadth-analyzer/' | relative_url }}) ★ | Measure how often recent US-stock 63-session high-update breakouts kept a gain five sessions later (the breakout... | <span class="badge badge-free">No API</span> <span class="badge badge-optional">FMP Optional</span> |
 | [Breakout Trade Planner]({{ '/en/skills/breakout-trade-planner/' | relative_url }}) | Generate Minervini-style breakout trade plans from VCP screener output with worst-case risk calculation, portfolio... | <span class="badge badge-free">No API</span> |

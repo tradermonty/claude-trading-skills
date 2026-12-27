@@ -1,0 +1,15 @@
+{
+  "code_ref": {
+    "commit": "demo-v1",
+    "repo": "fictional/ben"
+  },
+  "conclusions": "Ready for comparison. Check order recording.",
+  "environment": "Fictional example, Python 3.12",
+  "interpretation": "First close above threshold, next session open",
+  "output": "ben.csv",
+  "output_sha256": "fc5a0b2921b219c4303246bc4c904c335e4341c831611867082446a00b35e3f4",
+  "packet_sha256": "2c80abfe0083f781625104bc5244a49f45471f69e3e4abdab4c996fbace19eaa",
+  "prior_access": false,
+  "replay_kind": "independent_implementation",
+  "reviewer": "ben"
+}
