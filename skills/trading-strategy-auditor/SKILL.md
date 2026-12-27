@@ -71,7 +71,7 @@ No aggregate score overrides a blocker. A quality score or a `DEPLOY` decision f
 
 ## Checks
 
-A1 reproduction, A2 decision timing, A3 universe, A4 fills, A5 uncertainty, A6 search history, A7 sensitivity, A8 explanation, A9 regimes, A10 portfolio. Each probe has a requirement class (testability, advancement, optional, info) and an evidence origin. See [audit-checklist.md](references/audit-checklist.md). Missing data is never `NOT_APPLICABLE`: only a documented rule (A3 for a justified single instrument, A10 for a standalone claim) makes a check not applicable.
+A1 reproduction, A2 decision timing, A3 universe, A4 fills, A5 uncertainty, A6 search history, A7 sensitivity, A8 explanation, A9 regimes, A10 portfolio. Each probe has a requirement class (testability, advancement, optional, info) and an evidence origin. See [audit-checklist.md](references/audit-checklist.md). To see whether one calendar year carries the result, add `"leave_one_out": ["calendar_year"]` to the manifest; report it as a sensitivity, not a rerun, and never as a reason to change the disposition. Missing data is never `NOT_APPLICABLE`: only a documented rule (A3 for a justified single instrument, A10 for a standalone claim) makes a check not applicable.
 
 ## Output Rules
 

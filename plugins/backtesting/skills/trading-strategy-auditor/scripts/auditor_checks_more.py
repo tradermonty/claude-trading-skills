@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 import auditor_checks_stats as cs
+import auditor_checks_years as cy
 from auditor_probe import B, make_probe
 from auditor_series import compound, mean, product, window_returns
 
@@ -34,12 +35,15 @@ def check_a6(ctx):
 
 
 def check_a7(ctx):
-    return [
+    probes = [
         cs.sensitivity_probe(ctx),
         cs.concentration_probe(ctx),
         cs.ablation_probe(ctx),
         cs.residual_sensitivity_probe(ctx),
     ]
+    if "calendar_year" in ctx.m["leave_one_out"]:
+        probes.append(cy.leave_one_year_out_probe(ctx))
+    return probes
 
 
 def check_a8(ctx):

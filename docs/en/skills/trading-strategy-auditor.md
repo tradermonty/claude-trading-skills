@@ -83,6 +83,18 @@ For Quick Review without Python, follow `references/quick-review.md`.
 
 `audit.json` is the source of truth. Read in this order: `disposition`, every entry of `blocking_reasons`, `missing_evidence`, then `next_actions`. The `checks` array holds one record per check with probe-level detail. A PASS on A2 `declared_clock` or A3 `dividend_treatment` means "declared and internally consistent; not independently verified". `trade_authorization` is always `NOT_AUTHORIZED`.
 
+### Does one year carry the result?
+
+The A7 `concentration` probe looks at the top 5 days and the top month, so a gain spread over one good year passes it. Add this top-level key to the manifest to leave out each calendar year in turn, on the same dates for both series:
+
+```json
+"leave_one_out": ["calendar_year"]
+```
+
+The report then shows, for each year left out, the sessions left, both returns and their difference, both maximum drawdowns and the year's share of the total excess. The probe `leave_one_year_out` is WARN when the lead over the comparator is gone without some year. With fewer than 126 sessions left a year is `not tested`, which is not a pass.
+
+This is a sensitivity on masked returns, not a rerun: the sessions around the gap are joined, and positions are not rebuilt. It never changes the disposition, and without the key the report is unchanged.
+
 ## 7. Tips & Best Practices
 
 - Fix the primary metric, comparator, minimum worthwhile improvement and stop rules before testing, and record that in `claim.provenance`. Retrospective criteria cap the result at HOLD.

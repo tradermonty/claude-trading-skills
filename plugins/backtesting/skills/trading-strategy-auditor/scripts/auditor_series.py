@@ -45,6 +45,11 @@ def fmt(x, digits=6):
     return f"{x:.{digits}g}"
 
 
+def pct(x):
+    """A fraction as a percentage with two decimals; never "-0.00%"."""
+    return f"{round(100.0 * x, 2) + 0.0:.2f}%"
+
+
 # ---------------------------------------------------------------------------
 # Calendar
 # ---------------------------------------------------------------------------

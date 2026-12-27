@@ -15,6 +15,7 @@ The manifest is UTF-8 JSON (a BOM is tolerated). Duplicate keys, `NaN`, `Infinit
 | `artifacts` | array of evidence files |
 | `series` | array of daily series |
 | `stress_windows` | `[{id, label, start, end}]`, non-overlapping |
+| `leave_one_out` | optional list, empty by default. `["calendar_year"]` adds the A7 `leave_one_year_out` sensitivity. Any other value is a manifest error. See [audit-checklist.md](audit-checklist.md) |
 | `trial_history`, `fills`, `episodes`, `distributions` | null or `{"artifact_id": id}` |
 | `upstream_evidence` | `[{artifact_id, kind, expected, accepted_gate_flags}]`. `kind` is one of `backtest_expert_assessment`, `manifoldbt_run`, `research_panel_check`, `residual_edge_report`, `edge_strategy_review`, `quant_research_plan`. `expected` pins the producer's identity (`check_hash` or `input_hash` for a panel, `draft_id` and `draft_artifact_id` for a design review). `accepted_gate_flags` counts only when `claim.provenance.accepted_gate_flags.fixed_before_testing` is true. See [upstream-adapters.md](upstream-adapters.md) |
 | `full_audit_evidence` | null or an object: `frozen_rules_artifact`, `code_artifact`, `code_ref` (`{repo, commit}`), `environment_artifact`, `data_artifacts`, `seeds`, and the id lists `replay`, `perturbation`, `sensitivity`. An id listed under `replay`, `perturbation` or `sensitivity` must also be an artifact with the matching role. A full audit is reached only when every item is present and bound. See [audit-checklist.md](audit-checklist.md) |

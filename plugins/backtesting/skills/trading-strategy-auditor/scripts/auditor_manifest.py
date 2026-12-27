@@ -91,6 +91,7 @@ SCOPE_KEYS = (
     "cost_basis",
     "benchmark",
 )
+LEAVE_ONE_OUT = ("calendar_year",)
 TOP_LEVEL = {
     "schema",
     "schema_version",
@@ -102,6 +103,7 @@ TOP_LEVEL = {
     "artifacts",
     "series",
     "stress_windows",
+    "leave_one_out",
     "trial_history",
     "fills",
     "episodes",
@@ -738,6 +740,16 @@ def _windows(c, raw):
     return ordered
 
 
+def _leave_one_out(c, raw):
+    """Requested leave-one-out diagnostics; null or an empty list requests none."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or any(x not in LEAVE_ONE_OUT for x in raw):
+        c.err("leave_one_out", "must be a list of: " + ", ".join(LEAVE_ONE_OUT))
+        return []
+    return sorted(set(raw))
+
+
 def _ref(c, raw, key):
     if raw is None:
         return None
@@ -955,6 +967,7 @@ def validate_manifest(obj):
         "artifacts": _artifacts(c, obj.get("artifacts", [])),
         "series": _series(c, obj.get("series", []), claim),
         "stress_windows": _windows(c, obj.get("stress_windows", [])),
+        "leave_one_out": _leave_one_out(c, obj.get("leave_one_out")),
         "trial_history": _ref(c, obj.get("trial_history"), "trial_history"),
         "fills": _ref(c, obj.get("fills"), "fills"),
         "episodes": _ref(c, obj.get("episodes"), "episodes"),
