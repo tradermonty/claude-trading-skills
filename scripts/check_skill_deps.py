@@ -372,6 +372,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--input-format"),
         )
     ],
+    "rebound-episode-analyzer": [
+        SmokeContract(
+            "skills/rebound-episode-analyzer/scripts/rebound.py",
+            ("--help",),
+            expect_out=("usage:", "--input"),
+        )
+    ],
     "signal-postmortem": [
         SmokeContract(
             "skills/signal-postmortem/scripts/postmortem_recorder.py",

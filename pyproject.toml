@@ -137,6 +137,7 @@ testpaths = [
     "skills/pre-trade-discipline-gate/scripts/tests",
     "skills/event-edge-miner/scripts/tests",
     "skills/quant-method-selector/scripts/tests",
+    "skills/rebound-episode-analyzer/scripts/tests",
     "skills/relative-strength-ranker/scripts/tests",
     "skills/residual-edge-analyzer/scripts/tests",
     "skills/scenario-analyzer/scripts/tests",

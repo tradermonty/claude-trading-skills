@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | 実行可能・テストあり | 実行可能・テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 92 | 63 | 19 | 3 | 87 | 87 | 0 |
+| 93 | 63 | 19 | 3 | 88 | 88 | 0 |
 
 「知識のみ」はカタログの分類です。実行可能なスキルにはテストとパッケージ初期化用ファイルを除くPython コードがあります。テストの有無は `scripts/tests/` または `tests/` 直下の `test_*.py` で判定します。合否はこの集計に含めません。
 
@@ -27,7 +27,7 @@ generated: true
 
 - 全体カバレッジ目標: 75.0%
 - 全体カバレッジ下限: 75.0%
-- テストがある実行可能スキルの割合: 100.0% (87/87)
+- テストがある実行可能スキルの割合: 100.0% (88/88)
 - 許容失敗: 0 (目標 0)
 
 ## E2E リプレイ
@@ -43,7 +43,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 47 |
+| オフライン（外部データなし） | 48 |
 
 ## ベータパイプライン
 
@@ -133,6 +133,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Position Sizer** (`position-sizer`) | 本番 | はい | はい | 95.1% |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | 本番 | はい | はい | 93.3% |
 | **Quant Method Selector** (`quant-method-selector`) | その他 (experimental) | いいえ | はい | not yet measured |
+| **Rebound Episode Analyzer** (`rebound-episode-analyzer`) | その他 (experimental) | はい | はい | not yet measured |
 | **Relative Strength Ranker** (`relative-strength-ranker`) | ベータ | はい | はい | 86.2% |
 | **Residual Edge Analyzer** (`residual-edge-analyzer`) | ベータ | はい | はい | 82.4% |
 | **Scenario Analyzer** (`scenario-analyzer`) | 本番 | いいえ | はい | not yet measured |

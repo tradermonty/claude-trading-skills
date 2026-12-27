@@ -1862,6 +1862,34 @@ skills:
   - earnings-weekly
   - stockbee-ep-daily
   - swing-opportunity-daily
+- id: rebound-episode-analyzer
+  display_name: Rebound Episode Analyzer
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Group repeat signals within a decline. Compare first entries and add-ons under the same
+    capital limit, match historical controls and check whether a few episodes dominate results.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Dated prices, episode and execution rules, optional as-of breadth and uptrend readings
+  inputs:
+  - dated_prices
+  - rebound_rules
+  - execution_assumptions
+  outputs:
+  - rebound_episode_report
+  - signal_episode_map
+  - auditor_episodes
+  workflows: []
 - id: residual-edge-analyzer
   display_name: Residual Edge Analyzer
   category: strategy-research
