@@ -133,6 +133,14 @@ def test_get_stable_success_and_stats(monkeypatch):
     }
 
 
+def test_fmp_bad_bar_identifies_symbol_and_date(monkeypatch):
+    rows = [{"date": "2026-06-24", "close": 100, "low": 101}]
+    client, _ = make_client(monkeypatch, [FakeResponse(200, rows)])
+    with pytest.raises(ValueError, match="FMP.*BRK-B.*inconsistent OHLC on 2026-06-24"):
+        client.get_historical_prices("brk.b")
+    assert not client.cache
+
+
 def test_get_historical_prices_caches(monkeypatch):
     rows = [{"date": "2026-06-22", "close": 5}]
     client, session = make_client(monkeypatch, [FakeResponse(200, rows)])
@@ -1240,3 +1248,196 @@ def test_default_model_book_and_parser_defaults():
     assert args.horizons == "3,5"
     assert args.max_api_calls == 200
     assert args.history_days == 80
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"date": "2026-02-29"},
+        {"close": True},
+        {"close": "NaN", "adjClose": 99},
+        {"low": -1},
+        {"high": "inf"},
+        {"open": 10**400},
+    ],
+)
+def test_strict_update_does_not_shift_window(change):
+    with pytest.raises(ValueError):
+        bmb.normalize_price_bars(
+            [{"date": "2026-01-01", "close": 100, **change}, {"date": "2026-01-02", "close": 101}],
+            strict=True,
+        )
+
+
+def test_window_uses_future_sessions_and_rejects_overflow():
+    bars = bmb.normalize_price_bars(
+        [
+            {"date": "2026-01-02", "close": 200},
+            {"date": "2026-01-05", "close": 105, "high": 110, "low": 95},
+            {"date": "2026-01-06", "close": None, "adjClose": 104},
+        ],
+        strict=True,
+    )
+    record = {"setup_date": "2026-01-02", "entry_reference": 100, "stop_reference": 95}
+    result = bmb.calculate_window_outcome(record, bars, 2)
+    assert (result["forward_return_pct"], result["mfe_pct"], result["mae_pct"]) == (4, 10, -5)
+    assert result["stop_hit_date"] == "2026-01-05"
+    with pytest.raises(ValueError):
+        bmb.calculate_window_outcome(record, bars, 0)
+    record["entry_reference"] = 1e-308
+    assert bmb.calculate_window_outcome(record, bars, 2)["matured"] is False
+
+
+@pytest.mark.parametrize(
+    "bad, reason",
+    [
+        ({"high": 99}, "inconsistent OHLC"),
+        ({"low": 101}, "inconsistent OHLC"),
+        ({"date": "2026-02-30"}, "invalid trading date"),
+        ({"close": "inf"}, "invalid close"),
+        ({"open": -1}, "invalid OHLC"),
+    ],
+)
+def test_invalid_update_preserves_book(tmp_path, capsys, bad, reason):
+    book = tmp_path / "book.jsonl"
+    bmb.save_model_book(book, [bmb.make_record(cand(symbol="AAA"))])
+    before = book.read_bytes()
+    prices = tmp_path / "prices.json"
+    valid = {"date": "2026-06-29", "close": 100}
+    prices.write_text(json.dumps({"BBB": [valid], "AAA": [{**valid, **bad}]}))
+    out = tmp_path / "reports"
+    assert bmb.main(update_argv(book, out) + ["--prices-json", str(prices)]) == 2
+    err = capsys.readouterr().err
+    assert str(prices) in err and "AAA" in err and reason in err
+    assert bad.get("date", valid["date"]) in err
+    assert book.read_bytes() == before
+    assert not out.exists()
+
+
+def test_flat_prices_identify_ticker_and_untruncated_datetime(tmp_path):
+    path = tmp_path / "prices.json"
+    rows = [
+        {"symbol": "AAA", "date": "2026-06-29", "close": 100},
+        {"ticker": "bbb", "datetime": "2026-02-30T16:00:00", "close": 101},
+    ]
+    path.write_text(json.dumps(rows))
+    with pytest.raises(ValueError, match="BBB.*invalid trading date.*2026-02-30T16:00:00"):
+        bmb.load_prices_json(path, strict=True)
+    assert list(bmb.load_prices_json(path)) == ["AAA"]
+
+
+@pytest.mark.parametrize(
+    "data", [{"ABC": [None]}, [None], [{}], [{"symbol": " "}], [{"symbol": 123}]]
+)
+def test_strict_prices_reject_unusable_rows(tmp_path, data):
+    path = tmp_path / "prices.json"
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="price row"):
+        bmb.load_prices_json(path, strict=True)
+    assert bmb.load_prices_json(path) == {}
+
+
+@pytest.mark.parametrize(
+    "data, reason",
+    [
+        (None, "symbol mapping"),
+        (42, "symbol mapping"),
+        ("oops", "symbol mapping"),
+        ({"prices": [{"symbol": "AAA", "date": "2026-06-29", "close": 100}]}, "'prices'"),
+        ({"prices": None}, "'prices'"),
+        ({"historical": [{"date": "2026-06-29", "close": 100}]}, "top-level 'historical'"),
+        ({"bars": [{"date": "2026-06-29", "close": 100}]}, "top-level 'bars'"),
+        ({"AAA": [{"date": "2026-06-29", "close": 100}], "bars": []}, "top-level 'bars'"),
+        ({"AAA": "oops"}, "'AAA'"),
+        ({"AAA": {"data": []}}, "'AAA'"),
+        ({"AAA": {"bars": None}}, "'AAA'"),
+        ({"prices": {"AAA": {"historical": {}}}}, "'AAA'"),
+        ({"AAA": [{"date": "2026-06-29", "close": 100}], "BBB": {"bars": 1}}, "'BBB'"),
+    ],
+)
+def test_invalid_price_shape_aborts_update_before_writing(tmp_path, capsys, data, reason):
+    book = tmp_path / "book.jsonl"
+    bmb.save_model_book(book, [bmb.make_record(cand(symbol="AAA"))])
+    before = book.read_bytes()
+    prices = tmp_path / "prices.json"
+    prices.write_text(json.dumps(data), encoding="utf-8")
+    out = tmp_path / "reports"
+
+    assert bmb.main(update_argv(book, out) + ["--prices-json", str(prices)]) == 2
+    captured = capsys.readouterr()
+    assert str(prices) in captured.err and reason in captured.err
+    assert "Updated outcomes" not in captured.out
+    assert book.read_bytes() == before
+    assert not out.exists()
+
+
+def test_price_wrapper_names_do_not_reserve_ticker_symbols(tmp_path):
+    prices = tmp_path / "prices.json"
+    rows = [{"date": "2026-06-29", "close": 100}]
+    for data in ({"BARS": rows}, {"prices": {"bars": rows}}, {"BARS": {"bars": rows}}):
+        prices.write_text(json.dumps(data), encoding="utf-8")
+        assert bmb.load_prices_json(prices, strict=True)["BARS"][0].close == 100
+    prices.write_text(json.dumps({"bars": rows}), encoding="utf-8")
+    assert bmb.load_prices_json(prices)["BARS"][0].close == 100
+
+
+def test_strict_price_shapes_allow_empty_arrays_and_wrapped_bars(tmp_path):
+    prices = tmp_path / "prices.json"
+    rows = [{"date": "2026-06-29", "close": 100}]
+    data = {"AAA": {"bars": rows}, "BBB": {"historical": rows}, "CCC": [], "DDD": {"bars": []}}
+    prices.write_text(json.dumps({"prices": data}), encoding="utf-8")
+    loaded = bmb.load_prices_json(prices, strict=True)
+    assert set(loaded) == {"AAA", "BBB"}
+    assert loaded["AAA"][0].close == loaded["BBB"][0].close == 100
+
+
+@pytest.mark.parametrize(
+    "data, reason",
+    [
+        ({"AAA": [{"ticker": "ZZZ", "date": "2026-06-29", "close": 500}]}, "ticker 'ZZZ'"),
+        ({"AAA": [{"symbol": "ZZZ", "date": "2026-06-29", "close": 500}]}, "symbol 'ZZZ'"),
+        (
+            [{"symbol": "AAA", "ticker": "ZZZ", "date": "2026-06-29", "close": 500}],
+            "ticker 'ZZZ'",
+        ),
+        (
+            {
+                "AAA": [
+                    {"date": "2026-06-29", "close": 101},
+                    {"date": "2026-06-29", "close": 109},
+                ]
+            },
+            "conflicting bars on 2026-06-29",
+        ),
+        (
+            {
+                "AAA": [
+                    {"date": "2026-06-29", "close": 109},
+                    {"date": "2026-06-29", "close": 101},
+                ]
+            },
+            "conflicting bars on 2026-06-29",
+        ),
+    ],
+)
+def test_ambiguous_prices_abort_update_before_writing(tmp_path, capsys, data, reason):
+    book = tmp_path / "book.jsonl"
+    bmb.save_model_book(book, [bmb.make_record(cand(symbol="AAA"))])
+    before = book.read_bytes()
+    prices = tmp_path / "prices.json"
+    prices.write_text(json.dumps(data), encoding="utf-8")
+    out = tmp_path / "reports"
+
+    assert bmb.main(update_argv(book, out) + ["--prices-json", str(prices)]) == 2
+    err = capsys.readouterr().err
+    assert "AAA" in err and reason in err
+    assert book.read_bytes() == before
+    assert not out.exists()
+
+
+def test_strict_prices_accept_matching_tickers_and_repeated_identical_bars(tmp_path):
+    prices = tmp_path / "prices.json"
+    row = {"symbol": "brk.b", "ticker": "BRK-B", "date": "2026-06-29", "close": 100}
+    prices.write_text(json.dumps({"BRK.B": [row, dict(row)]}), encoding="utf-8")
+    loaded = bmb.load_prices_json(prices, strict=True)
+    assert [(b.date, b.close) for b in loaded["BRK-B"]] == [("2026-06-29", 100)]

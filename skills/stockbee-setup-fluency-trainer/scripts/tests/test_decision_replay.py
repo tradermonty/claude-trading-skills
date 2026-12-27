@@ -1102,6 +1102,7 @@ def test_as_of_unverified_when_close_differs_or_bar_missing(env):
     _c, _o, _e, sid = env.replay()
     answers = env.answers(env.blind(sid), {"ZZEN": "enter"})
     drift = _load("prices_bull.json")
+    drift["prices"]["ZZEN"][2]["high"] = 104.0
     drift["prices"]["ZZEN"][2]["close"] = 104.0  # decision-day close 4% away from snapshot.price
     assert env.reveal(sid, answers, _write(env.tmp / "drift.json", drift))[0] == 0
     case = env.reveal_payload()["cases"][0]
@@ -1468,9 +1469,35 @@ def test_reveal_bad_prices_fail_cleanly_without_writing(env, kind):
         )
         prices["prices"][symbol][3]["date"] = bad_value
         bad = _write(env.tmp / "bad.json", prices)
-    _assert_no_traceback(env.reveal(sid, answers, bad))
+    result = env.reveal(sid, answers, bad)
+    _assert_no_traceback(result)
+    assert str(bad) in result[2]
+    if kind != "binary":
+        assert symbol in result[2] and bad_value in result[2]
     _assert_nothing_revealed(env, sid)
     assert env.reveal(sid, answers)[0] == 0  # the session is still usable
+
+
+@pytest.mark.parametrize("key", ["historical", "bars"])
+def test_reveal_rejects_top_level_price_wrapper_before_writing(env, key):
+    sid, answers = _single_case(env)
+    bad = _write(env.tmp / "wrapper.json", {key: [{"date": "2026-06-29", "close": 100}]})
+    result = env.reveal(sid, answers, bad)
+    _assert_no_traceback(result)
+    assert result[0] == 1 and f"top-level {key!r}" in result[2]
+    _assert_nothing_revealed(env, sid)
+
+
+def test_reveal_rejects_malformed_price_container_even_with_valid_session_prices(env):
+    sid, answers = _single_case(env)
+    prices = _load("prices_bull.json")
+    prices["prices"]["OTHER"] = {"bars": None}
+    bad = _write(env.tmp / "bad_shape.json", prices)
+    result = env.reveal(sid, answers, bad)
+    _assert_no_traceback(result)
+    assert result[0] == 1 and "OTHER" in result[2]
+    _assert_nothing_revealed(env, sid)
+    assert env.reveal(sid, answers)[0] == 0
 
 
 @pytest.mark.parametrize("which", ["decisions", "answers"])
@@ -1996,3 +2023,36 @@ def test_failed_exclusive_session_fallback_is_rolled_back_and_retryable(
     assert _blind_files(env) == []
     assert not list((env.store / "sessions").glob("*.json"))
     assert env.replay(seed=4)[0] == 0  # no failed publication burns the sample
+
+
+def test_overflowing_window_stays_pending(env):
+    report = env.report(mutate=lambda data: data["results"][0].update(price=50.0))
+    prices = _load("prices_bull.json")
+    bars = prices["prices"]["ZZEN"]
+    bars[2] = {"date": bars[2]["date"], "close": 50.0}
+    bars[3]["high"] = 1e308
+    _, _, payload, cases = env.full_cycle(
+        prices=_write(env.tmp / "overflow.json", prices), report=report
+    )
+    assert cases["ZZEN"]["exclusion_reason"] == "pending"
+    assert cases["ZZEN"]["path_class"] is None
+    assert payload["summary"]["pending"] == 1
+    assert payload["summary"]["scored_count"] == 3
+
+
+@pytest.mark.parametrize("kind", ["ticker", "conflict", "conflict_reversed"])
+def test_reveal_rejects_ambiguous_prices_before_writing(env, kind):
+    sid, answers = _single_case(env)
+    prices = _load("prices_bull.json")
+    rows = prices["prices"]["ZZEN"]
+    if kind == "ticker":
+        rows[3]["ticker"] = "ZZZZ"
+        reason = "ticker 'ZZZZ'"
+    else:
+        extra = {"date": rows[3]["date"], "close": rows[3]["close"] + 1}
+        rows.insert(4 if kind == "conflict" else 3, extra)
+        reason = f"conflicting bars on {extra['date']}"
+    result = env.reveal(sid, answers, _write(env.tmp / "ambiguous.json", prices))
+    _assert_no_traceback(result)
+    assert result[0] == 1 and "ZZEN" in result[2] and reason in result[2]
+    _assert_nothing_revealed(env, sid)
