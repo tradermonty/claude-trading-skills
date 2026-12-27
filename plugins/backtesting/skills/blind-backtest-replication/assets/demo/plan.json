@@ -1,0 +1,62 @@
+{
+  "author_files": [
+    {
+      "name": "author.csv",
+      "required_for": "comparison after both freezes",
+      "role": "trace",
+      "sha256": "ef86c080a4bb02b1ebce48c3d86a24e3a9d291834deafbfb4d8675e495c972e9"
+    }
+  ],
+  "comparator": "cam",
+  "disclosure_reviewed": true,
+  "reviewer_files": [
+    {
+      "name": "prices.csv",
+      "required_for": "signals and pricing",
+      "role": "input",
+      "sha256": "7d598d2f52ddd670bb49cb7ba7123f8323346a26f9edce7c2adfcd0c73bb2a2e"
+    },
+    {
+      "name": "rules.md",
+      "required_for": "independent implementation",
+      "role": "rules",
+      "sha256": "0887caafe860ad4c7316c98d66aa8823c20cee79ed28abf36167da2322225b99"
+    }
+  ],
+  "reviewers": [
+    "ada",
+    "ben"
+  ],
+  "spec": {
+    "calendar": [
+      "2025-01-06",
+      "2025-01-07",
+      "2025-01-08",
+      "2025-01-09",
+      "2025-01-10"
+    ],
+    "clock": "16:00 America/New_York close for next-session open",
+    "columns": [
+      "date",
+      "key",
+      "selection",
+      "signal",
+      "order",
+      "fill",
+      "weight",
+      "nav"
+    ],
+    "costs": "Net of zero fees and slippage. No external flows.",
+    "currency": "USD",
+    "run_id": "demo-1330",
+    "seed": 7,
+    "sources": "Fictional session bars with close_price",
+    "strategy_version": "1.0",
+    "tolerances": {
+      "nav": 1e-06,
+      "weight": 1e-08
+    },
+    "universe": "DEMO",
+    "upstream_models": "none"
+  }
+}

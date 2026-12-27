@@ -24,6 +24,7 @@ permalink: /ja/skills/
 | スキル | 概要 | API |
 |--------|------|-----|
 | [Backtest Expert]({{ '/ja/skills/backtest-expert/' | relative_url }}) ★ | Expert guidance for systematic backtesting of trading strategies | <span class="badge badge-free">API不要</span> |
+| [Blind Backtest Replication]({{ '/ja/skills/blind-backtest-replication/' | relative_url }}) ★ | Prepare separate reviewer and author bundles, freeze each independent backtest submission before opening results,... | <span class="badge badge-free">API不要</span> |
 | [Breadth Chart Analyst]({{ '/ja/skills/breadth-chart-analyst/' | relative_url }}) | This skill should be used when analyzing market breadth charts, specifically the S&P 500 Breadth Index (200-Day MA... | <span class="badge badge-free">API不要</span> |
 | [Breakout Breadth Analyzer]({{ '/ja/skills/breakout-breadth-analyzer/' | relative_url }}) ★ | Measure how often recent US-stock 63-session high-update breakouts kept a gain five sessions later (the breakout... | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">FMP任意</span> |
 | [Breakout Trade Planner]({{ '/ja/skills/breakout-trade-planner/' | relative_url }}) | Generate Minervini-style breakout trade plans from VCP screener output with worst-case risk calculation, portfolio... | <span class="badge badge-free">API不要</span> |
@@ -63,6 +64,7 @@ permalink: /ja/skills/
 | [Kanchi Dividend Review Monitor]({{ '/ja/skills/kanchi-dividend-review-monitor/' | relative_url }}) | Monitor dividend portfolios with Kanchi-style forced-review triggers (T1-T6) and convert anomalies into... | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">FMP任意</span> |
 | [Kanchi Dividend SOP]({{ '/ja/skills/kanchi-dividend-sop/' | relative_url }}) | Convert Kanchi-style dividend investing into a repeatable US-stock operating procedure | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">FMP任意</span> |
 | [Kanchi Dividend US Tax Accounting]({{ '/ja/skills/kanchi-dividend-us-tax-accounting/' | relative_url }}) | Provide US dividend tax and account-location workflow for Kanchi-style income portfolios | <span class="badge badge-free">API不要</span> |
+| [Lookahead Bias Tester]({{ '/ja/skills/lookahead-bias-tester/' | relative_url }}) ★ | Test whether earlier backtest decisions change when future observations are removed or modified | <span class="badge badge-free">API不要</span> |
 | [Macro Regime Detector]({{ '/ja/skills/macro-regime-detector/' | relative_url }}) | Detect structural macro regime transitions (1-2 year horizon) using cross-asset ratio analysis | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">FMP任意</span> |
 | [Manifoldbt Backtester]({{ '/ja/skills/manifoldbt-backtester/' | relative_url }}) | Runs a declarative strategy spec over OHLCV bars with the manifoldbt Rust engine, pairs the fill log into round... | <span class="badge badge-free">API不要</span> |
 | [Market Breadth Analyzer]({{ '/ja/skills/market-breadth-analyzer/' | relative_url }}) ★ | Quantifies market breadth health using TraderMonty's public CSV data | <span class="badge badge-free">API不要</span> |

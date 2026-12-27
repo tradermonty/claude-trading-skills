@@ -261,6 +261,33 @@ skills:
   outputs:
   - breadth_assessment_report
   workflows: []
+- id: blind-backtest-replication
+  display_name: Blind Backtest Replication
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Compare a frozen independent implementation with the author’s backtest after all reviewers submit. Identify the first mismatch and export A1 replay evidence.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Frozen study plan, reviewer and author files, submission records
+  inputs:
+  - replication_plan
+  - reviewer_submissions
+  - author_results
+  outputs:
+  - frozen_submissions
+  - replication_report
+  - strategy_replay_evidence
+  workflows: []
 - id: breakout-trade-planner
   display_name: Breakout Trade Planner
   category: swing-opportunity
@@ -1317,6 +1344,32 @@ skills:
   workflows:
   - core-portfolio-weekly
   - kanchi-dividend-weekly
+- id: lookahead-bias-tester
+  display_name: Lookahead Bias Tester
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Check whether removing or changing future data alters earlier decisions, orders or NAV. Report untested inputs and export A2 perturbation evidence.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Cutoffs, declared input availability and local data or comparison runs
+  inputs:
+  - perturbation_plan
+  - decision_inputs
+  - comparison_runs
+  outputs:
+  - lookahead_report
+  - strategy_perturbation_evidence
+  workflows: []
 - id: macro-regime-detector
   display_name: Macro Regime Detector
   category: market-regime

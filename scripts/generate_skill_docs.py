@@ -45,6 +45,8 @@ HAND_WRITTEN = frozenset(
         "market-breadth-analyzer",
         "market-news-analyst",
         "position-sizer",
+        "blind-backtest-replication",
+        "lookahead-bias-tester",
         "execution-feasibility-analyzer",
         "cross-sectional-edge-miner",
         "event-edge-miner",
