@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 
 import auditor_stats as st
+from auditor_compare import NOISE
 from auditor_ctx import MIN_ALIGNED_DAYS
 from auditor_probe import make_probe
 from auditor_series import pct
@@ -71,16 +72,22 @@ def _year_row(year, dates, rs, rc, total, periods):
     }
 
 
+def _has_lead(value, tolerance):
+    """A lead of exactly the tolerance is none, whatever the last bits of the float say."""
+    return value > tolerance + NOISE
+
+
 def _loses_lead(full, row, tolerance):
     """True when a lead of the full sample is gone, on either measure, without this year."""
     return row["tested"] and any(
-        full[key] > tolerance and row[key] <= tolerance for key in LEAD_MEASURES
+        _has_lead(full[key], tolerance) and not _has_lead(row[key], tolerance)
+        for key in LEAD_MEASURES
     )
 
 
 def _verdict(full, rows, lost, tolerance):
     """Return (status, reason). A year that could not be left out never counts as passed."""
-    if all(full[key] <= tolerance for key in LEAD_MEASURES):
+    if not any(_has_lead(full[key], tolerance) for key in LEAD_MEASURES):
         return "NOT_TESTED", (
             "the strategy has no return lead over the comparator in the full sample, so there is "
             "no lead whose dependence on a year could be tested"

@@ -184,6 +184,51 @@ def test_drawdown_joins_the_sessions_around_the_gap():
 
 
 # ---------------------------------------------------------------------------
+# A lead of exactly the 5 bp cutoff is no lead
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "strategy,comparator,status,lost",
+    [
+        ((1000.52, 1100.0), (1000.02, 1000.02), "WARN", [2020]),
+        ((1000.50, 1100.0), (1000.00, 1000.00), "WARN", [2020]),
+        ((1000.52, 1000.52), (1000.02, 1000.02), "NOT_TESTED", []),
+        ((1000.53, 1100.0), (1000.02, 1000.02), "PASS", []),
+        ((1000.51, 1100.0), (1000.02, 1000.02), "WARN", [2020]),
+    ],
+)
+def test_nav_lead_at_the_cutoff(tmp_path, strategy, comparator, status, lost):
+    """NAVs start at 1,000 and stay flat within each year; 1000.52 - 1000.02 is 5 bp of it."""
+    pair = _pair({2019: 0.0, 2020: 0.0}, count=126)
+    case = _case(tmp_path / "case", pair)
+    days = [ANCHOR, *pair[0]]
+    for sid, role, (first, second) in (
+        ("strategy", "strategy", strategy),
+        ("benchmark", "benchmark", comparator),
+    ):
+        case.add_series(sid, role, days, [1000.0] + [first] * 126 + [second] * 126)
+    _, report, _ = fb.run_cli(case.write(), tmp_path / "out")
+    probe = fb.probe_of(report, "A7", PROBE)
+    assert probe["status"] == status
+    assert probe["observed"]["years_the_lead_depends_on"] == lost
+
+
+@pytest.mark.parametrize("measure", cy.LEAD_MEASURES)
+@pytest.mark.parametrize(
+    "beyond,lead", ((-1e-9, False), (0.0, False), (1e-15, False), (1e-9, True))
+)
+def test_full_and_reduced_sample_share_the_cutoff(measure, beyond, lead):
+    at = {**dict.fromkeys(cy.LEAD_MEASURES, 0.0), measure: 0.0005 + beyond}
+    above = {**dict.fromkeys(cy.LEAD_MEASURES, 0.0), measure: 0.1}
+    assert cy._loses_lead(above, {"tested": True, **at}, 0.0005) is not lead
+    gone = {"tested": True, **dict.fromkeys(cy.LEAD_MEASURES, 0.0)}
+    assert cy._loses_lead(at, gone, 0.0005) is lead
+    row = {"year": 2019, **gone}
+    assert (cy._verdict(at, [row], [], 0.0005)[0] == "NOT_TESTED") is not lead
+
+
+# ---------------------------------------------------------------------------
 # Not tested is neither passed nor failed
 # ---------------------------------------------------------------------------
 
