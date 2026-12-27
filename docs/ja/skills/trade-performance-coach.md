@@ -182,4 +182,16 @@ accept_rules / modify_rules / defer / journal_only
 複数入力も各ファイルを検証し、不正な数値がある場合はフィールド名を表示して終了コード2で終了します。
 その際、レポートは作成・更新しません。
 
+週間損失（`actual.weekly_loss_r` と `risk_plan.max_weekly_loss_r`）と `monthly.rule_violations` も評価対象で、同じ数値検証を行います。
+
+`planned.setup_confirmed`、`actual.entry_before_confirmation`、`actual.stop_moved` や市場環境の情報がない場合、`planned.market_regime` が既定の値でない場合、またはリスク・ポートフォリオヒート・週間損失の実績と上限の片方しかない場合は `unclear` の警告を出し、判定は `OK` になりません。
+
+`review_id` と `trade_id` は200文字以内の1行とし、山括弧、角括弧、バッククォートは使えません。入れ子が深すぎる記録、YAMLの参照で過度に大きくなる記録、5MBを超えるファイル、同じキーを重複して含む記録は受け付けません。
+
+価格（`planned` の `entry`・`stop`・`target`、`actual` の `entry`・`exit`・`partial_exit`）は有限の正の数で指定します。ゼロを使えるのは `exit` と `partial_exit` だけで、負の価格には対応していません。計画したストップを計画幅の25%より大きく超えた決済や部分決済、エントリーに対して同じ側にあるストップと目標、損益と合わない価格は警告します。実際のギャップもあり得るため、エラーにはしません。
+
+`postmortem.root_cause` が `rule_violation` なら判定は `RULE_VIOLATION` 以上、`execution` または `risk_sizing` なら `REVIEW_REQUIRED` 以上です。行動パターンのタグが付いた場合も `REVIEW_REQUIRED` 以上になります。語句で照合し、否定文は区別しません。上限内でも予定リスクを超えた場合は警告します。
+
+月次レビュー（`monthly_aggregate`）で `monthly.consecutive_losses` または `monthly.rule_violations` がない場合も警告します。
+
 1回の実行につき1ファイルを指定してください。複数の `--input` は終了コード2で停止します。月次レビューには集計済みのレコードを使用します。`--json-name` にはディレクトリを含まない `.json` ファイル名を指定してください。入力形式や出力名の誤りは書き込み前に検出します。beta状態を維持しています。入力検証だけでは production 昇格の条件を満たしません。

@@ -93,12 +93,16 @@ planned:
 actual:
   entry: number
   exit: number
+  partial_exit: number  # optional
   risk_r: number
   portfolio_heat_r: number
+  weekly_loss_r: number  # loss this week as a positive R amount
   stop_moved: boolean
   stop_move_planned: boolean
   entry_before_confirmation: boolean
   traded_against_regime: boolean
+  premature_exit: boolean  # optional, assessed only when supplied
+  hesitated: boolean  # optional, assessed only when supplied
 risk_plan:
   max_risk_per_trade_r: number
   max_portfolio_heat_r: number
@@ -115,16 +119,60 @@ monthly:
   rule_violations: number
 ```
 
-The script tolerates partial records. Missing evidence is marked as `unclear`.
+The script tolerates partial records. Missing evidence is marked as `unclear`
+and raises a warning, so the verdict is at least `REVIEW_REQUIRED`:
+
+- `planned.thesis_recorded_before_entry`, `planned.setup_confirmed`,
+  `actual.entry_before_confirmation` or `actual.stop_moved` is missing. A
+  misspelled field counts as missing.
+- `planned.market_regime` is not one of the values above, or it is missing or
+  `unknown` and `actual.traded_against_regime` is not supplied.
+  Translate labels from other tools, such as `RISK_ON`, using the user's own
+  rules. Do not guess whether new risk was allowed.
+- Only one side of a risk, portfolio heat or weekly loss comparison is supplied.
+  When both sides of heat or weekly loss are absent, that check is not made.
+- `review_type` is `monthly_aggregate` and `monthly.consecutive_losses` or
+  `monthly.rule_violations` is missing.
+- Prices contradict each other: the planned stop equals the entry, the stop and
+  target are on the same side of the entry, the exit or partial exit is beyond the planned stop
+  by more than 25% of the planned stop distance, or a single trade's `win` or
+  `loss` disagrees with its entry and exit. A gap can be real, so this is a
+  warning, not an error. The stop side sets the direction: a stop below the
+  entry means long, above means short. Without `planned.entry` and
+  `planned.stop` these checks are not made.
+
+The trader's own record also sets a floor for the verdict:
+
+- `postmortem.root_cause: rule_violation` gives at least `RULE_VIOLATION`.
+  `execution` and `risk_sizing` give at least `REVIEW_REQUIRED`.
+- Any behavior tag except `no_pattern_detected` gives at least
+  `REVIEW_REQUIRED`. Matching is by phrase and does not read negation, so
+  "no FOMO today" is also flagged for the human to dismiss.
+- Risk above `planned.risk_r` is at least a warning, even when a looser
+  `risk_plan.max_risk_per_trade_r` still allows it.
+
+`postmortem` and `journal` text are optional. Without them, or when they are
+blank or the root cause is `unknown`, the
+`review_quality_score` drops, and `no_pattern_detected` only means that no
+evidence was supplied.
+
+A weekly loss at the limit is critical, and above 90% of it is a warning. A
+positive `monthly.rule_violations` count is a warning. The script does not
+evaluate `monthly.trades`.
 
 For the numeric fields actually evaluated (`planned.risk_r`, `actual.risk_r`,
 `risk_plan.max_risk_per_trade_r`, `actual.portfolio_heat_r`,
-`risk_plan.max_portfolio_heat_r`, and `monthly.consecutive_losses`), supplied
-non-null values must be finite and nonnegative. Numeric strings and zero are
-accepted; consecutive losses must be a whole number. Booleans, negative values,
+`risk_plan.max_portfolio_heat_r`, `actual.weekly_loss_r`,
+`risk_plan.max_weekly_loss_r`, `monthly.consecutive_losses`, and
+`monthly.rule_violations`), supplied non-null values must be finite and
+nonnegative. Numeric strings and zero are accepted; both monthly counts must be
+whole numbers. Booleans, negative values,
 NaN, infinity, malformed strings, and conversion overflow are rejected. An
 explicitly invalid maximum never falls back to planned risk. Missing/null fields
-retain the partial-record behavior. Use one JSON object or one YAML mapping
+retain the partial-record behavior. `planned.entry`, `planned.stop`,
+`planned.target` and `actual.entry` must be finite positive prices;
+`actual.exit` and `actual.partial_exit` may also be zero. Negative prices are
+not supported. Use one JSON object or one YAML mapping
 (requires PyYAML). Supply one pre-aggregated record for a month. Repeating
 `--input` returns exit 2 because the helper cannot aggregate trades.
 Use booleans for flags. The parser also accepts 1/0 and case-insensitive
@@ -135,10 +183,15 @@ the complete list.
 
 `--json-name` must be a plain, non-hidden filename ending in `.json`.
 Otherwise the default uses the review or trade ID, which must not contain
-path separators or a colon. Use `--markdown` for a sibling .md file and
+path separators or a colon. IDs are limited to 200 printable characters on one
+line, without angle brackets, square brackets or backticks. Records nested more
+than 50 levels deep (about 25 for YAML mappings), or that expand past the size limit through YAML
+aliases, are rejected, as are files over 5 MB and objects that repeat a key.
+Use `--markdown` for a sibling .md file and
 `--stdout` to print the JSON in addition to saving it. Invalid records,
 malformed files and invalid names return exit 2 before report writes.
-On I/O errors (also exit 2) check both destinations before retrying.
+Reports are written beside their targets and then moved into place. On I/O
+errors (also exit 2) check both destinations before retrying.
 Use a dedicated output directory. Existing reports with the same name
 are replaced. Keep journal files and source paths private.
 

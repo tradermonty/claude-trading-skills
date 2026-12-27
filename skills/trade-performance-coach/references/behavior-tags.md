@@ -15,7 +15,7 @@ about trading behavior that may explain process drift. Always use language like
 | `premature_exit` | Exited before plan due to discomfort without invalidation. | exit before stop/target; journal says "got scared" | predefine partial/exit rules; no discretionary exit without invalidation note |
 | `overconfidence_after_winner` | Risk increased after a win without rule justification. | actual risk > plan after prior winner; journal says "easy money" | cap risk after large winner; require normal sizing until next review |
 | `stop_moved` | Stop was moved after entry without a pre-defined plan. | `actual.stop_moved = true` and not planned | stop changes must be pre-written; unplanned move triggers review |
-| `size_creep` | Actual risk or size exceeded risk plan. | actual R > planned max R (explicit comparison) | reduce next trade size; require position-size screenshot |
+| `size_creep` | Actual risk or size exceeded risk plan. | actual R > planned R or max R (explicit comparison) | reduce next trade size; require position-size screenshot |
 | `unknown_size_discipline` | Risk discipline could not be assessed because actual.risk_r or the risk plan reference is missing. | position_size warning emitted because actual or reference risk is None | record planned and actual risk on the next trade so size discipline becomes verifiable |
 | `hesitation` | Valid plan was not executed due to hesitation. | missed planned entry; journal says "hesitated" | use if/then trigger checklist; define no-entry after missed trigger |
 | `rule_drift` | Repeated small deviations from rules. | multiple minor deviations or unclear records | simplify rules; pick one rule to enforce next week |
@@ -31,6 +31,9 @@ about trading behavior that may explain process drift. Always use language like
 6. If evidence is weak, use `confidence: low` or do not tag.
 7. Match whole words. "Purchased", JPMorgan Chase and "stop loss" are not evidence of
    chasing or of a trade after a loss.
+8. A phrase still matches when it wraps across lines or has extra spaces.
+9. Any tag except `no_pattern_detected` needs human review before the next similar trade.
+   Phrase matching does not read negation, so the human may dismiss a tag.
 
 ## Reflection Question Examples
 

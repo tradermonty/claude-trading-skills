@@ -5,5 +5,5 @@ accepted_rules:
   risk discipline becomes verifiable.
 provenance:
   execution_mode: manual_contract
-  coach_report_sha256: 614cf56e7a5d371e2c2ce7fdb3ae103262fac045d3b2fe1f03b703f29f37d619  # pragma: allowlist secret
+  coach_report_sha256: 0020b93801c9c26465791bce5820f60f26dde7251f3e335ee940c652cf843fa7  # pragma: allowlist secret
   native_coach_default_action: journal_only

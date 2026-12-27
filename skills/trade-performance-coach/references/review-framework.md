@@ -47,8 +47,8 @@ Classification guidance:
 |---|---|
 | `OK` | The record is complete enough, no material process/risk issue appears, and no behavior pattern is detected. |
 | `WARN` | Minor issue, incomplete evidence, or soft process concern. |
-| `REVIEW_REQUIRED` | Meaningful process/risk/execution issue, but not a hard rule violation. |
-| `RULE_VIOLATION` | Explicit rule breach: risk limit, stop discipline, regime gate, or unplanned add/trim. |
+| `REVIEW_REQUIRED` | Meaningful process/risk/execution issue, missing evidence, or a possible behavior pattern, but not a hard rule violation. |
+| `RULE_VIOLATION` | Explicit rule breach: risk limit, stop discipline, regime gate, or unplanned add/trim, or a recorded root cause of `rule_violation`. |
 | `COOL_DOWN` | Repeated violations, revenge pattern, drawdown escalation, or multiple critical findings. |
 
 ## Scoring

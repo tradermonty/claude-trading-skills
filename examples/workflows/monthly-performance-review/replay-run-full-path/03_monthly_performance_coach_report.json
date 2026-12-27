@@ -13,7 +13,7 @@
   "disclaimer": "This review is for trading-process improvement only. It is not financial advice, investment advice, therapy, mental-health diagnosis, or a trading signal. The human trader remains responsible for all decisions and risk.",
   "execution_quality_assessment": [
     {
-      "evidence": "actual.entry_before_confirmation is false or absent",
+      "evidence": "actual.entry_before_confirmation is false",
       "finding": "No explicit early-entry issue was detected from the provided record.",
       "phase": "entry",
       "severity": "info"
@@ -45,6 +45,12 @@
       "rule": "pre_entry_thesis_record",
       "severity": "info",
       "status": "met"
+    },
+    {
+      "evidence": "monthly.rule_violations=1",
+      "rule": "recorded_rule_violations",
+      "severity": "warning",
+      "status": "missed"
     }
   ],
   "review_id": "monthly_2026-05_fictional",
@@ -60,7 +66,7 @@
   "schema_version": 1,
   "scores": {
     "execution_score": 100,
-    "process_score": 100,
+    "process_score": 85,
     "review_quality_score": 76,
     "risk_score": 85
   },
