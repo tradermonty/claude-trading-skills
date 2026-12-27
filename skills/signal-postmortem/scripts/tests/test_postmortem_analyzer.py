@@ -167,6 +167,107 @@ class TestCalculateSkillMetrics:
         assert vcp["avg_return_5d"] == pytest.approx(expected_avg, rel=1e-6)
 
 
+def direction_record(price_return, outcome="TRUE_POSITIVE", **fields):
+    return {
+        "source_skill": "fixture",
+        "outcome_category": outcome,
+        "realized_returns": {"5d": price_return},
+        **fields,
+    }
+
+
+class TestSignalDirectionReturn:
+    """The 5d average in the direction of the signal, next to the raw price change."""
+
+    def test_correct_shorts_are_positive_and_raw_average_stays(self):
+        records = [direction_record(-0.05, predicted_direction="SHORT") for _ in range(10)]
+        data = calculate_skill_metrics(records)["fixture"]
+        assert data["accuracy"] == 1.0
+        assert data["avg_return_5d"] == pytest.approx(-0.05)
+        assert data["return_samples_5d"] == 10
+        assert data["avg_signal_return_5d"] == pytest.approx(0.05)
+        assert data["signal_return_samples_5d"] == 10
+
+    def test_long_and_short_gains_do_not_cancel(self):
+        records = [
+            direction_record(0.05, predicted_direction="LONG"),
+            direction_record(-0.05, predicted_direction="SHORT"),
+        ]
+        data = calculate_skill_metrics(records)["fixture"]
+        assert data["avg_return_5d"] == pytest.approx(0.0)
+        assert data["avg_signal_return_5d"] == pytest.approx(0.05)
+
+    def test_wrong_signals_are_negative(self):
+        records = [
+            direction_record(-0.01, "FALSE_POSITIVE", predicted_direction="LONG"),
+            direction_record(0.03, "FALSE_POSITIVE_SEVERE", predicted_direction="SHORT"),
+        ]
+        data = calculate_skill_metrics(records)["fixture"]
+        assert data["avg_return_5d"] == pytest.approx(0.01)
+        assert data["avg_signal_return_5d"] == pytest.approx(-0.02)
+
+    def test_neutral_and_regime_mismatch_outcomes_count(self):
+        records = [
+            direction_record(0.004, "NEUTRAL", predicted_direction="SHORT"),
+            direction_record(0.036, "REGIME_MISMATCH", predicted_direction="SHORT"),
+        ]
+        data = calculate_skill_metrics(records)["fixture"]
+        assert data["avg_signal_return_5d"] == pytest.approx(-0.02)
+        assert data["signal_return_samples_5d"] == 2
+
+    def test_long_only_matches_raw_average(self):
+        records = [
+            direction_record(0.04, predicted_direction="LONG"),
+            direction_record(-0.01, "FALSE_POSITIVE", predicted_direction="LONG"),
+        ]
+        data = calculate_skill_metrics(records)["fixture"]
+        assert data["avg_return_5d"] == pytest.approx(0.015)
+        assert data["avg_signal_return_5d"] == data["avg_return_5d"]
+
+    @pytest.mark.parametrize(
+        "fields",
+        [{}, *({"predicted_direction": value} for value in (None, "", "NEUTRAL", "short", 1))],
+    )
+    def test_unknown_direction_is_left_out(self, fields):
+        records = [direction_record(-0.05, predicted_direction="SHORT")]
+        records.append(direction_record(0.2, **fields))
+        data = calculate_skill_metrics(records)["fixture"]
+        assert (data["sample_size"], data["return_samples_5d"]) == (2, 2)
+        assert data["avg_return_5d"] == pytest.approx(0.075)
+        assert data["avg_signal_return_5d"] == pytest.approx(0.05)
+        assert data["signal_return_samples_5d"] == 1
+
+    def test_no_known_direction_is_not_a_zero(self):
+        metrics = calculate_skill_metrics([direction_record(0.1)])
+        assert metrics["fixture"]["avg_signal_return_5d"] is None
+        assert metrics["fixture"]["signal_return_samples_5d"] == 0
+        summary = generate_summary(metrics, [direction_record(0.1)], ["skill"])
+        assert "| fixture | 1 | 100.0% | 0.0% | 10.00% | N/A |" in summary
+
+    def test_direction_changes_neither_weights_nor_backlog(self):
+        def outputs(direction):
+            sign = -1 if direction == "SHORT" else 1
+            records = [
+                direction_record(sign * 0.05, predicted_direction=direction) for _ in range(12)
+            ] + [
+                direction_record(
+                    sign * -0.03, "FALSE_POSITIVE_SEVERE", predicted_direction=direction
+                )
+                for _ in range(8)
+            ]
+            metrics = calculate_skill_metrics(records)
+            backlog = generate_improvement_backlog(metrics, records)
+            return (
+                generate_weight_feedback(metrics, sensitivity=2.0)["skill_adjustments"],
+                [(entry["issue_type"], entry["priority_score"]) for entry in backlog],
+            )
+
+        adjustments, backlog = outputs("SHORT")
+        assert [item["suggested_weight"] for item in adjustments] == [1.1]
+        assert backlog == [("overconfidence", 1200), ("false_positive_cluster", 800)]
+        assert outputs("LONG") == (adjustments, backlog)
+
+
 class TestGenerateWeightFeedback:
     """Tests for generate_weight_feedback function."""
 
