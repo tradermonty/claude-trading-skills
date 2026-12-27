@@ -29,6 +29,8 @@ about trading behavior that may explain process drift. Always use language like
 4. Include exactly what evidence supports each tag.
 5. Include a reflection question.
 6. If evidence is weak, use `confidence: low` or do not tag.
+7. Match whole words. "Purchased", JPMorgan Chase and "stop loss" are not evidence of
+   chasing or of a trade after a loss.
 
 ## Reflection Question Examples
 

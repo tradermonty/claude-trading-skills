@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- trade-performance-coach: ordinary journal words no longer count as a behavior pattern. "Purchased at the planned price" was tagged `fomo_entry` because "purchased" contains "chase", and "after entry I placed the stop loss" was tagged `revenge_trade`, which after two losses in a row turned a clean review into `COOL_DOWN`. "Chasing" is now matched.
 - The pilot summary keeps initial workflow results when a participant misses the day-30 follow-up. It reports nonresponses separately and calculates retention among respondents (Refs #302).
 
 - The installation guides now point to the latest release first. Run `python3 scripts/release_assets.py verify-download --asset downloads/position-sizer.skill` to check one package against the same release’s `SHA256SUMS` without downloading every skill (Refs #299).
