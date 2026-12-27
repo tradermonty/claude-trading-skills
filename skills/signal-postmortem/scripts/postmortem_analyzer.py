@@ -75,6 +75,22 @@ def finite_number(value) -> bool:
         return False
 
 
+def finite_mean(values: list) -> float | None:
+    """Mean of the values, or None when there are none or the mean is not finite."""
+    # statistics.mean avoids an overflowing float sum before division.
+    average = mean(values) if values else None
+    return average if finite_number(average) else None
+
+
+def signal_return(price_return: float, predicted_direction) -> float | None:
+    """Price change in the predicted direction, or None without a LONG/SHORT direction."""
+    if predicted_direction == "LONG":
+        return price_return
+    if predicted_direction == "SHORT":
+        return -price_return
+    return None
+
+
 def format_return(value) -> str:
     return "N/A" if value is None else f"{value:.2%}"
 
@@ -94,6 +110,7 @@ def calculate_skill_metrics(postmortems: list) -> dict:
             "neutral": 0,
             "total": 0,
             "returns": [],
+            "signal_returns": [],
         }
     )
 
@@ -106,6 +123,9 @@ def calculate_skill_metrics(postmortems: list) -> dict:
         skill_data[skill]["total"] += 1
         if finite_number(returns_5d):
             skill_data[skill]["returns"].append(returns_5d)
+            directional = signal_return(returns_5d, pm.get("predicted_direction"))
+            if directional is not None:
+                skill_data[skill]["signal_returns"].append(directional)
 
         if outcome == "TRUE_POSITIVE":
             skill_data[skill]["true_positive"] += 1
@@ -124,10 +144,6 @@ def calculate_skill_metrics(postmortems: list) -> dict:
         total_decisions = data["true_positive"] + data["false_positive"]
         accuracy = data["true_positive"] / total_decisions if total_decisions > 0 else 0.0
         fp_rate = data["false_positive"] / data["total"] if data["total"] > 0 else 0.0
-        # statistics.mean avoids an overflowing float sum before division.
-        avg_return = mean(data["returns"]) if data["returns"] else None
-        if not finite_number(avg_return):
-            avg_return = None
 
         metrics[skill] = {
             "sample_size": data["total"],
@@ -138,8 +154,10 @@ def calculate_skill_metrics(postmortems: list) -> dict:
             "neutral": data["neutral"],
             "accuracy": accuracy,
             "false_positive_rate": fp_rate,
-            "avg_return_5d": avg_return,
+            "avg_return_5d": finite_mean(data["returns"]),
             "return_samples_5d": len(data["returns"]),
+            "avg_signal_return_5d": finite_mean(data["signal_returns"]),
+            "signal_return_samples_5d": len(data["signal_returns"]),
         }
 
     return metrics
@@ -150,6 +168,7 @@ def generate_weight_feedback(
     min_sample_size: int = 20,
     baseline_accuracy: float = 0.55,
     sensitivity: float = 0.5,
+    days_back: int = 90,
 ) -> dict:
     """
     Generate weight adjustment suggestions for edge-signal-aggregator.
@@ -202,7 +221,7 @@ def generate_weight_feedback(
     return {
         "schema_version": "1.0",
         "generated_at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat() + "Z",
-        "analysis_period": {"days_back": 90, "total_postmortems": total_samples},
+        "analysis_period": {"days_back": days_back, "total_postmortems": total_samples},
         "skill_adjustments": adjustments,
         "confidence": confidence,
         "min_sample_threshold": min_sample_size,
@@ -372,14 +391,14 @@ def generate_summary(metrics: dict, postmortems: list, group_by: list) -> str:
             [
                 "## By Skill",
                 "",
-                "| Skill | Samples | Accuracy | FP Rate | Avg Return (5d) |",
-                "|-------|---------|----------|---------|-----------------|",
+                "| Skill | Samples | Accuracy | FP Rate | Avg Return (5d) | Avg Return in Signal Direction (5d) |",
+                "|-------|---------|----------|---------|-----------------|-------------------------------------|",
             ]
         )
 
         for skill, data in sorted(metrics.items(), key=lambda x: x[1]["sample_size"], reverse=True):
             lines.append(
-                f"| {skill} | {data['sample_size']} | {data['accuracy']:.1%} | {data['false_positive_rate']:.1%} | {format_return(data['avg_return_5d'])} |"
+                f"| {skill} | {data['sample_size']} | {data['accuracy']:.1%} | {data['false_positive_rate']:.1%} | {format_return(data['avg_return_5d'])} | {format_return(data['avg_signal_return_5d'])} |"
             )
 
         lines.append("")
@@ -501,7 +520,7 @@ def main():
 
     # Generate weight feedback
     if args.generate_weight_feedback:
-        feedback = generate_weight_feedback(metrics, args.min_sample_size)
+        feedback = generate_weight_feedback(metrics, args.min_sample_size, days_back=args.days_back)
         output_file = output_dir / f"weight_feedback_{timestamp}.json"
         with open(output_file, "w", encoding="utf-8") as f:
             json.dump(feedback, f, indent=2)
@@ -551,6 +570,9 @@ def main():
             print(f"  Accuracy: {data['accuracy']:.1%}")
             print(f"  FP Rate: {data['false_positive_rate']:.1%}")
             print(f"  Avg Return (5d): {format_return(data['avg_return_5d'])}")
+            print(
+                f"  Avg Return in Signal Direction (5d): {format_return(data['avg_signal_return_5d'])}"
+            )
 
 
 if __name__ == "__main__":

@@ -489,6 +489,29 @@ def evaluate_execution_quality(record: dict[str, Any]) -> list[ExecutionFinding]
     return findings
 
 
+# Whole words only: "purchase" contains "chase", and JPMorgan Chase is a bank.
+CHASED = r"(?<!morgan )\bchas(?:e|ed|ing)\b"
+
+# The size of a loss, in digits or words: "1.5r", "$1,500", "2%", "one-r", "about two percent".
+LOSS_AMOUNT = r"(?:-?\$?\d[\d,]*(?:\.\d+)?(?:[a-z]\w*)?%?|(?:one|two|three|four|five|half)-r)"
+SPELLED_AMOUNT = (
+    r"(?:(?:about|around|nearly|almost|roughly|approximately|over|under|just|only|more|less|than)\s+)*"
+    r"(?:-?\$?\d|(?:[a-z-]+\s+){1,4}(?:r|percent|dollars?|bucks)\b)"
+)
+
+# A loss that came before the trade: "after two losses", "after 1R loss", "after a loss of one R".
+# Not "after entry I placed the stop loss" or "after the loss of support".
+AFTER_A_LOSS = (
+    r"\bafter\s+(?:(?:i\s+)?(?:took|taking|had|having|booked|booking)\s+"
+    r"|(?:being|getting|i\s+was|i\s+got)\s+stopped\s+out\s+(?:for|at|with)\s+)?"
+    r"(?:(?:an?|the|my|that|this|these|those|another|one|two|three|four|five|several|multiple"
+    r"|prior|previous|last|recent|consecutive|back-to-back|big|large|small|\w+['\u2019]s"
+    rf"|{LOSS_AMOUNT})\s+"
+    rf"(?:(?!(?:stop|an?|the|my|its?)\b)(?:{LOSS_AMOUNT}|[\w-]+)\s+){{0,2}})?"
+    rf"loss(?:es)?\b(?!\s+of\s+(?!{SPELLED_AMOUNT})[a-z])"
+)
+
+
 def has_any(text: str, patterns: list[str]) -> bool:
     return any(re.search(pattern, text) for pattern in patterns)
 
@@ -505,7 +528,7 @@ def detect_behavioral_patterns(
 
     if boolish(deep_get(record, "actual", "entry_before_confirmation", default=False)) or has_any(
         text,
-        [r"didn'?t want to miss", r"fomo", r"chase", r"miss the move", r"moving fast"],
+        [r"didn'?t want to miss", r"fomo", CHASED, r"miss the move", r"moving fast"],
     ):
         add(
             "fomo_entry",
@@ -514,7 +537,7 @@ def detect_behavioral_patterns(
             "What evidence did you have before entry that would not have been available after waiting for confirmation?",
         )
 
-    if has_any(text, [r"revenge", r"make it back", r"win it back", r"after.*loss"]):
+    if has_any(text, [r"revenge", r"make it back", r"win it back", AFTER_A_LOSS]):
         add(
             "revenge_trade",
             "medium",
@@ -575,7 +598,7 @@ def detect_behavioral_patterns(
         )
 
     if boolish(deep_get(record, "actual", "hesitated", default=False)) or has_any(
-        text, [r"hesitat", r"froze", r"missed my entry"]
+        text, [r"hesitat", r"\bfroze\b", r"missed my entry"]
     ):
         add(
             "hesitation",

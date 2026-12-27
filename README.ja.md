@@ -150,8 +150,8 @@ FMP / FINVIZ / Alpaca の有料サブスクをまだ持っていない場合は�
 更新時は [変更履歴](CHANGELOG.md) と [リリース互換性・移行ポリシー](docs/dev/release-compatibility.md) を確認してください。
 
 ### Claudeウェブアプリで使う場合
-1. [GitHub Releases](https://github.com/tradermonty/claude-trading-skills/releases/latest) が空の場合は、[スキル一覧](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages)で使いたいファイル（例 `position-sizer.skill`）を開き、**Download raw file** を押します。`main` は開発版です。複数のファイルを組み合わせる場合は同じコミットから取得してください。
-   タグ付きのリリースがある場合はそちらを優先し、同じタグの `.skill` と `SHA256SUMS` を取得して[ハッシュを確認](docs/dev/release-compatibility.md)します。他のコミットのファイルにこのチェックサムは使えません。
+1. [最新のリリース](https://github.com/tradermonty/claude-trading-skills/releases/latest)から、使いたいファイル（例 `position-sizer.skill`）と同じタグの `SHA256SUMS` をダウンロードし、アップロード前に[ハッシュを確認](docs/dev/release-compatibility.md#verify-one-download)します。
+   まだリリースがない場合は、[スキル一覧](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages)でファイルを開き、**Download raw file** を押します。`main` は開発版です。関連ファイルは同じコミットから取得してください。
 2. 個人アカウントでは**Settings > Capabilities**を開き、**Code execution and file creation**を有効にします。Team/Enterpriseでは組織オーナーによる有効化が必要な場合があります。
 3. **Customize > Skills**でダウンロードした `.skill` ファイルをアップロードし、一覧への表示を確認して、必要に応じて有効化します（Anthropicの[最新のSkillsヘルプ](https://support.claude.com/en/articles/12512180-use-skills-in-claude)も参照）。
 

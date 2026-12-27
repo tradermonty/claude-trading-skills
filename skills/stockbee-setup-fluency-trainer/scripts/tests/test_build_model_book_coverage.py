@@ -1389,3 +1389,55 @@ def test_strict_price_shapes_allow_empty_arrays_and_wrapped_bars(tmp_path):
     loaded = bmb.load_prices_json(prices, strict=True)
     assert set(loaded) == {"AAA", "BBB"}
     assert loaded["AAA"][0].close == loaded["BBB"][0].close == 100
+
+
+@pytest.mark.parametrize(
+    "data, reason",
+    [
+        ({"AAA": [{"ticker": "ZZZ", "date": "2026-06-29", "close": 500}]}, "ticker 'ZZZ'"),
+        ({"AAA": [{"symbol": "ZZZ", "date": "2026-06-29", "close": 500}]}, "symbol 'ZZZ'"),
+        (
+            [{"symbol": "AAA", "ticker": "ZZZ", "date": "2026-06-29", "close": 500}],
+            "ticker 'ZZZ'",
+        ),
+        (
+            {
+                "AAA": [
+                    {"date": "2026-06-29", "close": 101},
+                    {"date": "2026-06-29", "close": 109},
+                ]
+            },
+            "conflicting bars on 2026-06-29",
+        ),
+        (
+            {
+                "AAA": [
+                    {"date": "2026-06-29", "close": 109},
+                    {"date": "2026-06-29", "close": 101},
+                ]
+            },
+            "conflicting bars on 2026-06-29",
+        ),
+    ],
+)
+def test_ambiguous_prices_abort_update_before_writing(tmp_path, capsys, data, reason):
+    book = tmp_path / "book.jsonl"
+    bmb.save_model_book(book, [bmb.make_record(cand(symbol="AAA"))])
+    before = book.read_bytes()
+    prices = tmp_path / "prices.json"
+    prices.write_text(json.dumps(data), encoding="utf-8")
+    out = tmp_path / "reports"
+
+    assert bmb.main(update_argv(book, out) + ["--prices-json", str(prices)]) == 2
+    err = capsys.readouterr().err
+    assert "AAA" in err and reason in err
+    assert book.read_bytes() == before
+    assert not out.exists()
+
+
+def test_strict_prices_accept_matching_tickers_and_repeated_identical_bars(tmp_path):
+    prices = tmp_path / "prices.json"
+    row = {"symbol": "brk.b", "ticker": "BRK-B", "date": "2026-06-29", "close": 100}
+    prices.write_text(json.dumps({"BRK.B": [row, dict(row)]}), encoding="utf-8")
+    loaded = bmb.load_prices_json(prices, strict=True)
+    assert [(b.date, b.close) for b in loaded["BRK-B"]] == [("2026-06-29", 100)]

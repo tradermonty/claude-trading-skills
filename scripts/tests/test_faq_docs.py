@@ -175,6 +175,7 @@ def test_web_download_step_offers_a_single_archive_without_a_release() -> None:
         assert "Download raw file" in first_step, path
         assert f"]({repo}/releases/latest)" in first_step, path
         assert "SHA256SUMS" in first_step, path
+        assert first_step.index("SHA256SUMS") < first_step.index("Download raw file"), path
         assert "Code > Download ZIP" in section, path
 
 

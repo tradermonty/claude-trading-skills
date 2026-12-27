@@ -204,3 +204,10 @@ python3 skills/signal-postmortem/scripts/postmortem_recorder.py \
 リターンは捏造しません。分析時は元のスキル・月の成績に加えますが、5日平均は
 観測値だけで計算します。観測数は `return_samples_5d`、未観測はnull/N/Aです。
 過去に保存済みの不正な実績は自動修復されないため、別途確認してください。
+
+分析時の5日平均は2種類あります。`avg_return_5d`（Avg Return (5d)）は価格変化率
+そのものなので、SHORTシグナルが的中すると負になります。`avg_signal_return_5d`
+（Avg Return in Signal Direction (5d)）はSHORTの符号を反転した、シグナル方向の
+平均です。`predicted_direction` がLONGまたはSHORTでない記録は後者に含めず、
+対象件数を `signal_return_samples_5d` に示します。重み調整案と改善 backlog は
+どちらの平均も使いません。

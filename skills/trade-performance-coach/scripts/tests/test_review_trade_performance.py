@@ -122,6 +122,109 @@ def test_missing_risk_data_does_not_tag_size_creep():
     )
 
 
+def clean_trade(line: str, field: str = "reflection") -> dict:
+    """The clean loss fixture after a second loss in a row, with one line of its own."""
+    record = load("single_trade_clean_loss.json")
+    record["monthly"] = {"consecutive_losses": 2}
+    if field == "thesis":
+        record["planned"]["thesis"] = line
+    else:
+        record["journal"] = {"reflection": line, "emotions": []}
+    return record
+
+
+@pytest.mark.parametrize("field", ["reflection", "thesis"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Purchased at the planned breakout price.",
+        "The purchase filled at the trigger.",
+        "Breakout chasers bought the open.",
+        "JPMorgan Chase broke out of a three-week base.",
+        "JP Morgan Chase held its 50-day average.",
+        "After entry I placed the stop loss at 95 as planned.",
+        "Exited after the stop loss was hit.",
+        "Exited after my trailing stop loss was hit.",
+        "Exited after the stop-loss was hit.",
+        "After entry the loss was limited to 1R.",
+        "After the entry the loss was limited to 1R.",
+        "After the close the position showed a small loss.",
+        "Sold after the loss of the 50-day average.",
+        "Sold after the loss of support.",
+        "Sold after a loss of one support level.",
+        "Sold after the loss of about half the base.",
+        "Exited after 1R stop loss was hit.",
+        "Exited after the $95 stop loss was hit.",
+        "Exited after 1R trailing stop loss was hit.",
+        "Hereafter two losses end the session.",
+        "Frozen orange juice broke out.",
+    ],
+)
+def test_ordinary_trading_words_are_not_a_behavior_pattern(line, field):
+    report = rpc.build_review(clean_trade(line, field), ["fixture"])
+    assert [tag["tag"] for tag in report["behavioral_pattern_tags"]] == ["no_pattern_detected"]
+    assert report["overall_verdict"] == "OK"
+
+
+@pytest.mark.parametrize(
+    "line,expected",
+    [
+        ("I chased it above the plan.", "fomo_entry"),
+        ("Chasing a late breakout.", "fomo_entry"),
+        ("This was a chase.", "fomo_entry"),
+        ("Purchased late because I had to chase.", "fomo_entry"),
+        ("I froze at the trigger.", "hesitation"),
+    ],
+)
+def test_the_words_themselves_are_still_matched(line, expected):
+    report = rpc.build_review(clean_trade(line), ["fixture"])
+    assert [tag["tag"] for tag in report["behavioral_pattern_tags"]] == [expected]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Entered immediately after loss.",
+        "Doubled the size after losses.",
+        "Entered right after a loss.",
+        "Entered after two losses.",
+        "Entered after 3 consecutive losses.",
+        "Entered after my last loss.",
+        "Entered after my last big loss.",
+        "Entered after taking a big loss.",
+        "Entered after I took a loss.",
+        "Re-entered after being stopped out for a loss.",
+        "Re-entered after I got stopped out at a small loss.",
+        "Entered after a 1.5R loss.",
+        "Entered after a $500 loss.",
+        "Entered after a loss of 2R.",
+        "Entered after a loss of one R.",
+        "Entered after a loss of about 1R.",
+        "Entered after a loss of nearly two percent.",
+        "Entered after a loss of five hundred dollars.",
+        "Entered after a loss of half an R.",
+        "Entered after 1R loss.",
+        "Entered after 1.5R loss.",
+        "Entered after -1R loss.",
+        "Entered after one R loss.",
+        "Entered after one-R loss.",
+        "Entered after 2% loss.",
+        "Entered after $500 loss.",
+        "Entered after $1,500 loss.",
+        "Entered after a $1,500 loss.",
+        "Entered after taking 1R loss.",
+        "Entered after yesterday's loss.",
+        "Entered after yesterday\u2019s loss.",
+        "Entered after previous losses.",
+        "The stop loss was hit, and after that loss I doubled the size.",
+    ],
+)
+def test_a_trade_after_a_loss_is_still_matched(line):
+    report = rpc.build_review(clean_trade(line), ["fixture"])
+    assert [tag["tag"] for tag in report["behavioral_pattern_tags"]] == ["revenge_trade"]
+    assert report["overall_verdict"] == "COOL_DOWN"
+
+
 def test_report_validates_against_schema():
     """Schema enum coverage regression (2026-05-24 PR-F review):
     every behavior_tag the runtime can emit must be in the schema's enum,

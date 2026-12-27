@@ -213,7 +213,7 @@ def normalize_price_bars(
             )
         return []
 
-    bars = []
+    dedup: dict[str, Bar] = {}
     target = normalize_symbol(symbol) if symbol else None
     for bar_no, row in enumerate(rows, 1):
         if not isinstance(row, dict):
@@ -222,8 +222,14 @@ def normalize_price_bars(
                     f"{target or '<unknown>'!r} bar {bar_no}: price row must be an object"
                 )
             continue
-        row_symbol = normalize_symbol(row.get("symbol")) if row.get("symbol") else None
-        if target and row_symbol and row_symbol != target:
+        labels = {key: normalize_symbol(row[key]) for key in ("symbol", "ticker") if row.get(key)}
+        row_symbol = labels.get("symbol") or labels.get("ticker")
+        expected = target or row_symbol
+        mismatch = next(((k, v) for k, v in labels.items() if v != expected), None)
+        if mismatch:
+            if strict:
+                key, value = mismatch
+                raise ValueError(f"{expected!r} bar {bar_no}: {key} {value!r:.80} does not match")
             continue
         context = f"{target or row_symbol or '<unknown>'!r} bar {bar_no}"
         raw_date = row.get("date")
@@ -260,9 +266,12 @@ def normalize_price_bars(
         high = high or close
         low = low or close
         volume = to_int(row.get("volume"))
-        bars.append(Bar(date=dt, open=open_, high=high, low=low, close=close, volume=volume))
+        bar = Bar(date=dt, open=open_, high=high, low=low, close=close, volume=volume)
+        # Keeping either bar would make the outcome depend on the row order.
+        if strict and dedup.get(dt, bar) != bar:
+            raise ValueError(f"{context}: conflicting bars on {dt}")
+        dedup[dt] = bar
 
-    dedup: dict[str, Bar] = {b.date: b for b in bars}
     return [dedup[k] for k in sorted(dedup.keys())]
 
 

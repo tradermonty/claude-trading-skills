@@ -109,6 +109,8 @@ feed supplies no intraday extremes. Its high and low default to the close.
 Invalid dates or nonfinite OHLC values stop the update (exit 2) or reveal
 (exit 1) before publication. Correct the source file and retry. Returns that
 overflow remain pending. Horizons count future trading sessions only.
+A `symbol` or `ticker` that differs from its mapping key, or two different
+bars for one symbol and date, also stops the run. Identical repeats are accepted.
 
 The update step records the following metrics.
 

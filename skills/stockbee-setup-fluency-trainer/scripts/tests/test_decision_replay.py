@@ -2038,3 +2038,21 @@ def test_overflowing_window_stays_pending(env):
     assert cases["ZZEN"]["path_class"] is None
     assert payload["summary"]["pending"] == 1
     assert payload["summary"]["scored_count"] == 3
+
+
+@pytest.mark.parametrize("kind", ["ticker", "conflict", "conflict_reversed"])
+def test_reveal_rejects_ambiguous_prices_before_writing(env, kind):
+    sid, answers = _single_case(env)
+    prices = _load("prices_bull.json")
+    rows = prices["prices"]["ZZEN"]
+    if kind == "ticker":
+        rows[3]["ticker"] = "ZZZZ"
+        reason = "ticker 'ZZZZ'"
+    else:
+        extra = {"date": rows[3]["date"], "close": rows[3]["close"] + 1}
+        rows.insert(4 if kind == "conflict" else 3, extra)
+        reason = f"conflicting bars on {extra['date']}"
+    result = env.reveal(sid, answers, _write(env.tmp / "ambiguous.json", prices))
+    _assert_no_traceback(result)
+    assert result[0] == 1 and "ZZEN" in result[2] and reason in result[2]
+    _assert_nothing_revealed(env, sid)

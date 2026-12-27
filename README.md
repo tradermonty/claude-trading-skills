@@ -151,8 +151,8 @@ answers.
 See the [Changelog](CHANGELOG.md) for changes and the [release compatibility and migration policy](docs/dev/release-compatibility.md) before updating an installed skill.
 
 ### Use with Claude Web App
-1. If [GitHub Releases](https://github.com/tradermonty/claude-trading-skills/releases/latest) is empty, open [skill-packages/](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages), choose one file such as `position-sizer.skill`, and click **Download raw file**. This is a development snapshot of `main`. Use the same commit for any related files.
-   When a tagged release is available, prefer its `.skill` asset and [verify the download](docs/dev/release-compatibility.md) with `SHA256SUMS` from the same tag. That checksum does not cover other revisions.
+1. Open the [latest release](https://github.com/tradermonty/claude-trading-skills/releases/latest). Download one asset such as `position-sizer.skill` and `SHA256SUMS` from the same tag. [Verify the download](docs/dev/release-compatibility.md#verify-one-download) before uploading it.
+   If there are no releases yet, open the file in [skill-packages/](https://github.com/tradermonty/claude-trading-skills/tree/main/skill-packages) and click **Download raw file**. This is a development snapshot of `main`. Use the same commit for any related files.
 2. For an individual account, open **Settings > Capabilities** and enable **Code execution and file creation**. Team and Enterprise users may need an organization owner to enable Skills.
 3. Open **Customize > Skills**, upload the downloaded `.skill` file, confirm it appears in the list, and enable it if needed (see Anthropic's [current Skills help](https://support.claude.com/en/articles/12512180-use-skills-in-claude)).
 

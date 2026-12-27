@@ -188,6 +188,37 @@ def prepare(root: Path, tag: str, output_dir: Path) -> list[Path]:
     return assets
 
 
+def _read_checksums(manifest: Path) -> dict[str, str]:
+    if manifest.is_symlink() or not manifest.is_file():
+        raise ReleaseError("Expected a regular SHA256SUMS file alongside the assets")
+    parsed = {}
+    for row in _read_metadata(manifest).splitlines():
+        digest, separator, name = row.partition("  ")
+        if (
+            not separator
+            or not HEX_RE.fullmatch(digest)
+            or not name.endswith(".skill")
+            or not SKILL_RE.fullmatch(name.removesuffix(".skill"))
+            or name in parsed
+        ):
+            raise ReleaseError("Malformed or duplicate SHA256SUMS entry")
+        parsed[name] = digest
+    if list(parsed) != sorted(parsed):
+        raise ReleaseError("SHA256SUMS must list every asset in sorted order")
+    return parsed
+
+
+def verify_download(asset: Path) -> None:
+    """Check one explicitly selected package without requiring the other downloads."""
+    if asset.is_symlink() or not asset.is_file():
+        raise ReleaseError(f"Expected a regular skill file: {asset}")
+    checksums = _read_checksums(asset.with_name("SHA256SUMS"))
+    if asset.name not in checksums:
+        raise ReleaseError(f"Asset missing from SHA256SUMS: {asset.name}")
+    if _sha256(asset) != checksums[asset.name]:
+        raise ReleaseError(f"SHA256SUMS mismatch: {asset.name}")
+
+
 def verify(local_dir: Path, downloaded_dir: Path) -> None:
     local_dir = local_dir.resolve()
     downloaded_dir = downloaded_dir.resolve()
@@ -198,18 +229,9 @@ def verify(local_dir: Path, downloaded_dir: Path) -> None:
     remote_files = {path.name for path in downloaded_dir.iterdir()}
     if remote_files != expected_files:
         raise ReleaseError("Downloaded Release asset set differs from staged assets")
-    manifest = (local_dir / "SHA256SUMS").read_text(encoding="utf-8")
-    rows = manifest.splitlines()
-    if len(rows) != len(names):
+    parsed = _read_checksums(local_dir / "SHA256SUMS")
+    if set(parsed) != names:
         raise ReleaseError("SHA256SUMS does not cover every skill asset exactly once")
-    parsed = {}
-    for row in rows:
-        digest, separator, name = row.partition("  ")
-        if not separator or not HEX_RE.fullmatch(digest) or name not in names or name in parsed:
-            raise ReleaseError("Malformed or duplicate SHA256SUMS entry")
-        parsed[name] = digest
-    if set(parsed) != names or [row.partition("  ")[2] for row in rows] != sorted(names):
-        raise ReleaseError("SHA256SUMS must list every asset in sorted order")
     for name in sorted(expected_files):
         local = local_dir / name
         remote = downloaded_dir / name
@@ -231,6 +253,10 @@ def main(argv: list[str] | None = None) -> int:
     check = subparsers.add_parser("verify")
     check.add_argument("--local-dir", required=True, type=Path)
     check.add_argument("--downloaded-dir", required=True, type=Path)
+    download = subparsers.add_parser(
+        "verify-download", help="Check one .skill against adjacent SHA256SUMS"
+    )
+    download.add_argument("--asset", required=True, type=Path)
     flag = subparsers.add_parser("latest-flag")
     flag.add_argument("--tag", required=True)
     flag.add_argument("--published-tags-file", required=True, type=Path)
@@ -239,6 +265,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "prepare":
             assets = prepare(args.root, args.tag, args.output_dir)
             print(f"Prepared {len(assets)} skill assets and SHA256SUMS")
+        elif args.command == "verify-download":
+            verify_download(args.asset)
+            print(f"{args.asset.name}: OK")
         elif args.command == "latest-flag":
             try:
                 listing = args.published_tags_file.read_text(encoding="utf-8")
