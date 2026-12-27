@@ -16,7 +16,7 @@
     "confidence": "high"
   },
   "scores": {
-    "process_score": 55,
+    "process_score": 40,
     "risk_score": 100,
     "execution_score": 70,
     "review_quality_score": 88
@@ -38,6 +38,12 @@
       "rule": "recorded_rule_violations",
       "status": "missed",
       "evidence": "monthly.rule_violations=1",
+      "severity": "warning"
+    },
+    {
+      "rule": "recorded_root_cause",
+      "status": "missed",
+      "evidence": "postmortem.root_cause=execution",
       "severity": "warning"
     }
   ],
