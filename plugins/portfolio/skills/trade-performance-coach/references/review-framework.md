@@ -86,7 +86,7 @@ Each review should produce concrete, temporary operating rules. Good rules are:
 
 Examples:
 
-- "For the next two trades, max planned risk is 0.5R."
+- "For the next two trades, max planned risk is 0.5R." Use the trader's own limit when it is lower.
 - "No entry without a pre-entry thesis record and invalidation point."
 - "If two rule violations occur in one week, switch to review-only mode."
 - "A missed entry may be added to the watchlist, but not chased above the planned trigger."

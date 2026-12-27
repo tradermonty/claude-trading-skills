@@ -255,7 +255,7 @@ Supported MVP tags:
 Convert findings into temporary, concrete guardrails. Examples:
 
 - require thesis record and screenshot before the next entry
-- cap risk at 0.5R for the next two trades after a rule violation
+- cap risk at 0.5R, or the trader's own lower limit, for the next two trades after a rule violation
 - switch to review-only mode after repeated revenge-trade evidence
 - do not chase a missed entry; add to watchlist for the next valid setup
 
