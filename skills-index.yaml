@@ -2290,6 +2290,34 @@ skills:
   - rule_candidates
   workflows:
   - stockbee-fluency-loop
+- id: strategy-ablation-analyzer
+  display_name: Strategy Ablation Analyzer
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Measure each rule's contribution by adding or removing it from a strategy. Compare paired net
+    returns and drawdowns against cash and exposure-matched controls, and check interactions between rules.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Strategy components, dependencies and dated net results with exposure and turnover
+  inputs:
+  - ablation_manifest
+  - component_constraints
+  - daily_variant_results
+  outputs:
+  - contribution_table
+  - ablation_trial_grid
+  - strategy_sensitivity_evidence
+  workflows: []
 - id: strategy-pivot-designer
   display_name: Strategy Pivot Designer
   category: strategy-research

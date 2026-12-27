@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-22T14:10:04Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 91 | 63 | 19 | 3 | 86 | 86 | 0 |
+| 92 | 63 | 19 | 3 | 87 | 87 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -27,7 +27,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 
 - Aggregate coverage target: 75.0%
 - Aggregate coverage floor: 75.0%
-- Executable skills with tests: 100.0% (86/86)
+- Executable skills with tests: 100.0% (87/87)
 - Allowed failures: 0 (target 0)
 
 ## End-to-end replay
@@ -43,7 +43,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 46 |
+| offline (no external data source) | 47 |
 
 ## Beta pipeline
 
@@ -147,6 +147,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | beta | yes | yes | 87.6% |
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | beta | yes | yes | 85.8% |
 | **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | beta | yes | yes | 89.3% |
+| **Strategy Ablation Analyzer** (`strategy-ablation-analyzer`) | other (experimental) | yes | yes | not yet measured |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | production | yes | yes | 94.1% |
 | **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | beta | yes | yes | 94.5% |
 | **Strategy Research Journal** (`strategy-research-journal`) | beta | yes | yes | 91.4% |

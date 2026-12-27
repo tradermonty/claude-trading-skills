@@ -414,6 +414,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "ingest"),
         )
     ],
+    "strategy-ablation-analyzer": [
+        SmokeContract(
+            "skills/strategy-ablation-analyzer/scripts/ablate.py",
+            ("--help",),
+            expect_out=("usage:", "--manifest"),
+        )
+    ],
     "strategy-portfolio-analyzer": [
         SmokeContract(
             "skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py",

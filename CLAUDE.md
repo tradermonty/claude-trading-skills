@@ -310,6 +310,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Stockbee Exhaustion Hammer Screener** | ✅ Required | ❌ Not used | ❌ Not used | Live US universe, daily OHLCV, and optional quote-derived near-close bar via Financial Modeling Prep; --fmp-universe needs a plan that includes the company screener |
 | **Stockbee Momentum Burst Screener** | ✅ Required | ❌ Not used | ❌ Not used | Live US universe and daily OHLCV via Financial Modeling Prep; --fmp-universe needs a plan that includes the company screener |
 | **Stockbee Setup Fluency Trainer** | 🟡 Optional | ❌ Not used | ❌ Not used | Financial Modeling Prep daily OHLCV for automatic outcome updates when local prices are unavailable |
+| **Strategy Ablation Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library; Strategy components, dependencies and dated net results with exposure and turnover |
 | **Strategy Pivot Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Pivot proposal generator; pure calculation |
 | **Strategy Portfolio Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Standard-library CLI on local files; works offline; Dated net NAV or return CSVs bound by SHA-256, and optional holdings snapshots |
 | **Strategy Research Journal** | ❌ Not used | ❌ Not used | ❌ Not used | Standard-library CLI with an append-only local log; works offline; JSON research events entered by the user; evidence files are hashed, never read |

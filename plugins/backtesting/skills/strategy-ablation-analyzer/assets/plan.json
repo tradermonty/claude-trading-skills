@@ -1,0 +1,27 @@
+{
+  "schema": "ablation_plan/1.0",
+  "run_id": "demo-1334-full",
+  "revision_id": "demo-1334-revision",
+  "strategy_version": "1.0",
+  "data_version": "fictional-bars-v1",
+  "comparator_series_id": "benchmark",
+  "universe": "DEMO synthetic long-only sleeve",
+  "capital": 10000,
+  "currency": "USD",
+  "costs": "Net of 10 bps per unit of turnover. Cash earns zero. No external flows.",
+  "execution_timing": "Decide after close for next open. Record close-to-close portfolio returns.",
+  "primary_metric": "total_return",
+  "anchor_date": "2025-01-31",
+  "dates": [
+    "2025-02-03", "2025-02-04", "2025-02-05", "2025-02-06",
+    "2025-02-07", "2025-02-10", "2025-02-11", "2025-02-12"
+  ],
+  "components": ["filter", "confirm", "duplicate", "churn"],
+  "requires": {},
+  "interactions": [["filter", "confirm"]],
+  "predeclared_grid": false,
+  "block_size": 2,
+  "resamples": 500,
+  "seed": 17,
+  "rebalance_bps": 0
+}
