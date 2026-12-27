@@ -871,24 +871,22 @@ skills:
       value: passed
       rationale: Native ingest, update and summarize consume offline inputs. Manual lesson schema and evidence hash checks cover the record-only gate.
       evidence:
-      - assessed_commit: '55b35fe3ae1164d4af5cab1320d020f3a5e246ca'  # pragma: allowlist secret
+      - assessed_commit: 'b657f59c5613cc537a2e50e5a16fa891c95286b6'  # pragma: allowlist secret
       - assessed_date: '2026-12-26'
       - workflows: 'stockbee-fluency-loop'
-      - command: 'python scripts/ci_test_matrix.py run repo-scripts --coverage-dir coverage-data'
+      - command: 'python -m pytest scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py scripts/tests/test_workflow_replay_monthly.py -q --tb=short'
       - tests: 'scripts/tests/test_workflow_replay.py, scripts/tests/test_workflow_replay_trade_memory.py, scripts/tests/test_workflow_replay_monthly.py'
-      - result: 'The repo-scripts suite including the replay contracts exited 0. The trainer suite also exited 0.'
-      - ci_run: 'https://github.com/tradermonty/claude-trading-skills/actions/runs/51981466533'
+      - result: '142 passed, exit 0. The trainer suite also passed all 322 tests.'
     end_to_end_replay:
       value: passed
       rationale: Both variants run the three native commands. Full path adds a manual lesson fixture. Corrupt state, missing prices and failed publication exercise failure and rollback paths.
       evidence:
-      - assessed_commit: '55b35fe3ae1164d4af5cab1320d020f3a5e246ca'  # pragma: allowlist secret
+      - assessed_commit: 'b657f59c5613cc537a2e50e5a16fa891c95286b6'  # pragma: allowlist secret
       - assessed_date: '2026-12-26'
       - workflows: 'stockbee-fluency-loop'
       - command: 'python3 scripts/workflow_replay.py check --report workflow-replay-report.json'
       - result: 'Exit 0. Both required-only and full-path passed with no golden differences for stockbee-fluency-loop.'
-      - tests: 'Failure and rollback tests ran in the repo-scripts suite recorded under workflow_contract.'
-      - ci_job: 'https://github.com/tradermonty/claude-trading-skills/actions/runs/51981466533/job/160718979890'
+      - tests: 'Failure and rollback tests ran in the replay suites recorded under workflow_contract.'
     security_review:
       value: not_verified
       rationale: No complete five-dimension reviewer confirmation for this revision. The credential inventory and repository CI alone are insufficient.
@@ -970,21 +968,21 @@ skills:
       value: passed
       rationale: SKILL.md specifies when to use one record, prerequisites, flags, output naming and failure behavior. The CLI JSON and both workflow reports validate against assets/performance_coach_report.schema.json.
       evidence:
-      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
-      - assessed_date: '2026-12-25'
-      - inputs_sha256: 'd19b5799bc7b043dc22c0e037710a35103adc575d463643891eb69e40a8c94c5'  # pragma: allowlist secret
+      - assessed_commit: 'b657f59c5613cc537a2e50e5a16fa891c95286b6'  # pragma: allowlist secret
+      - assessed_date: '2026-12-26'
+      - inputs_sha256: 'a6a3cd622e06c21f86548ff5989552a1ed89a9f72d3c52f96695bf664e942942'  # pragma: allowlist secret
       - command: 'python -m pytest -q skills/trade-performance-coach/scripts/tests'
-      - result: '103 passed, exit 0. Resource and CLI example checks passed.'
-      - reviewed: 'SKILL.md, references/output-contract.md, scripts/review_trade_performance.py and the report schema under skills/trade-performance-coach'
+      - result: '183 passed, exit 0'
+      - reviewed: 'SKILL.md, references/output-contract.md, references/behavior-tags.md, scripts/review_trade_performance.py and the report schema under skills/trade-performance-coach'
     unit_tests:
       value: passed
       rationale: Single executable script with complete, partial and monthly records, six numeric fields with boundary cases, malformed and missing input, dependency failure, preserved outputs and schema assertions.
       evidence:
-      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
-      - assessed_date: '2026-12-25'
-      - inputs_sha256: 'cc747819f2431425e7c760fff94be6823a99c8c32d773e6fd3f43dbe17c19063'  # pragma: allowlist secret
+      - assessed_commit: 'b657f59c5613cc537a2e50e5a16fa891c95286b6'  # pragma: allowlist secret
+      - assessed_date: '2026-12-26'
+      - inputs_sha256: 'cee0f9c0fc595686c19d54a6caa3dfe6e87c5525e1710bb1d67e48ef79067384'  # pragma: allowlist secret
       - command: 'python -m pytest -q skills/trade-performance-coach/scripts/tests'
-      - result: '103 passed, exit 0 on Python 3.12.14'
+      - result: '183 passed, exit 0 on Python 3.13.15'
       - tests: 'skills/trade-performance-coach/scripts/tests/test_review_trade_performance.py and test_missing_dependency_exit.py'
     data_provenance:
       value: not_applicable
@@ -1004,17 +1002,17 @@ skills:
       value: passed
       rationale: Only risk multiples and loss counts drive numeric rules. The checks do not infer cash, prices, dates, currency conversions or returns. Explicit limits override planned risk. Boundary calculations and rejection cases are recorded in the readiness note.
       evidence:
-      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
-      - assessed_date: '2026-12-25'
+      - assessed_commit: 'b657f59c5613cc537a2e50e5a16fa891c95286b6'  # pragma: allowlist secret
+      - assessed_date: '2026-12-26'
       - command: 'python -m pytest -q skills/trade-performance-coach/scripts/tests'
-      - result: '103 passed, exit 0'
+      - result: '183 passed, exit 0'
       - review: 'docs/dev/issue-196-readiness.md'
     workflow_contract:
       value: passed
       rationale: Both full paths run the coach CLI and validate its report against the bundled schema. Manual gate fixtures exercise invalid actions and stale decisions.
       evidence:
-      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
-      - assessed_date: '2026-12-25'
+      - assessed_commit: 'b657f59c5613cc537a2e50e5a16fa891c95286b6'  # pragma: allowlist secret
+      - assessed_date: '2026-12-26'
       - workflows: 'trade-memory-loop and monthly-performance-review'
       - command: 'python -m pytest scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py scripts/tests/test_workflow_replay_monthly.py -q --tb=short'
       - result: '142 passed, exit 0'
@@ -1022,8 +1020,8 @@ skills:
       value: passed
       rationale: Required-only variants omit the optional coach. Both full paths execute it with recorded human decisions. Invalid handoffs and publication rollback are exercised.
       evidence:
-      - assessed_commit: 'cda5bb3acaa2f72e6ab41d621ea36e3439cf710c'  # pragma: allowlist secret
-      - assessed_date: '2026-12-25'
+      - assessed_commit: 'b657f59c5613cc537a2e50e5a16fa891c95286b6'  # pragma: allowlist secret
+      - assessed_date: '2026-12-26'
       - workflows: 'trade-memory-loop and monthly-performance-review'
       - command: 'python scripts/workflow_replay.py check'
       - result: 'Exit 0. Committed goldens current.'

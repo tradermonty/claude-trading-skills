@@ -3,7 +3,7 @@
 ## Decision on 2026-12-25 (Pacific)
 
 Keep #196 open. PR #1299 proposes production labels. Both skills remain
-beta on main at 5c150c69. Do not merge the promotion until the seven open
+beta on main at 65c9ee09. Do not merge the promotion until the seven open
 checks below have evidence, the live issue gate is refreshed and the
 revised PR has been reviewed.
 
@@ -26,7 +26,16 @@ The open GitHub issue query covered titles, labels and bodies. No specific
 P0 or P1 report against either skill was found. #496 tracks repository-wide
 verification gaps and remains relevant. Recheck applicability at release.
 
-## Trainer workflow checks on 2026-12-26
+## Evidence refresh after #1323 and #1326
+
+The input fixes are on main through #1326, and #1323 changed the coach's loss
+wording rules. This PR now carries only the promotion. The recorded commands
+were repeated at merge commit b657f59c on 2026-12-26. The coach passed 183 tests,
+the trainer 322 and the three replay suites 142. The offline replay matched the
+committed outputs. Only axes already marked passed were refreshed. The seven
+open checks above remain open.
+
+## Earlier trainer workflow checks on 2026-12-26
 
 [CI for 55b35fe3](https://github.com/tradermonty/claude-trading-skills/actions/runs/51981466533)
 checked the stricter price loader. The trainer and repository test suites
