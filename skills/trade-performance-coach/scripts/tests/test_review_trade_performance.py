@@ -855,14 +855,16 @@ def test_unwritable_target_leaves_no_partial_pair(tmp_path, monkeypatch):
 def test_failed_write_keeps_existing_reports(tmp_path, monkeypatch):
     for name in ("a.json", "a.md"):
         (tmp_path / name).write_text("old", encoding="utf-8")
-    original = Path.write_bytes
 
-    def fail_on_second(self, data):
-        if ".md" in self.name:
+    opened = []
+
+    def fail_on_second(path, *args, **kwargs):
+        opened.append(path)
+        if len(opened) == 2:
             raise OSError("disk full")
-        return original(self, data)
+        return open(path, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "write_bytes", fail_on_second)
+    monkeypatch.setattr(rpc, "open", fail_on_second, raising=False)
     fixture = str(FIXTURES / "single_trade_clean_loss.json")
     args = ["--input", fixture, "--output-dir", str(tmp_path), "--json-name", "a.json"]
     assert rpc.main([*args, "--markdown"]) == 2
@@ -891,3 +893,97 @@ def test_non_ascii_id_works_with_ascii_stdout(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert len(list((tmp_path / "o").iterdir())) == 1
+
+
+@pytest.mark.parametrize("gap", ["\n", "\r\n", "  ", "\u00a0", "\n    "])
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "make it back",
+        "win it back",
+        "didn't want to miss",
+        "miss the move",
+        "moving fast",
+        "got scared",
+        "took it off early",
+        "couldn't hold",
+        "easy money",
+        "can't lose",
+        "sure thing",
+        "increased size after win",
+        "missed my entry",
+    ],
+)
+def test_wrapped_phrase_is_still_matched(phrase, gap):
+    assert verdict(edited("journal", reflection=phrase.replace(" ", gap))) == "REVIEW_REQUIRED"
+
+
+def test_wrapped_phrase_in_nested_text_is_matched():
+    assert verdict(edited("summary", notes=["to make it\nback"])) == "REVIEW_REQUIRED"
+
+
+def test_blank_or_unknown_text_does_not_raise_review_quality():
+    record = load("single_trade_clean_loss.json")
+    record["postmortem"] = {"root_cause": "unknown"}
+    record["journal"] = {"reflection": " "}
+    empty = rpc.review_quality_score(record)
+    del record["postmortem"], record["journal"]
+    assert empty == rpc.review_quality_score(record) < 100
+
+
+def test_partial_exit_beyond_the_stop_is_a_warning():
+    record = edited("actual", exit=None, partial_exit=50)
+    record["review_type"] = "partial_close"
+    assert verdict(record) == "REVIEW_REQUIRED"
+    record["actual"]["partial_exit"] = 95
+    assert verdict(record) == "OK"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "actual: {stop_moved: true, !!value stop_moved: false}",
+        "actual: {stop_moved: true, ? !!str {=: stop_moved} : false}",
+    ],
+)
+def test_retagged_duplicate_key_is_rejected(tmp_path, text):
+    source = tmp_path / "in.yaml"
+    source.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError):
+        rpc.load_record(source)
+
+
+def test_yaml_nodes_are_counted_while_reading(tmp_path, monkeypatch):
+    import yaml
+
+    monkeypatch.setattr(rpc, "MAX_NODES", 100)
+    composed = []
+    original = yaml.SafeLoader.compose_node
+    monkeypatch.setattr(
+        yaml.SafeLoader,
+        "compose_node",
+        lambda self, *args: composed.append(1) or original(self, *args),
+    )
+    source = tmp_path / "in.yaml"
+    source.write_text("a: [" + "x," * 5000 + "]", encoding="utf-8")
+    with pytest.raises(ValueError, match="too large"):
+        rpc.load_record(source)
+    assert len(composed) <= 101
+
+
+@pytest.mark.skipif(not Path("/dev/zero").exists(), reason="needs /dev/zero")
+def test_endless_input_is_bounded():
+    with pytest.raises(ValueError, match="too large"):
+        rpc.load_record(Path("/dev/zero"))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permissions")
+def test_replacing_a_report_keeps_its_permissions(tmp_path):
+    target = tmp_path / "a.json"
+    target.write_text("old", encoding="utf-8")
+    target.chmod(0o600)
+    fixture = str(FIXTURES / "single_trade_clean_loss.json")
+    args = ["--input", fixture, "--output-dir", str(tmp_path), "--json-name", "a.json"]
+    assert rpc.main(args) == 0
+    assert target.stat().st_mode & 0o777 == 0o600
+    assert json.loads(target.read_text(encoding="utf-8"))["overall_verdict"] == "OK"

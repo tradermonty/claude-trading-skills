@@ -14,6 +14,8 @@ import json
 import math
 import os
 import re
+import secrets
+import stat
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -148,8 +150,10 @@ def check_yaml_keys(root: Any) -> None:
         keys = []
         for child in node.value:
             if isinstance(child, tuple):
-                if isinstance(child[0].value, str):
-                    keys.append((child[0].tag, child[0].value))
+                if not isinstance(child[0].value, str):
+                    raise ValueError("record keys must be plain text")
+                # Ignore the tag: a retagged key can still load as the same text.
+                keys.append(child[0].value)
                 stack.extend(child)
             else:
                 stack.append(child)
@@ -159,7 +163,15 @@ def check_yaml_keys(root: Any) -> None:
 
 def parse_yaml(text: str, yaml: Any) -> Any:
     class RecordLoader(yaml.SafeLoader):
-        """Keep 1:30 as text. YAML 1.1 would read it as the number 90."""
+        """Bound the record while it is read, and keep 1:30 as text instead of 90."""
+
+        nodes = 0
+
+        def compose_node(self, parent: Any, index: Any) -> Any:
+            self.nodes += 1
+            if self.nodes > MAX_NODES:
+                raise ValueError("record is nested too deeply or too large")
+            return super().compose_node(parent, index)
 
         def construct_yaml_int(self, node: Any) -> Any:
             return node.value if ":" in node.value else super().construct_yaml_int(node)
@@ -190,9 +202,12 @@ def parse_yaml(text: str, yaml: Any) -> Any:
 
 def load_record(path: Path) -> dict[str, Any]:
     """Load JSON, or YAML if PyYAML is available."""
-    if path.stat().st_size > MAX_TEXT:
+    # Bound the read itself: a device reports no size.
+    with path.open("rb") as handle:
+        content = handle.read(MAX_TEXT + 1)
+    if len(content) > MAX_TEXT:
         raise ValueError(f"{path}: record is too large")
-    text = path.read_text(encoding="utf-8")
+    text = content.decode("utf-8")
     try:
         if path.suffix.lower() in {".yaml", ".yml"}:
             try:
@@ -418,6 +433,15 @@ def report_filename(name: str) -> str:
     return name
 
 
+def text_items(value: Any) -> list[str]:
+    """Return every text in a value, each on one line so a wrapped phrase still matches."""
+    if isinstance(value, dict):
+        return [text for pair in value.items() for item in pair for text in text_items(item)]
+    if isinstance(value, (list, tuple)):
+        return [text for item in value for text in text_items(item)]
+    return [] if value is None else [" ".join(str(value).split())]
+
+
 def collect_text(record: dict[str, Any]) -> str:
     parts: list[str] = []
     for path in [
@@ -427,17 +451,9 @@ def collect_text(record: dict[str, Any]) -> str:
         ("postmortem", "root_cause_notes"),
         ("planned", "thesis"),
         ("summary",),
+        ("journal", "emotions"),
     ]:
-        value = deep_get(record, *path)
-        if isinstance(value, list):
-            parts.extend(str(x) for x in value)
-        elif value:
-            parts.append(str(value))
-    emotions = deep_get(record, "journal", "emotions")
-    if isinstance(emotions, list):
-        parts.extend(str(x) for x in emotions)
-    elif emotions:
-        parts.append(str(emotions))
+        parts.extend(text_items(deep_get(record, *path)))
     return "\n".join(parts).lower().replace("\u2019", "'")
 
 
@@ -601,15 +617,19 @@ def contradictory_prices(record: dict[str, Any]) -> str | None:
     if target is not None and (target - entry) * side <= 0:
         return "planned.stop and planned.target are on the same side of planned.entry"
     leaving = price("actual", "exit")
-    if leaving is None:
-        return None
-    if (stop - leaving) * side > abs(entry - stop) * Decimal("0.25"):
-        return (
-            "actual.exit is beyond planned.stop by more than 25% of the planned stop distance; "
-            "check for a gap, a moved stop or a wrong price"
-        )
+    limit = abs(entry - stop) * Decimal("0.25")
+    for key, value in (("exit", leaving), ("partial_exit", price("actual", "partial_exit"))):
+        if value is not None and (stop - value) * side > limit:
+            return (
+                f"actual.{key} is beyond planned.stop by more than 25% of the planned stop distance; "
+                "check for a gap, a moved stop or a wrong price"
+            )
     entered = price("actual", "entry")
-    if entered is not None and record.get("review_type") in (None, "single_trade"):
+    if (
+        leaving is not None
+        and entered is not None
+        and record.get("review_type") in (None, "single_trade")
+    ):
         gain = (leaving - entered) * side
         outcome = record_outcome(record)
         if (outcome == "win" and gain < 0) or (outcome == "loss" and gain > 0):
@@ -1135,7 +1155,9 @@ def review_quality_score(record: dict[str, Any]) -> int:
         ("postmortem", "root_cause"),
         ("journal", "reflection"),
     ]
-    present = sum(1 for path in expected if deep_get(record, *path) is not None)
+    values = [deep_get(record, *path) for path in expected]
+    # Blank text and an "unknown" root cause are not evidence.
+    present = sum(1 for value in values if any(t not in {"", "unknown"} for t in text_items(value)))
     return int(40 + 60 * (present / len(expected)))
 
 
@@ -1222,12 +1244,21 @@ def render_markdown(report: dict[str, Any]) -> str:
 
 def write_all(outputs: list[tuple[Path, bytes]]) -> None:
     """Write every report beside its target first, so a failed write changes nothing."""
-    staged = [
-        (target, target.with_name(f".{target.name}.{os.getpid()}.tmp")) for target, _ in outputs
-    ]
+    staged: list[tuple[Path, Path]] = []
     try:
-        for (_, temporary), (_, content) in zip(staged, outputs):
-            temporary.write_bytes(content)
+        for target, content in outputs:
+            mode = stat.S_IMODE(target.stat().st_mode) if target.exists() else None
+            temporary = target.with_name(f".{secrets.token_hex(8)}.tmp")
+
+            def opener(name: str, flags: int, mode: int | None = mode) -> int:
+                return os.open(name, flags, 0o666 if mode is None else mode)
+
+            # "x" refuses an existing file or link at the temporary path.
+            with open(temporary, "xb", opener=opener) as handle:
+                staged.append((target, temporary))
+                handle.write(content)
+            if mode is not None:
+                temporary.chmod(mode)
         for target, temporary in staged:
             os.replace(temporary, target)
     finally:

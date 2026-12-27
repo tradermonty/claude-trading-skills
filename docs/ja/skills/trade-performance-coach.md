@@ -188,7 +188,7 @@ accept_rules / modify_rules / defer / journal_only
 
 `review_id` と `trade_id` は200文字以内の1行とし、山括弧、角括弧、バッククォートは使えません。入れ子が深すぎる記録、YAMLの参照で過度に大きくなる記録、5MBを超えるファイル、同じキーを重複して含む記録は受け付けません。
 
-価格（`planned` の `entry`・`stop`・`target`、`actual` の `entry`・`exit`・`partial_exit`）は有限の正の数で指定します。ゼロを使えるのは `exit` と `partial_exit` だけで、負の価格には対応していません。計画したストップを計画幅の25%より大きく超えた決済、エントリーに対して同じ側にあるストップと目標、損益と合わない価格は警告します。実際のギャップもあり得るため、エラーにはしません。
+価格（`planned` の `entry`・`stop`・`target`、`actual` の `entry`・`exit`・`partial_exit`）は有限の正の数で指定します。ゼロを使えるのは `exit` と `partial_exit` だけで、負の価格には対応していません。計画したストップを計画幅の25%より大きく超えた決済や部分決済、エントリーに対して同じ側にあるストップと目標、損益と合わない価格は警告します。実際のギャップもあり得るため、エラーにはしません。
 
 `postmortem.root_cause` が `rule_violation` なら判定は `RULE_VIOLATION` 以上、`execution` または `risk_sizing` なら `REVIEW_REQUIRED` 以上です。行動パターンのタグが付いた場合も `REVIEW_REQUIRED` 以上になります。語句で照合し、否定文は区別しません。上限内でも予定リスクを超えた場合は警告します。
 

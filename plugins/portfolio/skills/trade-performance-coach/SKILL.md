@@ -134,7 +134,7 @@ and raises a warning, so the verdict is at least `REVIEW_REQUIRED`:
 - `review_type` is `monthly_aggregate` and `monthly.consecutive_losses` or
   `monthly.rule_violations` is missing.
 - Prices contradict each other: the planned stop equals the entry, the stop and
-  target are on the same side of the entry, the exit is beyond the planned stop
+  target are on the same side of the entry, the exit or partial exit is beyond the planned stop
   by more than 25% of the planned stop distance, or a single trade's `win` or
   `loss` disagrees with its entry and exit. A gap can be real, so this is a
   warning, not an error. The stop side sets the direction: a stop below the
@@ -151,7 +151,8 @@ The trader's own record also sets a floor for the verdict:
 - Risk above `planned.risk_r` is at least a warning, even when a looser
   `risk_plan.max_risk_per_trade_r` still allows it.
 
-`postmortem` and `journal` text are optional. Without them the
+`postmortem` and `journal` text are optional. Without them, or when they are
+blank or the root cause is `unknown`, the
 `review_quality_score` drops, and `no_pattern_detected` only means that no
 evidence was supplied.
 
@@ -184,7 +185,7 @@ the complete list.
 Otherwise the default uses the review or trade ID, which must not contain
 path separators or a colon. IDs are limited to 200 printable characters on one
 line, without angle brackets, square brackets or backticks. Records nested more
-than about 20 levels deep, or that expand past the size limit through YAML
+than 50 levels deep (about 25 for YAML mappings), or that expand past the size limit through YAML
 aliases, are rejected, as are files over 5 MB and objects that repeat a key.
 Use `--markdown` for a sibling .md file and
 `--stdout` to print the JSON in addition to saving it. Invalid records,

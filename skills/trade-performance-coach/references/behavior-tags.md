@@ -31,7 +31,8 @@ about trading behavior that may explain process drift. Always use language like
 6. If evidence is weak, use `confidence: low` or do not tag.
 7. Match whole words. "Purchased", JPMorgan Chase and "stop loss" are not evidence of
    chasing or of a trade after a loss.
-8. Any tag except `no_pattern_detected` needs human review before the next similar trade.
+8. A phrase still matches when it wraps across lines or has extra spaces.
+9. Any tag except `no_pattern_detected` needs human review before the next similar trade.
    Phrase matching does not read negation, so the human may dismiss a tag.
 
 ## Reflection Question Examples
