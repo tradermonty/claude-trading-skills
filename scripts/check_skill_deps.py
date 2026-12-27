@@ -261,6 +261,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--prices"),
         )
     ],
+    "execution-feasibility-analyzer": [
+        SmokeContract(
+            "skills/execution-feasibility-analyzer/scripts/replay_execution.py",
+            ("--help",),
+            expect_out=("usage:", "--manifest"),
+        )
+    ],
     "ftd-detector": [
         SmokeContract(
             "skills/ftd-detector/scripts/ftd_detector.py",

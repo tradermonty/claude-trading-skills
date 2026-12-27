@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 88 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 89 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -72,6 +72,7 @@ A comprehensive catalog of all 88 Claude Trading Skills organized by category. B
 | `edge-strategy-designer` | `internal_component` | — |
 | `edge-strategy-reviewer` | `internal_component` | — |
 | `event-edge-miner` | `research_only` | — |
+| `execution-feasibility-analyzer` | `research_only` | — |
 | `exit-manager` | `standalone` | Evaluates user-supplied long positions without broker execution or workflow handoffs. |
 | `exposure-coach` | `workflow_step` | — |
 | `failed-rally-screener` | `research_only` | — |
@@ -254,6 +255,7 @@ A comprehensive catalog of all 88 Claude Trading Skills organized by category. B
 | **[Cross-Sectional Edge Miner]({{ '/en/skills/cross-sectional-edge-miner/' | relative_url }})** | Compare three stock rankings against simple momentum using historical cohorts, rank IC and cost stresses | <span class="badge badge-free">No API</span> |
 | **[Event Edge Miner]({{ '/en/skills/event-edge-miner/' | relative_url }})** | Compare post-earnings returns against industry peers by surprise, reaction and reporting density | <span class="badge badge-free">No API</span> |
 | **[Quant Method Selector]({{ '/en/skills/quant-method-selector/' | relative_url }})** | Chooses statistical tests, feature diagnostics, machine learning, and validation for a trading research question. Returns a simple baseline, a rejected alternative, leakage-aware validation, and a first experiment. Research design only: no data fetching, model training, or backtest engine; experimental | <span class="badge badge-free">No API</span> |
+| **[Execution Feasibility Analyzer]({{ '/en/skills/execution-feasibility-analyzer/' | relative_url }})** | Replay orders against available prices, cash and settlement dates. Compare feasible fills with idealized results and export a ledger and A4 fills. | <span class="badge badge-free">No API</span> |
 | **[Trading Strategy Auditor]({{ '/en/skills/trading-strategy-auditor/' | relative_url }})** | Audits a completed backtest before forward testing: binds evidence files to the run by SHA-256, recomputes metrics from dated NAV or return series, and ends with one research disposition (INVALID_BACKTEST, INSUFFICIENT_EVIDENCE, ARCHIVE, HOLD, SHADOW_REVIEW_CANDIDATE). Beta; SHADOW_REVIEW_CANDIDATE needs complete, predeclared evidence, so most runs end INSUFFICIENT_EVIDENCE or HOLD, and it never authorizes live trading | <span class="badge badge-free">No API</span> |
 | **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** | Keeps an offline, append-only research journal for a strategy family: hypothesis revisions, every trial and run, holdout views, selections and rejections with reasons. Counts attempts transparently, flags validation periods already seen, and never authorizes trading. Exports a `strategy_trial_ledger` file for the auditor's check A6. Beta; quant-plan linking and the discovery ledger mapping arrive later | <span class="badge badge-free">No API</span> |
 
@@ -329,6 +331,7 @@ A comprehensive catalog of all 88 Claude Trading Skills organized by category. B
 - **[manifoldbt Backtester]({{ '/en/skills/manifoldbt-backtester/' | relative_url }})** -- Executes a strategy spec and produces the metrics backtest-expert scores
 - **Strategy Pivot Designer** -- Generate new approaches when optimization stalls
 - **[Strategy Portfolio Analyzer]({{ '/en/skills/strategy-portfolio-analyzer/' | relative_url }})** -- Compare what funding a candidate does to a multi-strategy portfolio, against cash and passive controls
+- **[Execution Feasibility Analyzer]({{ '/en/skills/execution-feasibility-analyzer/' | relative_url }})** -- Check whether orders could be funded and filled
 - **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** -- Keep an append-only record of every trial, revision, rejection and holdout view
 
 ---
@@ -424,6 +427,7 @@ A comprehensive catalog of all 88 Claude Trading Skills organized by category. B
 | Volatility Target Sizer | -- | -- | -- |
 | Weekly Performance Digest | -- | -- | -- |
 | Exit Manager | -- | -- | -- |
+| Execution Feasibility Analyzer | -- | -- | -- |
 | Trading Strategy Auditor | -- | -- | -- |
 | Strategy Research Journal | -- | -- | -- |
 | Japan Trader Tax Guide | -- | -- | -- |

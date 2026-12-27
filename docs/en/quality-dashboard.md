@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-22T14:10:04Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 88 | 63 | 19 | 3 | 83 | 83 | 0 |
+| 89 | 63 | 19 | 3 | 84 | 84 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -27,7 +27,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 
 - Aggregate coverage target: 75.0%
 - Aggregate coverage floor: 75.0%
-- Executable skills with tests: 100.0% (83/83)
+- Executable skills with tests: 100.0% (84/84)
 - Allowed failures: 0 (target 0)
 
 ## End-to-end replay
@@ -43,7 +43,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 43 |
+| offline (no external data source) | 44 |
 
 ## Beta pipeline
 
@@ -101,6 +101,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Edge Strategy Designer** (`edge-strategy-designer`) | production | yes | yes | 99.3% |
 | **Edge Strategy Reviewer** (`edge-strategy-reviewer`) | production | yes | yes | 95.5% |
 | **Event Edge Miner** (`event-edge-miner`) | other (experimental) | yes | yes | 92.2% |
+| **Execution Feasibility Analyzer** (`execution-feasibility-analyzer`) | other (experimental) | yes | yes | not yet measured |
 | **Exit Manager** (`exit-manager`) | production | yes | yes | 95.2% |
 | **Exposure Coach** (`exposure-coach`) | production | yes | yes | 84.0% |
 | **Failed Rally Screener** (`failed-rally-screener`) | other (experimental) | yes | yes | 91.1% |
