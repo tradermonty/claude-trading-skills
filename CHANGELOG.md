@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `execution-feasibility-analyzer` (experimental) — Replay orders against available prices, cash and settlement dates. Compare feasible fills with idealized results and export a ledger and A4 fills. (#1333)
 - `lookahead-bias-tester` (experimental) — Check whether removing or changing future data alters earlier decisions, orders or NAV. Report untested inputs and export A2 perturbation evidence. (#1332)
 - `blind-backtest-replication` (experimental) — Compare a frozen independent implementation with the author’s backtest after all reviewers submit. Identify the first mismatch and export A1 replay evidence. (#1331)
 - trade-performance-coach: "JPMorgan chasing the breakout" and "JPMorgan chased" are now tagged `fomo_entry`; only the bank's name is exempt. The temporary risk cap no longer exceeds the trader's own limit: with a 0.25R limit it proposed 0.5R. Rebuilt the package and plugin copy (Refs #196).

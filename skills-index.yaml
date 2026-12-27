@@ -985,6 +985,33 @@ skills:
   - review_yaml
   - verdict_list
   workflows: []
+- id: execution-feasibility-analyzer
+  display_name: Execution Feasibility Analyzer
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Replay orders against available prices, cash and settlement dates. Compare feasible fills with idealized results and export a ledger and A4 fills.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Timestamped order intents, market observations, calendar and funding rules
+  inputs:
+  - execution_manifest
+  - order_intents
+  - market_observations
+  outputs:
+  - execution_feasibility_report
+  - execution_ledger
+  - auditor_fills_csv
+  workflows: []
 - id: exposure-coach
   display_name: Exposure Coach
   category: market-regime
