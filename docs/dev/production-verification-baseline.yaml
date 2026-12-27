@@ -814,7 +814,7 @@ skills:
   overrides:
     security_review:
       value: not_verified
-      rationale: "The signal-direction return and days_back changes edited postmortem_analyzer.py, its tests and the guide after this scan, so the skill needs a fresh security review. The scan evidence below is historical."
+      rationale: "The signal-direction return and days_back changes edited postmortem_analyzer.py, the direction check edited postmortem_recorder.py, and their tests and the guide changed after this scan, so the skill needs a fresh security review. The scan evidence below is historical."
       evidence:
       - inputs_sha256: a4ee0887ddec70362f19042224c9133c64c09893e64be9728636cad9cf3b8ec8  # pragma: allowlist secret
       - drift_baseline_commit: de0ccc385bba674a4d735e88d231db147a02cc05  # pragma: allowlist secret

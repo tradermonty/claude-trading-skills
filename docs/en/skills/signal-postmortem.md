@@ -106,6 +106,11 @@ still NEUTRAL. Missing/non-finite secondary returns (such as 20d) are omitted;
 missing/non-finite 5d returns skip the signal. Include `5` in `--holding-periods`
 for batch classification; reordering periods does not change the primary exit.
 
+Batch recording also requires `predicted_direction` to be exactly `LONG` or
+`SHORT`, as manual recording does. A signal without it, or with another value
+such as `short` or `BUY`, is skipped with a warning and gets no outcome. A field
+with another name, such as `direction`, is not read.
+
 The batch summary reports `processed` and `skipped`. A batch with zero processed
 signals exits 1 and writes only a diagnostic batch summary; mixed batches save
 valid records and exit 0. Check skipped counts before using the results. Skipped

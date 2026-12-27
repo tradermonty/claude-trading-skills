@@ -104,8 +104,9 @@ If the stock gapped significantly at open due to overnight news:
 ### Multiple Holding Periods and Manual Exits
 
 Batch records keep observed `5d` and optional `20d` returns. The outcome category
-uses the 5d return; a missing usable 5d observation skips the signal. A 20d return
-is supplementary evidence and does not replace the primary outcome.
+uses the 5d return; a missing usable 5d observation skips the signal, and so does a
+`predicted_direction` other than LONG or SHORT. A 20d return is supplementary
+evidence and does not replace the primary outcome.
 
 Manual recording requires a unique matching source signal and finite positive
 entry/exit prices. It classifies the finite raw price change between actual entry
