@@ -1,11 +1,18 @@
 # Learning-loop promotion review
 
-## Decision on 2026-12-25 (Pacific)
+## Decision on 2026-12-26 (Pacific)
 
-Keep #196 open. PR #1299 proposes production labels. Both skills remain
-beta on main at 65c9ee09. Do not merge the promotion until the seven open
-checks below have evidence, the live issue gate is refreshed and the
-revised PR has been reviewed.
+Keep both skills in beta and #196 open. PR #1299 fixes the risk comparisons
+and dashboard counts. It does not promote either skill. The table summarizes
+review evidence for future assessment. Repeat the applicable checks against
+the promotion revision before changing the catalog or production baseline.
+
+The coach previously treated 0.90R against 0.72R and 0.45R against 0.36R
+as critical. Both are exactly 25% over their limits and now produce a warning
+and REVIEW_REQUIRED on the clean loss fixture. The adjacent value above
+0.90R still triggers a critical finding. Heat at exactly 90% of the limit
+does not trigger a proximity warning. All 192 coach tests passed locally.
+Reassess the financial rules before recording a production pass.
 
 | Verification axis | Trade Performance Coach | Stockbee Setup Fluency Trainer |
 |---|---|---|
@@ -14,12 +21,12 @@ revised PR has been reviewed.
 | Workflow contract | Passed | Passed |
 | End-to-end replay | Passed | Passed |
 | Data provenance | No external data claims | Cover source, as-of and stale inputs across updates |
-| Financial logic | Passed for process rules | Review reference price fallbacks and adjustment consistency |
+| Financial logic | Recheck the corrected boundaries at promotion | Review reference price fallbacks and adjustment consistency |
 | Empirical validation | No predictive or performance claims | Validate cohort filters point in time with costs |
 | Security review | Pending checklist | Pending checklist including the FMP integration |
 
-The trainer reads an FMP credential and belongs in the proposed production
-inventory. The coach uses local records. Both require the skill-specific
+The trainer reads an FMP credential and will need to join the production
+inventory on promotion. The coach uses local records. Both require the skill-specific
 review described in [the checklist](security-review-checklist.md).
 
 The open GitHub issue query covered titles, labels and bodies. No specific
@@ -29,11 +36,10 @@ verification gaps and remains relevant. Recheck applicability at release.
 ## Evidence refresh after #1323 and #1326
 
 The input fixes are on main through #1326, and #1323 changed the coach's loss
-wording rules. This PR now carries only the promotion. The recorded commands
+wording rules. The recorded commands
 were repeated at merge commit b657f59c on 2026-12-26. The coach passed 183 tests,
 the trainer 322 and the three replay suites 142. The offline replay matched the
-committed outputs. Only axes already marked passed were refreshed. The seven
-open checks above remain open.
+committed outputs. Only axes already marked passed were refreshed. These results predate the boundary correction.
 
 ## Earlier trainer workflow checks on 2026-12-26
 
@@ -42,7 +48,7 @@ checked the stricter price loader. The trainer and repository test suites
 passed, including the handoff and rollback tests. The [offline replay](https://github.com/tradermonty/claude-trading-skills/actions/runs/51981466533/job/160718979890)
 matched the committed outputs for both required-only and full-path runs.
 These checks refresh only the trainer's workflow contract and replay evidence.
-The seven open checks above remain open.
+These checks did not clear the other axes.
 
 ## Historical evidence for cda5bb3a
 

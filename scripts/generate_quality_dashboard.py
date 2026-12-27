@@ -24,6 +24,7 @@ from typing import Any
 
 import yaml
 from generate_catalog_from_index import _find_integration
+from validate_skills_index import VERIFICATION_AXES
 
 NOT_YET_MEASURED = "not-yet-measured"
 DUAL_AXIS_METHOD = "dual_axis_auto_skip_tests"
@@ -133,6 +134,20 @@ def catalog_fingerprint(project_root: Path) -> str:
     return digest.hexdigest()
 
 
+def verification_counts(skills: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
+    axes = {}
+    for axis in sorted(VERIFICATION_AXES):
+        axes[axis] = {
+            status: sum(
+                s.get("verification", {}).get(axis, "not_verified") == status
+                for s in skills
+                if s.get("status") == "production"
+            )
+            for status in ("passed", "not_verified", "not_applicable")
+        }
+    return axes
+
+
 def compute_metrics(project_root: Path) -> dict[str, Any]:
     """Return all dashboard metrics, resolved from committed sources + snapshot."""
     index = load_index(project_root)
@@ -147,6 +162,11 @@ def compute_metrics(project_root: Path) -> dict[str, Any]:
         # Static metrics below use the current files, not the historical snapshot.
         # Old snapshots without a fingerprint cannot attribute those current files.
         provenance.pop("catalog", None)
+
+    # Verification and lifecycle counts must refer to the same catalog.
+    provenance["production_verification_declarations"] = dict(
+        provenance.get("catalog") or {"source": "skills-index.yaml"}
+    )
 
     production = sum(1 for s in skills if s.get("status") == "production")
     beta = sum(1 for s in skills if s.get("status") == "beta")
@@ -231,7 +251,7 @@ def compute_metrics(project_root: Path) -> dict[str, Any]:
     return {
         "as_of": as_of,
         "input_provenance": provenance,
-        "verification_declarations": snapshot.get("production_verification_declarations") or {},
+        "verification_declarations": verification_counts(skills),
         "executed_smoke_count": snapshot_value("executed_smoke_count"),
         "latest_successful_live_sample": snapshot_value("latest_successful_live_sample"),
         "skills_meta": skills_meta,
@@ -658,9 +678,9 @@ def render_page(metrics: dict[str, Any], lang: str) -> str:
     buf.append("## Production verification declarations" if english else "## 本番スキルの検証宣言")
     buf.append("")
     buf.append(
-        "Catalog declarations only; this collection does not re-run the underlying audits."
+        "Counts use the current production entries in skills-index.yaml. The generator does not repeat the audits."
         if english
-        else "カタログ上の宣言です。この収集処理は元の監査を再実行しません。"
+        else "現在の skills-index.yaml で本番に指定されたスキルの検証宣言を集計しています。監査の再実行は行いません。"
     )
     buf.append("")
     buf.append("| Axis | passed | not_verified | not_applicable |")

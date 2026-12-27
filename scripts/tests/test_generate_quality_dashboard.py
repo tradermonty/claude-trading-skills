@@ -718,7 +718,7 @@ def test_input_evidence_does_not_relabel_historical_coverage(tmp_path: Path, lan
     assert "2026-10-10T12:00:00Z" in page
     assert "a" * 40 in page
     assert r"CI \| &lt;untrusted&gt;" in page
-    assert r"| unit\_tests | 0 | 1 | 1 |" in page
+    assert r"| unit\_tests | 0 | 2 | 0 |" in page
     assert "Executed smoke count" in page or "スモーク実行件数" in page
     assert "not-yet-measured" in page
 
@@ -759,7 +759,9 @@ def test_changed_static_inputs_invalidate_catalog_attribution_only(
         target.write_text(target.read_text() + "\n# changed input\n")
     metrics = compute_metrics(root)
     assert "catalog" not in metrics["input_provenance"]
-    assert metrics["input_provenance"]["production_verification_declarations"] == source
+    assert metrics["input_provenance"]["production_verification_declarations"] == {
+        "source": "skills-index.yaml"
+    }
     assert r"| catalog | not-yet-measured | not-yet-measured | not-yet-measured |" in render_page(
         metrics, "en"
     )
@@ -877,3 +879,18 @@ def test_contract_only_skill_is_not_executable(tmp_path: Path) -> None:
     )
     assert metrics["has_tests"]["alpha"] is True
     assert "0.0% (0/1)" in render_page(metrics, "en")
+
+
+def test_verification_counts_follow_current_production_set(tmp_path):
+    root = make_project(tmp_path, snapshot=True)
+    path = root / "skills-index.yaml"
+    path.write_text(
+        INDEX_YAML.replace(
+            "status: beta", "status: production\n  verification:\n    unit_tests: passed"
+        )
+    )
+    metrics = compute_metrics(root)
+    counts = metrics["verification_declarations"]
+    assert counts["unit_tests"] == {"passed": 1, "not_verified": 2, "not_applicable": 0}
+    assert len(counts) == 8
+    assert all(sum(row.values()) == 3 for row in counts.values())

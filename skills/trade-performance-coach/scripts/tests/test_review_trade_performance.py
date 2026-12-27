@@ -464,3 +464,31 @@ def test_heat_and_loss_boundaries(heat, losses, expected):
         for n in rpc.evaluate_risk_discipline(record)
         if n.topic != "position_size"
     } == expected
+
+
+@pytest.mark.parametrize("cap, actual", [(0.72, 0.90), (0.36, 0.45), ("0.72", "0.90")])
+@pytest.mark.parametrize("explicit", [True, False])
+def test_quarter_over_limit_remains_warning(cap, actual, explicit):
+    record = load("single_trade_clean_loss.json")
+    record["actual"]["risk_r"] = actual
+    if explicit:
+        record["risk_plan"]["max_risk_per_trade_r"] = cap
+    else:
+        del record["risk_plan"]["max_risk_per_trade_r"]
+        record["planned"]["risk_r"] = cap
+    report = rpc.build_review(record, ["fixture"])
+    assert report["risk_manager_notes"][0]["severity"] == "warning"
+    assert report["overall_verdict"] == "REVIEW_REQUIRED"
+
+
+@pytest.mark.parametrize(
+    "actual, expected", [(0.8999999999999999, "warning"), (0.9000000000000001, "critical")]
+)
+def test_quarter_over_limit_adjacent_values(actual, expected):
+    record = {"actual": {"risk_r": actual}, "planned": {"risk_r": 0.72}}
+    assert rpc.evaluate_risk_discipline(record)[0].severity == expected
+
+
+def test_exact_ninety_percent_heat_is_not_near_limit():
+    record = {"actual": {"portfolio_heat_r": 0.0333}, "risk_plan": {"max_portfolio_heat_r": 0.037}}
+    assert all(note.topic != "portfolio_heat" for note in rpc.evaluate_risk_discipline(record))

@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | 実行可能・テストあり | 実行可能・テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 88 | 65 | 17 | 3 | 83 | 83 | 0 |
+| 88 | 63 | 19 | 3 | 83 | 83 | 0 |
 
 「知識のみ」はカタログの分類です。実行可能なスキルにはテストとパッケージ初期化用ファイルを除くPython コードがあります。テストの有無は `scripts/tests/` または `tests/` 直下の `test_*.py` で判定します。合否はこの集計に含めません。
 
@@ -63,8 +63,10 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | `stockbee-episodic-pivot-analyzer` | 177 days |
 | `stockbee-exhaustion-hammer-screener` | 176 days |
 | `stockbee-momentum-burst-screener` | 184 days |
+| `stockbee-setup-fluency-trainer` | 177 days |
 | `strategy-portfolio-analyzer` | 3 days |
 | `strategy-research-journal` | 4 days |
+| `trade-performance-coach` | 211 days |
 | `trading-strategy-auditor` | 6 days |
 | `us-undervalued-growth-screener` | 113 days |
 | `vcp-intraday-entry` | 16 days |
@@ -141,14 +143,14 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Stockbee Episodic Pivot Analyzer** (`stockbee-episodic-pivot-analyzer`) | ベータ | はい | はい | 85.3% |
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | ベータ | はい | はい | 87.6% |
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | ベータ | はい | はい | 85.8% |
-| **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | 本番 | はい | はい | 89.3% |
+| **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | ベータ | はい | はい | 89.3% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | 本番 | はい | はい | 94.1% |
 | **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | ベータ | はい | はい | 94.5% |
 | **Strategy Research Journal** (`strategy-research-journal`) | ベータ | はい | はい | 91.4% |
 | **Technical Analyst** (`technical-analyst`) | 本番 | はい | はい | 79.5% |
 | **Theme Detector** (`theme-detector`) | 本番 | はい | はい | 86.1% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | 本番 | はい | はい | 72.9% |
-| **Trade Performance Coach** (`trade-performance-coach`) | 本番 | はい | はい | 96.2% |
+| **Trade Performance Coach** (`trade-performance-coach`) | ベータ | はい | はい | 96.2% |
 | **Trader Memory Core** (`trader-memory-core`) | 本番 | はい | はい | 86.8% |
 | **Trading Skills Navigator** (`trading-skills-navigator`) | 本番 | はい | はい | 88.2% |
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | ベータ | はい | はい | 95.7% |
@@ -175,14 +177,14 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | open\_high\_severity\_issues | not applicable (live issue state) | 2026-12-22T14:10:04Z | https://github.com/tradermonty/claude-trading-skills/issues |
 | last\_successful\_ci\_timestamp | 67525e633376c04e91d259853f2f4951879158e8 | 2026-12-21T16:53:36Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50849032790 |
 | drift\_status | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:28:13Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309 |
-| production\_verification\_declarations | 6f530aa3e1a3c84d0915e083cd5e86825c508928 | 2026-12-22T14:10:04Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| production\_verification\_declarations | not-yet-measured | not-yet-measured | skills-index.yaml |
 | executed\_smoke\_count | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:24:09Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988743663/artifacts/17518008327 |
 | workflow\_replay | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:28:13Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309/artifacts/17517677906 |
 | latest\_successful\_live\_sample | not-yet-measured | not-yet-measured | not-yet-measured |
 
 ## 本番スキルの検証宣言
 
-カタログ上の宣言です。この収集処理は元の監査を再実行しません。
+現在の skills-index.yaml で本番に指定されたスキルの検証宣言を集計しています。監査の再実行は行いません。
 
 | Axis | passed | not_verified | not_applicable |
 |---|---:|---:|---:|
@@ -190,8 +192,8 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | empirical\_validation | 0 | 55 | 8 |
 | end\_to\_end\_replay | 4 | 33 | 26 |
 | financial\_logic\_review | 0 | 62 | 1 |
-| instruction\_contract | 3 | 60 | 0 |
-| security\_review | 23 | 40 | 0 |
+| instruction\_contract | 4 | 59 | 0 |
+| security\_review | 17 | 46 | 0 |
 | unit\_tests | 16 | 44 | 3 |
 | workflow\_contract | 4 | 33 | 26 |
 

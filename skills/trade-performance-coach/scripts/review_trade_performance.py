@@ -365,7 +365,8 @@ def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
     max_r = number(deep_get(record, "risk_plan", "max_risk_per_trade_r"))
     reference_r = max_r if max_r is not None else planned_r
     if actual_r is not None and reference_r is not None:
-        if actual_r > reference_r * 1.25:
+        # Compare decimal thresholds without rounding a boundary down in binary.
+        if Decimal(str(actual_r)) > Decimal(str(reference_r)) * Decimal("1.25"):
             notes.append(
                 RiskNote(
                     "position_size",
@@ -414,7 +415,7 @@ def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
                     f"portfolio_heat_r={heat:g}, max_portfolio_heat_r={max_heat:g}",
                 )
             )
-        elif heat > max_heat * 0.9:
+        elif Decimal(str(heat)) > Decimal(str(max_heat)) * Decimal("0.9"):
             notes.append(
                 RiskNote(
                     "portfolio_heat",

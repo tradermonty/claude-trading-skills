@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-22T14:10:04Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 88 | 65 | 17 | 3 | 83 | 83 | 0 |
+| 88 | 63 | 19 | 3 | 83 | 83 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -63,8 +63,10 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | `stockbee-episodic-pivot-analyzer` | 177 days |
 | `stockbee-exhaustion-hammer-screener` | 176 days |
 | `stockbee-momentum-burst-screener` | 184 days |
+| `stockbee-setup-fluency-trainer` | 177 days |
 | `strategy-portfolio-analyzer` | 3 days |
 | `strategy-research-journal` | 4 days |
+| `trade-performance-coach` | 211 days |
 | `trading-strategy-auditor` | 6 days |
 | `us-undervalued-growth-screener` | 113 days |
 | `vcp-intraday-entry` | 16 days |
@@ -141,14 +143,14 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Stockbee Episodic Pivot Analyzer** (`stockbee-episodic-pivot-analyzer`) | beta | yes | yes | 85.3% |
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | beta | yes | yes | 87.6% |
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | beta | yes | yes | 85.8% |
-| **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | production | yes | yes | 89.3% |
+| **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | beta | yes | yes | 89.3% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | production | yes | yes | 94.1% |
 | **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | beta | yes | yes | 94.5% |
 | **Strategy Research Journal** (`strategy-research-journal`) | beta | yes | yes | 91.4% |
 | **Technical Analyst** (`technical-analyst`) | production | yes | yes | 79.5% |
 | **Theme Detector** (`theme-detector`) | production | yes | yes | 86.1% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | production | yes | yes | 72.9% |
-| **Trade Performance Coach** (`trade-performance-coach`) | production | yes | yes | 96.2% |
+| **Trade Performance Coach** (`trade-performance-coach`) | beta | yes | yes | 96.2% |
 | **Trader Memory Core** (`trader-memory-core`) | production | yes | yes | 86.8% |
 | **Trading Skills Navigator** (`trading-skills-navigator`) | production | yes | yes | 88.2% |
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | beta | yes | yes | 95.7% |
@@ -175,14 +177,14 @@ Collection time above is not the measurement time of every input. A matching gen
 | open\_high\_severity\_issues | not applicable (live issue state) | 2026-12-22T14:10:04Z | https://github.com/tradermonty/claude-trading-skills/issues |
 | last\_successful\_ci\_timestamp | 67525e633376c04e91d259853f2f4951879158e8 | 2026-12-21T16:53:36Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50849032790 |
 | drift\_status | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:28:13Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309 |
-| production\_verification\_declarations | 6f530aa3e1a3c84d0915e083cd5e86825c508928 | 2026-12-22T14:10:04Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| production\_verification\_declarations | not-yet-measured | not-yet-measured | skills-index.yaml |
 | executed\_smoke\_count | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:24:09Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988743663/artifacts/17518008327 |
 | workflow\_replay | b1d0c9909422fe83add4c667097401c366404c9e | 2026-12-22T06:28:13Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/50988495309/artifacts/17517677906 |
 | latest\_successful\_live\_sample | not-yet-measured | not-yet-measured | not-yet-measured |
 
 ## Production verification declarations
 
-Catalog declarations only; this collection does not re-run the underlying audits.
+Counts use the current production entries in skills-index.yaml. The generator does not repeat the audits.
 
 | Axis | passed | not_verified | not_applicable |
 |---|---:|---:|---:|
@@ -190,8 +192,8 @@ Catalog declarations only; this collection does not re-run the underlying audits
 | empirical\_validation | 0 | 55 | 8 |
 | end\_to\_end\_replay | 4 | 33 | 26 |
 | financial\_logic\_review | 0 | 62 | 1 |
-| instruction\_contract | 3 | 60 | 0 |
-| security\_review | 23 | 40 | 0 |
+| instruction\_contract | 4 | 59 | 0 |
+| security\_review | 17 | 46 | 0 |
 | unit\_tests | 16 | 44 | 3 |
 | workflow\_contract | 4 | 33 | 26 |
 
