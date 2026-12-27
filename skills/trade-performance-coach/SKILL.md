@@ -95,6 +95,7 @@ actual:
   exit: number
   risk_r: number
   portfolio_heat_r: number
+  weekly_loss_r: number  # loss this week as a positive R amount
   stop_moved: boolean
   stop_move_planned: boolean
   entry_before_confirmation: boolean
@@ -115,13 +116,27 @@ monthly:
   rule_violations: number
 ```
 
-The script tolerates partial records. Missing evidence is marked as `unclear`.
+The script tolerates partial records. Missing evidence is marked as `unclear`
+and raises a warning, so the verdict is at least `REVIEW_REQUIRED`:
+
+- `planned.thesis_recorded_before_entry` or `planned.setup_confirmed` is missing.
+- `planned.market_regime` is not one of the values above, or it is missing or
+  `unknown` and `actual.traded_against_regime` is not supplied.
+  Translate labels from other tools, such as `RISK_ON`, using the user's own
+  rules. Do not guess whether new risk was allowed.
+- Only one side of a risk, portfolio heat or weekly loss comparison is supplied.
+
+A weekly loss at the limit is critical, and above 90% of it is a warning. A
+positive `monthly.rule_violations` count is a warning. The script does not
+evaluate `monthly.trades`.
 
 For the numeric fields actually evaluated (`planned.risk_r`, `actual.risk_r`,
 `risk_plan.max_risk_per_trade_r`, `actual.portfolio_heat_r`,
-`risk_plan.max_portfolio_heat_r`, and `monthly.consecutive_losses`), supplied
-non-null values must be finite and nonnegative. Numeric strings and zero are
-accepted; consecutive losses must be a whole number. Booleans, negative values,
+`risk_plan.max_portfolio_heat_r`, `actual.weekly_loss_r`,
+`risk_plan.max_weekly_loss_r`, `monthly.consecutive_losses`, and
+`monthly.rule_violations`), supplied non-null values must be finite and
+nonnegative. Numeric strings and zero are accepted; both monthly counts must be
+whole numbers. Booleans, negative values,
 NaN, infinity, malformed strings, and conversion overflow are rejected. An
 explicitly invalid maximum never falls back to planned risk. Missing/null fields
 retain the partial-record behavior. Use one JSON object or one YAML mapping
@@ -135,7 +150,10 @@ the complete list.
 
 `--json-name` must be a plain, non-hidden filename ending in `.json`.
 Otherwise the default uses the review or trade ID, which must not contain
-path separators or a colon. Use `--markdown` for a sibling .md file and
+path separators or a colon. IDs are limited to 200 printable characters on one
+line, without angle brackets, square brackets or backticks. Records nested more
+than about 20 levels deep, or that expand past the size limit through YAML
+aliases, are rejected. Use `--markdown` for a sibling .md file and
 `--stdout` to print the JSON in addition to saving it. Invalid records,
 malformed files and invalid names return exit 2 before report writes.
 On I/O errors (also exit 2) check both destinations before retrying.

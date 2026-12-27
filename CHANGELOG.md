@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- trade-performance-coach: missing evidence no longer passes as `OK`. A missing `setup_confirmed`, a missing or unrecognized market regime, and a portfolio heat or weekly loss comparison with only one side now give an `unclear` warning and at least `REVIEW_REQUIRED`. The documented `max_weekly_loss_r` and `monthly.rule_violations` were ignored and are now evaluated; supply the weekly loss as `actual.weekly_loss_r`. Deeply nested records and expanding YAML aliases exit 2, IDs that could alter the Markdown report are rejected, and a report that cannot be encoded no longer leaves a partial pair. Missing evidence no longer counts as `rule_drift`. Rebuilt the package and plugin copy (Refs #196).
 - trade-performance-coach: ordinary journal words no longer count as a behavior pattern. "Purchased at the planned price" was tagged `fomo_entry` because "purchased" contains "chase", and "after entry I placed the stop loss" was tagged `revenge_trade`, which after two losses in a row turned a clean review into `COOL_DOWN`. "Chasing" is now matched.
 - The pilot summary keeps initial workflow results when a participant misses the day-30 follow-up. It reports nonresponses separately and calculates retention among respondents (Refs #302).
 

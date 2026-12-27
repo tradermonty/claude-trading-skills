@@ -45,6 +45,18 @@
       "rule": "pre_entry_thesis_record",
       "severity": "info",
       "status": "met"
+    },
+    {
+      "evidence": "No explicit planned.setup_confirmed field was provided",
+      "rule": "setup_confirmation",
+      "severity": "warning",
+      "status": "unclear"
+    },
+    {
+      "evidence": "planned.market_regime is not recognized; use allowed, restrictive or cash_priority",
+      "rule": "market_regime_gate",
+      "severity": "warning",
+      "status": "unclear"
     }
   ],
   "review_id": "trade-memory-loop-fictional-exmpl",
@@ -60,7 +72,7 @@
   "schema_version": 1,
   "scores": {
     "execution_score": 100,
-    "process_score": 100,
+    "process_score": 70,
     "review_quality_score": 52,
     "risk_score": 85
   },

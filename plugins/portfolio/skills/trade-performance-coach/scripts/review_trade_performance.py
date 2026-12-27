@@ -97,6 +97,38 @@ class MissingDependencyError(RuntimeError):
     """A runtime dependency required by the selected input format is not installed."""
 
 
+MAX_DEPTH = 50
+MAX_NODES = 200_000
+MAX_TEXT = 5_000_000
+
+
+def check_size(root: Any) -> None:
+    """Reject records that are nested too deeply or expand too far.
+
+    Shared YAML aliases are counted on every use, because turning them into text
+    repeats them. Accepts loaded data or a PyYAML node graph.
+    """
+    stack = [(root, 1)]
+    nodes = text = 0
+    while stack:
+        item, depth = stack.pop()
+        value = getattr(item, "value", item)
+        nodes += 1
+        if isinstance(value, str):
+            text += len(value)
+        if depth > MAX_DEPTH or nodes > MAX_NODES or text > MAX_TEXT:
+            raise ValueError("record is nested too deeply or too large")
+        if isinstance(value, dict):
+            children = [*value.keys(), *value.values()]
+        elif isinstance(value, (list, tuple)):
+            children = list(value)
+        else:
+            continue
+        if nodes + len(stack) + len(children) > MAX_NODES:
+            raise ValueError("record is nested too deeply or too large")
+        stack.extend((child, depth + 1) for child in children)
+
+
 def load_record(path: Path) -> dict[str, Any]:
     """Load JSON, or YAML if PyYAML is available."""
     text = path.read_text(encoding="utf-8")
@@ -111,11 +143,19 @@ def load_record(path: Path) -> dict[str, Any]:
                 "or supply the record as JSON"
             ) from exc
         try:
+            # Check before construction: merge keys multiply while they are resolved.
+            check_size(yaml.compose(text, Loader=yaml.SafeLoader))
             data = yaml.safe_load(text)
         except yaml.YAMLError as exc:
             raise ValueError(f"{path}: invalid YAML") from exc
+        except RecursionError as exc:
+            raise ValueError(f"{path}: record is nested too deeply") from exc
     else:
-        data = json.loads(text)
+        try:
+            data = json.loads(text)
+        except RecursionError as exc:
+            raise ValueError(f"{path}: record is nested too deeply") from exc
+    check_size(data)
     if not isinstance(data, dict):
         raise ValueError(f"{path} must contain a JSON/YAML object")
     return data
@@ -153,8 +193,12 @@ NUMERIC_FIELDS = (
     ("risk_plan", "max_risk_per_trade_r"),
     ("actual", "portfolio_heat_r"),
     ("risk_plan", "max_portfolio_heat_r"),
+    ("actual", "weekly_loss_r"),
+    ("risk_plan", "max_weekly_loss_r"),
     ("monthly", "consecutive_losses"),
+    ("monthly", "rule_violations"),
 )
+COUNT_FIELDS = {"consecutive_losses", "rule_violations"}
 
 
 def validate_numeric_inputs(record: dict[str, Any]) -> None:
@@ -165,11 +209,10 @@ def validate_numeric_inputs(record: dict[str, Any]) -> None:
             continue
         parsed = number(value)
         if parsed is None or (
-            key == "consecutive_losses"
-            and Decimal(str(value)) != Decimal(str(value)).to_integral_value()
+            key in COUNT_FIELDS and Decimal(str(value)) != Decimal(str(value)).to_integral_value()
         ):
             requirement = "a finite nonnegative number"
-            if key == "consecutive_losses":
+            if key in COUNT_FIELDS:
                 requirement = "a finite nonnegative whole number"
             raise ValueError(f"{section}.{key} must be {requirement}; booleans are invalid")
 
@@ -186,6 +229,44 @@ def boolish(value: Any) -> bool:
         if tag in {"0", "false", "no", "n"}:
             return False
     raise ValueError("expected a boolean flag")
+
+
+def record_outcome(record: dict[str, Any]) -> Any:
+    outcome = record.get("outcome")
+    if outcome in (None, ""):
+        outcome = deep_get(record, "summary", "outcome")
+    return "unknown" if outcome in (None, "") else outcome
+
+
+def record_id(record: dict[str, Any]) -> str | None:
+    """Return the supplied ID. It becomes a filename and a Markdown heading."""
+    for key in ("review_id", "trade_id"):
+        value = record.get(key)
+        if value in (None, ""):
+            continue
+        if isinstance(value, bool) or not isinstance(value, (str, int)):
+            raise ValueError(f"{key} must be a string or whole number")
+        text = str(value)
+        if len(text) > 200 or not text.isprintable() or re.search(r"[<>\[\]`]", text):
+            raise ValueError(
+                f"{key} must be at most 200 printable characters on one line, "
+                "without angle brackets, square brackets or backticks"
+            )
+        return text
+    return None
+
+
+def market_regime(record: dict[str, Any]) -> str | None:
+    """Return the documented regime, "unknown" when not recorded, or None if unrecognized."""
+    value = deep_get(record, "planned", "market_regime")
+    if value is None:
+        return "unknown"
+    if not isinstance(value, str):
+        raise ValueError("planned.market_regime must be a string")
+    regime = re.sub(r"[\s-]+", "_", value.strip().lower())
+    if regime in {"", "unknown"}:
+        return "unknown"
+    return regime if regime in {"allowed", "restrictive", "cash_priority"} else None
 
 
 def validate_record(record: dict[str, Any]) -> None:
@@ -223,8 +304,9 @@ def validate_record(record: dict[str, Any]) -> None:
         "monthly_aggregate",
     ):
         raise ValueError("invalid review_type")
-    outcome = record.get("outcome") or deep_get(record, "summary", "outcome", default="unknown")
-    if outcome not in (
+    record_id(record)
+    market_regime(record)
+    if record_outcome(record) not in (
         "win",
         "loss",
         "breakeven",
@@ -281,6 +363,8 @@ def collect_text(record: dict[str, Any]) -> str:
     emotions = deep_get(record, "journal", "emotions")
     if isinstance(emotions, list):
         parts.extend(str(x) for x in emotions)
+    elif emotions:
+        parts.append(str(emotions))
     return "\n".join(parts).lower()
 
 
@@ -328,18 +412,38 @@ def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
                 "critical",
             )
         )
+    elif setup_confirmed is None:
+        findings.append(
+            Finding(
+                "setup_confirmation",
+                "unclear",
+                "No explicit planned.setup_confirmed field was provided",
+                "warning",
+            )
+        )
 
-    regime = str(deep_get(record, "planned", "market_regime", default="unknown")).lower()
-    traded_against_regime = boolish(
-        deep_get(record, "actual", "traded_against_regime", default=False)
-    )
-    if traded_against_regime or regime in {"restrictive", "cash_priority", "cash-priority"}:
+    regime = market_regime(record)
+    regime_flag = deep_get(record, "actual", "traded_against_regime")
+    if boolish(regime_flag) or regime in {"restrictive", "cash_priority"}:
         findings.append(
             Finding(
                 "market_regime_gate",
                 "missed",
-                f"Trade was taken while market_regime={regime!r} or actual.traded_against_regime=true",
+                f"Trade was taken while market_regime={regime or 'unrecognized'!r} "
+                "or actual.traded_against_regime=true",
                 "critical",
+            )
+        )
+    elif regime is None or (regime == "unknown" and regime_flag is None):
+        findings.append(
+            Finding(
+                "market_regime_gate",
+                "unclear",
+                "planned.market_regime is not recognized; use allowed, restrictive or cash_priority"
+                if regime is None
+                else "Neither a known planned.market_regime nor actual.traded_against_regime "
+                "was provided",
+                "warning",
             )
         )
 
@@ -352,6 +456,17 @@ def evaluate_process_adherence(record: dict[str, Any]) -> list[Finding]:
                 "missed",
                 "Stop was moved after entry without evidence of a pre-defined stop-change rule",
                 "critical",
+            )
+        )
+
+    violations = number(deep_get(record, "monthly", "rule_violations"))
+    if violations:
+        findings.append(
+            Finding(
+                "recorded_rule_violations",
+                "missed",
+                f"monthly.rule_violations={violations:g}",
+                "warning",
             )
         )
 
@@ -423,6 +538,41 @@ def evaluate_risk_discipline(record: dict[str, Any]) -> list[RiskNote]:
                     f"portfolio_heat_r={heat:g}, max_portfolio_heat_r={max_heat:g}",
                 )
             )
+
+    elif heat is not None or max_heat is not None:
+        notes.append(
+            RiskNote(
+                "portfolio_heat",
+                "Portfolio heat comparison is unclear because the actual value or the limit is missing.",
+                "warning",
+                "Only one of actual.portfolio_heat_r and risk_plan.max_portfolio_heat_r was provided",
+            )
+        )
+
+    weekly_loss = number(deep_get(record, "actual", "weekly_loss_r"))
+    max_weekly_loss = number(deep_get(record, "risk_plan", "max_weekly_loss_r"))
+    if weekly_loss is not None and max_weekly_loss is not None:
+        breached = weekly_loss > 0 and weekly_loss >= max_weekly_loss
+        if breached or weekly_loss > max_weekly_loss * 0.9:
+            notes.append(
+                RiskNote(
+                    "loss_limit",
+                    "Weekly loss reached the provided maximum."
+                    if breached
+                    else "Weekly loss is close to the provided maximum.",
+                    "critical" if breached else "warning",
+                    f"weekly_loss_r={weekly_loss:g}, max_weekly_loss_r={max_weekly_loss:g}",
+                )
+            )
+    elif weekly_loss is not None or max_weekly_loss is not None:
+        notes.append(
+            RiskNote(
+                "loss_limit",
+                "Weekly loss comparison is unclear because the actual value or the limit is missing.",
+                "warning",
+                "Only one of actual.weekly_loss_r and risk_plan.max_weekly_loss_r was provided",
+            )
+        )
 
     consecutive_losses = number(deep_get(record, "monthly", "consecutive_losses"))
     if consecutive_losses is not None and consecutive_losses >= 3:
@@ -607,7 +757,8 @@ def detect_behavioral_patterns(
             "What objective trigger would have removed the need for discretion?",
         )
 
-    if len([f for f in findings if f.severity in {"warning", "critical"}]) >= 3:
+    # Missing evidence is not a deviation, so only missed rules count.
+    if len([f for f in findings if f.status == "missed"]) >= 3:
         add(
             "rule_drift",
             "medium",
@@ -747,15 +898,9 @@ def build_review(record: dict[str, Any], source_records: list[str]) -> dict[str,
     tags = detect_behavioral_patterns(record, process, risk_notes)
     verdict = determine_verdict(process, risk_notes, tags, record, execution=execution)
     root_cause = infer_root_cause(record, process, risk_notes)
-    review_id = str(
-        record.get("review_id")
-        or record.get("trade_id")
-        or f"review_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
-    )
+    review_id = record_id(record) or f"review_{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
     review_type = str(record.get("review_type") or "single_trade")
-    outcome = str(
-        record.get("outcome") or deep_get(record, "summary", "outcome", default="unknown")
-    )
+    outcome = str(record_outcome(record))
 
     scores = {
         "process_score": compute_score(process),
@@ -922,10 +1067,14 @@ def main(argv: list[str] | None = None) -> int:
                 target.exists() and (not target.is_file() or target.samefile(input_paths[0]))
             ):
                 raise ValueError("output must be a regular file distinct from the input")
-        out_dir.mkdir(parents=True, exist_ok=True)
-        json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        # Encode both reports first so bad text cannot leave a partial pair.
+        outputs = [(json_path, json.dumps(report, indent=2, sort_keys=True) + "\n")]
         if args.markdown:
-            md_path.write_text(render_markdown(report), encoding="utf-8")
+            outputs.append((md_path, render_markdown(report)))
+        encoded = [(target, text.encode("utf-8")) for target, text in outputs]
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for target, content in encoded:
+            target.write_bytes(content)
     except MissingDependencyError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

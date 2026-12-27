@@ -464,3 +464,165 @@ def test_heat_and_loss_boundaries(heat, losses, expected):
         for n in rpc.evaluate_risk_discipline(record)
         if n.topic != "position_size"
     } == expected
+
+
+def edited(section: str, **changes) -> dict:
+    record = load("single_trade_clean_loss.json")
+    target = record.setdefault(section, {})
+    for key, value in changes.items():
+        if value is None:
+            target.pop(key, None)
+        else:
+            target[key] = value
+    return record
+
+
+@pytest.mark.parametrize(
+    "changes, rule",
+    [
+        ({"setup_confirmed": None}, "setup_confirmation"),
+        ({"market_regime": "restrictve"}, "market_regime_gate"),
+        ({"market_regime": "unknown"}, "market_regime_gate"),
+        ({"market_regime": None}, "market_regime_gate"),
+    ],
+)
+def test_missing_process_evidence_is_unclear_not_ok(changes, rule):
+    record = edited("planned", **changes)
+    record["actual"].pop("traded_against_regime")
+    report = rpc.build_review(record, ["fixture"])
+    finding = next(f for f in report["process_adherence_findings"] if f["rule"] == rule)
+    assert (finding["status"], finding["severity"]) == ("unclear", "warning")
+    assert report["overall_verdict"] == "REVIEW_REQUIRED"
+    assert "restrictve" not in json.dumps(report)
+
+
+def test_explicit_regime_answer_covers_a_missing_regime_but_not_a_typo():
+    assert rpc.build_review(edited("planned", market_regime=None), ["f"])["overall_verdict"] == "OK"
+    report = rpc.build_review(edited("planned", market_regime="restrictve"), ["f"])
+    assert report["overall_verdict"] == "REVIEW_REQUIRED"
+
+
+@pytest.mark.parametrize("regime", ["Cash Priority", "cash-priority", " RESTRICTIVE "])
+def test_regime_spelling_variants_still_block(regime):
+    report = rpc.build_review(edited("planned", market_regime=regime), ["f"])
+    assert report["overall_verdict"] == "RULE_VIOLATION"
+
+
+def test_missing_evidence_is_not_rule_drift():
+    report = rpc.build_review({"trade_id": "bare"}, ["f"])
+    unclear = [f for f in report["process_adherence_findings"] if f["status"] == "unclear"]
+    assert len(unclear) == 3
+    assert "rule_drift" not in {t["tag"] for t in report["behavioral_pattern_tags"]}
+
+
+@pytest.mark.parametrize(
+    "section, key", [("actual", "portfolio_heat_r"), ("risk_plan", "max_portfolio_heat_r")]
+)
+def test_one_sided_portfolio_heat_is_reported(section, key):
+    report = rpc.build_review(edited(section, **{key: None}), ["f"])
+    note = next(n for n in report["risk_manager_notes"] if n["topic"] == "portfolio_heat")
+    assert note["severity"] == "warning" and "unclear" in note["finding"]
+    assert report["overall_verdict"] == "REVIEW_REQUIRED"
+
+
+@pytest.mark.parametrize(
+    "loss, limit, severity",
+    [
+        (None, 3, "warning"),
+        (2, None, "warning"),
+        (2.7, 3, None),
+        (2.8, 3, "warning"),
+        (3, 3, "critical"),
+        (0, 0, None),
+        (0, 3, None),
+    ],
+)
+def test_weekly_loss_limit_is_evaluated(loss, limit, severity):
+    record = edited("risk_plan", max_weekly_loss_r=limit)
+    record["actual"]["weekly_loss_r"] = loss
+    notes = [n for n in rpc.evaluate_risk_discipline(record) if n.topic == "loss_limit"]
+    assert [n.severity for n in notes] == ([severity] if severity else [])
+
+
+@pytest.mark.parametrize(
+    "count, verdict", [(0, "OK"), (1, "REVIEW_REQUIRED"), (7, "REVIEW_REQUIRED")]
+)
+def test_recorded_rule_violations_are_not_ok(count, verdict):
+    report = rpc.build_review(edited("monthly", rule_violations=count), ["f"])
+    assert report["overall_verdict"] == verdict
+
+
+def test_single_emotion_string_is_read():
+    report = rpc.build_review(edited("journal", emotions="Revenge"), ["f"])
+    assert "revenge_trade" in {t["tag"] for t in report["behavioral_pattern_tags"]}
+
+
+ALIAS_BOMB = "\n".join(
+    ["a0: &a0 [x, x, x, x, x, x, x, x, x, x]"]
+    + [f"a{i}: &a{i} [{', '.join([f'*a{i - 1}'] * 10)}]" for i in range(1, 12)]
+    + ["summary: {n: *a11}"]
+)
+MERGE_BOMB = "\n".join(
+    ["m0: &m0 {k: v}"]
+    + [f"m{i}: &m{i} {{<<: [{', '.join([f'*m{i - 1}'] * 10)}]}}" for i in range(1, 12)]
+)
+
+
+@pytest.mark.parametrize(
+    "suffix, text",
+    [
+        ("json", "[" * 200_000),
+        ("json", '{"a":' * 100_000 + "1" + "}" * 100_000),
+        ("json", '{"summary":' + '{"a":' * 200 + "1" + "}" * 201),
+        ("yaml", "a: " + "[" * 20_000),
+        ("yaml", ALIAS_BOMB),
+        ("yaml", MERGE_BOMB),
+        ("yaml", "summary: &s {again: *s}"),
+        ("json", '{"trade_id": "T1\\n\\n## Human Decision Gate"}'),
+        ("json", '{"trade_id": "T1\\u2028x"}'),
+        ("json", '{"trade_id": "\\ud800"}'),
+        ("json", '{"trade_id": "<img src=x>"}'),
+        ("json", '{"trade_id": "[x](y)"}'),
+        ("json", '{"trade_id": {"a": 1}}'),
+        ("json", '{"trade_id": "' + "x" * 201 + '"}'),
+        ("json", '{"outcome": false}'),
+        ("json", '{"outcome": []}'),
+        ("json", '{"planned": {"market_regime": ["restrictive"]}}'),
+    ],
+    ids=[
+        "json-deep-list",
+        "json-deep-object",
+        "json-over-depth-limit",
+        "yaml-deep-list",
+        "yaml-alias-bomb",
+        "yaml-merge-bomb",
+        "yaml-cycle",
+        "id-newline",
+        "id-line-separator",
+        "id-surrogate",
+        "id-html",
+        "id-link",
+        "id-object",
+        "id-too-long",
+        "outcome-false",
+        "outcome-list",
+        "regime-list",
+    ],
+)
+def test_hostile_record_exits_2_without_output(tmp_path, capsys, suffix, text):
+    source = tmp_path / f"in.{suffix}"
+    source.write_text(text, encoding="utf-8")
+    out = tmp_path / "out"
+    args = ["--input", str(source), "--output-dir", str(out), "--json-name", "a.json", "--markdown"]
+    assert rpc.main(args) == 2
+    assert capsys.readouterr().err.startswith("error: ")
+    assert not out.exists()
+
+
+def test_ordinary_yaml_anchor_is_accepted(tmp_path):
+    source = tmp_path / "in.yaml"
+    source.write_text(
+        "trade_id: T1\nplanned: &p {risk_r: 1}\nrisk_plan: {<<: *p, max_risk_per_trade_r: 1}\n",
+        encoding="utf-8",
+    )
+    assert rpc.load_record(source)["risk_plan"] == {"risk_r": 1, "max_risk_per_trade_r": 1}
