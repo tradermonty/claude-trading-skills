@@ -1,0 +1,15 @@
+{
+  "code_ref": {
+    "commit": "demo-v1",
+    "repo": "fictional/ada"
+  },
+  "conclusions": "Ready for comparison. Check order recording.",
+  "environment": "Fictional example, Python 3.12",
+  "interpretation": "First close above threshold, next session open",
+  "output": "ada.csv",
+  "output_sha256": "ef86c080a4bb02b1ebce48c3d86a24e3a9d291834deafbfb4d8675e495c972e9",
+  "packet_sha256": "2c80abfe0083f781625104bc5244a49f45471f69e3e4abdab4c996fbace19eaa",
+  "prior_access": false,
+  "replay_kind": "independent_implementation",
+  "reviewer": "ada"
+}

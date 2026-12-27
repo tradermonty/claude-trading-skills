@@ -1,0 +1,122 @@
+{
+  "artifacts": [
+    {
+      "id": "art-strategy",
+      "path": "strategy.csv",
+      "producer": "demo",
+      "producer_version": null,
+      "role": "series_csv",
+      "scope": {
+        "run_id": "demo-1330"
+      },
+      "sha256": "88500cff577c772723f37ef36bcc8b2354e0b3b600a219f99f303291a4f1721a"
+    },
+    {
+      "id": "art-benchmark",
+      "path": "benchmark.csv",
+      "producer": "demo",
+      "producer_version": null,
+      "role": "series_csv",
+      "scope": {
+        "run_id": "demo-1330"
+      },
+      "sha256": "9de456bf5677ff321976f786e9411aa6d40220e8c3c1f218cf95152ffaa1b182"
+    }
+  ],
+  "as_of": "2025-01-10",
+  "calendar": {
+    "holidays": [],
+    "kind": "weekdays"
+  },
+  "claim": {
+    "benchmark": "Synthetic cash",
+    "claim_scope": "standalone",
+    "comparator_series_id": "benchmark",
+    "costs": {
+      "basis": "net",
+      "commission_bps": 0,
+      "description": "zero simulated costs",
+      "slippage_bps": 0
+    },
+    "decision_criteria": {
+      "min_worthwhile_improvement": 0.01,
+      "resamples": 500,
+      "stop_rules": []
+    },
+    "decision_inputs": [
+      "close_price"
+    ],
+    "goal": "return",
+    "has_ml_component": false,
+    "period": {
+      "end": "2025-01-10",
+      "start": "2025-01-06"
+    },
+    "primary_metric": {
+      "direction": "higher_is_better",
+      "name": "total_return"
+    },
+    "provenance": {},
+    "reported_metrics": [],
+    "required_checks": [],
+    "risk_limits": {
+      "max_drawdown": null
+    },
+    "rule_frozen": true,
+    "selection_adjusted": false,
+    "strategy": {
+      "name": "DEMO synthetic test",
+      "version": "1.0"
+    },
+    "ticket_id": null,
+    "trading_clock": {
+      "decision_time": "16:00",
+      "execution": "next_session_open",
+      "execution_lag_sessions": 1,
+      "observation_time": "16:00",
+      "timezone": "America/New_York"
+    },
+    "units": {
+      "currency": "USD",
+      "return_unit": "decimal"
+    },
+    "universe": {
+      "justification": "synthetic single instrument for tests",
+      "kind": "single_instrument",
+      "name": "DEMO"
+    }
+  },
+  "distributions": null,
+  "episodes": null,
+  "fills": null,
+  "full_audit_evidence": null,
+  "requested_mode": "standard_audit",
+  "run_id": "demo-1330",
+  "schema": "trading_strategy_audit_manifest",
+  "schema_version": "1.0",
+  "series": [
+    {
+      "artifact_id": "art-strategy",
+      "basis": "net",
+      "currency": "USD",
+      "flow_treatment": "none",
+      "id": "strategy",
+      "role": "strategy",
+      "total_return": true,
+      "value_column": "nav"
+    },
+    {
+      "artifact_id": "art-benchmark",
+      "basis": "net",
+      "currency": "USD",
+      "flow_treatment": "none",
+      "id": "benchmark",
+      "role": "benchmark",
+      "total_return": true,
+      "value_column": "nav"
+    }
+  ],
+  "stress_windows": [],
+  "trial_history": null,
+  "upstream_evidence": []
+}
