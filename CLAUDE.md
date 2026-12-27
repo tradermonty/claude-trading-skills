@@ -279,6 +279,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Kanchi Dividend Review Monitor** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | Dividend / price monitoring via FMP |
 | **Kanchi Dividend SOP** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | US dividend stock data via FMP |
 | **Kanchi Dividend US Tax Accounting** | ❌ Not used | ❌ Not used | ❌ Not used | US tax workflow guidance; pure calculation |
+| **Lookahead Bias Tester** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library; Cutoffs, declared input availability and local data or comparison runs |
 | **MT5 Robot Tester** | ❌ Not used | ❌ Not used | ❌ Not used | Local Windows MT5 terminal, EA and set files, and broker tick data; no API key; Offline report parsing, gates, metrics, checkpoints, and learning aggregation |
 | **Macro Regime Detector** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional FMP market and Treasury data; unavailable ETF history falls back to yfinance |
 | **Market Breadth Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | TraderMonty public CSV; no API key required |

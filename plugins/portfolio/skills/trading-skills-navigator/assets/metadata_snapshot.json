@@ -822,6 +822,30 @@
       "timeframe": "event-driven"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Lookahead Bias Tester",
+      "id": "lookahead-bias-tester",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Check whether removing or changing future data alters earlier decisions, orders or NAV. Report untested inputs and export A2 perturbation evidence.",
+      "timeframe": "research"
+    },
+    {
       "category": "market-regime",
       "difficulty": "advanced",
       "display_name": "Macro Regime Detector",

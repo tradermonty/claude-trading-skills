@@ -1317,6 +1317,32 @@ skills:
   workflows:
   - core-portfolio-weekly
   - kanchi-dividend-weekly
+- id: lookahead-bias-tester
+  display_name: Lookahead Bias Tester
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Check whether removing or changing future data alters earlier decisions, orders or NAV. Report untested inputs and export A2 perturbation evidence.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Cutoffs, declared input availability and local data or comparison runs
+  inputs:
+  - perturbation_plan
+  - decision_inputs
+  - comparison_runs
+  outputs:
+  - lookahead_report
+  - strategy_perturbation_evidence
+  workflows: []
 - id: macro-regime-detector
   display_name: Macro Regime Detector
   category: market-regime

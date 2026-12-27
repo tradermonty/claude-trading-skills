@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 89 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 90 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -86,6 +86,7 @@ A comprehensive catalog of all 89 Claude Trading Skills organized by category. B
 | `kanchi-dividend-review-monitor` | `workflow_step` | — |
 | `kanchi-dividend-sop` | `workflow_step` | — |
 | `kanchi-dividend-us-tax-accounting` | `workflow_step` | — |
+| `lookahead-bias-tester` | `research_only` | — |
 | `macro-regime-detector` | `workflow_step` | — |
 | `manifoldbt-backtester` | `research_only` | — |
 | `market-breadth-analyzer` | `workflow_step` | — |
@@ -256,6 +257,7 @@ A comprehensive catalog of all 89 Claude Trading Skills organized by category. B
 | **[Event Edge Miner]({{ '/en/skills/event-edge-miner/' | relative_url }})** | Compare post-earnings returns against industry peers by surprise, reaction and reporting density | <span class="badge badge-free">No API</span> |
 | **[Quant Method Selector]({{ '/en/skills/quant-method-selector/' | relative_url }})** | Chooses statistical tests, feature diagnostics, machine learning, and validation for a trading research question. Returns a simple baseline, a rejected alternative, leakage-aware validation, and a first experiment. Research design only: no data fetching, model training, or backtest engine; experimental | <span class="badge badge-free">No API</span> |
 | **[Blind Backtest Replication]({{ '/en/skills/blind-backtest-replication/' | relative_url }})** | Compare a frozen independent implementation with the author’s backtest after all reviewers submit. Identify the first mismatch and export A1 replay evidence. | <span class="badge badge-free">No API</span> |
+| **[Lookahead Bias Tester]({{ '/en/skills/lookahead-bias-tester/' | relative_url }})** | Check whether removing or changing future data alters earlier decisions, orders or NAV. Report untested inputs and export A2 perturbation evidence. | <span class="badge badge-free">No API</span> |
 | **[Trading Strategy Auditor]({{ '/en/skills/trading-strategy-auditor/' | relative_url }})** | Audits a completed backtest before forward testing: binds evidence files to the run by SHA-256, recomputes metrics from dated NAV or return series, and ends with one research disposition (INVALID_BACKTEST, INSUFFICIENT_EVIDENCE, ARCHIVE, HOLD, SHADOW_REVIEW_CANDIDATE). Beta; SHADOW_REVIEW_CANDIDATE needs complete, predeclared evidence, so most runs end INSUFFICIENT_EVIDENCE or HOLD, and it never authorizes live trading | <span class="badge badge-free">No API</span> |
 | **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** | Keeps an offline, append-only research journal for a strategy family: hypothesis revisions, every trial and run, holdout views, selections and rejections with reasons. Counts attempts transparently, flags validation periods already seen, and never authorizes trading. Exports a `strategy_trial_ledger` file for the auditor's check A6. Beta; quant-plan linking and the discovery ledger mapping arrive later | <span class="badge badge-free">No API</span> |
 
@@ -332,6 +334,7 @@ A comprehensive catalog of all 89 Claude Trading Skills organized by category. B
 - **Strategy Pivot Designer** -- Generate new approaches when optimization stalls
 - **[Strategy Portfolio Analyzer]({{ '/en/skills/strategy-portfolio-analyzer/' | relative_url }})** -- Compare what funding a candidate does to a multi-strategy portfolio, against cash and passive controls
 - **[Blind Backtest Replication]({{ '/en/skills/blind-backtest-replication/' | relative_url }})** -- Compare blinded submissions against a frozen reference run
+- **[Lookahead Bias Tester]({{ '/en/skills/lookahead-bias-tester/' | relative_url }})** -- Test earlier decisions against changes to future inputs
 - **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** -- Keep an append-only record of every trial, revision, rejection and holdout view
 
 ---
@@ -428,6 +431,7 @@ A comprehensive catalog of all 89 Claude Trading Skills organized by category. B
 | Weekly Performance Digest | -- | -- | -- |
 | Exit Manager | -- | -- | -- |
 | Blind Backtest Replication | -- | -- | -- |
+| Lookahead Bias Tester | -- | -- | -- |
 | Trading Strategy Auditor | -- | -- | -- |
 | Strategy Research Journal | -- | -- | -- |
 | Japan Trader Tax Guide | -- | -- | -- |

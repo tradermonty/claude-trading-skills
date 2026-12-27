@@ -39,6 +39,7 @@ japan-trader-tax-guide,excluded,no script,,unavailable,No executable script for 
 kanchi-dividend-review-monitor,smoke,ineligible,test_kanchi_public_fictional_cli_contract[kanchi-dividend-review-monitor],excluded-personal,
 kanchi-dividend-sop,smoke,build_entry_signals.py --help,,unavailable,
 kanchi-dividend-us-tax-accounting,smoke,ineligible,test_kanchi_public_fictional_cli_contract[kanchi-dividend-us-tax-accounting],excluded-personal,
+lookahead-bias-tester,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 macro-regime-detector,both,macro_regime_detector.py --help,,sample,
 manifoldbt-backtester,smoke,run_backtest.py --help,,unavailable,
 market-breadth-analyzer,both,market_breadth_analyzer.py --help,,sample,
