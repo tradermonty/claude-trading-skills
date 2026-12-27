@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `rebound-episode-analyzer` (experimental) — Count repeat signals within a decline as one episode. Compare initial entries and add-ons, check matched controls and export completed periods for the strategy auditor. (#1335)
 - `strategy-ablation-analyzer` (experimental) — Compare paired backtests with and without each rule. Check whether the benefit survives matching exposure, measure interactions and export trial IDs and A7 sensitivity evidence. (#1334)
 - `execution-feasibility-analyzer` (experimental) — Replay orders against available prices, cash and settlement dates. Compare feasible fills with idealized results and export a ledger and A4 fills. (#1333)
 - `lookahead-bias-tester` (experimental) — Check whether removing or changing future data alters earlier decisions, orders or NAV. Report untested inputs and export A2 perturbation evidence. (#1332)

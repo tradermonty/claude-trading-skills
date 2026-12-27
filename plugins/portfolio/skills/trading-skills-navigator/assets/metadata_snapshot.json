@@ -1206,6 +1206,30 @@
       "timeframe": "research"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Rebound Episode Analyzer",
+      "id": "rebound-episode-analyzer",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Group repeat signals within a decline. Compare first entries and add-ons under the same capital limit, match historical controls and check whether a few episodes dominate results.",
+      "timeframe": "research"
+    },
+    {
       "category": "swing-opportunity",
       "difficulty": "intermediate",
       "display_name": "Relative Strength Ranker",

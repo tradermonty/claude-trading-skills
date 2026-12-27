@@ -296,6 +296,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; works offline |
 | **Pre-Trade Discipline Gate** | ❌ Not used | ❌ Not used | ❌ Not used | Reads local checklist, workflow artifacts, and trader-memory-core state; works offline |
 | **Quant Method Selector** | ❌ Not used | ❌ Not used | ❌ Not used | — |
+| **Rebound Episode Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library; Dated prices, episode and execution rules, optional as-of breadth and uptrend readings |
 | **Relative Strength Ranker** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional standalone acquisition using FMP_API_KEY and applicable endpoint entitlements |
 | **Residual Edge Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Analyzes aligned local CSV and JSON inputs; works offline |
 | **Scenario Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Headline / news search via WebSearch |
