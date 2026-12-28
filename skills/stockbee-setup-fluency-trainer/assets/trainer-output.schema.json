@@ -1,0 +1,1084 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Stockbee trainer v1 JSON document or JSONL row",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/model"
+    },
+    {
+      "$ref": "#/$defs/ingest"
+    },
+    {
+      "$ref": "#/$defs/update"
+    },
+    {
+      "$ref": "#/$defs/summary"
+    },
+    {
+      "$ref": "#/$defs/capture"
+    },
+    {
+      "$ref": "#/$defs/ledger"
+    },
+    {
+      "$ref": "#/$defs/session"
+    },
+    {
+      "$ref": "#/$defs/abandoned"
+    },
+    {
+      "$ref": "#/$defs/answers"
+    },
+    {
+      "$ref": "#/$defs/blind"
+    },
+    {
+      "$ref": "#/$defs/reveal"
+    },
+    {
+      "$ref": "#/$defs/history"
+    }
+  ],
+  "$defs": {
+    "window": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "matured",
+            "horizon_days",
+            "reason"
+          ],
+          "properties": {
+            "matured": {
+              "const": false
+            },
+            "horizon_days": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "reason": {
+              "enum": [
+                "missing_entry",
+                "nonfinite_return",
+                "not_enough_future_bars"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "matured",
+            "horizon_days",
+            "close_date",
+            "close",
+            "forward_return_pct",
+            "mfe_pct",
+            "mae_pct",
+            "stop_hit",
+            "stop_hit_date",
+            "outcome_tag"
+          ],
+          "properties": {
+            "matured": {
+              "const": true
+            },
+            "horizon_days": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "close_date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "close": {
+              "type": "number"
+            },
+            "forward_return_pct": {
+              "type": "number"
+            },
+            "mfe_pct": {
+              "type": "number"
+            },
+            "mae_pct": {
+              "type": "number"
+            },
+            "stop_hit": {
+              "type": "boolean"
+            },
+            "stop_hit_date": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "const": null
+                }
+              ]
+            },
+            "outcome_tag": {
+              "enum": [
+                "STRONG_WINNER",
+                "WORKED",
+                "FAILED_STOP",
+                "FAILED_FADE",
+                "CHOPPY_FAILURE",
+                "NEUTRAL"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "stats": {
+      "type": "object",
+      "required": [
+        "sample_size",
+        "pending",
+        "win_rate_pct"
+      ],
+      "properties": {
+        "sample_size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "win_rate_pct": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "record_id",
+        "source_skill",
+        "source_report",
+        "created_at",
+        "updated_at",
+        "symbol",
+        "setup_date",
+        "setup_tags",
+        "entry_reference",
+        "stop_reference",
+        "matured",
+        "overall_outcome",
+        "outcomes"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "record_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_skill": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_report": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        },
+        "updated_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "setup_date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "setup_tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "entry_reference": {
+          "type": "number"
+        },
+        "stop_reference": {
+          "type": "number"
+        },
+        "matured": {
+          "type": "boolean"
+        },
+        "overall_outcome": {
+          "enum": [
+            "STRONG_WINNER",
+            "WORKED",
+            "FAILED_STOP",
+            "FAILED_FADE",
+            "CHOPPY_FAILURE",
+            "NEUTRAL",
+            "PENDING"
+          ]
+        },
+        "outcomes": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[1-9][0-9]*d$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/window"
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "matured": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "overall_outcome": {
+            "enum": [
+              "STRONG_WINNER",
+              "WORKED",
+              "FAILED_STOP",
+              "FAILED_FADE",
+              "CHOPPY_FAILURE",
+              "NEUTRAL"
+            ]
+          },
+          "outcomes": {
+            "minProperties": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "overall_outcome": {
+            "const": "PENDING"
+          }
+        }
+      }
+    },
+    "ingest": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "skill",
+        "generated_at",
+        "model_book",
+        "source_reports",
+        "candidates_loaded",
+        "ingest"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "skill": {
+          "const": "stockbee-setup-fluency-trainer"
+        },
+        "generated_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        },
+        "model_book": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_reports": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "candidates_loaded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ingest": {
+          "type": "object",
+          "required": [
+            "inserted",
+            "studyable",
+            "skipped"
+          ],
+          "properties": {
+            "inserted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "studyable": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "skipped": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "update": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "skill",
+        "generated_at",
+        "model_book",
+        "prices_source",
+        "horizons",
+        "api_stats",
+        "update",
+        "price_coverage"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "skill": {
+          "const": "stockbee-setup-fluency-trainer"
+        },
+        "generated_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        },
+        "model_book": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prices_source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "horizons": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "api_stats": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "update": {
+          "type": "object",
+          "required": [
+            "updated",
+            "matured",
+            "still_pending",
+            "skipped_no_prices"
+          ],
+          "properties": {
+            "updated": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "matured": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "still_pending": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "skipped_no_prices": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "price_coverage": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "bar_count",
+              "as_of"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "bar_count": {
+                    "const": 0
+                  },
+                  "as_of": {
+                    "type": "null"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "bar_count": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "as_of": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "skill",
+        "generated_at",
+        "model_book",
+        "total_records",
+        "matured_records",
+        "pending_records",
+        "overall",
+        "groups",
+        "rule_candidates"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "skill": {
+          "const": "stockbee-setup-fluency-trainer"
+        },
+        "generated_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        },
+        "model_book": {
+          "type": "string",
+          "minLength": 1
+        },
+        "total_records": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matured_records": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pending_records": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "overall": {
+          "$ref": "#/$defs/stats"
+        },
+        "groups": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/stats"
+            }
+          }
+        },
+        "rule_candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "group_by"
+            ],
+            "properties": {
+              "group_by": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "capture": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "record_type",
+        "capture_id",
+        "decision_date",
+        "captured_at",
+        "source_report",
+        "source_report_sha256",
+        "capture_sha256",
+        "market_gate",
+        "evaluation",
+        "rule",
+        "cases"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "record_type": {
+          "const": "decision_capture"
+        },
+        "capture_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decision_date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "captured_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        },
+        "source_report": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_report_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "capture_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "market_gate": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evaluation": {
+          "type": "object",
+          "required": [
+            "horizon_days"
+          ],
+          "properties": {
+            "horizon_days": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "rule": {
+          "type": "object",
+          "required": [
+            "version"
+          ],
+          "properties": {
+            "version": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "case_id",
+              "symbol",
+              "snapshot",
+              "snapshot_sha256",
+              "decision",
+              "reason"
+            ],
+            "properties": {
+              "case_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "symbol": {
+                "type": "string",
+                "minLength": 1
+              },
+              "snapshot": {
+                "type": "object"
+              },
+              "snapshot_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "decision": {
+                "enum": [
+                  "enter",
+                  "wait",
+                  "pass"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "ledger": {
+      "type": "object",
+      "required": [
+        "capture_id",
+        "captured_at",
+        "capture_sha256"
+      ],
+      "properties": {
+        "capture_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "captured_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        },
+        "capture_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "session": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "session_id",
+        "record_type",
+        "population_sha256",
+        "population_size",
+        "session_index",
+        "selected_case_ids",
+        "seen_before_case_ids",
+        "created_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record_type": {
+          "const": "replay_session"
+        },
+        "population_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "population_size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "session_index": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "selected_case_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "seen_before_case_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "created_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        }
+      }
+    },
+    "abandoned": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "session_id",
+        "record_type",
+        "reason",
+        "abandoned_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record_type": {
+          "const": "replay_abandoned"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "abandoned_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        }
+      }
+    },
+    "answers": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "session_id",
+        "record_type",
+        "recorded_at",
+        "answers_sha256",
+        "answers"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record_type": {
+          "const": "replay_answers"
+        },
+        "recorded_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        },
+        "answers_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "case_id",
+              "decision",
+              "reason"
+            ],
+            "properties": {
+              "case_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decision": {
+                "enum": [
+                  "enter",
+                  "wait",
+                  "pass"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "blind": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "session_id",
+        "record_type",
+        "case_count",
+        "instructions",
+        "cases"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record_type": {
+          "const": "replay_blind_view"
+        },
+        "case_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "instructions": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "case_id",
+              "symbol",
+              "decision_date",
+              "market_gate",
+              "case_number",
+              "setup_type",
+              "snapshot"
+            ],
+            "properties": {
+              "case_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "symbol": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decision_date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "market_gate": {
+                "type": "string",
+                "minLength": 1
+              },
+              "case_number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "setup_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "snapshot": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "reveal": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "session_id",
+        "record_type",
+        "prices_json_sha256",
+        "generated_at",
+        "summary",
+        "cases"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record_type": {
+          "const": "replay_reveal"
+        },
+        "prices_json_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "generated_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        },
+        "summary": {
+          "type": "object",
+          "required": [
+            "scored_count",
+            "excluded",
+            "original",
+            "replay"
+          ],
+          "properties": {
+            "scored_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "excluded": {
+              "type": "object"
+            },
+            "original": {
+              "type": "object"
+            },
+            "replay": {
+              "type": "object"
+            }
+          }
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "case_id",
+              "symbol",
+              "decision_date",
+              "market_gate",
+              "original",
+              "replay",
+              "path",
+              "path_class",
+              "exclusion_reason"
+            ],
+            "properties": {
+              "case_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "symbol": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decision_date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "market_gate": {
+                "type": "string",
+                "minLength": 1
+              },
+              "original": {
+                "type": "object",
+                "required": [
+                  "decision",
+                  "reason"
+                ],
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "enter",
+                      "wait",
+                      "pass"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "replay": {
+                "type": "object",
+                "required": [
+                  "decision",
+                  "reason"
+                ],
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "enter",
+                      "wait",
+                      "pass"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "path": {
+                "type": "object",
+                "required": [
+                  "closes"
+                ],
+                "properties": {
+                  "closes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "date",
+                        "close"
+                      ],
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "close": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "path_class": {
+                "enum": [
+                  "rallied",
+                  "did_not_rally",
+                  null
+                ]
+              },
+              "exclusion_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "history": {
+      "type": "object",
+      "required": [
+        "prices_json_sha256",
+        "revealed_at"
+      ],
+      "properties": {
+        "prices_json_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "revealed_at": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+        }
+      }
+    }
+  }
+}

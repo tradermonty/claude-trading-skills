@@ -171,7 +171,7 @@ accept_rules / modify_rules / defer / journal_only
 
 - `skills/trade-performance-coach/scripts/review_trade_performance.py`
 
-## 数値入力の検証とbeta状態
+## 数値入力の検証
 
 評価に使う `planned.risk_r`、`actual.risk_r`、
 `risk_plan.max_risk_per_trade_r`、`actual.portfolio_heat_r`、
@@ -194,4 +194,4 @@ accept_rules / modify_rules / defer / journal_only
 
 月次レビュー（`monthly_aggregate`）で `monthly.consecutive_losses` または `monthly.rule_violations` がない場合も警告します。
 
-1回の実行につき1ファイルを指定してください。複数の `--input` は終了コード2で停止します。月次レビューには集計済みのレコードを使用します。`--json-name` にはディレクトリを含まない `.json` ファイル名を指定してください。入力形式や出力名の誤りは書き込み前に検出します。beta状態を維持しています。入力検証だけでは production 昇格の条件を満たしません。
+1回の実行につき1ファイルを指定してください。複数の `--input` は終了コード2で停止します。月次レビューには集計済みのレコードを使用します。`--json-name` にはディレクトリを含まない `.json` ファイル名を指定してください。入力形式や出力名の誤りは書き込み前に検出します。

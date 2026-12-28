@@ -652,10 +652,12 @@ def update_record_outcomes(
     matured = 0
 
     for record in records:
-        if only_pending and record.get("matured"):
-            continue
         symbol = normalize_symbol(record.get("symbol"))
         bars = prices_by_symbol.get(symbol)
+        if bars and record.get("update_error") == "missing_prices":
+            record.pop("update_error")
+        if only_pending and record.get("matured"):
+            continue
         if not bars:
             record["update_error"] = "missing_prices"
             skipped_no_prices += 1
@@ -1028,6 +1030,13 @@ def command_update(args: argparse.Namespace) -> int:
         "model_book": args.model_book,
         "horizons": list(horizons),
         "prices_source": args.prices_json or "fmp",
+        "price_coverage": {
+            symbol: {
+                "as_of": prices[symbol][-1].date if prices.get(symbol) else None,
+                "bar_count": len(prices.get(symbol, [])),
+            }
+            for symbol in requested_symbols(records)
+        },
         "update": stats,
         "api_stats": api_stats,
     }
