@@ -896,6 +896,83 @@ skills:
       - tests: scripts/tests/test_workflow_replay_multi_asset.py (18 passed); test_workflow_replay.py frozen 11/11 set; test_workflow_replay_trade_memory.py
       - execution: scripts/workflow_replay.py _multi_hypotheses; composite native_cli + manual_contract; skills/trade-hypothesis-ideator/scripts/run_hypothesis_ideator.py
       - spec + schema: examples/workflows/multi-asset-opportunity-daily/replay.yaml with replay-contract.schema.json and both golden trees
+- id: trade-performance-coach
+  profile: executable_workflow_trading
+  overrides:
+    instruction_contract:
+      value: passed
+      rationale: SKILL.md covers triggers, single-record JSON and YAML inputs, missing fields, filenames, failure behavior, decision gate and the report schema. Both full-path workflow reports validate against that schema.
+      evidence:
+      - assessed_commit: '00f3e527eff1fe3531873a64b44a944ac877ff1a'  # pragma: allowlist secret
+      - assessed_date: '2026-12-27'
+      - inputs_sha256: '4c9d1f264aa5ae74a317ac914f0ad4009568c8c1743114c795034abc0291e66e'  # pragma: allowlist secret
+      - command: 'python -m pytest -q skills/trade-performance-coach/scripts/tests'
+      - result: '426 passed'
+      - reviewed: 'skills/trade-performance-coach/SKILL.md, scripts/review_trade_performance.py, assets/performance_coach_report.schema.json and scripts/tests/test_review_trade_performance.py'
+    unit_tests:
+      value: passed
+      rationale: Single executable script with schema assertions across fixtures, incomplete records, numeric boundaries, malformed files, missing dependencies and report preservation tests.
+      evidence:
+      - assessed_commit: '00f3e527eff1fe3531873a64b44a944ac877ff1a'  # pragma: allowlist secret
+      - assessed_date: '2026-12-27'
+      - inputs_sha256: 'bfec757641c233acc6647ec91ea533b416422fe8e00547ec049a0727f986664c'  # pragma: allowlist secret
+      - command: 'python -m pytest -q skills/trade-performance-coach/scripts/tests'
+      - result: '426 passed on Python 3.12.14'
+      - tests: 'skills/trade-performance-coach/scripts/tests/test_review_trade_performance.py and test_missing_dependency_exit.py'
+    workflow_contract:
+      value: passed
+      rationale: Both optional coach steps run the native helper, check the JSON schema and exercise human decision fixtures including rejected handoffs.
+      evidence:
+      - assessed_commit: '00f3e527eff1fe3531873a64b44a944ac877ff1a'  # pragma: allowlist secret
+      - assessed_date: '2026-12-27'
+      - command: 'python -m pytest -q scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py scripts/tests/test_workflow_replay_monthly.py'
+      - result: '142 passed'
+      - workflows: 'trade-memory-loop and monthly-performance-review'
+    end_to_end_replay:
+      value: passed
+      rationale: Both required-only paths omit the coach. Both full paths execute it with recorded decisions. The replay tests cover failed handoffs and rollback.
+      evidence:
+      - assessed_commit: '00f3e527eff1fe3531873a64b44a944ac877ff1a'  # pragma: allowlist secret
+      - assessed_date: '2026-12-27'
+      - command: 'python scripts/workflow_replay.py check'
+      - result: 'Exit 0, no golden differences'
+      - tests: 'python -m pytest -q scripts/tests/test_workflow_replay.py scripts/tests/test_workflow_replay_trade_memory.py scripts/tests/test_workflow_replay_monthly.py'
+    data_provenance:
+      value: not_applicable
+      rationale: This local journal review makes no external or market-data claim. User records and generation time are identified in the report.
+      evidence:
+      - assessed_commit: '00f3e527eff1fe3531873a64b44a944ac877ff1a'  # pragma: allowlist secret
+      - assessed_date: '2026-12-27'
+      - path: 'skills/trade-performance-coach/SKILL.md'
+    financial_logic_review:
+      value: passed
+      rationale: Checked risk, heat and weekly loss against an independent integer reference over 3216 combinations. Tests also cover plan versus maximum, proposed caps, invalid prices, stop gaps and loss counts. The helper does not compute cash P&L, convert currencies or size orders.
+      evidence:
+      - assessed_commit: '00f3e527eff1fe3531873a64b44a944ac877ff1a'  # pragma: allowlist secret
+      - assessed_date: '2026-12-27'
+      - command: 'python -m pytest -q skills/trade-performance-coach/scripts/tests'
+      - result: '426 passed'
+      - review: 'docs/dev/issue-196-readiness.md'
+    empirical_validation:
+      value: not_applicable
+      rationale: Process coaching and user-supplied outcome labels make no prediction or strategy performance claim.
+      evidence:
+      - assessed_commit: '00f3e527eff1fe3531873a64b44a944ac877ff1a'  # pragma: allowlist secret
+      - assessed_date: '2026-12-27'
+      - path: 'skills/trade-performance-coach/SKILL.md'
+    security_review:
+      value: passed
+      rationale: Local file helper with no credential reader, network or subprocess. Checked bounded parsing, missing-field notices, constrained report names, staged writes, local journal handling and declared PyYAML dependency. Scope and limitations in readiness note.
+      evidence:
+      - assessed_commit: '00f3e527eff1fe3531873a64b44a944ac877ff1a'  # pragma: allowlist secret
+      - assessed_date: '2026-12-27'
+      - inputs_sha256: '4c9d1f264aa5ae74a317ac914f0ad4009568c8c1743114c795034abc0291e66e'  # pragma: allowlist secret
+      - reviewer: 'Codex (repository checklist review)'
+      - reviewed_files: 'skills/trade-performance-coach/SKILL.md, requirements.txt, scripts/review_trade_performance.py, scripts/tests/test_review_trade_performance.py and scripts/tests/test_missing_dependency_exit.py'
+      - collector: 'scripts/backfill_security_review.py mechanical_checks(trade-performance-coach), direct call for a non-credential reader'
+      - command: 'python scripts/check_skill_deps.py check'
+      - result: 'Mechanical checks clean, network not applicable, PyYAML declared, coach tests passed'
+      - checklist: 'docs/dev/security-review-checklist.md and docs/dev/issue-196-readiness.md'
 - id: trader-memory-core
   profile: executable_workflow_trading
   overrides:

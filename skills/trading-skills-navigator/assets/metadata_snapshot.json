@@ -1755,7 +1755,7 @@
       "operational_role": {
         "type": "workflow_step"
       },
-      "status": "beta",
+      "status": "production",
       "summary": "Review closed trades, partial exits, and monthly aggregates for process adherence, risk discipline, execution quality, and evidence-based trading behavior patterns, then produce next-session operating rules.",
       "timeframe": "event-driven"
     },

@@ -692,6 +692,24 @@ def test_update_outcomes_missing_prices_pending_and_skip_matured():
     assert "outcomes" in done and done["outcomes"] == {}
 
 
+def test_matured_price_recovery_clears_only_missing_prices():
+    rec = bmb.make_record(cand())
+    prices = {"TEST": bars_up(n=6)}
+    bmb.update_record_outcomes([rec], prices)
+    assert rec["matured"]
+    original = json.loads(json.dumps(rec))
+
+    bmb.update_record_outcomes([rec], {}, only_pending=False)
+    bmb.update_record_outcomes([rec], {"TEST": []})
+    assert rec["update_error"] == "missing_prices"
+
+    other = dict(original, update_error="other")
+    _, stats = bmb.update_record_outcomes([rec, other], {"TEST": bars_up(n=2)})
+    assert rec == original
+    assert other["update_error"] == "other"
+    assert stats == {"updated": 0, "matured": 0, "still_pending": 0, "skipped_no_prices": 0}
+
+
 def test_update_outcomes_only_pending_false_reprocesses_matured():
     rec = bmb.make_record(cand())
     rec["matured"] = True
@@ -957,7 +975,7 @@ def write_screener(path, candidates):
     return path
 
 
-def test_main_ingest_end_to_end(tmp_path, capsys):
+def test_main_ingest_end_to_end(tmp_path, capsys, check_output_schema):
     screener = write_screener(
         tmp_path / "s.json", [cand(), cand(symbol="REJ", state="REJECT"), {"symbol": "NODATE"}]
     )
@@ -985,6 +1003,8 @@ def test_main_ingest_end_to_end(tmp_path, capsys):
     assert len(reports) == 2
     jpath = next(p for p in out.iterdir() if p.suffix == ".json")
     payload = json.loads(jpath.read_text(encoding="utf-8"))
+    check_output_schema(payload, "ingest")
+    check_output_schema(json.loads(book.read_text().splitlines()[0]), "model")
     assert payload["ingest"]["inserted"] == 1
     assert payload["candidates_loaded"] == 2
     assert payload["model_book"] == str(book)
@@ -1013,7 +1033,7 @@ def test_main_update_no_records(tmp_path, capsys):
     assert not (tmp_path / "none.jsonl").exists()
 
 
-def test_main_update_with_prices_json(tmp_path, capsys):
+def test_main_update_with_prices_json(tmp_path, capsys, check_output_schema):
     book = tmp_path / "book.jsonl"
     bmb.save_model_book(book, [bmb.make_record(cand())])
     prices = tmp_path / "prices.json"
@@ -1043,6 +1063,8 @@ def test_main_update_with_prices_json(tmp_path, capsys):
     assert set(rec["outcomes"]) == {"3d", "5d"}
     jpath = next(p for p in out.iterdir() if p.suffix == ".json")
     payload = json.loads(jpath.read_text(encoding="utf-8"))
+    check_output_schema(payload, "update")
+    check_output_schema(json.loads(book.read_text().splitlines()[0]), "model")
     assert payload["horizons"] == [3, 5]
     assert payload["prices_source"] == str(prices)
     assert payload["api_stats"] is None
@@ -1193,7 +1215,7 @@ def test_build_prices_for_update_skips_blank_symbols(monkeypatch):
     assert session.calls == []
 
 
-def test_main_summarize_end_to_end(tmp_path, capsys):
+def test_main_summarize_end_to_end(tmp_path, capsys, check_output_schema):
     recs = []
     for i in range(5):
         r = bmb.make_record(cand(symbol=f"S{i}"))
@@ -1224,6 +1246,7 @@ def test_main_summarize_end_to_end(tmp_path, capsys):
     assert "Summarized 5 records" in capsys.readouterr().out
     jpath = next(p for p in out.iterdir() if p.suffix == ".json")
     payload = json.loads(jpath.read_text(encoding="utf-8"))
+    check_output_schema(payload, "summary")
     assert list(payload["groups"]) == ["rating", "primary_trigger"]
     assert payload["model_book"] == str(book)
     assert {r["group_by"] for r in payload["rule_candidates"]} == {"rating", "primary_trigger"}
@@ -1441,3 +1464,36 @@ def test_strict_prices_accept_matching_tickers_and_repeated_identical_bars(tmp_p
     prices.write_text(json.dumps({"BRK.B": [row, dict(row)]}), encoding="utf-8")
     loaded = bmb.load_prices_json(prices, strict=True)
     assert [(b.date, b.close) for b in loaded["BRK-B"]] == [("2026-06-29", 100)]
+
+
+def test_update_reports_price_coverage_and_recovers(tmp_path, check_output_schema):
+    book = tmp_path / "book.jsonl"
+    bmb.save_model_book(book, [bmb.make_record(cand(symbol=s)) for s in ("AAA", "BBB")])
+    prices = tmp_path / "prices.json"
+    prices.write_text(json.dumps({"AAA": [{"date": "2026-06-19", "close": 99}]}))
+    out = tmp_path / "reports"
+    assert bmb.main(update_argv(book, out) + ["--prices-json", str(prices)]) == 0
+    payload = json.loads(next(out.glob("*.json")).read_text())
+    check_output_schema(payload, "update")
+    assert payload["price_coverage"] == {
+        "AAA": {"as_of": "2026-06-19", "bar_count": 1},
+        "BBB": {"as_of": None, "bar_count": 0},
+    }
+    rows = bmb.load_model_book(book)
+    assert all(not row["matured"] for row in rows)
+    assert rows[0]["outcomes"]["5d"]["available_future_bars"] == 0
+    assert rows[1]["update_error"] == "missing_prices"
+    recovered, _ = bmb.update_record_outcomes(rows, {"BBB": bars_up()})
+    assert recovered[1]["matured"]
+    assert "update_error" not in recovered[1]
+
+
+def test_mature_window_requires_metrics(check_output_schema):
+    from jsonschema import ValidationError
+
+    row = bmb.make_record(cand())
+    updated, _ = bmb.update_record_outcomes([row], {"TEST": bars_up()})
+    check_output_schema(updated[0], "model")
+    del updated[0]["outcomes"]["5d"]["forward_return_pct"]
+    with pytest.raises(ValidationError):
+        check_output_schema(updated[0], "model")
