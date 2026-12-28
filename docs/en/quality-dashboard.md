@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-22T14:10:04Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 94 | 63 | 19 | 3 | 89 | 89 | 0 |
+| 94 | 64 | 18 | 3 | 89 | 89 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -66,7 +66,6 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | `stockbee-setup-fluency-trainer` | 177 days |
 | `strategy-portfolio-analyzer` | 3 days |
 | `strategy-research-journal` | 4 days |
-| `trade-performance-coach` | 211 days |
 | `trading-strategy-auditor` | 6 days |
 | `us-undervalued-growth-screener` | 113 days |
 | `vcp-intraday-entry` | 16 days |
@@ -156,7 +155,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Technical Analyst** (`technical-analyst`) | production | yes | yes | 79.5% |
 | **Theme Detector** (`theme-detector`) | production | yes | yes | 86.1% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | production | yes | yes | 72.9% |
-| **Trade Performance Coach** (`trade-performance-coach`) | beta | yes | yes | 96.2% |
+| **Trade Performance Coach** (`trade-performance-coach`) | production | yes | yes | 96.2% |
 | **Trader Memory Core** (`trader-memory-core`) | production | yes | yes | 86.8% |
 | **Trading Skills Navigator** (`trading-skills-navigator`) | production | yes | yes | 88.2% |
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | beta | yes | yes | 95.7% |
@@ -194,14 +193,14 @@ Counts use the current production entries in skills-index.yaml. The generator do
 
 | Axis | passed | not_verified | not_applicable |
 |---|---:|---:|---:|
-| data\_provenance | 0 | 62 | 1 |
-| empirical\_validation | 0 | 55 | 8 |
-| end\_to\_end\_replay | 4 | 33 | 26 |
-| financial\_logic\_review | 0 | 62 | 1 |
-| instruction\_contract | 4 | 59 | 0 |
-| security\_review | 17 | 46 | 0 |
-| unit\_tests | 16 | 44 | 3 |
-| workflow\_contract | 4 | 33 | 26 |
+| data\_provenance | 0 | 62 | 2 |
+| empirical\_validation | 0 | 55 | 9 |
+| end\_to\_end\_replay | 5 | 33 | 26 |
+| financial\_logic\_review | 1 | 62 | 1 |
+| instruction\_contract | 5 | 59 | 0 |
+| security\_review | 18 | 46 | 0 |
+| unit\_tests | 17 | 44 | 3 |
+| workflow\_contract | 5 | 33 | 26 |
 
 ## Runtime metrics (snapshot)
 

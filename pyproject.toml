@@ -39,7 +39,7 @@ ci = [
     "beautifulsoup4",
     "finvizfinance>=1.5.0",
     "lxml",
-    "pyarrow==26.0.1",
+    "pyarrow==27.0.0",
     "statsmodels>=0.14,<0.15",
     "pandas-market-calendars==5.2.2",
     "opencv-python-headless>=4.12",

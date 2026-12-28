@@ -4,6 +4,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- Promote Trade Performance Coach after rechecking its six applicable verification axes. Stockbee Setup Fluency Trainer remains in beta with a new JSON output schema and per-symbol price coverage in update reports (Refs #196).
+
 - trading-strategy-auditor: the optional manifest key `leave_one_out: ["calendar_year"]` leaves out each calendar year in turn, on the same dates for the strategy and the comparator, and reports the sessions left, returns, drawdowns and the year's share of the excess. A gain earned evenly over one year of three passes the A7 `concentration` probe (top 5 days 2.0%, top month 9.1%); the new `leave_one_year_out` probe shows that nothing is left without that year. It is a sensitivity, not a rerun, and never changes the disposition. Fewer than 126 sessions left is not tested. Reports without the key are unchanged (Refs #1338).
 - `forward-test-designer` (experimental) — Plan a forward test before it starts: independent trades, calendar time, false alarms and power from a seeded simulation, looks and stop rules in a hashed plan. Review recorded signals without mixing research and operating goals. (#1336)
 - `rebound-episode-analyzer` (experimental) — Count repeat signals within a decline as one episode. Compare initial entries and add-ons, check matched controls and export completed periods for the strategy auditor. (#1335)

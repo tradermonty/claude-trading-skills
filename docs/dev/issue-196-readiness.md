@@ -1,6 +1,78 @@
 # Learning-loop promotion review
 
-## Decision on 2026-12-26 (Pacific)
+## Coach promotion proposal, 2026-12-27 Pacific
+
+Refs #196. Promote only Trade Performance Coach. Keep the trainer in beta
+and leave the issue open. Evidence below covers 00f3e527, including the
+shipped coach instructions. Refresh evidence if those inputs change.
+
+| Check | Coach | Trainer |
+|---|---|---|
+| Deterministic review | 100/100 | 96/100 |
+| Skill tests | 426 passed | 326 passed |
+| Workflow tests | Trade memory and monthly review | Stockbee fluency |
+| Replay | Both variants matched | Both variants matched |
+
+The three replay suites passed 142 tests in total. Offline replays use
+recorded human decisions. Both full coach paths check the bundled report
+schema. Required-only paths omit the optional coach. The coach performs
+local process review without external data, predictions or return claims.
+The two inapplicable axes and six passes are recorded in the baseline.
+
+### Coach arithmetic and scope
+
+The integer reference in test_risk_limits_against_integer_hundredths
+checks 3,216 pairs of limits and observations against the three R-based
+rules. Size becomes critical only above 125%, heat warns above 90% and
+becomes critical above 100%, and positive weekly losses breach at the
+limit. Planned risk below an explicit maximum can still trigger a warning.
+The suggested cap uses the smallest of the available plan, maximum and
+0.5R. Tests cover zero, nonfinite values, invalid counts, partial exits,
+price contradictions and gaps on both sides of a stop. Prices are compared
+within a single record. No currency conversion or calendar return is computed.
+
+### Coach checklist
+
+Codex repeated the [checklist](security-review-checklist.md) for the
+current local CLI on macOS and Python 3.12.14. Scope is the files named
+in the baseline. This is a repository checklist assessment, not an external
+certification. The script delta from fdf31fbf changes phrase matching
+and the proposed risk limit. The reviewed I/O implementation is unchanged.
+
+- Credentials and exposure. The helper reads no provider credentials or
+  broker configuration. The reports contain private user data and source
+  paths. Keep the local output directory and optional stdout private.
+- Paths. No shell or subprocess is used. The user selects the directory.
+  Report IDs and leaf names are checked. Existing output targets must be
+  writable regular files distinct from the input. Files are staged beside
+  their targets. Multiple replacements do not form an atomic transaction.
+- Inputs and network. No network calls. Checked the bounded JSON/YAML
+  loaders, missing-evidence notices, field validators and exit-2 paths
+  against the CLI tests. The repository mechanical check returned clean
+  and network inapplicable. The paid-provider inventory excludes the coach.
+- Dependencies. The dependency check accepted PyYAML, the only nonstandard
+  runtime dependency. The JSON-only and absent-YAML cases are tested.
+  Windows, simultaneous writers and upstream package internals were outside
+  this assessment.
+
+No open skill-specific P0/P1 was identified from issue titles, labels and
+bodies on 2026-12-27. #496 tracks repository-wide evidence. Recheck at release.
+
+### Trainer progress and remaining evidence
+
+The shipped schema covers model rows, three report types and eight replay
+record types. Tests exercise serialized outputs including the ledger,
+abandonment and reveal history. Price coverage reports the last normalized
+session per requested symbol and distinguishes missing and old series.
+An update with recovered data clears the earlier missing-price error.
+
+Before promotion, review the complete instruction and helper contracts,
+including the FMP path. Bind per-record sources and as-of dates across
+updates, verify adjustment and stop conventions, evaluate cohort filters
+using point-in-time data and costs, and complete the trainer checklist.
+Synthetic examples establish behavior only.
+
+## Historical decision, 2026-12-26 (Pacific)
 
 Keep both skills in beta and #196 open. PR #1299 fixes the risk comparisons
 and dashboard counts. It does not promote either skill. The table summarizes

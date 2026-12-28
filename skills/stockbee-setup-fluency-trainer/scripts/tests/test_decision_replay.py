@@ -779,7 +779,7 @@ def test_decided_on_or_before_filter_is_date_only(env):
     assert code == 0 and env.blind(sid)["case_count"] == 4
 
 
-def test_pending_session_blocks_new_replay_until_abandoned(env):
+def test_pending_session_blocks_new_replay_until_abandoned(env, check_output_schema):
     assert env.capture()[0] == 0
     _c, _o, _e, sid = env.replay(seed=1)
     blocked = env.replay(seed=2)
@@ -798,6 +798,7 @@ def test_pending_session_blocks_new_replay_until_abandoned(env):
     )
     assert code == 0, err
     assert (env.store / "sessions" / f"{sid}.abandoned.json").exists()
+    check_output_schema(_load(env.store / "sessions" / f"{sid}.abandoned.json"), "abandoned")
     again = env.replay(seed=2)
     assert again[0] == 0
     # abandoned cases were never revealed, so they stay unseen
@@ -2056,3 +2057,31 @@ def test_reveal_rejects_ambiguous_prices_before_writing(env, kind):
     _assert_no_traceback(result)
     assert result[0] == 1 and "ZZEN" in result[2] and reason in result[2]
     _assert_nothing_revealed(env, sid)
+
+
+def test_replay_output_contract(env, check_output_schema):
+    sid, blind, reveal, _ = env.full_cycle()
+    check_output_schema(blind, "blind")
+    check_output_schema(reveal, "reveal")
+    captures = env.store / "captures"
+    sessions = env.store / "sessions"
+    check_output_schema(_load(next(captures.glob("vcp-*.json"))), "capture")
+    check_output_schema(_load(sessions / f"{sid}.json"), "session")
+    check_output_schema(_load(sessions / f"{sid}.answers.json"), "answers")
+    for path, kind in [
+        (captures / "ledger.jsonl", "ledger"),
+        (sessions / f"{sid}.reveals.jsonl", "history"),
+    ]:
+        rows = path.read_text().splitlines()
+        assert rows
+        for row in rows:
+            check_output_schema(json.loads(row), kind)
+
+
+def test_blind_contract_rejects_revealed_fields(env, check_output_schema):
+    from jsonschema import ValidationError
+
+    _, blind, reveal, _ = env.full_cycle()
+    blind["cases"][0]["original"] = reveal["cases"][0]["original"]
+    with pytest.raises(ValidationError):
+        check_output_schema(blind, "blind")
