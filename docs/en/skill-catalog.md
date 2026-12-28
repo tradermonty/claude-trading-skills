@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 93 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 94 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -78,6 +78,7 @@ A comprehensive catalog of all 93 Claude Trading Skills organized by category. B
 | `exposure-coach` | `workflow_step` | — |
 | `failed-rally-screener` | `research_only` | — |
 | `finviz-screener` | `standalone` | Builds a screener URL directly from a user's standalone screening request. |
+| `forward-test-designer` | `research_only` | — |
 | `ftd-detector` | `standalone` | Runs an independent follow-through-day assessment when requested. |
 | `futures-position-sizer` | `workflow_step` | — |
 | `fxmacrodata-calendar` | `standalone` | Fetches official macro calendar data directly for event-risk planning. |
@@ -213,7 +214,7 @@ A comprehensive catalog of all 93 Claude Trading Skills organized by category. B
 | **[Exit Manager]({{ '/en/skills/exit-manager/' | relative_url }})** | Evaluate exit rules for saved long positions without placing broker orders. | <span class="badge badge-free">No API</span> |
 | **Portfolio Manager** | Portfolio analysis with Alpaca MCP Server integration. Asset allocation, sector diversification, risk metrics, HOLD/ADD/TRIM/SELL recommendations, rebalancing plans | <span class="badge badge-optional">Alpaca Optional</span> |
 | **[Trader Memory Core]({{ '/en/skills/trader-memory-core/' | relative_url }})** | Persistent thesis lifecycle tracker: register screener outputs as IDEA, manage state transitions through ENTRY_READY → ACTIVE → CLOSED, attach position sizing, schedule reviews, and generate postmortem reports with MAE/MFE | <span class="badge badge-optional">FMP Optional</span> |
-| **[Trade Performance Coach]({{ '/en/skills/trade-performance-coach/' | relative_url }})** | Post-trade coach: reviews closed trades, partial exits, and monthly aggregates across 5 axes (process, risk, execution, behavior patterns, review quality), emits OK/WARN/REVIEW_REQUIRED/RULE_VIOLATION/COOL_DOWN verdict and next-session operating rules with human decision gate. Beta. | <span class="badge badge-free">No API</span> |
+| **[Trade Performance Coach]({{ '/en/skills/trade-performance-coach/' | relative_url }})** | Post-trade coach: reviews closed trades, partial exits, and monthly aggregates across 5 axes (process, risk, execution, behavior patterns, review quality), emits OK/WARN/REVIEW_REQUIRED/RULE_VIOLATION/COOL_DOWN verdict and next-session operating rules with human decision gate. | <span class="badge badge-free">No API</span> |
 | **[Drawdown Circuit Breaker]({{ '/en/skills/drawdown-circuit-breaker/' | relative_url }})** | Account-level risk gate that reads trader-memory-core state and returns TRADING_ALLOWED / COOLDOWN / HALTED from realized P&L, losing-streak, and weekly/monthly drawdown rules | <span class="badge badge-free">No API</span> |
 | **[Weekly Performance Digest]({{ '/en/skills/weekly-performance-digest/' | relative_url }})** | Aggregate the week's closed trades into win rate, expectancy, profit factor, R-multiple, and MAE/MFE, with win/loss pattern analysis by source skill, exit reason, thesis type, sector, and mechanism. Pure local calculation | <span class="badge badge-free">No API</span> |
 | **[Position Sizer]({{ '/en/skills/position-sizer/' | relative_url }})** | Risk-based position sizing using Fixed Fractional, ATR-based, and Kelly Criterion methods. Portfolio constraints (max position %, max sector %). Works offline | <span class="badge badge-free">No API</span> |
@@ -264,6 +265,7 @@ A comprehensive catalog of all 93 Claude Trading Skills organized by category. B
 | **[Lookahead Bias Tester]({{ '/en/skills/lookahead-bias-tester/' | relative_url }})** | Check whether removing or changing future data alters earlier decisions, orders or NAV. Report untested inputs and export A2 perturbation evidence. | <span class="badge badge-free">No API</span> |
 | **[Execution Feasibility Analyzer]({{ '/en/skills/execution-feasibility-analyzer/' | relative_url }})** | Replay orders against available prices, cash and settlement dates. Compare feasible fills with idealized results and export a ledger and A4 fills. | <span class="badge badge-free">No API</span> |
 | **[Strategy Ablation Analyzer]({{ '/en/skills/strategy-ablation-analyzer/' | relative_url }})** | Measure each rule's contribution to net returns and drawdowns. Check interactions and compare against holding cash or matching market exposure. | <span class="badge badge-free">No API</span> |
+| **[Forward Test Designer]({{ '/en/skills/forward-test-designer/' | relative_url }})** | Plans a forward test before it starts. Estimates the independent trades and calendar time needed, checks false alarms and power with a seeded simulation, and fixes looks and stop rules in a hashed plan. Never starts observation or trades. Experimental | <span class="badge badge-free">No API</span> |
 | **[Trading Strategy Auditor]({{ '/en/skills/trading-strategy-auditor/' | relative_url }})** | Audits a completed backtest before forward testing: binds evidence files to the run by SHA-256, recomputes metrics from dated NAV or return series, and ends with one research disposition (INVALID_BACKTEST, INSUFFICIENT_EVIDENCE, ARCHIVE, HOLD, SHADOW_REVIEW_CANDIDATE). Beta; SHADOW_REVIEW_CANDIDATE needs complete, predeclared evidence, so most runs end INSUFFICIENT_EVIDENCE or HOLD, and it never authorizes live trading | <span class="badge badge-free">No API</span> |
 | **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** | Keeps an offline, append-only research journal for a strategy family: hypothesis revisions, every trial and run, holdout views, selections and rejections with reasons. Counts attempts transparently, flags validation periods already seen, and never authorizes trading. Exports a `strategy_trial_ledger` file for the auditor's check A6. Beta; quant-plan linking and the discovery ledger mapping arrive later | <span class="badge badge-free">No API</span> |
 
@@ -344,6 +346,7 @@ A comprehensive catalog of all 93 Claude Trading Skills organized by category. B
 - **[Lookahead Bias Tester]({{ '/en/skills/lookahead-bias-tester/' | relative_url }})** -- Test earlier decisions against changes to future inputs
 - **[Execution Feasibility Analyzer]({{ '/en/skills/execution-feasibility-analyzer/' | relative_url }})** -- Check whether orders could be funded and filled
 - **[Strategy Ablation Analyzer]({{ '/en/skills/strategy-ablation-analyzer/' | relative_url }})** -- Compare a strategy with and without each rule under the same capital and cost assumptions
+- **[Forward Test Designer]({{ '/en/skills/forward-test-designer/' | relative_url }})** -- Work out how long a forward test must run and when to stop
 - **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** -- Keep an append-only record of every trial, revision, rejection and holdout view
 
 ---
@@ -383,6 +386,7 @@ A comprehensive catalog of all 93 Claude Trading Skills organized by category. B
 | Exposure Coach | -- | -- | -- |
 | Failed Rally Screener | Optional | -- | -- |
 | Finviz Screener | -- | Optional | -- |
+| Forward Test Designer | -- | -- | -- |
 | FTD Detector | Required | -- | -- |
 | Futures Position Sizer | -- | -- | -- |
 | IBD Distribution Day Monitor | Required | -- | -- |

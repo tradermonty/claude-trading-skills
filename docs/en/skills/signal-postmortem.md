@@ -70,7 +70,7 @@ python3 skills/signal-postmortem/scripts/postmortem_recorder.py \
 ### Step 1: Prepare Signal Records
 
 Gather closed or matured signal records. Each record should include:
-- `signal_id`: Unique identifier
+- `signal_id`: Unique identifier (1–200 ASCII letters, digits, underscores, dots or hyphens, starting with a letter or digit). Batch recording skips missing or invalid IDs and all occurrences of duplicate IDs, ignoring case to avoid filename collisions. Reuse the same ID on a later run to update the record.
 - `ticker`: Stock symbol
 - `signal_date`: Date signal was generated
 - `predicted_direction`: LONG or SHORT

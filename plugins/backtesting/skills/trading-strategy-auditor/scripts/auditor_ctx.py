@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 MIN_ALIGNED_DAYS = 126
+MIN_STRESS_DAYS = 5
 
 
 class SeriesRes:

@@ -12,6 +12,7 @@ import math
 import os
 import re
 import sys
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
@@ -198,9 +199,29 @@ def canonical_date(value) -> datetime:
         raise ValueError("Dates must be valid YYYY-MM-DD calendar dates") from exc
 
 
+def valid_signal_id(signal_id) -> bool:
+    return (
+        isinstance(signal_id, str)
+        and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,199}", signal_id) is not None
+    )
+
+
+def unique_batch_signals(signals):
+    """Reserve filenames before processing so no member of a collision wins."""
+    ids = [item.get("signal_id") if isinstance(item, dict) else None for item in signals]
+    counts = Counter(value.lower() for value in ids if valid_signal_id(value))
+    for row, (signal, value) in enumerate(zip(signals, ids), start=1):
+        if not valid_signal_id(value):
+            print(f"Warning: Skipping row {row}: missing or invalid signal_id", file=sys.stderr)
+        elif counts[value.lower()] > 1:
+            print(f"Warning: Skipping row {row}: duplicate signal_id {value}", file=sys.stderr)
+        else:
+            yield signal
+
+
 def manual_postmortem(signals_file, signal_id, exit_price, exit_date, outcome_notes="") -> dict:
     """Build an actual-exit record from one unique saved signal, without I/O writes."""
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,199}", signal_id):
+    if not valid_signal_id(signal_id):
         raise ValueError("signal-id must be a safe filename component (letters, numbers, _, ., -)")
     try:
         data = json.loads(Path(signals_file).read_text(encoding="utf-8"))
@@ -502,7 +523,7 @@ def main():
     # Process signals
     results = []
     with price_data_session(api_key):
-        for signal in signals:
+        for signal in unique_batch_signals(signals):
             postmortem = process_signal(signal, holding_periods, api_key)
             if postmortem:
                 results.append(postmortem)
@@ -542,7 +563,7 @@ def main():
     print(f"Saved batch summary: {summary_file}")
     if not results:
         print(
-            "Error: No signal had a LONG or SHORT direction and sufficient observed price evidence",
+            "Error: No signal had a LONG or SHORT direction, a valid unique signal_id, and sufficient observed price evidence",
             file=sys.stderr,
         )
         sys.exit(1)

@@ -670,6 +670,30 @@
       "timeframe": "event-driven"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Forward Test Designer",
+      "id": "forward-test-designer",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Plan a forward test before it starts. Estimate the independent trades and calendar time needed to detect a worthwhile effect, check error rates with a seeded simulation and fix looks and stop rules.",
+      "timeframe": "research"
+    },
+    {
       "category": "market-regime",
       "difficulty": "intermediate",
       "display_name": "FTD Detector",
@@ -1755,7 +1779,7 @@
       "operational_role": {
         "type": "workflow_step"
       },
-      "status": "beta",
+      "status": "production",
       "summary": "Review closed trades, partial exits, and monthly aggregates for process adherence, risk discipline, execution quality, and evidence-based trading behavior patterns, then produce next-session operating rules.",
       "timeframe": "event-driven"
     },

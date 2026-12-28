@@ -275,6 +275,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--manifest"),
         )
     ],
+    "forward-test-designer": [
+        SmokeContract(
+            "skills/forward-test-designer/scripts/forward_cli.py",
+            ("--help",),
+            expect_out=("usage:", "design", "review"),
+        )
+    ],
     "ftd-detector": [
         SmokeContract(
             "skills/ftd-detector/scripts/ftd_detector.py",

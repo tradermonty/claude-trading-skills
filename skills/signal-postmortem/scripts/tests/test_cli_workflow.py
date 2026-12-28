@@ -380,3 +380,55 @@ def test_analyzer_empty_or_stale_inputs_create_no_output(monkeypatch, tmp_path, 
     assert error.value.code == 1
     assert "No postmortems found" in capsys.readouterr().err
     assert not output.exists()
+
+
+def test_batch_filters_ambiguous_ids_before_price_lookup(monkeypatch, tmp_path, capsys):
+    source = tmp_path / "signals.json"
+    output = tmp_path / "recorded"
+    records = output / "postmortems"
+    existing = records / "pm_sig_1.json"
+    write_json(existing, {"prior": True})
+    missing = signal()
+    del missing["signal_id"]
+    invalid = [signal(signal_id=value) for value in ("", " ", None, [], 42, "a/b", "a" * 201)]
+    rows = [
+        missing,
+        missing,
+        signal(1),
+        signal(2, signal_id="sig_1"),
+        signal(3),
+        signal(4, signal_id="SIG_3"),
+        *invalid,
+    ]
+    calls = []
+
+    def prices(ticker, *args):
+        calls.append(ticker)
+        return {"2026-09-07": 110.0}
+
+    monkeypatch.setattr(recorder, "fetch_price_data", prices)
+    args = ("--signals-file", source, "--api-key", "fictional-key", "--output-dir", output)
+    summary = output / "postmortem_batch_2026-10-04_120000.json"
+    write_json(source, rows)
+    with pytest.raises(SystemExit) as stopped:
+        cli(monkeypatch, recorder, *args)
+    assert stopped.value.code == 1
+    assert calls == []
+    errors = capsys.readouterr().err
+    assert errors.count("invalid signal_id") == 2 + len(invalid)
+    assert errors.count("duplicate signal_id") == 4
+    assert "valid unique signal_id" in errors
+    assert read_json(summary)["skipped"] == len(rows)
+    assert read_json(existing) == {"prior": True}
+
+    for entry in (100, 120):
+        write_json(source, {"signals": [*rows, signal(5, entry_price=entry)]})
+        cli(monkeypatch, recorder, *args)
+        batch = read_json(summary)
+        assert (batch["processed"], batch["skipped"]) == (1, len(rows))
+        saved = read_json(records / "pm_sig_5.json")
+        assert batch["postmortems"] == [saved]
+        assert saved["entry_price"] == entry
+        assert read_json(existing) == {"prior": True}
+        assert sorted(p.name for p in records.iterdir()) == ["pm_sig_1.json", "pm_sig_5.json"]
+    assert calls == ["FICTION5", "FICTION5"]

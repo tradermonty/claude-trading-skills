@@ -31,6 +31,7 @@ exit-manager,excluded,ineligible,,unavailable,No required third-party dependency
 exposure-coach,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 failed-rally-screener,smoke,screen_failed_rally.py --help,,unavailable,
 finviz-screener,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
+forward-test-designer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 ftd-detector,smoke,ftd_detector.py --help,,unavailable,
 futures-position-sizer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 fxmacrodata-calendar,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.

@@ -34,8 +34,11 @@ def _pair(edges, count=252, base=(0.0043, -0.0037)):
 def _probe(aligned):
     ctx = SimpleNamespace(
         aligned=lambda a, b: aligned,
-        strategy=SimpleNamespace(id="strategy"),
-        comparator=SimpleNamespace(id="benchmark"),
+        strategy=SimpleNamespace(id="strategy", meta={"artifact_id": "s"}),
+        comparator=SimpleNamespace(id="benchmark", meta={"artifact_id": "b"}),
+        m={"calendar": None, "run_id": fb.RUN_ID},
+        claim=fb.base_claim(),
+        artifacts={key: {"status": "verified", "sha256_actual": key * 64} for key in ("s", "b")},
         tol={"metric_abs": 0.0005, "concentration_max": 0.5},
         P=252,
     )
