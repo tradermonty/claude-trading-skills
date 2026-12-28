@@ -91,7 +91,8 @@ SCOPE_KEYS = (
     "cost_basis",
     "benchmark",
 )
-LEAVE_ONE_OUT = ("calendar_year",)
+LEAVE_ONE_OUT = ("calendar_year", "stress_window", "top_episodes")
+MAX_TOP_EPISODES = 50
 TOP_LEVEL = {
     "schema",
     "schema_version",
@@ -104,6 +105,7 @@ TOP_LEVEL = {
     "series",
     "stress_windows",
     "leave_one_out",
+    "top_episode_k",
     "trial_history",
     "fills",
     "episodes",
@@ -975,6 +977,14 @@ def validate_manifest(obj):
         "upstream_evidence": _upstream(c, obj.get("upstream_evidence", [])),
         "full_audit_evidence": _full_audit(c, obj.get("full_audit_evidence")),
     }
+    k = obj.get("top_episode_k")
+    if "top_episodes" in m["leave_one_out"]:
+        if type(k) is not int or not 1 <= k <= MAX_TOP_EPISODES:
+            c.err("top_episode_k", f"top_episodes requires an integer from 1 to {MAX_TOP_EPISODES}")
+        else:
+            m["top_episode_k"] = k
+    elif "top_episode_k" in obj:
+        c.err("top_episode_k", "only valid with top_episodes in leave_one_out")
     _cross_refs(c, m)
     m["errors"] = c.errors
     m["unknown_fields"] = sorted(k for k in obj if isinstance(k, str) and k not in TOP_LEVEL)[:20]

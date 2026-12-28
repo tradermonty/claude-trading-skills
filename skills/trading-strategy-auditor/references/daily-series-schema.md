@@ -54,4 +54,8 @@ Header `date,symbol,side,quantity,price,fees,decision_date`. `side` is `buy`, `s
 
 ## Episodes and distributions CSV
 
-Episodes: `entry_date,exit_date`. Distributions: `date,amount_per_unit`.
+For episodes, supply `auditor_episodes.csv` from `rebound-episode-analyzer` or a standalone CSV with the exact header `entry_date,exit_date` and ISO dates. Register it as an `episodes_csv` artifact and reference its ID in `episodes`. For the rebound export, the dates denote first fill and recovery. The other episode report contains different columns and cannot serve as this input.
+
+A7 ranks complete intervals within the claim through `as_of`. It excludes the return dated on the entry close and includes the return dated on the exit close. Both closes must be observed, with the anchor allowed as the entry. Intervals may touch at one close. Same-day entries and exits contain no daily return, so the auditor counts them separately and skips them. Duplicate or overlapping return intervals prevent ranking. Disjoint intervals keep returns from being counted twice but cannot guarantee statistical independence. See the [example](manifest-schema.md#optional-a7-sensitivity).
+
+Distributions use the header `date,amount_per_unit`.

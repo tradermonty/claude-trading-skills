@@ -83,17 +83,24 @@ For Quick Review without Python, follow `references/quick-review.md`.
 
 `audit.json` is the source of truth. Read in this order: `disposition`, every entry of `blocking_reasons`, `missing_evidence`, then `next_actions`. The `checks` array holds one record per check with probe-level detail. A PASS on A2 `declared_clock` or A3 `dividend_treatment` means "declared and internally consistent; not independently verified". `trade_authorization` is always `NOT_AUTHORIZED`.
 
-### Does one year carry the result?
+### Does one year, crisis or rebound carry the result?
 
-The A7 `concentration` probe looks at the top 5 days and the top month, so a gain spread over one good year passes it. Add this top-level key to the manifest to leave out each calendar year in turn, on the same dates for both series:
+A hedge might stay within its drawdown limit only because it worked during a single crisis. To check that possibility, add the desired options at the top level of the audit manifest. The example assumes the manifest already declares `stress_windows` and references an episodes CSV.
 
 ```json
-"leave_one_out": ["calendar_year"]
+{
+  "leave_one_out": ["calendar_year", "stress_window", "top_episodes"],
+  "top_episode_k": 2
+}
 ```
 
-The report then shows, for each year left out, the sessions left, both returns and their difference, both maximum drawdowns and the year's share of the total excess. The probe `leave_one_year_out` is WARN when the lead over the comparator is gone without some year. With fewer than 126 sessions left a year is `not tested`, which is not a pass.
+- `calendar_year` removes each year separately. This can reveal a gain spread over many days in just one year.
+- `stress_window` removes each declared crisis separately, including both boundary dates. Each window needs at least five paired sessions. Treat windows selected after seeing the results as exploratory.
+- `top_episodes` removes the highest contributor first, then the top two together. Set `top_episode_k` (1–50) before inspecting the results and omit it when this option is off. Use `auditor_episodes.csv` from `rebound-episode-analyzer` or a standalone `entry_date,exit_date` file. Each episode runs from the entry close through the exit close, excluding the return on the entry date. Returns may not overlap. Ranking by realized daily excess makes this analysis exploratory.
 
-This is a sensitivity on masked returns, not a rerun: the sessions around the gap are joined, and positions are not rebuilt. It never changes the disposition, and without the key the report is unchanged.
+Read the A7 tables alongside the full sample. Compare the return lead, both Sharpe ratios, the primary improvement against its minimum and the strategy drawdown against its limit. A missing ratio is undefined. Fewer than 126 sessions left means the comparison is untested.
+
+The auditor removes the same dates from both series and compounds the remaining returns across gaps. Positions are never rebuilt. These sensitivity checks leave the original blockers and disposition intact. Omit `leave_one_out` and `top_episode_k` for the original report. See the [worked manifest example](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/trading-strategy-auditor/references/manifest-schema.md#optional-a7-sensitivity).
 
 ## 7. Tips & Best Practices
 

@@ -172,8 +172,12 @@ def _md_scope_lines(report):
     return [""] + lines if lines else []
 
 
-LEAVE_ONE_OUT_TITLE = "Leave one calendar year out"
-LEAVE_ONE_OUT_HEAD = (
+_SENSITIVITIES = {
+    "leave_one_year_out": ("Leave one calendar year out", "years", "year"),
+    "leave_one_stress_window_out": ("Leave one stress window out", "windows", "window"),
+    "leave_top_episodes_out": ("Leave out the top contributing episodes", "prefixes", "k"),
+}
+_RETURN_HEAD = (
     "Left out",
     "Sessions left",
     "Strategy return",
@@ -184,7 +188,7 @@ LEAVE_ONE_OUT_HEAD = (
     "Comparator max drawdown",
     "Share of total excess",
 )
-_LEAVE_ONE_OUT_KEYS = (
+_RETURN_KEYS = (
     "strategy_return",
     "comparator_return",
     "return_difference",
@@ -192,41 +196,130 @@ _LEAVE_ONE_OUT_KEYS = (
     "strategy_max_drawdown",
     "comparator_max_drawdown",
 )
+_RISK_HEAD = (
+    "Left out",
+    "Sessions removed",
+    "Summed daily excess",
+    "Strategy Sharpe",
+    "Comparator Sharpe",
+    "Primary improvement",
+    "Meets minimum",
+    "Within drawdown limit",
+    "Changes or limitations",
+)
 
 
 def _percent(value, missing):
     return missing if value is None else pct(value)
 
 
-def _leave_one_out(report):
-    """Return (note, table rows) of the diagnostic, or None when the report does not hold it."""
-    for _check, probe in _check_rows(report):
-        if probe and probe["id"] == "leave_one_year_out" and probe["observed"]:
-            obs = probe["observed"]
-            break
-    else:
-        return None
+def _left_out(row, key):
+    name = f"Top {row[key]}" if key == "k" else row[key]
+    if row.get("start") and row.get("end"):
+        prefix = "adding " if key == "k" else ""
+        return f"{name} ({prefix}{row['start']} to {row['end']})"
+    return name
+
+
+def _risk_cells(row, obs, missing):
+    def number(key):
+        value = row.get(key)
+        return missing if value is None else f"{value:.6g}"
+
+    answers = {None: missing, True: "yes", False: "no"}
+    within = answers[row.get("within_drawdown_limit")]
+    removed = row.get("sessions_removed", 0)
+    notes = list(row.get("changes", []))
+    if row.get("reason"):
+        notes.append(row["reason"])
+    return [
+        removed if removed is not None else "n/a",
+        _percent(row.get("paired_excess"), missing),
+        number("strategy_sharpe"),
+        number("comparator_sharpe"),
+        number("primary_improvement"),
+        answers[row.get("meets_minimum")],
+        "not declared" if obs["max_drawdown_limit"] is None else within,
+        ", ".join(notes) or ("none" if row.get("tested", True) else "not tested"),
+    ]
+
+
+def _sensitivity_tables(obs, rows, key):
     full = obs["full_sample"]
-    rows = [["none", full["sessions"]] + [_percent(full[k], "") for k in _LEAVE_ONE_OUT_KEYS]]
-    rows[0].append("")
-    for row in obs["years"]:
-        cells = [_percent(row[k], "not tested") for k in _LEAVE_ONE_OUT_KEYS]
-        share = _percent(row["share_of_total_excess"], "undefined")
-        rows.append([row["year"], row["sessions_left"], *cells, share])
-    note = (
-        f"{' vs '.join(obs['pair'])}. This is a {obs['label']}. It never changes the disposition."
+    returns, risk = [], []
+    for row in [full, *rows]:
+        name = "none" if row is full else _left_out(row, key)
+        sessions = row.get("sessions_left", row.get("sessions"))
+        missing = "undefined" if row.get("tested", True) else "not tested"
+        cells = [_percent(row.get(k), missing) for k in _RETURN_KEYS]
+        share = "" if row is full else _percent(row.get("share_of_total_excess"), "undefined")
+        returns.append([name, sessions if sessions is not None else "n/a", *cells, share])
+        if "primary_metric" in obs:  # Older calendar-year reports have only the return table.
+            risk.append([name, *_risk_cells(row, obs, missing)])
+    yield _RETURN_HEAD, returns
+    if risk:
+        yield _RISK_HEAD, risk
+
+
+def _sensitivity_notes(obs):
+    yield f"{' vs '.join(obs['pair'])}. This is a {obs['label']}. It never changes the disposition."
+    if "primary_metric" not in obs:
+        return
+    scope = "Exploratory. " if obs["exploratory"] else ""
+    yield scope + obs["method"]
+    if obs.get("top_episode_k") is not None:
+        yield (
+            f"Remove up to {obs['top_episode_k']} ranked episodes cumulatively. "
+            "Dates identify the episode added at each step. The share covers all removed episodes."
+        )
+        if obs.get("episodes_excluded") or obs.get("zero_duration_episodes"):
+            yield (
+                f"Episodes skipped outside the audit period: {obs['episodes_excluded']}. "
+                f"Same-day episodes with no daily return: {obs['zero_duration_episodes']}."
+            )
+    minimum = obs["min_worthwhile_improvement"]
+    metric = obs["primary_metric"].replace("_", " ")
+    direction = obs["direction"].replace("_", " ")
+    limit = _percent(obs["max_drawdown_limit"], "not declared")
+    yield (
+        f"At least {obs['minimum_sessions_left']} sessions must remain. "
+        f"Annualization uses {obs['periods_per_year']} sessions. "
+        f"Lead cutoff {pct(obs['metric_abs'])}. Strategy drawdown limit {limit}. "
+        f"Primary improvement in {metric} ({direction}) uses a minimum of {minimum:g} "
+        "(decimal units except for Sharpe). These are point estimates, without retesting intervals."
     )
-    return note, rows
+    refs = ", ".join(f"{x['artifact_id']} ({_short(x['sha256'])})" for x in obs["evidence_refs"])
+    yield f"Run {obs['run_id']}. Evidence (IDs and SHA-256 prefixes) {refs or 'unavailable'}."
+
+
+def _sensitivity_sections(report):
+    """Share the same notes and both tables across Markdown and static HTML."""
+    for _, probe in _check_rows(report):
+        if not probe or probe["id"] not in _SENSITIVITIES:
+            continue
+        title, collection, key = _SENSITIVITIES[probe["id"]]
+        obs = probe["observed"]
+        if not obs:
+            yield title, [probe["reason"]], []
+            continue
+        rows = obs.get(collection, [])
+        notes = list(_sensitivity_notes(obs))
+        if not rows:
+            notes.append(probe["reason"])
+        tables = _sensitivity_tables(obs, rows, key) if obs.get("full_sample") else []
+        yield title, notes, tables
 
 
 def _md_leave_one_out(report):
-    found = _leave_one_out(report)
-    if found is None:
-        return []
-    note, rows = found
-    out = ["", f"## {LEAVE_ONE_OUT_TITLE}", "", md_escape(note), ""]
-    out += ["| " + " | ".join(LEAVE_ONE_OUT_HEAD) + " |", "|---" * len(LEAVE_ONE_OUT_HEAD) + "|"]
-    return out + ["| " + " | ".join(md_escape(x) for x in row) + " |" for row in rows]
+    out = []
+    for title, notes, tables in _sensitivity_sections(report):
+        out += ["", f"## {title}"]
+        for note in notes:
+            out += ["", md_escape(note)]
+        for head, rows in tables:
+            out += ["", "| " + " | ".join(head) + " |", "|---" * len(head) + "|"]
+            out += ["| " + " | ".join(md_escape(x) for x in row) + " |" for row in rows]
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -315,16 +408,18 @@ def _html_checks(report):
 
 
 def _html_leave_one_out(report):
-    found = _leave_one_out(report)
-    if found is None:
-        return []
-    note, rows = found
-    out = [f"<h2>{h(LEAVE_ONE_OUT_TITLE)}</h2>", f"<p>{h(note)}</p>", "<table><tr>"]
-    out += [f"<th>{h(x)}</th>" for x in LEAVE_ONE_OUT_HEAD] + ["</tr>"]
-    for row in rows:
-        cells = "".join(f"<td>{h(x)}</td>" for x in row)
-        out.append(f'<tr data-left-out="{h(row[0])}">{cells}</tr>')
-    return out + ["</table>"]
+    out = []
+    for title, notes, tables in _sensitivity_sections(report):
+        out.append(f"<h2>{h(title)}</h2>")
+        out += [f"<p>{h(note)}</p>" for note in notes]
+        for head, rows in tables:
+            out.append('<div style="overflow-x:auto"><table><tr>')
+            out += [f"<th>{h(x)}</th>" for x in head] + ["</tr>"]
+            for row in rows:
+                cells = "".join(f"<td>{h(x)}</td>" for x in row)
+                out.append(f'<tr data-left-out="{h(row[0])}">{cells}</tr>')
+            out.append("</table></div>")
+    return out
 
 
 def _html_missing(report):

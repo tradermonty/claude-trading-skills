@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `trading-strategy-auditor` — A7 can now remove each crisis window or the top 1 through K contributing episodes from both series. The report compares Sharpe ratios and shows whether the strategy still meets its drawdown limit and minimum improvement target. (#1338)
 - Promote Trade Performance Coach after rechecking its six applicable verification axes. Stockbee Setup Fluency Trainer remains in beta with a new JSON output schema and per-symbol price coverage in update reports (Refs #196).
 
 - trading-strategy-auditor: the optional manifest key `leave_one_out: ["calendar_year"]` leaves out each calendar year in turn, on the same dates for the strategy and the comparator, and reports the sessions left, returns, drawdowns and the year's share of the excess. A gain earned evenly over one year of three passes the A7 `concentration` probe (top 5 days 2.0%, top month 9.1%); the new `leave_one_year_out` probe shows that nothing is left without that year. It is a sensitivity, not a rerun, and never changes the disposition. Fewer than 126 sessions left is not tested. Reports without the key are unchanged (Refs #1338).

@@ -15,10 +15,36 @@ The manifest is UTF-8 JSON (a BOM is tolerated). Duplicate keys, `NaN`, `Infinit
 | `artifacts` | array of evidence files |
 | `series` | array of daily series |
 | `stress_windows` | `[{id, label, start, end}]`, non-overlapping |
-| `leave_one_out` | optional list, empty by default. `["calendar_year"]` adds the A7 `leave_one_year_out` sensitivity. Any other value is a manifest error. See [audit-checklist.md](audit-checklist.md) |
+| `leave_one_out` | optional list of `calendar_year`, `stress_window`, `top_episodes` in any combination. Repeated names run once. Omitted, null or empty runs none. Other names are invalid |
+| `top_episode_k` | integer from 1 to 50, required only for `top_episodes`. Omit it otherwise |
 | `trial_history`, `fills`, `episodes`, `distributions` | null or `{"artifact_id": id}` |
 | `upstream_evidence` | `[{artifact_id, kind, expected, accepted_gate_flags}]`. `kind` is one of `backtest_expert_assessment`, `manifoldbt_run`, `research_panel_check`, `residual_edge_report`, `edge_strategy_review`, `quant_research_plan`. `expected` pins the producer's identity (`check_hash` or `input_hash` for a panel, `draft_id` and `draft_artifact_id` for a design review). `accepted_gate_flags` counts only when `claim.provenance.accepted_gate_flags.fixed_before_testing` is true. See [upstream-adapters.md](upstream-adapters.md) |
 | `full_audit_evidence` | null or an object: `frozen_rules_artifact`, `code_artifact`, `code_ref` (`{repo, commit}`), `environment_artifact`, `data_artifacts`, `seeds`, and the id lists `replay`, `perturbation`, `sensitivity`. An id listed under `replay`, `perturbation` or `sensitivity` must also be an artifact with the matching role. A full audit is reached only when every item is present and bound. See [audit-checklist.md](audit-checklist.md) |
+
+## Optional A7 sensitivity
+
+For a working example, copy the `assets/examples/standard-hold` folder and save the following as `episodes.csv` beside the copied manifest.
+
+```csv
+entry_date,exit_date
+2024-04-12,2024-04-19
+2024-04-19,2024-04-26
+```
+
+Append an artifact to the existing `artifacts` array with ID `periods`, path `episodes.csv`, role `episodes_csv`, scope `{"run_id":"run-unit-001"}` and the file's actual SHA-256 in `sha256`. Match the scope to the manifest’s `run_id` when adapting this example. Add or replace these top-level fields in the copied manifest, keeping both series and their artifacts.
+
+```json
+{
+  "leave_one_out": ["stress_window", "top_episodes"],
+  "stress_windows": [
+    {"id": "march", "label": "March stress", "start": "2024-03-04", "end": "2024-03-08"}
+  ],
+  "episodes": {"artifact_id": "periods"},
+  "top_episode_k": 2
+}
+```
+
+If selecting this window after seeing the results, set `claim.provenance.stress_windows.fixed_before_testing` to `false`. Run the audit on the copy. Of the original 260 returns, 255 remain after removing the March window alone. The higher-contributing April episode ends on April 26. Removing that episode leaves 255 returns, then removing both leaves 250. See the [masking and ranking rules](audit-checklist.md#optional-a7-sensitivity).
 
 ## `claim`
 
