@@ -6,7 +6,7 @@ import hashlib
 import json
 import math
 import re
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 IDENT = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
@@ -219,6 +219,7 @@ def check_plan(plan):
 
 
 def check_review(review, plan):
+    """Validate the review and return the inclusive signal window and exclusive deadline."""
     _fields(review, "schema plan_sha256 as_of looks_tested records metrics", "review")
     require(review["schema"] == "forward_test_review/1.0", "unknown review schema")
     _match(review["plan_sha256"], SHA, "plan_sha256")
@@ -227,6 +228,8 @@ def check_review(review, plan):
     start = day(design["observation_start"], "observation_start")
     as_of = day(review["as_of"], "as_of")
     require(as_of >= start, "as_of is before the observation start")
+    deadline = start + timedelta(weeks=design["sampling"]["max_weeks"])
+    last_signal_day = min(as_of, deadline - timedelta(days=1))
     _whole(review["looks_tested"], 0, len(design["test"]["looks"]), "looks_tested")
     require(isinstance(review["records"], list), "records: expected a list")
     seen = set()
@@ -240,7 +243,9 @@ def check_review(review, plan):
             _text(name, "records")
         require(signal not in seen, f"duplicate signal {signal}")
         seen.add(signal)
-        require(start <= day(when, signal) <= as_of, f"{signal}: date outside the observation")
+        require(
+            start <= day(when, signal) <= last_signal_day, f"{signal}: date outside the observation"
+        )
         require(status in STATUSES, f"{signal}: status must be one of {', '.join(STATUSES)}")
         if status == "closed":
             _number(outcome, -1e12, 1e12, f"{signal}: outcome")
@@ -252,3 +257,4 @@ def check_review(review, plan):
     for name, value in review["metrics"].items():
         if value is not None:
             _number(value, -1e12, 1e12, f"metrics.{name}")
+    return start, last_signal_day, deadline

@@ -130,20 +130,18 @@ def _research_state(plan, review, means, deadline):
 def make_review(plan, review):
     check_plan(plan)
     require(plan["looks"], f"a {plan['status']} plan has no look to review")
-    check_review(review, plan)
+    start, last_signal_day, deadline = check_review(review, plan)
     design = plan["design"]
-    start, as_of = day(design["observation_start"], "start"), day(review["as_of"], "as_of")
     rows, metrics = review["records"], review["metrics"]
     coverage = _coverage(rows)
-    windows = _windows(rows, start, as_of, design["coverage"]["window_weeks"])
+    windows = _windows(rows, start, last_signal_day, design["coverage"]["window_weeks"])
     means = _events(rows)
     state, reasons = _blockers(design, metrics, coverage, windows)
     tested = None
     if state is None:
-        deadline = start + timedelta(weeks=design["sampling"]["max_weeks"])
         state, reason, tested = _research_state(plan, review, means, deadline)
         reasons = [reason]
-    weeks = ((as_of - start).days + 1) / 7
+    weeks = ((last_signal_day - start).days + 1) / 7
     goals = _objectives(design, metrics)
     met = [goal["state"] for goal in goals]
     overall = "UNMET" if "UNMET" in met else "MET" if set(met) == {"MET"} else "NOT_REPORTED"

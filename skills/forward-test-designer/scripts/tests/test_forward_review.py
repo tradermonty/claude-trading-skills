@@ -77,6 +77,20 @@ def test_deadline(plan):
     assert check(plan, rows(50, 0.8), as_of=late)["research_state"] == "TOO_FEW_OBSERVATIONS"
 
 
+@pytest.mark.parametrize("when", ["2026-03-23", "2026-06-05"])
+def test_late_signals_cannot_supply_a_look(plan, when):
+    with pytest.raises(ValueError, match="outside the observation"):
+        check(plan, rows(100, 5, day=when), as_of="2026-06-06")
+
+
+def test_late_review_uses_only_the_planned_window(plan):
+    records = rows(100, 5, day="2026-03-22")
+    result = check(plan, records, as_of="2026-06-06")
+    assert result["research_state"] == "EFFECT_SUPPORTED"
+    assert result["elapsed_weeks"] == 10
+    assert len(result["windows"]) == 5
+
+
 def test_risk_limit_comes_first(plan):
     result = check(plan, rows(50, 2), drawdown=15.1)
     assert result["research_state"] == "STOP_RISK_LIMIT" and result["test"] is None

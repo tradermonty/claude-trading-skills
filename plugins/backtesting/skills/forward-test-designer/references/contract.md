@@ -45,7 +45,7 @@ For s = 4, d = 0.5, one-sided 5% and 80% power this is (1.645 + 0.842)² × 64 =
 
 ## Review file
 
-Copy [review.json](../assets/review.json). `plan_sha256` ties it to one plan. `looks_tested` is the value from the previous review, 0 at first. `metrics` holds the declared risk and operating metrics. Each record is `[signal_id, date, event_id, status, outcome]`. List every signal the frozen rules produce, also those nobody acted on.
+Copy [review.json](../assets/review.json). `plan_sha256` ties it to one plan. `looks_tested` is the value from the previous review, 0 at first. `metrics` holds the declared risk and operating metrics. Each record is `[signal_id, date, event_id, status, outcome]`. List every signal the frozen rules produce, also those nobody acted on. Use the signal date. The window starts on `observation_start` and lasts exactly `max_weeks` weeks. A record after `as_of` or outside this window invalidates the review. A later review can summarize signals from the original window without extending it.
 
 | Status | Meaning |
 |---|---|
