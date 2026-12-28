@@ -1098,6 +1098,32 @@ skills:
   - finviz_url
   - filter_codes
   workflows: []
+- id: forward-test-designer
+  display_name: Forward Test Designer
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Plan a forward test before it starts. Estimate the independent trades and calendar time needed
+    to detect a worthwhile effect, check error rates with a seeded simulation and fix looks and stop rules.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Forward test design with effect, spread, signal frequency and clustering, and recorded signals for a review
+  inputs:
+  - forward_test_design
+  - recorded_signals
+  outputs:
+  - forward_test_plan
+  - forward_test_review
+  workflows: []
 - id: ftd-detector
   display_name: FTD Detector
   category: market-regime
