@@ -111,6 +111,7 @@ testpaths = [
     "skills/exposure-coach/scripts/tests",
     "skills/failed-rally-screener/scripts/tests",
     "skills/finviz-screener/scripts/tests",
+    "skills/forward-test-designer/scripts/tests",
     "skills/ftd-detector/scripts/tests",
     "skills/futures-position-sizer/scripts/tests",
     "skills/fxmacrodata-calendar/scripts/tests",

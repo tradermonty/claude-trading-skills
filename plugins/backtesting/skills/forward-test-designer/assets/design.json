@@ -1,0 +1,64 @@
+{
+  "schema": "forward_test_design/1.0",
+  "plan_id": "demo-1336",
+  "revision_id": "demo-1336-revision",
+  "strategy_version": "1.0",
+  "data_version": "fictional-signals-v1",
+  "prepared_on": "2026-01-05",
+  "observation_start": "2026-01-12",
+  "outcomes_seen": false,
+  "amendment_reason": null,
+  "hypothesis": "The fictional entry rule earns more per trade than the benchmark over the same days.",
+  "comparator": {
+    "description": "Benchmark return over the holding days of the same trade",
+    "design": "paired_difference"
+  },
+  "outcome": {
+    "name": "Trade return minus benchmark return",
+    "unit": "percent per trade",
+    "basis": "net of commissions, spread and slippage"
+  },
+  "test": {
+    "alternative": "greater",
+    "alpha": 0.05,
+    "power": 0.8,
+    "strategies_tested": 1,
+    "looks": [0.5, 1]
+  },
+  "effects": {
+    "worthwhile": 0.5,
+    "weaker": 0.25,
+    "historical": 0.8
+  },
+  "history": {
+    "independent_events": 120,
+    "spread": 4.0,
+    "periods": [
+      {"start": "2019-01-01", "end": "2024-12-31", "used_for_selection": true}
+    ]
+  },
+  "sampling": {
+    "signals_per_week": 10,
+    "cluster_size": 3,
+    "correlation": 0.5,
+    "cluster_rule": "Signals within five sessions of each other",
+    "complete_rate": 0.95,
+    "max_weeks": 130
+  },
+  "coverage": {
+    "minimum_complete_rate": 0.9,
+    "window_weeks": 13
+  },
+  "risk_limits": [
+    {"metric": "drawdown_percent", "at_most": 15}
+  ],
+  "operating_objectives": [
+    {"metric": "monthly_net_percent", "direction": "at_least", "target": 1.0}
+  ],
+  "reopen_when": [
+    "The data vendor corrects prices that change at least one signal",
+    "A new hypothesis with its own journal revision exists"
+  ],
+  "simulations": 4000,
+  "seed": 1336
+}

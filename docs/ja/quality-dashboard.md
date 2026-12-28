@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | 実行可能・テストあり | 実行可能・テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 93 | 64 | 18 | 3 | 88 | 88 | 0 |
+| 94 | 64 | 18 | 3 | 89 | 89 | 0 |
 
 「知識のみ」はカタログの分類です。実行可能なスキルにはテストとパッケージ初期化用ファイルを除くPython コードがあります。テストの有無は `scripts/tests/` または `tests/` 直下の `test_*.py` で判定します。合否はこの集計に含めません。
 
@@ -27,7 +27,7 @@ generated: true
 
 - 全体カバレッジ目標: 75.0%
 - 全体カバレッジ下限: 75.0%
-- テストがある実行可能スキルの割合: 100.0% (88/88)
+- テストがある実行可能スキルの割合: 100.0% (89/89)
 - 許容失敗: 0 (目標 0)
 
 ## E2E リプレイ
@@ -43,7 +43,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 48 |
+| オフライン（外部データなし） | 49 |
 
 ## ベータパイプライン
 
@@ -106,6 +106,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Exposure Coach** (`exposure-coach`) | 本番 | はい | はい | 84.0% |
 | **Failed Rally Screener** (`failed-rally-screener`) | その他 (experimental) | はい | はい | 91.1% |
 | **Finviz Screener** (`finviz-screener`) | 本番 | はい | はい | 97.1% |
+| **Forward Test Designer** (`forward-test-designer`) | その他 (experimental) | はい | はい | not yet measured |
 | **FTD Detector** (`ftd-detector`) | 本番 | はい | はい | 90.6% |
 | **Futures Position Sizer** (`futures-position-sizer`) | 本番 | はい | はい | 94.4% |
 | **FXMacroData Calendar** (`fxmacrodata-calendar`) | ベータ | はい | はい | 96.3% |
