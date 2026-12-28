@@ -652,16 +652,16 @@ def update_record_outcomes(
     matured = 0
 
     for record in records:
-        if only_pending and record.get("matured"):
-            continue
         symbol = normalize_symbol(record.get("symbol"))
         bars = prices_by_symbol.get(symbol)
+        if bars and record.get("update_error") == "missing_prices":
+            record.pop("update_error")
+        if only_pending and record.get("matured"):
+            continue
         if not bars:
             record["update_error"] = "missing_prices"
             skipped_no_prices += 1
             continue
-        if record.get("update_error") == "missing_prices":
-            record.pop("update_error")
         outcomes = dict(record.get("outcomes") or {})
         for horizon in horizons:
             outcomes[f"{horizon}d"] = calculate_window_outcome(record, bars, horizon)

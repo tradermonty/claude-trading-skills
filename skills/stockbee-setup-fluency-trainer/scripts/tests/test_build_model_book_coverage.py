@@ -692,6 +692,24 @@ def test_update_outcomes_missing_prices_pending_and_skip_matured():
     assert "outcomes" in done and done["outcomes"] == {}
 
 
+def test_matured_price_recovery_clears_only_missing_prices():
+    rec = bmb.make_record(cand())
+    prices = {"TEST": bars_up(n=6)}
+    bmb.update_record_outcomes([rec], prices)
+    assert rec["matured"]
+    original = json.loads(json.dumps(rec))
+
+    bmb.update_record_outcomes([rec], {}, only_pending=False)
+    bmb.update_record_outcomes([rec], {"TEST": []})
+    assert rec["update_error"] == "missing_prices"
+
+    other = dict(original, update_error="other")
+    _, stats = bmb.update_record_outcomes([rec, other], {"TEST": bars_up(n=2)})
+    assert rec == original
+    assert other["update_error"] == "other"
+    assert stats == {"updated": 0, "matured": 0, "still_pending": 0, "skipped_no_prices": 0}
+
+
 def test_update_outcomes_only_pending_false_reprocesses_matured():
     rec = bmb.make_record(cand())
     rec["matured"] = True
