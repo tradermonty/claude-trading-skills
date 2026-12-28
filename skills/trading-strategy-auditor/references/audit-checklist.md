@@ -61,7 +61,9 @@ Origins are in brackets. A probe that needs an imported file stays `NOT_TESTED` 
 | A6 | `deflated_sharpe` | optional (advancement with `min_dsr`) | Bailey and Lopez de Prado. Needs a complete ledger and at least 30 returns. The effective trial count is bounded to 2 or more and no more than the raw count; the raw count is labelled a conservative upper bound. Annualized trial Sharpes are divided by the square root of the periods per year. Identical trial Sharpes leave nothing to deflate: NOT_TESTED, never a DSR value |
 | A7 | `sensitivity_variants` | advancement | no variant may flip the sign, and at least 80% of the variants (`fragility_share_min`) must meet the minimum improvement. Needs a predeclared grid (`predeclared_grid` and `sensitivity_grid` provenance). The imported base must match the recomputed improvement |
 | A7 | `concentration` | advancement | share of the total paired excess from the top 5 days and from the top calendar month, each at most `concentration_max` (0.5) |
-| A7 | `leave_one_year_out` | info | only with `leave_one_out: ["calendar_year"]`; see below. It never changes a status or the disposition |
+| A7 | `leave_one_year_out` | info | remove each calendar year separately |
+| A7 | `leave_one_stress_window_out` | info | remove each declared stress window separately |
+| A7 | `leave_top_episodes_out` | info | remove the highest contributor, then the top two, and so on through K |
 | A7 | `ml_ablation` | advancement if `has_ml_component` | needs an ablation variant |
 | A7 | `residual_sensitivity` | info | residual-edge model variants, shown as untrusted text |
 | A8 | `exposure_matched_control` | advancement | the paired interval of the strategy against the control. A control the strategy does not beat is `explained_by_simpler_control` (HOLD). Returns identical to the control never support a timing claim |
@@ -73,30 +75,37 @@ Origins are in brackets. A probe that needs an imported file stays `NOT_TESTED` 
 | A10 | `incremental` | advancement | paired interval of the portfolio with the candidate against the base portfolio |
 | A10 | `hedge_split` | testability for hedge | computed: stress benefit inside windows, annualized drag outside. Without the base portfolio the contribution is unverified. Every window and the normal period need at least 5 sessions; otherwise NOT_TESTED with `stress_window_unobserved` |
 
-## Leave one calendar year out
+## Optional A7 sensitivity
 
-`concentration` looks at days and one month, so a gain spread over a single year passes it. With `leave_one_out: ["calendar_year"]` in the manifest, each calendar year is removed in turn, on the same dates from the strategy and the comparator. Years are taken by calendar date, so the first and last may be partial; `sessions_removed` shows their size.
+A hedge may protect the portfolio during only one crisis. A strategy may earn its entire lead in one year without triggering the top-day or top-month concentration check. Use the [manifest options](manifest-schema.md#optional-a7-sensitivity) to see what remains. Each diagnostic starts with the same verified strategy and comparator and removes the **same return dates** from both. Requesting several diagnostics keeps their masks separate.
 
-This is a sensitivity on masked returns, not a rerun. The sessions around the gap are joined and compounded as if consecutive, so positions, capital and signals that would have carried across it are not rebuilt, and a drawdown can span the gap.
+### Which dates are removed?
 
-| Field | Meaning |
+- **Calendar years** (`calendar_year`). Leave out one calendar year at a time, including partial first and last years. A return belongs to the year of its end date.
+- **Crisis windows** (`stress_window`). Remove each `stress_windows` interval from start through end, inclusive. The manifest rejects overlapping windows, including shared end dates. Each window must be within the claim through `as_of` and cover at least five paired sessions. A window is exploratory unless `claim.provenance.stress_windows.fixed_before_testing` is true. The auditor cannot verify when the dates were chosen.
+- **Ranked episodes** (`top_episodes`). Fix `top_episode_k` and the [episode boundaries](daily-series-schema.md#episodes-and-distributions-csv) before inspecting outcomes. Rank the eligible episodes once by descending **signed sum** of daily strategy returns minus comparator returns. Round only the ranking score to 12 decimal places and break ties by earlier entry and then earlier exit. Keep zero and negative contributions in the ranking. For each k from 1 to K remove the union of the first k episodes. Start after each entry close and include its exit close. Adjacent episodes may share a close but never a return. If episodes overlap or lack usable boundaries, the auditor cannot establish a ranking. If fewer than K episodes qualify, missing ranks are untested. Ranking depends on realized returns, so the result is always exploratory.
+
+### Reading the comparison
+
+The auditor compounds retained returns in their original order as consecutive sessions. A drawdown can span a gap. For example, two 10% losses separated by a full recovery become a 19% drawdown when the recovery is removed. This calculation leaves signals, positions and capital decisions as recorded. A full stateful rerun would require rebuilding them and providing separate evidence.
+
+| Measure | Interpretation |
 |---|---|
-| `sessions_left` | return sessions that remain; below 126 (the `paired_inputs` minimum) the year is not tested and its figures are null |
-| `strategy_return`, `comparator_return`, `return_difference` | compounded over the sessions left, strategy minus comparator |
-| `annualized_difference` | the same with each side annualized geometrically over the sessions left |
-| `strategy_max_drawdown`, `comparator_max_drawdown` | on the joined path |
-| `paired_excess` | sum of the daily differences over the sessions left |
-| `share_of_total_excess` | sum for the removed year over the sum for the full sample, as in `concentration`; null when that total is not positive. Above 100% means the other years lost |
+| `sessions_removed`, `sessions_left` | compare with the original return count in `full_sample`. The comparison requires at least 126 remaining sessions |
+| `strategy_return`, `comparator_return`, `return_difference` | compound each retained series, then subtract the comparator's return from the strategy's |
+| `annualized_difference` | raise each cumulative growth factor to the power P/n before subtracting. P is 365 for `all_days` or 252 otherwise. The retained count is n |
+| `strategy_max_drawdown`, `comparator_max_drawdown` | positive peak-to-trough losses on the joined paths, including the initial anchor |
+| Sharpe ratios | mean daily return divided by sample standard deviation and multiplied by √P, with a zero risk-free rate. An undefined ratio is null |
+| `paired_excess` | signed sum of daily differences over the retained sessions. Compounding can give a different sign |
+| `share_of_total_excess` | sum of daily differences on the removed dates divided by the full sum. A full sum of 1e-12 or less leaves the share undefined. Shares can exceed 100% when other dates lost money |
+| Primary improvement | strategy minus comparator for `higher_is_better`, reversed for `lower_is_better`. As in A5, `cagr` uses P/n here and `mean_excess_return` uses P times mean daily excess |
+| Thresholds | check the primary point estimate against `min_worthwhile_improvement` and the strategy's drawdown against `risk_limits.max_drawdown` when declared. Equality meets the minimum and stays within the drawdown limit, allowing 1e-12 for rounding. Compare both outcomes with the full sample |
 
-A lead counts as gone when the paired excess or the return difference is above `metric_abs` in the full sample and at or below it without the year.
+A return lead requires `paired_excess` or `return_difference` above `metric_abs` plus 1e-12 for numerical noise. Check each measure separately. The year probe reports WARN if any year removes a lead and lists those years in `years_the_lead_depends_on`. Otherwise it reports NOT_TESTED when the full sample has no lead or a year cannot be tested. PASS only describes the lead that survived the exclusions.
 
-| Status | Meaning |
-|---|---|
-| WARN | the lead is gone without at least one year, listed in `years_the_lead_depends_on` |
-| NOT_TESTED | no year removes the lead, but at least one could not be tested; or there is no lead in the full sample; or the series are not verified and aligned |
-| PASS | every year was left out and some lead remained. How much is in the table; it is not evidence of robustness |
+The stress-window and ranked-episode probes report WARN if an exclusion removes a lead or changes a defined threshold comparison in either direction. A warning takes priority over an untested exclusion. Without a warning, an unavailable mask, undefined primary improvement or absence of a full-sample lead gives NOT_TESTED. Otherwise the probe reports PASS. The year probe retains its original lead-only rule.
 
-The status looks at the return lead only, also when `primary_metric` is a drawdown or a Sharpe ratio.
+These point comparisons never recompute bootstrap intervals, apply stop rules again, or change the original status, blockers or disposition. The existing manifest, input validation and A9 stress-window rules still apply independently.
 
 ## Full Audit evidence checklist
 

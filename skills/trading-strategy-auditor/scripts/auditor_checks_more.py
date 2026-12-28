@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import math
 
+import auditor_checks_periods as periods
 import auditor_checks_stats as cs
 import auditor_checks_years as cy
+from auditor_ctx import MIN_STRESS_DAYS
 from auditor_probe import B, make_probe
 from auditor_series import compound, mean, product, window_returns
 
@@ -43,6 +45,10 @@ def check_a7(ctx):
     ]
     if "calendar_year" in ctx.m["leave_one_out"]:
         probes.append(cy.leave_one_year_out_probe(ctx))
+    if "stress_window" in ctx.m["leave_one_out"]:
+        probes.append(periods.stress_window_probe(ctx))
+    if "top_episodes" in ctx.m["leave_one_out"]:
+        probes.append(periods.top_episodes_probe(ctx))
     return probes
 
 
@@ -103,9 +109,6 @@ def stress_numbers(ctx, strat_v, other, windows, p):
         "outside_annualized_difference": outside,
         "largest_window_share": max(shares) if shares else None,
     }
-
-
-MIN_STRESS_DAYS = 5
 
 
 def stress_problem(nums):

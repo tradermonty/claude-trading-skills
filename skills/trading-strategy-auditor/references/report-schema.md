@@ -23,9 +23,21 @@
 | `redactions` | count of redacted substrings |
 | `trade_authorization` | always `NOT_AUTHORIZED` |
 
-With `leave_one_out: ["calendar_year"]` the A7 record holds the probe `leave_one_year_out`, whose `observed` has `label`, `pair`, `minimum_sessions_left`, `full_sample`, `years` and `years_the_lead_depends_on`; the Markdown and HTML show it as a table. Without the request nothing is added. Fields are defined in [audit-checklist.md](audit-checklist.md).
-
 Status values: `PASS`, `WARN`, `FAIL`, `NOT_TESTED`, and `NOT_APPLICABLE` at check level only.
+
+## Optional A7 sensitivity
+
+Each requested diagnostic adds one `info` probe to A7. Without a request, no diagnostic is added. Read each probe's `observed.full_sample` alongside the matching rows when available.
+
+| Manifest option | Probe | Rows in `observed` |
+|---|---|---|
+| `calendar_year` | `leave_one_year_out` | `years`, with `years_the_lead_depends_on` identifying a lost lead |
+| `stress_window` | `leave_one_stress_window_out` | `windows`, one per declared window |
+| `top_episodes` | `leave_top_episodes_out` | `prefixes`, one cumulative exclusion for each requested rank |
+
+Trace `observed.run_id`, `pair` and `evidence_refs` back to the audit and its artifact hashes. Read `method` and `exploratory` before interpreting the comparisons. For each cumulative row, `k` gives the number removed and `start` and `end` identify the newly added episode. The signed sum for that episode is `episode_excess`. The share covers all removed episodes, while performance covers the retained dates. The auditor counts out-of-period rows in `episodes_excluded` and same-day rows within the period in `zero_duration_episodes`. If no ranking can be made, the list is empty and the probe explains why.
+
+Compare `strategy_sharpe`, `comparator_sharpe`, `primary_improvement`, `meets_minimum` and `within_drawdown_limit` with the full sample. Check `tested`, `changes` and any `reason`. A null Sharpe is undefined and a null drawdown test may mean no limit was declared. Markdown and HTML show these point comparisons alongside the original audit. See the [calculation rules](audit-checklist.md#optional-a7-sensitivity).
 
 ## Disposition, first matching rule
 
