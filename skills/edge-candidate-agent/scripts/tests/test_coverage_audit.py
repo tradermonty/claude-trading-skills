@@ -194,10 +194,17 @@ def test_modules_not_evaluated_are_distinct_from_zero():
 def test_presentation_unobserved_without_ids():
     events = [("AAA", "breakout", "pivot_breakout", 90.0, adc.OUTCOME_SELECTED, 1)]
     coverage = adc.build_coverage_report(make_audit(events), skipped_modules=[], presented_ids=None)
+    adc.record_written_tickets(coverage, coverage["exports"]["expected_ids"])
     assert coverage["presentation"]["observed"] is False
-    assert coverage["presentation"]["exported_not_presented"] == [
-        adc.compute_candidate_id("AAA", "pivot_breakout", "breakout", AS_OF)
-    ]
+    # Unknown, not "every ticket was missed".
+    assert coverage["presentation"]["exported_not_presented"] is None
+
+
+def test_presentation_confirmed_empty_lists_every_ticket():
+    events = [("AAA", "breakout", "pivot_breakout", 90.0, adc.OUTCOME_SELECTED, 1)]
+    coverage = adc.build_coverage_report(make_audit(events), skipped_modules=[], presented_ids=[])
+    assert coverage["presentation"]["observed"] is True
+    assert coverage["presentation"]["exported_not_presented"] == ["edge_auto_vcp_aaa_20260220"]
 
 
 def test_presentation_observed_with_ids():
@@ -289,3 +296,173 @@ def test_flag_on_real_pipeline_surfaces_a_silent_drop(monkeypatch, ohlcv, tmp_pa
     assert coverage["zero_representation_types"]
     assert "coverage" in json.loads((out / "run_manifest.json").read_text())
     assert "Selection Coverage" in (out / "daily_report.md").read_text()
+
+
+# --- end-to-end: tickets on disk, presented ids, futures mapping ---------------
+
+NEWS_AAA = "edge_auto_news_reaction_aaa_20260220"
+NEWS_BBB = "edge_auto_news_reaction_bbb_20260220"
+
+
+def run_news(monkeypatch, ohlcv, tmp_path, symbols, *argv):
+    """Run with two news reactions of the target day, so both fill --top-research-n 2."""
+    news = tmp_path / "news.csv"
+    news.write_text(
+        "symbol,timestamp,reaction_1d\n"
+        f"{symbols[0]},2026-02-20T12:00:00Z,0.12\n"
+        f"{symbols[1]},2026-02-20T13:00:00Z,0.11\n"
+    )
+    out = tmp_path / "out"
+    rc = run_main(
+        monkeypatch,
+        *("--ohlcv", str(ohlcv), "--output-dir", str(out), "--news-reactions", str(news)),
+        *("--top-n", "0", "--top-research-n", "2", "--coverage-audit"),
+        *argv,
+    )
+    return rc, out
+
+
+def ticket_ids(out):
+    return sorted(path.stem for path in (out / "tickets").rglob("*.yaml"))
+
+
+def test_two_selections_with_one_ticket_id_fail_reconciliation(monkeypatch, ohlcv, tmp_path):
+    rc, out = run_news(monkeypatch, ohlcv, tmp_path, ["AAA", "AAA"])
+    assert rc == 0
+    coverage = json.loads((out / "coverage_audit.json").read_text())
+    exports = coverage["exports"]
+    on_disk = ticket_ids(out)
+
+    assert on_disk.count(NEWS_AAA) == 1
+    assert exports["written_ids"] == on_disk
+    # Scores by hand: 0.12/0.12*70+20 = 90 and 0.11/0.12*70+20 = 84.17.
+    assert exports["collisions"] == [
+        {"candidate_id": NEWS_AAA, "selected": 2, "scores": [90.0, 84.17]}
+    ]
+    assert coverage["reconciliation_ok"] is False
+    manifest = json.loads((out / "run_manifest.json").read_text())["coverage"]
+    assert manifest["reconciliation_ok"] is False
+    assert manifest["selected"] == len(on_disk) + 1
+    assert manifest["tickets_written"] == len(on_disk)
+    assert "Ticket overwritten" in (out / "daily_report.md").read_text()
+
+
+def test_distinct_selections_reconcile_with_the_files(monkeypatch, ohlcv, tmp_path):
+    rc, out = run_news(monkeypatch, ohlcv, tmp_path, ["AAA", "BBB"])
+    assert rc == 0
+    coverage = json.loads((out / "coverage_audit.json").read_text())
+    on_disk = ticket_ids(out)
+    assert {NEWS_AAA, NEWS_BBB} <= set(on_disk)
+    assert coverage["exports"] == {
+        "expected_ids": on_disk,
+        "written_ids": on_disk,
+        "collisions": [],
+        "missing_ids": [],
+        "unexpected_ids": [],
+    }
+    assert coverage["reconciliation_ok"] is True
+    assert coverage["totals"]["selected"] == len(on_disk)
+
+
+@pytest.mark.parametrize(
+    ("written", "missing", "unexpected"),
+    [
+        ([], ["edge_auto_vcp_aaa_20260220"], []),
+        (["edge_auto_vcp_aaa_20260220", "other"], [], ["other"]),
+    ],
+)
+def test_missing_or_unexpected_files_fail_reconciliation(written, missing, unexpected):
+    events = [("AAA", "breakout", "pivot_breakout", 90.0, adc.OUTCOME_SELECTED, 1)]
+    coverage = adc.build_coverage_report(make_audit(events), skipped_modules=[], presented_ids=None)
+    assert coverage["reconciliation_ok"] is True
+    adc.record_written_tickets(coverage, written)
+    assert coverage["exports"]["missing_ids"] == missing
+    assert coverage["exports"]["unexpected_ids"] == unexpected
+    assert coverage["reconciliation_ok"] is False
+
+
+@pytest.mark.parametrize(
+    ("content", "missed_news"),
+    [
+        (json.dumps([NEWS_AAA]), [NEWS_BBB]),
+        (f"{NEWS_AAA}\n\n  {NEWS_BBB}  \n", []),
+        ("[]", [NEWS_AAA, NEWS_BBB]),
+    ],
+)
+def test_presented_ids_in_both_formats(monkeypatch, ohlcv, tmp_path, content, missed_news):
+    presented = tmp_path / "presented"
+    presented.write_text(content)
+    rc, out = run_news(
+        monkeypatch, ohlcv, tmp_path, ["AAA", "BBB"], "--presented-ids", str(presented)
+    )
+    assert rc == 0
+    presentation = json.loads((out / "coverage_audit.json").read_text())["presentation"]
+    assert presentation["observed"] is True
+    missed = presentation["exported_not_presented"]
+    assert [item for item in missed if "news_reaction" in item] == missed_news
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("[null, {}]", "nonblank id strings"),
+        ('["  "]', "nonblank id strings"),
+        ("[oops", "cannot be read"),
+        ('["edge_auto_news_reaction_aaa_20260219"]', "not tickets of the 2026-02-20 run"),
+        (
+            f"{NEWS_AAA}\nedge_auto_news_reaction_aaa_20260219\n",
+            "not tickets of the 2026-02-20 run",
+        ),
+    ],
+    ids=["not-strings", "blank", "malformed", "previous-day", "previous-day-line"],
+)
+def test_bad_presented_ids_stop_the_run(monkeypatch, capsys, ohlcv, tmp_path, content, message):
+    presented = tmp_path / "presented"
+    presented.write_text(content)
+    rc, out = run_news(
+        monkeypatch, ohlcv, tmp_path, ["AAA", "BBB"], "--presented-ids", str(presented)
+    )
+    assert rc == 1
+    error = capsys.readouterr().err
+    assert error.startswith("[ERROR] presented-ids") and message in error
+    assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    ("mapping", "reasons", "candidates"),
+    [
+        (None, ["futures_trigger(no_mapping)"], 0),
+        ("mappings: {}\n", ["futures_trigger(no_mapping)"], 0),
+        ("ES: [AAA]\n", [], 1),
+    ],
+    ids=["no-map", "empty-map", "mapped"],
+)
+def test_futures_without_a_mapping_are_named(
+    monkeypatch, ohlcv, tmp_path, mapping, reasons, candidates
+):
+    import pandas as pd
+
+    days = pd.bdate_range(end="2026-02-20", periods=60, tz="UTC")
+    futures = tmp_path / "futures.csv"
+    pd.DataFrame({"symbol": "ES", "timestamp": days, "close": [100.0] * 59 + [110.0]}).to_csv(
+        futures, index=False
+    )
+    argv = ["--ohlcv", str(ohlcv), "--futures-ohlcv", str(futures)]
+    if mapping is not None:
+        path = tmp_path / "map.yaml"
+        path.write_text(mapping)
+        argv += ["--futures-map", str(path)]
+
+    on, off = tmp_path / "on", tmp_path / "off"
+    assert run_main(monkeypatch, *argv, "--output-dir", str(on), "--coverage-audit") == 0
+    assert run_main(monkeypatch, *argv, "--output-dir", str(off)) == 0
+
+    coverage = json.loads((on / "coverage_audit.json").read_text())
+    assert [m for m in coverage["modules_not_evaluated"] if "futures" in m] == reasons
+    assert coverage["by_type"].get("futures_trigger", {"considered": 0})["considered"] == candidates
+    # The new reason belongs to the audit only.
+    for out in (on, off):
+        assert "no_mapping" not in str(
+            json.loads((out / "run_manifest.json").read_text())["skipped_modules"]
+        )
+    assert "no_mapping" not in (off / "daily_report.md").read_text()

@@ -224,6 +224,36 @@ def _reconciles(counts: dict[str, int]) -> bool:
     )
 
 
+def _export_collisions(selected: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Selected candidates that share one ticket id, so only one file can survive."""
+    scores: dict[str, list[float | None]] = {}
+    for event in selected:
+        scores.setdefault(event["candidate_id"], []).append(event["score"])
+    return [
+        {"candidate_id": candidate_id, "selected": len(values), "scores": values}
+        for candidate_id, values in sorted(scores.items())
+        if len(values) > 1
+    ]
+
+
+def record_written_tickets(coverage: dict[str, Any], written_ids: list[str]) -> None:
+    """Compare the selected candidates with the ticket files this run left on disk."""
+    exports = coverage["exports"]
+    expected = set(exports["expected_ids"])
+    written = set(written_ids)
+    exports["written_ids"] = sorted(written)
+    exports["missing_ids"] = sorted(expected - written)
+    exports["unexpected_ids"] = sorted(written - expected)
+    if exports["missing_ids"] or exports["unexpected_ids"]:
+        coverage["reconciliation_ok"] = False
+
+    presentation = coverage["presentation"]
+    if presentation["observed"]:
+        presentation["exported_not_presented"] = sorted(
+            written - set(presentation["presented_ids"])
+        )
+
+
 def build_coverage_report(
     audit: SelectionAudit,
     skipped_modules: list[str],
@@ -234,6 +264,9 @@ def build_coverage_report(
     A type that was considered (one or more candidates reached an instrumented
     stage) but has zero selected candidates is reported in
     ``zero_representation_types``: the silent drop described in issue #1339.
+
+    ``exports`` names selected candidates that share a ticket id. The files are
+    compared later by ``record_written_tickets``, once they are on disk.
     """
     events = audit.events
     totals = _count_outcomes(events)
@@ -265,25 +298,34 @@ def build_coverage_report(
     ]
     omitted.sort(key=lambda item: (item["hypothesis_type"], item["candidate_id"]))
 
-    exported_ids = sorted(
-        event["candidate_id"] for event in events if event["outcome"] == OUTCOME_SELECTED
-    )
+    selected = [event for event in events if event["outcome"] == OUTCOME_SELECTED]
+    expected_ids = sorted({event["candidate_id"] for event in selected})
+    collisions = _export_collisions(selected)
     if presented_ids is None:
+        # No evidence either way: null, not a list that reads as "all missed".
         presentation = {
             "observed": False,
             "presented_ids": [],
-            "exported_not_presented": exported_ids,
+            "exported_not_presented": None,
         }
     else:
         presented_set = set(presented_ids)
+        unknown = sorted(presented_set - set(expected_ids))
+        if unknown:
+            raise AutoDetectError(
+                f"presented-ids has {len(unknown)} id(s) that are not tickets of the "
+                f"{audit.as_of_date.isoformat()} run: {', '.join(unknown[:5])}"
+            )
         presentation = {
             "observed": True,
             "presented_ids": sorted(presented_set),
-            "exported_not_presented": sorted(set(exported_ids) - presented_set),
+            "exported_not_presented": sorted(set(expected_ids) - presented_set),
         }
 
-    reconciliation_ok = _reconciles(totals) and all(
-        _reconciles(counts) for counts in by_type.values()
+    reconciliation_ok = (
+        _reconciles(totals)
+        and all(_reconciles(counts) for counts in by_type.values())
+        and not collisions
     )
 
     return {
@@ -294,6 +336,13 @@ def build_coverage_report(
         "zero_representation_types": zero_representation,
         "omitted": omitted,
         "modules_not_evaluated": list(skipped_modules),
+        "exports": {
+            "expected_ids": expected_ids,
+            "written_ids": None,
+            "collisions": collisions,
+            "missing_ids": None,
+            "unexpected_ids": None,
+        },
         "presentation": presentation,
         "uninstrumented_caps": list(UNINSTRUMENTED_CAPS),
         "reconciliation_ok": reconciliation_ok,
@@ -322,6 +371,15 @@ def render_coverage_section(coverage: dict[str, Any]) -> list[str]:
             f"  - {htype}: considered {counts['considered']}, selected {counts['selected']}, "
             f"omitted {counts['omitted_cap']}{note}"
         )
+    for collision in coverage["exports"]["collisions"]:
+        lines.append(
+            f"- **Ticket overwritten:** {collision['selected']} selected candidates share "
+            f"{collision['candidate_id']}; only the last one written is on disk"
+        )
+    for key, label in (("missing_ids", "missing"), ("unexpected_ids", "unexpected")):
+        if coverage["exports"][key]:
+            lines.append(f"- **Tickets {label}:** " + ", ".join(coverage["exports"][key]))
+    lines.append(f"- Reconciled with ticket files: **{coverage['reconciliation_ok']}**")
     presentation = coverage["presentation"]
     lines.append(
         "- Downstream presentation: "
@@ -1846,6 +1904,10 @@ def write_outputs(
         )
         research_paths.append(ticket_path)
 
+    if coverage is not None:
+        written = {path for path in exportable_paths + research_paths if path.is_file()}
+        record_written_tickets(coverage, [path.stem for path in written])
+
     report_markdown = render_daily_report(
         as_of_date=as_of_date,
         regime_label=regime_label,
@@ -1879,6 +1941,7 @@ def write_outputs(
             "considered": coverage["totals"]["considered"],
             "selected": coverage["totals"]["selected"],
             "omitted_cap": coverage["totals"]["omitted_cap"],
+            "tickets_written": len(coverage["exports"]["written_ids"]),
             "zero_representation_types": coverage["zero_representation_types"],
             "reconciliation_ok": coverage["reconciliation_ok"],
         }
@@ -2010,7 +2073,8 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help=(
             "Optional file (one candidate id per line, or a JSON array) listing the ids a "
-            "downstream consumer actually presented. Without it the presentation stage is "
+            "downstream consumer actually presented. An empty file or [] means none were; ids "
+            "that are not tickets of this run are refused. Without it the presentation stage is "
             "recorded as unobserved. Only used with --coverage-audit."
         ),
     )
@@ -2021,15 +2085,38 @@ def read_presented_ids(path: Path | None) -> list[str] | None:
     """Read downstream-presented candidate ids from a JSON array or one-per-line file."""
     if path is None:
         return None
-    text = path.read_text(encoding="utf-8").strip()
-    if not text:
-        return []
-    if text[0] == "[":
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+        if not text.startswith("["):
+            return [line.strip() for line in text.splitlines() if line.strip()]
         payload = json.loads(text)
-        if not isinstance(payload, list):
-            raise AutoDetectError("presented-ids JSON must be an array of ids")
-        return [str(item) for item in payload]
-    return [line.strip() for line in text.splitlines() if line.strip()]
+    except ValueError as exc:  # malformed JSON or not UTF-8
+        raise AutoDetectError(f"presented-ids file cannot be read: {exc}") from exc
+    if not all(isinstance(item, str) and item.strip() for item in payload):
+        raise AutoDetectError("presented-ids JSON must be an array of nonblank id strings")
+    return [item.strip() for item in payload]
+
+
+def build_run_coverage(
+    audit: SelectionAudit | None,
+    skipped_modules: list[str],
+    presented_ids_path: Path | None,
+    *,
+    futures_unmapped: bool,
+) -> dict[str, Any] | None:
+    """Build the coverage report when the audit is on, before any file is written.
+
+    A futures table without a usable mapping can never yield a candidate. The scan
+    counts it as run, so the audit names it here and the flag-off outputs stay as is.
+    """
+    if audit is None:
+        return None
+    no_mapping = ["futures_trigger(no_mapping)"] if futures_unmapped else []
+    return build_coverage_report(
+        audit=audit,
+        skipped_modules=skipped_modules + no_mapping,
+        presented_ids=read_presented_ids(presented_ids_path),
+    )
 
 
 def record_research_merge(
@@ -2069,7 +2156,8 @@ def print_coverage_summary(coverage: dict[str, Any] | None) -> None:
         "[OK] coverage_audit=coverage_audit.json "
         f"considered={coverage['totals']['considered']} "
         f"selected={coverage['totals']['selected']} "
-        f"omitted_entirely_types={','.join(omitted_entirely) or 'none'}"
+        f"omitted_entirely_types={','.join(omitted_entirely) or 'none'} "
+        f"reconciliation_ok={str(coverage['reconciliation_ok']).lower()}"
     )
 
 
@@ -2215,14 +2303,11 @@ def main() -> int:
         record_research_merge(audit, ranked_research, args.top_research_n)
         research_ticket_seeds = ranked_research[:research_merge_limit]
 
-        coverage = (
-            build_coverage_report(
-                audit=audit,
-                skipped_modules=skipped_modules,
-                presented_ids=read_presented_ids(presented_ids_path),
-            )
-            if audit is not None
-            else None
+        coverage = build_run_coverage(
+            audit,
+            skipped_modules,
+            presented_ids_path,
+            futures_unmapped=futures_available and not futures_map,
         )
 
         exportable_paths, research_paths, report_path = write_outputs(

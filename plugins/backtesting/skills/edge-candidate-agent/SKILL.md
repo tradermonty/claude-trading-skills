@@ -91,8 +91,16 @@ python3 skills/edge-candidate-agent/scripts/auto_detect_candidates.py \
 to `daily_report.md`. It reconciles candidates considered, selected and omitted
 per hypothesis type, and names any type that was considered but is absent from
 the output (so a setup that lands only below a cap is not dropped silently).
-A missing score stays `null`, never `0`. Without `--presented-ids` the downstream
-presentation stage is recorded as `unobserved`.
+A missing score stays `null`, never `0`.
+
+- `exports` compares the selected candidates with the ticket files on disk. Two
+  selections that share one ticket id, or a missing file, set
+  `reconciliation_ok` to `false`.
+- Without `--presented-ids` the presentation stage is unobserved and
+  `exported_not_presented` is `null`. An empty file or `[]` means that no ticket
+  was presented. Ids that are not tickets of this run are refused.
+- `modules_not_evaluated` names `futures_trigger(no_mapping)` when futures prices
+  were given without a usable `--futures-map`.
 
 Create a candidate directory from a ticket:
 
