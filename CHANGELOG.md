@@ -4,7 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
-- technical-analyst: `check_weekly_price_action.py` now rejects an `--as-of` value that is not a real `YYYY-MM-DD` date with a usage error (exit 2) before it reads any input or requests prices. A value such as `2026/01/01` used to end in a `ValueError` traceback, or in the misleading reason `detector_invalid_data_date` with `--detector-json`. Unpadded dates such as `2026-1-5` are refused too. Rebuilt the package and plugin copy (#1356).
+- technical-analyst: `check_weekly_price_action.py` now rejects an `--as-of` value that is not a real `YYYY-MM-DD` date with a usage error (exit 2) before it reads any input or requests prices. A value such as `2026/01/01` used to end in a `ValueError` traceback, or in the misleading reason `detector_invalid_data_date` with `--detector-json`. Unpadded dates such as `2026-1-5` are refused too. Reset `security_review` to `not_verified` pending a fresh review of the changed script. Rebuilt the package and plugin copy (#1356).
 - `trading-strategy-auditor` — A7 can now remove each crisis window or the top 1 through K contributing episodes from both series. The report compares Sharpe ratios and shows whether the strategy still meets its drawdown limit and minimum improvement target. (#1338)
 - Promote Trade Performance Coach after rechecking its six applicable verification axes. Stockbee Setup Fluency Trainer remains in beta with a new JSON output schema and per-symbol price coverage in update reports (Refs #196).
 
