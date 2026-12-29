@@ -11,7 +11,7 @@ permalink: /en/skills/data-quality-checker/
 # Data Quality Checker
 {: .no_toc }
 
-Validate data quality in market analysis documents and blog articles before publication. Use when checking for price scale inconsistencies (ETF vs futures), instrument notation errors, date/day-of-week mismatches, allocation total errors, and unit mismatches. Supports English and Japanese content. Advisory mode -- flags issues as warnings for human review, not as blockers.
+Review English or Japanese market commentary, check a historical equity panel before research, or compare snapshots from multiple data providers offline.
 {: .fs-6 .fw-300 }
 
 <span class="badge badge-free">No API</span>
@@ -30,11 +30,10 @@ Validate data quality in market analysis documents and blog articles before publ
 
 ## 1. Overview
 
-Detect common data quality issues in market analysis documents before
-publication. The checker validates five categories: price scale consistency,
-instrument notation, date/weekday accuracy, allocation totals, and unit usage.
-All findings are advisory -- they flag potential issues for human review rather
-than blocking publication.
+The Markdown checker flags price scale, instrument notation, date and weekday,
+allocation total and unit errors for review. The research panel checker can
+block incomplete data. The comparison tool locates disagreements between
+snapshots and preserves each panel's own checks.
 
 ---
 
@@ -45,6 +44,7 @@ than blocking publication.
 - When reviewing translated documents (English/Japanese) for data accuracy
 - When combining data from multiple sources (FRED, FMP, FINVIZ) into one report
 - As a pre-flight check for any document containing financial data
+- Before rerunning a study when providers disagree on a price, index constituent or corporate action
 
 ---
 
@@ -56,7 +56,7 @@ than blocking publication.
 
 ---
 
-## 4. Quick Start
+## 4. Markdown Quick Start
 
 ```bash
 # Check a markdown file
@@ -74,7 +74,7 @@ python3 skills/data-quality-checker/scripts/check_data_quality.py \
 
 ---
 
-## 5. Workflow
+## 5. Markdown Workflow
 
 ### Step 1: Receive Input Document
 
@@ -155,11 +155,13 @@ base. Suggest specific corrections for each issue.
 - `skills/data-quality-checker/references/common_data_errors.md`
 - `skills/data-quality-checker/references/instrument_notation_standard.md`
 - `skills/data-quality-checker/references/research-panel-contract.md`
+- `skills/data-quality-checker/references/panel-comparison.md`
 
 **Scripts:**
 
 - `skills/data-quality-checker/scripts/check_data_quality.py`
 - `skills/data-quality-checker/scripts/check_research_panel.py`
+- `skills/data-quality-checker/scripts/compare_research_panels.py`
 
 ### Supported weekday checks
 
@@ -241,3 +243,36 @@ roster matches the real index history, whether prices match the provider and
 whether delisting returns are accurate are not checked here.
 
 Full contract: `skills/data-quality-checker/references/research-panel-contract.md`.
+
+## Compare provider snapshots
+
+Supply one `--manifest` per dated `research_panel` snapshot. With three
+snapshots, the tool compares all three pairs. Use the same durable
+`security_id` across sources. Each pair covers the union of IDs and trading
+dates, so a ticker change stays with the same security and a missing delisted
+security remains visible.
+
+```bash
+python3 skills/data-quality-checker/scripts/compare_research_panels.py \
+  --manifest a/manifest.json --manifest b/manifest.json \
+  --output-dir reports/ --abs-tol 0.01 --rel-tol 0.0001
+```
+
+Declare `source.currency` for monetary comparisons. Add `source.upstream`
+and `source.calendar` when known. The optional observation columns
+`symbol`, `split_factor`, `dividend_amount` and `dividend_ex_date` describe
+each dated row. On an adjusted panel, supply `raw_close` for the unadjusted
+price. On a raw panel, supply `adjusted_close` with
+`corporate_actions.adjusted_close_basis`.
+
+Start with `research_panel_comparison_<hash12>.md` for coverage, the first
+divergence, the largest differences and affected sessions. Inspect the
+discrepancy table in the matching `.json` for membership, prices, corporate
+actions, terminal outcomes and gaps. Retain each panel's hashes and gate
+flags. Shared or unknown upstream sources cannot establish independent
+corroboration. The tool neither verifies providers directly nor ranks them.
+
+Exit code 0 means comparison completed, even with differences. Code 1 means
+a report was produced with insufficient panel data or no common usable
+observations. Code 2 indicates a usage, input or write error. See
+`skills/data-quality-checker/references/panel-comparison.md` for the full contract.

@@ -227,6 +227,18 @@ def run_check(
         stop_tolerance_sessions,
         max_tail_gap_securities,
     )
+    return check_loaded_panel(panel, findings, opts, max_examples, generated_at)
+
+
+def check_loaded_panel(
+    panel: Panel,
+    findings: FindingSet,
+    opts: checks.Options,
+    max_examples: int = 20,
+    generated_at: str | None = None,
+) -> dict:
+    """Run the gate on the same in-memory rows used for any subsequent comparison."""
+    manifest = panel.manifest
     thresholds = opts.as_thresholds(max_examples)
     inputs = _inputs_block(panel)
     outcome = _run_checks(panel, findings, opts)
