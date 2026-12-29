@@ -36,6 +36,7 @@ This skill can run end-to-end standalone, but in the split workflow it primarily
   - `watchlist.csv`
   - `tickets/exportable/*.yaml`
   - `tickets/research_only/*.yaml`
+  - `coverage_audit.json` (only with `--coverage-audit`)
 
 ## Position in Split Workflow
 
@@ -75,6 +76,23 @@ python3 skills/edge-candidate-agent/scripts/auto_detect_candidates.py \
   --export-strategies-dir /path/to/trade-strategy-pipeline/strategies \
   --pipeline-root /path/to/trade-strategy-pipeline
 ```
+
+Optional selection-coverage audit (off by default; other outputs unchanged):
+
+```bash
+python3 skills/edge-candidate-agent/scripts/auto_detect_candidates.py \
+  --ohlcv /path/to/ohlcv.parquet \
+  --output-dir reports/edge_candidate_auto \
+  --coverage-audit \
+  --presented-ids path/to/presented_ids.txt   # optional downstream evidence
+```
+
+`--coverage-audit` adds `coverage_audit.json` and a **Selection Coverage** section
+to `daily_report.md`. It reconciles candidates considered, selected and omitted
+per hypothesis type, and names any type that was considered but is absent from
+the output (so a setup that lands only below a cap is not dropped silently).
+A missing score stays `null`, never `0`. Without `--presented-ids` the downstream
+presentation stage is recorded as `unobserved`.
 
 Create a candidate directory from a ticket:
 
