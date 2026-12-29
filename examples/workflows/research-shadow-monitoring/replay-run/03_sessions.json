@@ -1,0 +1,20 @@
+[
+  {
+    "date": "2026-01-12",
+    "status": "complete",
+    "recorded_at": "2026-01-12T22:00:00Z",
+    "signal_count": 1
+  },
+  {
+    "date": "2026-01-13",
+    "status": "complete",
+    "recorded_at": "2026-01-13T22:00:00Z",
+    "signal_count": 0
+  },
+  {
+    "date": "2026-01-14",
+    "status": "complete",
+    "recorded_at": "2026-01-14T22:00:00Z",
+    "signal_count": 1
+  }
+]

@@ -143,7 +143,7 @@ def test_canonicalize_retains_literal_order_timestamps_and_non_string_values() -
     assert payload["generated_at"] == "old"
 
 
-def test_coverage_is_complete_including_new_holdings_workflow() -> None:
+def test_coverage_is_complete_for_all_canonical_workflows() -> None:
     summary = validate_coverage(ROOT, COVERAGE)
 
     assert summary["covered"] == [
@@ -154,6 +154,7 @@ def test_coverage_is_complete_including_new_holdings_workflow() -> None:
         "monthly-performance-review",
         "multi-asset-opportunity-daily",
         "portfolio-holdings-review",
+        "research-shadow-monitoring",
         "shapiro-contrarian",
         "stockbee-20pct-study-daily",
         "stockbee-ep-daily",
@@ -172,6 +173,7 @@ def test_coverage_is_complete_including_new_holdings_workflow() -> None:
         "monthly-performance-review": ["required-only", "full-path"],
         "multi-asset-opportunity-daily": ["required-only", "full-path"],
         "portfolio-holdings-review": ["required-only", "full-path"],
+        "research-shadow-monitoring": ["required-only", "full-path"],
         "shapiro-contrarian": ["required-only", "full-path"],
         "stockbee-20pct-study-daily": ["required-only", "full-path"],
         "stockbee-ep-daily": ["required-only", "full-path"],
@@ -191,10 +193,10 @@ def test_new_workflow_cannot_be_silently_deferred() -> None:
 
     coverage["deferred"]["new-workflow"] = {
         "issue": 294,
-        "reason": "Do not allow new coverage 14/14 deferrals.",
+        "reason": "Do not allow new deferrals.",
     }
     errors = coverage_errors(workflow_ids, coverage)
-    assert any("frozen coverage 14/14 deferred set" in error for error in errors)
+    assert any("frozen deferred set" in error for error in errors)
 
 
 def test_pilot_spec_matches_workflow_and_requires_offline_prices() -> None:

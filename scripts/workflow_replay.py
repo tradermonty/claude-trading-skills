@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
-"""Deterministic workflow contract replay harness (Issue #294, coverage 14/14).
+"""Deterministic workflow contract replay harness (Issue #294).
 
-The harness executes real offline CLIs for the Stockbee fluency, 20% study,
-trade-memory, market-regime, monthly-performance-review, core-portfolio,
-kanchi-dividend-weekly, shapiro-contrarian, stockbee-ep-daily, swing-opportunity-daily,
-multi-asset-opportunity-daily, strategy-research-pipeline, and earnings-weekly workflows. Human decisions
-and fixture-backed native API evidence are reported separately from full skill
+The harness executes offline CLIs for the workflows in replay-coverage.yaml.
+Human decisions and fixture-backed native API evidence are reported separately from full skill
 execution. Golden outputs are comparison targets only and are never used as
 replay inputs.
 
@@ -92,6 +89,9 @@ from workflow_replay_pkg import (
 )
 from workflow_replay_pkg import (
     steps_portfolio_holdings as _steps_portfolio_holdings,
+)
+from workflow_replay_pkg import (
+    steps_research_shadow as _steps_research_shadow,
 )
 from workflow_replay_pkg import (
     steps_shapiro as _steps_shapiro,
@@ -321,6 +321,12 @@ from workflow_replay_pkg.steps_multi_asset import (
 from workflow_replay_pkg.steps_portfolio_holdings import (
     _portfolio_holdings_review,
 )
+from workflow_replay_pkg.steps_research_shadow import (
+    _shadow_audit,
+    _shadow_record,
+    _shadow_registration,
+    _shadow_review,
+)
 from workflow_replay_pkg.steps_shapiro import (
     _shapiro_detector,
     _shapiro_gate,
@@ -495,6 +501,10 @@ __all__ = [
     "_expected_exposure_decision",
     "_market_regime_exposure",
     "_portfolio_holdings_review",
+    "_shadow_audit",
+    "_shadow_registration",
+    "_shadow_review",
+    "_shadow_record",
     "_validate_core_contract",
     "_core_date",
     "_core_snapshot_sha256",
@@ -633,6 +643,7 @@ _PACKAGE_MODULES = (
     _steps_trade_memory,
     _steps_market_regime,
     _steps_portfolio_holdings,
+    _steps_research_shadow,
     _steps_core_portfolio,
     _steps_monthly,
     _steps_swing,

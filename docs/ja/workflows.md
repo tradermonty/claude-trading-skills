@@ -27,6 +27,7 @@ permalink: /ja/workflows/
 | [`monthly-performance-review`](#monthly-performance-review) — 月次パフォーマンスレビュー | 毎月 | 90 | no-api-basic | 中級 |
 | [`multi-asset-opportunity-daily`](#multi-asset-opportunity-daily) — マルチアセット投資機会の日次確認 | 毎日 | 45 | mixed | 中級 |
 | [`portfolio-holdings-review`](#portfolio-holdings-review) — オフライン保有配分レビュー | 毎週 | 15 | no-api-basic | 初級 |
+| [`research-shadow-monitoring`](#research-shadow-monitoring) — 研究用シャドー観測 | 毎日 | 15 | no-api-basic | 上級 |
 | [`shapiro-contrarian`](#shapiro-contrarian) — Shapiro式COT逆張り | 毎週 | 60 | fmp-required | 上級 |
 | [`stockbee-20pct-study-daily`](#stockbee-20pct-study-daily) — Stockbee 20%値動き日次研究 | 毎日 | 30 | mixed | 上級 |
 | [`stockbee-ep-daily`](#stockbee-ep-daily) — Stockbee EP日次確認 | 毎日 | 40 | mixed | 上級 |
@@ -522,6 +523,73 @@ permalink: /ja/workflows/
 - JSON・Markdownの制約を読む。総保有額を分母とする比率は口座エクスポージャーや売買許可ではない。
 - ブローカーツール・注文・trader-memory更新を行わず、全体レビューの照合ゲートを迂回しない。
 - 個人の入力・レポートはローカルに保管する。付属replayの入力は架空データ。
+
+---
+
+## 研究用シャドー観測 {#research-shadow-monitoring}
+
+**`research-shadow-monitoring`** · 毎日 · 約15分 · no-api-basic · 上級
+
+**実行タイミング:** 観測予定の各取引日が終わったら、手元の時刻付き記録と事前に固定したフォワードテスト計画を照合する。観測の実施状況、証拠の欠落、計画上の評価時点に達したかを確認する。
+
+**実行してはいけないとき:** リハーサルや事後に取り込んだ記録を正式な観測に数えない。オフラインの研究専用で、定期処理の起動、証券会社への接続、発注、模擬売買や実売買の承認は行わない。
+
+**必須スキル:** `trading-strategy-auditor`, `strategy-research-journal`, `forward-test-designer`
+
+**任意スキル:** （なし）
+
+**手動入力契約:**
+
+| 入力 | 必須 | 使用ステップ | スキーマ参照 | 説明 |
+|---|---|---|---|---|
+| `audit_report` | あり | 1 | `skills/trading-strategy-auditor/references/report-schema.md` | 固定した戦略の元の audit.json を用意し、判定とすべての阻害要因を確認する。 |
+| `forward_plan` | あり | 2, 3 | `skills/forward-test-designer/references/contract.md` | 観測前に作成した plan.json と事前登録用の journal-event.json を用意する。各回の照合には元の計画とハッシュを使う。 |
+| `shadow_manifest` | あり | 2, 3 | `docs/dev/research-shadow-monitoring.md` | 元の監査報告と計画、研究日誌の証拠、承認、取引カレンダー、観測記録、リスク指標と評価の基準時点を手元の JSON ファイルにまとめる。実際の入力と実行結果は公開しない。 |
+
+**成果物一覧:**
+
+| 成果物 | 生成ステップ | 必須 | 下流ヒント |
+|---|---|---|---|
+| `strategy_audit_report` | 1 | あり | — |
+| `registered_forward_plan` | 2 | あり | — |
+| `session_log` | 3 | あり | — |
+| `exception_report` | 3 | あり | — |
+| `review_summary` | 3 | あり | — |
+| `journal_note` | 3 | あり | — |
+| `review_record` | 4 | あり | — |
+
+**ステップ:**
+
+**ステップ 1: 固定した戦略の監査結果を読む** → `trading-strategy-auditor`
+
+- 出力: `strategy_audit_report`
+
+**ステップ 2: 人による承認と計画の事前登録を確認する** （判断ゲート） → `strategy-research-journal`
+
+- 入力: `strategy_audit_report`
+- 出力: `registered_forward_plan`
+- **判断:** 監査判定は SHADOW_REVIEW_CANDIDATE で阻害要因はないか。観測開始前に人が承認し、研究日誌の改訂、戦略とデータの版、取引カレンダー、計画ハッシュに対応する計画メモを追記したか。一つでも不明または未達なら正式な観測を止める。
+
+**ステップ 3: 取引日ごとの記録を照合して計画に従い評価する** → `forward-test-designer`
+
+- 入力: `registered_forward_plan`
+- 出力: `session_log`, `exception_report`, `review_summary`, `journal_note`
+
+**ステップ 4: 人による確認結果と未解決の問題を記録する** （判断ゲート） → `strategy-research-journal`
+
+- 入力: `session_log`, `exception_report`, `review_summary`, `journal_note`
+- 出力: `review_record`
+- **判断:** 最初に差が出た取引日はいつか。何の証拠が不足し、次に何を確認するか。リスク上限による停止を守り、研究結果、運用状況、未解決の問題、計画変更を日誌に記録する。どの結果も売買を承認するものではない。
+
+**手動レビュー:**
+
+- 観測開始前に計画メモを一度だけ追記し、次回以降は日誌の記録時刻を確認する。旧版と訂正履歴を残す。
+- 手元で scripts/research_shadow.py に --manifest を渡し、同じ計画では毎回同じ --output-dir を指定する。予定開始日と実際の開始日を照合し、観測漏れとシグナルのなかった観測完了日を区別する。
+- sessions.json と exceptions.json を取引カレンダーと元の記録に照らす。シグナルと事象の ID、模擬約定、損益、残高の記録を比較する。見逃し、未約定、未決済、決済済みを区別し、独立した事象の件数は別に数える。
+- 前回の looks_tested とともに summary.json と summary.md を確認する。運用目標と研究結果を分け、予定した評価時点の間に効果を推定したり、目標達成のために観測期間を延ばしたりしない。
+- journal-note.json を確認してから追記する。同じ入力の再実行では記録を重複させず、評価回数も増やさない。
+
+**記録先:** `strategy-research-journal`
 
 ---
 

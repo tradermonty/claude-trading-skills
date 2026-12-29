@@ -1,0 +1,10 @@
+{
+  "fictional": true,
+  "reviewer": "fictional-reviewer",
+  "decision": "record_research_only",
+  "input_sha256": "c247897e564732f127e708cf703838556a6273589113df5878f3b0e329f6b686",
+  "research_state": "REPAIR_DATA",
+  "operating_state": "UNMET",
+  "incident_count": 1,
+  "next_check": "Recover the missing January 14 session log or confirm that observation did not run. Do not assume zero signals."
+}

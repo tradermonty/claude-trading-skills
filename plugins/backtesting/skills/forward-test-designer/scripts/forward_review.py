@@ -127,7 +127,8 @@ def _research_state(plan, review, means, deadline):
     return ("TOO_FEW_OBSERVATIONS" if late else "KEEP_COLLECTING"), reason, result
 
 
-def make_review(plan, review):
+def make_review(plan, review, *, incomplete_sessions=False, pending_sessions=False):
+    """A session-level data gap can block a look, but never suppress a risk stop."""
     check_plan(plan)
     require(plan["looks"], f"a {plan['status']} plan has no look to review")
     start, last_signal_day, deadline = check_review(review, plan)
@@ -137,6 +138,12 @@ def make_review(plan, review):
     windows = _windows(rows, start, last_signal_day, design["coverage"]["window_weeks"])
     means = _events(rows)
     state, reasons = _blockers(design, metrics, coverage, windows)
+    if incomplete_sessions and state != "STOP_RISK_LIMIT":
+        state = "REPAIR_DATA"
+        reasons.append("resolve incomplete or inconsistent session evidence before testing")
+    if pending_sessions and state is None:
+        state = "KEEP_COLLECTING"
+        reasons = ["wait for scheduled session evidence before testing"]
     tested = None
     if state is None:
         state, reason, tested = _research_state(plan, review, means, deadline)

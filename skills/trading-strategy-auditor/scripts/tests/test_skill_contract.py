@@ -58,11 +58,17 @@ def test_skill_md_states_limits_plainly():
     assert "strategy-research-pipeline" in text
 
 
-def test_handoff_documented_workflows_unchanged():
+def test_auditor_is_limited_to_offline_shadow_workflow():
     pipeline = (REPO / "workflows" / "strategy-research-pipeline.yaml").read_text()
     assert "trading-strategy-auditor" not in pipeline
-    for path in (REPO / "workflows").glob("*.yaml"):
-        assert "trading-strategy-auditor" not in path.read_text(), path.name
+    linked = {
+        path.stem
+        for path in (REPO / "workflows").glob("*.yaml")
+        if "trading-strategy-auditor" in path.read_text()
+    }
+    assert linked == {"research-shadow-monitoring"}
+    shadow = (REPO / "workflows" / "research-shadow-monitoring.yaml").read_text()
+    assert "api_profile: no-api-basic" in shadow and "No result authorizes trading." in shadow
 
 
 def test_skills_index_entry():
@@ -71,9 +77,10 @@ def test_skills_index_entry():
     entry = next(s for s in index["skills"] if s["id"] == "trading-strategy-auditor")
     assert entry["status"] == "beta"
     assert entry["category"] == "strategy-research"
-    assert entry["operational_role"]["type"] == "research_only"
+    assert entry["operational_role"]["type"] == "workflow_step"
+    assert entry["timeframe"] == "research"
     assert "verification" not in entry
-    assert entry["workflows"] == []
+    assert entry["workflows"] == ["research-shadow-monitoring"]
     csv = next(i for i in entry["integrations"] if i["id"] == "csv_input")
     assert csv["requirement"] == "required"
 

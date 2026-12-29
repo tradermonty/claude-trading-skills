@@ -2,7 +2,7 @@
 
 `scripts/recommend.py` is the **single source of truth** for routing. This
 document explains the engine; `assets/intent_benchmark_v1.json` is the
-explicitly labeled 267-case EN/JA gold corpus, and
+explicitly labeled EN/JA gold corpus, and
 `scripts/intent_benchmark.py` is its fail-closed evaluator.
 
 ## Engine overview
@@ -37,7 +37,7 @@ otherwise encodes precedence:
 | # | Persona | Trigger gist | Result |
 |---|---|---|---|
 | 1 | `short-strategy-trader` | "short strategies / shorting / parabolic short" | honest gap → `advanced-satellite` |
-| 2 | `strategy-researcher` | "backtest / research a strategy / strategy ideas" | `strategy-research-pipeline` |
+| 2 | `strategy-researcher` | "backtest / strategy ideas / shadow monitoring / シャドー観測" | `research-shadow-monitoring` for explicit forward observation, otherwise `strategy-research-pipeline` |
 | 3 | `shapiro-contrarian-futures-trader` | "COT / Shapiro / crowded futures" | `shapiro-contrarian` |
 | 4 | `no-api-path` | "without API / no subscription / free only" | `market-regime-daily` + {`trade-memory-loop`, `monthly-performance-review`}, force `no_api` |
 | 5 | `stockbee-20pct-researcher` | "20% movers / explosive mover model book" | `stockbee-20pct-study-daily` |
@@ -153,7 +153,7 @@ constraints are applied. The first candidate remains the selected persona for
 backward compatibility. One match is `exact`; multiple matches are
 `ambiguous`; no matches are `fallback` with `selected_persona: null`.
 
-The versioned corpus requires all 19 personas and all 14 workflows to carry
+The versioned corpus requires all 19 personas and all 15 workflows to carry
 positive and hard-negative coverage in both English and Japanese. Its
 metamorphic cases cover EN case/punctuation/word-order/orthographic changes and
 JA punctuation/word-order/orthographic/particle/conjugation changes. Candidate

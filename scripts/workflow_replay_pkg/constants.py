@@ -55,8 +55,7 @@ KANCHI_FORBIDDEN_REVIEW_TOKENS = frozenset(
 VARIANTS = ("required-only", "full-path")
 
 
-# Coverage 14/14 leaves no workflow deferred. This frozen baseline prevents a
-# newly introduced workflow from being waved through as another deferral.
+# All canonical workflows require both variants. New workflows cannot be deferred.
 FROZEN_DEFERRED_WORKFLOWS = frozenset()
 
 

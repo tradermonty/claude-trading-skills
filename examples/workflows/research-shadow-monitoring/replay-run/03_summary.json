@@ -1,0 +1,103 @@
+{
+  "schema": "research_shadow_summary/1.0",
+  "as_of": "2026-01-14T23:59:59Z",
+  "input_sha256": "de1c041667f2dc9a41eeb78a539d667838c3bdf33509df6c8e5119a65e4affd5",
+  "registration_sha256": "73f08f6f5b1a7fbdcb1795ef56bc7b41f94bda505fa7d29b8bb2efcd2eec30ba",
+  "audit_run_id": "run-unit-001",
+  "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3",
+  "revision_id": "demo-1336-revision",
+  "strategy_version": "1.0.0",
+  "data_version": "fictional-signals-v1",
+  "amends": null,
+  "previous_summary_sha256": null,
+  "correction_reason": null,
+  "session_sha256": {
+    "2026-01-12": "bc7c1b416c4057dd7f3ecf3a9f46c44962515efb3245d19d98e1ba373827cb9e",
+    "2026-01-13": "f4b66d472276f48bc69bf0627d919d2b8ac9eeeb9e179c81517764fec757c31b",
+    "2026-01-14": "4c67a35ef7c8f712635ce38b9e3d68bf9d73cad105206670ea05e3905aaaa13d"
+  },
+  "session_log_sha256": "980148f307569a5a259d8e607e7f0db95af2d0e56b3a2381d854ff07f7299b34",
+  "tested_events": [],
+  "pending_signals": {
+    "expected": [
+      "demo-2"
+    ],
+    "observed": [
+      "demo-2"
+    ]
+  },
+  "pending_sessions": [],
+  "tested_through": null,
+  "intended_start": "2026-01-12",
+  "deadline_exclusive": "2026-01-26",
+  "actual_start": "2026-01-12",
+  "expected_sessions": 3,
+  "complete_sessions": 3,
+  "eligible_signals": 2,
+  "independent_events": 1,
+  "first_discrepancy": null,
+  "incident_count": 0,
+  "exceptions_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "research_state": "KEEP_COLLECTING",
+  "operating_state": "UNMET",
+  "looks_tested": 0,
+  "review": {
+    "schema": "forward_test_review_result/1.0",
+    "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3",
+    "review_sha256": "0f2b42c28a1bba500e291d3af06037a2e3d0f21762e37fee1879eb092b74f025",
+    "as_of": "2026-01-14",
+    "timing": "PROSPECTIVE",
+    "research_state": "KEEP_COLLECTING",
+    "reasons": [
+      "1 independent events, the next look needs 24"
+    ],
+    "action": "Continue recording under the same rules. No estimate is shown between looks.",
+    "operating_state": "UNMET",
+    "operating_objectives": [
+      {
+        "metric": "monthly_net_percent",
+        "direction": "at_least",
+        "target": 1.0,
+        "value": -1,
+        "state": "UNMET"
+      }
+    ],
+    "test": null,
+    "looks_tested": 0,
+    "independent_events": 1,
+    "elapsed_weeks": 0.428571,
+    "expected_events_by_now": 16.2857,
+    "coverage": {
+      "eligible_signals": 2,
+      "closed": 1,
+      "open": 1,
+      "unfilled": 0,
+      "missed": 0,
+      "decision_rate": 1.0,
+      "fill_rate": 1.0,
+      "complete_rate": 1.0
+    },
+    "windows": [
+      {
+        "start": "2026-01-12",
+        "end": "2026-01-18",
+        "finished": false,
+        "eligible_signals": 2,
+        "closed": 1,
+        "open": 1,
+        "unfilled": 0,
+        "missed": 0,
+        "decision_rate": 1.0,
+        "fill_rate": 1.0,
+        "complete_rate": 1.0
+      }
+    ],
+    "reopen_when": [
+      "The data vendor corrects prices that change at least one signal",
+      "A new hypothesis with its own journal revision exists"
+    ],
+    "authorization": "RESEARCH_ONLY"
+  },
+  "trade_authorization": "NOT_AUTHORIZED",
+  "summary_sha256": "3ef15b656c2aa8fff62aba2f622c2946e10c139c5188105a2c0499222581604d"
+}

@@ -1,0 +1,23 @@
+{
+  "blocking_reasons": [],
+  "claims": {
+    "period": {
+      "end": "2024-12-31",
+      "start": "2024-01-02"
+    },
+    "rule_frozen": true,
+    "strategy": {
+      "name": "Synthetic Timing Demo",
+      "version": "1.0.0"
+    }
+  },
+  "disposition": "SHADOW_REVIEW_CANDIDATE",
+  "manifest": {
+    "name": "manifest.json",
+    "sha256": "994bee55a4215dc0c85d929d784502196975df121a55fdffa41254775c753531"
+  },
+  "run_id": "run-unit-001",
+  "schema": "trading_strategy_audit_report",
+  "schema_version": "1.0",
+  "trade_authorization": "NOT_AUTHORIZED"
+}

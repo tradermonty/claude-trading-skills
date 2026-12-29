@@ -216,6 +216,38 @@ def test_research_request_without_backtest_execution_has_no_capability_note(
 @pytest.mark.parametrize(
     "query",
     [
+        "research-shadow-monitoring",
+        "Monitor my forward test after a backtest",
+        "バックテスト後のシャドー観測を確認したい",
+        "フォワードテストの観測記録を照合したい",
+    ],
+)
+def test_shadow_monitoring_uses_only_forward_observation_skills(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata, no_api=True)
+    assert result == recommend(query, bundled_metadata, no_api=True)
+    assert result["primary_workflow"]["id"] == "research-shadow-monitoring"
+    assert result["goal_match"]["workflow"] == result["primary_workflow"]
+    assert result["no_api_path"] is True
+    assert result["setup_bundle"] == {
+        "required": [
+            "trading-strategy-auditor",
+            "strategy-research-journal",
+            "forward-test-designer",
+        ],
+        "recommended": [],
+        "optional": [],
+        "sources": ["workflow:research-shadow-monitoring"],
+    }
+    assert "SHADOW_REVIEW_CANDIDATE" in result["note"]
+    assert "prior human approval" in result["note"]
+    assert "never places or authorizes orders" in result["note"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
         "post-trade coaching",
         "post-trade coach",
         "trade coach",

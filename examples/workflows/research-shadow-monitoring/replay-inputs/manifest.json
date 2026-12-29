@@ -1,0 +1,540 @@
+{
+  "schema": "research_shadow/1.0",
+  "audit": {
+    "schema": "trading_strategy_audit_report",
+    "schema_version": "1.0",
+    "run_id": "run-unit-001",
+    "manifest": {
+      "name": "manifest.json",
+      "sha256": "994bee55a4215dc0c85d929d784502196975df121a55fdffa41254775c753531"
+    },
+    "disposition": "SHADOW_REVIEW_CANDIDATE",
+    "blocking_reasons": [],
+    "trade_authorization": "NOT_AUTHORIZED",
+    "claims": {
+      "strategy": {
+        "name": "Synthetic Timing Demo",
+        "version": "1.0.0"
+      },
+      "rule_frozen": true,
+      "period": {
+        "end": "2024-12-31",
+        "start": "2024-01-02"
+      }
+    }
+  },
+  "plan": {
+    "schema": "forward_test_plan/1.0",
+    "version": 1,
+    "amends": null,
+    "design": {
+      "schema": "forward_test_design/1.0",
+      "plan_id": "fictional-shadow",
+      "revision_id": "demo-1336-revision",
+      "strategy_version": "1.0.0",
+      "data_version": "fictional-signals-v1",
+      "prepared_on": "2026-01-05",
+      "observation_start": "2026-01-12",
+      "outcomes_seen": false,
+      "amendment_reason": null,
+      "hypothesis": "The fictional entry rule earns more per trade than the benchmark over the same days.",
+      "comparator": {
+        "description": "Benchmark return over the holding days of the same trade",
+        "design": "paired_difference"
+      },
+      "outcome": {
+        "name": "Trade return minus benchmark return",
+        "unit": "percent per trade",
+        "basis": "net of commissions, spread and slippage"
+      },
+      "test": {
+        "alternative": "greater",
+        "alpha": 0.05,
+        "power": 0.8,
+        "strategies_tested": 1,
+        "looks": [
+          0.5,
+          1
+        ]
+      },
+      "effects": {
+        "worthwhile": 0.5,
+        "weaker": 0.25,
+        "historical": 0.8
+      },
+      "history": {
+        "independent_events": 120,
+        "spread": 1.2,
+        "periods": [
+          {
+            "start": "2019-01-01",
+            "end": "2024-12-31",
+            "used_for_selection": true
+          }
+        ]
+      },
+      "sampling": {
+        "signals_per_week": 40,
+        "cluster_size": 1,
+        "correlation": 0,
+        "cluster_rule": "Each distinct fictional event ID is one event",
+        "complete_rate": 0.95,
+        "max_weeks": 2
+      },
+      "coverage": {
+        "minimum_complete_rate": 0.9,
+        "window_weeks": 1
+      },
+      "risk_limits": [
+        {
+          "metric": "drawdown_percent",
+          "at_most": 15
+        }
+      ],
+      "operating_objectives": [
+        {
+          "metric": "monthly_net_percent",
+          "direction": "at_least",
+          "target": 1.0
+        }
+      ],
+      "reopen_when": [
+        "The data vendor corrects prices that change at least one signal",
+        "A new hypothesis with its own journal revision exists"
+      ],
+      "simulations": 1000,
+      "seed": 1361
+    },
+    "design_sha256": "783b0a9b9de627ed0234c058a10681cbcfaa1a4314fad772c43ea5428ff0929a",
+    "timing": {
+      "label": "PROSPECTIVE",
+      "reasons": []
+    },
+    "requirement": {
+      "independent_events": 48,
+      "complete_trades": 48,
+      "eligible_signals": 51,
+      "weeks": 1.26316,
+      "weeks_80_percent_range": [
+        1.0295,
+        1.49681
+      ],
+      "normal_formula_events": 45.2095,
+      "spread_95_percent_interval": [
+        1.06498,
+        1.37456
+      ],
+      "events_for_spread_interval": [
+        38,
+        62
+      ],
+      "weeks_for_spread_interval": [
+        1.0,
+        1.63158
+      ]
+    },
+    "planned": {
+      "independent_events": 48,
+      "complete_trades": 48,
+      "eligible_signals": 51,
+      "weeks": 1.26316,
+      "weeks_80_percent_range": [
+        1.0295,
+        1.49681
+      ],
+      "power_for_worthwhile_effect": 0.807123,
+      "detectable_effect": 0.495449
+    },
+    "looks": [
+      {
+        "look": 1,
+        "independent_events": 24,
+        "weeks": 0.631579,
+        "expected_date": "2026-01-17",
+        "critical_t": 2.06866
+      },
+      {
+        "look": 2,
+        "independent_events": 48,
+        "weeks": 1.26316,
+        "expected_date": "2026-01-21",
+        "critical_t": 2.01174
+      }
+    ],
+    "simulation": {
+      "runs": 1000,
+      "seed": 1361,
+      "scenarios": [
+        {
+          "name": "no effect",
+          "effect": 0,
+          "outcomes": {
+            "EFFECT_SUPPORTED": {
+              "rate": 0.035,
+              "low": 0.0252723,
+              "high": 0.0482866
+            },
+            "NO_WORTHWHILE_EFFECT": {
+              "rate": 0.832,
+              "low": 0.807567,
+              "high": 0.853892
+            },
+            "UNDECIDED": {
+              "rate": 0.133,
+              "low": 0.113351,
+              "high": 0.155458
+            }
+          }
+        },
+        {
+          "name": "weaker",
+          "effect": 0.25,
+          "outcomes": {
+            "EFFECT_SUPPORTED": {
+              "rate": 0.321,
+              "low": 0.292796,
+              "high": 0.350573
+            },
+            "NO_WORTHWHILE_EFFECT": {
+              "rate": 0.332,
+              "low": 0.303504,
+              "high": 0.361782
+            },
+            "UNDECIDED": {
+              "rate": 0.347,
+              "low": 0.318133,
+              "high": 0.377038
+            }
+          }
+        },
+        {
+          "name": "worthwhile",
+          "effect": 0.5,
+          "outcomes": {
+            "EFFECT_SUPPORTED": {
+              "rate": 0.829,
+              "low": 0.804416,
+              "high": 0.851066
+            },
+            "NO_WORTHWHILE_EFFECT": {
+              "rate": 0.032,
+              "low": 0.0227571,
+              "high": 0.0448247
+            },
+            "UNDECIDED": {
+              "rate": 0.139,
+              "low": 0.118936,
+              "high": 0.161827
+            }
+          }
+        },
+        {
+          "name": "historical",
+          "effect": 0.8,
+          "outcomes": {
+            "EFFECT_SUPPORTED": {
+              "rate": 0.998,
+              "low": 0.992737,
+              "high": 0.999451
+            },
+            "NO_WORTHWHILE_EFFECT": {
+              "rate": 0.001,
+              "low": 0.000176546,
+              "high": 0.00564256
+            },
+            "UNDECIDED": {
+              "rate": 0.001,
+              "low": 0.000176546,
+              "high": 0.00564256
+            }
+          }
+        }
+      ],
+      "false_alarms_without_look_control": {
+        "rate": 0.068,
+        "low": 0.0539925,
+        "high": 0.0853139
+      },
+      "false_alarms_if_clusters_ignored": {
+        "rate": 0.022,
+        "low": 0.0145727,
+        "high": 0.0330857
+      }
+    },
+    "sensitivity": [
+      {
+        "case": "as planned",
+        "events_needed": 48,
+        "weeks_needed": 1.26316,
+        "events_by_planned_end": 48,
+        "power_at_planned_end": 0.807123
+      },
+      {
+        "case": "20% fewer complete records",
+        "events_needed": 48,
+        "weeks_needed": 1.57895,
+        "events_by_planned_end": 38,
+        "power_at_planned_end": 0.705888
+      },
+      {
+        "case": "half the signals",
+        "events_needed": 48,
+        "weeks_needed": 2.52632,
+        "events_by_planned_end": 24,
+        "power_at_planned_end": 0.498315
+      },
+      {
+        "case": "spread 25% higher",
+        "events_needed": 73,
+        "weeks_needed": 1.92105,
+        "events_by_planned_end": 48,
+        "power_at_planned_end": 0.618699
+      },
+      {
+        "case": "weaker effect",
+        "events_needed": 183,
+        "weeks_needed": 4.81579,
+        "events_by_planned_end": 48,
+        "power_at_planned_end": 0.292526
+      }
+    ],
+    "status": "READY",
+    "reasons": [],
+    "alpha_per_test": 0.025,
+    "warnings": [
+      "The historical estimate comes from data used for selection and is probably too high."
+    ],
+    "assumptions": [
+      "Outcomes inside one event are equally correlated. Different events are independent. Trades that overlap in time or share one market move belong to one event.",
+      "Events have the declared size. Unequal sizes change the count.",
+      "The effect and the spread stay the same during the whole test. The spread interval covers sampling error in the history, not a change of market.",
+      "Event means are close to normal. With rare large losses the false alarm rate can be several times higher than shown.",
+      "Missed records remove whole events at random. If bad outcomes go missing more often, no sample size repairs the result.",
+      "The alpha is divided equally by looks times strategies (Bonferroni). This is cautious.",
+      "Calendar time runs to the last needed signal. Add the holding period."
+    ],
+    "denominators": {
+      "eligible_signals": "Every signal the frozen rules produce, including missed ones.",
+      "decision_rate": "(closed + open + unfilled) / eligible signals",
+      "fill_rate": "(closed + open) / (closed + open + unfilled)",
+      "complete_rate": "closed / (eligible signals - open)",
+      "independent_events": "Distinct events with a closed signal and no open one."
+    },
+    "rules": [
+      {
+        "state": "STOP_RISK_LIMIT",
+        "when": "a declared risk limit is exceeded",
+        "action": "Stop and review the strategy."
+      },
+      {
+        "state": "REPAIR_DATA",
+        "when": "a risk metric is not reported, or complete records are below the minimum overall or in a finished time window",
+        "action": "Recover the records. If that is impossible, close the test as unanswered or amend the plan before seeing outcomes. No test is made."
+      },
+      {
+        "state": "KEEP_COLLECTING",
+        "when": "no look is due, or the due look does not decide",
+        "action": "Continue recording under the same rules. No estimate is shown between looks."
+      },
+      {
+        "state": "NO_WORTHWHILE_EFFECT",
+        "when": "the confidence limit at a look excludes the worthwhile effect",
+        "action": "Stop this test. Reopen only under the declared conditions."
+      },
+      {
+        "state": "EFFECT_SUPPORTED",
+        "when": "the confidence limit at a look excludes zero",
+        "action": "Close the test and start a separate review. This never promotes a strategy."
+      },
+      {
+        "state": "EFFECT_AGAINST",
+        "when": "a two-sided test finds a negative effect",
+        "action": "Stop this test. Reopen only under the declared conditions."
+      },
+      {
+        "state": "TOO_FEW_OBSERVATIONS",
+        "when": "the maximum time has passed before the next look",
+        "action": "Close as unanswered, or amend the plan before seeing outcomes."
+      },
+      {
+        "state": "INCONCLUSIVE",
+        "when": "the last look does not decide",
+        "action": "Close as unanswered. This does not show that there is no effect."
+      }
+    ],
+    "authorization": "RESEARCH_ONLY",
+    "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3"
+  },
+  "registration": {
+    "note": {
+      "type": "note",
+      "source": {
+        "kind": "manual_entry",
+        "tool": "forward-test-designer",
+        "tool_version": "1.0"
+      },
+      "payload": {
+        "note_id": "ftd-f9ec5fadf14a8c4579055c36",
+        "target_id": "demo-1336-revision",
+        "text": "Forward test plan fictional-shadow version 1: PROSPECTIVE, READY. Design only.",
+        "extra": {
+          "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3",
+          "design_sha256": "783b0a9b9de627ed0234c058a10681cbcfaa1a4314fad772c43ea5428ff0929a"
+        }
+      },
+      "recorded_at": "2026-01-06T17:00:00Z",
+      "capture": "contemporaneous"
+    },
+    "approval": {
+      "decision": "observe_only",
+      "reviewer": "fictional-reviewer",
+      "recorded_at": "2026-01-07T15:00:00Z",
+      "audit_sha256": "9801c11261858c602baa6de44b47392309d5c10aec3827f36231e50402f27e2c",
+      "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3",
+      "calendar_sha256": "b9baba9a9f7a380394c5785fda5c285833ff4d0d728ab551be07f6413ddc63ca"
+    },
+    "calendar": [
+      {
+        "date": "2026-01-12",
+        "due_at": "2026-01-12T23:00:00Z"
+      },
+      {
+        "date": "2026-01-13",
+        "due_at": "2026-01-13T23:00:00Z"
+      },
+      {
+        "date": "2026-01-14",
+        "due_at": "2026-01-14T23:00:00Z"
+      },
+      {
+        "date": "2026-01-15",
+        "due_at": "2026-01-15T23:00:00Z"
+      },
+      {
+        "date": "2026-01-16",
+        "due_at": "2026-01-16T23:00:00Z"
+      },
+      {
+        "date": "2026-01-19",
+        "due_at": "2026-01-19T23:00:00Z"
+      },
+      {
+        "date": "2026-01-20",
+        "due_at": "2026-01-20T23:00:00Z"
+      },
+      {
+        "date": "2026-01-21",
+        "due_at": "2026-01-21T23:00:00Z"
+      },
+      {
+        "date": "2026-01-22",
+        "due_at": "2026-01-22T23:00:00Z"
+      },
+      {
+        "date": "2026-01-23",
+        "due_at": "2026-01-23T23:00:00Z"
+      }
+    ]
+  },
+  "as_of": "2026-01-14T23:59:59Z",
+  "metrics": {
+    "drawdown_percent": 2,
+    "monthly_net_percent": -1
+  },
+  "observations": [
+    {
+      "date": "2026-01-09",
+      "mode": "rehearsal",
+      "recorded_at": "2026-01-09T22:00:00Z",
+      "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3",
+      "revision_id": "demo-1336-revision",
+      "expected": {
+        "records": [],
+        "balance": 1000
+      },
+      "observed": {
+        "records": [],
+        "balance": 1000
+      }
+    },
+    {
+      "date": "2026-01-12",
+      "mode": "formal",
+      "recorded_at": "2026-01-12T22:00:00Z",
+      "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3",
+      "revision_id": "demo-1336-revision",
+      "expected": {
+        "records": [
+          [
+            "demo-1",
+            "2026-01-12",
+            "e1",
+            "closed",
+            0.4
+          ]
+        ],
+        "balance": 1004
+      },
+      "observed": {
+        "records": [
+          [
+            "demo-1",
+            "2026-01-12",
+            "e1",
+            "closed",
+            0.4
+          ]
+        ],
+        "balance": 1004
+      }
+    },
+    {
+      "date": "2026-01-13",
+      "mode": "formal",
+      "recorded_at": "2026-01-13T22:00:00Z",
+      "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3",
+      "revision_id": "demo-1336-revision",
+      "expected": {
+        "records": [],
+        "balance": 1004
+      },
+      "observed": {
+        "records": [],
+        "balance": 1004
+      }
+    },
+    {
+      "date": "2026-01-14",
+      "mode": "formal",
+      "recorded_at": "2026-01-14T22:00:00Z",
+      "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3",
+      "revision_id": "demo-1336-revision",
+      "expected": {
+        "records": [
+          [
+            "demo-2",
+            "2026-01-14",
+            "e2",
+            "open",
+            null
+          ]
+        ],
+        "balance": 1004
+      },
+      "observed": {
+        "records": [
+          [
+            "demo-2",
+            "2026-01-14",
+            "e2",
+            "open",
+            null
+          ]
+        ],
+        "balance": 1004
+      }
+    }
+  ],
+  "correction_reason": null,
+  "previous_summary_sha256": null
+}

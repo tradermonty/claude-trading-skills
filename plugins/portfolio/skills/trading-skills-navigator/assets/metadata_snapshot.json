@@ -687,7 +687,7 @@
         }
       ],
       "operational_role": {
-        "type": "research_only"
+        "type": "workflow_step"
       },
       "status": "experimental",
       "summary": "Plan a forward test before it starts. Estimate the independent trades and calendar time needed to detect a worthwhile effect, check error rates with a seeded simulation and fix looks and stop rules.",
@@ -1691,7 +1691,7 @@
         }
       ],
       "operational_role": {
-        "type": "research_only"
+        "type": "workflow_step"
       },
       "status": "beta",
       "summary": "Keep an offline append-only journal of hypotheses, revisions, trials, rejections and holdout access across backtest rounds; counts attempts transparently and never authorizes trading.",
@@ -1840,7 +1840,7 @@
         }
       ],
       "operational_role": {
-        "type": "research_only"
+        "type": "workflow_step"
       },
       "status": "beta",
       "summary": "Audit a completed backtest by binding evidence files to the run, recomputing metrics from dated series, and ending with one research disposition; never authorizes live trading.",
@@ -2399,6 +2399,24 @@
       "target_users": [
         "long-term-investor",
         "beginner"
+      ]
+    },
+    {
+      "api_profile": "no-api-basic",
+      "cadence": "daily",
+      "difficulty": "advanced",
+      "display_name": "Research Shadow Monitoring",
+      "estimated_minutes": 15,
+      "id": "research-shadow-monitoring",
+      "optional_skills": [],
+      "prerequisite_workflows": [],
+      "required_skills": [
+        "trading-strategy-auditor",
+        "strategy-research-journal",
+        "forward-test-designer"
+      ],
+      "target_users": [
+        "strategy-researcher"
       ]
     },
     {

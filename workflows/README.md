@@ -24,6 +24,12 @@ For the full schema, error codes, and validator rules, see [`docs/dev/metadata-a
 | [`kanchi-dividend-weekly.yaml`](kanchi-dividend-weekly.yaml) | weekly (~60 min) | mixed | kanchi-dividend-sop, value-dividend-screener, dividend-growth-pullback-screener, trader-memory-core |
 | [`earnings-weekly.yaml`](earnings-weekly.yaml) | weekly (~60 min) | fmp-required | earnings-trade-analyzer, pead-screener, drawdown-circuit-breaker, technical-analyst, position-sizer, trader-memory-core, pre-trade-discipline-gate |
 | [`strategy-research-pipeline.yaml`](strategy-research-pipeline.yaml) | ad-hoc (~60 min) | no-api-basic | edge-candidate-agent, edge-hint-extractor, backtest-expert |
+| [`research-shadow-monitoring.yaml`](research-shadow-monitoring.yaml) | daily (~15 min) | no-api-basic | trading-strategy-auditor, strategy-research-journal, forward-test-designer |
+
+For an approved, preregistered forward observation, follow the
+[offline monitoring guide](../docs/dev/research-shadow-monitoring.md).
+The [local CLI](../scripts/research_shadow.py) checks session evidence and
+drafts a journal note. A human reviews and appends the note. No orders are placed.
 
 ## How to read a manifest
 
@@ -204,7 +210,7 @@ For live market analysis and all other workflows, follow the manifest manually:
 4. At each `decision_gate`, pause and answer the `decision_question` honestly.
 5. Pass artifact outputs from one step into the next as inputs.
 6. Complete the `manual_review` checklist before journaling.
-7. Write the workflow's outcome to the `journal_destination` (always `trader-memory-core`).
+7. If the manifest specifies a `journal_destination`, record the outcome there.
 
 The guided runner above supports only the fictional `market-regime-daily` path.
 Live-data orchestration, additional workflows, and delivery to the journal

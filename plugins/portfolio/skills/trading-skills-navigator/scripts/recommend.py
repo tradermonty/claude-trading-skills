@@ -25,7 +25,7 @@ import argparse
 import json
 import re
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -522,6 +522,21 @@ class Persona:
         return True
 
 
+_SHADOW_MONITORING_TERMS = (
+    "research-shadow-monitoring",
+    "shadow monitoring",
+    "shadow observation",
+    "forward test monitoring",
+    "forward-test monitoring",
+    "monitor my forward test",
+    "monitor a forward test",
+    "シャドー観測",
+    "シャドウ観測",
+    "フォワードテストの観測",
+    "フォワードテストの監視",
+)
+
+
 PERSONAS: tuple[Persona, ...] = (
     # Q7 — honest gap: short / advanced-satellite strategies.
     Persona(
@@ -559,6 +574,7 @@ PERSONAS: tuple[Persona, ...] = (
     Persona(
         name="strategy-researcher",
         any_terms=(
+            *_SHADOW_MONITORING_TERMS,
             "backtest",
             "back-test",
             "back test",
@@ -1853,6 +1869,28 @@ def _wants_saved_positions_input(norm: str) -> bool:
     return any(re.search(pat, text) for pat in _JSON_SOURCE_PATTERNS)
 
 
+def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
+    """Keep forward observation distinct from research on historical results."""
+    if any(term in norm for term in _SHADOW_MONITORING_TERMS):
+        return replace(
+            persona,
+            primary="research-shadow-monitoring",
+            rationale="compare recorded sessions with a registered forward test plan",
+        ), (
+            "Formal observation requires SHADOW_REVIEW_CANDIDATE with no blockers, "
+            "prior human approval and a registered plan. Run scripts/research_shadow.py "
+            "from the repository. This offline review never places or authorizes orders."
+        )
+    if any(term in norm for term in ("backtest", "back-test", "back test", "バックテスト")):
+        return persona, (
+            "This workflow does not execute a backtest. It evaluates metrics "
+            "computed by a separate backtest tool using historical data. "
+            "No-API path describes this workflow only; it does not verify "
+            "the separate tool's dependencies or data."
+        )
+    return persona, None
+
+
 def recommend(
     query: str,
     metadata: dict[str, Any],
@@ -1890,6 +1928,8 @@ def recommend(
             routing_diagnostics["explanation"] = (
                 f"No-API intent is a constraint; selected goal persona '{substantive.name}'."
             )
+    if matched is not None and matched.name == "strategy-researcher":
+        matched, note = _research_goal(matched, norm)
     local_portfolio_input = (
         matched is not None
         and matched.primary == "core-portfolio-weekly"
@@ -1913,15 +1953,6 @@ def recommend(
         rationale.append(f"matched persona: {matched.name} — {matched.rationale}")
         if matched.no_api:
             no_api = True
-        if matched.name == "strategy-researcher" and any(
-            term in norm for term in ("backtest", "back-test", "back test", "バックテスト")
-        ):
-            note = (
-                "This workflow does not execute a backtest. It evaluates metrics "
-                "computed by a separate backtest tool using historical data. "
-                "No-API path describes this workflow only; it does not verify "
-                "the separate tool's dependencies or data."
-            )
         if matched.gap_category is not None:
             honest_gap = True
             gap_category = matched.gap_category

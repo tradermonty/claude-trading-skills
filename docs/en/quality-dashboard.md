@@ -32,7 +32,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 
 ## End-to-end replay
 
-- Workflows listed in replay inventory (not an execution measurement): 14 / 14
+- Workflows listed in replay inventory (not an execution measurement): 15 / 15
 - Workflows passing both offline replays in CI (required-only and full-path): 14 / 14
 
 ## Dependencies

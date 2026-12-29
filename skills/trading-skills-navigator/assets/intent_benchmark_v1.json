@@ -6525,6 +6525,102 @@
         "ordinary-verbs",
         "clause-delimiter"
       ]
+    },
+    {
+      "id": "research-shadow-monitor-en",
+      "language": "en",
+      "query": "Review today's research shadow monitoring",
+      "label": "positive",
+      "target_persona": "strategy-researcher",
+      "target_workflow": "research-shadow-monitoring",
+      "expected_candidate_personas": [
+        "strategy-researcher"
+      ],
+      "expected_selected_persona": "strategy-researcher",
+      "expected_primary_workflow": "research-shadow-monitoring",
+      "expected_honest_gap": false,
+      "expected_no_api_path": true,
+      "expected_runnability": "eligible",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "issue-1361",
+        "forward-observation"
+      ]
+    },
+    {
+      "id": "research-shadow-monitor-ja",
+      "language": "ja",
+      "query": "研究用シャドー観測の記録を照合したい",
+      "label": "positive",
+      "target_persona": "strategy-researcher",
+      "target_workflow": "research-shadow-monitoring",
+      "expected_candidate_personas": [
+        "strategy-researcher"
+      ],
+      "expected_selected_persona": "strategy-researcher",
+      "expected_primary_workflow": "research-shadow-monitoring",
+      "expected_honest_gap": false,
+      "expected_no_api_path": true,
+      "expected_runnability": "eligible",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "issue-1361",
+        "forward-observation"
+      ]
+    },
+    {
+      "id": "research-shadow-backtest-en",
+      "language": "en",
+      "query": "Backtest a strategy before a forward test",
+      "label": "positive",
+      "target_persona": "strategy-researcher",
+      "target_workflow": "research-shadow-monitoring",
+      "expected_candidate_personas": [
+        "strategy-researcher"
+      ],
+      "expected_selected_persona": "strategy-researcher",
+      "expected_primary_workflow": "strategy-research-pipeline",
+      "expected_honest_gap": false,
+      "expected_no_api_path": true,
+      "expected_runnability": "eligible",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "issue-1361",
+        "historical-research"
+      ]
+    },
+    {
+      "id": "research-shadow-backtest-ja",
+      "language": "ja",
+      "query": "フォワードテスト前に戦略をバックテストしたい",
+      "label": "positive",
+      "target_persona": "strategy-researcher",
+      "target_workflow": "research-shadow-monitoring",
+      "expected_candidate_personas": [
+        "strategy-researcher"
+      ],
+      "expected_selected_persona": "strategy-researcher",
+      "expected_primary_workflow": "strategy-research-pipeline",
+      "expected_honest_gap": false,
+      "expected_no_api_path": true,
+      "expected_runnability": "eligible",
+      "expected_routing_status": "exact",
+      "neighbor_of": null,
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "issue-1361",
+        "historical-research"
+      ]
     }
   ]
 }

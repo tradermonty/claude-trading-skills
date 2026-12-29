@@ -29,6 +29,7 @@ Solo Trader OS の静的な「どこから始めるか」ガイドです。[ス�
 |---|---|
 | 寄り付き前の15分間で相場確認したい | [`market-regime-daily`](https://github.com/tradermonty/claude-trading-skills/blob/main/workflows/market-regime-daily.yaml) |
 | 米国株の引け後に前営業日からの変化を確認したい | [米国株の引け後レビュー]({{ '/ja/playbooks/after-close/' | relative_url }}) |
+| 承認済みのフォワードテストの観測記録を発注せず取引日ごとに点検したい | [`research-shadow-monitoring`](https://github.com/tradermonty/claude-trading-skills/blob/main/workflows/research-shadow-monitoring.yaml) |
 | 相場環境が許すときだけスイングトレードしたい | [`market-regime-daily`](https://github.com/tradermonty/claude-trading-skills/blob/main/workflows/market-regime-daily.yaml) → [`swing-opportunity-daily`](https://github.com/tradermonty/claude-trading-skills/blob/main/workflows/swing-opportunity-daily.yaml) |
 | 長期ポートフォリオを週次で見直したい | [`core-portfolio-weekly`](https://github.com/tradermonty/claude-trading-skills/blob/main/workflows/core-portfolio-weekly.yaml) |
 | 約定したトレードから学びたい | [`trade-memory-loop`](https://github.com/tradermonty/claude-trading-skills/blob/main/workflows/trade-memory-loop.yaml) |

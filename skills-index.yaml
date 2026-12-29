@@ -1103,7 +1103,7 @@ skills:
   category: strategy-research
   status: experimental
   operational_role:
-    type: research_only
+    type: workflow_step
   summary: Plan a forward test before it starts. Estimate the independent trades and calendar time needed
     to detect a worthwhile effect, check error rates with a seeded simulation and fix looks and stop rules.
   timeframe: research
@@ -1123,7 +1123,8 @@ skills:
   outputs:
   - forward_test_plan
   - forward_test_review
-  workflows: []
+  workflows:
+  - research-shadow-monitoring
 - id: ftd-detector
   display_name: FTD Detector
   category: market-regime
@@ -2435,7 +2436,7 @@ skills:
   category: strategy-research
   status: beta
   operational_role:
-    type: research_only
+    type: workflow_step
   summary: Keep an offline append-only journal of hypotheses, revisions, trials, rejections and holdout
     access across backtest rounds; counts attempts transparently and never authorizes trading.
   timeframe: research
@@ -2456,7 +2457,8 @@ skills:
   - research_journal_snapshot
   - revision_diff
   - strategy_trial_ledger
-  workflows: []
+  workflows:
+  - research-shadow-monitoring
 - id: technical-analyst
   display_name: Technical Analyst
   category: trade-planning
@@ -2689,7 +2691,7 @@ skills:
   category: strategy-research
   status: beta
   operational_role:
-    type: research_only
+    type: workflow_step
   summary: Audit a completed backtest by binding evidence files to the run, recomputing metrics from
     dated series, and ending with one research disposition; never authorizes live trading.
   timeframe: research
@@ -2712,7 +2714,8 @@ skills:
   outputs:
   - strategy_audit_report
   - research_disposition
-  workflows: []
+  workflows:
+  - research-shadow-monitoring
 - id: uptrend-analyzer
   display_name: Uptrend Analyzer
   category: market-regime

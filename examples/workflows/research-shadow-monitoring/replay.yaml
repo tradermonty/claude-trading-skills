@@ -1,0 +1,52 @@
+schema_version: 1
+workflow_id: research-shadow-monitoring
+fixed_timestamp: '2026-01-14T23:59:59Z'
+inputs:
+  shadow_manifest: replay-inputs/manifest.json
+  human_review: replay-inputs/human-review.json
+  journal_seed: replay-inputs/journal-seed.json
+steps:
+  - step: 1
+    executor: shadow_audit
+    executor_mode: manual_contract
+    gate_policy: continue
+    output_files:
+      strategy_audit_report:
+        canonical: 01_strategy_audit_report.json
+  - step: 2
+    executor: shadow_registration
+    executor_mode: composite
+    executor_components: [manual_contract, native_api]
+    gate_policy: continue
+    output_files:
+      registered_forward_plan:
+        canonical: 02_registered_forward_plan.json
+  - step: 3
+    executor: shadow_review
+    executor_mode: native_cli
+    gate_policy: continue
+    output_files:
+      session_log:
+        canonical: 03_sessions.json
+      exception_report:
+        canonical: 03_exceptions.json
+      review_summary:
+        canonical: 03_summary.json
+        markdown: 03_summary.md
+      journal_note:
+        canonical: 03_journal-note.json
+  - step: 4
+    executor: shadow_record
+    executor_mode: composite
+    executor_components: [manual_contract, native_cli]
+    gate_policy: record_only
+    output_files:
+      review_record:
+        canonical: 04_review_record.json
+variants:
+  required-only:
+    enabled_steps: [1, 2, 3, 4]
+    golden_dir: replay-run
+  full-path:
+    enabled_steps: [1, 2, 3, 4]
+    golden_dir: replay-run-full-path

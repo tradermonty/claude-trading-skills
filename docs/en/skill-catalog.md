@@ -78,7 +78,7 @@ A comprehensive catalog of all 94 Claude Trading Skills organized by category. B
 | `exposure-coach` | `workflow_step` | — |
 | `failed-rally-screener` | `research_only` | — |
 | `finviz-screener` | `standalone` | Builds a screener URL directly from a user's standalone screening request. |
-| `forward-test-designer` | `research_only` | — |
+| `forward-test-designer` | `workflow_step` | — |
 | `ftd-detector` | `standalone` | Runs an independent follow-through-day assessment when requested. |
 | `futures-position-sizer` | `workflow_step` | — |
 | `fxmacrodata-calendar` | `standalone` | Fetches official macro calendar data directly for event-risk planning. |
@@ -123,14 +123,14 @@ A comprehensive catalog of all 94 Claude Trading Skills organized by category. B
 | `strategy-ablation-analyzer` | `research_only` | — |
 | `strategy-pivot-designer` | `research_only` | — |
 | `strategy-portfolio-analyzer` | `research_only` | — |
-| `strategy-research-journal` | `research_only` | — |
+| `strategy-research-journal` | `workflow_step` | — |
 | `technical-analyst` | `workflow_step` | — |
 | `theme-detector` | `workflow_step` | — |
 | `trade-hypothesis-ideator` | `workflow_step` | — |
 | `trade-performance-coach` | `workflow_step` | — |
 | `trader-memory-core` | `workflow_step` | — |
 | `trading-skills-navigator` | `standalone` | Acts as the direct user on-ramp that recommends, but does not join, workflows. |
-| `trading-strategy-auditor` | `research_only` | — |
+| `trading-strategy-auditor` | `workflow_step` | — |
 | `uptrend-analyzer` | `workflow_step` | — |
 | `us-market-bubble-detector` | `standalone` | Produces an independent market bubble-risk assessment on demand. |
 | `us-stock-analysis` | `standalone` | Produces a self-contained research report for a requested US equity. |
