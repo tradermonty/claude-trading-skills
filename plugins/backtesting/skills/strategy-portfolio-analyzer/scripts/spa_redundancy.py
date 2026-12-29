@@ -91,26 +91,97 @@ def _nav_path(rets):
     return out
 
 
+def _fraction(numerator, denominator):
+    return {
+        "value": numerator / denominator if denominator else None,
+        "numerator": numerator,
+        "denominator": denominator,
+    }
+
+
+def _loss_counts(a, b):
+    a_neg = b_neg = both = 0
+    for x, y in zip(a, b):
+        a_neg += x < 0
+        b_neg += y < 0
+        both += x < 0 and y < 0
+    return {
+        "a_negative_days": a_neg,
+        "b_negative_days": b_neg,
+        "both_negative_days": both,
+        "p_b_neg_given_a_neg": _fraction(both, a_neg),
+    }
+
+
 def joint_losses(a, b):
     """Simultaneous losses and behavior of ``b`` on ``a``'s worst days."""
-    a_neg = [i for i, x in enumerate(a) if x < 0]
-    b_neg = set(i for i, x in enumerate(b) if x < 0)
-    both = [i for i in a_neg if i in b_neg]
     k = max(1, int(math.ceil(TAIL_FRACTION * len(a))))
     worst = sorted(range(len(a)), key=lambda i: (a[i], i))[:k]
     return {
-        "a_negative_days": len(a_neg),
-        "b_negative_days": len(b_neg),
-        "both_negative_days": len(both),
-        "p_b_neg_given_a_neg": {
-            "value": (len(both) / len(a_neg)) if a_neg else None,
-            "numerator": len(both),
-            "denominator": len(a_neg),
-        },
+        **_loss_counts(a, b),
         "a_worst_tail": {
             "days": k,
             "b_also_lost_days": len([i for i in worst if b[i] < 0]),
         },
+    }
+
+
+def _activity_sample(n, corr, reason, losses, minimum):
+    # The optional evidence rule gates Pearson only. Counts retain their denominators.
+    if n < minimum:
+        corr, reason = None, "insufficient_sample"
+    both = losses["both_negative_days"]
+    return {
+        "n": n,
+        "correlation": {"value": corr, "undefined_reason": reason},
+        "joint_losses": {
+            "a_negative_days": losses["a_negative_days"],
+            "b_negative_days": losses["b_negative_days"],
+            "both_negative_days": both,
+            "frequency": _fraction(both, n),
+            "p_b_neg_given_a_neg": losses["p_b_neg_given_a_neg"],
+            "p_a_neg_given_b_neg": _fraction(both, losses["b_negative_days"]),
+        },
+    }
+
+
+def _activity_state(left, right):
+    if left is None or right is None:
+        return "unknown"
+    if left and right:
+        return "both_active"
+    if left or right:
+        return "a_only" if left else "b_only"
+    return "both_idle"
+
+
+def activity_pair(pair, returns, flags, minimum):
+    """Compare a precomputed full pair to the same returns on shared active dates."""
+    a, b = pair["a"], pair["b"]
+    counts = dict.fromkeys(("both_active", "a_only", "b_only", "both_idle", "unknown"), 0)
+    shared_a, shared_b = [], []
+    for i, (left, right) in enumerate(zip(flags[a], flags[b])):
+        state = _activity_state(left, right)
+        counts[state] += 1
+        if state == "both_active":
+            shared_a.append(returns[a][i])
+            shared_b.append(returns[b][i])
+    full = pair["correlation"]
+    n = full["n"]
+    known = n - counts["unknown"]
+    corr, reason = pearson(shared_a, shared_b)
+    return {
+        "a": a,
+        "b": b,
+        "counts": counts,
+        "coverage": _fraction(known, n),
+        "share_of_known": _fraction(counts["both_active"], known),
+        "all": _activity_sample(
+            n, full["value"], full["undefined_reason"], pair["joint_losses"], minimum
+        ),
+        "both_active": _activity_sample(
+            len(shared_a), corr, reason, _loss_counts(shared_a, shared_b), minimum
+        ),
     }
 
 

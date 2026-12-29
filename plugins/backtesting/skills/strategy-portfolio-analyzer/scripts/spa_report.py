@@ -441,6 +441,26 @@ def build_analysis(model, audit_trail="always", generated_at=None):
     return an
 
 
+def _activity_block(model, pairs):
+    data = model.activity
+    minimum = data["minimum_observations"]
+    return {
+        "definition": data["definition"],
+        "interval": data["interval"],
+        "fixed_before_outcomes": data["fixed_before_outcomes"],
+        "minimum_observations": minimum,
+        "sha256": data["sha256"],
+        "rows_in_file": data["rows_in_file"],
+        "rows_ignored": data["rows_ignored"],
+        "cash_treatment": "retain_net_returns_exclude_cash_pairs",
+        "pairs": [
+            X.activity_pair(p, model.returns, data["flags"], minimum)
+            for p in pairs
+            if model.cash_id not in (p["a"], p["b"])
+        ],
+    }
+
+
 def _assemble(model, rows, pairs, holdings, schedule, audit_trail, generated_at):
     report = {
         "schema": SCHEMA,
@@ -501,6 +521,8 @@ def _assemble(model, rows, pairs, holdings, schedule, audit_trail, generated_at)
         "selection": _selection_block(model),
         "notes": [{"code": n["code"], "detail": _clean(n["detail"])} for n in model.notes],
     }
+    if model.activity is not None:
+        report["redundancy"]["activity"] = _activity_block(model, pairs)
     if generated_at is not None:
         report["generated_at"] = generated_at
     SM.add_findings_and_summary(report, model)

@@ -148,6 +148,66 @@ def _redundancy(report):
     return lines
 
 
+def _frequency(ratio):
+    return f"{ratio['numerator']}/{ratio['denominator']} ({pct(ratio['value'])})"
+
+
+def _activity(data):
+    timing = (
+        "The activity definition was fixed before outcomes."
+        if data["fixed_before_outcomes"]
+        else "Retrospective activity definition. Treat the split as exploratory."
+    )
+    lines = [
+        "## Strategy activity and joint losses",
+        "",
+        timing,
+        "Any nonzero gross exposure between aligned closes counts, including intraday round trips. "
+        "Both strategies may have been active at different times within one interval.",
+        "Net returns retain any idle cash yield. Separate cash sleeves are excluded.",
+        "",
+        "Coverage counts intervals with both flags known. The shared fraction uses those intervals.",
+        "",
+    ]
+    if not data["pairs"]:
+        return lines + ["At least two non-cash series are needed.", ""]
+    lines += [
+        "| A / B | Both active | A only | B only | Both idle | Unknown | Coverage | Shared fraction |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    rows = []
+    for pair in data["pairs"]:
+        label = f"{escape_cell(pair['a'])} / {escape_cell(pair['b'])}"
+        c = pair["counts"]
+        lines.append(
+            f"| {label} | {c['both_active']} | {c['a_only']} | {c['b_only']} | {c['both_idle']} "
+            f"| {c['unknown']} | {_frequency(pair['coverage'])} | {_frequency(pair['share_of_known'])} |"
+        )
+        for key, sample in (("all", "All"), ("both_active", "Both active")):
+            result = pair[key]
+            corr, losses = result["correlation"], result["joint_losses"]
+            value = (
+                "undefined (" + corr["undefined_reason"].replace("_", " ") + ")"
+                if corr["value"] is None
+                else _num(corr["value"], 3)
+            )
+            rows.append(
+                f"| {label} | {sample} | {result['n']} | {value} | {_frequency(losses['frequency'])} "
+                f"| {_frequency(losses['p_b_neg_given_a_neg'])} "
+                f"| {_frequency(losses['p_a_neg_given_b_neg'])} |"
+            )
+    return lines + [
+        "",
+        f"Pearson correlation requires at least {data['minimum_observations']} observations "
+        "and variation in both series. A small shared sample cannot establish future diversification.",
+        "",
+        "| A / B | Sample | n | Pearson | Both lost | B lost given A lost | A lost given B lost |",
+        "|---|---|---:|---:|---:|---:|---:|",
+        *rows,
+        "",
+    ]
+
+
 def _risk(report):
     lines = ["## Risk contributions (target weights)", ""]
     for r in report["scenarios"]:
@@ -196,6 +256,8 @@ def render_markdown(report):
     out += _scenario_table(report)
     out += _differences(report)
     out += _redundancy(report)
+    if "activity" in report["redundancy"]:
+        out += _activity(report["redundancy"]["activity"])
     out += _risk(report)
     out += _findings(report)
     out += _assumptions(report)
