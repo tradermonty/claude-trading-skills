@@ -482,7 +482,7 @@ Core + Satellite の主導線は上記の「おすすめの始め方」にまと
 
 **Web検索（任意のバックエンド）:**
 - `websearch` を必要とするスキル（`market-news-analyst` や `market-environment-analysis` など）は、デフォルトで組み込みの WebSearch / WebFetch ツールを使います。そのまま使い続けても動作は変わりません
-- 代わりに、任意のWeb検索用MCPサーバーやCLIをClaudeの環境に追加することもできます。一例が [Firecrawl](https://www.firecrawl.dev/)（[インストール手順](https://docs.firecrawl.dev/mcp-server)）で、金融系のデータソースは [Firecrawl Alexandria](https://alexandria.firecrawl.dev/categories/finance) に掲載されています。別の例として [SpecStream](https://specstream.ai/)（[インストール手順](https://specstream.ai/docs/mcp/claude)）もあります。[SearchApi](https://www.searchapi.io/)（[インストール手順](https://www.searchapi.io/integrations/mcp)）もその一つです。[TinyFish](https://www.tinyfish.ai/)（[インストール手順](https://docs.tinyfish.ai/mcp-integration)）も同じように使えます
+- 代わりに、任意のWeb検索用MCPサーバーやCLIをClaudeの環境に追加することもできます。一例が [Firecrawl](https://www.firecrawl.dev/)（[インストール手順](https://docs.firecrawl.dev/mcp-server)）で、金融系のデータソースは [Firecrawl Alexandria](https://alexandria.firecrawl.dev/categories/finance) に掲載されています。別の例として [SpecStream](https://specstream.ai/)（[インストール手順](https://specstream.ai/docs/mcp/claude)）もあります。[SearchApi](https://www.searchapi.io/)（[インストール手順](https://www.searchapi.io/integrations/mcp)）もその一つです。[TinyFish](https://www.tinyfish.ai/)（[インストール手順](https://docs.tinyfish.ai/mcp-integration)）も同じように使えます。Apify MCPサーバー（[インストール手順](https://docs.apify.com/mcp)）では、[Google News Scraper](https://apify.com/khadinakbar/google-news-scraper) や [Google SERP Scraper](https://apify.com/khadinakbar/scrape-google-serp) などの検索用Actorを実行できます。Apifyアカウントが必要で、これらのActorは従量課金です
 - スキルが自動でバックエンドを切り替えることはないため、追加したツールを使うようClaudeに指示してください
 
 ## 参考リンク
