@@ -303,6 +303,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--min-market-cap"),
         )
     ],
+    "intraday-market-state-builder": [
+        SmokeContract(
+            "skills/intraday-market-state-builder/scripts/build_intraday_snapshot.py",
+            ("--help",),
+            expect_out=("usage:", "--as-of"),
+        )
+    ],
     "lookahead-bias-tester": [
         SmokeContract(
             "skills/lookahead-bias-tester/scripts/lookahead.py",

@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全94個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全95個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -84,6 +84,7 @@ permalink: /ja/skill-catalog/
 | `fxmacrodata-calendar` | `standalone` | Fetches official macro calendar data directly for event-risk planning. |
 | `ibd-distribution-day-monitor` | `standalone` | Runs an independent distribution-day risk assessment for QQQ or SPY. |
 | `institutional-flow-tracker` | `standalone` | Produces an independent institutional ownership and flow assessment on demand. |
+| `intraday-market-state-builder` | `research_only` | — |
 | `japan-trader-tax-guide` | `standalone` | Educational Japan tax-planning reference for solo traders holding US stocks; no workflow handoff or broker execution. |
 | `kanchi-dividend-review-monitor` | `workflow_step` | — |
 | `kanchi-dividend-sop` | `workflow_step` | — |
@@ -256,6 +257,7 @@ permalink: /ja/skill-catalog/
 | **Edge Pipeline Orchestrator** | エッジ研究パイプライン全体をエンドツーエンドでオーケストレーション。レビュー→修正フィードバックループ付き | <span class="badge badge-free">API不要</span> |
 | **Edge Signal Aggregator** | edge-candidate-agent、theme-detector、sector-analyst、institutional-flow-trackerの出力を重み付け・重複排除・矛盾処理して確信度順ダッシュボードを生成 | <span class="badge badge-free">API不要</span> |
 | **[Signal Postmortem]({{ '/ja/skills/signal-postmortem/' | relative_url }})** | エッジパイプラインやスクリーナーのシグナル結果を記録・分析。TRUE_POSITIVE/FALSE_POSITIVE/REGIME_MISMATCH分類、edge-signal-aggregatorへのウェイトフィードバック、スキル改善バックログ生成 | <span class="badge badge-optional">FMP任意</span> |
+| **[Intraday Market State Builder]({{ '/ja/skills/intraday-market-state-builder/' | relative_url }})** | 指定時刻までに受信したデータで監視銘柄の値動きと出来高を再現し、更新の遅れや欠損を銘柄ごとに示します。 | <span class="badge badge-free">API不要</span> |
 | **[Rebound Episode Analyzer]({{ '/ja/skills/rebound-episode-analyzer/' | relative_url }})** | 同じ下落局面で繰り返し出たシグナルをまとめ、初回だけ買う場合と買い増す場合を同じ資金上限で比べます。回復まで観測できた期間を監査用に出力します。 | <span class="badge badge-free">API不要</span> |
 | **[Residual Edge Analyzer]({{ '/ja/skills/residual-edge-analyzer/' | relative_url }})** | 戦略のリターン系列を、宣言したベースライン・エクスポージャーと残差エッジに分解。HAC推定を用いたOLSアトリビューション、ローリング安定性、代替ベースライン感応度、レジーム別内訳を出力し、市場・モメンタム・セクターへの連動を超えた独自アルファの有無を判定 | <span class="badge badge-free">API不要</span> |
 | **[Cross-Sectional Edge Miner]({{ '/ja/skills/cross-sectional-edge-miner/' | relative_url }})** | 個別株の3つの選別指標を同じ時点の単純モメンタムと比較し、順位相関・五分位別収益・売買費用の影響を測定 | <span class="badge badge-free">API不要</span> |
@@ -330,6 +332,7 @@ permalink: /ja/skill-catalog/
 - **[manifoldbt Backtester]({{ '/ja/skills/manifoldbt-backtester/' | relative_url }})** - Executes a strategy spec and produces the metrics backtest-expert scores _(EN, awaiting translation)_
 - **Strategy Pivot Designer** - 停滞した戦略から新しいアプローチを生成
 - **[Strategy Portfolio Analyzer]({{ '/ja/skills/strategy-portfolio-analyzer/' | relative_url }})** - 候補の資金調達が複数戦略の配分に与える影響を、現金とパッシブの対照と比べる
+- **[Intraday Market State Builder]({{ '/ja/skills/intraday-market-state-builder/' | relative_url }})** - 遅れて届いた約定や訂正を反映する前の監視リストを確認する
 - **[Rebound Episode Analyzer]({{ '/ja/skills/rebound-episode-analyzer/' | relative_url }})** - 反発戦略を裏付ける下落局面の数と買い増しの効果を確認する
 - **[Blind Backtest Replication]({{ '/ja/skills/blind-backtest-replication/' | relative_url }})** - 独立した初回提出と凍結した作者の結果を照合する
 - **[Lookahead Bias Tester]({{ '/ja/skills/lookahead-bias-tester/' | relative_url }})** - 将来の入力を変えて過去の判定への影響を調べる
@@ -414,6 +417,7 @@ permalink: /ja/skill-catalog/
 | Pre-Trade Discipline Gate | - | - | - |
 | Event Edge Miner | - | - | - |
 | Quant Method Selector | - | - | - |
+| Intraday Market State Builder | - | - | - |
 | Rebound Episode Analyzer | - | - | - |
 | Relative Strength Ranker | 任意 | - | - |
 | Residual Edge Analyzer | - | - | - |

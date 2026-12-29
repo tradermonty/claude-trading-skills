@@ -793,6 +793,30 @@
       "timeframe": "research"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Intraday Market State Builder",
+      "id": "intraday-market-state-builder",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Reconstruct a watchlist from data received by a chosen cutoff. Separate closed and partial bars, flag stale or missing observations and estimate trade flow from quotes.",
+      "timeframe": "event-driven"
+    },
+    {
       "category": "dividend-income",
       "difficulty": "beginner",
       "display_name": "Japan Trader Tax Guide",
