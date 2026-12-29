@@ -157,6 +157,9 @@ def test_distinct_windows_and_targets_end_at_same_cutoff(tmp_path):
         assert candidate["raw_uncapped"] == pytest.approx(weight)
     assert data["decision"]["conflict"] is True
     assert data["decision"]["final_target_weight"] == pytest.approx(0.70 / math.sqrt(2))
+    (markdown,) = (tmp_path / "results").glob("*.md")
+    weight = data["decision"]["final_target_weight"]
+    assert f"`--prior-weight {weight!r}`" in markdown.read_text(encoding="utf-8")
 
 
 def test_future_rows_do_not_change_candidates_or_decision(tmp_path):
