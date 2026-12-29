@@ -2032,6 +2032,47 @@ def read_presented_ids(path: Path | None) -> list[str] | None:
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
+def record_research_merge(
+    audit: SelectionAudit | None,
+    ranked_research: list[dict[str, Any]],
+    top_research_n: int,
+) -> None:
+    """Record which ranked research candidates the final merge cap keeps or drops."""
+    if audit is None:
+        return
+    merge_limit = max(top_research_n, 0)
+    for index, candidate in enumerate(ranked_research):
+        entry_family = candidate.get("entry_family")
+        hypothesis_type = str(
+            candidate.get("hypothesis_type")
+            or (ENTRY_FAMILY_TO_HYPOTHESIS.get(entry_family) if entry_family else None)
+            or "regime_shift"
+        )
+        audit.record(
+            symbol=candidate["symbol"],
+            hypothesis_type=hypothesis_type,
+            entry_family=entry_family,
+            score=candidate.get("priority_score"),
+            stage="research_merge",
+            outcome=(OUTCOME_SELECTED if index < merge_limit else OUTCOME_OMITTED),
+            limit=top_research_n,
+            rank=index + 1,
+        )
+
+
+def print_coverage_summary(coverage: dict[str, Any] | None) -> None:
+    """Print the one-line coverage summary when the audit ran."""
+    if coverage is None:
+        return
+    omitted_entirely = coverage["zero_representation_types"]
+    print(
+        "[OK] coverage_audit=coverage_audit.json "
+        f"considered={coverage['totals']['considered']} "
+        f"selected={coverage['totals']['selected']} "
+        f"omitted_entirely_types={','.join(omitted_entirely) or 'none'}"
+    )
+
+
 def main() -> int:
     args = parse_args()
     ohlcv_path = Path(args.ohlcv).resolve()
@@ -2171,33 +2212,18 @@ def main() -> int:
             key=lambda item: float(item.get("priority_score", 0.0)),
             reverse=True,
         )
-        if audit is not None:
-            for index, candidate in enumerate(ranked_research):
-                entry_family = candidate.get("entry_family")
-                hypothesis_type = str(
-                    candidate.get("hypothesis_type")
-                    or (ENTRY_FAMILY_TO_HYPOTHESIS.get(entry_family) if entry_family else None)
-                    or "regime_shift"
-                )
-                audit.record(
-                    symbol=candidate["symbol"],
-                    hypothesis_type=hypothesis_type,
-                    entry_family=entry_family,
-                    score=candidate.get("priority_score"),
-                    stage="research_merge",
-                    outcome=(OUTCOME_SELECTED if index < research_merge_limit else OUTCOME_OMITTED),
-                    limit=args.top_research_n,
-                    rank=index + 1,
-                )
+        record_research_merge(audit, ranked_research, args.top_research_n)
         research_ticket_seeds = ranked_research[:research_merge_limit]
 
-        coverage = None
-        if audit is not None:
-            coverage = build_coverage_report(
+        coverage = (
+            build_coverage_report(
                 audit=audit,
                 skipped_modules=skipped_modules,
                 presented_ids=read_presented_ids(presented_ids_path),
             )
+            if audit is not None
+            else None
+        )
 
         exportable_paths, research_paths, report_path = write_outputs(
             output_dir=output_dir,
@@ -2234,14 +2260,7 @@ def main() -> int:
     print(f"[OK] report={report_path}")
     if llm_hints:
         print(f"[OK] llm_hints_used={len(llm_hints)}")
-    if coverage is not None:
-        omitted_entirely = coverage["zero_representation_types"]
-        print(
-            "[OK] coverage_audit=coverage_audit.json "
-            f"considered={coverage['totals']['considered']} "
-            f"selected={coverage['totals']['selected']} "
-            f"omitted_entirely_types={','.join(omitted_entirely) or 'none'}"
-        )
+    print_coverage_summary(coverage)
 
     if args.export_strategies_dir:
         strategies_dir = Path(args.export_strategies_dir).resolve()
