@@ -75,6 +75,8 @@ A1 reproduction, A2 decision timing, A3 universe, A4 fills, A5 uncertainty, A6 s
 
 To check whether a year, a crisis or a few episodes carry the result, request any combination of `calendar_year`, `stress_window` and `top_episodes` in the manifest's `leave_one_out` list. For `top_episodes`, fix `top_episode_k` (1–50) and supply the dated episodes before inspecting the rankings. See “Optional A7 sensitivity” in the [manifest guide](references/manifest-schema.md). Compare both series before and after each exclusion. Explain any loss of the return lead or change in whether the strategy meets its drawdown and minimum improvement criteria. Label outcome-ranked episodes and retrospective windows as exploratory. The auditor masks returns without rebuilding positions. These diagnostics never change a blocker or the disposition.
 
+To ask whether one frozen scenario meets every declared objective, add `objective_comparison`. Declare each objective's id, direction, threshold and unit before seeing the results. Each row is one scenario and one run. The report says `met`, `unmet` or `indeterminate`, with the signed distance to each threshold. A goal added after the results were seen is exploratory and cannot pass. Meeting every objective never removes a blocker and never changes `NOT_AUTHORIZED`. See “Optional objective comparison” in the [checklist](references/audit-checklist.md).
+
 ## Output Rules
 
 - Do not echo CSV rows, trial parameters, fill symbols, command strings or file contents. Echoed strings and object keys pass a redaction pass for secrets, account-like digit runs and e-mail addresses.

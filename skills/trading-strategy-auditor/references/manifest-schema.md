@@ -20,6 +20,7 @@ The manifest is UTF-8 JSON (a BOM is tolerated). Duplicate keys, `NaN`, `Infinit
 | `trial_history`, `fills`, `episodes`, `distributions` | null or `{"artifact_id": id}` |
 | `upstream_evidence` | `[{artifact_id, kind, expected, accepted_gate_flags}]`. `kind` is one of `backtest_expert_assessment`, `manifoldbt_run`, `research_panel_check`, `residual_edge_report`, `edge_strategy_review`, `quant_research_plan`. `expected` pins the producer's identity (`check_hash` or `input_hash` for a panel, `draft_id` and `draft_artifact_id` for a design review). `accepted_gate_flags` counts only when `claim.provenance.accepted_gate_flags.fixed_before_testing` is true. See [upstream-adapters.md](upstream-adapters.md) |
 | `full_audit_evidence` | null or an object: `frozen_rules_artifact`, `code_artifact`, `code_ref` (`{repo, commit}`), `environment_artifact`, `data_artifacts`, `seeds`, and the id lists `replay`, `perturbation`, `sensitivity`. An id listed under `replay`, `perturbation` or `sensitivity` must also be an artifact with the matching role. A full audit is reached only when every item is present and bound. See [audit-checklist.md](audit-checklist.md) |
+| `objective_comparison` | optional object, below. Omitted or null adds nothing to the report. Any other type is a manifest error and the table is left out |
 
 ## Optional A7 sensitivity
 
@@ -45,6 +46,44 @@ Append an artifact to the existing `artifacts` array with ID `periods`, path `ep
 ```
 
 If selecting this window after seeing the results, set `claim.provenance.stress_windows.fixed_before_testing` to `false`. Run the audit on the copy. Of the original 260 returns, 255 remain after removing the March window alone. The higher-contributing April episode ends on April 26. Removing that episode leaves 255 returns, then removing both leaves 250. See the [masking and ranking rules](audit-checklist.md#optional-a7-sensitivity).
+
+## Optional objective comparison
+
+`objective_comparison` is a frozen table, not another A-check. The values below are invented. They are not read from a backtest.
+
+```json
+{
+  "objective_comparison": {
+    "declared_before_results": true,
+    "objectives": [
+      {"id": "return", "direction": "at_least", "threshold": 0.10, "unit": "ratio"},
+      {"id": "drawdown", "direction": "at_most", "threshold": 0.20, "unit": "ratio", "positive_loss": true}
+    ],
+    "conditions": {
+      "period": {"start": "2024-01-02", "end": "2024-12-31"},
+      "capital": 100000,
+      "calendar": "weekdays",
+      "cost_model": "net-1bps-2bps"
+    },
+    "stress_levels": ["mild", "severe"],
+    "scenarios": [
+      {
+        "id": "balanced",
+        "run": "balanced-run",
+        "period": {"start": "2024-01-02", "end": "2024-12-31"},
+        "as_of": "2025-01-15",
+        "capital": 100000,
+        "calendar": "weekdays",
+        "cost_model": "net-1bps-2bps",
+        "units": {"return": "ratio", "drawdown": "ratio"},
+        "metrics": {"return": 0.11, "drawdown": 0.15}
+      }
+    ]
+  }
+}
+```
+
+`direction` is `at_least`, `at_most`, `above` or `below`. A threshold must be a finite number. `positive_loss` treats the metric as a loss, so a smaller drawdown has more headroom. `declared_before_results` must be true for any row to pass. Set it to false when an objective was added after the results were seen. Each scenario names its own `run`. `conditions` are the shared period, capital, calendar and cost model. A row that differs is indeterminate. `stress_levels` is the predeclared order. The report names the first level that is missing or does not pass. See the [verdict rules](audit-checklist.md#optional-objective-comparison).
 
 ## `claim`
 

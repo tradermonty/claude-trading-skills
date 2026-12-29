@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `trading-strategy-auditor` — An optional `objective_comparison` reports whether one frozen scenario meets every declared objective. Each row is met, unmet or indeterminate, with the signed distance to each threshold. A known miss is decisive, a missing input blocks a pass, and a goal added after the results were seen cannot pass. Meeting every objective never changes a blocker, the disposition or `NOT_AUTHORIZED`. Manifests without the key are unchanged (Refs #1366).
 - `trading-strategy-auditor` — A7 can now remove each crisis window or the top 1 through K contributing episodes from both series. The report compares Sharpe ratios and shows whether the strategy still meets its drawdown limit and minimum improvement target. (#1338)
 - Promote Trade Performance Coach after rechecking its six applicable verification axes. Stockbee Setup Fluency Trainer remains in beta with a new JSON output schema and per-symbol price coverage in update reports (Refs #196).
 

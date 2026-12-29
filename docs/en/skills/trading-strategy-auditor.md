@@ -102,6 +102,14 @@ Read the A7 tables alongside the full sample. Compare the return lead, both Shar
 
 The auditor removes the same dates from both series and compounds the remaining returns across gaps. Positions are never rebuilt. These sensitivity checks leave the original blockers and disposition intact. Omit `leave_one_out` and `top_episode_k` for the original report. See the [worked manifest example](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/trading-strategy-auditor/references/manifest-schema.md#optional-a7-sensitivity).
 
+### Does one scenario meet every declared objective?
+
+A return hurdle and a drawdown limit can be cleared by different allocations. To see whether any single frozen scenario clears both, and how close each one is, add `objective_comparison` to the manifest. Declare each objective's id, direction, threshold and unit before looking at the results. Give every row the same period, capital, calendar and cost model, and its own run id. A stress case is a separate row.
+
+Each row is `met`, `unmet` or `indeterminate`. A known miss is unmet. Any missing metric, unit clash, date clash or required stress case that was not run blocks a pass, and the gap is listed even when something else already failed. The signed margin is headroom in that objective's own unit. A positive margin clears the threshold. Drawdown stays a positive loss, so a smaller drawdown is more headroom. A goal added after the results were seen is marked exploratory and cannot pass.
+
+The section is a comparison only. It does not change A1-A10, a blocker, the disposition or `trade_authorization`, which stays `NOT_AUTHORIZED`. Leave the key out and the report is unchanged. See the [verdict rules](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/trading-strategy-auditor/references/audit-checklist.md#optional-objective-comparison).
+
 ## 7. Tips & Best Practices
 
 - Fix the primary metric, comparator, minimum worthwhile improvement and stop rules before testing, and record that in `claim.provenance`. Retrospective criteria cap the result at HOLD.

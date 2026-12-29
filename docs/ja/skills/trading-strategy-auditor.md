@@ -102,6 +102,14 @@ A7 の表で、除外前後の超過リターンと両系列のシャープレ�
 
 戦略と比較対象から同じ日付を除外し、残りのリターンを時系列順につないで複利計算します。ポジションは再構築しません。この感度分析を追加しても、元の監査のブロッカーや最終判定は変わりません。`leave_one_out` と `top_episode_k` を省くと従来どおりの出力になります。[マニフェストの設定例](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/trading-strategy-auditor/references/manifest-schema.md#optional-a7-sensitivity)も参照してください。
 
+### 1つのシナリオが宣言した目標をすべて満たすか
+
+リターンの下限を超える配分と、ドローダウンの上限内に収まる配分は別々かもしれません。1つの固定したシナリオが両方を満たすか、それぞれあとどれだけ余裕があるかを見るには、マニフェストに `objective_comparison` を追加します。各目標の識別子、方向、しきい値、単位は結果を見る前に宣言します。各行には同じ期間、資本、カレンダー、コストモデルを使い、実行 ID は行ごとに別のものにします。ストレス検証も、それぞれ独自の実行 ID を持つ別の行にします。
+
+各行は `met`、`unmet`、`indeterminate` のいずれかです。分かっている未達は `unmet` です。指標の欠落、単位の不一致、日付の不一致、必要なストレス検証の未実施は、合格を妨げます。ほかの条件がすでに失敗していても、欠落した項目は表示します。符号付きの余裕は、その目標自身の単位での余地です。正の値はしきい値を超えていることを意味します。ドローダウンは正の損失のままで、小さいドローダウンほど余裕が大きくなります。結果を見てから追加した目標は探索的と表示され、合格にはなりません。
+
+この表は比較だけを行います。A1 から A10、ブロッカー、最終判定、`trade_authorization` は変わりません。`trade_authorization` は引き続き `NOT_AUTHORIZED` です。このキーを省くと、レポートは従来どおりです。[判定ルール](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/trading-strategy-auditor/references/audit-checklist.md#optional-objective-comparison)も参照してください。
+
 ## 7. ヒントとベストプラクティス
 
 - 主指標、比較対象、最小の意味ある改善幅、停止ルールを、テスト前に確定して `claim.provenance` に記録します。後付けの基準では結果は HOLD が上限になります。

@@ -21,6 +21,7 @@ from auditor_io import (
     strict_loads_bytes,
 )
 from auditor_manifest import loosened_tolerances, validate_manifest
+from auditor_objectives import compare_objectives
 from auditor_probe import (
     blocker_record,
     build_check,
@@ -784,7 +785,7 @@ def _assemble(ctx, raw, manifest_path, pair_entries, generated_at):
     disposition, blockers = disp.decide(blockers, checks, dctx)
     blockers = disp.sort_blockers(blockers)
     missing = sorted(missing, key=lambda x: (x["check_id"], x["probe_id"]))
-    return {
+    report = {
         "schema": REPORT_SCHEMA,
         "schema_version": REPORT_VERSION,
         "run_id": m["run_id"],
@@ -808,6 +809,18 @@ def _assemble(ctx, raw, manifest_path, pair_entries, generated_at):
         "redactions": 0,
         "trade_authorization": "NOT_AUTHORIZED",
     }
+    comparison = _objective_report(m)
+    if comparison is not None:
+        report["objective_comparison"] = comparison
+    return report
+
+
+def _objective_report(m):
+    """Attach the optional table only. It never changes checks or disposition."""
+    declared = m.get("objective_comparison")
+    if not declared:
+        return None
+    return compare_objectives(declared, declared.get("scenarios") or [])
 
 
 def _generated_by(generated_at):
