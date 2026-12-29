@@ -291,6 +291,71 @@ def _params_table(report: dict[str, Any]) -> list[str]:
     return ["## Parameters (user supplied)", ""] + _table(["name", "value"], rows) + [""]
 
 
+def render_asymmetric_markdown(report: dict[str, Any]) -> str:
+    p = report["parameters"]
+    execution, decision = report["execution"], report["decision"]
+    lines = [
+        "# Volatility Target Sizer (asymmetric research)",
+        "",
+        "> " + report["disclaimer"],
+        "",
+        f"**{decision['branch'].capitalize()}** from {fmt(p['prior_weight'])} to "
+        f"**{fmt(decision['final_target_weight'])}**. {decision['reason']}",
+        "",
+        f"Observed at the close of {execution['signal_date']}. The weight is effective "
+        f"at the next session open ({execution['effective_at']}). No orders are generated.",
+        "",
+        "## Same-date comparison",
+        "",
+        f"Use simple returns on adjusted closes and strategy NAV (`{p['nav_basis']}`), "
+        f"sample standard deviation and {p['periods_per_year']} periods per year. "
+        f"Reject gaps over {p['max_gap_days']} calendar days in either window.",
+        "",
+        f"Cap each weight at {fmt(p['cap'])} before comparing it with the prior weight. "
+        f"The absolute gap must exceed {p['band']} + {report['policy']['band_epsilon']}. "
+        "A strategy reduction takes priority over a benchmark increase. "
+        "Keep the prior weight when neither qualifies.",
+        "",
+    ]
+    rows = []
+    for source, candidate in report["candidates"].items():
+        rows.append(
+            [
+                source.capitalize() + " only",
+                candidate["anchor_date"],
+                candidate["window_start"] + " to " + candidate["window_end"],
+                candidate["window_returns"],
+                candidate["realized_annualized"],
+                candidate["target_vol"],
+                candidate["raw_uncapped"],
+                candidate["capped"],
+                candidate["cap_binding"],
+                candidate["band_triggered"],
+                candidate["symmetric_weight"],
+            ]
+        )
+    lines.extend(
+        _table(
+            [
+                "Source",
+                "Anchor",
+                "Return dates",
+                "N",
+                "Annual vol",
+                "Target vol",
+                "Raw",
+                "Capped",
+                "Cap binds",
+                "Outside band",
+                "Weight after band",
+            ],
+            rows,
+        )
+    )
+    lines.extend(["", *_warnings_section(report)])
+    return "\n".join(lines)
+
+
 def render_single_markdown(report: dict[str, Any]) -> str:
     t = report["target"]
     r = report["rebalance"]
