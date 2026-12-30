@@ -189,3 +189,30 @@ def test_recovered_quote_does_not_restore_active_execution_state(tmp_path):
     path = tmp_path / "report.md"
     generate_markdown_report([result], {"generated_at": "2026-01-01", "funnel": {}}, str(path))
     assert "Broken base:" in path.read_text()
+
+
+def test_new_base_can_start_before_the_breach_outside_top_three():
+    # The fourth-highest peak starts the decline that breaks the prior base.
+    rows = _bars(
+        [
+            (0, 65),
+            (25, 100),
+            (33, 80),
+            (45, 98),
+            (53, 86),
+            (61, 97),
+            (69, 90),
+            (75, 94),
+            (84, 82),
+            (95, 93),
+            (104, 86),
+            (115, 92),
+            (124, 87.6),
+            (135, 91),
+        ]
+    )
+    assert _detect(rows[:75])["valid_vcp"]
+    assert not _detect(rows[:85])["valid_vcp"]
+    result = _detect(rows)
+    assert result["valid_vcp"]
+    assert [c["high_idx"] for c in result["contractions"]] == [75, 95, 115]

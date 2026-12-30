@@ -136,8 +136,8 @@ def calculate_vcp_pattern(
     best_validation = {"valid": False}
 
     # Keep the normal top-three search. If a previously valid base had its
-    # tail broken, also try newer starts after the failure: a genuinely new,
-    # lower base may not have a high in the original top three.
+    # tail broken, the decline that breached it may itself be T1 of a new
+    # lower base. Include peaks after the old final low, even before the breach.
     starts = sorted_highs[:3]
     queued = {idx for idx, _ in starts}
     for start_high in starts:
@@ -164,12 +164,12 @@ def calculate_vcp_pattern(
                     contraction_ratio,
                 )
                 if broken is not None:
-                    failed_idx, reason = broken
+                    _, reason = broken
                     v["valid"] = False
                     v["tail_invalidated"] = True
                     v["issues"].append(reason)
                     for new_start in sorted_highs:
-                        if new_start[0] > failed_idx and new_start[0] not in queued:
+                        if new_start[0] > candidate[-1]["low_idx"] and new_start[0] not in queued:
                             starts.append(new_start)
                             queued.add(new_start[0])
             s = _score_vcp(candidate, v)
