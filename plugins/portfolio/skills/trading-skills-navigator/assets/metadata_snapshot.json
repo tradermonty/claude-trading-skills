@@ -1449,6 +1449,30 @@
     {
       "category": "strategy-research",
       "difficulty": "advanced",
+      "display_name": "Start Date Risk Analyzer",
+      "id": "start-date-risk-analyzer",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Compare losses, drawdowns and recovery across starting months over 3, 6 and 12 months. Separate ongoing strategy history from independent new-account replays and flag missing observations.",
+      "timeframe": "research"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
       "display_name": "Stockbee 20% Study",
       "id": "stockbee-20pct-study",
       "integrations": [

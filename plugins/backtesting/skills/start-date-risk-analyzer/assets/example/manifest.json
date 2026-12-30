@@ -1,0 +1,115 @@
+{
+  "schema": "start_date_risk/1.0",
+  "as_of": "2020-03-31",
+  "calendar": [
+    "2019-01-31",
+    "2019-02-28",
+    "2019-03-31",
+    "2019-04-30",
+    "2019-05-31",
+    "2019-06-30",
+    "2019-07-31",
+    "2019-08-31",
+    "2019-09-30",
+    "2019-10-31",
+    "2019-11-30",
+    "2019-12-31",
+    "2020-01-31",
+    "2020-02-29",
+    "2020-03-31"
+  ],
+  "starts": [
+    "2019-01-31",
+    "2019-02-28",
+    "2019-03-31",
+    "2020-02-29"
+  ],
+  "horizons_months": [
+    3,
+    6,
+    12
+  ],
+  "currency": "USD",
+  "capital": 1000,
+  "fixed_fee": {
+    "amount": 5,
+    "dates": [
+      "2019-02-28",
+      "2019-03-31",
+      "2019-04-30",
+      "2019-05-31",
+      "2019-06-30",
+      "2019-07-31",
+      "2019-08-31",
+      "2019-09-30",
+      "2019-10-31",
+      "2019-11-30",
+      "2019-12-31",
+      "2020-01-31",
+      "2020-02-29",
+      "2020-03-31"
+    ],
+    "included": false
+  },
+  "scenarios": [
+    {
+      "id": "ongoing",
+      "mode": "existing_history",
+      "series": {
+        "path": "ongoing.csv",
+        "sha256": "a124ed7b01a728af2408cb6bfbf232ce24dc4a097ee4d7d81b43beb6c84e853e",
+        "value_column": "nav",
+        "anchor": "2019-01-31",
+        "flow_adjusted": true
+      }
+    },
+    {
+      "id": "fresh",
+      "mode": "new_account",
+      "replays": [
+        {
+          "start": "2019-01-31",
+          "opening_capital": 1000,
+          "positions": "cash_only",
+          "funding": "Fully funded in USD with no deposits, withdrawals or borrowing.",
+          "execution": "No entry filled over this replay. Cash earned zero interest.",
+          "series": {
+            "path": "fresh-jan.csv",
+            "sha256": "4d9f5d04e873487a99ef6d3e548857ae26b41b08899b99fa9aa0daf09cc287b4",
+            "value_column": "nav",
+            "anchor": "2019-01-31",
+            "flow_adjusted": true
+          }
+        },
+        {
+          "start": "2019-02-28",
+          "opening_capital": 1000,
+          "positions": "cash_only",
+          "funding": "Fully funded in USD with no deposits, withdrawals or borrowing.",
+          "execution": "One fully funded round trip in the first month. Cash then earned zero interest.",
+          "series": {
+            "path": "fresh-feb.csv",
+            "sha256": "5c457f973d810676a81dabfa492f0416f965d2221b4d8b3254fdf1b0cd95162b",
+            "value_column": "nav",
+            "anchor": "2019-02-28",
+            "flow_adjusted": true
+          }
+        },
+        {
+          "start": "2020-02-29",
+          "opening_capital": 1000,
+          "positions": "cash_only",
+          "funding": "Fully funded in USD with no deposits, withdrawals or borrowing.",
+          "execution": "No entry filled by the cutoff. Cash earned zero interest.",
+          "series": {
+            "path": "fresh-late.csv",
+            "sha256": "1ae9bd11c79b0f917f4dfefa135f5d9dcaeaee271e99353aca5c46544ed5d2f3",
+            "value_column": "nav",
+            "anchor": "2020-02-29",
+            "flow_adjusted": true
+          }
+        }
+      ]
+    }
+  ]
+}

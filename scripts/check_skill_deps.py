@@ -393,6 +393,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--signals-file"),
         )
     ],
+    "start-date-risk-analyzer": [
+        SmokeContract(
+            "skills/start-date-risk-analyzer/scripts/start_date_risk.py",
+            ("--help",),
+            expect_out=("usage:", "--manifest", "--output-dir"),
+        )
+    ],
     "stockbee-20pct-study": [
         SmokeContract(
             "skills/stockbee-20pct-study/scripts/run_20pct_study.py",

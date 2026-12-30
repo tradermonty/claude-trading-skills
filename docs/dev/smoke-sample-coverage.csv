@@ -68,6 +68,7 @@ skill-designer,excluded,ineligible,,unavailable,No required third-party dependen
 skill-idea-miner,smoke,mine_session_logs.py --help,,unavailable,
 skill-integration-tester,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 stanley-druckenmiller-investment,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
+start-date-risk-analyzer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 stockbee-20pct-study,smoke,run_20pct_study.py --help,,unavailable,
 stockbee-episodic-pivot-analyzer,smoke,analyze_ep.py --help,,unavailable,
 stockbee-exhaustion-hammer-screener,smoke,screen_exhaustion_hammer.py --help,,unavailable,

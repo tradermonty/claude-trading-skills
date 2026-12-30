@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-22T14:10:04Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 94 | 64 | 18 | 3 | 89 | 89 | 0 |
+| 95 | 64 | 18 | 3 | 90 | 90 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -27,7 +27,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 
 - Aggregate coverage target: 75.0%
 - Aggregate coverage floor: 75.0%
-- Executable skills with tests: 100.0% (89/89)
+- Executable skills with tests: 100.0% (90/90)
 - Allowed failures: 0 (target 0)
 
 ## End-to-end replay
@@ -43,7 +43,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 49 |
+| offline (no external data source) | 50 |
 
 ## Beta pipeline
 
@@ -143,6 +143,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Skill Idea Miner** (`skill-idea-miner`) | production | yes | yes | 85.6% |
 | **Skill Integration Tester** (`skill-integration-tester`) | production | yes | yes | 70.5% |
 | **Stanley Druckenmiller Investment** (`stanley-druckenmiller-investment`) | production | yes | yes | 88.8% |
+| **Start Date Risk Analyzer** (`start-date-risk-analyzer`) | other (experimental) | yes | yes | not yet measured |
 | **Stockbee 20% Study** (`stockbee-20pct-study`) | beta | yes | yes | 77.9% |
 | **Stockbee Episodic Pivot Analyzer** (`stockbee-episodic-pivot-analyzer`) | beta | yes | yes | 85.3% |
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | beta | yes | yes | 87.6% |

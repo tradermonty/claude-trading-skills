@@ -2156,6 +2156,32 @@ skills:
   - druckenmiller_synthesis_report
   workflows:
   - multi-asset-opportunity-daily
+- id: start-date-risk-analyzer
+  display_name: Start Date Risk Analyzer
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Compare losses, drawdowns and recovery across starting months over 3, 6 and 12 months.
+    Separate ongoing strategy history from independent new-account replays and flag missing observations.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Local manifest with a calendar, start dates and fees, plus dated NAV or return CSVs for each scenario
+  inputs:
+  - start_date_risk_manifest
+  - strategy_net_series
+  - optional_new_account_replays
+  outputs:
+  - start_date_risk_report
+  workflows: []
 - id: stockbee-20pct-study
   display_name: Stockbee 20% Study
   category: strategy-research

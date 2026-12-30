@@ -56,6 +56,7 @@ HAND_WRITTEN = frozenset(
         "rebound-episode-analyzer",
         "relative-strength-ranker",
         "theme-detector",
+        "start-date-risk-analyzer",
         "strategy-ablation-analyzer",
         "strategy-portfolio-analyzer",
         "strategy-research-journal",
