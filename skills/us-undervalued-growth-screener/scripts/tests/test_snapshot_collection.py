@@ -10,6 +10,7 @@ import unittest
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 if str(SCRIPTS_DIR) not in sys.path:
@@ -17,18 +18,13 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import coverage_semantics as COV  # noqa: E402
 import estimate_snapshot as SNAP  # noqa: E402
-import pytest
 import run_pipeline as PIPELINE  # noqa: E402
 from fmp_client import ApiCallBudgetExceeded  # noqa: E402
 from screen_universe import requires_unit_reconciliation  # noqa: E402
 
-AS_OF = datetime.now(timezone.utc).replace(microsecond=0)
-
-
-@pytest.fixture(autouse=True)
-def current_analysis_basis(monkeypatch):
-    """Root collection can precede this suite by more than the live 5-minute window."""
-    monkeypatch.setitem(globals(), "AS_OF", datetime.now(timezone.utc).replace(microsecond=0))
+# Pin the snapshot clock between the August quotes and the FY1 year-end.
+AS_OF = datetime(2026, 8, 29, 17, tzinfo=timezone.utc)
+RETRIEVED_AT = AS_OF - timedelta(seconds=10)
 
 
 def _listing(symbol: str, **overrides) -> dict:
@@ -93,7 +89,7 @@ class FakeClient:
             "rows": rows,
             "status": "ok" if rows else "empty",
             "served_from_cache": False,
-            "retrieved_at": time.time(),
+            "retrieved_at": RETRIEVED_AT.timestamp(),
         }
 
     def diagnostics(self) -> dict:
@@ -203,6 +199,7 @@ class CollectEstimatesStageTests(unittest.TestCase):
                     FakeClient(estimates),
                     _config(),
                     analysis_as_of=AS_OF,
+                    collection_started_at=AS_OF,
                     snapshot_dir=snapshot_dir,
                     shard_index=shard,
                     shard_count=2,
@@ -228,6 +225,7 @@ class CollectEstimatesStageTests(unittest.TestCase):
                 FakeClient(estimates, budget=3),
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=2,
@@ -246,6 +244,7 @@ class CollectEstimatesStageTests(unittest.TestCase):
                     FakeClient(estimates),
                     _config(),
                     analysis_as_of=AS_OF,
+                    collection_started_at=AS_OF,
                     snapshot_dir=snapshot_dir,
                     shard_index=0,
                     shard_count=2,
@@ -256,6 +255,7 @@ class CollectEstimatesStageTests(unittest.TestCase):
                 FakeClient(estimates),
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=2,
@@ -277,6 +277,7 @@ class CollectEstimatesStageTests(unittest.TestCase):
                     FakeClient({}),
                     _config(),
                     analysis_as_of=AS_OF,
+                    collection_started_at=AS_OF,
                     snapshot_dir=snapshot_dir,
                     shard_index=0,
                     shard_count=4,
@@ -352,6 +353,7 @@ class ProviderFailureTests(unittest.TestCase):
             client,
             _config(),
             analysis_as_of=AS_OF,
+            collection_started_at=AS_OF,
             snapshot_dir=snapshot_dir,
             shard_index=0,
             shard_count=1,
@@ -412,6 +414,7 @@ class FrozenUniverseIntegrityTests(unittest.TestCase):
                     client,
                     _config(),
                     analysis_as_of=AS_OF,
+                    collection_started_at=AS_OF,
                     snapshot_dir=snapshot_dir,
                     shard_index=0,
                     shard_count=1,
@@ -443,6 +446,7 @@ class FreshnessStampTests(unittest.TestCase):
                 FakeClient(estimates),
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=1,
@@ -455,6 +459,7 @@ class FreshnessStampTests(unittest.TestCase):
                 FakeClient(estimates),
                 _config(),
                 analysis_as_of=later,
+                collection_started_at=later,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=1,
@@ -474,13 +479,14 @@ class FreshnessStampTests(unittest.TestCase):
                 FakeClient({"AAA": _estimate_rows()}),
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=1,
                 resume=False,
             )
             [row] = SNAP.load_shard_rows(snapshot_dir, 0)
-            self.assertIn("snapshot_retrieved_at", row)
+            self.assertEqual(row["snapshot_retrieved_at"], RETRIEVED_AT.isoformat())
             self.assertFalse(row["snapshot_served_from_cache"])
 
 
@@ -495,6 +501,7 @@ class NegativeEpsIntegrationTests(unittest.TestCase):
                 FakeClient({"NEG": _estimate_rows(fy1=-1.0)}),
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=1,
@@ -645,6 +652,7 @@ class Http200ErrorPayloadTests(unittest.TestCase):
                 client,
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=1,
@@ -664,6 +672,7 @@ class Http200ErrorPayloadTests(unittest.TestCase):
                 client,
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=1,
@@ -678,14 +687,16 @@ class CacheProvenanceTests(unittest.TestCase):
 
     def test_stable_http_failure_with_v3_cache_hit_keeps_cache_time(self) -> None:
         import sqlite3 as _sqlite3
-        import time as _time
 
+        import fmp_client
         from fmp_client import FMPClient, SQLiteJsonCache
 
         # One hour ago: old enough to differ from "now", young enough to
         # survive the estimates cache TTL.
-        fixed_created_at = float(int(_time.time() - 3600.0))
+        fixed_created_at = (AS_OF - timedelta(hours=1)).timestamp()
         with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as stack:
+            clock = stack.enter_context(mock.patch.object(fmp_client, "time", wraps=time))
+            clock.time.return_value = AS_OF.timestamp()
             snapshot_dir = Path(tmp) / "snap"
             SNAP.create_snapshot(snapshot_dir, [_listing("CPV")], shard_count=1, as_of=AS_OF)
             client = FMPClient(
@@ -715,6 +726,7 @@ class CacheProvenanceTests(unittest.TestCase):
                 client,
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=1,
@@ -753,6 +765,7 @@ class CacheProvenanceTests(unittest.TestCase):
                 UnknownCacheClient({"AAA": _estimate_rows()}),
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=1,
@@ -784,6 +797,7 @@ class SnapshotReadinessTests(unittest.TestCase):
                 FakeClient({"AAA": _estimate_rows()}),
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=1,
@@ -808,6 +822,7 @@ class SnapshotReadinessTests(unittest.TestCase):
                 OfflineMissClient(),
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=1,
@@ -835,6 +850,7 @@ class SnapshotVerificationTests(unittest.TestCase):
             FakeClient({row["symbol"]: _estimate_rows() for row in universe}),
             _config(),
             analysis_as_of=AS_OF,
+            collection_started_at=AS_OF,
             snapshot_dir=snapshot_dir,
             shard_index=0,
             shard_count=1,
@@ -845,7 +861,7 @@ class SnapshotVerificationTests(unittest.TestCase):
 
     def _verify(self, snapshot_dir: Path, **overrides) -> dict:
         kwargs = {
-            "screening_as_of": datetime.now(timezone.utc),
+            "screening_as_of": AS_OF,
             "max_staleness_days": 7.0,
         }
         kwargs.update(overrides)
@@ -921,6 +937,7 @@ class SnapshotVerificationTests(unittest.TestCase):
                 FakeClient({}),
                 _config(),
                 analysis_as_of=AS_OF,
+                collection_started_at=AS_OF,
                 snapshot_dir=snapshot_dir,
                 shard_index=0,
                 shard_count=1,
@@ -933,7 +950,7 @@ class SnapshotVerificationTests(unittest.TestCase):
     def test_stale_snapshot_is_not_ready(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             snapshot_dir = self._build_clean(tmp)
-            future = datetime.now(timezone.utc) + timedelta(days=30)
+            future = AS_OF + timedelta(days=30)
             verdict = self._verify(snapshot_dir, screening_as_of=future, max_staleness_days=1.0)
             self.assertTrue(verdict["contents_verified"])
             self.assertFalse(verdict["staleness_ok"])

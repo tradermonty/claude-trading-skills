@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import sys
 from collections import Counter
-from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -22,12 +21,12 @@ from fmp_client import FMPClient  # noqa: E402
 from normalize_estimates import normalize_symbol  # noqa: E402
 from test_claude_code_pipeline import PIPELINE, FakePipelineClient  # noqa: E402
 from test_snapshot_screening import (  # noqa: E402
+    AS_OF,
     BudgetOnPacketClient,
     FakeScreenClient,
     _build_snapshot,
 )
 
-AS_OF = datetime(2026, 8, 29, 17, tzinfo=timezone.utc)
 CONFIG = {**PIPELINE.SCREEN_DEFAULTS, **PIPELINE.load_config(None)}
 
 
@@ -389,7 +388,7 @@ def test_failed_listing_request_blocks_a_complete_verdict():
 
 def test_snapshot_is_not_frozen_from_a_failed_listing_request(tmp_path):
     client = answer_exchange(BoundedClient(fail=False), "AMEX", None)
-    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now = AS_OF
     with pytest.raises(ValueError, match="AMEX"):
         PIPELINE.execute_collect_estimates(
             client,
@@ -405,7 +404,7 @@ def test_snapshot_is_not_frozen_from_a_failed_listing_request(tmp_path):
 
 
 def run_snapshot(client, tmp_path, **snapshot):
-    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now = AS_OF
     config = PIPELINE.load_config(None)
     prepared = PIPELINE.prepare_screen_full_snapshot(
         _build_snapshot(tmp_path, now=now, **snapshot),
