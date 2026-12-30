@@ -4,6 +4,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- vcp-screener: invalidate stale contraction prefixes after a later daily low breaches the final contraction low or an omitted completed contraction within the base ceiling fails the tightening rule; allow a newly formed valid base after the failure. CLI `--strict`, report Finviz links, setup table and recall benchmark now share valid structure, active execution state and observed dry-up <= 0.70. The wider setup tier remains independent; historical recall counts need re-estimation. Rebuilt the package and plugin copy; reset security review to not_verified pending fresh fingerprinted evidence (#1381).
+
 - `trading-strategy-auditor` — A7 can now remove each crisis window or the top 1 through K contributing episodes from both series. The report compares Sharpe ratios and shows whether the strategy still meets its drawdown limit and minimum improvement target. (#1338)
 - Promote Trade Performance Coach after rechecking its six applicable verification axes. Stockbee Setup Fluency Trainer remains in beta with a new JSON output schema and per-symbol price coverage in update reports (Refs #196).
 

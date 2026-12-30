@@ -45,6 +45,8 @@ def _result(symbol, candidate=True, valid_vcp=False, score=50.0):
     return {
         "symbol": symbol,
         "valid_vcp": valid_vcp,
+        "execution_state": "Pre-breakout",
+        "volume_pattern": {"dry_up_ratio": 0.50},
         "composite_score": score,
         "setup_candidate": {"candidate": candidate, "setup_type": "vcp" if candidate else None},
     }

@@ -198,7 +198,7 @@ Counts use the current production entries in skills-index.yaml. The generator do
 | end\_to\_end\_replay | 5 | 33 | 26 |
 | financial\_logic\_review | 1 | 62 | 1 |
 | instruction\_contract | 5 | 59 | 0 |
-| security\_review | 18 | 46 | 0 |
+| security\_review | 17 | 47 | 0 |
 | unit\_tests | 17 | 44 | 3 |
 | workflow\_contract | 5 | 33 | 26 |
 

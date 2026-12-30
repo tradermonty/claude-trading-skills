@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import math
 
+from calculators.pattern_classifier import is_strict_vcp
+
 DOLLAR_VOLUME_BARS = 50
 RS_LOOKBACK_BARS = 126
 RS_12M_BARS = 252
@@ -292,7 +294,7 @@ def focus_candidates(results: list[dict]) -> list[dict]:
 def report_finviz_urls(results: list[dict]) -> dict[str, list[str]]:
     """Finviz URLs: strict VCP (score order), setup tier (rank order), breakouts today."""
     strict = sorted(
-        (r for r in results if r.get("valid_vcp")),
+        (r for r in results if is_strict_vcp(r)),
         key=lambda r: -(r.get("composite_score") or 0),
     )
     return {

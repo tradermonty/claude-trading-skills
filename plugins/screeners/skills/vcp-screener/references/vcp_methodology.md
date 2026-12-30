@@ -69,6 +69,11 @@ A VCP occurs when a stock in a Stage 2 uptrend pulls back and then rallies, but 
 - **Minimum:** 2 contractions required
 - **Ideal:** 3-4 contractions with progressive tightening
 - **Duration:** 15-325 trading days for the complete pattern
+- **Intact right side:** A subsequent daily low below the last contraction low invalidates
+  the old base, even after a recovery. Later completed omitted contractions within the
+  original base ceiling must also continue tightening. The current strict report requires
+  an intact valid pattern, active execution state and dry-up ratio <= 0.70; the broader
+  setup-candidate tier is a separate watchlist.
 
 ### Pivot Point
 
