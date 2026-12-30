@@ -1,0 +1,47 @@
+
+
+ //@version=6
+strategy("XAUUSD 15M Scalping Strategy", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=1)
+
+// Indicators
+ema20 = ta.ema(close, 20)
+ema50 = ta.ema(close, 50)
+atr = ta.atr(14)
+
+// Trend
+bullTrend = ema20 > ema50
+bearTrend = ema20 < ema50
+
+// Liquidity sweep
+prevLow = ta.lowest(low[1], 5)
+prevHigh = ta.highest(high[1], 5)
+
+bullSweep = low < prevLow and close > prevLow
+bearSweep = high > prevHigh and close < prevHigh
+
+// Market structure confirmation
+bullBOS = close > high[1]
+bearBOS = close < low[1]
+
+// Entry conditions
+buySignal = bullTrend and bullSweep[1] and bullBOS
+sellSignal = bearTrend and bearSweep[1] and bearBOS
+
+// Stop loss and target
+slDistance = atr * 1.0
+tpDistance = slDistance * 2
+
+if buySignal and strategy.position_size == 0
+    strategy.entry("BUY", strategy.long)
+    strategy.exit("BUY EXIT", "BUY", stop=close-slDistance, limit=close+tpDistance)
+
+if sellSignal and strategy.position_size == 0
+    strategy.entry("SELL", strategy.short)
+    strategy.exit("SELL EXIT", "SELL", stop=close+slDistance, limit=close-tpDistance)
+
+// Plot
+plot(ema20, color=color.green, title="EMA 20")
+plot(ema50, color=color.red, title="EMA 50")
+
+plotshape(buySignal, title="BUY", location=location.belowbar, color=color.lime, style=shape.labelup, text="BUY")
+plotshape(sellSignal, title="SELL", location=location.abovebar, color=color.red, style=shape.labeldown, text="SELL")
