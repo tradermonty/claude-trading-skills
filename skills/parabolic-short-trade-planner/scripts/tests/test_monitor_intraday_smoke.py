@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 import monitor_intraday_trigger as mit
+import pytest
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -102,3 +103,38 @@ class TestSmokePipeline:
             assert plan["shares_actual"] is None
             assert plan["size_recipe_resolved"] is None
         assert report["market_status"] == "closed"
+
+
+@pytest.mark.parametrize(
+    ("option", "value"),
+    [
+        ("--as-of", "2026/05/05"),
+        ("--as-of", "2026-13-01"),
+        ("--as-of", "2026-5-5"),
+        ("--as-of", "20260505"),
+        ("--now-et", "2026/05/05"),
+        ("--now-et", "2026-13-05T10:00:00-04:00"),
+        ("--now-et", "2026-05-05T10:00:00"),
+    ],
+)
+def test_malformed_date_arguments_are_usage_errors(option, value, tmp_path, capsys):
+    arguments = {"--as-of": "2026-05-05", "--now-et": "2026-05-05T10:00:00-04:00", option: value}
+    with pytest.raises(SystemExit) as exc:
+        mit.main(
+            [
+                "--plans-json",
+                str(FIXTURES / "phase2_plan_smoke.json"),
+                "--bars-source",
+                "fixture",
+                "--bars-fixture",
+                str(FIXTURES / "intraday_bars" / "orl_clean_break.json"),
+                "--state-dir",
+                str(tmp_path / "state"),
+                "--output-dir",
+                str(tmp_path / "out"),
+                *(part for pair in arguments.items() for part in pair),
+            ]
+        )
+    assert exc.value.code == 2
+    assert f"argument {option}: must" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == []
