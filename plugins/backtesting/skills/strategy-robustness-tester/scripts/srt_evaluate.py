@@ -12,6 +12,7 @@ from srt_demo import simulate
 from srt_plan import digest, fields, integer, make_result, number, require
 
 EPS = 1e-12
+PATH_PRECISION = 34
 
 
 def _bind(plan, results):
@@ -36,9 +37,9 @@ def _bind(plan, results):
 
 
 def _path(returns):
-    # Compute in decimal units so a 10% drawdown minus 5% meets a 5% threshold.
+    # Retain the compounded decimals until the paired threshold check.
     with localcontext() as ctx:
-        ctx.prec = 34
+        ctx.prec = PATH_PRECISION
         nav = peak = Decimal(1)
         depth = Decimal(0)
         for rate in returns:
@@ -46,7 +47,12 @@ def _path(returns):
             require(math.isfinite(float(nav)) and float(nav) > 0, "invalid_wealth_path")
             peak = max(peak, nav)
             depth = max(depth, 1 - nav / peak)
-        return {"total_return": float(nav - 1), "max_drawdown": float(depth)}
+        return {"total_return": nav - 1, "max_drawdown": depth}
+
+
+def _report_metrics(metrics):
+    """Convert path decimals to JSON numbers while preserving integer counts."""
+    return {k: float(v) if isinstance(v, Decimal) else v for k, v in metrics.items()}
 
 
 def _measure(study, payload):
@@ -127,12 +133,15 @@ def _row(cell, result, study, control):
         return row
     metric = study["primary_metric"]
     sign = 1 if study["direction"] == "higher" else -1
-    improvement = sign * float(Decimal(str(m[metric])) - Decimal(str(control[metric])))
+    with localcontext() as ctx:
+        ctx.prec = PATH_PRECISION
+        improvement = sign * (m[metric] - control[metric])
+        meets_minimum = improvement >= Decimal(str(study["minimum_improvement"]))
     row.update(
         status="completed",
-        metrics=m,
-        improvement=improvement,
-        meets_minimum=improvement >= study["minimum_improvement"],
+        metrics=_report_metrics(m),
+        improvement=float(improvement),
+        meets_minimum=meets_minimum,
     )
     return row
 
@@ -340,7 +349,7 @@ def evaluate(plan, results):
         "warnings": warnings,
         "baseline_match": match,
         "zero_noise_match": zero,
-        "comparator_metrics": control,
+        "comparator_metrics": _report_metrics(control),
         "cells": cells,
         **diagnostics,
         "trade_authorization": "NOT_AUTHORIZED",

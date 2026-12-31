@@ -5,6 +5,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 ## [Unreleased]
 
 - `strategy-robustness-tester` (experimental) — Check whether a strategy still beats the same benchmark when parameters change, fills arrive late, prices vary or entries occur at random. Track missing reruns and export eligible parameter and delay comparisons for the auditor’s A7 check. (#1396)
+- `strategy-robustness-tester` now compares compounded return and drawdown improvements with the inclusive minimum before rounding for output.
 - `portfolio-complement-search` (experimental) — Compare additions to a fixed portfolio against the original allocation, cash and passive alternatives after costs. Inspect every trial and freeze one combination for independent evaluation (#1395).
 - `strategy-portfolio-analyzer` can compare a recorded allocation history with a predeclared mix and a retrospective average. Four optional tables show how invested returns, cash and trading costs explain the difference in terminal wealth. (#1364)
 - `mt5-robot-tester` — Resuming a batch now treats a change to the top-level `symbols` list as a new run. That list is what Round 1 screens when `common.symbols` is empty, but the resume fingerprint only hashed `common`, so yesterday's results were reused after the list changed (#1391).
