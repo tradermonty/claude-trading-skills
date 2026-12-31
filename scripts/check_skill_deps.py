@@ -470,6 +470,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "snapshot"),
         )
     ],
+    "strategy-robustness-tester": [
+        SmokeContract(
+            "skills/strategy-robustness-tester/scripts/robustness.py",
+            ("--help",),
+            expect_out=("usage:", "prepare", "evaluate"),
+        )
+    ],
     "technical-analyst": [
         SmokeContract(
             "skills/technical-analyst/scripts/check_weekly_price_action.py",

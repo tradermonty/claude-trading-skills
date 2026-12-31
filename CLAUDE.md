@@ -319,6 +319,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Strategy Pivot Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Pivot proposal generator; pure calculation |
 | **Strategy Portfolio Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Standard-library CLI on local files; works offline; Dated net NAV or return CSVs bound by SHA-256, optional holdings snapshots and interval activity flags |
 | **Strategy Research Journal** | ❌ Not used | ❌ Not used | ❌ Not used | Standard-library CLI with an append-only local log; works offline; JSON research events entered by the user; evidence files are hashed, never read |
+| **Strategy Robustness Tester** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library; Frozen study, dated baseline and comparator, rerun results from a trusted local backtester |
 | **Technical Analyst** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional weekly OHLCV fallback for contrarian confirmation (Shapiro step 3) |
 | **Theme Detector** | 🟡 Optional | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API |
 | **Trade Hypothesis Ideator** | ❌ Not used | ❌ Not used | ❌ Not used | Hypothesis generation from journal/data inputs; pure calculation |

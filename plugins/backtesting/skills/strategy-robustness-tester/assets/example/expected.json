@@ -1,0 +1,46 @@
+{
+  "baseline_match": true,
+  "counts": {
+    "completed": 14,
+    "failed": 0,
+    "invalid": 0,
+    "missing": 0,
+    "planned": 14,
+    "received": 14,
+    "requested": 14,
+    "unscored": 0
+  },
+  "improvements": [
+    0.025847575,
+    0.025847575,
+    0.027891051,
+    -0.006113504,
+    0.001682892
+  ],
+  "neighbors": {
+    "completed": 2,
+    "fraction_meeting_minimum": 1.0,
+    "meeting_minimum": 2,
+    "requested": 2
+  },
+  "random_timing": {
+    "at_least_as_good_fraction": 0.0,
+    "base_percentile": 100.0,
+    "descriptive_only": true,
+    "exposure_mismatches": 5,
+    "inactive": 0,
+    "matched": 0,
+    "matched_base_percentile": null,
+    "trade_count_mismatches": 5,
+    "valid": 5
+  },
+  "sign_reversals": [
+    "rbc-75fee811d37627e9efeefcda"
+  ],
+  "status": "COMPLETE",
+  "warnings": [
+    "random_exposure_or_trade_count_mismatch",
+    "insufficient_matched_random_paths"
+  ],
+  "zero_noise_match": true
+}
