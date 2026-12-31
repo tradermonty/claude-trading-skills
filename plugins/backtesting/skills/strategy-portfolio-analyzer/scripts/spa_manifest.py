@@ -14,6 +14,7 @@ import spa_io
 import spa_scenarios as SC
 import spa_series as S
 import spa_series_load as SL
+import spa_timing_load as TL
 
 SCHEMA = "strategy_portfolio_analysis_manifest"
 SCHEMA_VERSION = "1.0"
@@ -40,6 +41,7 @@ KNOWN_TOP = {
     "selection",
     "holdings",
     "activity",
+    "allocation_timing",
     "sector_exposures",
     "stress_windows",
     "risk_limits",
@@ -464,6 +466,9 @@ def _load(path):
     if "activity" in m:
         model.activity = AL.read_activity(chk, m["activity"], base_dir, budget, model)
     _finish(chk, m, model)
+    model.allocation_timing = None
+    if not chk.errors and "allocation_timing" in m:
+        model.allocation_timing = TL.read_timing(chk, m["allocation_timing"], model)
     if chk.errors:
         return None, chk.errors
     return model, []

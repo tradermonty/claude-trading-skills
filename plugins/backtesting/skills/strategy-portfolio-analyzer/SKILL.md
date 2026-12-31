@@ -26,6 +26,7 @@ This is the first increment. Be explicit with the user:
 - A candidate strategy exists and the question is how it changes an existing multi-strategy portfolio.
 - Someone claims diversification and needs a check against a cash alternative and a passive control.
 - Two strategies have low overall correlation. The user wants to check their returns on days when both took risk.
+- The user has dated allocation decisions and wants to separate the effect of changing weights from the average mix, cash income and trading costs.
 - Several weight scenarios were tried and every one must stay visible, losers included.
 
 ## Workflow
@@ -39,6 +40,8 @@ State the facts the analysis cannot guess: actual starting capital, currency, re
 Record whether each scenario was specified in advance or chosen after seeing outcomes, the base included. A missing value counts as chosen after outcomes, an invalid value is rejected, and a scenario built on weights chosen after outcomes is diagnostic whatever it declares.
 
 For the optional activity comparison, bind one `start_date,date,strategy_id,active` CSV through `activity` in the [manifest](references/manifest-schema.md). Use `any_gross_exposure` over `previous_aligned_close_to_close`. Mark `1` for any nonzero gross exposure outside cash, including an intraday round trip, and `0` only for confirmed inactivity throughout the interval. Use `unknown` or omit the row for incomplete evidence such as a closing snapshot alone. Never infer activity from a flat return or portfolio weight. Declare `fixed_before_outcomes` and the minimum sample for correlation (`minimum_observations`, default 2).
+
+To replay recorded allocations, add [`allocation_timing`](references/manifest-schema.md#allocation-timing). Name a predeclared fixed scenario and supply complete targets starting at the aligned anchor. Check each information cutoff, decision and effective close in that order. A target applies to the next return interval. Never infer decisions from outcomes or generate signals. Keep the schedule and its outputs private.
 
 ### 2. Validate, then analyze
 
@@ -68,6 +71,7 @@ Then use `analysis.json` for detail, `scenarios/<id>_nav.csv` for the net NAV of
 
 - Keep returns-based and holdings-based redundancy apart. A candidate that is identical or near-identical to a funding source in returns gets no diversification credit.
 - With `activity`, compare all dates and shared active dates in `redundancy.activity`. Give counts, unknowns, both correlations and the loss frequencies in both directions with their denominators. Shared dates can include trades at different times. Keep idle cash income in net returns. Flag retrospective definitions and undefined correlations. A small sample cannot establish future diversification.
+- With `allocation_timing`, split the recorded minus fixed terminal wealth difference into the change in average mix and the remaining timing difference. Label the average of realized starting weights and both comparisons using it as retrospective. Check invested gains, cash, fees, their subsequent effect and the residual in [the timing outputs](references/report-schema.md#allocation-timing). These diagnostics cannot establish timing skill or enter the auditor export.
 - Missing, stale or partial holdings leave overlap unknown. Never read unknown as zero overlap.
 - Signed changes are `to` minus `from`: a drawdown going from 20% to 15% is a change of -5 percentage points.
 - Hindsight scenarios stay in every table, marked diagnostic, and are left out of the lead summary. Name them in the answer.
@@ -102,3 +106,4 @@ python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py export-
 - [auditor-export.md](references/auditor-export.md): the A10 pair export and the auditor contract it matches.
 - `assets/examples/issue-60-30-10/`: the issue example with expected outputs.
 - `assets/examples/joint-activity/` shows how correlation can rise from 1/3 across 40 sessions to 1 across eight shared sessions.
+- `assets/examples/allocation-timing/` traces a fictional switch to cash over two return intervals.

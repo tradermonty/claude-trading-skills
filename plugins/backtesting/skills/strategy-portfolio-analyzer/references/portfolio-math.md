@@ -13,6 +13,36 @@ Notation: capital `C`, sleeves `i` (strategies and cash), returns `r_{i,t}` on t
 7. **Schedule.** `daily`: every `t < T`. `calendar`: `d_t` is a period end when the next calendar session after `d_t`, taken from the calendar and not from the data, with explained-gap dates skipped, falls in another week, month or quarter. A date that has a row is never skipped, even when it is listed as an explained gap: only a session that is really missing from the data can move the boundary. Changing or removing future returns cannot move an earlier rebalance date.
 8. **Before incremental costs.** The scenario is simulated a second time with every fee set to zero. That path (`nav_before_incremental_costs`) is a separate run, not a reconstruction.
 
+## Allocation timing
+
+With an [allocation history](manifest-schema.md#allocation-timing), run the same engine three times, each with its own matching zero-fee path. Use the predeclared fixed target, the recorded targets and a constant hindsight target. All three use the same initial funding source, calendar and rebalance opportunities. At a scheduled close the recorded portfolio trades to the most recent effective target. On other dates its weights drift.
+
+Let `w[i,t]` be the actual weight of sleeve `i` after the close of `d_t`, including any trades. Only `w[i,t-1]` earns return `r[i,t]`. The hindsight target is the arithmetic mean of the recorded `w[i,0] .. w[i,T-1]`, normalized for round-off. Every aligned interval counts once, regardless of elapsed calendar days. This target needs future observations. Its own realized weights may drift too, so the timing comparison is descriptive and cannot prove predictive skill.
+
+### Daily wealth bridge
+
+For each policy, let `G` be wealth in the separate run without allocation fees and `N` be actual wealth after fees, including `N_0 = C - K_0`. Trading costs are pro rata, so both runs have the same weights. For return interval `t`, calculate
+
+```text
+gross_pnl[i,t] = G[t-1] * w[i,t-1] * r[i,t]
+carry[t]       = (G[t-1] - N[t-1]) * sum_i(w[i,t-1] * r[i,t])
+N[t] - N[t-1]  = sum_i(gross_pnl[i,t]) - K[t] - carry[t]
+```
+
+At the anchor, start both policies at capital `C` and subtract just the opening charge. Carry measures the later return on money spent on fees. It can be negative on a losing day. The input returns already include internal costs.
+
+Take the first policy minus the second for each component. Group the sleeve P&L into invested sleeves and cash, counting each once. Sum the daily differences, including funding, to explain the terminal NAV gap. The residual is the observed change in the gap less the explained change. Check its absolute value against `reconciliation_rel` times the larger gross wealth of either policy at either end of the interval. Check the terminal residual against the same tolerance times peak gross wealth, including starting capital. This keeps the check meaningful even when the gap is zero.
+
+### Worked example
+
+In `assets/examples/allocation-timing/`, start with 1,000 and 75% in sleeve A. Its two returns are +20% and −20%. Cash returns 0% and +2%. Only A incurs a 1% trading fee. The recorded policy moves to 100% A at the anchor, then switches entirely to cash at the first close.
+
+- Fixed wealth ends at `(1150 - 0.375) * 0.855 = 982.929375`.
+- Recorded wealth ends at `((1000 - 2.5) * 1.2 - 11.97) * 1.02 = 1208.7306`.
+- The hindsight 50/50 target ends at `((1000 - 2.5) * 1.1 - 0.49875) * 0.91 = 998.0436375`.
+
+The recorded minus fixed gap is `222.5 + 18.25 - 14.095 - 0.853775 = 225.801225`. The same gap splits into `15.1142625` from the mix comparison and `210.6869625` from the timing comparison. Do not subtract fees again from those net differences.
+
 ## Weights
 
 The declared weights must total 1 within `weight_sum_tolerance`. A tolerance of 0 requires an exact total. Each declared weight is divided by the total. The report lists every base or child scenario whose declared total differs from 1 by more than 1e-12 under `assumptions.weight_renormalization`.
@@ -37,4 +67,4 @@ Start at 100. A returns +10% then -10%; B is flat. Weights 50/50, zero fees, two
 
 ## Determinism and floating point
 
-NAV paths use `+ - * /` and `math.fsum` only and CSVs write `repr(float)`, so they are byte-identical across platforms. `sqrt` is correctly rounded. `pow` (CAGR, annualization) depends on the platform libm, and the JSON rounds every float to 10 decimals; in rare cases the last decimal of a `pow`-derived value could differ between platforms. No builtin `sum` is used on floats.
+NAV paths use `+ - * /` and `math.fsum` only and CSVs write `repr(float)`, so they are byte-identical across platforms. `sqrt` is correctly rounded. `pow` (CAGR, annualization) depends on the platform libm. Outside the full-precision `allocation_timing` block, JSON rounds metrics to 10 decimals. In rare cases the last decimal of a `pow`-derived value could differ between platforms. No builtin `sum` is used on floats.
