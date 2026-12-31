@@ -1,6 +1,6 @@
 ---
 name: volatility-target-sizer
-description: Compute a volatility-targeted holding weight and the trade quantity needed to reach it, from a user-supplied price CSV. Pure sizing arithmetic (realized volatility, target weight, cap, no-trade band, optional trend multiplier, multi-asset portfolio volatility); not a trading signal. Use when the user asks how much to hold to keep volatility near a chosen target, how to size a 2x ETF, BTC or a multi-asset mix by volatility, or what trade is needed to rebalance.
+description: Compute a volatility-targeted holding weight and the trade quantity needed to reach it, from a user-supplied price CSV. Pure sizing arithmetic (realized volatility, target weight, cap, no-trade band, optional trend multiplier, multi-asset portfolio volatility); not a trading signal. Use when the user asks how much to hold to keep volatility near a chosen target, how to size a 2x ETF, BTC or a multi-asset mix by volatility, or what trade is needed to rebalance. For research, compare benchmark-led increases and strategy NAV-led cuts without generating orders.
 ---
 
 # Volatility Target Sizer
@@ -11,10 +11,11 @@ Convert a price history into a holding weight that targets a chosen annualized v
 
 This skill performs holding-weight arithmetic. It makes no buy or sell recommendation and no claim about returns, drawdowns, or any other result of using it. Target volatility, cap, band, lookback and periods per year are chosen by the user. Any number shown as an example below is illustrative; it is not a recommended value and has not been validated.
 
-Two modes:
+Choose one mode.
 
 - `single`: one asset, from a two-column CSV (date, adjusted close).
 - `portfolio`: fixed user-supplied weights across several assets, scaled by the realized volatility of the weighted portfolio, from a wide CSV (date, one column per asset).
+- `asymmetric` compares two dated series at one cutoff for research. It returns weights only.
 
 ## When to Use
 
@@ -38,7 +39,31 @@ Two modes:
 - A price CSV with a header row. Use split- and dividend-adjusted closing prices. The tool cannot tell whether prices are adjusted, so the user declares it with `--price-adjustment`. If it is omitted the value is `unknown` and the report carries a warning.
 - A relative `--prices-csv` path that does not exist in the current directory is looked up only as the bundled sample: it must resolve, after symlinks are followed, to a file inside this skill's `assets/` directory (for example `skills/volatility-target-sizer/assets/sample_prices_synthetic.csv`). Nothing else in the skill, and nothing outside it, is reachable this way. When it is used, `input_provenance.resolved_from` is `bundled_assets`; otherwise it is `path`.
 
-## Workflow
+## Asymmetric research
+
+Use this optional mode when the user wants to study separate volatility sources for increases and reductions. Ask for the inputs below before running it. Keep the parameters fixed at the cutoff. Do not tune them on subsequent returns.
+
+- Benchmark CSV with `date,close` and split- and dividend-adjusted closes.
+- Strategy CSV with `date,nav`. Choose `--nav-basis unitized` if deposits and withdrawals have already been neutralized in per-unit NAV, or `no-external-flows` if there were none. Stop if neither applies.
+- Two lookbacks in returns and two annual volatility targets, a common annualization factor, a cap, a band and a previous posted weight between zero and the cap.
+- The shared closing date and the next session's opening timestamp with its UTC offset, from the user's trading calendar.
+
+The following example uses fictional inputs. See `references/methodology.md` for hand calculations.
+
+```bash
+python3 skills/volatility-target-sizer/scripts/volatility_target_sizer.py asymmetric \
+  --benchmark-csv benchmark.csv --strategy-csv strategy.csv --nav-basis unitized \
+  --as-of 2026-03-02 --next-open 2026-03-03T09:30:00-05:00 \
+  --prior-weight 0.60 --benchmark-lookback 2 --strategy-lookback 2 \
+  --benchmark-target-vol 0.08 --strategy-target-vol 0.08 \
+  --periods-per-year 2 --cap 1 --band 0.05 --output-dir reports/
+```
+
+Both histories must have identical ascending, unique dates through the cutoff, including the cutoff. A gap over five calendar days in either window stops the run. Use `--max-gap-days` to specify a different limit. No market calendar is fetched. Levels must be positive and finite, with no thousands separators. Neither series can substitute for missing or undefined volatility in the other.
+
+Read the `volatility_target_sizer_asymmetric_<signal date>.json` and `.md` reports. Explain each observation window, the common next open and the two same-date symmetric weights. Both candidates apply the cap before testing the band against the previous weight. Use the strategy for reductions and the benchmark for increases. A qualifying reduction wins a conflict. Keep the previous weight if neither direction qualifies. Report the branch, reason and any warnings. No order or share quantity is generated.
+
+## Workflow for single and portfolio modes
 
 ### Step 1: Ask the user for every parameter
 
@@ -142,7 +167,7 @@ The skill stores nothing between runs. Every run recomputes from the CSV.
 - With `--band-mode posted-target` and no `--posted-target`, the posted target is rebuilt by replaying the CSV history from its first usable row. The result depends on the CSV start date (path dependence); the report says so (`band_state.origin: replayed_from_csv`, with `replay_start_date`).
 - If the user keeps their own record, pass it with `--posted-target` (single) or `--posted-scale` (portfolio). The value to pass next time is printed at the end of the Markdown report and stored as `target.posted_after` in the JSON.
 
-## Output Format
+## Output Format for Single and Portfolio Modes
 
 Files are written to `--output-dir` (default `reports/`) as `volatility_target_sizer_<single|portfolio>_<signal date>.json` and `.md`. A second run for the same date adds a time suffix instead of overwriting. On any input error nothing is written, stderr shows `Error: ...`, and the exit code is 1.
 
@@ -202,7 +227,7 @@ Portfolio mode replaces `volatility` with `portfolio_vol`, `target` with `scale_
 - Leveraged ETFs reset daily. The weight computed from the ETF's own price history is not equal to a fixed multiple of an underlying index. `--leverage-factor L` leaves the calculation unchanged and only reports `implied_underlying_exposure = final x L` for reference.
 - The posted target depends on history unless the user supplies `--posted-target`.
 - Prices must be adjusted for splits and dividends. The tool cannot verify this.
-- Dates: equity gaps longer than 5 calendar days produce a warning (market holidays are not checked); with `--asset-class crypto` any missing calendar day is an error. `--max-gap-days` changes the threshold.
+- In single and portfolio modes, equity gaps longer than 5 calendar days produce a warning (market holidays are not checked); with `--asset-class crypto` any missing calendar day is an error. `--max-gap-days` changes the threshold.
 - Long-only. Negative weights, shorts and futures are rejected or unsupported.
 - Realized volatility of exactly zero (a frozen price series) is an error, not a capped result.
 
@@ -215,7 +240,8 @@ Portfolio mode replaces `volatility` with `portfolio_vol`, `target` with `scale_
 
 ## Resources
 
-- `scripts/volatility_target_sizer.py`: CLI (`single`, `portfolio`).
+- `scripts/volatility_target_sizer.py` runs the three CLI modes.
+- `scripts/asymmetric_sizing.py` compares two volatility sources at one close.
 - `scripts/vol_target_core.py`: pure arithmetic (returns, volatility, band, trend, covariance, trade quantity).
 - `scripts/csv_input.py`: fail-closed CSV readers.
 - `scripts/report.py`: JSON and Markdown reports.

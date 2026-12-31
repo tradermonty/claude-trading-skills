@@ -12,7 +12,7 @@ generated: false
 # Volatility Target Sizer
 {: .no_toc }
 
-利用者が用意した価格 CSV から、目標ボラティリティに合わせた保有比率と、そこへ到達するための売買数量を計算するスキルです。行うのは保有比率の算術だけです。実現ボラティリティ、目標比率、上限、売買不要バンド、任意のトレンド倍率、固定ウェイトのポートフォリオモードを備えます。売買シグナルではありません。目標ボラティリティ、上限、バンド、窓の長さはすべて利用者が決める入力です。
+利用者の価格 CSV から、単一資産や固定ウェイトのポートフォリオの保有比率と売買数量を計算します。研究用に、比率を上げるときはベンチマーク、下げるときは戦略のボラティリティを使うルールも比較できます。目標ボラティリティ、計算期間、上限、バンドは利用者が決めます。
 {: .fs-6 .fw-300 }
 
 <span class="badge badge-free">API不要</span>
@@ -43,8 +43,8 @@ Volatility Target Sizer は、価格の履歴から、利用者が選んだ年�
 - 各パラメータの出どころを記録し、ツールの既定値と取り違えないようにする
 
 **主な機能:**
-- 2 つのモード。`single` は 1 資産、`portfolio` は利用者が与えた固定ウェイトを、ポートフォリオ自身の実現ボラティリティでスケールする
-- 既定値のない必須パラメータは `--target-vol`、`--cap`、`--band`、`--lookback`、`--periods-per-year`、`--band-mode`
+- `single` は単一資産の保有比率を計算し、`portfolio` はポートフォリオの実現ボラティリティに応じて固定ウェイトを調整します。どちらも `--target-vol`、`--cap`、`--band`、`--lookback`、`--periods-per-year`、`--band-mode` が必須です。
+- 研究専用の `asymmetric` では 2 系列のボラティリティを使います。専用の入力と判定手順は例 10 に示します。
 - 任意のトレンド倍率は `--trend-sma`、`--trend-multiplier`、`--trend-delay-sessions`、バンド後の倍率もある
 - 数量はゼロ方向に丸める。既定は整数株で、`--fractional --share-precision N` は Position Sizer と同じ意味
 - シグナルは終値で確定し、執行は翌営業日の寄り付き。`--as-of` より後の行は読まない
@@ -56,9 +56,10 @@ Volatility Target Sizer は、価格の履歴から、利用者が選んだ年�
 
 - **API キー:** 不要です。ネットワークは使いません。
 - **Python 3.9 以上:** 標準ライブラリだけで動きます。追加パッケージは不要です。
-- **価格 CSV:** ヘッダー行、日付列、価格列が必要です。日付は ISO 形式の `YYYY-MM-DD` で、昇順、重複なしにします。株式分割と配当を調整した終値を使ってください。調整の有無はツールには分からないため、`--price-adjustment` で申告します。申告しない場合は `unknown` として警告が出ます。
+- **単一資産の価格 CSV** にはヘッダー行、日付列、価格列が必要です。日付は ISO 形式の `YYYY-MM-DD` で、昇順、重複なしにします。株式分割と配当を調整した終値を使ってください。調整の有無はツールには分からないため、`--price-adjustment` で申告します。申告しない場合は `unknown` として警告が出ます。
 - **ポートフォリオモード用の横長 CSV:** 日付列と、資産ごとの価格列です。列名は `--weights` に渡すシンボルと一致させます。
-- **利用者が決めるパラメータ:** 目標ボラティリティ、上限、バンド、窓の長さ、年換算の本数、バンドモードです。各項目の考え方はスキル内の `references/parameter_guidance.md` にあります。
+- **非対称ルールの研究** には、ベンチマークの終値と戦略の純資産価値（NAV）を、日付をそろえた別々の CSV で用意します。
+- **利用者が決めるパラメータ** は目標ボラティリティ、上限、バンド、計算期間、年換算の本数です。`single` と `portfolio` ではバンドモードも選びます。各項目の考え方はスキル内の `references/parameter_guidance.md` にあります。
 
 > 同梱の `assets/sample_prices_synthetic.csv` は合成データです。実在する銘柄や指数の価格ではなく、例とテストのためだけに使います。
 {: .tip }
@@ -90,6 +91,8 @@ python3 skills/volatility-target-sizer/scripts/volatility_target_sizer.py single
 ---
 
 ## 4. 仕組み
+
+ここでは単一資産の計算手順を説明します。ポートフォリオの調整は例 7、研究用の非対称ルールは例 10 を参照してください。
 
 1. **CSV を読み込んで検証する。** 日付は ISO 形式で、昇順、重複なしとします。価格は有限で、0 より大きくします。問題があればファイルを書く前に停止します。
 2. **`--as-of` で切る。** その日付より後の行は計算に使いません。指定しなければ最終行がシグナル日です。
@@ -283,11 +286,34 @@ python3 skills/volatility-target-sizer/scripts/volatility_target_sizer.py single
   --output-dir reports/
 ```
 
+### 例 10　保有比率の引き上げと引き下げに別の系列を使う（研究専用）
+
+ベンチマークの調整済み終値（`date,close`）と戦略の NAV（`date,nav`）を使います。外部からの入出金の影響を取り除いた 1 口当たりの NAV には `--nav-basis unitized` を指定します。外部からの入出金が一切ない履歴に限り `--nav-basis no-external-flows` を使えます。
+
+```bash
+python3 skills/volatility-target-sizer/scripts/volatility_target_sizer.py asymmetric \
+  --benchmark-csv benchmark.csv --strategy-csv strategy.csv --nav-basis unitized \
+  --as-of 2026-03-02 --next-open 2026-03-03T09:30:00-05:00 --prior-weight 0.75 \
+  --benchmark-lookback 20 --strategy-lookback 60 --periods-per-year 252 \
+  --benchmark-target-vol 0.12 --strategy-target-vol 0.10 \
+  --cap 1 --band 0.05 --output-dir reports/
+```
+
+この例で省略できる引数は `--output-dir` だけです。両ファイルとも基準日（`--as-of`）の行が必要です。基準日までの日付を重複なく昇順でそろえます。この例ではリターン 60 本を計算するため、最低 61 行のデータが必要です。計算期間内で日付の間隔が 5 暦日を超えると処理を止めます。閾値は `--max-gap-days` で変更できます。判定は当日の引けまでのデータで行い、比率の適用時刻には次の取引日の寄り付きを UTC オフセット付きで指定します。
+
+系列ごとに別の計算期間と目標ボラティリティを使い、`single` の `posted-target` と同じ方法で候補を計算します。どちらも前回の比率（`--prior-weight`）を基準とし、上限を適用してからバンドを判定します。倍率は使いません。変化幅が `band + 1e-9` を超えた場合だけ、その方向への変更を認めます。
+
+1. 戦略側で引き下げの条件を満たせば、ベンチマーク側で引き上げの条件を満たしていても、戦略側の比率を採用します。
+2. それ以外でベンチマーク側が引き上げの条件を満たせば、ベンチマーク側の比率を採用します。
+3. どちらにも該当しなければ前回の比率を維持します。
+
+例えば、上の設定で前回の比率が 75%、バンドが 5 ポイントのとき、ベンチマーク側の候補が 90%、戦略側が 60% なら、最終比率は 60% です。JSON と Markdown のレポートで、採用した判定とその理由、各系列を単独で使った場合の結果を確認できます。このモードでは注文を作成しません。
+
 ---
 
 ## 6. 出力の読み方
 
-`--output-dir` に `volatility_target_sizer_<single|portfolio>_<シグナル日>.json` と `.md` が書かれます。同じ日付で再実行すると、上書きせず時刻の接尾辞が付きます。Markdown の先頭には免責と、すべてのパラメータが利用者の入力であるという一文が入ります。
+`single` と `portfolio` では、`--output-dir` に `volatility_target_sizer_<single|portfolio>_<シグナル日>.json` と `.md` が書かれます。同じ日付で再実行すると、上書きせず時刻の接尾辞が付きます。Markdown の先頭には免責と、すべてのパラメータが利用者の入力であるという一文が入ります。`asymmetric` の出力は例 10 を参照してください。
 
 ### 主な JSON フィールド
 
@@ -390,7 +416,7 @@ python3 skills/volatility-target-sizer/scripts/volatility_target_sizer.py single
 
 ### CLI 引数
 
-特記がない限り、2 つのモードに共通です。
+この表は `single` と `portfolio` 用です。`asymmetric` には例 10 の引数を使います。
 
 | 引数 | 必須 | 既定値 | 説明 |
 |------|------|--------|------|
