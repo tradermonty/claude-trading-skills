@@ -41,6 +41,8 @@ For `historical_universe`, add three fields to `panel`.
 2. Run data-quality-checker on the **same bytes** for calendar, observations and membership, with a security master and a `research_panel` 1.0 manifest. Use point-in-time membership and the same first and last grid dates and adjustment basis. Its clock must use `close`, `same_day_close`, the grid timezone, the column `available_at` and a single local decision time in whole minutes matching every row. Pin the resulting JSON as `quality_report`.
 3. Set `check_hash` to the expected identity of the reviewed check. Require checker 1.2.0, `research_panel_check` 1.0, `PASS` or `WARN`, no gate flags, no skipped checks and no blocking findings. The loader recomputes the input and check hashes and reconciles per-date coverage against the roster. Resolve any inconsistent membership or delisting dates upstream.
 
+The checker uses the first occurrence of a repeated local time when clocks fall back. For each date the four integer counts must match the roster and observations, and the coverage ratio must match the fraction of expected members observed, rounded to six decimal places. The checker blocks late bars for a historical universe. Use `single` or `independent` to study how late arrivals affect individual decisions.
+
 `quality_status` and `quality_warnings` describe the upstream check. Even with `universe_coverage` set to `structurally_checked`, `provider_verified` stays false. The local checks cannot prove the source's claims about history, publication times, adjustments, calendar completeness or provider revisions. Preserve the reviewed report and its pins independently.
 
 ## Data identity

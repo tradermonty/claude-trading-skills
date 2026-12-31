@@ -224,6 +224,27 @@ def test_typed_comparisons_on_equality(study, op, wanted):
     assert d["state"] == wanted
 
 
+@pytest.mark.parametrize("op", ["gt", "cross_above"])
+def test_rsi_at_threshold_stays_false_after_flat_close(study, op):
+    def change(entries):
+        # Closes 9, 12, 10, 10 seed two-session RSI at exactly 60.
+        entries[1]["close"] = "12"
+        entries[-1]["close"] = "10"
+
+    update(study, "observations", change)
+    doc = json.loads(study.read_bytes())
+    rule = next(c for c in doc["conditions"] if c["id"] == "rsi_midpoint")
+    rule["operator"] = op
+    rule["right"]["value"] = 60
+    study.write_bytes(canonical(doc))
+    catalog, panel = load_study(study)
+    decision = explain(catalog, panel, "DEMO", "2025-03-11", rule["id"])["decision"]
+    assert decision["state"] == "FALSE"
+    assert decision["value"] == decision["threshold"] == 60
+    if op == "cross_above":
+        assert decision["previous"]["value"] == 60
+
+
 def test_cross_below_and_reentry(study):
     doc = json.loads(study.read_bytes())
     doc["conditions"][4]["operator"] = "cross_below"

@@ -52,6 +52,29 @@ def _measure(feature, window):
     raise ValueError("unsupported indicator")
 
 
+def _rsi(gain, loss):
+    if gain == loss:
+        return 50.0
+    numerator, total = 100.0 * gain, gain + loss
+    if math.isfinite(numerator) and math.isfinite(total):
+        return numerator / total
+    # A finite price change can overflow when scaled to a percentage.
+    return 100.0 / (1.0 + loss / gain)
+
+
+def _wilder_seed(changes):
+    gains = [max(d, 0.0) for d in changes]
+    losses = [max(-d, 0.0) for d in changes]
+    try:
+        up, down = math.fsum(gains), math.fsum(losses)
+    except OverflowError:
+        gain, loss = _mean(gains), _mean(losses)
+        return gain, loss, _rsi(gain, loss)
+    # The common divisor cancels in the seed ratio. Dividing both totals
+    # first can move an exact boundary by one unit in the last place.
+    return up / len(changes), down / len(changes), _rsi(up, down)
+
+
 def _wilder(bars, n):
     """Seed once per contiguous run. Visibility is checked separately over the entire run."""
     start = 0
@@ -63,18 +86,16 @@ def _wilder(bars, n):
             continue
         if end - start == n:
             changes = [bars[i]["close"] - bars[i - 1]["close"] for i in range(start + 1, end + 1)]
-            gain = _mean([max(d, 0.0) for d in changes])
-            loss = _mean([max(-d, 0.0) for d in changes])
+            gain, loss, value = _wilder_seed(changes)
         else:
             change = bar["close"] - bars[end - 1]["close"]
             gain = gain * ((n - 1) / n) + max(change, 0.0) / n
             loss = loss * ((n - 1) / n) + max(-change, 0.0) / n
-        if gain == loss == 0:
-            yield 50.0
-        elif gain == 0:
-            yield 0.0
-        else:
-            yield 100.0 / (1.0 + loss / gain)
+            # Equal decay preserves the ratio exactly. Recomputing it can
+            # manufacture a crossing, even though the close did not move.
+            if change != 0 or n == 1:
+                value = _rsi(gain, loss)
+        yield value
 
 
 def _windows(bars, width, recursive):

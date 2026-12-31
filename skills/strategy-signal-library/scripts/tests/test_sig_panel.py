@@ -209,6 +209,39 @@ def test_dated_roster_reconciles_to_quality_report(tmp_path, start):
         assert "pre_inclusion_observations" in result.coverage["quality_warnings"]
 
 
+@pytest.mark.parametrize(
+    ("field", "bad"),
+    [
+        ("expected", True),
+        ("observed", 1.0),
+        ("missing", False),
+        ("unexpected", True),
+        ("ratio", True),
+        ("ratio", 0.0),
+    ],
+)
+def test_pinned_coverage_requires_consistent_counts_and_ratio(tmp_path, field, bad):
+    spec, report = historical(tmp_path)
+    report["structural_checks"]["coverage_by_date"][0][field] = bad
+    spec["quality_report"] = write_file(tmp_path, "gate.json", json.dumps(report))
+    with pytest.raises(ValueError, match="coverage_by_date"):
+        load_panel(tmp_path, spec, CLOCK)
+
+
+def test_quality_clock_distinguishes_repeated_fall_back_hour(tmp_path):
+    from sig_quality import _declarations
+
+    spec, report = historical(tmp_path)
+    decl = report["declarations"]
+    decl["period"] = {"start": "2026-11-01", "end": "2026-11-01"}
+    decl["as_of_clock"]["decision_time"] = "01:30"
+    grid = [{"session": "2026-11-01", "decision_at": "2026-11-01T01:30:00-04:00"}]
+    _declarations(decl, spec, CLOCK, grid)
+    grid[0]["decision_at"] = "2026-11-01T01:30:00-05:00"
+    with pytest.raises(ValueError, match="decision_time"):
+        _declarations(decl, spec, CLOCK, grid)
+
+
 @pytest.mark.parametrize("field", ["membership", "observations", "sessions"])
 def test_changed_data_cannot_reuse_previous_report(tmp_path, field):
     spec, _ = historical(tmp_path)

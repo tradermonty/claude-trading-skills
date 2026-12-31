@@ -15,6 +15,8 @@ For decision index `t`, set `s = t - lag_bars` on the supplied session grid. Let
 
 For each close change, take its positive part as gain and the positive part of its negative as loss. Initialize G and L from the first n changes' mean gains and losses. For each subsequent change, update each mean as `((n - 1) * previous + current) / n`. Report `100 * G / (G + L)`, with 50 when both means are zero. Gains alone give 100 and losses alone give 0.
 
+The seed ratio uses summed gains and losses because the common divisor cancels. For n greater than one, an unchanged close decays both means equally and preserves the previous RSI exactly. With n equal to one, an unchanged close resets both means to zero and gives 50.
+
 Set `burn_in_bars` explicitly. A value of zero permits the seed after n + 1 closes. A value of two requires two more recursive updates before the first result. A missing session breaks the run and forces a fresh seed and burn-in.
 
 ## What was knowable

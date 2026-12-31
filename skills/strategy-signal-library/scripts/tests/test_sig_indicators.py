@@ -133,6 +133,33 @@ def test_wilder_seed_and_recursion(prices, expected):
     assert rows[-1]["start"] == 0
 
 
+@pytest.mark.parametrize(
+    ("n", "prices", "expected"),
+    [
+        (2, [10, 13, 11], 60),
+        (5, [10, 13] + [6] * 6, 30),
+        (14, [10, 13] + [6] * 16, 30),
+        (14, [10, 17] + [14] * 16, 70),
+        (3, [100, 130, 60, 60, 60], 30),
+        (2, [10, 12] + [11] * 1081, 200 / 3),
+        (3, [10, 1e308, 10, 1e308], 100.0 / 1.5),
+        (2, [10, 1e307, 10], 50),
+    ],
+)
+def test_wilder_exact_boundary_does_not_drift_on_flat_closes(n, prices, expected):
+    rows = evaluate_feature(_feature("I-RSI", n, "rsi", burn_in_bars=0), *_grid(prices))
+    # Strict comparisons can turn even a one-ulp drift into a false crossing.
+    assert all(row["value"] == expected for row in rows[n:])
+
+
+def test_flat_closes_still_decay_the_wilder_means():
+    rows = evaluate_feature(RSI, *_grid([10, 12, 11, 11, 12]))
+    # G and L halve on the unchanged close before the next move.
+    assert rows[-1]["value"] == pytest.approx(100 * 0.75 / (0.75 + 0.125))
+    one = _feature("I-RSI", 1, "rsi", burn_in_bars=0)
+    assert [r["value"] for r in evaluate_feature(one, *_grid([10, 12, 12]))] == [None, 100, 50]
+
+
 def test_rsi_burn_in_restarts_after_a_gap():
     feature = _feature("I-RSI", 2, "rsi", burn_in_bars=1)
     rows = evaluate_feature(feature, *_grid([10, 12, 11, 14, None, 15, 14, 13, 12]))

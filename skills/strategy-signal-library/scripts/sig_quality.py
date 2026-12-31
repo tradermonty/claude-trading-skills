@@ -72,8 +72,10 @@ def _declarations(decl, spec, clock, grid):
     )
     for item in grid:
         when = datetime.fromisoformat(item["decision_at"].replace("Z", "+00:00")).astimezone(zone)
+        # The checker resolves HH:MM to the first occurrence of a repeated hour.
         require(
             when.strftime("%H:%M") == gate["decision_time"]
+            and when.fold == 0
             and when.second == when.microsecond == 0,
             f"{_FIELD}.declarations.as_of_clock.decision_time: grid mismatch",
         )
@@ -86,13 +88,19 @@ def _coverage(table, grid, bars, members):
     for i, row in enumerate(table):
         expected = {sid for sid in members if members[sid][i]}
         observed = {sid for sid in bars if bars[sid][i] is not None}
+        matched = len(expected & observed)
+        counts = {
+            "expected": len(expected),
+            "observed": matched,
+            "missing": len(expected) - matched,
+            "unexpected": len(observed) - matched,
+        }
         require(
             expected
             and grid[i]["session"] == row["date"]
-            and row["expected"] == len(expected)
-            and row["observed"] == len(expected & observed)
-            and row["missing"] == len(expected - observed)
-            and row["unexpected"] == len(observed - expected),
+            and all(type(row[k]) is int and row[k] == v for k, v in counts.items())
+            and type(row["ratio"]) in (int, float)
+            and row["ratio"] == round(matched / len(expected), 6),
             f"{field}[{i}]: membership or observation mismatch",
         )
 
