@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-28T16:24:33Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 97 | 64 | 18 | 3 | 92 | 92 | 0 |
+| 98 | 64 | 18 | 3 | 93 | 93 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -27,7 +27,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 
 - Aggregate coverage target: 75.0%
 - Aggregate coverage floor: 75.0%
-- Executable skills with tests: 100.0% (92/92)
+- Executable skills with tests: 100.0% (93/93)
 - Allowed failures: 0 (target 0)
 
 ## End-to-end replay
@@ -43,7 +43,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 52 |
+| offline (no external data source) | 53 |
 
 ## Beta pipeline
 
@@ -130,6 +130,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Pair Trade Screener** (`pair-trade-screener`) | production | yes | yes | 92.0% |
 | **Parabolic Short Trade Planner** (`parabolic-short-trade-planner`) | production | yes | yes | 86.8% |
 | **PEAD Screener** (`pead-screener`) | production | yes | yes | 87.3% |
+| **Portfolio Complement Search** (`portfolio-complement-search`) | other (experimental) | yes | yes | not yet measured |
 | **Portfolio Ledger Reconciler** (`portfolio-ledger-reconciler`) | other (experimental) | yes | yes | not yet measured |
 | **Portfolio Manager** (`portfolio-manager`) | production | yes | yes | 97.6% |
 | **Position Sizer** (`position-sizer`) | production | yes | yes | 95.1% |

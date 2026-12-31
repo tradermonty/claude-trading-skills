@@ -1,0 +1,254 @@
+{
+  "schema": "strategy_portfolio_analysis_manifest",
+  "schema_version": "1.0",
+  "analysis_id": "demo-complements",
+  "as_of": "2024-07-15",
+  "currency": "USD",
+  "initial_capital": 10000,
+  "window": {
+    "start": "2024-01-01",
+    "end": "2024-07-15"
+  },
+  "alignment": {
+    "mode": "strict"
+  },
+  "calendar": {
+    "kind": "weekdays",
+    "holidays": []
+  },
+  "strategies": [
+    {
+      "id": "equity",
+      "name": "Fictional equity",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/equity.csv",
+      "sha256": "6e53167a70d8f6bcb574f23c51aaf6b0f65840fea980006f4dac8fe6c8e5def2",
+      "value_column": "net_return",
+      "flow_treatment": "none",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 10000,
+      "start_date": "2024-01-01",
+      "exposure": {
+        "embedded_leverage": "none",
+        "shorts": "none"
+      }
+    },
+    {
+      "id": "bond",
+      "name": "Fictional bond",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/bond.csv",
+      "sha256": "ecc3757aa35e4e7c17eeba6a89f0ef6a3de173478d0d53aa41282474fd384463",
+      "value_column": "net_return",
+      "flow_treatment": "none",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 10000,
+      "start_date": "2024-01-01",
+      "exposure": {
+        "embedded_leverage": "none",
+        "shorts": "none"
+      }
+    },
+    {
+      "id": "clone",
+      "name": "Fictional clone",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/clone.csv",
+      "sha256": "6e53167a70d8f6bcb574f23c51aaf6b0f65840fea980006f4dac8fe6c8e5def2",
+      "value_column": "net_return",
+      "flow_treatment": "none",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 10000,
+      "start_date": "2024-01-01",
+      "exposure": {
+        "embedded_leverage": "none",
+        "shorts": "none"
+      }
+    },
+    {
+      "id": "buffer",
+      "name": "Fictional buffer",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/buffer.csv",
+      "sha256": "1113a336e5ba968bdbccb22b7667a9ba9f5f03ee76c861b521915683c440cab3",
+      "value_column": "net_return",
+      "flow_treatment": "none",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 10000,
+      "start_date": "2024-01-01",
+      "exposure": {
+        "embedded_leverage": "none",
+        "shorts": "none"
+      }
+    },
+    {
+      "id": "costly",
+      "name": "Fictional costly",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/costly.csv",
+      "sha256": "b1601aafc60fb3c73ababa55bfaa3959ef6e20f77834469b275cc79d34453986",
+      "value_column": "net_return",
+      "flow_treatment": "none",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 10000,
+      "start_date": "2024-01-01",
+      "exposure": {
+        "embedded_leverage": "none",
+        "shorts": "none"
+      }
+    },
+    {
+      "id": "index",
+      "name": "Fictional index",
+      "version": "v1",
+      "run_id": null,
+      "role": "passive_control",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/index.csv",
+      "sha256": "37fd1800e01ee7c1316792ae2631c6ee75908e40679f1dbaa512d98cd376f08a",
+      "value_column": "net_return",
+      "flow_treatment": "none",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 10000,
+      "start_date": "2024-01-01",
+      "exposure": {
+        "embedded_leverage": "none",
+        "shorts": "none"
+      }
+    }
+  ],
+  "cash": {
+    "mode": "declared_zero",
+    "note": "declared zero yield for the uninvested sleeve"
+  },
+  "passive_control": {
+    "strategy_id": "index"
+  },
+  "rebalance": {
+    "policy": "calendar",
+    "frequency": "month_end"
+  },
+  "costs": {
+    "incremental_turnover_bps": {
+      "default": 5.0,
+      "by_strategy": {
+        "costly": 950.0
+      }
+    },
+    "turnover_convention": "sum_abs_traded_notional",
+    "initial_funding": "from_parent",
+    "internal_strategy_costs": "included_in_net_returns"
+  },
+  "scenarios": [
+    {
+      "id": "base",
+      "label": "Base allocation",
+      "kind": "base",
+      "weights": {
+        "equity": 0.6,
+        "bond": 0.4,
+        "clone": 0.0,
+        "buffer": 0.0,
+        "costly": 0.0,
+        "index": 0.0,
+        "cash": 0.0
+      },
+      "selection": "predeclared"
+    }
+  ],
+  "stress_windows": [
+    {
+      "id": "dip",
+      "label": "Illustrative stress window",
+      "start": "2024-01-09",
+      "end": "2024-01-16"
+    }
+  ],
+  "risk_limits": {
+    "max_drawdown": 0.15
+  },
+  "provenance": {
+    "scenarios": {
+      "fixed_before_outcomes": true,
+      "note": "written before the run"
+    },
+    "risk_limits": {
+      "fixed_before_outcomes": true,
+      "note": "written before the run"
+    },
+    "stress_windows": {
+      "fixed_before_outcomes": true,
+      "note": "written before the run"
+    }
+  },
+  "activity": {
+    "definition": "any_gross_exposure",
+    "interval": "previous_aligned_close_to_close",
+    "fixed_before_outcomes": true,
+    "path": "activity.csv",
+    "sha256": "5da130fe4fa148dac55f3a29e8e23aa667495ffbe35ff060bd1e04b2ee9d33b0"
+  }
+}

@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全97個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全98個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -102,6 +102,7 @@ permalink: /ja/skill-catalog/
 | `pair-trade-screener` | `standalone` | Screens and analyzes pair-trade candidates as a self-contained tool. |
 | `parabolic-short-trade-planner` | `standalone` | Runs its own screening and conditional short-planning lifecycle. |
 | `pead-screener` | `workflow_step` | — |
+| `portfolio-complement-search` | `research_only` | — |
 | `portfolio-ledger-reconciler` | `research_only` | — |
 | `portfolio-manager` | `workflow_step` | — |
 | `position-sizer` | `workflow_step` | — |
@@ -207,6 +208,7 @@ permalink: /ja/skill-catalog/
 | **Stanley Druckenmiller Investment** | ドラッケンミラーの投資哲学をエンコード。マクロポジショニング、非対称リスク/リターン評価 | <span class="badge badge-free">API不要</span> |
 | **Strategy Pivot Designer** | バックテスト停滞時に構造的に異なる戦略ピボット案を生成。4つの決定論的トリガーで局所最適を脱出 | <span class="badge badge-free">API不要</span> |
 | **[Strategy Portfolio Analyzer]({{ '/ja/skills/strategy-portfolio-analyzer/' | relative_url }})** | 同じ資金を複数戦略へ配分する、明示的で全額投資のロングオンリー配分を比較。指定した資金源から調達した候補、同額の現金代替とパッシブ代替、1戦略ずつ外した対照、固定グリッドを扱う。リターンと保有銘柄の冗長性を別々に示し、リスク寄与、符号付きの指標差、危機時の効果と平常時の負担、上限の超過を報告する。重みの最適化も取引の承認もしない。ベータ版。監査向けの A10 ペアを1組出力でき、ジャーナル出力は次回 | <span class="badge badge-free">API不要</span> |
+| **[Portfolio Complement Search]({{ '/ja/skills/portfolio-complement-search/' | relative_url }})** | 戦略を1本ずつ加え、元の配分を維持する場合や同額を現金・指数運用に回す場合と比較します。費用控除後のシャープレシオや最大ドローダウンが改善した組み合わせと、各候補の除外理由を確認できます。試験版です。 | <span class="badge badge-free">API不要</span> |
 
 ---
 
@@ -336,6 +338,7 @@ permalink: /ja/skill-catalog/
 - **[manifoldbt Backtester]({{ '/ja/skills/manifoldbt-backtester/' | relative_url }})** - Executes a strategy spec and produces the metrics backtest-expert scores _(EN, awaiting translation)_
 - **Strategy Pivot Designer** - 停滞した戦略から新しいアプローチを生成
 - **[Strategy Portfolio Analyzer]({{ '/ja/skills/strategy-portfolio-analyzer/' | relative_url }})** - 候補の資金調達が複数戦略の配分に与える影響を、現金とパッシブの対照と比べる
+- **[Portfolio Complement Search]({{ '/ja/skills/portfolio-complement-search/' | relative_url }})** - 試行数と資金の振り替え方を先に決め、ポートフォリオに追加する戦略の候補を絞る
 - **[Intraday Market State Builder]({{ '/ja/skills/intraday-market-state-builder/' | relative_url }})** - 遅れて届いた約定や訂正を反映する前の監視リストを確認する
 - **[Rebound Episode Analyzer]({{ '/ja/skills/rebound-episode-analyzer/' | relative_url }})** - 反発戦略を裏付ける下落局面の数と買い増しの効果を確認する
 - **[Blind Backtest Replication]({{ '/ja/skills/blind-backtest-replication/' | relative_url }})** - 独立した初回提出と凍結した作者の結果を照合する
@@ -418,6 +421,7 @@ permalink: /ja/skill-catalog/
 | Pair Trade Screener | 必須 | - | - |
 | Parabolic Short Trade Planner | 必須 | - | 任意 |
 | PEAD Screener | 必須 | - | - |
+| Portfolio Complement Search | - | - | - |
 | Portfolio Ledger Reconciler | - | - | - |
 | Portfolio Manager | - | - | 任意 |
 | Position Sizer | - | - | - |
