@@ -1,0 +1,147 @@
+{
+  "schema": "strategy_portfolio_analysis_manifest",
+  "schema_version": "1.0",
+  "analysis_id": "fictional-allocation-timing",
+  "as_of": "2001-02-07",
+  "currency": "USD",
+  "initial_capital": 1000,
+  "window": {
+    "start": "2001-02-05",
+    "end": "2001-02-07"
+  },
+  "alignment": {
+    "mode": "strict"
+  },
+  "calendar": {
+    "kind": "weekdays",
+    "holidays": []
+  },
+  "strategies": [
+    {
+      "id": "a",
+      "name": "Synthetic a",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/a.csv",
+      "sha256": "21f248e956857b6271dd152a795bc04d68fb558ead2e9d786f739235463b9c3f",
+      "value_column": "net_return",
+      "flow_treatment": "returns_are_flow_adjusted",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 1000,
+      "start_date": "2001-02-05",
+      "exposure": {
+        "embedded_leverage": "none",
+        "shorts": "none"
+      }
+    },
+    {
+      "id": "cash",
+      "name": "Synthetic cash",
+      "version": "v1",
+      "run_id": null,
+      "role": "cash",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/cash.csv",
+      "sha256": "4b4590724614707ab53f5ba5a7ac9c0c781d9fcd60f20cb7b26fc3e6dd75ed5f",
+      "value_column": "net_return",
+      "flow_treatment": "returns_are_flow_adjusted",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 1000,
+      "start_date": "2001-02-05",
+      "exposure": {
+        "embedded_leverage": "none",
+        "shorts": "none"
+      }
+    }
+  ],
+  "cash": {
+    "mode": "series",
+    "strategy_id": "cash"
+  },
+  "passive_control": null,
+  "rebalance": {
+    "policy": "daily"
+  },
+  "costs": {
+    "incremental_turnover_bps": {
+      "default": 0,
+      "by_strategy": {
+        "a": 100
+      }
+    },
+    "turnover_convention": "sum_abs_traded_notional",
+    "initial_funding": "from_parent",
+    "internal_strategy_costs": "included_in_net_returns"
+  },
+  "scenarios": [
+    {
+      "id": "base",
+      "label": "Fixed starting mix",
+      "kind": "base",
+      "weights": {
+        "a": 0.75,
+        "cash": 0.25
+      },
+      "selection": "predeclared"
+    }
+  ],
+  "leave_one_out": null,
+  "grids": [],
+  "selection": null,
+  "holdings": [],
+  "sector_exposures": [],
+  "stress_windows": [],
+  "risk_limits": null,
+  "provenance": {
+    "scenarios": {
+      "fixed_before_outcomes": true,
+      "note": "The fictional fixed portfolio starts with 75% in a and 25% in cash."
+    }
+  },
+  "tolerances": {
+    "reconciliation_rel": 1e-09
+  },
+  "allocation_timing": {
+    "fixed_scenario_id": "base",
+    "close_utc": "21:00:00Z",
+    "between_changes": "rebalance_to_last_target",
+    "changes": [
+      {
+        "information_cutoff": "2001-02-05T20:00:00Z",
+        "decision_at": "2001-02-05T20:30:00Z",
+        "effective_at": "2001-02-05T21:00:00Z",
+        "weights": {
+          "a": 1,
+          "cash": 0
+        }
+      },
+      {
+        "information_cutoff": "2001-02-06T20:59:00Z",
+        "decision_at": "2001-02-06T21:00:00Z",
+        "effective_at": "2001-02-06T21:00:00Z",
+        "weights": {
+          "a": 0,
+          "cash": 1
+        }
+      }
+    ]
+  }
+}

@@ -25,6 +25,7 @@ The manifest is strict JSON: UTF-8 (a BOM is tolerated), no duplicate keys, no `
 | `selection` | null or `{selected_scenario_id, selection_rule, rationale}`. A user record; the analyzer never selects |
 | `holdings`, `sector_exposures` | optional look-through inputs |
 | `activity` | optional [interval flags](#activity) for comparing returns on shared active dates |
+| `allocation_timing` | optional [recorded allocations](#allocation-timing) for comparing timing with a fixed mix and a retrospective average |
 | `stress_windows` | `[{id, label, start, end}]`, non-overlapping. `id` uses the strategy ID grammar and must be unique (`duplicate_id` at `stress_windows[i].id`) |
 | `risk_limits` | null or `{max_drawdown, max_volatility, max_single_weight, max_risk_share}`, each a decimal in (0, 1] or null. Any other key is rejected (`field_invalid:risk_limits.<key>`), so a misspelled limit can never be silently ignored |
 | `tolerances` | optional overrides of the defaults below |
@@ -67,6 +68,41 @@ Use one row per strategy and return interval. `start_date` is the previous align
 - `unknown` or an omitted row means insufficient evidence. Use this for a closing snapshot without interval records.
 
 Use the exact header above, ISO dates and known non-cash IDs, including any passive control. Rows may be unordered. Duplicate strategy and end-date keys, reversed intervals and unaligned dates inside the effective window are rejected. Rows ending on or before the anchor or after the last aligned date are structurally checked and counted in `rows_ignored`. The same file safety and size limits apply as for a series, including 200,000 total CSV data rows across strategies.
+
+## Allocation timing
+
+Omit `allocation_timing` to skip this analysis and its files. The fictional daily example in `assets/examples/allocation-timing/` adds this object at the top level.
+
+```json
+{
+  "allocation_timing": {
+    "fixed_scenario_id": "base",
+    "close_utc": "21:00:00Z",
+    "between_changes": "rebalance_to_last_target",
+    "changes": [
+      {
+        "information_cutoff": "2001-02-05T20:00:00Z",
+        "decision_at": "2001-02-05T20:30:00Z",
+        "effective_at": "2001-02-05T21:00:00Z",
+        "weights": {"a": 1, "cash": 0}
+      },
+      {
+        "information_cutoff": "2001-02-06T20:59:00Z",
+        "decision_at": "2001-02-06T21:00:00Z",
+        "effective_at": "2001-02-06T21:00:00Z",
+        "weights": {"a": 0, "cash": 1}
+      }
+    ]
+  }
+}
+```
+
+- `fixed_scenario_id` must name a user scenario whose selection remains `predeclared` after checking its ancestors. Require `provenance.scenarios.fixed_before_outcomes: true`. Use the original record to verify this claim and the timestamps.
+- Use UTC to whole seconds (`YYYY-MM-DDTHH:MM:SSZ`). Each row requires `information_cutoff <= decision_at <= effective_at`. Decisions and effective times must each increase strictly in file order.
+- The first target takes effect at the aligned anchor close. Later targets require a scheduled rebalance close with another return interval ahead. The ending interval earns the old allocation's return. Switching fees apply at the close and the new weights earn the next interval's return. `buy_and_hold` allows only the anchor.
+- Set `close_utc` in `HH:MM:SSZ`. For exceptions such as an early close, add the optional `close_overrides` map from aligned dates to close times, for example `{"2001-02-06": "18:00:00Z"}`, and use the actual timestamps in that day's record. Unknown fields in the timing object or its changes are rejected.
+- Supply every sleeve in each `weights` object, including zero weights and any cash sleeve. Use nonnegative fractions totaling one within `weight_sum_tolerance`. The number of aligned dates (including the anchor) multiplied by the number of sleeves must be at most 500,000.
+- `rebalance_to_last_target` is the only supported rule. All three portfolios rebalance to their own latest targets on **every** scheduled close, even without a new decision. Weights drift between opportunities. With `from_parent`, all start from the fixed scenario's parent weights (the base itself for a fixed base). With `none`, opening trades incur no fees.
 
 ## `costs`
 

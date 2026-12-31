@@ -165,7 +165,9 @@ def cmd_export_auditor(args):
         _print_errors(errors)
         return 2
     try:
-        analysis = R.build_analysis(model, "never", None)
+        # Auditor pairs use only fixed scenarios. Do not generate timing
+        # diagnostics or make unrelated bridge checks a condition of export.
+        analysis = R.build_analysis(model, "never", None, include_timing=False)
     except E.ReconciliationError as exc:
         print(f"error: reconciliation_failed ({exc})", file=sys.stderr)
         return 1
