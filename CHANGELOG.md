@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `canslim-screener` — `calculate_market_direction` now returns the same keys when the quote, price or price history is missing as it does for a full result. Running `market_calculator.py` directly no longer ends in `KeyError: 'warning'` (#1385).
 - `trading-strategy-auditor` — A7 can now remove each crisis window or the top 1 through K contributing episodes from both series. The report compares Sharpe ratios and shows whether the strategy still meets its drawdown limit and minimum improvement target. (#1338)
 - Promote Trade Performance Coach after rechecking its six applicable verification axes. Stockbee Setup Fluency Trainer remains in beta with a new JSON output schema and per-symbol price coverage in update reports (Refs #196).
 
