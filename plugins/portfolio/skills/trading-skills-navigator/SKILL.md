@@ -18,7 +18,7 @@ concrete recommendation: which **workflow** to run, which **skillset**
 (skills-index category) it belongs to, the **API requirement**, and the
 **setup path** for Claude Web App or Claude Code.
 
-A new user faces 102 skills + 15 workflows with no router. This skill is that
+A new user faces 103 skills + 15 workflows with no router. This skill is that
 router. It is **deterministic** — a Python recommender (`scripts/recommend.py`)
 consumes the repo metadata; this SKILL.md narrates the result conversationally.
 
@@ -132,6 +132,9 @@ Parse the JSON and explain, in the user's language:
   `trade-hypothesis-ideator` as a separate, optional skill to invoke directly.
   Keep the workflow recommendation and setup bundle unchanged. This option
   does not run a backtest, export strategy YAML, or place orders.
+- **Resume offline research** — suggest `research-sequence-runner` with the
+  backtesting bundle. Check status and journal history before resuming.
+  Require explicit release of one frozen final request.
 - **Daily rule search** — when `suggested_skills` includes
   `genetic-strategy-search`, explain that both genetic and random search
   use the same trial budget. Install `strategy-signal-library` alongside

@@ -537,6 +537,22 @@ _SHADOW_MONITORING_TERMS = (
     "フォワードテストの監視",
 )
 
+_SEQUENCE_TERMS = (
+    "research-sequence-runner",
+    "research sequence",
+    "resume a research",
+    "resume my research",
+    "resume an overnight study",
+    "resume my overnight study",
+    "resume a strategy study",
+    "resume interrupted research",
+    "研究シーケンス",
+    "戦略研究を再開",
+    "中断した研究を再開",
+    "検証を途中から再開",
+    "夜間の戦略検証を再開",
+)
+
 _GENETIC_SEARCH_TERMS = (
     "genetic-strategy-search",
     "genetic strategy search",
@@ -602,6 +618,7 @@ PERSONAS: tuple[Persona, ...] = (
         name="strategy-researcher",
         any_terms=(
             *_SHADOW_MONITORING_TERMS,
+            *_SEQUENCE_TERMS,
             *_GENETIC_SEARCH_TERMS,
             *_SIGNAL_LIBRARY_TERMS,
             "backtest",
@@ -1859,6 +1876,12 @@ def _build_honest_gap_suggestions(
         skill = skills_by_id.get(matched.standalone_skill)
         if not skill or skill["status"] == "deprecated":
             return [], f"{matched.standalone_skill} is unavailable in the loaded metadata."
+        if matched.standalone_skill == "research-sequence-runner":
+            return [_skill_suggestion(skill)], (
+                "Use research-sequence-runner with the backtesting bundle and an existing "
+                "research journal. Check status before resuming. Final holdout access requires "
+                "explicit release of one frozen request. No observation or trading starts."
+            )
         if matched.standalone_skill == "genetic-strategy-search":
             return [_skill_suggestion(skill)], (
                 "Use genetic-strategy-search to compare rule evolution with random search "
@@ -1935,6 +1958,14 @@ def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
             "prior human approval and a registered plan. Run scripts/research_shadow.py "
             "from the repository. This offline review never places or authorizes orders."
         )
+    if any(term in norm for term in _SEQUENCE_TERMS):
+        return replace(
+            persona,
+            primary=None,
+            gap_category="strategy-research",
+            standalone_skill="research-sequence-runner",
+            rationale="resume offline research with a single final holdout release",
+        ), None
     if any(term in norm for term in _GENETIC_SEARCH_TERMS):
         return replace(
             persona,

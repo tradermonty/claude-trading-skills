@@ -65,6 +65,7 @@ pre-trade-discipline-gate,smoke,check_pre_trade_discipline.py --help,test_gate_j
 quant-method-selector,excluded,no script,,unavailable,No executable script for a CLI smoke.
 rebound-episode-analyzer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 relative-strength-ranker,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
+research-sequence-runner,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
 residual-edge-analyzer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 scenario-analyzer,excluded,no script,,unavailable,No executable script for a CLI smoke.
 sector-analyst,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.

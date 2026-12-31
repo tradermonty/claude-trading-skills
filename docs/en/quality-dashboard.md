@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-28T16:24:33Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 102 | 64 | 18 | 3 | 97 | 97 | 0 |
+| 103 | 64 | 18 | 3 | 98 | 98 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -27,7 +27,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 
 - Aggregate coverage target: 75.0%
 - Aggregate coverage floor: 75.0%
-- Executable skills with tests: 100.0% (97/97)
+- Executable skills with tests: 100.0% (98/98)
 - Allowed failures: 0 (target 0)
 
 ## End-to-end replay
@@ -43,7 +43,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 9 |
-| offline (no external data source) | 56 |
+| offline (no external data source) | 57 |
 
 ## Beta pipeline
 
@@ -140,6 +140,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Quant Method Selector** (`quant-method-selector`) | other (experimental) | no | yes | not yet measured |
 | **Rebound Episode Analyzer** (`rebound-episode-analyzer`) | other (experimental) | yes | yes | 100.0% |
 | **Relative Strength Ranker** (`relative-strength-ranker`) | beta | yes | yes | 86.2% |
+| **Research Sequence Runner** (`research-sequence-runner`) | other (experimental) | yes | yes | not yet measured |
 | **Residual Edge Analyzer** (`residual-edge-analyzer`) | beta | yes | yes | 82.4% |
 | **Scenario Analyzer** (`scenario-analyzer`) | production | no | yes | not yet measured |
 | **Sector Analyst** (`sector-analyst`) | production | yes | yes | 80.1% |

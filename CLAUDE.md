@@ -304,6 +304,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Quant Method Selector** | ❌ Not used | ❌ Not used | ❌ Not used | — |
 | **Rebound Episode Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library; Dated prices, episode and execution rules, optional as-of breadth and uptrend readings |
 | **Relative Strength Ranker** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional standalone acquisition using FMP_API_KEY and applicable endpoint entitlements |
+| **Research Sequence Runner** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library with the local backtesting skill bundle; Sequence configuration, research journal, pinned data and trusted evaluation replies |
 | **Residual Edge Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Analyzes aligned local CSV and JSON inputs; works offline |
 | **Scenario Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Headline / news search via WebSearch |
 | **Sector Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | Chart screenshot input |

@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 102 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 103 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -112,6 +112,7 @@ A comprehensive catalog of all 102 Claude Trading Skills organized by category. 
 | `quant-method-selector` | `research_only` | — |
 | `rebound-episode-analyzer` | `research_only` | — |
 | `relative-strength-ranker` | `standalone` | Ranks an explicitly dated complete universe on demand before optional setup screening. |
+| `research-sequence-runner` | `research_only` | — |
 | `residual-edge-analyzer` | `research_only` | — |
 | `scenario-analyzer` | `workflow_step` | — |
 | `sector-analyst` | `workflow_step` | — |
@@ -280,6 +281,7 @@ A comprehensive catalog of all 102 Claude Trading Skills organized by category. 
 | **[Strategy Robustness Tester]({{ '/en/skills/strategy-robustness-tester/' | relative_url }})** | Compare a fixed strategy with nearby parameter values, delayed fills, price noise and random entry timing. See whether the advantage over the benchmark changes sign and which reruns are missing. Experimental. | <span class="badge badge-free">No API</span> |
 | **[Strategy Signal Library]({{ '/en/skills/strategy-signal-library/' | relative_url }})** | Check six daily indicators using only observations available at each decision. Explain breakouts, volume comparisons and crossings, including why some conditions remain unknown. Experimental. | <span class="badge badge-free">No API</span> |
 | **[Genetic Strategy Search]({{ '/en/skills/genetic-strategy-search/' | relative_url }})** | Compare genetic and random searches over the same daily rules, costs and trial budget. Track failed trials and test frozen finalists on separate validation dates. Experimental. | <span class="badge badge-free">No API</span> |
+| **[Research Sequence Runner]({{ '/en/skills/research-sequence-runner/' | relative_url }})** | Resume research at a verified stage and issue a single final request for a frozen candidate. Preserve missing audit evidence. Experimental. | <span class="badge badge-free">No API</span> |
 | **[Forward Test Designer]({{ '/en/skills/forward-test-designer/' | relative_url }})** | Plans a forward test before it starts. Estimates the independent trades and calendar time needed, checks false alarms and power with a seeded simulation, and fixes looks and stop rules in a hashed plan. Never starts observation or trades. Experimental | <span class="badge badge-free">No API</span> |
 | **[Start Date Risk Analyzer]({{ '/en/skills/start-date-risk-analyzer/' | relative_url }})** | Compare 3-, 6- and 12-month net results, drawdowns and time to recover starting capital. Separate slices of ongoing strategy history from independent new-account replays. Experimental. | <span class="badge badge-free">No API</span> |
 | **[Trading Strategy Auditor]({{ '/en/skills/trading-strategy-auditor/' | relative_url }})** | Audits a completed backtest before forward testing: binds evidence files to the run by SHA-256, recomputes metrics from dated NAV or return series, and ends with one research disposition (INVALID_BACKTEST, INSUFFICIENT_EVIDENCE, ARCHIVE, HOLD, SHADOW_REVIEW_CANDIDATE). Beta; SHADOW_REVIEW_CANDIDATE needs complete, predeclared evidence, so most runs end INSUFFICIENT_EVIDENCE or HOLD, and it never authorizes live trading | <span class="badge badge-free">No API</span> |
@@ -369,6 +371,7 @@ A comprehensive catalog of all 102 Claude Trading Skills organized by category. 
 - **[Strategy Robustness Tester]({{ '/en/skills/strategy-robustness-tester/' | relative_url }})** -- Test whether small changes reverse a strategy’s advantage over the same benchmark
 - **[Strategy Signal Library]({{ '/en/skills/strategy-signal-library/' | relative_url }})** -- Check whether each daily signal was knowable at the decision time
 - **[Genetic Strategy Search]({{ '/en/skills/genetic-strategy-search/' | relative_url }})** -- Compare genetic and random searches for daily rules with equal trial budgets
+- **[Research Sequence Runner]({{ '/en/skills/research-sequence-runner/' | relative_url }})** -- Resume a study without repeating the final evaluation
 - **[Forward Test Designer]({{ '/en/skills/forward-test-designer/' | relative_url }})** -- Work out how long a forward test must run and when to stop
 - **[Start Date Risk Analyzer]({{ '/en/skills/start-date-risk-analyzer/' | relative_url }})** -- Check how often starting in different months led to a first-year loss and how long recovery took
 - **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** -- Keep an append-only record of every trial, revision, rejection and holdout view
@@ -484,6 +487,7 @@ A comprehensive catalog of all 102 Claude Trading Skills organized by category. 
 | Strategy Robustness Tester | -- | -- | -- |
 | Strategy Signal Library | -- | -- | -- |
 | Genetic Strategy Search | -- | -- | -- |
+| Research Sequence Runner | -- | -- | -- |
 | Japan Trader Tax Guide | -- | -- | -- |
 
 "--" means not required. "Required" means the skill cannot run without that provider; "Recommended" means the provider is the preferred path but a fallback exists; "Optional" means it only enhances functionality.
