@@ -56,7 +56,7 @@ permalink: /ja/skill-catalog/
 | `cot-contrarian-detector` | `workflow_step` | — |
 | `cross-sectional-edge-miner` | `research_only` | — |
 | `crypto-regime-analyzer` | `standalone` | Provides an independent crypto regime assessment on demand. |
-| `data-quality-checker` | `standalone` | Runs directly against a document before publication or review. |
+| `data-quality-checker` | `standalone` | Checks documents or compares dated equity panels offline. |
 | `dividend-growth-pullback-screener` | `workflow_step` | — |
 | `dividend-growth-ranker` | `standalone` | Ranks an explicitly dated universe and dividend snapshot on demand using the fixed G1 research rules. |
 | `downtrend-duration-analyzer` | `research_only` | — |
@@ -281,7 +281,7 @@ permalink: /ja/skill-catalog/
 
 | スキル | 説明 | API要件 |
 |--------|------|---------|
-| **Data Quality Checker** | マーケット分析ドキュメントの価格スケール、日付曜日、配分合計、単位の不整合を検証 | <span class="badge badge-free">API不要</span> |
+| **Data Quality Checker** | 市場分析記事の点検、株式の過去データの検査、複数の提供元にまたがる株価・構成銘柄・分割・配当のオフライン照合 | <span class="badge badge-free">API不要</span> |
 | **Dual Axis Skill Reviewer** | デュアルアクシス方式でスキル品質をレビュー。決定論的オートスコアリング + オプションLLMレビュー | <span class="badge badge-free">API不要</span> |
 | **Skill Designer** | 構造化されたアイデア仕様からClaudeスキルを設計。SKILL.md、references、scripts、testsを含む完全なスキルディレクトリを生成 | <span class="badge badge-free">API不要</span> |
 | **Skill Idea Miner** | Claude Codeセッションログからスキルアイデア候補を抽出・スコアリング・バックログ化 | <span class="badge badge-free">API不要</span> |

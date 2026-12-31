@@ -56,7 +56,7 @@ A comprehensive catalog of all 97 Claude Trading Skills organized by category. B
 | `cot-contrarian-detector` | `workflow_step` | — |
 | `cross-sectional-edge-miner` | `research_only` | — |
 | `crypto-regime-analyzer` | `standalone` | Provides an independent crypto regime assessment on demand. |
-| `data-quality-checker` | `standalone` | Runs directly against a document before publication or review. |
+| `data-quality-checker` | `standalone` | Checks documents or compares dated equity panels offline. |
 | `dividend-growth-pullback-screener` | `workflow_step` | — |
 | `dividend-growth-ranker` | `standalone` | Ranks an explicitly dated universe and dividend snapshot on demand using the fixed G1 research rules. |
 | `downtrend-duration-analyzer` | `research_only` | — |
@@ -281,7 +281,7 @@ A comprehensive catalog of all 97 Claude Trading Skills organized by category. B
 
 | Skill | Description | API Requirements |
 |-------|-------------|-----------------|
-| **Data Quality Checker** | Validates market analysis documents for price scale inconsistencies, date/weekday mismatches, allocation total errors, and unit mismatches. Advisory mode (warnings only) | <span class="badge badge-free">No API</span> |
+| **Data Quality Checker** | Reviews market commentary, checks historical equity panels and compares prices, membership and corporate actions across provider snapshots offline | <span class="badge badge-free">No API</span> |
 | **Dual Axis Skill Reviewer** | Reviews skill quality using dual-axis method: deterministic auto scoring (5-category, 0-100) + optional LLM deep review. Powers the automated skill improvement loop | <span class="badge badge-free">No API</span> |
 | **Skill Designer** | Designs new Claude skills from structured idea specifications. Produces complete skill directories (SKILL.md, references, scripts, tests) following repository conventions | <span class="badge badge-free">No API</span> |
 | **Skill Idea Miner** | Mines Claude Code session logs for skill idea candidates. Extracts, scores, and backlogs new skill ideas from recent coding sessions | <span class="badge badge-free">No API</span> |

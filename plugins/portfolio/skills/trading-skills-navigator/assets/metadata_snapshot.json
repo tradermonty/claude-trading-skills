@@ -232,11 +232,11 @@
         }
       ],
       "operational_role": {
-        "rationale": "Runs directly against a document before publication or review.",
+        "rationale": "Checks documents or compares dated equity panels offline.",
         "type": "standalone"
       },
       "status": "production",
-      "summary": "Validate data quality in market analysis documents and blog articles before publication, and check point-in-time equity research panels offline before edge mining.",
+      "summary": "Check market analysis documents and point-in-time equity panels, and compare snapshots across providers offline for differences in membership, prices, corporate actions and delistings.",
       "timeframe": "event-driven"
     },
     {
