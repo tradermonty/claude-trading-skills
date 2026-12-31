@@ -35,6 +35,7 @@ forward-test-designer,excluded,ineligible,,unavailable,No required third-party d
 ftd-detector,smoke,ftd_detector.py --help,,unavailable,
 futures-position-sizer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 fxmacrodata-calendar,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
+genetic-strategy-search,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
 ibd-distribution-day-monitor,smoke,ibd_monitor.py --help,,unavailable,
 institutional-flow-tracker,smoke,track_institutional_flow.py --help,,unavailable,
 intraday-market-state-builder,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.

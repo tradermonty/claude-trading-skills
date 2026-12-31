@@ -216,6 +216,47 @@ def test_research_request_without_backtest_execution_has_no_capability_note(
 @pytest.mark.parametrize(
     "query",
     [
+        "genetic-strategy-search",
+        "Genetic Strategy Search using point-in-time signals",
+        "Compare genetic search with random search on a fixed trial budget",
+        "Compare genetic and random searches for daily trading rules",
+        "Genetic vs. random search on daily indicators",
+        "Does evolving rules find better candidates than sampling them at random?",
+        "Evolve trading rules and backtest them without API keys",
+        "遺伝的アルゴリズムとランダム探索で戦略を比較したい",
+        "遺伝的探索で日足のシグナルを検証したい",
+    ],
+)
+def test_genetic_search_routes_to_standalone_research_only(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert result == recommend(query, bundled_metadata)
+    assert result["primary_workflow"] is None
+    assert result["honest_gap"] is True
+    assert result["goal_match"]["runnability"] == "unshipped"
+    assert result["skillset"]["id"] == "strategy-research"
+    assert result["skillset"]["manifest"] is None
+    assert not any(result["setup_bundle"].values())
+    assert [s["id"] for s in result["suggested_skills"]] == ["genetic-strategy-search"]
+    assert result["operational_roles"] == {"genetic-strategy-search": {"type": "research_only"}}
+    assert "strategy-signal-library" in result["note"]
+    assert "random search" in result["note"]
+    assert "genetic-strategy-search" in render_text(result)
+
+
+def test_genetic_search_missing_from_snapshot_does_not_fall_back_to_signal_checks(
+    repo_metadata: dict[str, Any],
+) -> None:
+    skills = [s for s in repo_metadata["skills"] if s["id"] != "genetic-strategy-search"]
+    result = recommend("genetic-strategy-search", {**repo_metadata, "skills": skills})
+    assert result["suggested_skills"] == []
+    assert "unavailable" in result["note"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
         "strategy-signal-library",
         "Strategy Signal Library for my backtest",
         "Can I evaluate point-in-time signals from daily OHLCV without API keys?",
@@ -255,6 +296,7 @@ def test_signal_library_missing_from_snapshot_does_not_suggest_other_skills(
     [
         "research-shadow-monitoring",
         "Monitor my forward test after a backtest",
+        "Monitor my forward test after a genetic strategy search",
         "バックテスト後のシャドー観測を確認したい",
         "フォワードテストの観測記録を照合したい",
     ],

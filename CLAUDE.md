@@ -275,6 +275,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Finviz Screener** | ❌ Not used | 🟡 Optional | ❌ Not used | FINVIZ Elite API |
 | **Forward Test Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library; Forward test design with effect, spread, signal frequency and clustering, and recorded signals for a review |
 | **Futures Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; consumes contrarian-setup-gate's READY_FOR_PLAN report or explicit direction/entry/stop flags; works offline |
+| **Genetic Strategy Search** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library and Strategy Signal Library for planning; Signal study, permitted conditions, costs, date ranges, seeds and search limits |
 | **IBD Distribution Day Monitor** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API; SPY works on a Basic key, but QQQ history can be refused (HTTP 402/403) and needs a paid FMP plan |
 | **Institutional Flow Tracker** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API; 13F institutional-ownership data needs a paid FMP plan and is empty on a Basic key |
 | **Intraday Market State Builder** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library; Ordered watchlist, session schedule, cutoff and timestamped observations |

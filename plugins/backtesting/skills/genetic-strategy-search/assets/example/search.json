@@ -1,0 +1,76 @@
+{
+  "schema": "genetic_strategy_search",
+  "schema_version": "1.0",
+  "family_id": "demo-family",
+  "hypothesis_id": "demo-hypothesis",
+  "revision_id": "demo-revision",
+  "rationale": "Do synthetic price changes persist when trading activity varies?",
+  "falsifier": "Reject a development advantage that vanishes against equal-budget random sampling or reverses on validation.",
+  "instrument": "DEMO",
+  "calendar": "DEMO",
+  "signal_study": "study.json",
+  "catalog_sha256": "a70b41eb235df07e1c79fe2cfaeaf1cb8fc5e5e2774933f146fc1b8d335f6636",
+  "panel_sha256": "04772f5fe7e245e7dda2170dea904f348520cbb6ed113e6606670466dc35e97a",
+  "data_sha256": "5f114969815fa9b12950a373b20560c1a8cd6c282f40e9c9f733ba0f33892674",
+  "conditions": {
+    "above_mean": "471b089f392a8129bba8b2f154afdd64c8746ac0b23a04e44b1893a31ef57301",
+    "active": "f83a969f58c48a93cdf252a4279afaa882a6a19cbef7ce1f361f30f4bb22e1b9",
+    "breakout": "82a7d3cfc769790f44ffb9a5945274dd963b7aac6dd4e247b47d86abfb8509d8",
+    "busy": "a087b76014b7099bf6affd495ee26e8b6fc68ff2f15b6dc68c1cbd327bdbb755",
+    "positive_return": "2a038e1c0f93fcab91fafd0963a69359be70274cbae65622bc108442d534624c",
+    "quiet": "265447119d2d4716d73c94b363b2b83b4d044c755b9c4f5bb3ff05fb25b48c6c",
+    "recent_decline": "336e97c3bea59f5db1b705395cab687add4445378f442ebb91942b539b4c50f1",
+    "rsi_midpoint": "6ed23b1b7597e204fa3fe8a905bf5ec437f75215e3163f9b5194c731ffd66c37",
+    "sma_cross": "44f4dd5237ae10836916773aaceebcf18c49ed5c8c3d32f70be15075609a4e87"
+  },
+  "holding_sessions": [
+    1,
+    2,
+    4
+  ],
+  "max_conditions": 3,
+  "capital": 10000,
+  "currency": "USD",
+  "costs": {
+    "fee_bps": 2,
+    "slippage_bps": 3
+  },
+  "annualization": 252,
+  "minimum_round_trips": 2,
+  "development": [
+    {
+      "id": "early",
+      "start": "2025-01-09",
+      "end": "2025-02-12"
+    },
+    {
+      "id": "late",
+      "start": "2025-02-17",
+      "end": "2025-03-21"
+    }
+  ],
+  "validation": {
+    "id": "validation",
+    "start": "2025-03-26",
+    "end": "2025-04-28"
+  },
+  "validation_seen": false,
+  "embargo_sessions": 2,
+  "seeds": {
+    "genetic": 317,
+    "random": 809
+  },
+  "ranking": "median_sharpe_worst_drawdown_complexity_id",
+  "limits": {
+    "slots_per_arm": 100,
+    "proposals_per_arm": 300,
+    "fold_runs": 404,
+    "generations": 5,
+    "population": 20,
+    "elite": 2,
+    "tournament": 3,
+    "finalists": 2
+  },
+  "crossover_probability": 0.8,
+  "mutation_probability": 0.6
+}

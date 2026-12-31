@@ -1,0 +1,275 @@
+{
+  "schema_version": "signal-study/v1",
+  "blueprint": {
+    "schema_version": "strategy-blueprint/v1",
+    "strategy_id": "fictional-daily",
+    "selected_cards": [
+      {
+        "id": "I-DONCHIAN",
+        "version": "1.0.0",
+        "role": "entry"
+      },
+      {
+        "id": "I-VOLUME-RATIO",
+        "version": "1.0.0",
+        "role": "entry"
+      },
+      {
+        "id": "I-SMA",
+        "version": "1.0.0",
+        "role": "context"
+      },
+      {
+        "id": "I-RETURN",
+        "version": "1.0.0",
+        "role": "context"
+      },
+      {
+        "id": "I-RSI",
+        "version": "1.0.0",
+        "role": "context"
+      },
+      {
+        "id": "I-RV",
+        "version": "1.0.0",
+        "role": "context"
+      }
+    ],
+    "data_contracts": [
+      {
+        "id": "prices",
+        "status": "available",
+        "fields": [
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "calendar": "DEMO",
+        "timezone": "America/New_York",
+        "price_basis": "raw"
+      }
+    ],
+    "features": [
+      {
+        "id": "upper",
+        "card_id": "I-DONCHIAN",
+        "role": "entry",
+        "output": "prior_high",
+        "output_unit": "price",
+        "numeric_scale": "raw",
+        "data_ids": [
+          "prices"
+        ],
+        "lookback_bars": 3,
+        "lag_bars": 0,
+        "parameters": {
+          "bar": "session"
+        }
+      },
+      {
+        "id": "lower",
+        "card_id": "I-DONCHIAN",
+        "role": "entry",
+        "output": "prior_low",
+        "output_unit": "price",
+        "numeric_scale": "raw",
+        "data_ids": [
+          "prices"
+        ],
+        "lookback_bars": 3,
+        "lag_bars": 0,
+        "parameters": {
+          "bar": "session"
+        }
+      },
+      {
+        "id": "relative_volume",
+        "card_id": "I-VOLUME-RATIO",
+        "role": "entry",
+        "output": "volume_ratio",
+        "output_unit": "ratio",
+        "numeric_scale": "raw",
+        "data_ids": [
+          "prices"
+        ],
+        "lookback_bars": 3,
+        "lag_bars": 0,
+        "parameters": {
+          "bar": "session"
+        }
+      },
+      {
+        "id": "sma2",
+        "card_id": "I-SMA",
+        "role": "context",
+        "output": "sma",
+        "output_unit": "price",
+        "numeric_scale": "raw",
+        "data_ids": [
+          "prices"
+        ],
+        "lookback_bars": 2,
+        "lag_bars": 0,
+        "parameters": {
+          "bar": "session"
+        }
+      },
+      {
+        "id": "ret2",
+        "card_id": "I-RETURN",
+        "role": "context",
+        "output": "holding_period_return",
+        "output_unit": "fraction",
+        "numeric_scale": "fraction",
+        "data_ids": [
+          "prices"
+        ],
+        "lookback_bars": 2,
+        "lag_bars": 0,
+        "parameters": {
+          "bar": "session"
+        }
+      },
+      {
+        "id": "rsi2",
+        "card_id": "I-RSI",
+        "role": "context",
+        "output": "rsi",
+        "output_unit": "score_0_100",
+        "numeric_scale": "0_to_100",
+        "data_ids": [
+          "prices"
+        ],
+        "lookback_bars": 2,
+        "lag_bars": 0,
+        "parameters": {
+          "bar": "session",
+          "burn_in_bars": 0
+        }
+      },
+      {
+        "id": "vol2",
+        "card_id": "I-RV",
+        "role": "context",
+        "output": "realized_vol_annual",
+        "output_unit": "return_std_annual",
+        "numeric_scale": "fraction",
+        "data_ids": [
+          "prices"
+        ],
+        "lookback_bars": 2,
+        "lag_bars": 0,
+        "parameters": {
+          "bar": "session",
+          "ddof": 1,
+          "annualization_observations": 252
+        }
+      }
+    ],
+    "decision_clock": {
+      "calendar": "DEMO",
+      "timezone": "America/New_York",
+      "decision_at": "session_grid",
+      "earliest_fill": "next_session_open",
+      "fill_delay_bars": 1,
+      "signal_uses_completed_bar": true,
+      "same_bar_fill": false
+    }
+  },
+  "panel": {
+    "scope": "single",
+    "calendar": "DEMO",
+    "price_basis": "raw",
+    "source_revision": "demo-v1",
+    "sessions": {
+      "path": "sessions.csv",
+      "sha256": "57a828d90670e1505daae9beeaa86e2a47441677696de71312959748c1e8b1f9"
+    },
+    "observations": {
+      "path": "bars.csv",
+      "sha256": "2290741e60599904b94d7929c9349137957fb0a8951245534416a84825cc00d1"
+    }
+  },
+  "conditions": [
+    {
+      "id": "breakout",
+      "left": "close",
+      "operator": "gt",
+      "right": "upper"
+    },
+    {
+      "id": "active",
+      "left": "relative_volume",
+      "operator": "gte",
+      "right": {
+        "value": 1,
+        "unit": "ratio",
+        "numeric_scale": "raw"
+      }
+    },
+    {
+      "id": "busy",
+      "left": "relative_volume",
+      "operator": "gte",
+      "right": {
+        "value": 1.15,
+        "unit": "ratio",
+        "numeric_scale": "raw"
+      }
+    },
+    {
+      "id": "sma_cross",
+      "left": "close",
+      "operator": "cross_above",
+      "right": "sma2"
+    },
+    {
+      "id": "positive_return",
+      "left": "ret2",
+      "operator": "gt",
+      "right": {
+        "value": 0,
+        "unit": "fraction",
+        "numeric_scale": "fraction"
+      }
+    },
+    {
+      "id": "rsi_midpoint",
+      "left": "rsi2",
+      "operator": "gt",
+      "right": {
+        "value": 50,
+        "unit": "score_0_100",
+        "numeric_scale": "0_to_100"
+      }
+    },
+    {
+      "id": "above_mean",
+      "left": "close",
+      "operator": "gt",
+      "right": "sma2"
+    },
+    {
+      "id": "quiet",
+      "left": "vol2",
+      "operator": "lt",
+      "right": {
+        "value": 0.4,
+        "unit": "return_std_annual",
+        "numeric_scale": "fraction"
+      }
+    },
+    {
+      "id": "recent_decline",
+      "left": "ret2",
+      "operator": "lt",
+      "right": {
+        "value": 0,
+        "unit": "fraction",
+        "numeric_scale": "fraction"
+      }
+    }
+  ]
+}
