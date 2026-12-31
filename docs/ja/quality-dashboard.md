@@ -201,8 +201,8 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | end\_to\_end\_replay | 5 | 33 | 26 |
 | financial\_logic\_review | 1 | 62 | 1 |
 | instruction\_contract | 5 | 59 | 0 |
-| security\_review | 17 | 47 | 0 |
-| unit\_tests | 17 | 44 | 3 |
+| security\_review | 15 | 49 | 0 |
+| unit\_tests | 16 | 45 | 3 |
 | workflow\_contract | 5 | 33 | 26 |
 
 ## ランタイム指標（スナップショット）

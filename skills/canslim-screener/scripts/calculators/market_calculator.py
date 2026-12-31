@@ -52,21 +52,11 @@ def calculate_market_direction(
     """
     # Validate input
     if not sp500_quote:
-        return {
-            "score": 50,  # Default to neutral if data unavailable
-            "error": "S&P 500 quote data missing",
-            "trend": "unknown",
-            "interpretation": "Market data unavailable",
-        }
+        return _unavailable_result("S&P 500 quote data missing", "Market data unavailable")
 
     sp500_price = sp500_quote.get("price")
     if not sp500_price:
-        return {
-            "score": 50,
-            "error": "S&P 500 price missing",
-            "trend": "unknown",
-            "interpretation": "Market data unavailable",
-        }
+        return _unavailable_result("S&P 500 price missing", "Market data unavailable")
 
     # Calculate 50-day EMA (requires real historical bars)
     sp500_ema_50 = None
@@ -80,14 +70,11 @@ def calculate_market_direction(
         # Do not fabricate a trend when history is missing. Fabricating a fixed
         # -2% EMA offset would always trip the 'uptrend'/'strong_uptrend' branch,
         # inverting the safety purpose of the M component during a data outage.
-        return {
-            "score": 50,  # Neutral when trend cannot be determined
-            "error": "Insufficient S&P 500 history for 50-day EMA",
-            "trend": "unknown",
-            "sp500_price": sp500_price,
-            "sp500_ema_50": None,
-            "interpretation": "Market trend unavailable - insufficient historical data",
-        }
+        return _unavailable_result(
+            "Insufficient S&P 500 history for 50-day EMA",
+            "Market trend unavailable - insufficient historical data",
+            sp500_price,
+        )
 
     # Calculate distance from EMA
     distance_from_ema_pct = ((sp500_price / sp500_ema_50) - 1) * 100 if sp500_ema_50 else 0
@@ -136,6 +123,23 @@ def calculate_market_direction(
         "interpretation": interpretation,
         "warning": warning,
         "error": None,
+    }
+
+
+def _unavailable_result(
+    error: str, interpretation: str, sp500_price: Optional[float] = None
+) -> dict:
+    """Neutral result, with the same keys as a full one, when the trend is unknown."""
+    return {
+        "score": 50,
+        "trend": "unknown",
+        "sp500_price": sp500_price,
+        "sp500_ema_50": None,
+        "distance_from_ema_pct": None,
+        "vix_level": None,
+        "interpretation": interpretation,
+        "warning": None,
+        "error": error,
     }
 
 

@@ -876,6 +876,21 @@ class TestMarketCalculator:
         assert result["error"] == "S&P 500 price missing"
         assert result["score"] == 50
 
+    @pytest.mark.parametrize(
+        "quote,prices",
+        [
+            ({}, None),
+            ({"symbol": "^GSPC"}, None),
+            ({"price": 5000}, _index_history(30)),
+        ],
+        ids=["no_quote", "no_price", "short_history"],
+    )
+    def test_early_returns_have_the_same_keys_as_a_full_result(self, quote, prices):
+        full = calculate_market_direction({"price": 101.0}, _index_history(60))
+        result = calculate_market_direction(quote, prices)
+        assert set(result) == set(full)
+        assert result["warning"] is None
+
     def test_insufficient_history_does_not_fabricate_trend(self):
         result = calculate_market_direction({"price": 5000}, _index_history(30))
         assert result["score"] == 50

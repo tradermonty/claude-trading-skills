@@ -24,6 +24,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 from check_weekly_price_action import (  # noqa: E402
     PRICE_SOURCE_CHAINS,
     PriceClient,
+    _as_of_type,
     _min_weeks_type,
     _redact,
     build_run_context,
@@ -695,6 +696,73 @@ class TestMinWeeksValidation:
         captured = capsys.readouterr()
         assert "min-weeks" in captured.err
         assert ">= 1" in captured.err or "at least 1" in captured.err
+
+
+# ---------------------------------------------------------------------------
+# --as-of validation (#1356): a malformed date reached strptime() in main()
+# and ended in a traceback instead of a usage error.
+# ---------------------------------------------------------------------------
+
+
+class TestAsOfValidation:
+    @pytest.mark.parametrize("value", ["2026-01-05", "2024-02-29"])
+    def test_accepts_iso_dates(self, value):
+        assert _as_of_type(value) == value
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "2026/01/01",
+            "2026-13-01",
+            "2026-02-30",
+            "2026-1-5",
+            "20260105",
+            " 2026-01-05",
+            "today",
+            "",
+        ],
+    )
+    def test_rejects_other_values(self, value):
+        with pytest.raises(argparse.ArgumentTypeError, match="must be YYYY-MM-DD"):
+            _as_of_type(value)
+
+    @pytest.mark.parametrize("value", ["2026/01/01", "2026-13-01", "2026-1-5"])
+    def test_cli_exits_with_usage_error_before_any_work(self, monkeypatch, tmp_path, capsys, value):
+        import check_weekly_price_action as mod
+
+        def fail(*args, **kwargs):
+            raise AssertionError("prices must not be requested")
+
+        output_dir = tmp_path / "out"
+        monkeypatch.setattr(mod, "fetch_price_series", fail)
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "check_weekly_price_action.py",
+                "--symbol",
+                "BT",
+                "--direction",
+                "CROWDED_LONG",
+                "--as-of",
+                value,
+                "--output-dir",
+                str(output_dir),
+                "--api-key",
+                "FAKE",
+            ],
+        )
+        with pytest.raises(SystemExit) as exc_info:
+            mod.main()
+        assert exc_info.value.code == 2
+        assert f"--as-of must be YYYY-MM-DD, got {value!r}" in capsys.readouterr().err
+        assert not output_dir.exists()
+
+    def test_cli_default_is_today(self, monkeypatch):
+        import check_weekly_price_action as mod
+
+        monkeypatch.setattr(sys, "argv", ["check_weekly_price_action.py", "--symbol", "BT"])
+        assert mod.parse_arguments().as_of == date.today().isoformat()
 
 
 # ---------------------------------------------------------------------------
