@@ -116,6 +116,7 @@ testpaths = [
     "skills/ftd-detector/scripts/tests",
     "skills/futures-position-sizer/scripts/tests",
     "skills/fxmacrodata-calendar/scripts/tests",
+    "skills/genetic-strategy-search/scripts/tests",
     "skills/ibd-distribution-day-monitor/scripts/tests",
     "skills/institutional-flow-tracker/scripts/tests",
     "skills/intraday-market-state-builder/scripts/tests",

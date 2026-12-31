@@ -1196,6 +1196,38 @@ skills:
   - futures_position_size
   workflows:
   - shapiro-contrarian
+- id: genetic-strategy-search
+  display_name: Genetic Strategy Search
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Compare genetic and random searches for daily trading rules with equal trial budgets.
+    Track failed attempts and check frozen finalists on separate validation data.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library and Strategy Signal Library for planning
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Signal study, permitted conditions, costs, date ranges, seeds and search limits
+  inputs:
+  - signal_catalog
+  - signal_panel
+  - daily_ohlcv
+  - search_configuration
+  outputs:
+  - search_plan
+  - search_proposals
+  - search_trials
+  - search_checkpoint
+  - strategy_shortlist
+  - journal_events
+  workflows: []
 - id: ibd-distribution-day-monitor
   display_name: IBD Distribution Day Monitor
   category: market-regime

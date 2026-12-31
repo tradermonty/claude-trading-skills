@@ -296,6 +296,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--api-key"),
         )
     ],
+    "genetic-strategy-search": [
+        SmokeContract(
+            "skills/genetic-strategy-search/scripts/search.py",
+            ("--help",),
+            expect_out=("usage:", "plan", "propose", "evaluate", "ingest", "run"),
+        )
+    ],
     "ibd-distribution-day-monitor": [
         SmokeContract(
             "skills/ibd-distribution-day-monitor/scripts/ibd_monitor.py",
@@ -789,6 +796,7 @@ def executable_skill_ids(root: Path = ROOT) -> list[str]:
 # Sibling skills are distributed together in the same plugin. Only the named
 # caller may use these modules, and the sibling still gets its own AST scan.
 SIBLING_IMPORTS = {
+    "genetic-strategy-search": {"strategy-signal-library": ("sig_evaluate",)},
     "portfolio-complement-search": {
         "strategy-portfolio-analyzer": (
             "portfolio_analyzer",
