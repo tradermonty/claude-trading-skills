@@ -1,0 +1,182 @@
+{
+  "symbol": "BOUNCE",
+  "strategy": "rebound",
+  "event_counts": {
+    "state_changed": 4,
+    "updated": 1,
+    "candidate_entered": 1,
+    "expired": 1
+  },
+  "timeline": [
+    {
+      "now": "2025-01-10T14:35:05Z",
+      "step": "update",
+      "state": "APPROACHING",
+      "entered_at": null,
+      "fit": 68,
+      "rank": null,
+      "leaders": [],
+      "coverage": {
+        "cells": 4,
+        "unavailable": 0,
+        "stale": 0,
+        "candidates": 0,
+        "complete": true,
+        "status": "no_candidates",
+        "state_counts": {
+          "INVALIDATED": 3,
+          "APPROACHING": 1
+        }
+      },
+      "changes": [
+        "state_changed"
+      ]
+    },
+    {
+      "now": "2025-01-10T14:35:10Z",
+      "step": "update",
+      "state": "APPROACHING",
+      "entered_at": null,
+      "fit": 85,
+      "rank": 1,
+      "leaders": [],
+      "coverage": {
+        "cells": 4,
+        "unavailable": 0,
+        "stale": 0,
+        "candidates": 0,
+        "complete": true,
+        "status": "no_candidates",
+        "state_counts": {
+          "INVALIDATED": 3,
+          "APPROACHING": 1
+        }
+      },
+      "changes": [
+        "updated"
+      ]
+    },
+    {
+      "now": "2025-01-10T14:35:15Z",
+      "step": "update",
+      "state": "CANDIDATE",
+      "entered_at": "2025-01-10T14:35:15Z",
+      "fit": 90,
+      "rank": 1,
+      "leaders": [
+        "BOUNCE"
+      ],
+      "coverage": {
+        "cells": 4,
+        "unavailable": 0,
+        "stale": 0,
+        "candidates": 1,
+        "complete": true,
+        "status": "candidates",
+        "state_counts": {
+          "INVALIDATED": 3,
+          "CANDIDATE": 1
+        }
+      },
+      "changes": [
+        "candidate_entered"
+      ]
+    },
+    {
+      "now": "2025-01-10T14:35:20Z",
+      "step": "update",
+      "state": "CANDIDATE",
+      "entered_at": "2025-01-10T14:35:15Z",
+      "fit": 90,
+      "rank": 1,
+      "leaders": [
+        "BOUNCE"
+      ],
+      "coverage": {
+        "cells": 4,
+        "unavailable": 0,
+        "stale": 0,
+        "candidates": 1,
+        "complete": true,
+        "status": "candidates",
+        "state_counts": {
+          "INVALIDATED": 3,
+          "CANDIDATE": 1
+        }
+      },
+      "changes": []
+    },
+    {
+      "now": "2025-01-10T14:35:25Z",
+      "step": "update",
+      "state": "CANDIDATE",
+      "entered_at": "2025-01-10T14:35:15Z",
+      "fit": 90,
+      "rank": 1,
+      "leaders": [
+        "BOUNCE"
+      ],
+      "coverage": {
+        "cells": 4,
+        "unavailable": 0,
+        "stale": 0,
+        "candidates": 1,
+        "complete": true,
+        "status": "candidates",
+        "state_counts": {
+          "INVALIDATED": 3,
+          "CANDIDATE": 1
+        }
+      },
+      "changes": []
+    },
+    {
+      "now": "2025-01-10T14:35:30Z",
+      "step": "update",
+      "state": "CANDIDATE",
+      "entered_at": "2025-01-10T14:35:15Z",
+      "fit": 90,
+      "rank": 1,
+      "leaders": [
+        "BOUNCE"
+      ],
+      "coverage": {
+        "cells": 4,
+        "unavailable": 0,
+        "stale": 0,
+        "candidates": 1,
+        "complete": true,
+        "status": "candidates",
+        "state_counts": {
+          "INVALIDATED": 3,
+          "CANDIDATE": 1
+        }
+      },
+      "changes": []
+    },
+    {
+      "now": "2025-01-10T14:35:40Z",
+      "step": "expire",
+      "state": "STALE",
+      "entered_at": "2025-01-10T14:35:15Z",
+      "fit": null,
+      "rank": null,
+      "leaders": [],
+      "coverage": {
+        "cells": 4,
+        "unavailable": 0,
+        "stale": 1,
+        "candidates": 0,
+        "complete": false,
+        "status": "incomplete",
+        "state_counts": {
+          "INVALIDATED": 3,
+          "STALE": 1
+        }
+      },
+      "changes": [
+        "expired"
+      ]
+    }
+  ]
+}

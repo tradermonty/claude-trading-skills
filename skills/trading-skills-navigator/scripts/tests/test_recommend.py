@@ -257,6 +257,41 @@ def test_genetic_search_missing_from_snapshot_does_not_fall_back_to_signal_check
 @pytest.mark.parametrize(
     "query",
     [
+        "trade-signal-monitor",
+        "Use Trade Signal Monitor without an API key",
+        "Track intraday watchlist changes by strategy",
+        "監視銘柄の候補の変化を追いたい",
+        "日中の候補の期限切れを確認したい",
+    ],
+)
+def test_trade_monitor_routes_to_standalone_review(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert result == recommend(query, bundled_metadata)
+    assert result["primary_workflow"] is None
+    assert result["honest_gap"] is True
+    assert not any(result["setup_bundle"].values())
+    assert [s["id"] for s in result["suggested_skills"]] == ["trade-signal-monitor"]
+    assert result["operational_roles"] == {"trade-signal-monitor": {"type": "research_only"}}
+    assert "rules-only" in result["note"]
+    assert "live alerts" in result["note"]
+
+
+def test_trade_monitor_respects_forward_observation_and_missing_metadata(
+    repo_metadata: dict[str, Any],
+) -> None:
+    query = "Research shadow monitoring after Trade Signal Monitor"
+    assert recommend(query, repo_metadata)["primary_workflow"]["id"] == "research-shadow-monitoring"
+    skills = [s for s in repo_metadata["skills"] if s["id"] != "trade-signal-monitor"]
+    result = recommend("trade-signal-monitor", {**repo_metadata, "skills": skills})
+    assert result["suggested_skills"] == []
+    assert "unavailable" in result["note"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
         "strategy-signal-library",
         "Strategy Signal Library for my backtest",
         "Can I evaluate point-in-time signals from daily OHLCV without API keys?",

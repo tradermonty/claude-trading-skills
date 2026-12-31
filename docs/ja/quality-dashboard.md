@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | 実行可能・テストあり | 実行可能・テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 102 | 64 | 18 | 3 | 97 | 97 | 0 |
+| 103 | 64 | 18 | 3 | 98 | 98 | 0 |
 
 「知識のみ」はカタログの分類です。実行可能なスキルにはテストとパッケージ初期化用ファイルを除くPython コードがあります。テストの有無は `scripts/tests/` または `tests/` 直下の `test_*.py` で判定します。合否はこの集計に含めません。
 
@@ -27,7 +27,7 @@ generated: true
 
 - 全体カバレッジ目標: 75.0%
 - 全体カバレッジ下限: 75.0%
-- テストがある実行可能スキルの割合: 100.0% (97/97)
+- テストがある実行可能スキルの割合: 100.0% (98/98)
 - 許容失敗: 0 (目標 0)
 
 ## E2E リプレイ
@@ -43,7 +43,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 9 |
-| オフライン（外部データなし） | 56 |
+| オフライン（外部データなし） | 57 |
 
 ## ベータパイプライン
 
@@ -164,6 +164,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Theme Detector** (`theme-detector`) | 本番 | はい | はい | 86.7% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | 本番 | はい | はい | 72.9% |
 | **Trade Performance Coach** (`trade-performance-coach`) | 本番 | はい | はい | 98.7% |
+| **Trade Signal Monitor** (`trade-signal-monitor`) | その他 (experimental) | はい | はい | not yet measured |
 | **Trader Memory Core** (`trader-memory-core`) | 本番 | はい | はい | 87.4% |
 | **Trading Skills Navigator** (`trading-skills-navigator`) | 本番 | はい | はい | 88.2% |
 | **Trading Strategy Auditor** (`trading-strategy-auditor`) | ベータ | はい | はい | 95.8% |

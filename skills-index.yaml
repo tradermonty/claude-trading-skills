@@ -1318,6 +1318,33 @@ skills:
   - strategy_review_rankings
   - judgment_history
   workflows: []
+- id: trade-signal-monitor
+  display_name: Trade Signal Monitor
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Track intraday setups by symbol and strategy in watchlist order. See which candidates
+    just appeared, which persisted and which expired while the feed was silent.
+  timeframe: event-driven
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Offline review of market snapshots, ranked or rules-only decisions and observation times
+  inputs:
+  - intraday_market_snapshot
+  - symbol_strategy_matrix
+  - observation_clock
+  outputs:
+  - watchlist_state
+  - strategy_review_rankings
+  - signal_change_history
+  workflows: []
 - id: intraday-market-state-builder
   display_name: Intraday Market State Builder
   category: strategy-research
