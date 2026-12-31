@@ -296,3 +296,29 @@ def test_complete_final_calendar_without_signals_does_not_extend(data, tmp_path)
     assert result["expected_sessions"] == 10 and result["eligible_signals"] == 0
     assert result["deadline_exclusive"] == "2026-01-26"
     assert result["research_state"] == "TOO_FEW_OBSERVATIONS"
+
+
+def test_finder_metadata_does_not_interrupt_history(data, tmp_path):
+    previous = execute(data, tmp_path)
+    for name in (".DS_Store", "._000001"):
+        (tmp_path / name).write_bytes(b"metadata")
+    assert execute(data, tmp_path) == previous
+    advance(data, previous, 3)
+    following = execute(data, tmp_path)
+    assert following["previous_summary_sha256"] == previous["summary_sha256"]
+    assert (tmp_path / "000002/summary.json").is_file()
+    assert (tmp_path / ".DS_Store").read_bytes() == b"metadata"
+
+
+@pytest.mark.parametrize("entry", ["notes.md", "000003", "._unexpected", ".DS_Store"])
+def test_unexpected_history_entries_identify_the_path(data, tmp_path, entry):
+    execute(data, tmp_path)
+    stray = tmp_path / entry
+    if entry == "notes.md":
+        stray.touch()
+    else:
+        stray.mkdir()
+    with pytest.raises(ValueError, match="unbroken") as exc:
+        execute(data, tmp_path)
+    assert entry in str(exc.value)
+    assert not (tmp_path / "000002").exists()

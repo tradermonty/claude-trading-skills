@@ -144,9 +144,17 @@ def _history(root):
     for path in sorted(root.iterdir()):
         if path.name.startswith(".staging-"):
             continue
+        # Finder may write metadata alongside snapshots. Keep enforcing the
+        # dedicated directory rule for links, directories and other files.
+        if (
+            (path.name == ".DS_Store" or path.name.startswith("._"))
+            and not path.is_symlink()
+            and path.is_file()
+        ):
+            continue
         require(
             path.name == f"{len(history) + 1:06d}" and path.is_dir() and not path.is_symlink(),
-            "expected an unbroken review history in a dedicated directory",
+            f"expected an unbroken review history in a dedicated directory, found {path.name!r}",
         )
         summary = load(path / "summary.json")
         fingerprint = summary.pop("summary_sha256")
