@@ -6,7 +6,7 @@
   "snapshot_id": "ce0d2b522165edea2f4deccf67ed08e5819672e5b7661177880cad3f2089274e",
   "records": {
     "BREAK": {
-      "binding": "56fba4084cfe03ed5f86915fcff5ef1f025401a8d38acf92d74ba46d730713c0",
+      "binding": "sha256:56fba4084cfe03ed5f86915fcff5ef1f025401a8d38acf92d74ba46d730713c0",
       "status": "ok",
       "latency_ms": 75,
       "response": {
@@ -140,7 +140,7 @@
       }
     },
     "BOUNCE": {
-      "binding": "94ddf17bc99c7819f898284a9cbc3cfc8ea04610185dbd899419d29a5d962123",
+      "binding": "sha256:94ddf17bc99c7819f898284a9cbc3cfc8ea04610185dbd899419d29a5d962123",
       "status": "ok",
       "latency_ms": 60,
       "response": {

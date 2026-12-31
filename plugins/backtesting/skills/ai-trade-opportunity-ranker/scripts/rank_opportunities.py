@@ -51,12 +51,28 @@ def arguments(argv):
     )
     parser.add_argument("--output", type=Path, help="Create a new JSON file")
     parser.add_argument("--history", type=Path, help="Append one full cycle to a local JSONL file")
-    for name, default in vars(Limits()).items():
-        parser.add_argument(
-            "--" + name.replace("_", "-"),
-            default=default,
-            type=float if name.endswith("_s") else int,
-        )
+    defaults = Limits()
+    parser.add_argument(
+        "--max-calls", type=int, default=defaults.max_calls, help="Attempts including retries"
+    )
+    parser.add_argument(
+        "--max-tokens", type=int, default=defaults.max_tokens, help="Estimated input token budget"
+    )
+    parser.add_argument(
+        "--workers", type=int, default=defaults.workers, help="Concurrent online sends"
+    )
+    parser.add_argument(
+        "--retries", type=int, default=defaults.retries, help="Retries per transient failure"
+    )
+    parser.add_argument(
+        "--timeout-s", type=float, default=defaults.timeout_s, help="Seconds per attempt"
+    )
+    parser.add_argument(
+        "--deadline-s",
+        type=float,
+        default=defaults.deadline_s,
+        help="Seconds for the dispatch cycle",
+    )
     args = parser.parse_args(argv)
     if args.demo:
         if args.snapshot:

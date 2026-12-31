@@ -13,10 +13,11 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 ALPACA_PROVIDER = "alpaca"
+JEV_PROVIDER = "jev"
 PROVIDERS = {
     "FMP_API_KEY": "fmp",  # pragma: allowlist secret - environment name, not a value
     "FINVIZ_API_KEY": "finviz",  # pragma: allowlist secret - environment name, not a value
-    "TYPESAFE_API_KEY": "jev",
+    "TYPESAFE_API_KEY": JEV_PROVIDER,
     "ALPACA_API_KEY": ALPACA_PROVIDER,
     "ALPACA_API_KEY_ID": ALPACA_PROVIDER,
     "ALPACA_SECRET_KEY": ALPACA_PROVIDER,

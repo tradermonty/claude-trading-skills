@@ -52,7 +52,7 @@ def _identity(symbol, snapshot_id, rubric_id, state, pairs):
     ids = {
         s: (f"q{binding[:32]}_{i}s", f"q{binding[:32]}_{i}t") for i, s in enumerate(sorted(pairs))
     }
-    return binding, ids
+    return "sha256:" + binding, ids
 
 
 def make_job(symbol, snapshot_id, state, criteria, rubric_id):

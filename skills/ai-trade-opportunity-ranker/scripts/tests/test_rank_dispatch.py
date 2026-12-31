@@ -122,8 +122,8 @@ def test_retry_respects_both_budgets(limits):
 def test_offline_timeout_and_observation_deadline():
     replies = iter(
         [
-            {"status": "ok", "response": {"secret": "discard"}, "latency_ms": 501},
-            {"status": "ok", "response": {"secret": "discard"}, "latency_ms": 2000},
+            {"status": "ok", "response": {"expired_value": "discard"}, "latency_ms": 501},
+            {"status": "ok", "response": {"expired_value": "discard"}, "latency_ms": 2000},
             {"status": "ok", "response": {"symbol": "2"}, "latency_ms": 2},
         ]
     )

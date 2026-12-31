@@ -108,7 +108,7 @@ JSONL path with one writer for history.
 
 Each recording carries schema, model and template versions, the snapshot
 and rubric fingerprints, and `records` keyed by symbol. Each record contains
-the job's binding, status, recorded latency in milliseconds and, for success,
+the job's binding (a SHA-256 digest prefixed by `sha256:`), status, recorded latency in milliseconds and, for success,
 the provider-shaped response. To prepare a custom recording, call
 `rank_engine.prepare` with a verified snapshot, shortlist or None, rubric,
 cutoff, decision time and TTL. Use only the exact corresponding request's
