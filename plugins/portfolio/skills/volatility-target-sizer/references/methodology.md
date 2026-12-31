@@ -103,3 +103,60 @@ The parity test confirms that the formulas were implemented as written. It says 
 ## 13. Not claimed
 
 This skill does not claim that targeting volatility changes returns, drawdowns, or any other outcome. Any general statement about volatility and compounding that a reader brings to it is a general explanation, not an effect of this tool.
+
+## Asymmetric research at one close
+
+The input series are an adjusted benchmark close and strategy NAV. Use simple
+returns for each. Unitized NAV must already remove the impact of deposits and
+withdrawals. A balance series is usable only if there were no external flows.
+The program neither adjusts flows nor verifies the user's declaration.
+
+Align the two series exactly through the declared close. Require the closing
+date itself and at least one more level than the longer lookback. The anchor
+date supplies the denominator for the first return. Reject gaps over
+`--max-gap-days` (default 5) in either calculation window. A gap threshold
+cannot detect every missing session. Check the exchange calendar independently.
+All dates must parse so rows can be assigned to the correct side of the cutoff.
+Later levels cannot affect the decision. Whole-file hashes and dropped-row
+counts can change when later rows change.
+
+Use a common prior posted weight and the sample volatility and band equations
+in sections 1 and 2. Each series has its own lookback and target. Cap each raw
+candidate before applying the strict band with the same prior. The resulting
+weights are also the two symmetric comparisons. No multiplier or replay applies.
+
+1. If the strategy-only weight is below the prior, take it even if the
+   benchmark-only weight is above the prior.
+2. Otherwise take the benchmark-only weight if it is above the prior.
+3. Otherwise retain the prior, including when both move the wrong way.
+
+This fixed priority is a research convention. The input contains no future
+performance criterion. The next open is supplied as a timestamp with a UTC
+offset or `Z` on a later local date. Use the exchange's local session dates
+consistently. The tool does not infer the next session from a future bar or
+check the timestamp against an exchange calendar.
+
+### Hand calculations
+
+For a small synthetic example, use two returns and two periods per year.
+Series A has levels 100, 100, 110. Its returns are 0 and 0.10, so its sample
+deviation is `0.10 / sqrt(2)` and its annualized volatility is 0.10. Series B
+ends at 120 and gives 0.20. Series C ends at 113 and gives 0.13. Both target
+volatilities are 0.08. The raw weights are 0.80, 0.40 and approximately
+0.61538. Use a prior of 0.60 and a band of 0.05.
+
+| Benchmark | Strategy | Cap | Benchmark only | Strategy only | Asymmetric | Reason |
+|---|---|---:|---:|---:|---:|---|
+| A | A | 1.00 | 0.80 | 0.80 | 0.80 | Increase |
+| B | B | 1.00 | 0.40 | 0.40 | 0.40 | Reduction |
+| A | B | 1.00 | 0.80 | 0.40 | 0.40 | Both qualify, reduction wins |
+| B | A | 1.00 | 0.40 | 0.80 | 0.60 | Neither permitted direction qualifies |
+| A | A | 0.70 | 0.70 | 0.70 | 0.70 | Cap binds before the band |
+| A | A | 0.64 | 0.60 | 0.60 | 0.60 | Capping puts the move inside the band |
+| C | C | 1.00 | 0.60 | 0.60 | 0.60 | Both moves are inside the band |
+
+The JSON report includes `input_provenance` for both files, `execution.effective_at`,
+`policy`, `candidates`, `comparisons` and `decision`. Each candidate includes its
+anchor, first and last return dates, annualized volatility, raw and capped
+weights, band result and symmetric weight. The decision records both eligibility
+flags, any conflict, the selected branch, its reason and the final weight.

@@ -908,6 +908,14 @@ def generate_markdown_report(output: dict[str, Any], output_path: str) -> None:
 # --- CLI -----------------------------------------------------------------
 
 
+def _iso_date_arg(value: str) -> str:
+    """argparse type for --as-of. The price cutoff compares dates as strings, so
+    "2026-1-5" would let later prices through."""
+    if not _canonical_iso_date(value):
+        raise argparse.ArgumentTypeError(f"must be zero-padded YYYY-MM-DD, got {value!r}")
+    return value
+
+
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Judge whether a market failed to react to news favorable to the "
@@ -924,7 +932,12 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--min-events", type=int, default=MIN_EVENTS_DEFAULT)
     parser.add_argument("--z-threshold", type=float, default=Z_THRESHOLD_DEFAULT)
     parser.add_argument("--drift-z", type=float, default=DRIFT_Z_DEFAULT)
-    parser.add_argument("--as-of", default=date.today().strftime("%Y-%m-%d"))
+    parser.add_argument(
+        "--as-of",
+        type=_iso_date_arg,
+        default=date.today().strftime("%Y-%m-%d"),
+        help="Information cutoff, zero-padded YYYY-MM-DD (default: today)",
+    )
     parser.add_argument("--output-dir", default="reports/")
     parser.add_argument("--format", choices=["json", "md", "both"], default="both")
     parser.add_argument(
