@@ -294,6 +294,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **PEAD Screener** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
 | **Pair Trade Screener** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
 | **Parabolic Short Trade Planner** | ✅ Required | ❌ Not used | 🟡 Optional | Financial Modeling Prep API; some symbol quote and history requests are refused on a Basic key (HTTP 402/403), so a paid FMP plan may be needed |
+| **Portfolio Complement Search** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library with strategy-portfolio-analyzer installed alongside this skill; Base portfolio, dated net series, candidate pool, funding rules and search limits |
 | **Portfolio Ledger Reconciler** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library; Opening balances, dated events, unadjusted prices and independent daily snapshots |
 | **Portfolio Manager** | ❌ Not used | ❌ Not used | 🟡 Optional | Required for full brokerage analysis; local CSV/saved-position allocation review needs no credentials |
 | **Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; works offline |

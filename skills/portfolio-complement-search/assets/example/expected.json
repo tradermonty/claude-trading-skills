@@ -1,0 +1,104 @@
+{
+  "status": "SHORTLISTED",
+  "counts": {
+    "dominated": 3,
+    "excluded": 8,
+    "frontier": 1,
+    "measured": 12,
+    "planned": 12,
+    "shortlisted": 1,
+    "unscored": 0
+  },
+  "frontier": [
+    "pc-6570023ee9ebe7ed"
+  ],
+  "shortlist": [
+    "pc-6570023ee9ebe7ed"
+  ],
+  "outcomes": [
+    {
+      "candidate": "buffer",
+      "funding_id": "balanced",
+      "weight": 0.05,
+      "scenario_id": "pc-76073f19f207f43b",
+      "status": "DOMINATED"
+    },
+    {
+      "candidate": "buffer",
+      "funding_id": "balanced",
+      "weight": 0.1,
+      "scenario_id": "pc-31815c20af9a5f38",
+      "status": "DOMINATED"
+    },
+    {
+      "candidate": "buffer",
+      "funding_id": "equity-only",
+      "weight": 0.05,
+      "scenario_id": "pc-564eec0e4d38f1bf",
+      "status": "DOMINATED"
+    },
+    {
+      "candidate": "buffer",
+      "funding_id": "equity-only",
+      "weight": 0.1,
+      "scenario_id": "pc-6570023ee9ebe7ed",
+      "status": "SHORTLISTED"
+    },
+    {
+      "candidate": "clone",
+      "funding_id": "balanced",
+      "weight": 0.05,
+      "scenario_id": "pc-7f2ef0aafae1e4c1",
+      "status": "EXCLUDED"
+    },
+    {
+      "candidate": "clone",
+      "funding_id": "balanced",
+      "weight": 0.1,
+      "scenario_id": "pc-1b6930f9219d670f",
+      "status": "EXCLUDED"
+    },
+    {
+      "candidate": "clone",
+      "funding_id": "equity-only",
+      "weight": 0.05,
+      "scenario_id": "pc-d34b72d6a9395b19",
+      "status": "EXCLUDED"
+    },
+    {
+      "candidate": "clone",
+      "funding_id": "equity-only",
+      "weight": 0.1,
+      "scenario_id": "pc-fdf9523665e50690",
+      "status": "EXCLUDED"
+    },
+    {
+      "candidate": "costly",
+      "funding_id": "balanced",
+      "weight": 0.05,
+      "scenario_id": "pc-432f74a4a641fefb",
+      "status": "EXCLUDED"
+    },
+    {
+      "candidate": "costly",
+      "funding_id": "balanced",
+      "weight": 0.1,
+      "scenario_id": "pc-e93bc53986ddde8c",
+      "status": "EXCLUDED"
+    },
+    {
+      "candidate": "costly",
+      "funding_id": "equity-only",
+      "weight": 0.05,
+      "scenario_id": "pc-87a89bc3ff4b948e",
+      "status": "EXCLUDED"
+    },
+    {
+      "candidate": "costly",
+      "funding_id": "equity-only",
+      "weight": 0.1,
+      "scenario_id": "pc-7d475a3c70290c37",
+      "status": "EXCLUDED"
+    }
+  ]
+}

@@ -92,6 +92,34 @@ def test_top_level_import_requires_declaration(tmp_path: Path) -> None:
     assert any("undeclared" in e and "requests" in e for e in report.errors)
 
 
+@pytest.mark.parametrize(
+    ("skill", "module", "installed", "allowed"),
+    [
+        ("portfolio-complement-search", "spa_report", True, True),
+        ("portfolio-complement-search", "portfolio_analyzer", True, True),
+        ("portfolio-complement-search", "spa_report", False, False),
+        ("portfolio-complement-search", "spa_unknown", True, False),
+        ("other-skill", "spa_report", True, False),
+    ],
+)
+def test_sibling_import_requires_declared_pair_and_installed_module(
+    tmp_path: Path, skill: str, module: str, installed: bool, allowed: bool
+) -> None:
+    root = _make_tmp_root(
+        tmp_path,
+        skill,
+        {"requirements.txt": "# stdlib-only\n", "scripts/run.py": f"import {module}\n"},
+    )
+    if installed:
+        sibling = root / "skills" / "strategy-portfolio-analyzer" / "scripts"
+        sibling.mkdir(parents=True)
+        (sibling / f"{module}.py").write_text("pass\n", encoding="utf-8")
+    report = deps.check_skill(skill, root, {})
+    assert report.ok is allowed, report.errors
+    if not allowed:
+        assert any(f"unmapped third-party import: {module}" in e for e in report.errors)
+
+
 def test_nested_function_import_is_detected(tmp_path: Path) -> None:
     """Function-level lazy imports (fmp_client.py shape) are detected."""
     root = _make_tmp_root(

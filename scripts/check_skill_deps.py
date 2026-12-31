@@ -378,6 +378,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--watch-weeks"),
         )
     ],
+    "portfolio-complement-search": [
+        SmokeContract(
+            "skills/portfolio-complement-search/scripts/search.py",
+            ("--help",),
+            expect_out=("usage:", "plan"),
+        )
+    ],
     "portfolio-ledger-reconciler": [
         SmokeContract(
             "skills/portfolio-ledger-reconciler/scripts/reconcile_ledger.py",
@@ -758,6 +765,36 @@ def executable_skill_ids(root: Path = ROOT) -> list[str]:
         sys.path.remove(str(root / "scripts"))
 
 
+# Sibling skills are distributed together in the same plugin. Only the named
+# caller may use these modules, and the sibling still gets its own AST scan.
+SIBLING_IMPORTS = {
+    "portfolio-complement-search": {
+        "strategy-portfolio-analyzer": (
+            "portfolio_analyzer",
+            "spa_check",
+            "spa_io",
+            "spa_manifest",
+            "spa_redact",
+            "spa_report",
+            "spa_scenarios",
+        ),
+    },
+}
+
+
+def _installed_sibling_modules(skill_dir: Path) -> set[str]:
+    names = set()
+    for sibling, modules in SIBLING_IMPORTS.get(skill_dir.name, {}).items():
+        directory = skill_dir.parent / sibling / "scripts"
+        if directory.is_symlink() or directory.parent.is_symlink():
+            continue
+        for module in modules:
+            source = directory / f"{module}.py"
+            if source.is_file() and not source.is_symlink():
+                names.add(module)
+    return names
+
+
 def _first_party_modules(scripts_dir: Path) -> set[str]:
     """All module names owned by the skill itself (any depth + subpackages)."""
     if not scripts_dir.is_dir():
@@ -836,7 +873,7 @@ def scan_skill_imports(skill_dir: Path) -> tuple[set[str], set[str], dict[str, b
     (e.g. ``fmp_client.py``'s ``import yfinance``) are detected.
     """
     scripts_dir = skill_dir / "scripts"
-    first_party = _first_party_modules(scripts_dir)
+    first_party = _first_party_modules(scripts_dir) | _installed_sibling_modules(skill_dir)
     third_party: set[str] = set()
     dynamic: set[str] = set()
     modes: dict[str, list[bool]] = {}
