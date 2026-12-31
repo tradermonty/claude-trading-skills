@@ -276,10 +276,12 @@ def test_parity_detects_drift(tmp_path):
     assert any("missing in JA" in f.message or "missing in EN" in f.message for f in findings)
 
 
-def test_execute_offline_ci_isolated(tmp_path):
+def test_execute_offline_ci_isolated(tmp_path, monkeypatch):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test-only")
     script = _write_script(
         tmp_path,
         "import pathlib, os\n"
+        "assert 'TYPESAFE_API_KEY' not in os.environ\n"
         "os.makedirs('reports', exist_ok=True)\n"
         "pathlib.Path('reports/out.txt').write_text('ok', encoding='utf-8')\n"
         "print('done')\n",

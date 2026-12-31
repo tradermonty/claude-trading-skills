@@ -219,6 +219,13 @@ class TestApiBadges:
         assert "badge-free" in badges
         assert "badge-optional" in badges
 
+    def test_optional_jev_note_preserves_offline_mode(self):
+        info = {"notes": "Optional Jev inference uses TYPESAFE_API_KEY only with --jev"}
+        assert "Jev Optional" in api_badges(info)
+        assert "No API" in api_badges(info)
+        assert "Jev任意" in api_badges_ja(info)
+        assert "API不要" in api_badges_ja(info)
+
     def test_alpaca_required(self):
         badges = api_badges({"fmp": "❌", "finviz": "❌", "alpaca": "✅ Required"})
         assert "Alpaca Required" in badges

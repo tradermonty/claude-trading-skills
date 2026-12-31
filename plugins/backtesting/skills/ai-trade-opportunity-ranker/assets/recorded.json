@@ -1,0 +1,247 @@
+{
+  "schema_version": "1.0",
+  "template_version": "radar-jev-1",
+  "model": "jev-1.16.0",
+  "rubric_id": "6c5ca856f716356111dba3f042baaf9f998729000f013657f79aacfd7cc27c72",
+  "snapshot_id": "ce0d2b522165edea2f4deccf67ed08e5819672e5b7661177880cad3f2089274e",
+  "records": {
+    "BREAK": {
+      "binding": "56fba4084cfe03ed5f86915fcff5ef1f025401a8d38acf92d74ba46d730713c0",
+      "status": "ok",
+      "latency_ms": 75,
+      "response": {
+        "model": "jev-1.16.0",
+        "answers": {
+          "q56fba4084cfe03ed5f86915fcff5ef1f_3s": {
+            "type": "score",
+            "score": 3.68,
+            "confidence": 0.85,
+            "legend": {
+              "0": "Contradicted",
+              "1": "Weak fit",
+              "2": "Mixed",
+              "3": "Good fit",
+              "4": "Strong fit"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0.31999999999999984,
+              "4": 0.6800000000000002
+            }
+          },
+          "q56fba4084cfe03ed5f86915fcff5ef1f_3t": {
+            "type": "choice",
+            "choice": "now",
+            "confidence": 0.85,
+            "probabilities": {
+              "now": 1,
+              "wait": 0,
+              "reject": 0,
+              "abstain": 0
+            }
+          },
+          "q56fba4084cfe03ed5f86915fcff5ef1f_0s": {
+            "type": "score",
+            "score": 3.36,
+            "confidence": 0.77,
+            "legend": {
+              "0": "Contradicted",
+              "1": "Weak fit",
+              "2": "Mixed",
+              "3": "Good fit",
+              "4": "Strong fit"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0.6400000000000001,
+              "4": 0.3599999999999999
+            }
+          },
+          "q56fba4084cfe03ed5f86915fcff5ef1f_0t": {
+            "type": "choice",
+            "choice": "now",
+            "confidence": 0.77,
+            "probabilities": {
+              "now": 1,
+              "wait": 0,
+              "reject": 0,
+              "abstain": 0
+            }
+          },
+          "q56fba4084cfe03ed5f86915fcff5ef1f_2s": {
+            "type": "score",
+            "score": 0.72,
+            "confidence": 0.8,
+            "legend": {
+              "0": "Contradicted",
+              "1": "Weak fit",
+              "2": "Mixed",
+              "3": "Good fit",
+              "4": "Strong fit"
+            },
+            "probabilities": {
+              "0": 0.28,
+              "1": 0.72,
+              "2": 0,
+              "3": 0,
+              "4": 0
+            }
+          },
+          "q56fba4084cfe03ed5f86915fcff5ef1f_2t": {
+            "type": "choice",
+            "choice": "reject",
+            "confidence": 0.8,
+            "probabilities": {
+              "now": 0,
+              "wait": 0,
+              "reject": 1,
+              "abstain": 0
+            }
+          },
+          "q56fba4084cfe03ed5f86915fcff5ef1f_1s": {
+            "type": "score",
+            "score": 1.6,
+            "confidence": 0.44,
+            "legend": {
+              "0": "Contradicted",
+              "1": "Weak fit",
+              "2": "Mixed",
+              "3": "Good fit",
+              "4": "Strong fit"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0.3999999999999999,
+              "2": 0.6000000000000001,
+              "3": 0,
+              "4": 0
+            }
+          },
+          "q56fba4084cfe03ed5f86915fcff5ef1f_1t": {
+            "type": "choice",
+            "choice": "wait",
+            "confidence": 0.44,
+            "probabilities": {
+              "now": 0,
+              "wait": 1,
+              "reject": 0,
+              "abstain": 0
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 1028,
+          "output_tokens": 0
+        }
+      }
+    },
+    "BOUNCE": {
+      "binding": "94ddf17bc99c7819f898284a9cbc3cfc8ea04610185dbd899419d29a5d962123",
+      "status": "ok",
+      "latency_ms": 60,
+      "response": {
+        "model": "jev-1.16.0",
+        "answers": {
+          "q94ddf17bc99c7819f898284a9cbc3cfc_2s": {
+            "type": "score",
+            "score": 3.52,
+            "confidence": 0.71,
+            "legend": {
+              "0": "Contradicted",
+              "1": "Weak fit",
+              "2": "Mixed",
+              "3": "Good fit",
+              "4": "Strong fit"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0,
+              "2": 0,
+              "3": 0.48,
+              "4": 0.52
+            }
+          },
+          "q94ddf17bc99c7819f898284a9cbc3cfc_2t": {
+            "type": "choice",
+            "choice": "now",
+            "confidence": 0.71,
+            "probabilities": {
+              "now": 1,
+              "wait": 0,
+              "reject": 0,
+              "abstain": 0
+            }
+          },
+          "q94ddf17bc99c7819f898284a9cbc3cfc_0s": {
+            "type": "score",
+            "score": 2.0,
+            "confidence": 0.5,
+            "legend": {
+              "0": "Contradicted",
+              "1": "Weak fit",
+              "2": "Mixed",
+              "3": "Good fit",
+              "4": "Strong fit"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0,
+              "2": 1.0,
+              "3": 0,
+              "4": 0
+            }
+          },
+          "q94ddf17bc99c7819f898284a9cbc3cfc_0t": {
+            "type": "choice",
+            "choice": "wait",
+            "confidence": 0.5,
+            "probabilities": {
+              "now": 0,
+              "wait": 1,
+              "reject": 0,
+              "abstain": 0
+            }
+          },
+          "q94ddf17bc99c7819f898284a9cbc3cfc_1s": {
+            "type": "score",
+            "score": 1.68,
+            "confidence": 0.5,
+            "legend": {
+              "0": "Contradicted",
+              "1": "Weak fit",
+              "2": "Mixed",
+              "3": "Good fit",
+              "4": "Strong fit"
+            },
+            "probabilities": {
+              "0": 0,
+              "1": 0.32000000000000006,
+              "2": 0.6799999999999999,
+              "3": 0,
+              "4": 0
+            }
+          },
+          "q94ddf17bc99c7819f898284a9cbc3cfc_1t": {
+            "type": "choice",
+            "choice": "abstain",
+            "confidence": 0.5,
+            "probabilities": {
+              "now": 0,
+              "wait": 0,
+              "reject": 0,
+              "abstain": 1
+            }
+          }
+        },
+        "usage": {
+          "input_tokens": 782,
+          "output_tokens": 0
+        }
+      }
+    }
+  }
+}

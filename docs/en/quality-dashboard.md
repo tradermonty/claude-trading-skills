@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-28T16:24:33Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 100 | 64 | 18 | 3 | 95 | 95 | 0 |
+| 101 | 64 | 18 | 3 | 96 | 96 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -27,7 +27,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 
 - Aggregate coverage target: 75.0%
 - Aggregate coverage floor: 75.0%
-- Executable skills with tests: 100.0% (95/95)
+- Executable skills with tests: 100.0% (96/96)
 - Allowed failures: 0 (target 0)
 
 ## End-to-end replay
@@ -42,7 +42,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 | FMP | 35 |
 | FINVIZ | 4 |
 | ALPACA | 2 |
-| other external provider | 8 |
+| other external provider | 9 |
 | offline (no external data source) | 55 |
 
 ## Beta pipeline
@@ -74,6 +74,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 
 | Skill | Status | Executable | Tests | Coverage |
 |---|---|---|---|---|
+| **AI Trade Opportunity Ranker** (`ai-trade-opportunity-ranker`) | other (experimental) | yes | yes | not yet measured |
 | **Backtest Expert** (`backtest-expert`) | production | yes | yes | 85.5% |
 | **Blind Backtest Replication** (`blind-backtest-replication`) | other (experimental) | yes | yes | 100.0% |
 | **Breadth Chart Analyst** (`breadth-chart-analyst`) | production | yes | yes | 98.1% |

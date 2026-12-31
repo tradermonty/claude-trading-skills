@@ -16,6 +16,7 @@ ALPACA_PROVIDER = "alpaca"
 PROVIDERS = {
     "FMP_API_KEY": "fmp",  # pragma: allowlist secret - environment name, not a value
     "FINVIZ_API_KEY": "finviz",  # pragma: allowlist secret - environment name, not a value
+    "TYPESAFE_API_KEY": "jev",
     "ALPACA_API_KEY": ALPACA_PROVIDER,
     "ALPACA_API_KEY_ID": ALPACA_PROVIDER,
     "ALPACA_SECRET_KEY": ALPACA_PROVIDER,

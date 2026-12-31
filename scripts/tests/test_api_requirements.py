@@ -61,6 +61,7 @@ def test_literal_environment_reads_require_provider(tmp_path, source):
     "key,provider",
     [
         ("FINVIZ_API_KEY", "finviz"),
+        ("TYPESAFE_API_KEY", "jev"),
         ("ALPACA_API_KEY", "alpaca"),
         ("ALPACA_SECRET_KEY", "alpaca"),
         ("APCA_API_KEY_ID", "alpaca"),

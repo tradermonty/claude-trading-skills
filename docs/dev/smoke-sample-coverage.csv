@@ -1,4 +1,5 @@
 skill,coverage,nightly,synthetic_cli,weekly_sample,reason
+ai-trade-opportunity-ranker,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 backtest-expert,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 blind-backtest-replication,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 breadth-chart-analyst,smoke,detect_breadth_values.py --help,,unavailable,
