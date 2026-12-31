@@ -1,0 +1,14 @@
+{
+  "rule_count": 315,
+  "eligible": {"genetic": 35, "random": 23},
+  "matched": {
+    "slots_per_arm": 100,
+    "best_median_sharpe": {"genetic": 3.3731981177826666, "random": 3.3731981177826666},
+    "higher_median_sharpe": "tie",
+    "reused_runs": 0,
+    "shared_rules": 28
+  },
+  "fold_runs": 404,
+  "validation_runs": 4,
+  "validation_seen": true
+}

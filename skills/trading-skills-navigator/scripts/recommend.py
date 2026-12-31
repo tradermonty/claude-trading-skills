@@ -499,6 +499,7 @@ class Persona:
     rationale: str = ""
     require_groups: tuple[tuple[str, ...], ...] = ()
     exclude_terms: tuple[str, ...] = ()
+    standalone_skill: str | None = None
 
     def matches(self, q: str, raw: str | None = None) -> bool:
         if self.name == "dividend-long-term-investor" and "my portfolio" in q:
@@ -534,6 +535,23 @@ _SHADOW_MONITORING_TERMS = (
     "シャドウ観測",
     "フォワードテストの観測",
     "フォワードテストの監視",
+)
+
+_GENETIC_SEARCH_TERMS = (
+    "genetic-strategy-search",
+    "genetic strategy search",
+    "genetic search",
+    "genetic algorithm",
+    "genetic and random search",
+    "genetic vs random search",
+    "genetic vs. random search",
+    "genetic versus random search",
+    "rule evolution",
+    "evolving rules",
+    "evolve trading rules",
+    "evolve daily rules",
+    "遺伝的アルゴリズム",
+    "遺伝的探索",
 )
 
 _SIGNAL_LIBRARY_TERMS = (
@@ -584,6 +602,7 @@ PERSONAS: tuple[Persona, ...] = (
         name="strategy-researcher",
         any_terms=(
             *_SHADOW_MONITORING_TERMS,
+            *_GENETIC_SEARCH_TERMS,
             *_SIGNAL_LIBRARY_TERMS,
             "backtest",
             "back-test",
@@ -1820,9 +1839,8 @@ def _build_sizing_gap(
 def _gap_skillset(
     matched: Persona | None, category: str, skillsets: dict[str, dict[str, Any]]
 ) -> dict[str, Any]:
-    # The research bundle serves a different workflow. An explicit signal
-    # request should suggest just the standalone skill, even if a bundle exists.
-    if matched is not None and matched.name == "strategy-researcher":
+    # The research bundle serves a different workflow.
+    if matched is not None and matched.standalone_skill:
         return _skillset(category, frozenset(), {})
     return _skillset(category, frozenset(skillsets), skillsets)
 
@@ -1837,10 +1855,17 @@ def _build_honest_gap_suggestions(
 ) -> tuple[list[dict[str, str]], str]:
     if matched is not None and matched.name == "position-sizing-calculator":
         return _build_sizing_gap(norm, skills_by_id, rationale)
-    if matched is not None and matched.name == "strategy-researcher":
-        skill = skills_by_id.get("strategy-signal-library")
+    if matched is not None and matched.standalone_skill:
+        skill = skills_by_id.get(matched.standalone_skill)
         if not skill or skill["status"] == "deprecated":
-            return [], "Strategy Signal Library is unavailable in the loaded metadata."
+            return [], f"{matched.standalone_skill} is unavailable in the loaded metadata."
+        if matched.standalone_skill == "genetic-strategy-search":
+            return [_skill_suggestion(skill)], (
+                "Use genetic-strategy-search to compare rule evolution with random search "
+                "on the same trial budget. Install strategy-signal-library alongside it for "
+                "planning. Supply daily conditions, costs, dates, seeds and limits. Keep the "
+                "final holdout outside this offline search."
+            )
         return [_skill_suggestion(skill)], (
             "Use strategy-signal-library directly for offline research. Supply blueprint "
             "features, daily OHLCV, a session calendar, decision times and conditions. "
@@ -1899,7 +1924,7 @@ def _wants_saved_positions_input(norm: str) -> bool:
 
 
 def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
-    """Distinguish observation, signal evaluation and research on completed backtests."""
+    """Prioritize forward observation, then rule search, then signal checks."""
     if any(term in norm for term in _SHADOW_MONITORING_TERMS):
         return replace(
             persona,
@@ -1910,11 +1935,20 @@ def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
             "prior human approval and a registered plan. Run scripts/research_shadow.py "
             "from the repository. This offline review never places or authorizes orders."
         )
+    if any(term in norm for term in _GENETIC_SEARCH_TERMS):
+        return replace(
+            persona,
+            primary=None,
+            gap_category="strategy-research",
+            standalone_skill="genetic-strategy-search",
+            rationale="compare genetic and random searches for daily rules on equal budgets",
+        ), None
     if any(term in norm for term in _SIGNAL_LIBRARY_TERMS):
         return replace(
             persona,
             primary=None,
             gap_category="strategy-research",
+            standalone_skill="strategy-signal-library",
             rationale="evaluate historical conditions at the decision time with a standalone skill",
         ), None
     if any(term in norm for term in ("backtest", "back-test", "back test", "バックテスト")):

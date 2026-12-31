@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-28T16:24:33Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 100 | 64 | 18 | 3 | 95 | 95 | 0 |
+| 101 | 64 | 18 | 3 | 96 | 96 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -27,7 +27,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 
 - Aggregate coverage target: 75.0%
 - Aggregate coverage floor: 75.0%
-- Executable skills with tests: 100.0% (95/95)
+- Executable skills with tests: 100.0% (96/96)
 - Allowed failures: 0 (target 0)
 
 ## End-to-end replay
@@ -43,7 +43,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 55 |
+| offline (no external data source) | 56 |
 
 ## Beta pipeline
 
@@ -110,6 +110,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **FTD Detector** (`ftd-detector`) | production | yes | yes | 90.8% |
 | **Futures Position Sizer** (`futures-position-sizer`) | production | yes | yes | 94.4% |
 | **FXMacroData Calendar** (`fxmacrodata-calendar`) | beta | yes | yes | 96.3% |
+| **Genetic Strategy Search** (`genetic-strategy-search`) | other (experimental) | yes | yes | not yet measured |
 | **IBD Distribution Day Monitor** (`ibd-distribution-day-monitor`) | production | yes | yes | 93.2% |
 | **Institutional Flow Tracker** (`institutional-flow-tracker`) | production | yes | yes | 78.0% |
 | **Intraday Market State Builder** (`intraday-market-state-builder`) | other (experimental) | yes | yes | not yet measured |
