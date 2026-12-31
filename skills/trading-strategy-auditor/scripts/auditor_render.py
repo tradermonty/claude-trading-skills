@@ -118,6 +118,7 @@ def render_markdown(report):
             )
     out += _md_scope_lines(report)
     out += _md_leave_one_out(report)
+    out += _md_objectives(report)
     out += ["", "## Series validation", ""]
     out += [f"- {md_escape(line)}" for line in _series_lines(report)] or [
         _series_empty_text(report)
@@ -322,6 +323,29 @@ def _md_leave_one_out(report):
     return out
 
 
+def _md_objectives(report):
+    section = _objective_section(report)
+    if section is None:
+        return []
+    notes, head, rows = section
+    out = ["", "## Declared objectives"]
+    for note in notes:
+        out += ["", md_escape(note)]
+    out += ["", "| " + " | ".join(head) + " |", "|---" * len(head) + "|"]
+    out += ["| " + " | ".join(md_escape(cell) for cell in row) + " |" for row in rows]
+    return out
+
+
+_OBJECTIVE_HEAD = (
+    "Scenario",
+    "Run",
+    "Verdict",
+    "Margins",
+    "Unknown",
+    "Required stress",
+)
+
+
 # ---------------------------------------------------------------------------
 # HTML
 # ---------------------------------------------------------------------------
@@ -347,6 +371,7 @@ def render_html(report):
     parts += ["<h2>Blocking reasons</h2>"] + _html_blockers(report)
     parts += ["<h2>Checks</h2>"] + _html_checks(report)
     parts += _html_leave_one_out(report)
+    parts += _html_objectives(report)
     parts += ["<h2>Series validation</h2><ul>"]
     parts += [f"<li>{h(line)}</li>" for line in _series_lines(report)] or [
         f"<li>{h(_series_empty_text(report))}</li>"
@@ -405,6 +430,66 @@ def _html_checks(report):
                     f"{h(_compact(scope.get('untested_inputs')) or 'none')}</td></tr>"
                 )
     return rows + ["</table>"]
+
+
+def _objective_section(report):
+    """Notes and one row per scenario. None when the manifest did not ask."""
+    comparison = report.get("objective_comparison")
+    if not comparison:
+        return None
+    exploratory = "Exploratory. " if comparison.get("exploratory") else ""
+    notes = [
+        exploratory + "Each row uses one scenario, one run and one set of conditions. "
+        "A positive margin is headroom in that objective's own unit. "
+        "Meeting every objective never changes the disposition. "
+        "trade_authorization stays NOT_AUTHORIZED.",
+    ]
+    if comparison.get("first_failure"):
+        first = comparison["first_failure"]
+        notes.append(
+            f"First predeclared stress level that does not pass: {first.get('level')} "
+            f"({first.get('reason')}). Preceding levels: {', '.join(first.get('preceding') or []) or 'none'}."
+        )
+    notes.append(
+        f"Scenarios meeting every objective: {comparison.get('meeting_all')}. "
+        f"Declared objectives: {', '.join(comparison.get('objectives') or []) or 'none'}."
+    )
+    rows = []
+    for row in comparison.get("rows") or []:
+        margins = []
+        for item in row.get("objectives") or []:
+            margin = "n/a" if item.get("margin") is None else f"{item['margin']:.6g}"
+            margins.append(f"{item['id']} {margin}")
+        stress = {None: "not required", True: "yes", False: "no"}[
+            row.get("survives_required_stress")
+        ]
+        rows.append(
+            [
+                row.get("scenario") or "",
+                row.get("run") or "",
+                row.get("verdict") or "",
+                ", ".join(margins) or "none",
+                ", ".join(row.get("unknown") or []) or "none",
+                stress,
+            ]
+        )
+    return notes, _OBJECTIVE_HEAD, rows
+
+
+def _html_objectives(report):
+    section = _objective_section(report)
+    if section is None:
+        return []
+    notes, head, rows = section
+    out = ["<h2>Declared objectives</h2>"]
+    out += [f"<p>{h(note)}</p>" for note in notes]
+    out.append('<div style="overflow-x:auto"><table><tr>')
+    out += [f"<th>{h(cell)}</th>" for cell in head] + ["</tr>"]
+    for row in rows:
+        cells = "".join(f"<td>{h(cell)}</td>" for cell in row)
+        out.append(f'<tr data-objective-verdict="{h(row[2])}">{cells}</tr>')
+    out.append("</table></div>")
+    return out
 
 
 def _html_leave_one_out(report):

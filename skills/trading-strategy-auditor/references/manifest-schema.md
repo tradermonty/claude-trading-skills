@@ -20,6 +20,7 @@ The manifest is UTF-8 JSON (a BOM is tolerated). Duplicate keys, `NaN`, `Infinit
 | `trial_history`, `fills`, `episodes`, `distributions` | null or `{"artifact_id": id}` |
 | `upstream_evidence` | `[{artifact_id, kind, expected, accepted_gate_flags}]`. `kind` is one of `backtest_expert_assessment`, `manifoldbt_run`, `research_panel_check`, `residual_edge_report`, `edge_strategy_review`, `quant_research_plan`. `expected` pins the producer's identity (`check_hash` or `input_hash` for a panel, `draft_id` and `draft_artifact_id` for a design review). `accepted_gate_flags` counts only when `claim.provenance.accepted_gate_flags.fixed_before_testing` is true. See [upstream-adapters.md](upstream-adapters.md) |
 | `full_audit_evidence` | null or an object: `frozen_rules_artifact`, `code_artifact`, `code_ref` (`{repo, commit}`), `environment_artifact`, `data_artifacts`, `seeds`, and the id lists `replay`, `perturbation`, `sensitivity`. An id listed under `replay`, `perturbation` or `sensitivity` must also be an artifact with the matching role. A full audit is reached only when every item is present and bound. See [audit-checklist.md](audit-checklist.md) |
+| `objective_comparison` | optional object, below. Omitted or null adds nothing to the report. Any other type is a manifest error and the table is left out |
 
 ## Optional A7 sensitivity
 
@@ -45,6 +46,48 @@ Append an artifact to the existing `artifacts` array with ID `periods`, path `ep
 ```
 
 If selecting this window after seeing the results, set `claim.provenance.stress_windows.fixed_before_testing` to `false`. Run the audit on the copy. Of the original 260 returns, 255 remain after removing the March window alone. The higher-contributing April episode ends on April 26. Removing that episode leaves 255 returns, then removing both leaves 250. See the [masking and ranking rules](audit-checklist.md#optional-a7-sensitivity).
+
+## Optional objective comparison
+
+`objective_comparison` is a frozen table, not another A-check. The values below are invented. They are not read from a backtest.
+
+```json
+{
+  "objective_comparison": {
+    "declared_before_results": true,
+    "objectives": [
+      {"id": "return", "direction": "at_least", "threshold": 0.10, "unit": "ratio"},
+      {"id": "drawdown", "direction": "at_most", "threshold": 0.20, "unit": "ratio", "positive_loss": true}
+    ],
+    "conditions": {
+      "period": {"start": "2024-01-02", "end": "2024-12-31"},
+      "capital": 100000,
+      "calendar": "weekdays",
+      "cost_model": "net-1bps-2bps"
+    },
+    "stress_levels": ["mild", "severe"],
+    "scenarios": [
+      {
+        "id": "balanced",
+        "run": "balanced-run",
+        "period": {"start": "2024-01-02", "end": "2024-12-31"},
+        "as_of": "2025-01-15",
+        "capital": 100000,
+        "calendar": "weekdays",
+        "cost_model": "net-1bps-2bps",
+        "units": {"return": "ratio", "drawdown": "ratio"},
+        "metrics": {"return": 0.11, "drawdown": 0.15}
+      }
+    ]
+  }
+}
+```
+
+Each objective needs a unique ID, a unit, a finite numeric threshold and a direction of `at_least`, `at_most`, `above` or `below`. Use `positive_loss: true` for drawdown. Both the threshold and the observation must then be nonnegative. A quoted number, an invalid objective or a truncated list prevents a pass even if every remaining goal is met. Only `declared_before_results: true` permits a prospective pass.
+
+Each scenario needs its own unique `id` and `run`. Match the declared period, positive capital, calendar and cost model. Use YYYY-MM-DD dates with start before end and end on or before the row's `as_of`. The row cannot use evidence dated after the audit cutoff. Names and units are nonblank strings up to 64 characters with no surrounding whitespace. Supply at most 20 objectives and 50 scenarios.
+
+Use `stress_levels` to order up to 20 distinct scenario IDs. The report names the first missing or nonpassing level and retains the individual results. For required stress checks within a scenario, add a nonempty `stress` list of up to 20 entries such as `{"id": "shock", "run": "balanced-shock", "met": true}`. Each needs a distinct ID and run and a boolean outcome. Omit `stress` when no such check is required. See the [verdict rules](audit-checklist.md#optional-objective-comparison).
 
 ## `claim`
 

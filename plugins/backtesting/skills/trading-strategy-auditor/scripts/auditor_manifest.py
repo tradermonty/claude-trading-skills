@@ -112,6 +112,7 @@ TOP_LEVEL = {
     "distributions",
     "upstream_evidence",
     "full_audit_evidence",
+    "objective_comparison",
 }
 TOLERANCE_DEFAULTS = {
     "metric_abs": 0.0005,
@@ -742,6 +743,16 @@ def _windows(c, raw):
     return ordered
 
 
+def _objective_comparison(c, value):
+    """Optional frozen comparison. Absent means the report omits the table."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        c.err("objective_comparison", "must be an object")
+        return None
+    return value
+
+
 def _leave_one_out(c, raw):
     """Requested leave-one-out diagnostics; null or an empty list requests none."""
     if raw is None:
@@ -976,6 +987,7 @@ def validate_manifest(obj):
         "distributions": _ref(c, obj.get("distributions"), "distributions"),
         "upstream_evidence": _upstream(c, obj.get("upstream_evidence", [])),
         "full_audit_evidence": _full_audit(c, obj.get("full_audit_evidence")),
+        "objective_comparison": _objective_comparison(c, obj.get("objective_comparison")),
     }
     k = obj.get("top_episode_k")
     if "top_episodes" in m["leave_one_out"]:

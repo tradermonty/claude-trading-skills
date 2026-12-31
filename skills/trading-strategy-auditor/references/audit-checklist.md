@@ -107,6 +107,18 @@ The stress-window and ranked-episode probes report WARN if an exclusion removes 
 
 These point comparisons never recompute bootstrap intervals, apply stop rules again, or change the original status, blockers or disposition. The existing manifest, input validation and A9 stress-window rules still apply independently.
 
+## Optional objective comparison
+
+The manifest key `objective_comparison` asks a separate question: does any one frozen scenario meet every declared objective, and how close is each objective to failing? Omit the key and the report is unchanged. The table never feeds A1-A10, never changes a blocker or the disposition, and never changes `trade_authorization`, which stays `NOT_AUTHORIZED`.
+
+Declare the objectives before looking at the results. Each objective needs an `id`, a `direction` (`at_least`, `at_most`, `above` or `below`), a numeric `threshold` and a `unit`. `at_least` and `at_most` pass on equality. `above` and `below` do not. The direction sets the sign: `at_most` and `below` treat a smaller value as more headroom. Set `positive_loss` on a drawdown to record that its value is a loss under that convention. Anything added after the results were seen sets `declared_before_results` to false. That comparison is exploratory and every row stays `indeterminate`.
+
+Bind `conditions` to one period, capital, calendar and cost model. Every metric in a row must come from the same scenario and the same `run`. A stress case is its own row with its own run. Keep rejected and incomplete rows. They stay in the table and cannot pass.
+
+The signed `margin` is headroom in the objective's own unit. Positive means the threshold is cleared. Full precision is kept in `audit.json`. The Markdown and HTML round only for display. Do not add margins from different units into a score.
+
+A row is `met` only when every objective clears its threshold and nothing required is missing. A known miss is `unmet`, even when another field is also missing, and the missing fields are still listed. Any other gap is `indeterminate`: a missing metric, a unit that is not the declared unit, a period end after `as_of`, a condition that differs from the declaration, a required stress case that is absent or not met, or a rejected or incomplete case. For `stress_levels` declared in order, `first_failure` names the first level that is missing or does not pass, and lists the levels before it. A later reversal is not a trend, and a missing level is not skipped.
+
 ## Full Audit evidence checklist
 
 A full audit needs, in addition to Standard inputs, all of the following listed under `full_audit_evidence` and bound by hash: a frozen rules artifact, a code artifact or a `code_ref` with a commit, an environment record, at least one dated source data artifact, seeds, a replay whose divergence the auditor recomputed from a replayed series, and a perturbation evidence file. If any is missing the report stays `standard_audit` and `mode_notes` names what is missing. Label an external replay as external, and distinguish a same-code replay from an independent implementation.
