@@ -74,6 +74,11 @@ review process.
   `[from-date, to-date]` and `status == CLOSED`.
 - **Win/loss.** `outcome.pnl_dollars > 0` is a winner, `< 0` a loser, `== 0` breakeven;
   `win_rate = winners / total_trades`.
+- **Trades without a dollar amount.** For a trade closed without a recorded share or
+  contract count, `trader-memory-core` stores the P&L of one share. Such a trade counts
+  as a win or a loss, but it stays out of expectancy, profit factor, total P&L and the
+  winner/loser sizes. `trades_without_dollar_pnl` says how many there are, and the
+  report shows their result in percent.
 - **R-multiple.** `pnl_dollars / ((entry.actual_price − exit.stop_loss) × position.shares)`.
   Calculated only when the denominator is positive. A gap fill at/below the
   recorded stop or a stop raised to/above entry makes R unavailable (`null` in
@@ -101,7 +106,8 @@ review process.
   "summary": {
     "total_trades": 2, "winners": 1, "losers": 1, "breakeven": 0,
     "win_rate": 0.5, "expectancy": 25.0, "profit_factor": 2.0,
-    "total_realized_pnl": 50.0, "total_realized_pnl_pct": 4.17
+    "total_realized_pnl": 50.0, "total_realized_pnl_pct": 4.17,
+    "trades_without_dollar_pnl": 0
   },
   "metrics": {
     "avg_winner": 100.0, "avg_loser": -50.0,

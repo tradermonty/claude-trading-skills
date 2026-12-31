@@ -275,6 +275,92 @@ class TestCalculateMetrics:
         assert out["metrics"]["avg_mfe_pct"] == round((8.0 + 1.0) / 2, 4)
 
 
+class TestTradesWithoutShareCount:
+    """trader-memory-core stores the P&L of one share when no share count is recorded."""
+
+    @pytest.fixture
+    def per_share_loser(self) -> dict:
+        return make_thesis(
+            thesis_id="th_NVDA_grw_20260612_d4e5",
+            ticker="NVDA",
+            position=None,
+            outcome={"pnl_dollars": -12.0, "pnl_pct": -12.0, "holding_days": 8},
+        )
+
+    @pytest.mark.skipif(_TMC_VALIDATE is None, reason="TMC validator unavailable")
+    def test_such_a_thesis_is_schema_valid(self, per_share_loser):
+        _TMC_VALIDATE(per_share_loser)
+
+    def test_dollar_metrics_use_known_amounts_only(self, winner, loser, per_share_loser):
+        result = gwd.calculate_metrics([winner, loser, per_share_loser])
+        summary, metrics = result["summary"], result["metrics"]
+        assert summary["total_realized_pnl"] == 50.0
+        assert summary["expectancy"] == 25.0
+        assert summary["profit_factor"] == 2.0
+        assert (metrics["avg_loser"], metrics["largest_loser"]) == (-50.0, -50.0)
+        assert summary["trades_without_dollar_pnl"] == 1
+
+    def test_trade_still_counts_as_a_loss(self, winner, loser, per_share_loser):
+        result = gwd.calculate_metrics([winner, loser, per_share_loser])
+        summary = result["summary"]
+        assert (summary["winners"], summary["losers"], summary["win_rate"]) == (1, 2, 0.3333)
+        assert summary["total_realized_pnl_pct"] == pytest.approx(6.67 - 2.5 - 12.0)
+        assert result["metrics"]["avg_holding_days_losers"] == 7.0
+
+    def test_per_share_gain_is_not_a_dollar_winner(self, winner):
+        gain = make_thesis(position=None, outcome={"pnl_dollars": 900.0, "pnl_pct": 90.0})
+        result = gwd.calculate_metrics([winner, gain])
+        assert result["summary"]["winners"] == 2
+        assert result["metrics"]["avg_winner"] == 100.0
+        assert result["metrics"]["largest_winner"] == 100.0
+
+    def test_percent_is_never_used_as_an_amount(self, loser):
+        pct_only = make_thesis(outcome={"pnl_dollars": None, "pnl_pct": 6.67})
+        result = gwd.calculate_metrics([pct_only, loser])
+        assert result["summary"]["winners"] == 1
+        assert result["summary"]["profit_factor"] == 0.0
+        assert result["summary"]["expectancy"] == -50.0
+        assert result["metrics"]["avg_winner"] is None
+
+    def test_no_known_amount_is_null_not_zero(self, per_share_loser):
+        summary = gwd.calculate_metrics([per_share_loser])["summary"]
+        assert summary["total_realized_pnl"] is None
+        assert summary["expectancy"] is None
+
+    def test_futures_quantity_counts_as_a_known_amount(self):
+        futures = make_thesis(position={"shares": None, "quantity": 2})
+        summary = gwd.calculate_metrics([futures])["summary"]
+        assert summary["total_realized_pnl"] == 100.0
+        assert summary["trades_without_dollar_pnl"] == 0
+
+    def test_top_losses_put_known_amounts_first(self, loser, per_share_loser):
+        small = make_thesis(ticker="KO", outcome={"pnl_dollars": -5.0, "pnl_pct": -0.3})
+        minor = make_thesis(
+            ticker="AMD", position=None, outcome={"pnl_dollars": -60.0, "pnl_pct": -3.0}
+        )
+        rows = gwd.extract_lessons([minor, per_share_loser, small, loser])["top_losses"]
+        assert [(r["ticker"], r["pnl_dollars"]) for r in rows] == [
+            ("MSFT", -50.0),
+            ("KO", -5.0),
+            ("NVDA", None),
+        ]
+
+    def test_report_names_the_trade_and_shows_percent(self, tmp_path, winner, per_share_loser):
+        _write_theses(tmp_path, [winner, per_share_loser])
+        gwd.generate_digest(tmp_path, "2026-06-08", "2026-06-14", tmp_path / "out")
+        report = (tmp_path / "out" / "weekly_digest_2026-06-14.md").read_text(encoding="utf-8")
+        assert "Trades without a dollar P&L (no share count or outcome recorded): **1**" in report
+        assert "-12.00% — " in report
+        assert "$100.00 — " in report
+        assert "$-12.00" not in report
+
+    def test_report_is_silent_when_every_amount_is_known(self, tmp_path, winner):
+        _write_theses(tmp_path, [winner])
+        gwd.generate_digest(tmp_path, "2026-06-08", "2026-06-14", tmp_path / "out")
+        report = (tmp_path / "out" / "weekly_digest_2026-06-14.md").read_text(encoding="utf-8")
+        assert "without a dollar P&L" not in report
+
+
 class TestAnalyzePatterns:
     def test_dimensions(self, winner, loser, breakeven):
         out = gwd.analyze_patterns([winner, loser, breakeven])
