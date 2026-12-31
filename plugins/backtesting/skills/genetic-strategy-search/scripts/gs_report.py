@@ -26,7 +26,11 @@ def _events(plan, trial):
         "seed": trial["seed"],
         "rule_fingerprint": {"kind": "sha256", "value": trial["rule"]["rule_id"]},
         "variation_kind": "seed_selection",
-        "extra": {"generation": trial["generation"], "plan_sha256": plan["plan_sha256"]},
+        "extra": {
+            "execution_id": plan["execution_id"],
+            "generation": trial["generation"],
+            "plan_sha256": plan["plan_sha256"],
+        },
     }
     if trial["phase"] == "validation":
         registration.update(
@@ -125,6 +129,8 @@ def _arm(history, arm, trials):
         "duplicate": sum(p["status"] == "duplicate" for p in proposals),
         "rejected": sum(p["status"] == "rejected" for p in proposals),
         "slots": len(trials),
+        "parent_derived_slots": sum(bool(t["parents"]) for t in trials),
+        "fallback_slots": sum(t["operation"] == "fallback" for t in trials),
         "eligible": len(rank(trials)),
         "fold_runs": len(runs),
         "failed_runs": sum(f["status"] == "failed" for f in runs),
@@ -163,6 +169,7 @@ def publish(search):
         "schema": "genetic_search_shortlist",
         "schema_version": "1.0",
         "research_only": True,
+        "execution_id": plan["execution_id"],
         "plan_sha256": plan["plan_sha256"],
         "rule_count": plan["rule_count"],
         "limits": plan["limits"],

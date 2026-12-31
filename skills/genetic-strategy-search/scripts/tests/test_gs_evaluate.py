@@ -169,6 +169,41 @@ def test_changed_request_rejected_even_if_rehashed(field, value):
 
 
 @pytest.mark.parametrize(
+    "field,value",
+    [
+        ("states", {"a": "TRUE", "b": "FALSE"}),
+        ("decision_at", "2025-01-01T16:02:00-05:00"),
+        ("annualization", 365),
+        ("minimum_round_trips", 2),
+    ],
+)
+def test_request_rejects_mutated_plan_inputs_with_stale_hash(field, value):
+    plan, rule, fold = _case([10, 10, 11], {0})
+    req, result, _ = _run(plan, rule, fold)
+    target = plan if field in plan else plan["sessions"][0]
+    target[field] = value
+    changed = make_request(plan, rule, fold, "trial", 7)
+    assert changed["data_sha256"] == req["data_sha256"]
+    assert changed["request_sha256"] != req["request_sha256"]
+    with pytest.raises(ValueError, match="request mismatch"):
+        evaluate(plan, req, rule, fold)
+    with pytest.raises(ValueError, match="request mismatch"):
+        verify(plan, req, rule, fold, result)
+    with pytest.raises(ValueError, match="does not match"):
+        handoff(plan, rule, fold, result)
+
+
+def test_request_only_reads_decisions_for_this_rule_and_fold():
+    plan, rule, fold = _case([10, 10, 11, 12], {0})
+    fold["end"] = plan["sessions"][2]["session"]
+    req, result, _ = _run(plan, rule, fold)
+    plan["sessions"][0]["states"]["unused"] = "UNKNOWN"
+    for session in plan["sessions"][2:]:
+        del session["states"], session["decision_at"]
+    assert evaluate(plan, req, rule, fold) == result
+
+
+@pytest.mark.parametrize(
     "column,value",
     [
         (0, "2026-01-01"),

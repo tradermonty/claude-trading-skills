@@ -13,7 +13,7 @@ VERSION = "1.0"
 RANKING = "median_sharpe_worst_drawdown_complexity_id"
 ID = r"[a-z0-9][a-z0-9_-]{0,63}"
 NAME = r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}"
-FIELDS = """schema schema_version family_id hypothesis_id revision_id rationale falsifier
+FIELDS = """schema schema_version execution_id family_id hypothesis_id revision_id rationale falsifier
 instrument calendar signal_study catalog_sha256 panel_sha256 data_sha256 conditions
 holding_sessions max_conditions capital currency costs annualization minimum_round_trips
 development validation validation_seen embargo_sessions seeds ranking limits
@@ -77,7 +77,7 @@ def _validate(config):
         (config["schema"], config["schema_version"]) == ("genetic_strategy_search", VERSION),
         "expected genetic_strategy_search 1.0",
     )
-    for name in ("family_id", "hypothesis_id", "revision_id"):
+    for name in ("execution_id", "family_id", "hypothesis_id", "revision_id"):
         _match(config[name], ID, name)
     require(
         len(

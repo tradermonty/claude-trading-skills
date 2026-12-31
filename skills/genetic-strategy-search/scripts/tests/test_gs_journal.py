@@ -8,6 +8,8 @@ import sys
 from argparse import Namespace
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 from gs_evaluate import evaluate, make_result
@@ -183,3 +185,37 @@ def test_search_journal_preserves_failed_trials_and_validation(tmp_path, monkeyp
     pooled = statistics.mean(rates) / statistics.stdev(rates) * 252**0.5
     assert abs(runs[chosen]["sharpe"]["value"] - pooled) < 1e-10
     assert runs[chosen]["metrics"] == finalist["development_score"]
+
+    # A separate budget with the same inputs and seeds must retain its own
+    # attempts, even if an earlier attempt failed and this one succeeds.
+    second = tmp_path / "second"
+    config["execution_id"] = "fictional-search-02"
+    path = tmp_path / "search.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    initialize(path, second)
+    independent = dispatch(Namespace(command="run", work_dir=second))
+    second_events = second / "journal-events.jsonl"
+    command("import", "--file", second_events)
+    command("validate")
+    latest = [json.loads(line) for line in (journal_dir / "events.jsonl").read_bytes().splitlines()]
+    all_runs = [e["payload"] for e in latest if e["type"] == "run_recorded"]
+    second_count = 2 * config["limits"]["slots_per_arm"] + independent["validation_runs"]
+    assert len({r["run_id"] for r in all_runs}) == expected + second_count
+    assert sum(len(r["extra"]["folds"]) for r in all_runs) == (
+        report["fold_runs"] + independent["fold_runs"]
+    )
+    assert len({e["payload"]["view_id"] for e in latest if e["type"] == "holdout_viewed"}) == 2
+    assert all("replay_of_run_id" not in r for r in all_runs)
+
+
+@pytest.mark.parametrize("value", [None, "", "bad id", 1])
+def test_require_declared_execution_id(tmp_path, value):
+    config = json.loads((HERE.parent / "assets/example/search.json").read_bytes())
+    if value is None:
+        del config["execution_id"]
+    else:
+        config["execution_id"] = value
+    path = tmp_path / "search.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    with pytest.raises(ValueError, match="execution_id"):
+        initialize(path, tmp_path / "out")

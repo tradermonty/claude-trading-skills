@@ -307,6 +307,17 @@ def test_selection_seed_is_a_new_trial(tmp_path, cfg):
     )
 
 
+def test_no_retry_budget_reports_no_evolved_rules(tmp_path, cfg):
+    cfg["limits"]["proposals_per_arm"] = cfg["limits"]["slots_per_arm"]
+    root = tmp_path / "work"
+    start(root, cfg)
+    command("run", root)
+    arms = read_json(root / "shortlist.json")["arms"]
+    assert arms["genetic"]["parent_derived_slots"] == 0
+    assert arms["genetic"]["fallback_slots"] == 6
+    assert arms["random"]["fallback_slots"] == 0
+
+
 def _mutate_future(tmp_path, cfg):
     bars = tmp_path / "bars.csv"
     lines = bars.read_text().splitlines()
@@ -375,6 +386,101 @@ def test_interruption_before_validation_requests_marks_access(cfg, tmp_path, mon
             command("propose", root)
     assert read_json(root / "checkpoint.json")["validation_seen"] is True
     assert command("run", root)["validation_seen"] is True
+
+
+@pytest.mark.parametrize("phase", ["development", "validation"])
+def test_interrupted_local_attempt_is_charged_once(cfg, tmp_path, monkeypatch, phase):
+    import gs_workflow
+
+    cfg["limits"].update(slots_per_arm=6, fold_runs=28)
+    root = tmp_path / "run"
+    start(root, cfg)
+    if phase == "validation":
+        command("propose", root)
+        command("evaluate", root)
+        assert command("ingest", root)["next"] == "validation"
+    search = Search(root)
+    batch = search.next_batch()
+    assert batch.phase == phase
+    attempts = []
+    original = gs_workflow.evaluate
+
+    def interrupted(plan, request, rule, fold):
+        attempts.append(request["run_id"])
+        result = original(plan, request, rule, fold)
+        if len(attempts) == 2:
+            raise OSError("lost result")
+        return result
+
+    monkeypatch.setattr(gs_workflow, "evaluate", interrupted)
+    with pytest.raises(OSError, match="lost result"):
+        command("run", root)
+    assert read_json(root / "checkpoint.json")["validation_seen"] == (phase == "validation")
+    path = batch.path / "results.json"
+    assert not path.exists()
+    # A complete external array must not silently replace an interrupted local run.
+    foreign = tmp_path / "foreign.json"
+    replies = [make_result(req, {"error": "external"}) for req in batch.requests]
+    write_json(foreign, replies)
+    with pytest.raises(ValueError, match="interrupted local"):
+        command("ingest", root, foreign)
+    write_json(path, replies)
+    with pytest.raises(ValueError, match="interrupted local"):
+        command("run", root)
+    path.unlink()
+
+    command("evaluate", root)
+    assert attempts == [req["run_id"] for req in batch.requests]
+    assert not list(batch.path.glob("attempt-*.json"))
+    results = read_json(path)
+    assert results[0]["status"] == "completed"
+    assert results[1] == make_result(batch.requests[1], {"error": "interrupted"})
+    with pytest.raises(ValueError, match="conflicting local"):
+        command("ingest", root, foreign)
+    write_json(path, replies)
+    with pytest.raises(ValueError, match="conflicting local"):
+        command("ingest", root)
+    write_json(path, results[::-1])
+    summary = command("run", root)
+    assert summary["fold_runs"] == 28
+    assert len(attempts) == len(set(attempts))
+    assert not list(root.glob("batch-*/local-digest.json"))
+    failed = [
+        event["payload"]
+        for event in read_lines(root / "journal-events.jsonl")
+        if event["type"] == "run_recorded"
+        and event["payload"]["trial_id"] == batch.requests[1]["trial_id"]
+    ]
+    assert len(failed) == 1 and failed[0]["status"] == "failed_pre_score"
+    assert "interrupted" in failed[0]["failure_note"]
+
+
+def test_interruption_publishing_local_results_never_redispatches(cfg, tmp_path, monkeypatch):
+    import gs_workflow
+
+    root = tmp_path / "run"
+    start(root, cfg)
+    command("propose", root)
+    batch = Search(root).next_batch()
+
+    def interrupted(path, data):
+        if path.name == "results.json":
+            raise OSError("batch publication interrupted")
+        write_json(path, data)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(gs_workflow, "write_json", interrupted)
+        with pytest.raises(OSError, match="publication interrupted"):
+            command("evaluate", root)
+
+    def unexpected(*args):
+        pytest.fail("attempts already persisted")
+
+    monkeypatch.setattr(gs_workflow, "evaluate", unexpected)
+    command("evaluate", root)
+    assert all(r["status"] == "completed" for r in read_json(batch.path / "results.json"))
+    assert not list(batch.path.glob("attempt-*.json"))
+    command("ingest", root)
 
 
 def test_cli_rejects_stale_inputs_and_incompatible_export(cfg, tmp_path, capsys, monkeypatch):

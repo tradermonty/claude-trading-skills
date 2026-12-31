@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from gs_common import digest, read_json, require, write_json
-from gs_evaluate import annualized_sharpe, evaluate, make_request, score, verify
+from gs_evaluate import annualized_sharpe, evaluate, make_request, make_result, score, verify
 from gs_evolve import grammar, propose, rank
 from gs_plan import build_plan
 from gs_report import publish
@@ -86,13 +86,55 @@ class Batch:
             write_json(Path(tmp) / "requests.json", self.requests)
             Path(tmp).rename(self.path)
 
+    @property
+    def local_digest(self):
+        return self.path / "local-digest.json"
+
+    def check_local(self, ordered):
+        # External results may arrive in any order, but cannot replace a local attempt.
+        if self.local_digest.exists() or self.local_digest.is_symlink():
+            require(read_json(self.local_digest) == digest(ordered), "conflicting local results")
+        else:
+            require(
+                not any(self.path.glob("attempt-*.json")),
+                "resume interrupted local evaluation first",
+            )
+
+    def _evaluate_once(self, plan):
+        paths = [self.path / f"attempt-{i:04}.json" for i in range(len(self.tasks))]
+        saved = set(self.path.glob("attempt-*.json"))
+        require(saved == set(paths[: len(saved)]), "unexpected or missing local attempt")
+        sealed = self.local_digest.exists() or self.local_digest.is_symlink()
+        require(not sealed or len(saved) == len(paths), "missing local results")
+        results = []
+        for path, task in zip(paths, self.tasks):
+            if path in saved:
+                result = read_json(path)
+                verify(plan, *task, result)
+            else:
+                # Charge the fold before dispatch. If interrupted, this failure stands
+                # unless the completed result was atomically saved in its place.
+                write_json(path, make_result(task[0], {"error": "interrupted"}))
+                result = evaluate(plan, *task)
+                write_json(path, result)
+            results.append(result)
+        if sealed:
+            self.check_local(results)
+        else:
+            write_json(self.local_digest, digest(results))
+        write_json(self.path / "results.json", results)
+
+    def clean_attempts(self):
+        for i in range(len(self.tasks)):
+            (self.path / f"attempt-{i:04}.json").unlink(missing_ok=True)
+
     def execute(self, plan):
         path = self.path / "results.json"
         if path.exists() or path.is_symlink():
-            # A resumed evaluation never retries a failed job or rescores a validation set.
-            self.ordered(read_json(path))
-            return
-        write_json(path, [evaluate(plan, *task) for task in self.tasks])
+            self.check_local(self.ordered(read_json(path)))
+        else:
+            self._evaluate_once(plan)
+        self.clean_attempts()
 
     def ordered(self, results):
         require(
@@ -276,6 +318,7 @@ class Search:
     def ingest(self, batch, external):
         path = batch.path / "results.json"
         data = batch.ordered(read_json(external or path))
+        batch.check_local(data)
         if external is not None and path.exists():
             require(
                 digest(data) == digest(batch.ordered(read_json(path))),
@@ -283,6 +326,7 @@ class Search:
             )
         receipt = self._accept(batch, data)
         write_json(path, data)
+        batch.clean_attempts()
         # The checkpoint is the commit point. A pending result file can be
         # ingested after a crash without rerunning the evaluator.
         write_json(
@@ -290,6 +334,7 @@ class Search:
             _checkpoint(self.plan, self.receipts, self.validation is not None),
         )
         write_json(batch.path / "receipt.json", receipt)
+        batch.local_digest.unlink(missing_ok=True)
 
 
 def dispatch(args):

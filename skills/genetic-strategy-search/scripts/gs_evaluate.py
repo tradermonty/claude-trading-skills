@@ -86,7 +86,14 @@ def make_request(plan, rule, fold, trial_id, seed):
     cash = digest([[d, 0.0] for d in dates[1:]])
     terms = _terms(plan, rule, fold)
     frozen = terms.pop("rule")
-    key = digest([plan["plan_sha256"], trial_id, seed, rule, fold])[:24]
+    # A caller can mutate the in-memory plan without updating its stored hash.
+    # Bind the actual decisions and scoring inputs, keeping data_sha256 OHLC-only
+    # for the shared exchange. The final close cannot trigger an in-fold fill.
+    decisions = [
+        [s["decision_at"], [s["states"][name] for name in rule["conditions"]]] for s in window[:-1]
+    ]
+    scoring = [plan["annualization"], plan["minimum_round_trips"]]
+    key = digest([plan["plan_sha256"], trial_id, seed, rule, fold, decisions, scoring])[:24]
     req = {
         "schema": "strategy_evaluation_request",
         "schema_version": "1.0",

@@ -82,7 +82,7 @@ python3 skills/genetic-strategy-search/scripts/search.py run --work-dir reports/
 
 ## 5. 手元のデータで計画を立てる
 
-[サンプル設定](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/genetic-strategy-search/assets/example/search.json) と同じ場所にあるシグナルの設定ファイルをコピーし、研究対象の戦略群、仮説、改訂版、経済的な根拠、どんな結果なら棄却するかを記録します。対象は1銘柄、カレンダーは1種類です。Signal Library の `coverage.json` からカタログ・判定結果・データの各ハッシュ値を、`signal-catalog.json` から利用する条件のルールIDを転記します。不足や不一致があれば元データを確認してから進めます。
+[サンプル設定](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/genetic-strategy-search/assets/example/search.json) と同じ場所にあるシグナルの設定ファイルをコピーします。独立した探索には毎回異なる `execution_id` を付けます。中断後は元の作業ディレクトリから再開してください。ローカルで評価中に中断した区間は失敗として数えます。研究対象の戦略群、仮説、改訂版、経済的な根拠、どんな結果なら棄却するかを記録します。対象は1銘柄、カレンダーは1種類です。Signal Library の `coverage.json` からカタログ・判定結果・データの各ハッシュ値を、`signal-catalog.json` から利用する条件のルールIDを転記します。不足や不一致があれば元データを確認してから進めます。
 
 成績を見る前に、取引コスト、乱数シード、順位の決め方、最低取引回数、探索の上限を設定します。指標計算に必要な過去データがそろった後に最初の区間を置き、各区間の間には指定した営業日数の空白を設けます。サンプルでは2営業日ずつ空けています。独自のデータを使った計画と出力は手元で保管してください。
 

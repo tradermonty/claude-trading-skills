@@ -11,8 +11,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from gs_common import digest
+from gs_common import digest, read_json
 from gs_evolve import grammar, propose, rank
+from gs_plan import _signal_module
 
 
 def fixture(*specs):
@@ -125,6 +126,50 @@ def test_condition_and_horizon_order_do_not_matter():
 def test_contradictions_pruned_before_dispatch(specs):
     cfg, cat = fixture(*[(str(i), *r) for i, r in enumerate(specs)])
     assert all(len(r["conditions"]) < len(specs) for r in grammar(cfg, cat))
+
+
+@pytest.mark.parametrize(
+    "card,op,threshold,possible",
+    [
+        ("CLOSE", "lte", 0, False),
+        ("I-SMA", "cross_above", 0, False),  # Requires a nonpositive prior SMA.
+        ("I-RSI", "gt", 100, False),
+        ("I-RSI", "lt", 0, False),
+        ("I-RSI", "cross_below", 101, False),  # Prior state alone is impossible.
+        ("I-RSI", "cross_below", 100, True),
+        ("I-RSI", "cross_above", 0, True),
+        ("I-RV", "lt", 0, False),
+        ("I-RV", "eq", 0, True),
+        ("I-VOLUME-RATIO", "lt", 0, False),
+        ("I-VOLUME-RATIO", "eq", 0, True),
+        ("I-RETURN", "lt", -1, False),
+        ("I-RETURN", "eq", -1, True),
+    ],
+)
+def test_indicator_domains_apply_on_both_decisions(card, op, threshold, possible):
+    cfg, cat = fixture(("test", "x", op, threshold))
+    cat["features"]["x"]["card_id"] = card
+    if possible:
+        assert len(grammar(cfg, cat)) == len(cfg["holding_sessions"])
+    else:
+        with pytest.raises(ValueError, match="no consistent rules"):
+            grammar(cfg, cat)
+
+
+@pytest.mark.parametrize("lag,possible", [(0, False), (2, False), (3, True)])
+def test_opposite_breakouts_require_disjoint_donchian_windows(lag, possible):
+    study = read_json(Path(__file__).resolve().parents[2] / "assets" / "example" / "study.json")
+    lower = next(f for f in study["blueprint"]["features"] if f["id"] == "lower")
+    lower["lag_bars"] = lag
+    study["conditions"] = [
+        {"id": "above", "left": "close", "operator": "gt", "right": "upper"},
+        {"id": "below", "left": "close", "operator": "lt", "right": "lower"},
+    ]
+    catalog = _signal_module().compile_catalog(study)
+    pins = {key: c["rule_id"] for key, c in catalog["conditions"].items()}
+    cfg = {"conditions": pins, "max_conditions": 2, "holding_sessions": [1]}
+    groups = {tuple(r["conditions"]) for r in grammar(cfg, catalog)}
+    assert groups == {("above",), ("below",)} | ({("above", "below")} if possible else set())
 
 
 @pytest.mark.parametrize(

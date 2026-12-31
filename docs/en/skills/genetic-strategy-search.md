@@ -82,7 +82,7 @@ Treat the validation dates as **seen** as soon as validation requests are issued
 
 ## 5. Plan your own search
 
-Copy the [example configuration](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/genetic-strategy-search/assets/example/search.json) and its local signal study. Record the family, hypothesis, revision, economic rationale and what would disprove it. Use a single instrument and calendar. Copy the catalog, panel and data digests from Signal Library's `coverage.json` and the allowed rule IDs from `signal-catalog.json`. If inputs are missing or fingerprints disagree, resolve the source data before proceeding.
+Copy the [example configuration](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/genetic-strategy-search/assets/example/search.json) and its local signal study. Assign a unique `execution_id` to each independent search. To resume after an interruption, reuse the original work directory. A fold interrupted during local evaluation counts as a failed attempt. Record the family, hypothesis, revision, economic rationale and what would disprove it. Use a single instrument and calendar. Copy the catalog, panel and data digests from Signal Library's `coverage.json` and the allowed rule IDs from `signal-catalog.json`. If inputs are missing or fingerprints disagree, resolve the source data before proceeding.
 
 Choose the costs, seeds, ranking, trade minimum and limits before inspecting scores. Start after indicator warm-up and separate chronological periods by the declared number of unused sessions. The sample leaves two sessions between periods. Keep the study and outputs private when using your own data.
 

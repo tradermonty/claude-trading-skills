@@ -9,6 +9,7 @@ Generate its panel once with the installed sibling's `evaluate` command. Copy `c
 | Field | Constraint |
 |---|---|
 | `schema`, `schema_version` | `genetic_strategy_search`, string `1.0` |
+| `execution_id` | Assign a unique lowercase ID for each independent search budget, even when the seeds and data match. Use 1–64 ASCII letters, digits, underscores or hyphens, starting with a letter or digit. |
 | `family_id`, `hypothesis_id`, `revision_id` | Existing linked journal entities. Use distinct lowercase ASCII IDs of 1–64 letters, digits, underscores or hyphens with an initial letter or digit. |
 | `rationale`, `falsifier` | Describe the proposed mechanism and the outcome that would contradict it. Up to 1,000 characters each. |
 | `instrument`, `calendar`, `signal_study` | Exact security ID and calendar. Use a local JSON filename. Keep source revision, price basis and scheduled bars consistent. Limit the grid to 20,001 sessions and 200,000 condition rows. |
@@ -28,6 +29,8 @@ Include warm-up before the first anchor. Keep the final validation date at the e
 
 ## Dispatch
 
+Record the execution ID in your research log before dispatch. It enters the plan digest and therefore the trial, run and validation view IDs. The plan does not consult a global registry. Reusing the same ID and inputs identifies the same execution and can cause the journal to skip duplicate events. Resume the original directory after interruption. A new ID does not make previously viewed dates fresh.
+
 Use one writer per local work directory. Store a separate copy of the plan digest. Run `plan` once and choose either automatic `run` or the manual sequence. For the latter, repeat these commands with the same directory until the shortlist appears.
 
 ```bash
@@ -38,6 +41,7 @@ python3 skills/genetic-strategy-search/scripts/search.py ingest --work-dir repor
 
 - `propose` writes immutable `batch-NNN/proposals.json` and `requests.json` arrays. The last batch freezes **both** finalist lists before validation. Dispatch marks validation seen even if its results never arrive. When neither arm qualifies there is no validation dispatch.
 - `evaluate` supplies `results.json` using the reference runner. To substitute an implementation of the identical protocol, skip this command and give `ingest --results PATH` one result array. No runner path comes from the study. Use explicit failure codes. Do not omit failed trials. Partial, duplicated, unsolicited, stale or changed responses cannot advance the checkpoint.
+- The local evaluator saves an `interrupted` failure before each fold and atomically replaces it with the result on completion. On interruption, resume with `run` or `evaluate`. The in-flight fold stays charged as failed. Completed folds are reused and only unstarted folds can execute. Preserve pending attempt files until the batch is committed. External evaluators must provide their own durable attempt tracking.
 - `ingest` replays each successful dated series and commits results in request order. A failed request consumes its full allocation. `run` can finish a partially dispatched reference search. After completion, `run` verifies recorded evidence and regenerates reports without new trials. Preserve the entire directory across interruptions.
 - Commands return 0 on success, 2 on invalid input and 1 on I/O errors. Stop on changed evidence. Recover a consistent snapshot instead of editing a checkpoint. Independent backups and journal history are needed to detect wholesale replacement or reuse in another directory.
 
@@ -47,5 +51,5 @@ python3 skills/genetic-strategy-search/scripts/search.py ingest --work-dir repor
 
 - `proposals.jsonl` contains every development suggestion including rejected operations, parents and duplicates. `trials.jsonl` lists each admitted development or validation evaluation with the complete rule, generation, seed, fold metrics, ledger, run IDs and dated references. A reference uses a relative file path and JSON Pointer. Keep the accompanying requests and results.
 - `journal-events.jsonl` is retrospective input for strategy-research-journal. Verify the family, hypothesis and revision before importing. Each arm, rule, seed and phase has its own trial and one aggregate journal run. Component fold runs are linked under `extra.folds`. Failed evaluations remain recorded. A new selection seed changes trial identity. No event claims an identical replay. Validation dispatches with final reports include a diagnostic view. If you abandon a pending validation, log the view manually.
-- `shortlist.json` preserves development order, costs through linked requests, matched best median Sharpe, coverage differences, failures and overlap. A null comparison means at least one arm lacks an eligible trial. Deterioration is development median minus validation Sharpe. Consult validation eligibility separately. Each completed validation finalist includes a [robustness study and optional portfolio CSV](evaluation.md).
+- `shortlist.json` preserves development order, costs through linked requests, matched best median Sharpe, coverage differences, failures and overlap. A null comparison means at least one arm lacks an eligible trial. In each arm, `parent_derived_slots` counts accepted rules produced from parents and `fallback_slots` counts replacements sampled after the retry allowance ran out. Zero parent-derived slots means no evolved rules were evaluated. Deterioration is development median minus validation Sharpe. Consult validation eligibility separately. Each completed validation finalist includes a [robustness study and optional portfolio CSV](evaluation.md).
 - Keep the full history for A6. For an eligible trial, the journal Sharpe uses the pooled daily net returns from its scored sessions and the plan's annualization. No return is inserted between disjoint folds. The median of the fold Sharpes remains the separate ranking metric. Importing a history only establishes lower bounds. Supply an explicit human selection and a separate holdout declaration in the journal to export a ledger. Never infer an effective number of independent tests. Only the auditor assigns research dispositions. No order, significance claim or manifoldbt export is supported.

@@ -72,5 +72,6 @@
     "finalists": 2
   },
   "crossover_probability": 0.8,
-  "mutation_probability": 0.6
+  "mutation_probability": 0.6,
+  "execution_id": "fictional-search-01"
 }

@@ -10,7 +10,7 @@ from gs_common import digest, require
 
 
 def _constraint_key(atoms):
-    """Canonical weak/strict order on ≤6 operands, or None if inconsistent.
+    """Canonical weak/strict order on the operands, or None if inconsistent.
 
     A directed edge a -> b with strength 1 means a <= b, and 2 means a < b.
     Use the strongest path. Literal thresholds have their own fixed total order.
@@ -79,7 +79,34 @@ def _close_order(nodes, edges):
                     edges[a, b] = max(path, edges.get((a, b), 0))
 
 
-def _signature(atoms):
+def _domain_bounds(atoms, features):
+    """Relations guaranteed by known values in the single-source v1 catalog."""
+    variables = {v for a, _, b in atoms for v in (a, b) if isinstance(v, str)}
+    channels = []
+    for key in variables:
+        feature = features[key]
+        card = feature.get("card_id")
+        if card in ("CLOSE", "I-SMA", "I-DONCHIAN"):
+            yield key, "gt", 0
+        elif card in ("I-RSI", "I-RV", "I-VOLUME-RATIO"):
+            yield key, "gte", 0
+        elif card == "I-RETURN":
+            # A very large price decline can round to exactly -1.
+            yield key, "gte", -1
+        if card == "I-RSI":
+            yield key, "lte", 100
+        if card == "I-DONCHIAN":
+            # Half-open ranges of prior bars, measured backwards from yesterday.
+            lag = feature["lag_bars"]
+            channels.append((key, feature["output"], lag, lag + feature["lookback_bars"]))
+
+    for (a, x, start, end), (b, y, other_start, other_end) in combinations(channels, 2):
+        if x != y and max(start, other_start) < min(end, other_end):
+            # Any shared bar has low <= high. Disjoint windows imply no order.
+            yield a, "lte" if x == "prior_low" else "gte", b
+
+
+def _signature(atoms, features=None):
     current, previous = [], []
     for left, op, right in atoms:
         if op == "cross_above":
@@ -89,6 +116,9 @@ def _signature(atoms):
             op = "lt"
             previous.append((left, "gte", right))
         current.append((left, op, right))
+    if features:
+        current.extend(_domain_bounds(current, features))
+        previous.extend(_domain_bounds(previous, features))
     now = _constraint_key(current)
     before = _constraint_key(previous)
     return (now, before) if now is not None and before is not None else None
@@ -129,9 +159,10 @@ def grammar(config, catalog):
     seen = set()
     space = []
     names = sorted(atoms, key=pins.__getitem__)
+    features = {f["parameter_id"]: f for f in catalog["features"].values()}
     for size in range(1, maximum + 1):
         for group in combinations(names, size):
-            signature = _signature([atoms[c] for c in group])
+            signature = _signature([atoms[c] for c in group], features)
             if signature is None:
                 continue
             if signature in seen:
