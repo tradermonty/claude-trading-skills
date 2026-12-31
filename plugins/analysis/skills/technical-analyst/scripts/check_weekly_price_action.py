@@ -584,6 +584,21 @@ def _min_weeks_type(value: str) -> int:
     return ivalue
 
 
+def _as_of_type(value: str) -> str:
+    """argparse type for --as-of: must be a zero-padded YYYY-MM-DD date.
+
+    strptime alone also accepts unpadded values such as 2026-1-5. as_of is
+    compared with bar dates as a string and parsed with date.fromisoformat(),
+    so an unpadded value would let later bars through and then crash."""
+    try:
+        parsed = datetime.strptime(value, "%Y-%m-%d")
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"--as-of must be YYYY-MM-DD, got {value!r}") from exc
+    if parsed.date().isoformat() != value:
+        raise argparse.ArgumentTypeError(f"--as-of must be YYYY-MM-DD, got {value!r}")
+    return value
+
+
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Confirm weekly price-action evidence of a reversal in a crowded "
@@ -596,7 +611,10 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--detector-json", help="cot-contrarian-detector JSON report path")
     parser.add_argument("--max-detector-age-days", type=int, default=MAX_DETECTOR_AGE_DAYS_DEFAULT)
     parser.add_argument(
-        "--as-of", default=date.today().strftime("%Y-%m-%d"), help="Information cutoff (YYYY-MM-DD)"
+        "--as-of",
+        type=_as_of_type,
+        default=date.today().strftime("%Y-%m-%d"),
+        help="Information cutoff (YYYY-MM-DD)",
     )
     parser.add_argument("--swing-lookback-weeks", type=int, default=SWING_LOOKBACK_WEEKS_DEFAULT)
     parser.add_argument(

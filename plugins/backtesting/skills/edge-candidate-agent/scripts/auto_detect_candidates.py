@@ -114,6 +114,281 @@ def sanitize_identifier(value: str) -> str:
     return re.sub(r"_+", "_", cleaned)
 
 
+def compute_candidate_id(
+    symbol: str,
+    entry_family: str | None,
+    hypothesis_type: str,
+    as_of_date: date,
+) -> str:
+    """Build the stable candidate/ticket id.
+
+    Shared by build_ticket_payload and the coverage audit so that an omitted
+    candidate carries the same id it would have had if it had been exported.
+    """
+    symbol_tag = str(symbol).upper()
+    date_text = as_of_date.strftime("%Y%m%d")
+    if entry_family == "pivot_breakout":
+        family_tag = "vcp"
+    elif entry_family == "gap_up_continuation":
+        family_tag = "gap"
+    else:
+        family_tag = sanitize_identifier(hypothesis_type)
+    return sanitize_identifier(f"edge_auto_{family_tag}_{symbol_tag}_{date_text}")
+
+
+# --- Selection coverage audit (issue #1339) -----------------------------------
+# Optional, opt-in via --coverage-audit. With the flag off, nothing below runs
+# and every existing output is byte-for-byte unchanged.
+
+AUDIT_SCHEMA_VERSION = "1"
+
+# A terminal outcome is recorded once per generated candidate.
+OUTCOME_SELECTED = "selected"
+OUTCOME_OMITTED = "omitted_cap"
+OUTCOME_NOT_SCORED = "not_scored"
+OUTCOME_DEDUPLICATED = "deduplicated"
+
+# Caps applied inside individual scanners (head(N) slices, each research
+# scanner's own top-n, correlation-chain symbol dedupe) run before a candidate
+# reaches an instrumented stage. They are disclosed so that "considered" is
+# never read as the full symbol universe.
+UNINSTRUMENTED_CAPS = (
+    "per-research-scanner top-n cap applied before the merge stage",
+    "correlation_chain: dollar-volume head(120), leaders head(6), followers head(5)",
+    "correlation_chain: per-symbol deduplication",
+    "calendar_anomaly: stats head(20)",
+    "anomaly_top_k",
+)
+
+
+class SelectionAudit:
+    """Collect one terminal selection event per generated candidate."""
+
+    def __init__(self, as_of_date: date) -> None:
+        self.as_of_date = as_of_date
+        self.events: list[dict[str, Any]] = []
+
+    def record(
+        self,
+        *,
+        symbol: str,
+        hypothesis_type: str,
+        entry_family: str | None,
+        score: float | None,
+        stage: str,
+        outcome: str,
+        limit: int | None = None,
+        rank: int | None = None,
+    ) -> None:
+        """Record a candidate's terminal outcome. A missing score stays None."""
+        self.events.append(
+            {
+                "candidate_id": compute_candidate_id(
+                    symbol, entry_family, hypothesis_type, self.as_of_date
+                ),
+                "symbol": str(symbol).upper(),
+                "hypothesis_type": str(hypothesis_type),
+                "score": None if score is None else round(float(score), 4),
+                "stage": stage,
+                "outcome": outcome,
+                "limit": limit,
+                "rank": rank,
+            }
+        )
+
+
+def _count_outcomes(events: list[dict[str, Any]]) -> dict[str, int]:
+    counts = {
+        "considered": len(events),
+        "selected": 0,
+        "omitted_cap": 0,
+        "not_scored": 0,
+        "deduplicated": 0,
+    }
+    outcome_key = {
+        OUTCOME_SELECTED: "selected",
+        OUTCOME_OMITTED: "omitted_cap",
+        OUTCOME_NOT_SCORED: "not_scored",
+        OUTCOME_DEDUPLICATED: "deduplicated",
+    }
+    for event in events:
+        key = outcome_key.get(event["outcome"])
+        if key is not None:
+            counts[key] += 1
+    return counts
+
+
+def _reconciles(counts: dict[str, int]) -> bool:
+    return counts["considered"] == (
+        counts["selected"] + counts["omitted_cap"] + counts["not_scored"] + counts["deduplicated"]
+    )
+
+
+def _export_collisions(selected: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Selected candidates that share one ticket id, so only one file can survive."""
+    scores: dict[str, list[float | None]] = {}
+    for event in selected:
+        scores.setdefault(event["candidate_id"], []).append(event["score"])
+    return [
+        {"candidate_id": candidate_id, "selected": len(values), "scores": values}
+        for candidate_id, values in sorted(scores.items())
+        if len(values) > 1
+    ]
+
+
+def record_written_tickets(coverage: dict[str, Any], written_ids: list[str]) -> None:
+    """Compare the selected candidates with the ticket files this run left on disk."""
+    exports = coverage["exports"]
+    expected = set(exports["expected_ids"])
+    written = set(written_ids)
+    exports["written_ids"] = sorted(written)
+    exports["missing_ids"] = sorted(expected - written)
+    exports["unexpected_ids"] = sorted(written - expected)
+    if exports["missing_ids"] or exports["unexpected_ids"]:
+        coverage["reconciliation_ok"] = False
+
+    presentation = coverage["presentation"]
+    if presentation["observed"]:
+        presentation["exported_not_presented"] = sorted(
+            written - set(presentation["presented_ids"])
+        )
+
+
+def build_coverage_report(
+    audit: SelectionAudit,
+    skipped_modules: list[str],
+    presented_ids: list[str] | None,
+) -> dict[str, Any]:
+    """Reconcile considered/selected/omitted per hypothesis type (pure, no pandas).
+
+    A type that was considered (one or more candidates reached an instrumented
+    stage) but has zero selected candidates is reported in
+    ``zero_representation_types``: the silent drop described in issue #1339.
+
+    ``exports`` names selected candidates that share a ticket id. The files are
+    compared later by ``record_written_tickets``, once they are on disk.
+    """
+    events = audit.events
+    totals = _count_outcomes(events)
+    by_type: dict[str, dict[str, int]] = {}
+    for htype in sorted({event["hypothesis_type"] for event in events}):
+        by_type[htype] = _count_outcomes(
+            [event for event in events if event["hypothesis_type"] == htype]
+        )
+
+    zero_representation = sorted(
+        htype
+        for htype, counts in by_type.items()
+        if counts["considered"] > 0 and counts["selected"] == 0
+    )
+
+    omitted = [
+        {
+            "candidate_id": event["candidate_id"],
+            "symbol": event["symbol"],
+            "hypothesis_type": event["hypothesis_type"],
+            "score": event["score"],
+            "stage": event["stage"],
+            "limit": event["limit"],
+            "rank": event["rank"],
+            "reason": event["outcome"],
+        }
+        for event in events
+        if event["outcome"] in (OUTCOME_OMITTED, OUTCOME_DEDUPLICATED, OUTCOME_NOT_SCORED)
+    ]
+    omitted.sort(key=lambda item: (item["hypothesis_type"], item["candidate_id"]))
+
+    selected = [event for event in events if event["outcome"] == OUTCOME_SELECTED]
+    expected_ids = sorted({event["candidate_id"] for event in selected})
+    collisions = _export_collisions(selected)
+    if presented_ids is None:
+        # No evidence either way: null, not a list that reads as "all missed".
+        presentation = {
+            "observed": False,
+            "presented_ids": [],
+            "exported_not_presented": None,
+        }
+    else:
+        presented_set = set(presented_ids)
+        unknown = sorted(presented_set - set(expected_ids))
+        if unknown:
+            raise AutoDetectError(
+                f"presented-ids has {len(unknown)} id(s) that are not tickets of the "
+                f"{audit.as_of_date.isoformat()} run: {', '.join(unknown[:5])}"
+            )
+        presentation = {
+            "observed": True,
+            "presented_ids": sorted(presented_set),
+            "exported_not_presented": sorted(set(expected_ids) - presented_set),
+        }
+
+    reconciliation_ok = (
+        _reconciles(totals)
+        and all(_reconciles(counts) for counts in by_type.values())
+        and not collisions
+    )
+
+    return {
+        "version": AUDIT_SCHEMA_VERSION,
+        "as_of": audit.as_of_date.isoformat(),
+        "totals": totals,
+        "by_type": by_type,
+        "zero_representation_types": zero_representation,
+        "omitted": omitted,
+        "modules_not_evaluated": list(skipped_modules),
+        "exports": {
+            "expected_ids": expected_ids,
+            "written_ids": None,
+            "collisions": collisions,
+            "missing_ids": None,
+            "unexpected_ids": None,
+        },
+        "presentation": presentation,
+        "uninstrumented_caps": list(UNINSTRUMENTED_CAPS),
+        "reconciliation_ok": reconciliation_ok,
+    }
+
+
+def render_coverage_section(coverage: dict[str, Any]) -> list[str]:
+    """Render the daily-report coverage block as markdown lines."""
+    totals = coverage["totals"]
+    lines = ["## Selection Coverage", ""]
+    lines.append(
+        f"- Considered: **{totals['considered']}** | selected: **{totals['selected']}** | "
+        f"omitted by cap: **{totals['omitted_cap']}** | not scored: **{totals['not_scored']}** | "
+        f"deduplicated: **{totals['deduplicated']}**"
+    )
+    zero_rep = coverage["zero_representation_types"]
+    if zero_rep:
+        lines.append(
+            "- Considered but absent from output (omitted entirely): " + ", ".join(zero_rep)
+        )
+    else:
+        lines.append("- Every considered hypothesis type is represented in the output.")
+    for htype, counts in sorted(coverage["by_type"].items()):
+        note = " — omitted entirely" if counts["considered"] and not counts["selected"] else ""
+        lines.append(
+            f"  - {htype}: considered {counts['considered']}, selected {counts['selected']}, "
+            f"omitted {counts['omitted_cap']}{note}"
+        )
+    for collision in coverage["exports"]["collisions"]:
+        lines.append(
+            f"- **Ticket overwritten:** {collision['selected']} selected candidates share "
+            f"{collision['candidate_id']}; only the last one written is on disk"
+        )
+    for key, label in (("missing_ids", "missing"), ("unexpected_ids", "unexpected")):
+        if coverage["exports"][key]:
+            lines.append(f"- **Tickets {label}:** " + ", ".join(coverage["exports"][key]))
+    lines.append(f"- Reconciled with ticket files: **{coverage['reconciliation_ok']}**")
+    presentation = coverage["presentation"]
+    lines.append(
+        "- Downstream presentation: "
+        + ("observed" if presentation["observed"] else "unobserved (no selected ids supplied)")
+    )
+    lines.append("")
+    return lines
+
+
 def parse_as_of_date(raw_as_of: str | None) -> date | None:
     """Parse YYYY-MM-DD date text."""
     if raw_as_of is None:
@@ -330,13 +605,7 @@ def build_ticket_payload(
     mechanism_tag = str(candidate.get("mechanism_tag") or mechanism_default)
 
     date_text = as_of_date.strftime("%Y%m%d")
-    if entry_family == "pivot_breakout":
-        family_tag = "vcp"
-    elif entry_family == "gap_up_continuation":
-        family_tag = "gap"
-    else:
-        family_tag = sanitize_identifier(hypothesis_type)
-    ticket_id = sanitize_identifier(f"edge_auto_{family_tag}_{symbol}_{date_text}")
+    ticket_id = compute_candidate_id(symbol, entry_family, hypothesis_type, as_of_date)
 
     priority_score = float(candidate["priority_score"])
     rel_volume = float(candidate.get("rel_volume", 0.0) or 0.0)
@@ -479,6 +748,8 @@ def render_daily_report(
     research_tickets: list[dict[str, Any]],
     watchlist_count: int,
     skipped_modules: list[str],
+    *,
+    coverage: dict[str, Any] | None = None,
 ) -> str:
     """Render markdown daily report."""
     lines: list[str] = []
@@ -543,6 +814,9 @@ def render_daily_report(
     else:
         lines.append("- No research-only tickets generated.")
     lines.append("")
+
+    if coverage is not None:
+        lines.extend(render_coverage_section(coverage))
     return "\n".join(lines)
 
 
@@ -933,6 +1207,7 @@ def scan_candidates(
     regime_label: str,
     hints: list[dict[str, Any]],
     top_n: int,
+    audit: SelectionAudit | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Run breakout/gap scanners and build ranked watchlist + ticket seeds."""
     _, np = _require_pandas()
@@ -986,6 +1261,15 @@ def scan_candidates(
                 hypothesis_type = "earnings_drift"
 
             if score is None:
+                if audit is not None:
+                    audit.record(
+                        symbol=symbol,
+                        hypothesis_type=hypothesis_type,
+                        entry_family=family,
+                        score=None,
+                        stage="exportable",
+                        outcome=OUTCOME_NOT_SCORED,
+                    )
                 continue
 
             record = {
@@ -1011,6 +1295,18 @@ def scan_candidates(
 
     watchlist.sort(key=lambda item: float(item["priority_score"]), reverse=True)
     tickets = watchlist[: max(top_n, 0)]
+    if audit is not None:
+        for index, rec in enumerate(watchlist):
+            audit.record(
+                symbol=rec["symbol"],
+                hypothesis_type=rec["hypothesis_type"],
+                entry_family=rec.get("entry_family"),
+                score=rec.get("priority_score"),
+                stage="exportable",
+                outcome=OUTCOME_SELECTED if index < max(top_n, 0) else OUTCOME_OMITTED,
+                limit=top_n,
+                rank=index + 1,
+            )
     return watchlist, tickets
 
 
@@ -1019,6 +1315,7 @@ def scan_reversal_candidates(
     regime_label: str,
     hints: list[dict[str, Any]],
     top_n: int = 4,
+    audit: SelectionAudit | None = None,
 ) -> list[dict[str, Any]]:
     """Detect panic-reversal research candidates."""
     _, np = _require_pandas()
@@ -1041,6 +1338,15 @@ def scan_reversal_candidates(
             row_dict, regime_label=regime_label, hint_boost=boost * 0.6
         )
         if score is None:
+            if audit is not None:
+                audit.record(
+                    symbol=symbol,
+                    hypothesis_type="panic_reversal",
+                    entry_family="panic_reversal",
+                    score=None,
+                    stage="reversal",
+                    outcome=OUTCOME_NOT_SCORED,
+                )
             continue
         candidates.append(
             {
@@ -1074,6 +1380,18 @@ def scan_reversal_candidates(
         )
 
     candidates.sort(key=lambda item: float(item["priority_score"]), reverse=True)
+    if audit is not None:
+        for index, candidate in enumerate(candidates):
+            audit.record(
+                symbol=candidate["symbol"],
+                hypothesis_type="panic_reversal",
+                entry_family="panic_reversal",
+                score=candidate.get("priority_score"),
+                stage="reversal",
+                outcome=OUTCOME_SELECTED if index < max(top_n, 0) else OUTCOME_OMITTED,
+                limit=top_n,
+                rank=index + 1,
+            )
     return candidates[: max(top_n, 0)]
 
 
@@ -1527,6 +1845,8 @@ def write_outputs(
     exportable_tickets: list[dict[str, Any]],
     research_tickets: list[dict[str, Any]],
     skipped_modules: list[str],
+    *,
+    coverage: dict[str, Any] | None = None,
 ) -> tuple[list[Path], list[Path], Path]:
     """Persist detection outputs to disk."""
     pd, _ = _require_pandas()
@@ -1584,6 +1904,10 @@ def write_outputs(
         )
         research_paths.append(ticket_path)
 
+    if coverage is not None:
+        written = {path for path in exportable_paths + research_paths if path.is_file()}
+        record_written_tickets(coverage, [path.stem for path in written])
+
     report_markdown = render_daily_report(
         as_of_date=as_of_date,
         regime_label=regime_label,
@@ -1593,6 +1917,7 @@ def write_outputs(
         research_tickets=[yaml.safe_load(path.read_text()) for path in research_paths],
         watchlist_count=len(watchlist),
         skipped_modules=skipped_modules,
+        coverage=coverage,
     )
     report_path = output_dir / "daily_report.md"
     report_path.write_text(report_markdown, encoding="utf-8")
@@ -1607,6 +1932,19 @@ def write_outputs(
         "skipped_modules": skipped_modules,
         "output_dir": str(output_dir),
     }
+    if coverage is not None:
+        (output_dir / "coverage_audit.json").write_text(
+            json.dumps(coverage, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
+        manifest["coverage"] = {
+            "audit_file": "coverage_audit.json",
+            "considered": coverage["totals"]["considered"],
+            "selected": coverage["totals"]["selected"],
+            "omitted_cap": coverage["totals"]["omitted_cap"],
+            "tickets_written": len(coverage["exports"]["written_ids"]),
+            "zero_representation_types": coverage["zero_representation_types"],
+            "reconciliation_ok": coverage["reconciliation_ok"],
+        }
     (output_dir / "run_manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
@@ -1720,7 +2058,107 @@ def parse_args() -> argparse.Namespace:
         choices=["phase1", "phase1_statistical", "phase2"],
         help="Validation stage when --pipeline-root is provided",
     )
+    parser.add_argument(
+        "--coverage-audit",
+        action="store_true",
+        help=(
+            "Also write coverage_audit.json and a coverage section in the daily report, "
+            "reconciling candidates considered/selected/omitted per hypothesis type and "
+            "naming types that were considered but absent from the output. "
+            "Off by default; other outputs are unchanged."
+        ),
+    )
+    parser.add_argument(
+        "--presented-ids",
+        default=None,
+        help=(
+            "Optional file (one candidate id per line, or a JSON array) listing the ids a "
+            "downstream consumer actually presented. An empty file or [] means none were; ids "
+            "that are not tickets of this run are refused. Without it the presentation stage is "
+            "recorded as unobserved. Only used with --coverage-audit."
+        ),
+    )
     return parser.parse_args()
+
+
+def read_presented_ids(path: Path | None) -> list[str] | None:
+    """Read downstream-presented candidate ids from a JSON array or one-per-line file."""
+    if path is None:
+        return None
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+        if not text.startswith("["):
+            return [line.strip() for line in text.splitlines() if line.strip()]
+        payload = json.loads(text)
+    except ValueError as exc:  # malformed JSON or not UTF-8
+        raise AutoDetectError(f"presented-ids file cannot be read: {exc}") from exc
+    if not all(isinstance(item, str) and item.strip() for item in payload):
+        raise AutoDetectError("presented-ids JSON must be an array of nonblank id strings")
+    return [item.strip() for item in payload]
+
+
+def build_run_coverage(
+    audit: SelectionAudit | None,
+    skipped_modules: list[str],
+    presented_ids_path: Path | None,
+    *,
+    futures_unmapped: bool,
+) -> dict[str, Any] | None:
+    """Build the coverage report when the audit is on, before any file is written.
+
+    A futures table without a usable mapping can never yield a candidate. The scan
+    counts it as run, so the audit names it here and the flag-off outputs stay as is.
+    """
+    if audit is None:
+        return None
+    no_mapping = ["futures_trigger(no_mapping)"] if futures_unmapped else []
+    return build_coverage_report(
+        audit=audit,
+        skipped_modules=skipped_modules + no_mapping,
+        presented_ids=read_presented_ids(presented_ids_path),
+    )
+
+
+def record_research_merge(
+    audit: SelectionAudit | None,
+    ranked_research: list[dict[str, Any]],
+    top_research_n: int,
+) -> None:
+    """Record which ranked research candidates the final merge cap keeps or drops."""
+    if audit is None:
+        return
+    merge_limit = max(top_research_n, 0)
+    for index, candidate in enumerate(ranked_research):
+        entry_family = candidate.get("entry_family")
+        hypothesis_type = str(
+            candidate.get("hypothesis_type")
+            or (ENTRY_FAMILY_TO_HYPOTHESIS.get(entry_family) if entry_family else None)
+            or "regime_shift"
+        )
+        audit.record(
+            symbol=candidate["symbol"],
+            hypothesis_type=hypothesis_type,
+            entry_family=entry_family,
+            score=candidate.get("priority_score"),
+            stage="research_merge",
+            outcome=(OUTCOME_SELECTED if index < merge_limit else OUTCOME_OMITTED),
+            limit=top_research_n,
+            rank=index + 1,
+        )
+
+
+def print_coverage_summary(coverage: dict[str, Any] | None) -> None:
+    """Print the one-line coverage summary when the audit ran."""
+    if coverage is None:
+        return
+    omitted_entirely = coverage["zero_representation_types"]
+    print(
+        "[OK] coverage_audit=coverage_audit.json "
+        f"considered={coverage['totals']['considered']} "
+        f"selected={coverage['totals']['selected']} "
+        f"omitted_entirely_types={','.join(omitted_entirely) or 'none'} "
+        f"reconciliation_ok={str(coverage['reconciliation_ok']).lower()}"
+    )
 
 
 def main() -> int:
@@ -1731,6 +2169,7 @@ def main() -> int:
     news_path = Path(args.news_reactions).resolve() if args.news_reactions else None
     futures_path = Path(args.futures_ohlcv).resolve() if args.futures_ohlcv else None
     futures_map_path = Path(args.futures_map).resolve() if args.futures_map else None
+    presented_ids_path = Path(args.presented_ids).resolve() if args.presented_ids else None
     try:
         as_of_date = parse_as_of_date(args.as_of)
     except AutoDetectError as exc:
@@ -1751,6 +2190,9 @@ def main() -> int:
         return 1
     if futures_map_path is not None and not futures_map_path.exists():
         print(f"[ERROR] futures map file not found: {futures_map_path}", file=sys.stderr)
+        return 1
+    if presented_ids_path is not None and not presented_ids_path.exists():
+        print(f"[ERROR] presented-ids file not found: {presented_ids_path}", file=sys.stderr)
         return 1
 
     try:
@@ -1779,11 +2221,14 @@ def main() -> int:
         )
         all_hints = base_hints + llm_hints
 
+        audit = SelectionAudit(resolved_date) if args.coverage_audit else None
+
         watchlist, exportable_ticket_seeds = scan_candidates(
             tradable=tradable,
             regime_label=regime_label,
             hints=all_hints,
             top_n=max(args.top_n, 0),
+            audit=audit,
         )
 
         skipped_modules: list[str] = []
@@ -1795,6 +2240,7 @@ def main() -> int:
                 regime_label=regime_label,
                 hints=all_hints,
                 top_n=max(args.top_research_n, 0),
+                audit=audit,
             )
         )
         research_ticket_seeds.extend(
@@ -1848,11 +2294,21 @@ def main() -> int:
         if not futures_available:
             skipped_modules.append("futures_trigger(no_input)")
 
-        research_ticket_seeds = sorted(
+        research_merge_limit = max(args.top_research_n, 0)
+        ranked_research = sorted(
             research_ticket_seeds,
             key=lambda item: float(item.get("priority_score", 0.0)),
             reverse=True,
-        )[: max(args.top_research_n, 0)]
+        )
+        record_research_merge(audit, ranked_research, args.top_research_n)
+        research_ticket_seeds = ranked_research[:research_merge_limit]
+
+        coverage = build_run_coverage(
+            audit,
+            skipped_modules,
+            presented_ids_path,
+            futures_unmapped=futures_available and not futures_map,
+        )
 
         exportable_paths, research_paths, report_path = write_outputs(
             output_dir=output_dir,
@@ -1864,6 +2320,7 @@ def main() -> int:
             exportable_tickets=exportable_ticket_seeds,
             research_tickets=research_ticket_seeds,
             skipped_modules=skipped_modules,
+            coverage=coverage,
         )
     except MissingDependencyError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
@@ -1888,6 +2345,7 @@ def main() -> int:
     print(f"[OK] report={report_path}")
     if llm_hints:
         print(f"[OK] llm_hints_used={len(llm_hints)}")
+    print_coverage_summary(coverage)
 
     if args.export_strategies_dir:
         strategies_dir = Path(args.export_strategies_dir).resolve()
