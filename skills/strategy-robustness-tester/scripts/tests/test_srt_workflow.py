@@ -351,3 +351,40 @@ def test_drawdown_exact_boundary_and_zero_base_follow_auditor(study):
     assert report["cells"][1]["improvement"] == 0.05
     assert report["neighbors"]["fraction_meeting_minimum"] == 0.5
     assert report["sign_reversals"] == [plan["cells"][2]["cell_id"]]
+
+
+@pytest.mark.parametrize(
+    "metric,direction,rerun,control",
+    [
+        ("total_return", "higher", [0.105000011, -0.100000011], [0.100000011, -0.105000011]),
+        ("max_drawdown", "lower", [-0.093750009, -0.299999991], [-0.100000009, -0.306249991]),
+    ],
+)
+def test_compounded_improvement_at_and_just_below_minimum(study, metric, direction, rerun, control):
+    # Each pair of two-day wealth products differs by exactly 0.01. For the
+    # drawdown case both paths decline from the anchor, so the same gap applies.
+    study.update(
+        primary_metric=metric,
+        direction=direction,
+        minimum_improvement=0.01,
+        runner_version="external-v1",
+        experiments={"parameters": study["experiments"]["parameters"]},
+    )
+    for key, rates in (("baseline", rerun), ("comparator", control)):
+        for i, row in enumerate(study[key]):
+            row[1] = rates[i] if i < 2 else 0.0
+    plan = prepare(study)
+    results = []
+    for i, cell in enumerate(plan["cells"]):
+        rows = [[day, rate, 0, 1, 0] for day, rate in study["baseline"]]
+        if i == 2:
+            rows[2][1] = -1e-19  # A real shortfall smaller than one float step at 0.01.
+        results.append(
+            make_result(cell["request"], {"rows": rows, "round_trips": 0, "missed_fills": 0})
+        )
+    report = evaluate(plan, results)
+    assert report["status"] == "COMPLETE"
+    assert [r["meets_minimum"] for r in report["cells"]] == [True, True, False]
+    assert report["neighbors"]["fraction_meeting_minimum"] == 0.5
+    assert [r["improvement"] for r in report["cells"]] == [0.01, 0.01, 0.01]
+    assert json.loads(json.dumps(report, allow_nan=False)) == report
