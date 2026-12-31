@@ -37,6 +37,7 @@ futures-position-sizer,excluded,ineligible,,unavailable,No required third-party 
 fxmacrodata-calendar,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 ibd-distribution-day-monitor,smoke,ibd_monitor.py --help,,unavailable,
 institutional-flow-tracker,smoke,track_institutional_flow.py --help,,unavailable,
+intraday-market-state-builder,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 japan-trader-tax-guide,excluded,no script,,unavailable,No executable script for a CLI smoke.
 kanchi-dividend-review-monitor,smoke,ineligible,test_kanchi_public_fictional_cli_contract[kanchi-dividend-review-monitor],excluded-personal,
 kanchi-dividend-sop,smoke,build_entry_signals.py --help,,unavailable,
@@ -54,6 +55,7 @@ options-strategy-advisor,smoke,black_scholes.py --help,,unavailable,
 pair-trade-screener,smoke,analyze_spread.py --help,,unavailable,
 parabolic-short-trade-planner,smoke,screen_parabolic.py --help + generate_pre_market_plan.py --help,,unavailable,
 pead-screener,smoke,screen_pead.py --help,,unavailable,
+portfolio-ledger-reconciler,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 portfolio-manager,smoke,review_csv.py --help,test_portfolio_offline_long_short,excluded-personal,
 position-sizer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 pre-trade-discipline-gate,smoke,check_pre_trade_discipline.py --help,test_gate_journals_over_budget_order,excluded-personal,
@@ -68,6 +70,7 @@ skill-designer,excluded,ineligible,,unavailable,No required third-party dependen
 skill-idea-miner,smoke,mine_session_logs.py --help,,unavailable,
 skill-integration-tester,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 stanley-druckenmiller-investment,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
+start-date-risk-analyzer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 stockbee-20pct-study,smoke,run_20pct_study.py --help,,unavailable,
 stockbee-episodic-pivot-analyzer,smoke,analyze_ep.py --help,,unavailable,
 stockbee-exhaustion-hammer-screener,smoke,screen_exhaustion_hammer.py --help,,unavailable,

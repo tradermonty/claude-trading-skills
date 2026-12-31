@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全94個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全97個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -84,6 +84,7 @@ permalink: /ja/skill-catalog/
 | `fxmacrodata-calendar` | `standalone` | Fetches official macro calendar data directly for event-risk planning. |
 | `ibd-distribution-day-monitor` | `standalone` | Runs an independent distribution-day risk assessment for QQQ or SPY. |
 | `institutional-flow-tracker` | `standalone` | Produces an independent institutional ownership and flow assessment on demand. |
+| `intraday-market-state-builder` | `research_only` | — |
 | `japan-trader-tax-guide` | `standalone` | Educational Japan tax-planning reference for solo traders holding US stocks; no workflow handoff or broker execution. |
 | `kanchi-dividend-review-monitor` | `workflow_step` | — |
 | `kanchi-dividend-sop` | `workflow_step` | — |
@@ -101,6 +102,7 @@ permalink: /ja/skill-catalog/
 | `pair-trade-screener` | `standalone` | Screens and analyzes pair-trade candidates as a self-contained tool. |
 | `parabolic-short-trade-planner` | `standalone` | Runs its own screening and conditional short-planning lifecycle. |
 | `pead-screener` | `workflow_step` | — |
+| `portfolio-ledger-reconciler` | `research_only` | — |
 | `portfolio-manager` | `workflow_step` | — |
 | `position-sizer` | `workflow_step` | — |
 | `pre-trade-discipline-gate` | `workflow_step` | — |
@@ -115,6 +117,7 @@ permalink: /ja/skill-catalog/
 | `skill-idea-miner` | `internal_component` | — |
 | `skill-integration-tester` | `standalone` | Validates selected skill handoffs directly as a repository maintenance tool. |
 | `stanley-druckenmiller-investment` | `workflow_step` | — |
+| `start-date-risk-analyzer` | `research_only` | — |
 | `stockbee-20pct-study` | `workflow_step` | — |
 | `stockbee-episodic-pivot-analyzer` | `workflow_step` | — |
 | `stockbee-exhaustion-hammer-screener` | `workflow_step` | — |
@@ -256,6 +259,7 @@ permalink: /ja/skill-catalog/
 | **Edge Pipeline Orchestrator** | エッジ研究パイプライン全体をエンドツーエンドでオーケストレーション。レビュー→修正フィードバックループ付き | <span class="badge badge-free">API不要</span> |
 | **Edge Signal Aggregator** | edge-candidate-agent、theme-detector、sector-analyst、institutional-flow-trackerの出力を重み付け・重複排除・矛盾処理して確信度順ダッシュボードを生成 | <span class="badge badge-free">API不要</span> |
 | **[Signal Postmortem]({{ '/ja/skills/signal-postmortem/' | relative_url }})** | エッジパイプラインやスクリーナーのシグナル結果を記録・分析。TRUE_POSITIVE/FALSE_POSITIVE/REGIME_MISMATCH分類、edge-signal-aggregatorへのウェイトフィードバック、スキル改善バックログ生成 | <span class="badge badge-optional">FMP任意</span> |
+| **[Intraday Market State Builder]({{ '/ja/skills/intraday-market-state-builder/' | relative_url }})** | 指定時刻までに受信したデータで監視銘柄の値動きと出来高を再現し、更新の遅れや欠損を銘柄ごとに示します。 | <span class="badge badge-free">API不要</span> |
 | **[Rebound Episode Analyzer]({{ '/ja/skills/rebound-episode-analyzer/' | relative_url }})** | 同じ下落局面で繰り返し出たシグナルをまとめ、初回だけ買う場合と買い増す場合を同じ資金上限で比べます。回復まで観測できた期間を監査用に出力します。 | <span class="badge badge-free">API不要</span> |
 | **[Residual Edge Analyzer]({{ '/ja/skills/residual-edge-analyzer/' | relative_url }})** | 戦略のリターン系列を、宣言したベースライン・エクスポージャーと残差エッジに分解。HAC推定を用いたOLSアトリビューション、ローリング安定性、代替ベースライン感応度、レジーム別内訳を出力し、市場・モメンタム・セクターへの連動を超えた独自アルファの有無を判定 | <span class="badge badge-free">API不要</span> |
 | **[Cross-Sectional Edge Miner]({{ '/ja/skills/cross-sectional-edge-miner/' | relative_url }})** | 個別株の3つの選別指標を同じ時点の単純モメンタムと比較し、順位相関・五分位別収益・売買費用の影響を測定 | <span class="badge badge-free">API不要</span> |
@@ -264,8 +268,10 @@ permalink: /ja/skill-catalog/
 | **[Blind Backtest Replication]({{ '/ja/skills/blind-backtest-replication/' | relative_url }})** | 独立実装の初回提出を全員分固定してから作者の結果と照合します。最初の不一致を特定し、監査項目 A1 の再現証拠を出力します。 | <span class="badge badge-free">API不要</span> |
 | **[Lookahead Bias Tester]({{ '/ja/skills/lookahead-bias-tester/' | relative_url }})** | 未来のデータを削除・変更し、過去の判断、注文、純資産に影響が出るかを検査します。未検査の入力を示し、監査項目 A2 の証拠を出力します。 | <span class="badge badge-free">API不要</span> |
 | **[Execution Feasibility Analyzer]({{ '/ja/skills/execution-feasibility-analyzer/' | relative_url }})** | 注文時点の価格と余力、受渡日を使って約定を再現します。理論値との差を示し、資金台帳と監査項目 A4 向けの約定明細を出力します。 | <span class="badge badge-free">API不要</span> |
+| **[Portfolio Ledger Reconciler]({{ '/ja/skills/portfolio-ledger-reconciler/' | relative_url }})** | 約定・受渡・株式分割・配当などの記録から日々の現金残高、保有数量、純資産額を再計算します。別の記録と初めて食い違った日と項目を特定し、関連する取引や処理を示します。 | <span class="badge badge-free">API不要</span> |
 | **[Strategy Ablation Analyzer]({{ '/ja/skills/strategy-ablation-analyzer/' | relative_url }})** | 各ルールがコスト控除後のリターンと最大ドローダウンに与える影響を測ります。ルール同士の相互作用を調べ、現金保有や投資比率をそろえた場合と比較します。 | <span class="badge badge-free">API不要</span> |
 | **[Forward Test Designer]({{ '/ja/skills/forward-test-designer/' | relative_url }})** | フォワードテストを始める前に計画を作ります。必要な独立した取引数と期間を見積もり、誤検出率と検出力を乱数シード固定のシミュレーションで確かめ、中間確認の時期と終了条件をハッシュ付きの計画に残します。観測や発注は始めません。 | <span class="badge badge-free">API不要</span> |
+| **[Start Date Risk Analyzer]({{ '/ja/skills/start-date-risk-analyzer/' | relative_url }})** | 運用開始月ごとに3・6・12か月後の純損益、最大ドローダウン、元本回復までの期間を比較します。継続運用中の戦略の履歴と新規口座ごとの再現結果を分けて集計します。試験版です。 | <span class="badge badge-free">API不要</span> |
 | **[Trading Strategy Auditor]({{ '/ja/skills/trading-strategy-auditor/' | relative_url }})** | 完了したバックテストをフォワードテストの前に監査。証拠ファイルを SHA-256 で実行に結び付け、日次の NAV またはリターン系列から指標を再計算し、研究上の処分を 1 つ出力する（INVALID_BACKTEST、INSUFFICIENT_EVIDENCE、ARCHIVE、HOLD、SHADOW_REVIEW_CANDIDATE）。ベータ版。SHADOW_REVIEW_CANDIDATE には完全で事前宣言された証拠が必要なため、実行の多くは INSUFFICIENT_EVIDENCE か HOLD で終わる。実取引は承認しない | <span class="badge badge-free">API不要</span> |
 | **[Strategy Research Journal]({{ '/ja/skills/strategy-research-journal/' | relative_url }})** | 戦略ファミリーのリサーチ記録をオフラインの追記専用ジャーナルとして保持。仮説の改訂、全試行と実行、ホールドアウトの閲覧、理由つきの選択と却下を残し、試行数を透明に集計し、閲覧済みの検証期間を警告する。取引は承認しない。監査スキルのチェック A6 向けに `strategy_trial_ledger` を書き出せる。ベータ版で、計画との紐付けとディスカバリー台帳へのマッピングは次回 | <span class="badge badge-free">API不要</span> |
 
@@ -330,12 +336,15 @@ permalink: /ja/skill-catalog/
 - **[manifoldbt Backtester]({{ '/ja/skills/manifoldbt-backtester/' | relative_url }})** - Executes a strategy spec and produces the metrics backtest-expert scores _(EN, awaiting translation)_
 - **Strategy Pivot Designer** - 停滞した戦略から新しいアプローチを生成
 - **[Strategy Portfolio Analyzer]({{ '/ja/skills/strategy-portfolio-analyzer/' | relative_url }})** - 候補の資金調達が複数戦略の配分に与える影響を、現金とパッシブの対照と比べる
+- **[Intraday Market State Builder]({{ '/ja/skills/intraday-market-state-builder/' | relative_url }})** - 遅れて届いた約定や訂正を反映する前の監視リストを確認する
 - **[Rebound Episode Analyzer]({{ '/ja/skills/rebound-episode-analyzer/' | relative_url }})** - 反発戦略を裏付ける下落局面の数と買い増しの効果を確認する
 - **[Blind Backtest Replication]({{ '/ja/skills/blind-backtest-replication/' | relative_url }})** - 独立した初回提出と凍結した作者の結果を照合する
 - **[Lookahead Bias Tester]({{ '/ja/skills/lookahead-bias-tester/' | relative_url }})** - 将来の入力を変えて過去の判定への影響を調べる
 - **[Execution Feasibility Analyzer]({{ '/ja/skills/execution-feasibility-analyzer/' | relative_url }})** - 注文時点の価格と資金で約定できたか確認する
+- **[Portfolio Ledger Reconciler]({{ '/ja/skills/portfolio-ledger-reconciler/' | relative_url }})** - シミュレーション口座の現金・保有数量・純資産額が初めて食い違った日を調べる
 - **[Strategy Ablation Analyzer]({{ '/ja/skills/strategy-ablation-analyzer/' | relative_url }})** - 資金とコストの条件をそろえ、各ルールの有無で戦略の成績がどう変わるか確認する
 - **[Forward Test Designer]({{ '/ja/skills/forward-test-designer/' | relative_url }})** - フォワードテストに必要な期間と終了条件を決める
+- **[Start Date Risk Analyzer]({{ '/ja/skills/start-date-risk-analyzer/' | relative_url }})** - 運用開始月によって、初年度に損失が出た割合や元本回復までの期間がどう変わるかを調べる
 - **[Strategy Research Journal]({{ '/ja/skills/strategy-research-journal/' | relative_url }})** - 全試行、改訂、却下、ホールドアウト閲覧を追記専用で記録
 
 ### ポートフォリオを管理したい
@@ -409,11 +418,13 @@ permalink: /ja/skill-catalog/
 | Pair Trade Screener | 必須 | - | - |
 | Parabolic Short Trade Planner | 必須 | - | 任意 |
 | PEAD Screener | 必須 | - | - |
+| Portfolio Ledger Reconciler | - | - | - |
 | Portfolio Manager | - | - | 任意 |
 | Position Sizer | - | - | - |
 | Pre-Trade Discipline Gate | - | - | - |
 | Event Edge Miner | - | - | - |
 | Quant Method Selector | - | - | - |
+| Intraday Market State Builder | - | - | - |
 | Rebound Episode Analyzer | - | - | - |
 | Relative Strength Ranker | 任意 | - | - |
 | Residual Edge Analyzer | - | - | - |
@@ -424,6 +435,7 @@ permalink: /ja/skill-catalog/
 | Skill Idea Miner | - | - | - |
 | Skill Integration Tester | - | - | - |
 | Stanley Druckenmiller Investment | - | - | - |
+| Start Date Risk Analyzer | - | - | - |
 | Stockbee 20% Study | 必須 | - | - |
 | Stockbee Episodic Pivot Analyzer | 任意 | - | - |
 | Stockbee Exhaustion Hammer Screener | 必須 | - | - |

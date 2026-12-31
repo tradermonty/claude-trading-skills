@@ -1,0 +1,27 @@
+{
+  "twelve_month_net_returns": {
+    "ongoing": {
+      "2019-01-31": 0.019,
+      "2019-02-28": 0.14,
+      "2019-03-31": -0.06
+    },
+    "fresh": {
+      "2019-01-31": -0.06,
+      "2019-02-28": 0.04
+    }
+  },
+  "paired_starts_12m": [
+    "2019-01-31",
+    "2019-02-28"
+  ],
+  "missing_replay": "2019-03-31",
+  "incomplete_start": "2020-02-29",
+  "january_ongoing": {
+    "capital_3m": 1064,
+    "capital_6m": 1049,
+    "capital_12m": 1019,
+    "max_drawdown": 0.105,
+    "first_loss": "2019-02-28",
+    "recovered": "2019-03-31"
+  }
+}

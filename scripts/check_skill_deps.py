@@ -303,6 +303,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--min-market-cap"),
         )
     ],
+    "intraday-market-state-builder": [
+        SmokeContract(
+            "skills/intraday-market-state-builder/scripts/build_intraday_snapshot.py",
+            ("--help",),
+            expect_out=("usage:", "--as-of"),
+        )
+    ],
     "lookahead-bias-tester": [
         SmokeContract(
             "skills/lookahead-bias-tester/scripts/lookahead.py",
@@ -371,6 +378,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--watch-weeks"),
         )
     ],
+    "portfolio-ledger-reconciler": [
+        SmokeContract(
+            "skills/portfolio-ledger-reconciler/scripts/reconcile_ledger.py",
+            ("--help",),
+            expect_out=("usage:", "--manifest", "--output-dir"),
+        )
+    ],
     # check_alpaca_connection.py stays out: it starts a live broker probe at once.
     "portfolio-manager": [
         SmokeContract(
@@ -391,6 +405,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             "skills/signal-postmortem/scripts/postmortem_recorder.py",
             ("--help",),
             expect_out=("usage:", "--signals-file"),
+        )
+    ],
+    "start-date-risk-analyzer": [
+        SmokeContract(
+            "skills/start-date-risk-analyzer/scripts/start_date_risk.py",
+            ("--help",),
+            expect_out=("usage:", "--manifest", "--output-dir"),
         )
     ],
     "stockbee-20pct-study": [

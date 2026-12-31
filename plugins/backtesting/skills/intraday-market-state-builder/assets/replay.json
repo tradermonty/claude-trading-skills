@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "run_id": "demo-open-01",
+  "mode": "simulation",
+  "watchlist_revision": "r1",
+  "watchlist": [
+    "BREAK",
+    "BOUNCE",
+    "STALE",
+    "EMPTY"
+  ],
+  "benchmark": "INDEX",
+  "source": "fictional",
+  "feed_coverage": "synthetic",
+  "basis": "raw",
+  "session_id": "2025-01-10",
+  "calendar": [
+    {
+      "session_id": "2025-01-07",
+      "open": "2025-01-07T14:30:00Z",
+      "close": "2025-01-07T21:00:00Z",
+      "full_session": true
+    },
+    {
+      "session_id": "2025-01-08",
+      "open": "2025-01-08T14:30:00Z",
+      "close": "2025-01-08T21:00:00Z",
+      "full_session": true
+    },
+    {
+      "session_id": "2025-01-10",
+      "open": "2025-01-10T14:30:00Z",
+      "close": "2025-01-10T21:00:00Z",
+      "full_session": true
+    }
+  ],
+  "as_of": "2025-01-10T14:35:15Z",
+  "max_bar_age_s": 90,
+  "max_quote_age_s": 10,
+  "flow_window_s": 60,
+  "rvol_sessions": 2,
+  "plans": {
+    "BREAK": {
+      "frozen_at": "2025-01-08T21:05:00Z",
+      "pivot": 100,
+      "stop": 97,
+      "max_entry": 102,
+      "flags": [
+        "vcp"
+      ]
+    }
+  },
+  "events": [
+    {"type": "bar", "symbol": "BREAK", "id": "hist-7", "timestamp": "2025-01-07T14:35:00Z", "received_at": "2025-01-07T14:35:00Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 97, "high": 97, "low": 97, "close": 97, "volume": 100},
+    {"type": "bar", "symbol": "BOUNCE", "id": "hist-7", "timestamp": "2025-01-07T14:35:00Z", "received_at": "2025-01-07T14:35:00Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 50, "high": 50, "low": 50, "close": 50, "volume": 100},
+    {"type": "bar", "symbol": "BREAK", "id": "hist-8", "timestamp": "2025-01-08T14:35:00Z", "received_at": "2025-01-08T14:35:00Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 97, "high": 97, "low": 97, "close": 97, "volume": 200},
+    {"type": "bar", "symbol": "BOUNCE", "id": "hist-8", "timestamp": "2025-01-08T14:35:00Z", "received_at": "2025-01-08T14:35:00Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 50, "high": 50, "low": 50, "close": 50, "volume": 100},
+    {"type": "bar", "symbol": "BREAK", "id": "m1", "timestamp": "2025-01-10T14:31:00Z", "received_at": "2025-01-10T14:31:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 98, "high": 98, "low": 98, "close": 98, "volume": 100},
+    {"type": "bar", "symbol": "BOUNCE", "id": "m1", "timestamp": "2025-01-10T14:31:00Z", "received_at": "2025-01-10T14:31:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 50, "high": 50, "low": 49, "close": 49, "volume": 100},
+    {"type": "bar", "symbol": "INDEX", "id": "m1", "timestamp": "2025-01-10T14:31:00Z", "received_at": "2025-01-10T14:31:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 100, "high": 100, "low": 100, "close": 100, "volume": 100},
+    {"type": "bar", "symbol": "STALE", "id": "m1", "timestamp": "2025-01-10T14:31:00Z", "received_at": "2025-01-10T14:31:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 100, "high": 100, "low": 100, "close": 100, "volume": 100},
+    {"type": "bar", "symbol": "BREAK", "id": "m2", "timestamp": "2025-01-10T14:32:00Z", "received_at": "2025-01-10T14:32:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 98, "high": 99, "low": 98, "close": 99, "volume": 100},
+    {"type": "bar", "symbol": "BOUNCE", "id": "m2", "timestamp": "2025-01-10T14:32:00Z", "received_at": "2025-01-10T14:32:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 49, "high": 49, "low": 47, "close": 47, "volume": 100},
+    {"type": "bar", "symbol": "INDEX", "id": "m2", "timestamp": "2025-01-10T14:32:00Z", "received_at": "2025-01-10T14:32:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 100, "high": 100, "low": 100, "close": 100, "volume": 100},
+    {"type": "bar", "symbol": "BREAK", "id": "m3", "timestamp": "2025-01-10T14:33:00Z", "received_at": "2025-01-10T14:33:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 99, "high": 99, "low": 99, "close": 99, "volume": 100},
+    {"type": "bar", "symbol": "BOUNCE", "id": "m3", "timestamp": "2025-01-10T14:33:00Z", "received_at": "2025-01-10T14:33:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 47, "high": 47, "low": 45, "close": 45, "volume": 100},
+    {"type": "bar", "symbol": "INDEX", "id": "m3", "timestamp": "2025-01-10T14:33:00Z", "received_at": "2025-01-10T14:33:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 100, "high": 100, "low": 100, "close": 100, "volume": 100},
+    {"type": "bar", "symbol": "BREAK", "id": "m4", "timestamp": "2025-01-10T14:34:00Z", "received_at": "2025-01-10T14:34:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 99, "high": 100, "low": 99, "close": 100, "volume": 100},
+    {"type": "bar", "symbol": "BOUNCE", "id": "m4", "timestamp": "2025-01-10T14:34:00Z", "received_at": "2025-01-10T14:34:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 45, "high": 47, "low": 45, "close": 47, "volume": 100},
+    {"type": "bar", "symbol": "INDEX", "id": "m4", "timestamp": "2025-01-10T14:34:00Z", "received_at": "2025-01-10T14:34:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 100, "high": 100, "low": 100, "close": 100, "volume": 100},
+    {"type": "bar", "symbol": "BREAK", "id": "m5", "timestamp": "2025-01-10T14:35:00Z", "received_at": "2025-01-10T14:35:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 100, "high": 101, "low": 100, "close": 101, "volume": 300},
+    {"type": "bar", "symbol": "BOUNCE", "id": "m5", "timestamp": "2025-01-10T14:35:00Z", "received_at": "2025-01-10T14:35:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 47, "high": 49, "low": 47, "close": 49, "volume": 100},
+    {"type": "bar", "symbol": "INDEX", "id": "m5", "timestamp": "2025-01-10T14:35:00Z", "received_at": "2025-01-10T14:35:01Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": true, "open": 100, "high": 101, "low": 100, "close": 101, "volume": 100},
+    {"type": "quote", "symbol": "BREAK", "id": "q1", "timestamp": "2025-01-10T14:35:08Z", "received_at": "2025-01-10T14:35:08Z", "basis": "raw", "revision": 0, "bid": 100.95, "ask": 101.05},
+    {"type": "trade", "symbol": "BREAK", "id": "t1", "timestamp": "2025-01-10T14:35:09Z", "received_at": "2025-01-10T14:35:09Z", "basis": "raw", "revision": 0, "price": 101.05, "size": 20},
+    {"type": "trade", "symbol": "BREAK", "id": "t2", "timestamp": "2025-01-10T14:35:10Z", "received_at": "2025-01-10T14:35:10Z", "basis": "raw", "revision": 0, "price": 101, "size": 10},
+    {"type": "bar", "symbol": "BREAK", "id": "live6", "timestamp": "2025-01-10T14:35:10Z", "received_at": "2025-01-10T14:35:10Z", "basis": "raw", "revision": 0, "minutes": 1, "complete": false, "open": 101, "high": 101.5, "low": 101, "close": 101.5, "volume": 120},
+    {"type": "trade", "symbol": "BREAK", "id": "t3", "timestamp": "2025-01-10T14:35:11Z", "received_at": "2025-01-10T14:35:22Z", "basis": "raw", "revision": 0, "price": 100.95, "size": 7},
+    {"type": "bar", "symbol": "BREAK", "id": "m5", "timestamp": "2025-01-10T14:35:00Z", "received_at": "2025-01-10T14:35:30Z", "basis": "raw", "revision": 1, "minutes": 1, "complete": true, "open": 100, "high": 101, "low": 100, "close": 100.5, "volume": 400}
+  ]
+}

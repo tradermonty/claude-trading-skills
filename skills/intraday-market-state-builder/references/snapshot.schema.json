@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Intraday Market State Builder snapshot v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "mode", "run_id", "watchlist_revision", "session_id", "basis",
+    "source", "feed_coverage", "max_bar_age_s", "max_quote_age_s", "flow_window_s",
+    "rvol_sessions", "as_of", "session_open", "session_close", "benchmark", "rows",
+    "coverage", "snapshot_id"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "mode": {"enum": ["simulation", "replay", "observation"]},
+    "run_id": {"$ref": "#/$defs/label"},
+    "watchlist_revision": {"$ref": "#/$defs/label"},
+    "session_id": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "basis": {"$ref": "#/$defs/label"},
+    "source": {"$ref": "#/$defs/label"},
+    "feed_coverage": {"$ref": "#/$defs/label"},
+    "max_bar_age_s": {"$ref": "#/$defs/positiveInteger"},
+    "max_quote_age_s": {"$ref": "#/$defs/positiveInteger"},
+    "flow_window_s": {"$ref": "#/$defs/positiveInteger"},
+    "rvol_sessions": {"$ref": "#/$defs/positiveInteger"},
+    "as_of": {"$ref": "#/$defs/utc"},
+    "session_open": {"$ref": "#/$defs/utc"},
+    "session_close": {"$ref": "#/$defs/utc"},
+    "benchmark": {"anyOf": [{"$ref": "#/$defs/label"}, {"type": "null"}]},
+    "rows": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/row"}},
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "missing", "stale", "invalid"],
+      "properties": {
+        "ok": {"$ref": "#/$defs/count"},
+        "missing": {"$ref": "#/$defs/count"},
+        "stale": {"$ref": "#/$defs/count"},
+        "invalid": {"$ref": "#/$defs/count"}
+      }
+    },
+    "snapshot_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  },
+  "$defs": {
+    "label": {"type": "string", "pattern": "^\\S(?:[\\s\\S]*\\S)?$"},
+    "positiveInteger": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "count": {"type": "integer", "minimum": 0},
+    "price": {"type": "number", "minimum": 1e-12, "maximum": 1e12},
+    "utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{6})?Z$"
+    },
+    "nullableUtc": {"anyOf": [{"$ref": "#/$defs/utc"}, {"type": "null"}]},
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["symbol", "status", "issues", "plan", "bars", "features", "flow", "bar_age_s"],
+      "properties": {
+        "symbol": {"$ref": "#/$defs/label"},
+        "status": {"enum": ["ok", "missing", "stale", "invalid"]},
+        "issues": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "no_completed_bar", "invalid_observation_or_plan", "old_bar", "session_closed",
+              "rvol_unavailable", "zero_volume", "benchmark_unavailable"
+            ]
+          }
+        },
+        "plan": {"$ref": "#/$defs/plan"},
+        "bars": {"$ref": "#/$defs/bars"},
+        "features": {"$ref": "#/$defs/features"},
+        "flow": {"$ref": "#/$defs/flow"},
+        "bar_age_s": {"type": ["number", "null"], "minimum": 0}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"const": "invalid"}}},
+          "then": {"properties": {"bars": {"type": "null"}, "flow": {"type": "null"}, "plan": {"type": "null"}}},
+          "else": {"properties": {"bars": {"type": "object"}, "flow": {"type": "object"}}}
+        },
+        {
+          "if": {"properties": {"status": {"enum": ["ok", "stale"]}}},
+          "then": {
+            "properties": {
+              "bars": {"properties": {"last_1m": {"type": "object"}}},
+              "features": {"type": "object"},
+              "bar_age_s": {"type": "number"}
+            }
+          },
+          "else": {
+            "properties": {
+              "bars": {"properties": {"last_1m": {"type": "null"}, "last_5m": {"type": "null"}}},
+              "features": {"type": "null"},
+              "bar_age_s": {"type": "null"}
+            }
+          }
+        }
+      ]
+    },
+    "plan": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["frozen_at", "flags"],
+      "properties": {
+        "frozen_at": {"$ref": "#/$defs/utc"},
+        "flags": {"type": "array", "items": {"$ref": "#/$defs/label"}},
+        "pivot": {"$ref": "#/$defs/price"},
+        "stop": {"$ref": "#/$defs/price"},
+        "max_entry": {"$ref": "#/$defs/price"}
+      },
+      "dependentRequired": {"stop": ["pivot"], "max_entry": ["pivot"]},
+      "anyOf": [{"required": ["pivot"]}, {"properties": {"flags": {"minItems": 1}}}]
+    },
+    "bars": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["last_1m", "last_5m", "partial_1m", "partial_5m"],
+      "properties": {
+        "last_1m": {"$ref": "#/$defs/closedBar"},
+        "last_5m": {"$ref": "#/$defs/closedBar"},
+        "partial_1m": {"$ref": "#/$defs/partialBar"},
+        "partial_5m": {"$ref": "#/$defs/partialBar"}
+      }
+    },
+    "closedBar": {"$ref": "#/$defs/bar", "properties": {"complete": {"const": true}}},
+    "partialBar": {"$ref": "#/$defs/bar", "properties": {"complete": {"const": false}}},
+    "bar": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["timestamp", "received_at", "complete", "open", "high", "low", "close", "volume"],
+      "properties": {
+        "timestamp": {"$ref": "#/$defs/utc"},
+        "received_at": {"$ref": "#/$defs/utc"},
+        "complete": {"type": "boolean"},
+        "open": {"$ref": "#/$defs/price"},
+        "high": {"$ref": "#/$defs/price"},
+        "low": {"$ref": "#/$defs/price"},
+        "close": {"$ref": "#/$defs/price"},
+        "volume": {"$ref": "#/$defs/count"}
+      }
+    },
+    "features": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "last", "path", "high", "low", "range_pct", "return_pct", "pivot_distance_pct",
+        "vwap", "rvol", "relative_return_pct"
+      ],
+      "properties": {
+        "last": {"$ref": "#/$defs/price"},
+        "path": {"type": "array", "minItems": 1, "maxItems": 5, "items": {"$ref": "#/$defs/price"}},
+        "high": {"$ref": "#/$defs/price"},
+        "low": {"$ref": "#/$defs/price"},
+        "range_pct": {"type": "number", "minimum": 0},
+        "return_pct": {"type": "number"},
+        "pivot_distance_pct": {"type": ["number", "null"]},
+        "vwap": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "rvol": {"type": ["number", "null"], "minimum": 0},
+        "relative_return_pct": {"type": ["number", "null"]}
+      }
+    },
+    "flow": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": [
+        "quote_status", "quote_at", "quote_received_at", "spread_usd", "spread_bps",
+        "trade_at", "trade_received_at", "trade_count", "trades_per_min", "signed_volume",
+        "unknown_volume", "method"
+      ],
+      "properties": {
+        "quote_status": {"enum": ["ok", "missing", "stale", "ambiguous"]},
+        "quote_at": {"$ref": "#/$defs/nullableUtc"},
+        "quote_received_at": {"$ref": "#/$defs/nullableUtc"},
+        "spread_usd": {"type": ["number", "null"], "minimum": 0},
+        "spread_bps": {"type": ["number", "null"], "minimum": 0},
+        "trade_at": {"$ref": "#/$defs/nullableUtc"},
+        "trade_received_at": {"$ref": "#/$defs/nullableUtc"},
+        "trade_count": {"type": ["integer", "null"], "minimum": 1},
+        "trades_per_min": {"type": ["number", "null"], "exclusiveMinimum": 0},
+        "signed_volume": {"type": ["integer", "null"]},
+        "unknown_volume": {"type": ["integer", "null"], "minimum": 0},
+        "method": {"const": "quote_midpoint"}
+      },
+      "if": {"properties": {"quote_status": {"const": "ok"}}},
+      "then": {"properties": {"spread_usd": {"type": "number"}, "spread_bps": {"type": "number"}}},
+      "else": {"properties": {"spread_usd": {"type": "null"}, "spread_bps": {"type": "null"}}}
+    }
+  }
+}

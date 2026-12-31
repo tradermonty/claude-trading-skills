@@ -793,6 +793,30 @@
       "timeframe": "research"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Intraday Market State Builder",
+      "id": "intraday-market-state-builder",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Reconstruct a watchlist from data received by a chosen cutoff. Separate closed and partial bars, flag stale or missing observations and estimate trade flow from quotes.",
+      "timeframe": "event-driven"
+    },
+    {
       "category": "dividend-income",
       "difficulty": "beginner",
       "display_name": "Japan Trader Tax Guide",
@@ -1160,6 +1184,30 @@
       "timeframe": "event-driven"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Portfolio Ledger Reconciler",
+      "id": "portfolio-ledger-reconciler",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Rebuild daily cash, holdings and NAV from recorded fills, settlements and corporate actions. Trace the first discrepancy against independent snapshots to the relevant events.",
+      "timeframe": "research"
+    },
+    {
       "category": "core-portfolio",
       "difficulty": "intermediate",
       "display_name": "Portfolio Manager",
@@ -1445,6 +1493,30 @@
       "status": "production",
       "summary": "Druckenmiller Strategy Synthesizer - Integrates 8 upstream skill outputs (Market Breadth, Uptrend Analysis, Market Top, Macro Regime, FTD Detector, VCP Screener, Theme Detector, CANSLIM Screener) into a unified conviction score (0-100),...",
       "timeframe": "weekly"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Start Date Risk Analyzer",
+      "id": "start-date-risk-analyzer",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Compare losses, drawdowns and recovery across starting months over 3, 6 and 12 months. Separate ongoing strategy history from independent new-account replays and flag missing observations.",
+      "timeframe": "research"
     },
     {
       "category": "strategy-research",
