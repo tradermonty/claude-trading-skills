@@ -47,12 +47,12 @@ When the manifest includes `objective_comparison`, the report adds one `objectiv
 |---|---|
 | `schema`, `schema_version` | `trading_strategy_objective_comparison`, `1.0` |
 | `declared_before_results`, `exploratory` | false means every row is indeterminate |
-| `objectives` | the declared ids, in order |
+| `objectives` | the valid objective IDs in declaration order |
 | `rows` | one object per scenario: `scenario`, `run`, `period`, `capital`, `calendar`, `cost_model`, `verdict` (`met`, `unmet` or `indeterminate`), `objectives`, `unknown`, `survives_required_stress`, `rejected`, `incomplete` |
 | `rows[].objectives` | `id`, `value`, `threshold`, `direction`, `unit`, `margin`, `met`, `unknown`. `margin` is the signed headroom. Null when the row cannot be scored |
 | `meeting_all` | how many rows are `met` |
 | `first_failure` | `{level, reason, preceding}` for the first ordered stress level that is missing or not met, otherwise null |
-| `notes` | objectives that were dropped because they were not well formed |
+| `notes` | declaration errors and truncation warnings. These also appear in each row’s `unknown` list and prevent a pass |
 
 Markdown and HTML add a "Declared objectives" section with one row per scenario. Display rounding does not change the JSON margin. See the [verdict rules](audit-checklist.md#optional-objective-comparison).
 

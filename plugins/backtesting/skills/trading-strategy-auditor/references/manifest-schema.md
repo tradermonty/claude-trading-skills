@@ -83,9 +83,11 @@ If selecting this window after seeing the results, set `claim.provenance.stress_
 }
 ```
 
-`direction` is `at_least`, `at_most`, `above` or `below`. A threshold must be a finite number. `positive_loss` treats the metric as a loss, so a smaller drawdown has more headroom. `declared_before_results` must be true for any row to pass. Set it to false when an objective was added after the results were seen. Each scenario names its own `run`. `conditions` are the shared period, capital, calendar and cost model. A row that differs is indeterminate. `stress_levels` is the predeclared order. The report names the first level that is missing or does not pass. See the [verdict rules](audit-checklist.md#optional-objective-comparison).
+Each objective needs a unique ID, a unit, a finite numeric threshold and a direction of `at_least`, `at_most`, `above` or `below`. Use `positive_loss: true` for drawdown. Both the threshold and the observation must then be nonnegative. A quoted number, an invalid objective or a truncated list prevents a pass even if every remaining goal is met. Only `declared_before_results: true` permits a prospective pass.
 
-Use nonblank strings for each scenario's `id` and `run`, and calendar dates in `YYYY-MM-DD` format for the period and `as_of`. Provide all four shared conditions. A metric marked `positive_loss` uses a nonnegative loss amount. A malformed objective or a list longer than 20 objectives prevents a pass even if every displayed threshold is met. Each required stress case needs a boolean `met` value.
+Each scenario needs its own unique `id` and `run`. Match the declared period, positive capital, calendar and cost model. Use YYYY-MM-DD dates with start before end and end on or before the row's `as_of`. The row cannot use evidence dated after the audit cutoff. Names and units are nonblank strings up to 64 characters with no surrounding whitespace. Supply at most 20 objectives and 50 scenarios.
+
+Use `stress_levels` to order up to 20 distinct scenario IDs. The report names the first missing or nonpassing level and retains the individual results. For required stress checks within a scenario, add a nonempty `stress` list of up to 20 entries such as `{"id": "shock", "run": "balanced-shock", "met": true}`. Each needs a distinct ID and run and a boolean outcome. Omit `stress` when no such check is required. See the [verdict rules](audit-checklist.md#optional-objective-comparison).
 
 ## `claim`
 

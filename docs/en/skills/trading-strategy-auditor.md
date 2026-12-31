@@ -106,6 +106,8 @@ The auditor removes the same dates from both series and compounds the remaining 
 
 A return hurdle and a drawdown limit can be cleared by different allocations. To see whether any single frozen scenario clears both, and how close each one is, add `objective_comparison` to the manifest. Declare each objective's id, direction, threshold and unit before looking at the results. Give every row the same period, capital, calendar and cost model, and its own run id. A stress case is a separate row.
 
+Use numeric thresholds and nonnegative drawdown magnitudes. Missing or duplicated scenario and run IDs, malformed goals and truncated lists prevent a pass. The row cutoff cannot exceed the audit cutoff.
+
 Each row is `met`, `unmet` or `indeterminate`. A known miss is unmet. Any missing metric, unit clash, date clash or required stress case that was not run blocks a pass, and the gap is listed even when something else already failed. The signed margin is headroom in that objective's own unit. A positive margin clears the threshold. Drawdown stays a positive loss, so a smaller drawdown is more headroom. A goal added after the results were seen is marked exploratory and cannot pass.
 
 The section is a comparison only. It does not change A1-A10, a blocker, the disposition or `trade_authorization`, which stays `NOT_AUTHORIZED`. Leave the key out and the report is unchanged. See the [verdict rules](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/trading-strategy-auditor/references/audit-checklist.md#optional-objective-comparison).

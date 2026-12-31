@@ -320,3 +320,160 @@ def test_binding_fields_cannot_be_omitted_on_both_sides():
     report = _compare([case], conditions=conditions)
     assert report["rows"][0]["verdict"] == "indeterminate"
     assert "cost_model" in report["rows"][0]["unknown"]
+
+
+@pytest.mark.parametrize(
+    "changes, reason",
+    [
+        ({"threshold": "0.20"}, "threshold"),
+        ({"threshold": float("inf")}, "threshold"),
+        ({"threshold": -0.2}, "threshold"),
+        ({"unit": None}, "unit"),
+        ({"positive_loss": "true"}, "positive_loss"),
+        ({"id": "return"}, "duplicate_id"),
+    ],
+)
+def test_invalid_objective_cannot_disappear_from_a_passing_table(changes, reason):
+    objectives = copy.deepcopy(OBJECTIVES)
+    objectives[1].update(changes)
+    result = _compare(
+        [_scenario("would-pass", 0.20, 0.30), _scenario("miss", 0.01, 0.30)],
+        objectives=objectives,
+    )
+    note = "objective[1]:" + reason
+    assert note in result["notes"]
+    assert all(note in row["unknown"] for row in result["rows"])
+    assert _verdicts(result) == {"would-pass": "indeterminate", "miss": "unmet"}
+    assert result["meeting_all"] == 0
+
+
+def test_dropped_final_objective_blocks_pass_even_if_first_twenty_clear():
+    specs = [dict(OBJECTIVES[0], id=f"goal-{i}") for i in range(obj.MAX_OBJECTIVES + 1)]
+    good = _scenario("otherwise-good")
+    good["metrics"] = {s["id"]: 0.2 for s in specs}
+    good["metrics"][specs[-1]["id"]] = 0
+    good["units"] = dict.fromkeys(good["metrics"], "ratio")
+    result = _compare([good], objectives=specs)
+    assert result["meeting_all"] == 0
+    assert "objectives_truncated" in result["rows"][0]["unknown"]
+
+
+@pytest.mark.parametrize("value", [-0.30, float("inf"), float("nan")])
+def test_drawdown_needs_a_finite_loss_magnitude(value):
+    row = _compare([_scenario("signed", 0.20, value)])["rows"][0]
+    assert row["verdict"] == "indeterminate"
+    assert "drawdown:value" in row["unknown"]
+    assert row["objectives"][1]["margin"] is None
+    assert row["objectives"][1]["met"] is None
+
+
+@pytest.mark.parametrize(
+    "field", ["id", "run", "as_of", "capital", "calendar", "cost_model", "period"]
+)
+def test_missing_scenario_binding_blocks_a_pass(field):
+    case = _scenario("unbound", 0.20, 0.02)
+    del case[field]
+    row = _compare([case])["rows"][0]
+    assert row["verdict"] == "indeterminate"
+    assert field in row["unknown"]
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"id": " "},
+        {"run": []},
+        {"as_of": "2025-1-1"},
+        {"as_of": "2025-02-30"},
+        {"rejected": "false"},
+        {"incomplete": 0},
+    ],
+)
+def test_malformed_identity_date_or_status_cannot_pass(over):
+    assert _compare([_scenario("bad", 0.21, 0.02, **over)])["meeting_all"] == 0
+
+
+@pytest.mark.parametrize(
+    "conditions",
+    [
+        None,
+        {},
+        {"period": PERIOD},
+        dict(CONDITIONS, period={"start": "2025-01-01", "end": "2024-01-01"}),
+        dict(CONDITIONS, capital=True),
+        dict(CONDITIONS, calendar=" "),
+        dict(CONDITIONS, cost_model=None),
+    ],
+)
+def test_missing_or_invalid_shared_conditions_cannot_pass_even_if_identical(conditions):
+    case = _scenario("incomplete-bindings", 0.22, 0.05, **(conditions or {}))
+    assert _compare([case], conditions=conditions)["meeting_all"] == 0
+
+
+@pytest.mark.parametrize("field", ["run", "id"])
+def test_duplicate_identity_is_ambiguous_in_both_rows(field):
+    first, second = _scenario("a", 0.11, 0.05), _scenario("b", 0.12, 0.06)
+    second[field] = first[field]
+    table = _compare([first, second])
+    assert table["meeting_all"] == 0
+    assert all(field in item["unknown"] for item in table["rows"])
+
+
+def test_stress_results_require_distinct_run_identity_and_boolean_evidence():
+    bad = [
+        {"id": "crisis", "met": True},
+        {"id": "crisis", "run": "bad-run", "met": True},
+        {"id": "other", "run": "other-run", "met": None},
+    ]
+    row = _compare([_scenario("bad", 0.20, 0, stress=bad)])["rows"][0]
+    assert row["verdict"] == "indeterminate"
+    assert row["survives_required_stress"] is False
+    assert row["unknown"] == ["stress[0]", "stress[1]", "stress[2]"]
+    bad.append({"id": "down", "run": "down-run", "met": False})
+    row = _compare([_scenario("bad", 0.20, 0, stress=bad)])["rows"][0]
+    assert row["verdict"] == "unmet"
+    assert "stress[0]" in row["unknown"]
+
+
+def test_stress_order_does_not_erase_individual_outcomes_or_skip_missing_level():
+    table = _compare(
+        [_scenario("mild", 0.11, 0.02), _scenario("severe", 0.03, 0.30)],
+        stress_levels=["mild", "medium", "severe"],
+    )
+    assert table["first_failure"] == {"level": "medium", "reason": "missing", "preceding": ["mild"]}
+    assert _verdicts(table) == {"mild": "met", "severe": "unmet"}
+
+
+@pytest.mark.parametrize(
+    "levels", [True, [None], ["ok", "ok"], [str(i) for i in range(obj.MAX_STRESS + 1)]]
+)
+def test_invalid_or_truncated_stress_order_cannot_look_complete(levels):
+    table = _compare([_scenario("ok", 0.2, 0.1)], stress_levels=levels)
+    assert table["meeting_all"] == 0
+    assert table["notes"]
+
+
+def test_cli_does_not_claim_success_from_omitted_goal_or_future_run(tmp_path):
+    case = fb.standard_case(tmp_path / "in")
+    declaration = _declaration(scenarios=[_scenario("partial", 0.20, 0.30)])
+    declaration["objectives"][1]["threshold"] = "0.20"
+    case.manifest["objective_comparison"] = declaration
+    code, report, out = fb.run_cli(case.write(), tmp_path / "out")
+    assert code == 0
+    assert report["objective_comparison"]["meeting_all"] == 0
+    assert 'data-objective-verdict="indeterminate"' in (out / "audit.html").read_text()
+    assert "threshold" in (out / "audit.md").read_text()
+    case = fb.standard_case(tmp_path / "future")
+    case.manifest["objective_comparison"] = _declaration(
+        scenarios=[_scenario("future", 0.20, 0.10, as_of="2025-01-16")]
+    )
+    code, report, _ = fb.run_cli(case.write(), tmp_path / "future-out")
+    assert code == 0
+    assert report["objective_comparison"]["rows"][0]["verdict"] == "indeterminate"
+
+
+def test_known_stress_failure_remains_visible_when_run_identity_is_missing():
+    row = _compare([_scenario("stress", 0.12, 0.01, stress=[{"met": False}])])["rows"][0]
+    assert row["verdict"] == "unmet"
+    assert row["survives_required_stress"] is False
+    assert row["unknown"] == ["stress[0]"]

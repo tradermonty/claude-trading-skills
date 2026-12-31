@@ -820,7 +820,7 @@ def _objective_report(m):
     declared = m.get("objective_comparison")
     if not declared:
         return None
-    return compare_objectives(declared, declared.get("scenarios") or [])
+    return compare_objectives(declared, declared.get("scenarios") or [], audit_as_of=m.get("as_of"))
 
 
 def _generated_by(generated_at):

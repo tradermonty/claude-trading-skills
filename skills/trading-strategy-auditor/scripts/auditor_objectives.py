@@ -14,26 +14,54 @@ objective does not authorize trading.
 from __future__ import annotations
 
 import math
-from datetime import date
+from collections import Counter
+
+from auditor_series import parse_date
 
 DIRECTIONS = ("at_least", "at_most", "above", "below")
 VERDICTS = ("met", "unmet", "indeterminate")
-BINDING_FIELDS = ("period", "capital", "calendar", "cost_model")
 MAX_ROWS = 50
 MAX_OBJECTIVES = 20
 MAX_STRESS = 20
 MAX_ID = 64
 
 
-def compare_objectives(declaration, scenarios):
+def compare_objectives(declaration, scenarios, *, audit_as_of=None):
     """Return the machine-readable table. Never raises on a bad declaration."""
     objectives, declaration_notes = _objectives(declaration)
     declared_before = _declared_before(declaration)
+    levels = declaration.get("stress_levels", []) if isinstance(declaration, dict) else []
+    if (
+        not isinstance(levels, list)
+        or len(levels) > MAX_STRESS
+        or not all(_name(x) for x in levels)
+        or len(set(levels)) != len(levels)
+    ):
+        declaration_notes.append("stress_levels_invalid")
+        levels = []
+    if isinstance(scenarios, list) and len(scenarios) > MAX_ROWS:
+        declaration_notes.append("scenarios_truncated")
+    cases = _scenarios(scenarios)
+    counts = {
+        field: Counter(
+            case[field] for case in cases if isinstance(case, dict) and _name(case.get(field))
+        )
+        for field in ("id", "run")
+    }
     rows = []
-    for scenario in _scenarios(scenarios):
-        rows.append(_row(objectives, scenario, declaration, declared_before, declaration_notes))
     meeting = 0
-    for row in rows:
+    for scenario in cases:
+        # An invalid or truncated requirement must block a pass, even when
+        # every objective that remains can be scored.
+        gaps = list(declaration_notes)
+        if isinstance(scenario, dict):
+            for field, tally in counts.items():
+                key = scenario.get(field)
+                if not _name(key) or tally[key] != 1:
+                    gaps.append(field)
+            gaps.extend(_binding_gaps(scenario, declaration, audit_as_of))
+        row = _row(objectives, scenario, declared_before, gaps)
+        rows.append(row)
         if row["verdict"] == "met":
             meeting += 1
     return {
@@ -44,7 +72,7 @@ def compare_objectives(declaration, scenarios):
         "objectives": [item["id"] for item in objectives],
         "rows": rows,
         "meeting_all": meeting,
-        "first_failure": _first_failure(declaration, rows),
+        "first_failure": _first_failure(levels, rows),
         "notes": declaration_notes,
         "affects_disposition": False,
         "trade_authorization": "NOT_AUTHORIZED",
@@ -64,60 +92,65 @@ def _scenarios(scenarios):
     return list(scenarios[:MAX_ROWS])
 
 
+def _name(value):
+    return isinstance(value, str) and 0 < len(value) <= MAX_ID and value == value.strip()
+
+
+def _number(value):
+    try:
+        return type(value) in (int, float) and math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _objectives(declaration):
     raw = declaration.get("objectives") if isinstance(declaration, dict) else None
     notes = []
-    if not isinstance(raw, list):
+    if not isinstance(raw, list) or not raw:
         return [], ["objectives_missing"]
     objectives = []
+    seen = set()
     for index, item in enumerate(raw[:MAX_OBJECTIVES]):
         parsed, reason = _objective_spec(item)
         if parsed is None:
             notes.append(f"objective[{index}]:{reason}")
-            continue
-        objectives.append(parsed)
+        elif parsed["id"] in seen:
+            notes.append(f"objective[{index}]:duplicate_id")
+        else:
+            seen.add(parsed["id"])
+            objectives.append(parsed)
     if len(raw) > MAX_OBJECTIVES:
         notes.append("objectives_truncated")
     return objectives, notes
-
-
-def _finite(value):
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return False
-    try:
-        return math.isfinite(value)
-    except OverflowError:
-        return False
 
 
 def _objective_spec(item):
     if not isinstance(item, dict):
         return None, "not_an_object"
     ident = item.get("id")
-    if not isinstance(ident, str) or not ident.strip() or len(ident) > MAX_ID:
+    if not _name(ident):
         return None, "id"
     if item.get("direction") not in DIRECTIONS:
         return None, "direction"
-    threshold = item.get("threshold")
-    if not _finite(threshold):
-        return None, "threshold"
-    if not isinstance(item.get("positive_loss", False), bool):
+    loss = item.get("positive_loss", False)
+    if not isinstance(loss, bool):
         return None, "positive_loss"
-    if item.get("positive_loss") and threshold < 0:
+    threshold = item.get("threshold")
+    if not _number(threshold) or (loss and threshold < 0):
         return None, "threshold"
     unit = item.get("unit")
-    if unit is not None and (not isinstance(unit, str) or not unit.strip() or len(unit) > MAX_ID):
+    if not _name(unit):
         return None, "unit"
     return {
         "id": ident,
         "direction": item["direction"],
         "threshold": threshold,
         "unit": unit,
-        "positive_loss": item.get("positive_loss") is True,
+        "positive_loss": loss,
     }, None
 
 
-def _row(objectives, scenario, declaration, declared_before, declaration_notes):
+def _row(objectives, scenario, declared_before, unknown):
     if not isinstance(scenario, dict):
         return {
             "scenario": None,
@@ -128,33 +161,23 @@ def _row(objectives, scenario, declaration, declared_before, declaration_notes):
             "cost_model": None,
             "verdict": "indeterminate",
             "objectives": [],
-            "unknown": ["scenario"],
+            "unknown": ["scenario", *unknown],
             "survives_required_stress": None,
             "rejected": False,
             "incomplete": True,
         }
-    # A rejected or truncated objective is still part of the declared goal set.
-    results, unknown = [], list(declaration_notes)
-    for field in ("id", "run"):
-        if not isinstance(scenario.get(field), str) or not scenario[field].strip():
-            unknown.append(field)
+    results = []
     for objective in objectives:
         outcome = _objective(objective, scenario)
         results.append(outcome)
         unknown.extend(outcome["unknown"])
-    date_note = _date_gap(scenario)
-    if date_note:
-        unknown.append(date_note)
-    binding = _binding_gaps(scenario, declaration)
-    unknown.extend(binding)
     stress, stress_unknown, stress_miss = _stress(scenario)
     unknown.extend(stress_unknown)
     rejected = scenario.get("rejected") is True
     incomplete = scenario.get("incomplete") is True
-    if rejected:
-        unknown.append("rejected")
-    if incomplete:
-        unknown.append("incomplete")
+    for flag in ("rejected", "incomplete"):
+        if scenario.get(flag, False) is not False:
+            unknown.append(flag)
     if declared_before is not True:
         for item in results:
             item["met"] = None
@@ -197,7 +220,7 @@ def _objective(objective, scenario):
     unknown = []
     if not present:
         unknown.append(objective["id"])
-    elif not _finite(value) or (objective["positive_loss"] and value < 0):
+    elif not _number(value) or (objective["positive_loss"] and value < 0):
         unknown.append(objective["id"] + ":value")
         value = None
     unit_note = _unit_gap(objective, scenario)
@@ -206,7 +229,7 @@ def _objective(objective, scenario):
     # The number is still scored when it is present. A unit clash stays in
     # ``unknown`` and blocks a pass, but it does not hide a known miss.
     margin = _margin(objective, value) if value is not None else None
-    if margin is not None and not _finite(margin):
+    if margin is not None and not _number(margin):
         unknown.append(objective["id"] + ":margin")
         margin = None
     met = _clears(objective, margin) if margin is not None else None
@@ -236,8 +259,6 @@ def _unit_gap(objective, scenario):
     would name evidence the row does not contain.
     """
     expected = objective["unit"]
-    if expected is None:
-        return None
     metrics = scenario.get("metrics")
     if not isinstance(metrics, dict) or objective["id"] not in metrics:
         return None
@@ -249,40 +270,27 @@ def _unit_gap(objective, scenario):
     return None
 
 
-def _canonical_day(value):
-    if not isinstance(value, str):
-        return False
-    try:
-        return date.fromisoformat(value).isoformat() == value
-    except ValueError:
-        return False
-
-
-def _date_gap(scenario):
-    period = scenario.get("period")
-    as_of = scenario.get("as_of")
-    if not isinstance(period, dict):
-        return "period"
-    start, end = period.get("start"), period.get("end")
-    if not _canonical_day(start) or not _canonical_day(end) or start > end:
-        return "period"
-    if not _canonical_day(as_of) or end > as_of:
-        return "period:as_of"
-    return None
-
-
-def _binding_gaps(scenario, declaration):
-    """A row may be compared only under the conditions the declaration fixed."""
+def _binding_gaps(scenario, declaration, audit_as_of):
+    """Validate both the shared conditions and this row's dated evidence."""
     required = declaration.get("conditions") if isinstance(declaration, dict) else None
     if not isinstance(required, dict):
-        return ["conditions"]
+        required = {}
     gaps = []
-    for field in BINDING_FIELDS:
-        if (
-            field not in required
-            or required[field] is None
-            or scenario.get(field) != required[field]
-        ):
+    period = scenario.get("period")
+    start = parse_date(period.get("start")) if isinstance(period, dict) else None
+    end = parse_date(period.get("end")) if isinstance(period, dict) else None
+    if not start or not end or start >= end or period != required.get("period"):
+        gaps.append("period")
+    as_of = parse_date(scenario.get("as_of"))
+    if not as_of or (audit_as_of is not None and as_of > audit_as_of):
+        gaps.append("as_of")
+    elif end and end > as_of:
+        gaps.append("period:as_of")
+    capital, bound = scenario.get("capital"), required.get("capital")
+    if not _number(capital) or capital <= 0 or not _number(bound) or capital != bound:
+        gaps.append("capital")
+    for field in ("calendar", "cost_model"):
+        if not _name(scenario.get(field)) or scenario[field] != required.get(field):
             gaps.append(field)
     return gaps
 
@@ -315,7 +323,7 @@ def _verdict(results, unknown, declared_before, stress_miss):
     # known to fail is a miss too. Other gaps block a pass without hiding it.
     if any(item["met"] is False for item in results):
         return "unmet"
-    if stress_miss and not unknown:
+    if stress_miss:
         return "unmet"
     if unknown or any(item["met"] is None for item in results):
         return "indeterminate"
@@ -327,37 +335,45 @@ def _stress(scenario):
 
     A case with ``met: false`` is a known miss. A case that does not say is a gap.
     """
-    cases = scenario.get("stress")
-    if cases is None:
+    if "stress" not in scenario:
         return None, [], False
-    if not isinstance(cases, list):
-        return None, ["stress"], False
+    cases = scenario["stress"]
+    if not isinstance(cases, list) or not cases:
+        return False, ["stress"], False
     unknown = []
     known_miss = False
+    ids, runs = set(), set()
     for index, case in enumerate(cases[:MAX_STRESS]):
-        if not isinstance(case, dict) or not isinstance(case.get("met"), bool):
+        # A reported failure is decisive even when the run reference is missing.
+        if isinstance(case, dict) and case.get("met") is False:
+            known_miss = True
+        if (
+            not isinstance(case, dict)
+            or not _name(case.get("id"))
+            or not _name(case.get("run"))
+            or case["id"] in ids
+            or case["run"] in runs
+            or case["run"] == scenario.get("run")
+            or not isinstance(case.get("met"), bool)
+        ):
             unknown.append(f"stress[{index}]")
             continue
-        if case.get("met") is not True:
-            known_miss = True
+        ids.add(case["id"])
+        runs.add(case["run"])
     if len(cases) > MAX_STRESS:
         unknown.append("stress_truncated")
     survives = not known_miss and not unknown
     return survives, unknown, known_miss
 
 
-def _first_failure(declaration, rows):
+def _first_failure(levels, rows):
     """First predeclared stress level that is missing or does not pass.
 
     Levels before it stay listed so a later reversal is not read as a trend.
     A missing level is a gap, not a failure that later levels can skip.
     """
-    levels = declaration.get("stress_levels") if isinstance(declaration, dict) else None
-    if not isinstance(levels, list):
-        return None
     preceding = []
-    for level in levels[:MAX_STRESS]:
-        name = level if isinstance(level, str) else None
+    for name in levels:
         seen = [row for row in rows if row["scenario"] == name]
         if not seen:
             return {"level": name, "reason": "missing", "preceding": preceding}
