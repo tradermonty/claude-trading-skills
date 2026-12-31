@@ -134,6 +134,7 @@ block, size, or execute a trade.
 
 - `skills/crypto-regime-analyzer/references/VALIDATION.md`
 - `skills/crypto-regime-analyzer/references/crypto_regime_methodology.md`
+- `skills/crypto-regime-analyzer/references/funding_unavailable_example.md`
 
 **Scripts:**
 
