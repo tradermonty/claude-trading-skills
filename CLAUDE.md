@@ -328,6 +328,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Theme Detector** | 🟡 Optional | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API |
 | **Trade Hypothesis Ideator** | ❌ Not used | ❌ Not used | ❌ Not used | Hypothesis generation from journal/data inputs; pure calculation |
 | **Trade Performance Coach** | ❌ Not used | ❌ Not used | ❌ Not used | Works from local trader-memory / postmortem / journal records; no network or paid API required |
+| **Trade Signal Monitor** | ❌ Not used | ❌ Not used | ❌ Not used | Offline review of market snapshots, ranked or rules-only decisions and observation times |
 | **Trader Memory Core** | 🟡 Optional | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
 | **Trading Skills Navigator** | ❌ Not used | ❌ Not used | ❌ Not used | Reads local skills-index.yaml + workflows/*.yaml (or bundled snapshot); no network |
 | **Trading Strategy Auditor** | ❌ Not used | ❌ Not used | ❌ Not used | Standard-library CLI that recomputes metrics from local files; works offline; Dated NAV or net-return CSV series, optional fills, episodes and distributions CSV, optional trial ledger, perturbation, replay and sensitivity JSON, and optional upstream reports from backtest-expert, manifoldbt-backtester, data-quality-checker, residual-edge-analyzer and edge-strategy-reviewer; JSON manifest with SHA-256 bindings |

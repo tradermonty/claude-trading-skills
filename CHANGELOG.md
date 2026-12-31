@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `trade-signal-monitor` (experimental) — Keep an intraday watchlist in registration order, review new candidates by strategy and expire stale decisions even when updates stop. Replay changes offline with ranked or rules-only inputs. (#1374)
 - `ai-trade-opportunity-ranker` (experimental) — Rank an intraday watchlist for four setups and see which candidates moved into or out of each review list. Replay recorded judgments offline or opt in to Jev. (#1373)
 - `genetic-strategy-search` (experimental) — Compare genetic and random searches for daily rules using the same trial budget, dates and costs. Inspect failed trials and see how frozen finalists perform on separate validation data. (#1398)
 - `strategy-signal-library` (experimental) — Replay six daily indicators and explain each comparison using the observations available at the decision time. The offline panel keeps late data, missing sessions and warm-up periods distinct from false conditions. (#1397)
