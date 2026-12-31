@@ -1,0 +1,59 @@
+{
+  "fixed_scenario_id": "base",
+  "average_weights": {"a": 0.5, "cash": 0.5},
+  "policies": {
+    "fixed": {
+      "terminal_nav": 982.929375,
+      "terminal_nav_before_costs": 983.25,
+      "turnover_one_way": 0.0326086957,
+      "incremental_cost": 0.375,
+      "cost_drag": 0.320625,
+      "retrospective": false
+    },
+    "hindsight": {
+      "terminal_nav": 998.0436375,
+      "terminal_nav_before_costs": 1001,
+      "turnover_one_way": 0.2954545455,
+      "incremental_cost": 2.99875,
+      "cost_drag": 2.9563625,
+      "retrospective": true
+    },
+    "recorded": {
+      "terminal_nav": 1208.7306,
+      "terminal_nav_before_costs": 1224,
+      "turnover_one_way": 1.25,
+      "incremental_cost": 14.47,
+      "cost_drag": 15.2694,
+      "retrospective": false
+    }
+  },
+  "comparisons": {
+    "recorded_minus_fixed": {
+      "terminal_wealth_difference": 225.801225,
+      "gross_invested": 222.5,
+      "gross_cash": 18.25,
+      "incremental_cost_difference": 14.095,
+      "cost_carry_difference": 0.853775,
+      "residual": 0,
+      "retrospective": false
+    },
+    "hindsight_minus_fixed": {
+      "terminal_wealth_difference": 15.1142625,
+      "gross_invested": 12.5,
+      "gross_cash": 5.25,
+      "incremental_cost_difference": 2.62375,
+      "cost_carry_difference": 0.0119875,
+      "residual": 0,
+      "retrospective": true
+    },
+    "recorded_minus_hindsight": {
+      "terminal_wealth_difference": 210.6869625,
+      "gross_invested": 210,
+      "gross_cash": 13,
+      "incremental_cost_difference": 11.47125,
+      "cost_carry_difference": 0.8417875,
+      "residual": 0,
+      "retrospective": true
+    }
+  }
+}

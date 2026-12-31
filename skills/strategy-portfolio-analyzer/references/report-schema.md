@@ -4,12 +4,13 @@
 
 | File | Content |
 |---|---|
-| `analysis.json` | The report uses sorted keys, two-space indentation and no `NaN`. Computed floats round to 10 decimal places. Positive target and move weights that would round to zero retain their precision. Configured tolerances, risk limits and costs in bps are exact. |
+| `analysis.json` | The report uses sorted keys, two-space indentation and no `NaN`. Computed floats round to 10 decimal places except in `allocation_timing`, which retains full precision. Positive target and move weights that would round to zero retain their precision. Configured tolerances, risk limits and costs in bps are exact. |
 | `analysis.md` | lead summary first, then tables; Markdown only, every user string escaped |
 | `scenarios/<id>_nav.csv` | `date,nav,net_return,nav_before_incremental_costs,incremental_cost,turnover_one_way`; starts with the anchor row. Not auditor input: it carries both `nav` and `net_return` |
 | `audit_trail/<id>_weights.csv` | one row per date and phase (`funding`, `drift`, `rebalance`): NAV before and after, cost, turnover, the weight and the trade of every sleeve |
 | `returns_correlation.csv`, `rolling_correlation.csv`, `overlap_matrix.csv` | matrices; `unknown` and `undefined` are explicit |
 | `holdings_detail.json` | only with `--holdings-detail`: private raw snapshot weights |
+| `timing/` | four CSV files only with [allocation timing](#allocation-timing) |
 
 `--audit-trail auto` (default) writes the audit trail unless scenarios x dates x sleeves exceeds 2,000,000, in which case the report says `skipped_above_threshold`. `always` and `never` override. More than 10,000,000 cells is rejected (`analysis_too_large`).
 
@@ -19,7 +20,7 @@ Ordering: every list and every CSV column that names strategies follows the mani
 
 ## Report (`strategy_portfolio_analysis_report` 1.0)
 
-Top-level keys: `schema`, `schema_version`, `analysis_id`, `manifest_sha256`, `as_of`, `currency`, `initial_capital`, `window`, `alignment`, `strategies`, `assumptions`, `scenarios`, `redundancy`, `audit_trail`, `selection`, `notes`, `findings`, `summary`, and `generated_at` when requested.
+The top-level keys are `schema`, `schema_version`, `analysis_id`, `manifest_sha256`, `as_of`, `currency`, `initial_capital`, `window`, `alignment`, `strategies`, `assumptions`, `scenarios`, `redundancy`, `audit_trail`, `selection`, `notes`, `findings` and `summary`. The optional keys are [`allocation_timing`](#allocation-timing) and `generated_at`.
 
 - `alignment`: mode, anchor, effective window, `evaluation_cutoff` (the window end: rows dated after it are never evaluated), `aligned_return_days`, calendar kind, periods per year, explained gaps and, for a common window, every exclusion.
 - `strategies[].series`: the rows actually evaluated (`rows`, `first_date`, `last_date`), `evaluated_through`, `rows_in_file` and `rows_ignored_after_cutoff`. The file hash and the CSV structure cover the whole file; gaps, calendar checks and cumulative values cover only the evaluated rows.
@@ -37,6 +38,36 @@ Top-level keys: `schema`, `schema_version`, `analysis_id`, `manifest_sha256`, `a
   - `all` and `both_active` each contain `n`, `correlation` with `value` and `undefined_reason`, and `joint_losses` with three counts, `frequency`, `p_b_neg_given_a_neg` and `p_a_neg_given_b_neg`. Each fraction carries its numerator, denominator and value (null for a zero denominator). See [definitions](analysis-metrics.md#strategy-activity).
 - `findings[]`: `selection_bias`, `tolerance_loosened_retrospectively`, `retrospective_inputs`, `redundant_returns`, `capital_balanced_risk_concentrated`, `risk_limit_breach`, `risk_limit_not_evaluated`, `common_window`.
 - `summary`: `scenario_ids` (predeclared scenarios and the base), then `what_changed`, `what_overlaps`, `cash_and_passive`, `crisis_and_drag`, `limit_breaches`, `missing_evidence` and the fixed footer. `crisis_and_drag` names the comparison counterpart of every line (the cash alternative, otherwise the base). `limit_breaches` lists breach, within-limit and not-evaluated limits apart and never says `no breach` while a limit is not evaluated.
+
+## Allocation timing
+
+Only a manifest with [`allocation_timing`](manifest-schema.md#allocation-timing) adds the top-level `allocation_timing` result and all four `timing/` files, even with `--audit-trail never`. These research diagnostics stay separate from scenario selection and auditor exports.
+
+- `fixed_scenario_id`, `close_utc`, `close_overrides`, `between_changes` and `changes` describe the schedule. Each change includes `t` (aligned date index, anchor 0), `declared_weight_total` (before normalization), normalized `weights` and all three timestamps. Keep these outputs private because they reveal decisions and weights.
+- `averaging` describes how to compute `average_weights`. Take the arithmetic mean of the recorded portfolio's actual weights entering each return interval, including drift and cash. Each interval counts once.
+- `policies` contains `fixed` (predeclared target), `hindsight` (constant average target) and `recorded` (latest recorded target). Each reports `terminal_nav`, `terminal_nav_before_costs`, `turnover_one_way`, `incremental_cost`, `cost_drag` and `retrospective`. Cost drag includes subsequent gains or losses forgone on charges.
+- `comparisons` splits `recorded_minus_fixed` into `hindsight_minus_fixed` (mix) plus `recorded_minus_hindsight` (timing). Each difference uses the first policy minus the second. The average policy and both comparisons involving it carry `retrospective: true` because they use the whole sample.
+
+Reconcile each comparison in the portfolio currency.
+
+```text
+terminal_wealth_difference = gross_invested + gross_cash
+                           - incremental_cost_difference - cost_carry_difference
+                           + residual
+```
+
+The two gross terms use paths before incremental allocation fees. Strategy returns already include internal costs. `incremental_cost_difference` measures fees paid and `cost_carry_difference` captures how those fees changed subsequent gains or losses. Check that the residual is near zero. See [portfolio math](portfolio-math.md) for the calculation.
+
+The timing CSVs retain full precision. Rows start with `date,policy,retrospective` or, for attribution, `date,comparison,retrospective`. The flag is `true` for hindsight and comparisons involving it, `false` otherwise. Replace `{sid}` with each sleeve ID.
+
+| File | Remaining fields |
+|---|---|
+| `timing/nav.csv` | `nav` starts at the declared capital. `nav_post` shows the amount after funding. `net_return` is blank at the anchor and includes opening fees in the first return. `nav_before_incremental_costs` tracks the separate run without allocation fees. |
+| `timing/weights.csv` | `start_weight_{sid}` entering the return interval (blank at the anchor), `end_weight_{sid}` after any closing rebalance |
+| `timing/turnover.csv` | `phase`, `turnover_one_way`, `incremental_cost`, signed amount `trade_{sid}` and fee `cost_{sid}` on each leg |
+| `timing/attribution.csv` | `gross_invested`, `gross_cash`, `incremental_cost_difference`, `cost_carry_difference`, daily `wealth_change_difference`, cumulative `wealth_difference`, `residual` and each sleeve's gross contribution difference `gross_pnl_{sid}` |
+
+Compare `wealth_difference` with the difference in `nav_post` on the same date. At the anchor this includes opening costs even though both reported `nav` values still equal starting capital. Include the anchor once when summing daily contributions.
 
 ## Privacy
 

@@ -131,10 +131,39 @@ To use your own records, add an optional `activity` object to the manifest. Set 
 
 Check that the counts for both active, A only, B only, both idle and unknown add up to all aligned dates. If either flag is missing, the date counts as unknown and stays in the full sample. The comparison keeps net returns as supplied, including idle cash income, and excludes pairs involving the separate cash sleeve. The existing full-period analysis stays unchanged.
 
+### Did the timing of allocation changes help after costs?
+
+Replay two fictional intervals starting with USD 1,000. Strategy `a` gains 20% and then loses 20%. Cash earns 0% and then 2%. Moving money into or out of `a` costs 1% of the amount traded. All three portfolios start from the same 75/25 mix and can rebalance at the same daily closes.
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze \
+  --manifest skills/strategy-portfolio-analyzer/assets/examples/allocation-timing/manifest.json \
+  --output-dir reports/
+```
+
+| Policy | Target for `a` and cash | Terminal NAV (USD) |
+|---|---|---:|
+| `fixed` | Predeclared 75/25 | 982.93 |
+| `hindsight` | Retrospective average 50/50 | 998.04 |
+| `recorded` | 100/0, then 0/100 at the February 6 close | 1,208.73 |
+
+The recorded portfolio earns the return on `a` through February 6, pays $11.97 to switch at the close and earns cash income in the next interval. It finishes **$225.80** above the fixed portfolio. Calculated before rounding, the average mix beats the fixed mix by $15.11 and the recorded path beats the average mix by $210.69. The average uses actual weights entering each interval, including drift and cash. It was knowable only afterward, so this split cannot establish repeatable timing skill.
+
+To replay your own records, add `allocation_timing` to the manifest.
+
+- Name a predeclared `fixed_scenario_id` and set `provenance.scenarios.fixed_before_outcomes` to `true` only with supporting records.
+- Supply all weights at the aligned starting close and each change. Check `information_cutoff <= decision_at <= effective_at` in UTC. The effective time must match `close_utc` or that date's `close_overrides` entry at a scheduled close with a return still to come.
+- Set `between_changes` to `rebalance_to_last_target`. Each portfolio restores its latest target at every scheduled rebalance.
+
+Read `allocation_timing.comparisons` in `analysis.json`. In `recorded_minus_fixed`, the invested sleeve contributes $222.50 and cash adds $18.25 before allocation costs. After extra fees and their effect on later returns, the difference in dollars is `222.50 + 18.25 − 14.095 − 0.853775 = 225.801225`. Check that the residual is near zero.
+
+The four files under `timing/` trace NAV, weights, turnover and attribution even with `--audit-trail never`. Keep these records private. They are for offline research and stay outside the auditor export.
+
 ## 6. Understanding the Output
 
 - `analysis.md`: the lead summary covers predeclared scenarios only, in this order: what changed, what overlaps, cash and passive comparison, crisis benefit and normal-period drag, limit breaches, missing evidence.
-- `analysis.json`: the full report, sorted keys, floats rounded to 10 decimals.
+- `analysis.json`: the full report with sorted keys. Most results round to 10 decimal places. The optional `allocation_timing` section keeps full precision.
 - `scenarios/<id>_nav.csv`: net NAV, net return, NAV before incremental costs, cost and turnover per date.
 - `audit_trail/<id>_weights.csv`: weights, trades, costs per date and phase.
 - Correlation and overlap matrices as CSV.

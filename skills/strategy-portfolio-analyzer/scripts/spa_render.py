@@ -250,6 +250,54 @@ def _assumptions(report):
     return lines
 
 
+def _timing(block):
+    weights = ", ".join(
+        f"{escape_cell(sid)} {pct(w)}" for sid, w in block["average_weights"].items()
+    )
+    lines = [
+        "## Allocation timing",
+        "",
+        f"Fixed scenario **{escape_cell(block['fixed_scenario_id'])}**. "
+        "Changes at a close first earn the next interval's return.",
+        "",
+        f"Average weights: {weights}. {block['averaging']}",
+        "",
+        "**Retrospective only.** The hindsight mix and both comparisons using it "
+        "require the full history. They cannot establish prospective performance.",
+        "",
+        "| Policy | Terminal NAV | Before allocation fees | One-way turnover | Fees | Cost drag |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for name, p in block["policies"].items():
+        lines.append(
+            f"| {name} | {_num(p['terminal_nav'])} | {_num(p['terminal_nav_before_costs'])} "
+            f"| {pct(p['turnover_one_way'])} | {_num(p['incremental_cost'])} "
+            f"| {_num(p['cost_drag'])} |"
+        )
+    lines += [
+        "",
+        "Wealth difference equals invested P&L plus cash P&L, less fees and "
+        "the subsequent return forgone on fees, plus the residual. Sleeve returns "
+        "already include internal costs.",
+        "",
+        "| Comparison | Wealth difference | Invested | Cash | Fees | Fee carry | Residual |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for key, label in (
+        ("recorded_minus_fixed", "Total (recorded − fixed)"),
+        ("hindsight_minus_fixed", "Mix (hindsight − fixed)"),
+        ("recorded_minus_hindsight", "Timing (recorded − hindsight)"),
+    ):
+        c = block["comparisons"][key]
+        lines.append(
+            f"| {label} | {_num(c['terminal_wealth_difference'])} "
+            f"| {_num(c['gross_invested'])} | {_num(c['gross_cash'])} "
+            f"| {_num(c['incremental_cost_difference'])} | {_num(c['cost_carry_difference'])} "
+            f"| {c['residual']:.3g} |"
+        )
+    return lines + ["", "See `timing/attribution.csv` for unrounded daily differences.", ""]
+
+
 def render_markdown(report):
     out = ["# Strategy portfolio analysis", "", "> " + SM.FOOTER, ""]
     out += _lead(report)
@@ -258,6 +306,8 @@ def render_markdown(report):
     out += _redundancy(report)
     if "activity" in report["redundancy"]:
         out += _activity(report["redundancy"]["activity"])
+    if "allocation_timing" in report:
+        out += _timing(report["allocation_timing"])
     out += _risk(report)
     out += _findings(report)
     out += _assumptions(report)
