@@ -1818,6 +1818,30 @@
       "timeframe": "research"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Strategy Signal Library",
+      "id": "strategy-signal-library",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Evaluate six daily indicators and their conditions using only data available at each decision. Trace the source bars and explain why a result is true, false or unknown.",
+      "timeframe": "research"
+    },
+    {
       "category": "trade-planning",
       "difficulty": "intermediate",
       "display_name": "Technical Analyst",

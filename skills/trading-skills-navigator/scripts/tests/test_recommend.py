@@ -216,6 +216,43 @@ def test_research_request_without_backtest_execution_has_no_capability_note(
 @pytest.mark.parametrize(
     "query",
     [
+        "strategy-signal-library",
+        "Strategy Signal Library for my backtest",
+        "Can I evaluate point-in-time signals from daily OHLCV without API keys?",
+        "判断時点のシグナルを日足から検証したい",
+        "日足のシグナルを検証したい",
+    ],
+)
+def test_signal_library_routes_to_standalone_research_only(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert result == recommend(query, bundled_metadata)
+    assert result["primary_workflow"] is None
+    assert result["honest_gap"] is True
+    assert result["goal_match"]["runnability"] == "unshipped"
+    assert result["skillset"]["id"] == "strategy-research"
+    assert result["skillset"]["manifest"] is None
+    assert not any(result["setup_bundle"].values())
+    assert [s["id"] for s in result["suggested_skills"]] == ["strategy-signal-library"]
+    assert result["suggested_skills"][0]["status"] == "experimental"
+    assert result["operational_roles"] == {"strategy-signal-library": {"type": "research_only"}}
+    assert "OHLCV" in result["note"]
+    assert "strategy-signal-library" in render_text(result)
+
+
+def test_signal_library_missing_from_snapshot_does_not_suggest_other_skills(
+    repo_metadata: dict[str, Any],
+) -> None:
+    skills = [s for s in repo_metadata["skills"] if s["id"] != "strategy-signal-library"]
+    result = recommend("strategy-signal-library", {**repo_metadata, "skills": skills})
+    assert result["suggested_skills"] == []
+    assert "unavailable" in result["note"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
         "research-shadow-monitoring",
         "Monitor my forward test after a backtest",
         "バックテスト後のシャドー観測を確認したい",

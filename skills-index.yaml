@@ -2605,6 +2605,35 @@ skills:
   - journal_events
   - strategy_sensitivity_evidence
   workflows: []
+- id: strategy-signal-library
+  display_name: Strategy Signal Library
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Evaluate six daily indicators and their conditions using only data available at each decision.
+    Trace the source bars and explain why a result is true, false or unknown.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Blueprint features, dated OHLCV, session calendar and decision times
+  inputs:
+  - strategy_blueprint_json
+  - daily_ohlcv
+  - session_grid
+  - signal_conditions
+  outputs:
+  - signal_catalog
+  - signal_panel
+  - signal_coverage
+  workflows: []
 - id: technical-analyst
   display_name: Technical Analyst
   category: trade-planning

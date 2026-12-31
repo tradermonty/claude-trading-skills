@@ -82,6 +82,7 @@ strategy-pivot-designer,smoke,detect_stagnation.py --help,,unavailable,
 strategy-portfolio-analyzer,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
 strategy-research-journal,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
 strategy-robustness-tester,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
+strategy-signal-library,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
 technical-analyst,smoke,check_weekly_price_action.py --help,,unavailable,
 theme-detector,smoke,theme_detector.py --help,,unavailable,
 trade-hypothesis-ideator,smoke,run_hypothesis_ideator.py --help,test_ideator_extracts_fictional_journal_evidence + test_ideator_recomputes_priority_from_fictional_card,excluded-personal,

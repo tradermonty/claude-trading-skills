@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `strategy-signal-library` (experimental) — Replay six daily indicators and explain each comparison using the observations available at the decision time. The offline panel keeps late data, missing sessions and warm-up periods distinct from false conditions. (#1397)
 - `strategy-robustness-tester` (experimental) — Check whether a strategy still beats the same benchmark when parameters change, fills arrive late, prices vary or entries occur at random. Track missing reruns and export eligible parameter and delay comparisons for the auditor’s A7 check. (#1396)
 - `portfolio-complement-search` (experimental) — Compare additions to a fixed portfolio against the original allocation, cash and passive alternatives after costs. Inspect every trial and freeze one combination for independent evaluation (#1395).
 - `strategy-portfolio-analyzer` can compare a recorded allocation history with a predeclared mix and a retrospective average. Four optional tables show how invested returns, cash and trading costs explain the difference in terminal wealth. (#1364)
