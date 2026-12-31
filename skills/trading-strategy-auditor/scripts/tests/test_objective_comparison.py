@@ -273,3 +273,50 @@ def test_markdown_shows_the_signed_margin_and_the_first_gap():
     assert "data-objective-verdict" in page
     assert render._md_objectives({}) == []
     assert render._html_objectives({}) == []
+
+
+def test_one_malformed_or_truncated_goal_blocks_a_passing_row():
+    passing = _scenario("passes_visible_goals", ret=0.2, drawdown=0.05)
+    for goals in (
+        OBJECTIVES + [{"id": "missing_direction", "threshold": 0.9}],
+        OBJECTIVES + [dict(OBJECTIVES[0], id="other", threshold=float("inf"))],
+        [dict(OBJECTIVES[0], id=str(i)) for i in range(21)],
+    ):
+        passing["metrics"].update({str(i): 1 for i in range(20)})
+        passing["units"].update({str(i): "ratio" for i in range(20)})
+        report = _compare([passing], objectives=goals)
+        assert report["meeting_all"] == 0
+        assert report["rows"][0]["verdict"] == "indeterminate"
+        assert report["rows"][0]["unknown"]
+        assert report["notes"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"run": " "},
+        {"as_of": None},
+        {"as_of": "2024-9-01"},
+        {"as_of": "2024-12-32"},
+        {"metrics": {"return": 0.2, "drawdown": -0.9}},
+        {"metrics": {"return": float("inf"), "drawdown": 0.05}},
+        {"stress": [{"met": None}]},
+    ],
+)
+def test_missing_or_invalid_evidence_cannot_meet_all_objectives(change):
+    case = _scenario("case", ret=0.2, drawdown=0.05)
+    case.update(change)
+    report = _compare([case])
+    assert report["rows"][0]["verdict"] == "indeterminate"
+    assert report["meeting_all"] == 0
+    assert report["rows"][0]["unknown"]
+
+
+def test_binding_fields_cannot_be_omitted_on_both_sides():
+    case = _scenario("missing_cost_model", ret=0.2, drawdown=0.05)
+    del case["cost_model"]
+    conditions = dict(CONDITIONS)
+    del conditions["cost_model"]
+    report = _compare([case], conditions=conditions)
+    assert report["rows"][0]["verdict"] == "indeterminate"
+    assert "cost_model" in report["rows"][0]["unknown"]

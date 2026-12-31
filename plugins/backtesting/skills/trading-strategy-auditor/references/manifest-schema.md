@@ -85,6 +85,8 @@ If selecting this window after seeing the results, set `claim.provenance.stress_
 
 `direction` is `at_least`, `at_most`, `above` or `below`. A threshold must be a finite number. `positive_loss` treats the metric as a loss, so a smaller drawdown has more headroom. `declared_before_results` must be true for any row to pass. Set it to false when an objective was added after the results were seen. Each scenario names its own `run`. `conditions` are the shared period, capital, calendar and cost model. A row that differs is indeterminate. `stress_levels` is the predeclared order. The report names the first level that is missing or does not pass. See the [verdict rules](audit-checklist.md#optional-objective-comparison).
 
+Use nonblank strings for each scenario's `id` and `run`, and calendar dates in `YYYY-MM-DD` format for the period and `as_of`. Provide all four shared conditions. A metric marked `positive_loss` uses a nonnegative loss amount. A malformed objective or a list longer than 20 objectives prevents a pass even if every displayed threshold is met. Each required stress case needs a boolean `met` value.
+
 ## `claim`
 
 | Field | Allowed values |

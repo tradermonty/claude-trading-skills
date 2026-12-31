@@ -13,6 +13,9 @@ objective does not authorize trading.
 
 from __future__ import annotations
 
+import math
+from datetime import date
+
 DIRECTIONS = ("at_least", "at_most", "above", "below")
 VERDICTS = ("met", "unmet", "indeterminate")
 BINDING_FIELDS = ("period", "capital", "calendar", "cost_model")
@@ -28,7 +31,7 @@ def compare_objectives(declaration, scenarios):
     declared_before = _declared_before(declaration)
     rows = []
     for scenario in _scenarios(scenarios):
-        rows.append(_row(objectives, scenario, declaration, declared_before))
+        rows.append(_row(objectives, scenario, declaration, declared_before, declaration_notes))
     meeting = 0
     for row in rows:
         if row["verdict"] == "met":
@@ -78,6 +81,15 @@ def _objectives(declaration):
     return objectives, notes
 
 
+def _finite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _objective_spec(item):
     if not isinstance(item, dict):
         return None, "not_an_object"
@@ -87,7 +99,11 @@ def _objective_spec(item):
     if item.get("direction") not in DIRECTIONS:
         return None, "direction"
     threshold = item.get("threshold")
-    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
+    if not _finite(threshold):
+        return None, "threshold"
+    if not isinstance(item.get("positive_loss", False), bool):
+        return None, "positive_loss"
+    if item.get("positive_loss") and threshold < 0:
         return None, "threshold"
     unit = item.get("unit")
     if unit is not None and (not isinstance(unit, str) or not unit.strip() or len(unit) > MAX_ID):
@@ -101,7 +117,7 @@ def _objective_spec(item):
     }, None
 
 
-def _row(objectives, scenario, declaration, declared_before):
+def _row(objectives, scenario, declaration, declared_before, declaration_notes):
     if not isinstance(scenario, dict):
         return {
             "scenario": None,
@@ -117,7 +133,11 @@ def _row(objectives, scenario, declaration, declared_before):
             "rejected": False,
             "incomplete": True,
         }
-    results, unknown = [], []
+    # A rejected or truncated objective is still part of the declared goal set.
+    results, unknown = [], list(declaration_notes)
+    for field in ("id", "run"):
+        if not isinstance(scenario.get(field), str) or not scenario[field].strip():
+            unknown.append(field)
     for objective in objectives:
         outcome = _objective(objective, scenario)
         results.append(outcome)
@@ -177,7 +197,7 @@ def _objective(objective, scenario):
     unknown = []
     if not present:
         unknown.append(objective["id"])
-    elif isinstance(value, bool) or not isinstance(value, (int, float)):
+    elif not _finite(value) or (objective["positive_loss"] and value < 0):
         unknown.append(objective["id"] + ":value")
         value = None
     unit_note = _unit_gap(objective, scenario)
@@ -186,6 +206,9 @@ def _objective(objective, scenario):
     # The number is still scored when it is present. A unit clash stays in
     # ``unknown`` and blocks a pass, but it does not hide a known miss.
     margin = _margin(objective, value) if value is not None else None
+    if margin is not None and not _finite(margin):
+        unknown.append(objective["id"] + ":margin")
+        margin = None
     met = _clears(objective, margin) if margin is not None else None
     return {
         "id": objective["id"],
@@ -226,15 +249,24 @@ def _unit_gap(objective, scenario):
     return None
 
 
+def _canonical_day(value):
+    if not isinstance(value, str):
+        return False
+    try:
+        return date.fromisoformat(value).isoformat() == value
+    except ValueError:
+        return False
+
+
 def _date_gap(scenario):
     period = scenario.get("period")
     as_of = scenario.get("as_of")
     if not isinstance(period, dict):
         return "period"
-    end = period.get("end")
-    if not isinstance(end, str):
+    start, end = period.get("start"), period.get("end")
+    if not _canonical_day(start) or not _canonical_day(end) or start > end:
         return "period"
-    if isinstance(as_of, str) and end > as_of:
+    if not _canonical_day(as_of) or end > as_of:
         return "period:as_of"
     return None
 
@@ -243,12 +275,14 @@ def _binding_gaps(scenario, declaration):
     """A row may be compared only under the conditions the declaration fixed."""
     required = declaration.get("conditions") if isinstance(declaration, dict) else None
     if not isinstance(required, dict):
-        return []
+        return ["conditions"]
     gaps = []
     for field in BINDING_FIELDS:
-        if field not in required:
-            continue
-        if scenario.get(field) != required[field]:
+        if (
+            field not in required
+            or required[field] is None
+            or scenario.get(field) != required[field]
+        ):
             gaps.append(field)
     return gaps
 
@@ -301,7 +335,7 @@ def _stress(scenario):
     unknown = []
     known_miss = False
     for index, case in enumerate(cases[:MAX_STRESS]):
-        if not isinstance(case, dict) or "met" not in case:
+        if not isinstance(case, dict) or not isinstance(case.get("met"), bool):
             unknown.append(f"stress[{index}]")
             continue
         if case.get("met") is not True:
