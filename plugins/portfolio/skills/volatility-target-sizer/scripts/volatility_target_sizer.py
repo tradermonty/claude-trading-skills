@@ -19,6 +19,7 @@ import math
 import sys
 from typing import NoReturn
 
+import asymmetric_sizing
 import csv_input
 import report as rpt
 import vol_target_core as core
@@ -95,6 +96,47 @@ def _add_common(p: argparse.ArgumentParser, required_group: argparse._ArgumentGr
     p.add_argument("--output-dir", default="reports/", help="Directory for reports")
 
 
+def _add_asymmetric(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--benchmark-csv", required=True, help="Dated adjusted closes (date,close)")
+    p.add_argument("--strategy-csv", required=True, help="Dated strategy NAV (date,nav)")
+    p.add_argument(
+        "--nav-basis",
+        choices=("unitized", "no-external-flows"),
+        required=True,
+        help="NAV already neutralizes deposits and withdrawals, or none occurred",
+    )
+    p.add_argument("--as-of", required=True, help="Required closing session YYYY-MM-DD")
+    p.add_argument("--next-open", required=True, help="Next session open in ISO format with offset")
+    p.add_argument(
+        "--prior-weight", required=True, type=finite_float, help="Previous posted weight"
+    )
+    p.add_argument("--benchmark-lookback", required=True, type=int, help="Returns for increases")
+    p.add_argument("--strategy-lookback", required=True, type=int, help="Returns for reductions")
+    p.add_argument(
+        "--benchmark-target-vol",
+        required=True,
+        type=finite_float,
+        help="Annual target for increases",
+    )
+    p.add_argument(
+        "--strategy-target-vol", required=True, type=finite_float, help="Annual target for cuts"
+    )
+    p.add_argument(
+        "--periods-per-year", required=True, type=int, help="Common annualization periods"
+    )
+    p.add_argument("--cap", required=True, type=finite_float, help="Maximum weight")
+    p.add_argument(
+        "--band", required=True, type=finite_float, help="No-trade band in weight points"
+    )
+    p.add_argument(
+        "--max-gap-days",
+        type=int,
+        default=core.EQUITY_DEFAULT_MAX_GAP_DAYS,
+        help="Reject wider calendar gaps in either window (default 5)",
+    )
+    p.add_argument("--output-dir", default="reports/", help="Directory for research reports")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(
         description=(
@@ -129,6 +171,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     port.add_argument("--holdings", help="Current weights per asset, e.g. SPY=0.55,TLT=0.30")
     port.add_argument("--posted-scale", type=finite_float, help="Your recorded posted scale k")
+    _add_asymmetric(
+        sub.add_parser(
+            "asymmetric",
+            help="Research only: benchmark increases and strategy cuts",
+            allow_abbrev=False,
+        )
+    )
     return parser
 
 
@@ -209,6 +258,17 @@ def run_portfolio(args: argparse.Namespace) -> list[str]:
     )
 
 
+def run_asymmetric(args: argparse.Namespace) -> list[str]:
+    report = asymmetric_sizing.build_report(args)
+    return _emit(
+        args,
+        "asymmetric",
+        report["execution"]["signal_date"],
+        report,
+        rpt.render_asymmetric_markdown(report),
+    )
+
+
 def _emit(
     args: argparse.Namespace, mode: str, signal_date: str, report: dict, markdown: str
 ) -> list[str]:
@@ -220,7 +280,8 @@ def _emit(
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        paths = run_single(args) if args.mode == "single" else run_portfolio(args)
+        runners = {"single": run_single, "portfolio": run_portfolio, "asymmetric": run_asymmetric}
+        paths = runners[args.mode](args)
     except SizingError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

@@ -312,3 +312,22 @@ def test_price_attempts_present_on_early_exits(tmp_path, monkeypatch):
 )
 def test_status_code_for_error_is_static(error, expected):
     assert analyzer._status_code_for_error(error) == expected
+
+
+@pytest.mark.parametrize("value", ["2026-7-10", "20260710", "2026/07/10", "2026-13-01", ""])
+def test_as_of_must_be_a_zero_padded_date(value, monkeypatch, capsys):
+    # The cutoff compares strings: "2026-07-31" is not after "2026-7-10".
+    monkeypatch.setattr(
+        sys, "argv", ["analyze_news_reaction.py", "--symbol", "NQ", "--as-of", value]
+    )
+    with pytest.raises(SystemExit) as exc:
+        analyzer.parse_arguments()
+    assert exc.value.code == 2
+    assert "argument --as-of: must be zero-padded YYYY-MM-DD" in capsys.readouterr().err
+
+
+def test_valid_and_default_as_of_are_kept(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["analyze_news_reaction.py", "--symbol", "NQ"])
+    assert analyzer.parse_arguments().as_of == date.today().isoformat()
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--as-of", AS_OF])
+    assert analyzer.parse_arguments().as_of == AS_OF
