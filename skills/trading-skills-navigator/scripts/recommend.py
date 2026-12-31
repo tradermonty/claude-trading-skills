@@ -1817,6 +1817,16 @@ def _build_sizing_gap(
     return suggested, note
 
 
+def _gap_skillset(
+    matched: Persona | None, category: str, skillsets: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
+    # The research bundle serves a different workflow. An explicit signal
+    # request should suggest just the standalone skill, even if a bundle exists.
+    if matched is not None and matched.name == "strategy-researcher":
+        return _skillset(category, frozenset(), {})
+    return _skillset(category, frozenset(skillsets), skillsets)
+
+
 def _build_honest_gap_suggestions(
     matched: Persona | None,
     gap_category: str,
@@ -2018,12 +2028,7 @@ def recommend(
         suggested, note = _build_honest_gap_suggestions(
             matched, gap_category, norm, metadata, skills_by_id, rationale
         )
-        # The existing research bundle covers a different workflow. This
-        # explicit signal request should install just the standalone skill.
-        if matched is not None and matched.name == "strategy-researcher":
-            gap_skillset = _skillset(gap_category, frozenset(), {})
-        else:
-            gap_skillset = _skillset(gap_category, skillset_ids, skillsets_by_id)
+        gap_skillset = _gap_skillset(matched, gap_category, skillsets_by_id)
         operational_roles = _operational_role_map(
             [skill["id"] for skill in suggested], skills_by_id
         )
