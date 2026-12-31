@@ -18,7 +18,7 @@ concrete recommendation: which **workflow** to run, which **skillset**
 (skills-index category) it belongs to, the **API requirement**, and the
 **setup path** for Claude Web App or Claude Code.
 
-A new user faces 99 skills + 15 workflows with no router. This skill is that
+A new user faces 100 skills + 15 workflows with no router. This skill is that
 router. It is **deterministic** — a Python recommender (`scripts/recommend.py`)
 consumes the repo metadata; this SKILL.md narrates the result conversationally.
 
@@ -132,6 +132,11 @@ Parse the JSON and explain, in the user's language:
   `trade-hypothesis-ideator` as a separate, optional skill to invoke directly.
   Keep the workflow recommendation and setup bundle unchanged. This option
   does not run a backtest, export strategy YAML, or place orders.
+- **Historical signal checks** — when `suggested_skills` includes
+  `strategy-signal-library`, explain how to use this experimental research
+  skill directly. It checks daily conditions at the recorded decision time
+  and explains unavailable inputs. Keep the separate research workflow out
+  of this installation path.
 - **Position-sizing requests** — when `goal_match.persona` is
   `position-sizing-calculator`, present the top standalone calculator(s) in
   `suggested_skills` without inventing a workflow. On ambiguous sizing queries,

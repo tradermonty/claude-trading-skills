@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全99個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全100個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -129,6 +129,7 @@ permalink: /ja/skill-catalog/
 | `strategy-portfolio-analyzer` | `research_only` | — |
 | `strategy-research-journal` | `workflow_step` | — |
 | `strategy-robustness-tester` | `research_only` | — |
+| `strategy-signal-library` | `research_only` | — |
 | `technical-analyst` | `workflow_step` | — |
 | `theme-detector` | `workflow_step` | — |
 | `trade-hypothesis-ideator` | `workflow_step` | — |
@@ -274,6 +275,7 @@ permalink: /ja/skill-catalog/
 | **[Portfolio Ledger Reconciler]({{ '/ja/skills/portfolio-ledger-reconciler/' | relative_url }})** | 約定・受渡・株式分割・配当などの記録から日々の現金残高、保有数量、純資産額を再計算します。別の記録と初めて食い違った日と項目を特定し、関連する取引や処理を示します。 | <span class="badge badge-free">API不要</span> |
 | **[Strategy Ablation Analyzer]({{ '/ja/skills/strategy-ablation-analyzer/' | relative_url }})** | 各ルールがコスト控除後のリターンと最大ドローダウンに与える影響を測ります。ルール同士の相互作用を調べ、現金保有や投資比率をそろえた場合と比較します。 | <span class="badge badge-free">API不要</span> |
 | **[Strategy Robustness Tester]({{ '/ja/skills/strategy-robustness-tester/' | relative_url }})** | 戦略のパラメータを少し変えたり、約定を遅らせたりしたときに、同じベンチマークに対する優位性が逆転するかを調べます。価格にノイズを加えた場合やエントリー時点を無作為に変えた場合も比較し、未検証の条件を示します。試験版です。 | <span class="badge badge-free">API不要</span> |
+| **[Strategy Signal Library]({{ '/ja/skills/strategy-signal-library/' | relative_url }})** | 判断時点で入手できた日足データを使い、6種類の指標を検証します。高値更新や出来高の条件、指標の交差を判定し、データ不足や到着遅れで判定できない理由も示します。試験版です。 | <span class="badge badge-free">API不要</span> |
 | **[Forward Test Designer]({{ '/ja/skills/forward-test-designer/' | relative_url }})** | フォワードテストを始める前に計画を作ります。必要な独立した取引数と期間を見積もり、誤検出率と検出力を乱数シード固定のシミュレーションで確かめ、中間確認の時期と終了条件をハッシュ付きの計画に残します。観測や発注は始めません。 | <span class="badge badge-free">API不要</span> |
 | **[Start Date Risk Analyzer]({{ '/ja/skills/start-date-risk-analyzer/' | relative_url }})** | 運用開始月ごとに3・6・12か月後の純損益、最大ドローダウン、元本回復までの期間を比較します。継続運用中の戦略の履歴と新規口座ごとの再現結果を分けて集計します。試験版です。 | <span class="badge badge-free">API不要</span> |
 | **[Trading Strategy Auditor]({{ '/ja/skills/trading-strategy-auditor/' | relative_url }})** | 完了したバックテストをフォワードテストの前に監査。証拠ファイルを SHA-256 で実行に結び付け、日次の NAV またはリターン系列から指標を再計算し、研究上の処分を 1 つ出力する（INVALID_BACKTEST、INSUFFICIENT_EVIDENCE、ARCHIVE、HOLD、SHADOW_REVIEW_CANDIDATE）。ベータ版。SHADOW_REVIEW_CANDIDATE には完全で事前宣言された証拠が必要なため、実行の多くは INSUFFICIENT_EVIDENCE か HOLD で終わる。実取引は承認しない | <span class="badge badge-free">API不要</span> |
@@ -349,6 +351,7 @@ permalink: /ja/skill-catalog/
 - **[Portfolio Ledger Reconciler]({{ '/ja/skills/portfolio-ledger-reconciler/' | relative_url }})** - シミュレーション口座の現金・保有数量・純資産額が初めて食い違った日を調べる
 - **[Strategy Ablation Analyzer]({{ '/ja/skills/strategy-ablation-analyzer/' | relative_url }})** - 資金とコストの条件をそろえ、各ルールの有無で戦略の成績がどう変わるか確認する
 - **[Strategy Robustness Tester]({{ '/ja/skills/strategy-robustness-tester/' | relative_url }})** - 条件を少し変えると、同じベンチマークに対する戦略の優位性が逆転するか調べる
+- **[Strategy Signal Library]({{ '/ja/skills/strategy-signal-library/' | relative_url }})** - 判断時点で入手できたデータだけで日足の条件が成立したか確かめる
 - **[Forward Test Designer]({{ '/ja/skills/forward-test-designer/' | relative_url }})** - フォワードテストに必要な期間と終了条件を決める
 - **[Start Date Risk Analyzer]({{ '/ja/skills/start-date-risk-analyzer/' | relative_url }})** - 運用開始月によって、初年度に損失が出た割合や元本回復までの期間がどう変わるかを調べる
 - **[Strategy Research Journal]({{ '/ja/skills/strategy-research-journal/' | relative_url }})** - 全試行、改訂、却下、ホールドアウト閲覧を追記専用で記録
@@ -376,6 +379,7 @@ permalink: /ja/skill-catalog/
 | Trading Strategy Auditor | - | - | - |
 | Strategy Research Journal | - | - | - |
 | Strategy Robustness Tester | - | - | - |
+| Strategy Signal Library | - | - | - |
 | Backtest Expert | - | - | - |
 | Breadth Chart Analyst | - | - | - |
 | Breakout Breadth Analyzer | 任意 | - | - |

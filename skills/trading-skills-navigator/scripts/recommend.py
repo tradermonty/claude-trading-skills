@@ -536,6 +536,15 @@ _SHADOW_MONITORING_TERMS = (
     "フォワードテストの監視",
 )
 
+_SIGNAL_LIBRARY_TERMS = (
+    "strategy-signal-library",
+    "strategy signal library",
+    "point-in-time signal",
+    "point in time signal",
+    "判断時点のシグナル",
+    "日足のシグナルを検証",
+)
+
 
 PERSONAS: tuple[Persona, ...] = (
     # Q7 — honest gap: short / advanced-satellite strategies.
@@ -575,6 +584,7 @@ PERSONAS: tuple[Persona, ...] = (
         name="strategy-researcher",
         any_terms=(
             *_SHADOW_MONITORING_TERMS,
+            *_SIGNAL_LIBRARY_TERMS,
             "backtest",
             "back-test",
             "back test",
@@ -1807,6 +1817,16 @@ def _build_sizing_gap(
     return suggested, note
 
 
+def _gap_skillset(
+    matched: Persona | None, category: str, skillsets: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
+    # The research bundle serves a different workflow. An explicit signal
+    # request should suggest just the standalone skill, even if a bundle exists.
+    if matched is not None and matched.name == "strategy-researcher":
+        return _skillset(category, frozenset(), {})
+    return _skillset(category, frozenset(skillsets), skillsets)
+
+
 def _build_honest_gap_suggestions(
     matched: Persona | None,
     gap_category: str,
@@ -1817,6 +1837,15 @@ def _build_honest_gap_suggestions(
 ) -> tuple[list[dict[str, str]], str]:
     if matched is not None and matched.name == "position-sizing-calculator":
         return _build_sizing_gap(norm, skills_by_id, rationale)
+    if matched is not None and matched.name == "strategy-researcher":
+        skill = skills_by_id.get("strategy-signal-library")
+        if not skill or skill["status"] == "deprecated":
+            return [], "Strategy Signal Library is unavailable in the loaded metadata."
+        return [_skill_suggestion(skill)], (
+            "Use strategy-signal-library directly for offline research. Supply blueprint "
+            "features, daily OHLCV, a session calendar, decision times and conditions. "
+            "It explains historical observations without an API key and does not execute a backtest."
+        )
     suggested = sorted(
         (
             _skill_suggestion(s)
@@ -1870,7 +1899,7 @@ def _wants_saved_positions_input(norm: str) -> bool:
 
 
 def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
-    """Keep forward observation distinct from research on historical results."""
+    """Distinguish observation, signal evaluation and research on completed backtests."""
     if any(term in norm for term in _SHADOW_MONITORING_TERMS):
         return replace(
             persona,
@@ -1881,6 +1910,13 @@ def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
             "prior human approval and a registered plan. Run scripts/research_shadow.py "
             "from the repository. This offline review never places or authorizes orders."
         )
+    if any(term in norm for term in _SIGNAL_LIBRARY_TERMS):
+        return replace(
+            persona,
+            primary=None,
+            gap_category="strategy-research",
+            rationale="evaluate historical conditions at the decision time with a standalone skill",
+        ), None
     if any(term in norm for term in ("backtest", "back-test", "back test", "バックテスト")):
         return persona, (
             "This workflow does not execute a backtest. It evaluates metrics "
@@ -1992,7 +2028,7 @@ def recommend(
         suggested, note = _build_honest_gap_suggestions(
             matched, gap_category, norm, metadata, skills_by_id, rationale
         )
-        gap_skillset = _skillset(gap_category, skillset_ids, skillsets_by_id)
+        gap_skillset = _gap_skillset(matched, gap_category, skillsets_by_id)
         operational_roles = _operational_role_map(
             [skill["id"] for skill in suggested], skills_by_id
         )

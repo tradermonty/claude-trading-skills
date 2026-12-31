@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | 実行可能・テストあり | 実行可能・テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 99 | 64 | 18 | 3 | 94 | 94 | 0 |
+| 100 | 64 | 18 | 3 | 95 | 95 | 0 |
 
 「知識のみ」はカタログの分類です。実行可能なスキルにはテストとパッケージ初期化用ファイルを除くPython コードがあります。テストの有無は `scripts/tests/` または `tests/` 直下の `test_*.py` で判定します。合否はこの集計に含めません。
 
@@ -27,7 +27,7 @@ generated: true
 
 - 全体カバレッジ目標: 75.0%
 - 全体カバレッジ下限: 75.0%
-- テストがある実行可能スキルの割合: 100.0% (94/94)
+- テストがある実行可能スキルの割合: 100.0% (95/95)
 - 許容失敗: 0 (目標 0)
 
 ## E2E リプレイ
@@ -43,7 +43,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 54 |
+| オフライン（外部データなし） | 55 |
 
 ## ベータパイプライン
 
@@ -157,6 +157,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | ベータ | はい | はい | 94.5% |
 | **Strategy Research Journal** (`strategy-research-journal`) | ベータ | はい | はい | 92.0% |
 | **Strategy Robustness Tester** (`strategy-robustness-tester`) | その他 (experimental) | はい | はい | not yet measured |
+| **Strategy Signal Library** (`strategy-signal-library`) | その他 (experimental) | はい | はい | not yet measured |
 | **Technical Analyst** (`technical-analyst`) | 本番 | はい | はい | 79.5% |
 | **Theme Detector** (`theme-detector`) | 本番 | はい | はい | 86.7% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | 本番 | はい | はい | 72.9% |

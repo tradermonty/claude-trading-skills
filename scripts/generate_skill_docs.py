@@ -64,6 +64,7 @@ HAND_WRITTEN = frozenset(
         "strategy-portfolio-analyzer",
         "strategy-research-journal",
         "strategy-robustness-tester",
+        "strategy-signal-library",
         "trading-strategy-auditor",
         "us-market-bubble-detector",
         "us-stock-analysis",

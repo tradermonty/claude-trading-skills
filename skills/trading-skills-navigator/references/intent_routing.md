@@ -37,7 +37,7 @@ otherwise encodes precedence:
 | # | Persona | Trigger gist | Result |
 |---|---|---|---|
 | 1 | `short-strategy-trader` | "short strategies / shorting / parabolic short" | honest gap → `advanced-satellite` |
-| 2 | `strategy-researcher` | "backtest / strategy ideas / shadow monitoring / シャドー観測" | `research-shadow-monitoring` for explicit forward observation, otherwise `strategy-research-pipeline` |
+| 2 | `strategy-researcher` | "backtest / strategy ideas / shadow monitoring / シャドー観測 / point-in-time signals / 判断時点のシグナル" | `research-shadow-monitoring` for forward observation, standalone `strategy-signal-library` for historical signal checks, otherwise `strategy-research-pipeline` |
 | 3 | `shapiro-contrarian-futures-trader` | "COT / Shapiro / crowded futures" | `shapiro-contrarian` |
 | 4 | `no-api-path` | "without API / no subscription / free only" | `market-regime-daily` + {`trade-memory-loop`, `monthly-performance-review`}, force `no_api` |
 | 5 | `stockbee-20pct-researcher` | "20% movers / explosive mover model book" | `stockbee-20pct-study-daily` |
@@ -59,7 +59,8 @@ otherwise encodes precedence:
 **Critical orderings**
 
 - #1/#2 before everything so "short strategies" / "backtest" are not
-  swallowed by accidental keyword overlap. Only #1 remains an honest gap.
+  swallowed by accidental keyword overlap. For #2, explicit forward observation
+  takes priority over signal checks.
 - #1 triggers on short-**selling** phrases ("short strateg", "shorting",
   "go short", "short position"…) and plain requests. It deliberately does
   **not** match "short-term" or "short term", so #6 ("separate long-term
@@ -341,6 +342,11 @@ category, `suggested_skills` = that category's non-deprecated skills
 (id-sorted, `{id, display_name, category, status}`), `honest_gap: true`, and a
 `note` stating the workflow manifest is deferred. Exit code is still `0` — an
 honest gap is a successful, honest recommendation.
+
+For persona #2, explicit requests for `strategy-signal-library` or historical
+point-in-time signal checks have no dedicated workflow. Suggest only this
+experimental research skill when available and leave `setup_bundle` empty.
+The `strategy-research` bundle serves a different workflow.
 
 For persona #19 (`position-sizing-calculator`, `trade-planning`):
 No dedicated sizing workflow ships, so `primary_workflow: null`,

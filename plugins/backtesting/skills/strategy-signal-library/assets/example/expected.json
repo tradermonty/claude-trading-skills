@@ -1,0 +1,47 @@
+{
+  "instrument_id": "DEMO",
+  "session": "2025-03-11",
+  "row_count": 32,
+  "decisions": {
+    "breakout": {
+      "value": 13,
+      "threshold": 12,
+      "state": "TRUE"
+    },
+    "below_channel": {
+      "value": 13,
+      "threshold": 8,
+      "state": "FALSE"
+    },
+    "volume_gt": {
+      "value": 2,
+      "threshold": 2,
+      "state": "FALSE"
+    },
+    "volume_gte": {
+      "value": 2,
+      "threshold": 2,
+      "state": "TRUE"
+    },
+    "sma_cross": {
+      "value": 13,
+      "threshold": 11.5,
+      "state": "TRUE"
+    },
+    "positive_return": {
+      "value": 0.18181818181818182,
+      "threshold": 0,
+      "state": "TRUE"
+    },
+    "rsi_midpoint": {
+      "value": 88.88888888888889,
+      "threshold": 50,
+      "state": "TRUE"
+    },
+    "nonzero_volatility": {
+      "value": 4.387943662671259,
+      "threshold": 0,
+      "state": "TRUE"
+    }
+  }
+}
