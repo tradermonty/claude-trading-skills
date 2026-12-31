@@ -252,6 +252,94 @@ def test_open_signal_can_settle_in_two_snapshots(data, tmp_path):
     )
 
 
+def _add_quiet_session(data, summary, index):
+    advance(data, summary, index)
+    quiet = deepcopy(data["observations"][2])
+    when = data["as_of"][:10]
+    quiet.update(date=when, recorded_at=when + "T22:00:00Z")
+    data["observations"].append(quiet)
+
+
+def _disputed_close(data, root):
+    at_look(data)
+    row = data["observations"][-1]
+    # Include a tested signal and two pending signals in the same session.
+    for side in ("expected", "observed"):
+        tested = data["observations"][1][side]["records"].pop()
+        tested[1] = row["date"]
+        row[side]["records"].extend([tested, ["other", row["date"], "e3", "open", None]])
+    first = execute(data, root)
+    assert first["looks_tested"] == 1 and "e2" not in first["tested_events"]
+    _add_quiet_session(data, first, 3)
+    row["expected"]["records"][0][3:] = ["closed", 0.3]
+    row["observed"]["records"][0][3:] = ["closed", 0.2]
+    second = execute(data, root)
+    assert second["research_state"] == "REPAIR_DATA"
+    assert second["first_discrepancy"]["field"] == "outcome"
+    assert second["looks_tested"] == 1
+    return row, second
+
+
+@pytest.mark.parametrize("side,value", [("observed", 0.3), ("expected", 0.2)])
+def test_repair_untested_outcome_after_look(data, tmp_path, side, value):
+    row, previous = _disputed_close(data, tmp_path)
+    _add_quiet_session(data, previous, 4)
+    row[side]["records"][0][4] = value
+    with pytest.raises(ValueError, match="correction reason"):
+        execute(data, tmp_path)
+    data["correction_reason"] = "Corrected a transcription error in the closing value."
+    result = execute(data, tmp_path)
+    assert result["research_state"] == "KEEP_COLLECTING"
+    assert result["incident_count"] == 0 and result["looks_tested"] == 1
+    assert result["tested_events"] == previous["tested_events"]
+    assert result["correction_reason"] == data["correction_reason"]
+    assert execute(data, tmp_path) == result
+    assert shadow.load(tmp_path / "000002/summary.json") == previous
+    # A resolved exception cannot authorize a further rewrite.
+    _add_quiet_session(data, result, 5)
+    data["correction_reason"] = "Changed an agreed value."
+    row[side]["records"][0][4] = 0.5
+    with pytest.raises(ValueError, match="cannot revise"):
+        execute(data, tmp_path)
+
+
+@pytest.mark.parametrize("change", ["tested", "event", "balance", "reopen", "timestamp"])
+def test_outcome_repair_cannot_rewrite_frozen_session(data, tmp_path, change):
+    row, previous = _disputed_close(data, tmp_path)
+    _add_quiet_session(data, previous, 4)
+    data["correction_reason"] = "Rechecked the closing value."
+    row["observed"]["records"][0][4] = 0.3
+    for side in ("expected", "observed"):
+        records = row[side]["records"]
+        if change == "tested":
+            records[1][4] += 1
+        elif change == "event":
+            records[0][2] = "replacement"
+        elif change == "balance":
+            row[side]["balance"] += 1
+        elif change == "reopen":
+            records[0][3:] = ["open", None]
+        else:
+            row["recorded_at"] = row["date"] + "T21:00:00Z"
+    with pytest.raises(ValueError, match="cannot revise"):
+        execute(data, tmp_path)
+    assert not (tmp_path / "000003").exists()
+
+
+def test_repair_does_not_allow_a_same_cutoff_settlement(data, tmp_path):
+    row, previous = _disputed_close(data, tmp_path)
+    data["previous_summary_sha256"] = previous["summary_sha256"]
+    data["correction_reason"] = "Verified the closing value."
+    row["observed"]["records"][0][4] = 0.3
+    for side in ("expected", "observed"):
+        row[side]["records"][2][3:] = ["closed", 0.1]
+    with pytest.raises(ValueError, match="later cutoff"):
+        execute(data, tmp_path)
+    _add_quiet_session(data, previous, 4)
+    data["correction_reason"] = "Verified the closing value."
+    assert execute(data, tmp_path)["research_state"] == "KEEP_COLLECTING"
+
+
 def test_outside_deadline_and_reordered_or_duplicate_days(data, tmp_path):
     calendar = data["registration"]["calendar"]
     calendar[1], calendar[2] = calendar[2], calendar[1]

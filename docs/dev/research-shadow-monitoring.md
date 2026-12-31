@@ -46,6 +46,8 @@ Supply a complete `research_shadow/1.0` manifest, up to 16 MiB, with the same au
 
 Start with `previous_summary_sha256` and `correction_reason` set to null. For each subsequent snapshot, copy `summary_sha256` from the most recent accepted summary into `previous_summary_sha256` and retain the same output root. Keep original session timestamps. Provide a reason for corrections, backfills of previously available records and same-cutoff changes. An open signal may close at a later cutoff. After a statistical look, preserve previously tested observations and never reuse a tested event for later signals.
 
+If a signal was open at a statistical look and its closing values later disagree, inspect the latest `exceptions.json`. While the state is `REPAIR_DATA`, correct the disputed outcome using the source record and provide a `correction_reason`. The monitor checks that the event has never entered a test and that the rest of the original session is unchanged. Keep settled signals closed. A new settlement still requires a later cutoff.
+
 A successful run writes a new numbered directory atomically. An exact retry returns the original directory and consumes no further look. Keep all directories intact and reconcile the chain with the private journal. A new empty directory has no knowledge of earlier looks. Exit 0 means a report exists, including when research must stop. Invalid evidence or a write failure exits 2.
 
 | File | Manual review |

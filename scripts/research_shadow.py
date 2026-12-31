@@ -123,23 +123,28 @@ def _registration(plan, audit, registration):
 
 def _verify_reports(path, summary):
     """A retry must not return a missing or edited report as a successful run."""
-    for name in ("sessions", "exceptions"):
+
+    def verified_rows(name, key):
         rows = json.loads((path / f"{name}.json").read_text(encoding="utf-8"))
-        key = "session_log_sha256" if name == "sessions" else "exceptions_sha256"
         require(digest(rows) == summary[key], f"damaged {name} report")
+        return rows
+
+    verified_rows("sessions", "session_log_sha256")
+    incidents = verified_rows("exceptions", "exceptions_sha256")
     require(load(path / "journal-note.json") == _note(summary), "damaged journal note")
     require(
         (path / "summary.md").read_text(encoding="utf-8") == _render(summary),
         "damaged summary report",
     )
+    return incidents
 
 
 def _history(root):
     """Only complete, sequential directories participate in the chain."""
     require(not root.is_symlink(), "use a dedicated local directory")
+    history, incidents = [], []
     if not root.exists():
-        return []
-    history = []
+        return history, incidents
     previous = None
     for path in sorted(root.iterdir()):
         if path.name.startswith(".staging-"):
@@ -163,10 +168,10 @@ def _history(root):
             "damaged review history",
         )
         summary["summary_sha256"] = fingerprint
-        _verify_reports(path, summary)
+        incidents = _verify_reports(path, summary)
         history.append((path, summary))
         previous = fingerprint
-    return history
+    return history, incidents
 
 
 def _snapshot(observations):
@@ -187,7 +192,26 @@ def _with_outcomes_pending(row, pending):
     return digest(result)
 
 
-def _prior(data, previous, fingerprints):
+def _before_repair(row, disputed, tested):
+    """Undo only disputed closing values to check the entire prior session fingerprint."""
+    original = row.copy()
+    for side in ("expected", "observed"):
+        records = []
+        for record in row[side]["records"]:
+            issue = disputed.get((row["date"], record[0]))
+            if (
+                issue
+                and record[3] == "closed"
+                and record[2] not in tested
+                and issue[side] is not None
+            ):
+                record = [*record[:4], issue[side]]
+            records.append(record)
+        original[side] = {**row[side], "records": records}
+    return original
+
+
+def _prior(data, previous, fingerprints, prior_incidents):
     reason = data["correction_reason"]
     require(
         reason is None or (isinstance(reason, str) and 0 < len(reason.strip()) <= 500),
@@ -208,6 +232,11 @@ def _prior(data, previous, fingerprints):
     protected = previous["tested_through"]
     pending = {side: set(ids) for side, ids in previous["pending_signals"].items()}
     tested = set(previous["tested_events"])
+    disputed = {
+        (issue["date"], issue["signal_id"]): issue
+        for issue in prior_incidents
+        if issue["field"] == "outcome" and previous["research_state"] == "REPAIR_DATA"
+    }
     for row in data["observations"]:
         date = row["date"]
         if row["mode"] != "formal" or old.get(date) == fingerprints[date]:
@@ -220,9 +249,16 @@ def _prior(data, previous, fingerprints):
         if old.get(date) == _with_outcomes_pending(row, pending):
             require(data["as_of"] > previous["as_of"], "new outcomes require a later cutoff")
             continue
-        require(
-            not protected or date > protected, "cannot revise evidence after a statistical look"
-        )
+        if protected and date <= protected:
+            # A signal open at the last look may have closed with conflicting
+            # values since then. All other evidence must still match exactly.
+            original = _before_repair(row, disputed, tested)
+            if old.get(date) != digest(original):
+                require(
+                    old.get(date) == _with_outcomes_pending(original, pending),
+                    "cannot revise evidence after a statistical look",
+                )
+                require(data["as_of"] > previous["as_of"], "new outcomes require a later cutoff")
         if date in old or row["recorded_at"] <= previous["as_of"]:
             require(reason, "provide a correction reason for changed or backfilled evidence")
     if data["as_of"] == previous["as_of"]:
@@ -230,7 +266,7 @@ def _prior(data, previous, fingerprints):
     return previous["looks_tested"]
 
 
-def _summary(data, previous, fingerprint):
+def _summary(data, previous, fingerprint, prior_incidents):
     plan = data["plan"]
     design = plan["design"]
     registration = data["registration"]
@@ -243,7 +279,7 @@ def _summary(data, previous, fingerprint):
         design["revision_id"],
     )
     hashes = _snapshot(data["observations"])
-    looks = _prior(data, previous, hashes)
+    looks = _prior(data, previous, hashes, prior_incidents)
     # A next-day filing deadline can leave sessions awaiting evidence at the cutoff.
     waiting = [
         row["date"]
@@ -391,12 +427,12 @@ def run(data, root):
     validate_timestamp(data["as_of"])
     require(data["as_of"].endswith("T23:59:59Z"), "use a completed UTC day at 23:59:59Z")
     fingerprint = digest(data)
-    history = _history(root)
+    history, prior_incidents = _history(root)
     for path, old in history:
         if old["input_sha256"] == fingerprint:
             return path
     previous = history[-1][1] if history else None
-    summary, sessions, incidents = _summary(data, previous, fingerprint)
+    summary, sessions, incidents = _summary(data, previous, fingerprint, prior_incidents)
     destination = root / f"{len(history) + 1:06d}"
     root.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(prefix=".staging-", dir=root) as temp:
