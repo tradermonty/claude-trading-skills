@@ -24,6 +24,7 @@ The manifest is strict JSON: UTF-8 (a BOM is tolerated), no duplicate keys, no `
 | `grids` | list, default empty |
 | `selection` | null or `{selected_scenario_id, selection_rule, rationale}`. A user record; the analyzer never selects |
 | `holdings`, `sector_exposures` | optional look-through inputs |
+| `activity` | optional [interval flags](#activity) for comparing returns on shared active dates |
 | `stress_windows` | `[{id, label, start, end}]`, non-overlapping. `id` uses the strategy ID grammar and must be unique (`duplicate_id` at `stress_windows[i].id`) |
 | `risk_limits` | null or `{max_drawdown, max_volatility, max_single_weight, max_risk_share}`, each a decimal in (0, 1] or null. Any other key is rejected (`field_invalid:risk_limits.<key>`), so a misspelled limit can never be silently ignored |
 | `tolerances` | optional overrides of the defaults below |
@@ -32,6 +33,40 @@ The manifest is strict JSON: UTF-8 (a BOM is tolerated), no duplicate keys, no `
 ## `strategies[]`
 
 `id` (`^[a-z0-9][a-z0-9-]{0,39}$`, unique), `name` (at most 120 characters), `version`, `run_id` (or null), `role` (`strategy`, `cash` or `passive_control`), `provenance.producer`, `path` and `sha256` (relative POSIX path, no `..`, no backslash, no symlink; 64 lowercase hex), `value_column` (`nav` or `net_return`), `flow_treatment` (`none`, or `returns_are_flow_adjusted` for returns), `basis` (`net`), `internal_costs` (`included_in_net_returns`), `total_return` (bool; must agree across non-cash strategies), `return_unit` (`decimal`), `currency` (equal to the top level), `initial_capital` and `start_date` (required for `net_return`), `exposure` (`embedded_leverage`, `shorts`: `none`, `present` or `unknown`).
+
+## Activity
+
+Omit `activity` to keep the original inputs and outputs. To enable it, add this object to the manifest, replacing the example digest with the SHA-256 of the entire CSV.
+
+```json
+{
+  "activity": {
+    "path": "activity.csv",
+    "sha256": "<64 lowercase hex characters>",
+    "definition": "any_gross_exposure",
+    "interval": "previous_aligned_close_to_close",
+    "fixed_before_outcomes": true,
+    "minimum_observations": 2
+  }
+}
+```
+
+The definition and interval above are the only accepted values. Set `fixed_before_outcomes` to false if the rule or sample minimum was chosen after seeing results. Only `minimum_observations` is optional within this object. It is an integer from 2 to 200,000, default 2, and applies to both correlations in the [activity comparison](analysis-metrics.md#strategy-activity).
+
+```csv
+start_date,date,strategy_id,active
+2001-02-02,2001-02-05,a,1
+2001-02-02,2001-02-05,b,0
+2001-02-05,2001-02-06,b,unknown
+```
+
+Use one row per strategy and return interval. `start_date` is the previous aligned close (exclusive) and `date` is the current close (inclusive). The first interval starts at the effective anchor. A weekend, holiday or explained gap can span several calendar days. Use the entire aligned interval even then.
+
+- `1` means nonzero gross exposure outside cash at any point, including a position opened and closed intraday. Offsetting long and short positions still count.
+- `0` requires evidence of no exposure throughout the interval. A flat return, a zero portfolio weight or a closing snapshot alone cannot establish inactivity.
+- `unknown` or an omitted row means insufficient evidence. Use this for a closing snapshot without interval records.
+
+Use the exact header above, ISO dates and known non-cash IDs, including any passive control. Rows may be unordered. Duplicate strategy and end-date keys, reversed intervals and unaligned dates inside the effective window are rejected. Rows ending on or before the anchor or after the last aligned date are structurally checked and counted in `rows_ignored`. The same file safety and size limits apply as for a series, including 200,000 total CSV data rows across strategies.
 
 ## `costs`
 

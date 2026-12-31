@@ -11,7 +11,7 @@ permalink: /ja/skills/data-quality-checker/
 # Data Quality Checker
 {: .no_toc }
 
-市場分析ドキュメントやブログ記事の公開前にデータ品質を検証します。価格スケールの不整合（ETF vs 先物）、金融商品の表記エラー、日付/曜日の不一致、配分合計のエラー、単位の不一致をチェックする際に使用します。英語・日本語のコンテンツに対応。アドバイザリーモード -- 問題をブロッカーとしてではなく、人間のレビュー用の警告としてフラグします。
+英語・日本語の市場分析記事を点検したり、株式の過去データを研究前に検査したり、複数の提供元から取得したデータをオフラインで照合したりできます。
 {: .fs-6 .fw-300 }
 
 <span class="badge badge-free">API不要</span>
@@ -30,7 +30,7 @@ permalink: /ja/skills/data-quality-checker/
 
 ## 1. 概要
 
-市場分析ドキュメントの公開前に一般的なデータ品質の問題を検出します。チェッカーは5つのカテゴリを検証します：価格スケールの一貫性、金融商品の表記、日付/曜日の正確性、配分合計、単位の使用法。すべての検出結果はアドバイザリーであり、公開をブロックするのではなく、人間のレビュー用に潜在的な問題をフラグします。
+Markdown の点検では、価格の桁、金融商品の表記、日付と曜日、配分合計、単位の誤りを指摘し、修正の判断は利用者に委ねます。リサーチパネルの検査では、不完全なデータの利用を止めます。パネル間の照合では、各パネルの検査結果を残しながら、提供元ごとのデータの食い違いを特定します。
 
 ---
 
@@ -41,6 +41,7 @@ permalink: /ja/skills/data-quality-checker/
 - 翻訳されたドキュメント（英語/日本語）のデータ正確性をレビューする場合
 - 複数のデータソース（FRED、FMP、FINVIZ）からのデータを1つのレポートに統合する場合
 - 金融データを含むドキュメントの事前チェックとして
+- 株価、指数の構成銘柄、株式分割や配当が提供元によって異なる場合に、研究をやり直す前の確認として
 
 ---
 
@@ -52,7 +53,7 @@ permalink: /ja/skills/data-quality-checker/
 
 ---
 
-## 4. クイックスタート
+## 4. Markdown のクイックスタート
 
 ```bash
 # マークダウンファイルのチェック
@@ -70,7 +71,7 @@ python3 skills/data-quality-checker/scripts/check_data_quality.py \
 
 ---
 
-## 5. ワークフロー
+## 5. Markdown の点検手順
 
 ### ステップ1: 入力ドキュメントの受領
 
@@ -139,11 +140,13 @@ python3 skills/data-quality-checker/scripts/check_data_quality.py \
 - `skills/data-quality-checker/references/common_data_errors.md`
 - `skills/data-quality-checker/references/instrument_notation_standard.md`
 - `skills/data-quality-checker/references/research-panel-contract.md`
+- `skills/data-quality-checker/references/panel-comparison.md`
 
 **スクリプト:**
 
 - `skills/data-quality-checker/scripts/check_data_quality.py`
 - `skills/data-quality-checker/scripts/check_research_panel.py`
+- `skills/data-quality-checker/scripts/compare_research_panels.py`
 
 ## 日付と曜日の対応形式
 
@@ -217,3 +220,33 @@ INSUFFICIENT_DATA が 1、使い方や入力のエラーが 2 です。
 上場廃止時のリターンが正確か、といった点はここでは確認しません。
 
 契約の全文は `skills/data-quality-checker/references/research-panel-contract.md` を参照してください。
+
+## 提供元ごとのデータを照合する
+
+取得時点を記録した `research_panel` のマニフェストを `--manifest` で2件以上指定します。
+3件なら全3組を比較します。提供元をまたいで同じ銘柄に同じ `security_id` を割り当ててください。
+どちらか一方にでも現れる銘柄IDと取引日の組み合わせをすべて照合します。
+ティッカーの変更後も同じ銘柄を追跡でき、上場廃止銘柄の欠落も確認できます。
+
+```bash
+python3 skills/data-quality-checker/scripts/compare_research_panels.py \
+  --manifest a/manifest.json --manifest b/manifest.json \
+  --output-dir reports/ --abs-tol 0.01 --rel-tol 0.0001
+```
+
+金額の照合には `source.currency` が必要です。データの配信元と取引カレンダーが分かれば
+`source.upstream`、`source.calendar` に記録します。観測データには取引日ごとに
+`symbol`、`split_factor`、`dividend_amount`、`dividend_ex_date` を追加できます。
+調整済みのパネルには未調整終値を `raw_close` で追加できます。未調整のパネルに
+`adjusted_close` を追加する場合は、`corporate_actions.adjusted_close_basis` で調整方法を指定します。
+
+まず `research_panel_comparison_<hash12>.md` で照合範囲、最初の相違、差の大きな項目、
+影響を受けた取引日を確認します。同名の `.json` の差分表で、構成銘柄や株価、分割・配当、
+上場廃止時の結果、データの欠落を追えます。各パネルのハッシュとゲートフラグも残ります。
+配信元が共通または不明なら、値が一致しても独立した裏付けにはなりません。
+提供元への直接確認や優劣の判定は行いません。
+
+終了コード 0 は差の有無にかかわらず照合が完了したことを示します。1 は入力パネルのデータが
+不十分か、比較に使える共通の観測値がない状態でレポートを出力した場合です。
+2 は使い方、入力、書き込みのエラーです。詳細は
+`skills/data-quality-checker/references/panel-comparison.md` を参照してください。

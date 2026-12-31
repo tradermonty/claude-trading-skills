@@ -1197,6 +1197,76 @@ def test_round3_tests_and_saves_the_same_complete_input_set(tmp_path, monkeypatc
     ]
 
 
+def test_round3_zero_best_profit_rejects_negative_and_preserves_baseline(tmp_path, monkeypatch):
+    pipe, *_ = _pipeline(tmp_path)
+    pipe.r3["params_after_magic"] = 2
+    pipe.r3["use_learned_order"] = False
+    state = {
+        "inputs": [
+            ("MagicNumber", 42),
+            ("FirstParam", 50),
+            ("SecondParam", 20),
+        ],
+        "round2": {"net_profit": 0.0},
+    }
+    inis = []
+
+    def fake_run(ini, _name, stub, _report_name, _exts):
+        inis.append((stub, ini))
+        return tmp_path / f"{stub}.xml", "ok", tmp_path / f"{stub}.ini"
+
+    pass_map = {
+        "R3_FirstParam.xml": [{"profit": -50.0, "inputs": {"FirstParam": 60}}],
+        "R3_SecondParam.xml": [{"profit": -10.0, "inputs": {"SecondParam": 25}}],
+    }
+    monkeypatch.setattr(pipe, "_run", fake_run)
+    monkeypatch.setattr(batch, "parse_passes", lambda path: pass_map[path.name])
+    monkeypatch.setattr(
+        batch,
+        "parse_report_file",
+        lambda *_args: {"net_profit": 0.0, "drawdown_max_pct": 1.0},
+    )
+
+    result = pipe._round3("Bot", "Bot.ex5", "EURUSD", state)
+
+    assert result["status"] == "ok"
+    assert dict(result["best_set"])["FirstParam"] == 50
+    assert dict(result["best_set"])["SecondParam"] == 20
+
+
+def test_round3_none_best_profit_falls_back_to_negative_infinity(tmp_path, monkeypatch):
+    pipe, *_ = _pipeline(tmp_path)
+    pipe.r3["params_after_magic"] = 1
+    pipe.r3["use_learned_order"] = False
+    state = {
+        "inputs": [
+            ("MagicNumber", 42),
+            ("FirstParam", 50),
+        ],
+        "round2": {"net_profit": None},
+    }
+
+    def fake_run(ini, _name, stub, _report_name, _exts):
+        return tmp_path / f"{stub}.xml", "ok", tmp_path / f"{stub}.ini"
+
+    monkeypatch.setattr(pipe, "_run", fake_run)
+    monkeypatch.setattr(
+        batch,
+        "parse_passes",
+        lambda _path: [{"profit": -10.0, "inputs": {"FirstParam": 60}}],
+    )
+    monkeypatch.setattr(
+        batch,
+        "parse_report_file",
+        lambda *_args: {"net_profit": -10.0, "drawdown_max_pct": 1.0},
+    )
+
+    result = pipe._round3("Bot", "Bot.ex5", "EURUSD", state)
+
+    assert result["status"] == "ok"
+    assert dict(result["best_set"])["FirstParam"] == 60
+
+
 def test_move_collision_preserves_source_and_existing_destination(tmp_path):
     pipe, candidates, in_testing, _ = _pipeline(tmp_path)
     bot = candidates / "Bot.ex5"

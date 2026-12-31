@@ -49,9 +49,16 @@ def load_postmortems(
             with open(json_file) as f:
                 pm = json.load(f)
 
+            if not isinstance(pm, dict):
+                print(
+                    f"Warning: Skipping {json_file}: expected JSON object, got {type(pm).__name__}",
+                    file=sys.stderr,
+                )
+                continue
+
             # Check date
             recorded_at = pm.get("recorded_at", "")
-            if recorded_at:
+            if isinstance(recorded_at, str) and recorded_at:
                 try:
                     rec_dt = datetime.fromisoformat(recorded_at.replace("Z", "+00:00"))
                     if rec_dt.replace(tzinfo=None) < cutoff_date:
