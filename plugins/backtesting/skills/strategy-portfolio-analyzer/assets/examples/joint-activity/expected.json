@@ -1,0 +1,31 @@
+{
+  "a": "a",
+  "b": "b",
+  "counts": {"a_only": 16, "b_only": 16, "both_active": 8, "both_idle": 0, "unknown": 0},
+  "coverage": {"numerator": 40, "denominator": 40, "value": 1},
+  "share_of_known": {"numerator": 8, "denominator": 40, "value": 0.2},
+  "all": {
+    "n": 40,
+    "correlation": {"value": 0.3333333333, "undefined_reason": null},
+    "joint_losses": {
+      "a_negative_days": 12,
+      "b_negative_days": 12,
+      "both_negative_days": 4,
+      "frequency": {"numerator": 4, "denominator": 40, "value": 0.1},
+      "p_b_neg_given_a_neg": {"numerator": 4, "denominator": 12, "value": 0.3333333333},
+      "p_a_neg_given_b_neg": {"numerator": 4, "denominator": 12, "value": 0.3333333333}
+    }
+  },
+  "both_active": {
+    "n": 8,
+    "correlation": {"value": 1, "undefined_reason": null},
+    "joint_losses": {
+      "a_negative_days": 4,
+      "b_negative_days": 4,
+      "both_negative_days": 4,
+      "frequency": {"numerator": 4, "denominator": 8, "value": 0.5},
+      "p_b_neg_given_a_neg": {"numerator": 4, "denominator": 4, "value": 1},
+      "p_a_neg_given_b_neg": {"numerator": 4, "denominator": 4, "value": 1}
+    }
+  }
+}

@@ -2423,11 +2423,12 @@ skills:
   - id: user_input
     type: local_file
     requirement: required
-    note: Dated net NAV or return CSVs bound by SHA-256, and optional holdings snapshots
+    note: Dated net NAV or return CSVs bound by SHA-256, optional holdings snapshots and interval activity flags
   inputs:
   - strategy_portfolio_analysis_manifest
   - strategy_net_series
   - optional_holdings_snapshots
+  - optional_strategy_activity
   outputs:
   - strategy_portfolio_analysis_report
   - scenario_nav_series

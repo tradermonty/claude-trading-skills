@@ -1,0 +1,122 @@
+{
+  "schema": "strategy_portfolio_analysis_manifest",
+  "schema_version": "1.0",
+  "analysis_id": "fictional-joint-activity",
+  "as_of": "2001-03-30",
+  "currency": "USD",
+  "initial_capital": 100.0,
+  "window": {
+    "start": "2001-02-02",
+    "end": "2001-03-30"
+  },
+  "alignment": {
+    "mode": "strict"
+  },
+  "calendar": {
+    "kind": "weekdays",
+    "holidays": []
+  },
+  "strategies": [
+    {
+      "id": "a",
+      "name": "Synthetic a",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/a.csv",
+      "sha256": "9b66acb76d70b5525b1d56dcf9dccf40f6fdcd51de2f7e9bfb014edc7911cbdd",
+      "value_column": "net_return",
+      "flow_treatment": "returns_are_flow_adjusted",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 100.0,
+      "start_date": "2001-02-02",
+      "exposure": {
+        "embedded_leverage": "none",
+        "shorts": "none"
+      }
+    },
+    {
+      "id": "b",
+      "name": "Synthetic b",
+      "version": "v1",
+      "run_id": null,
+      "role": "strategy",
+      "provenance": {
+        "producer": "synthetic",
+        "producer_version": "1",
+        "note": null
+      },
+      "path": "series/b.csv",
+      "sha256": "33330c46e6a3fed468b8343c0e32fe06c444b05f8d250035471afea71ad9e533",
+      "value_column": "net_return",
+      "flow_treatment": "returns_are_flow_adjusted",
+      "basis": "net",
+      "internal_costs": "included_in_net_returns",
+      "total_return": true,
+      "return_unit": "decimal",
+      "currency": "USD",
+      "initial_capital": 100.0,
+      "start_date": "2001-02-02",
+      "exposure": {
+        "embedded_leverage": "none",
+        "shorts": "none"
+      }
+    }
+  ],
+  "cash": null,
+  "passive_control": null,
+  "rebalance": {
+    "policy": "buy_and_hold"
+  },
+  "costs": {
+    "incremental_turnover_bps": {
+      "default": 0.0,
+      "by_strategy": {}
+    },
+    "turnover_convention": "sum_abs_traded_notional",
+    "initial_funding": "from_parent",
+    "internal_strategy_costs": "included_in_net_returns"
+  },
+  "scenarios": [
+    {
+      "id": "base",
+      "label": "Base allocation",
+      "kind": "base",
+      "weights": {
+        "a": 0.5,
+        "b": 0.5
+      },
+      "selection": "predeclared"
+    }
+  ],
+  "leave_one_out": null,
+  "grids": [],
+  "selection": null,
+  "holdings": [],
+  "sector_exposures": [],
+  "stress_windows": [],
+  "risk_limits": null,
+  "provenance": {
+    "scenarios": {
+      "fixed_before_outcomes": true,
+      "note": "Fictional example with an equal split."
+    }
+  },
+  "activity": {
+    "path": "activity.csv",
+    "sha256": "b092c0edd54fd2aa881113cdf1e82a6596f58d6cdd6fae5db6e8427beda08385",
+    "definition": "any_gross_exposure",
+    "interval": "previous_aligned_close_to_close",
+    "fixed_before_outcomes": true,
+    "minimum_observations": 2
+  }
+}

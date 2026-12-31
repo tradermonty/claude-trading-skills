@@ -201,3 +201,21 @@ def issue_workspace(root: Path, count=80, **kwargs):
     cash = {"mode": "declared_zero", "note": "synthetic zero yield"}
     scenarios = [funded("funded", "cand", [{"from": "equity", "to": "cand", "weight": 0.1}])]
     return make_workspace(root, returns, weights, cash=cash, scenarios=scenarios, **kwargs)
+
+
+ACTIVITY_HEADER = "start_date,date,strategy_id,active\n"
+
+
+def with_activity(ws, contents=ACTIVITY_HEADER, **options):
+    path = ws.root / "activity.csv"
+    path.write_bytes(contents.encode("utf-8"))
+    ws.manifest["activity"] = {
+        "path": path.name,
+        "sha256": sha256_file(path),
+        "definition": "any_gross_exposure",
+        "interval": "previous_aligned_close_to_close",
+        "fixed_before_outcomes": True,
+        **options,
+    }
+    ws.save()
+    return ws
