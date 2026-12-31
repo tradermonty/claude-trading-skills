@@ -1144,6 +1144,20 @@ def test_resume_fingerprint_changes_for_ea_set_symbols_and_period(tmp_path):
     assert pipe._execution_fingerprint("Bot", bot) != original
 
 
+def test_resume_fingerprint_changes_when_only_top_level_symbols_change(tmp_path):
+    pipe, candidates, *_ = _pipeline(tmp_path)
+    bot = candidates / "Bot.ex5"
+    bot.write_bytes(b"version-1")
+    pipe.common.pop("symbols", None)
+    pipe.config["symbols"] = ["EURUSD"]
+    original = pipe._execution_fingerprint("Bot", bot)
+
+    pipe.config["symbols"] = ["GBPUSD"]
+
+    assert pipe._round1_symbols() == ["GBPUSD"]
+    assert pipe._execution_fingerprint("Bot", bot) != original
+
+
 def test_round3_tests_and_saves_the_same_complete_input_set(tmp_path, monkeypatch):
     pipe, *_ = _pipeline(tmp_path)
     pipe.r3["params_after_magic"] = 1

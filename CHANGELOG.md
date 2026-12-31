@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `mt5-robot-tester` — Resuming a batch now treats a change to the top-level `symbols` list as a new run. That list is what Round 1 screens when `common.symbols` is empty, but the resume fingerprint only hashed `common`, so yesterday's results were reused after the list changed (#1391).
 - `canslim-screener` — `calculate_market_direction` now returns the same keys when the quote, price or price history is missing as it does for a full result. Running `market_calculator.py` directly no longer ends in `KeyError: 'warning'` (#1385).
 - news-reaction-failure-analyzer: `--as-of` must now be a zero-padded `YYYY-MM-DD` date. With `2026-7-10` the price cutoff compared strings and let up to ten days of later prices through, so an event without enough data could come out as `CONFIRMED` instead of `INSUFFICIENT_EVIDENCE`. In parabolic-short-trade-planner, `monitor_intraday_trigger.py` now checks `--as-of` and `--now-et` too. A malformed date in either script is a usage error instead of a traceback. Rebuilt both packages.
 - `trading-strategy-auditor` — A7 can now remove each crisis window or the top 1 through K contributing episodes from both series. The report compares Sharpe ratios and shows whether the strategy still meets its drawdown limit and minimum improvement target. (#1338)
