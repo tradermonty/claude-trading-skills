@@ -171,19 +171,40 @@ def test_strict_fails_closed_with_missing_or_unavailable_volume(volume):
     assert not _filter_report_candidates([row], SimpleNamespace(mode="all", strict=True))
 
 
-def test_recovered_quote_does_not_restore_active_execution_state(tmp_path):
+@pytest.mark.parametrize(
+    "anchors",
+    [
+        BROKEN_TAIL + [(85, 92), (94, 92)],
+        # The 100 start never tightened. The 96 start was valid until a breach.
+        # Both score 30 after the breach, but only the latter explains the damage.
+        [
+            (0, 65),
+            (25, 100),
+            (33, 86),
+            (45, 96),
+            (53, 80),
+            (61, 93),
+            (72, 86),
+            (79, 90),
+            (87, 79),
+            (96, 92),
+            (104, 92),
+        ],
+    ],
+    ids=["broken-tail", "broken-tail-tied-with-invalid-prefix"],
+)
+def test_recovered_quote_does_not_restore_active_execution_state(tmp_path, anchors):
     from screen_vcp import analyze_stock
 
     # Keep a longer history so the moving-average check is genuinely available.
-    rows = _bars(
-        [(0, 50), (180, 65)] + [(i + 180, p) for i, p in BROKEN_TAIL[1:]] + [(265, 92), (274, 92)]
-    )
+    rows = _bars([(0, 50)] + [(i + 180, p) for i, p in anchors])
     history = rows[::-1]
     quote = {"price": 92, "yearHigh": 100.2, "yearLow": 49.8}
     result = analyze_stock("FICTIONAL", history, quote, history)
     assert result["price"] > result["trend_template"]["sma50"]
     assert result["price"] > result["vcp_pattern"]["contractions"][-1]["low_price"]
     assert result["valid_vcp"] is False
+    assert result["vcp_pattern"]["validation"].get("tail_invalidated") is True
     assert result["execution_state"] == result["pattern_type"] == "Damaged"
     assert any("breached" in reason for reason in result["execution_state_reasons"])
     path = tmp_path / "report.md"

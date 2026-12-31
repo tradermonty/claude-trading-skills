@@ -131,8 +131,7 @@ def calculate_vcp_pattern(
     # Try top 3 swing highs as starting points, pick the best pattern
     sorted_highs = sorted(swing_highs, key=lambda x: x[1], reverse=True)
     best_contractions = []
-    best_score = -1
-    best_valid = False
+    best_key = (False, False, -1, 0)
     best_validation = {"valid": False}
 
     # Keep the normal top-three search. If a previously valid base had its
@@ -176,13 +175,12 @@ def calculate_vcp_pattern(
         else:
             v = {"valid": False}
             s = 0
-        # Compare: valid first, then score, then length as tiebreaker
-        key = (int(v.get("valid", False)), s, len(candidate))
-        best_key = (int(best_valid), best_score, len(best_contractions))
+        # A valid new base wins. Otherwise, retain evidence of a broken base
+        # ahead of prefixes that never qualified, then rank by score and length.
+        key = (v["valid"], v.get("tail_invalidated", False), s, len(candidate))
         if key > best_key:
+            best_key = key
             best_contractions = candidate
-            best_score = s
-            best_valid = v.get("valid", False)
             best_validation = v
 
     contractions = best_contractions
