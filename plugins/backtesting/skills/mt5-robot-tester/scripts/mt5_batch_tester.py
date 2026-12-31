@@ -652,6 +652,7 @@ class Pipeline:
             "set_sha256": self._sha256(set_path) if set_path is not None else None,
             "execution": {
                 "common": self.common,
+                "symbols": self._round1_symbols(),
                 "gates": self.gates,
                 "round2_reference": self.ref,
                 "round3": self.r3,
