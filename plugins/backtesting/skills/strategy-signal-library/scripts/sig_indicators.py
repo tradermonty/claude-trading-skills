@@ -75,35 +75,72 @@ def _wilder_seed(changes):
     return up / len(changes), down / len(changes), _rsi(up, down)
 
 
-def _wilder(bars, n):
-    """Seed once per contiguous run. Visibility is checked separately over the entire run."""
-    start = 0
-    for end, bar in enumerate(bars):
+def _wilder(bars, n, start):
+    """Advance a visible run lazily, starting with n changes and n + 1 closes."""
+    seed_end = start + n
+    changes = [bars[i]["close"] - bars[i - 1]["close"] for i in range(start + 1, seed_end + 1)]
+    gain, loss, value = _wilder_seed(changes)
+    latest = max(reversed(bars[start : seed_end + 1]), key=lambda bar: bar["available_dt"])
+    yield value, latest
+    for end in range(seed_end + 1, len(bars)):
+        bar = bars[end]
+        if bar["available_dt"] >= latest["available_dt"]:
+            latest = bar
+        change = bar["close"] - bars[end - 1]["close"]
+        gain = gain * ((n - 1) / n) + max(change, 0.0) / n
+        loss = loss * ((n - 1) / n) + max(-change, 0.0) / n
+        # Equal decay preserves the ratio even when the means round differently.
+        if change != 0 or n == 1:
+            value = _rsi(gain, loss)
+        yield value, latest
+
+
+def _visible_runs(bars, sessions, shift):
+    """Find the consecutive suffix observable at each (possibly lagged) cutoff."""
+    pending = []
+    first = 0
+    for end in range(len(sessions) - shift):
+        decision = datetime.fromisoformat(
+            sessions[end + shift]["decision_at"].replace("Z", "+00:00")
+        )
+        bar = bars[end]
         if bar is None:
-            start = end + 1
-        if end - start < n:
-            yield None
-            continue
-        if end - start == n:
-            changes = [bars[i]["close"] - bars[i - 1]["close"] for i in range(start + 1, end + 1)]
-            gain, loss, value = _wilder_seed(changes)
+            first = end + 1
+            pending.clear()
+        elif bar["available_dt"] > decision:
+            pending.append(end)
+        # Decisions increase strictly. Only the rightmost unpublished close
+        # can delimit the current suffix, regardless of publication order.
+        while pending and bars[pending[-1]]["available_dt"] <= decision:
+            pending.pop()
+        yield pending[-1] + 1 if pending else first
+
+
+def _rsi_rows(bars, sessions, shift, n, width):
+    run_start = None
+    through = -1
+    starts = _visible_runs(bars, sessions, shift)
+    for first, (start, end, missing, latest) in zip(starts, _windows(bars, width)):
+        if start < 0:
+            yield _sample("WARM_UP")
+        elif first > start:
+            reason = "MISSING_SESSION" if missing else "LATE_INPUT"
+            yield _sample(reason, start, end, latest)
         else:
-            change = bar["close"] - bars[end - 1]["close"]
-            gain = gain * ((n - 1) / n) + max(change, 0.0) / n
-            loss = loss * ((n - 1) / n) + max(-change, 0.0) / n
-            # Equal decay preserves the ratio exactly. Recomputing it can
-            # manufacture a crossing, even though the close did not move.
-            if change != 0 or n == 1:
-                value = _rsi(gain, loss)
-        yield value
+            # A gap can split the run, or a delayed publication can rejoin
+            # it. Replay only when the anchor changes. Never revise past rows.
+            if first != run_start:
+                run_start = first
+                values = _wilder(bars, n, first)
+                through = first + n - 1
+            while through < end:
+                value, publication = next(values)
+                through += 1
+            yield _sample("OK", first, end, publication, value)
 
 
-def _windows(bars, width, recursive):
-    """Yield inclusive source bounds and the latest publication in linear time.
-
-    Publication order can differ from session order. Retain a decreasing queue
-    of publication times so even a long Wilder history never needs rescanning.
-    """
+def _windows(bars, width):
+    """Yield fixed source bounds and latest publication in linear time."""
     latest = deque()
     run_start = 0
     for end, bar in enumerate(bars):
@@ -114,8 +151,6 @@ def _windows(bars, width, recursive):
                 latest.pop()
             latest.append(end)
         start = end - width + 1
-        if recursive:
-            start = min(start, run_start)
         while latest and latest[0] < start:
             latest.popleft()
         yield start, end, start < run_start, bars[latest[0]] if latest else None
@@ -137,19 +172,16 @@ def evaluate_feature(feature, bars, sessions):
     n = feature["lookback_bars"]
     shift = feature["lag_bars"] + int(card == "I-DONCHIAN")
     width = n if card in ("CLOSE", "I-SMA", "I-DONCHIAN") else n + 1
-    rsi = None
+    rows = [_sample("WARM_UP") for _ in range(min(shift, len(sessions)))]
     if card == "I-RSI":
         width += feature["parameters"]["burn_in_bars"]
-        rsi = _wilder(bars, n)
+        rows.extend(_rsi_rows(bars, sessions, shift, n, width))
+        return rows
 
-    rows = [_sample("WARM_UP") for _ in range(min(shift, len(sessions)))]
-    for start, end, missing, latest in _windows(bars, width, rsi is not None):
+    for start, end, missing, latest in _windows(bars, width):
         t = end + shift
         if t >= len(sessions):
             break
-        # A late observation may legitimately enter a later RSI. Gate the
-        # full recursive path before exposing any value at this decision.
-        value = next(rsi) if rsi is not None else None
         if start < 0:
             rows.append(_sample("WARM_UP"))
             continue
@@ -160,8 +192,7 @@ def evaluate_feature(feature, bars, sessions):
             reason = "LATE_INPUT"
         else:
             try:
-                if rsi is None:
-                    value = _measure(feature, bars[start : end + 1])
+                value = _measure(feature, bars[start : end + 1])
                 reason = "OK" if math.isfinite(value) else "NONFINITE_RESULT"
             except ZeroDivisionError:
                 reason = "ZERO_DENOMINATOR"

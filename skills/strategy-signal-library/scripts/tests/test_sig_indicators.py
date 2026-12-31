@@ -183,11 +183,33 @@ def test_late_history_recovers_at_publication_without_rewriting_past():
     late = "2025-01-10T21:00:59+00:00"
     bars[0].update(available_at=late, available_dt=datetime.fromisoformat(late))
     rows = evaluate_feature(RSI, bars, sessions)
-    assert [r["reason"] for r in rows[2:]] == ["LATE_INPUT", "LATE_INPUT", "OK"]
-    assert rows[3]["latest_input_available_at"] == late
-    assert rows[3]["value"] is None
+    assert (rows[2]["reason"], rows[2]["value"]) == ("LATE_INPUT", None)
+    assert rows[2]["latest_input_available_at"] == late
+    # At the fourth cutoff the visible closes 12, 11, 14 already seed RSI.
+    # Removing the as-yet unpublished bar must leave that decision unchanged.
+    truncated = evaluate_feature(RSI, [None, *bars[1:4]], sessions[:4])
+    assert rows[3] == truncated[-1]
+    assert (rows[3]["reason"], rows[3]["start"], rows[3]["value"]) == ("OK", 1, 75)
+    assert rows[-1]["start"] == 0
     assert rows[-1]["value"] == pytest.approx(800 / 17)
     assert evaluate_feature(SMA, bars, sessions)[3]["reason"] == "OK"
+
+
+def test_lagged_rsi_restarts_burn_in_until_a_late_interior_bar_arrives():
+    feature = _feature("I-RSI", 2, "rsi", lag=1, burn_in_bars=1)
+    bars, sessions = _grid([40, 9, 11, 10, 13, 12, 15, 19])
+    complete = evaluate_feature(feature, bars, sessions)
+    late = sessions[7]["decision_at"]
+    bars[1].update(available_at=late, available_dt=datetime.fromisoformat(late))
+    rows = evaluate_feature(feature, bars, sessions)
+
+    # The lagged suffix 11, 10, 13 has a seed but lacks the burn-in update.
+    assert (rows[5]["reason"], rows[5]["value"]) == ("LATE_INPUT", None)
+    assert (rows[6]["start"], rows[6]["end"], rows[6]["value"]) == (2, 5, 50)
+    assert rows[6]["latest_input_available_at"] == bars[5]["available_at"]
+    # Publication exactly at decision 7 rejoins both runs through bar 6.
+    assert rows[7] == {**complete[7], "latest_input_available_at": late}
+    assert rows[7]["start"] == 0
 
 
 def test_channel_does_not_read_late_current_bar():

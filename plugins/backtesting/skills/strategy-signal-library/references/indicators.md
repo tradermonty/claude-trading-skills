@@ -17,7 +17,7 @@ For each close change, take its positive part as gain and the positive part of i
 
 The seed ratio uses summed gains and losses because the common divisor cancels. For n greater than one, an unchanged close decays both means equally and preserves the previous RSI exactly. With n equal to one, an unchanged close resets both means to zero and gives 50.
 
-Set `burn_in_bars` explicitly. A value of zero permits the seed after n + 1 closes. A value of two requires two more recursive updates before the first result. A missing session breaks the run and forces a fresh seed and burn-in.
+Set `burn_in_bars` explicitly. A value of zero permits the seed after n + 1 closes. A value of two requires two more recursive updates before the first result. At each decision, a missing or still unpublished close breaks the run. Seed again and apply the full burn-in using consecutive closes available after that gap. When a delayed close becomes available, rebuild the joined history for that decision and subsequent decisions. Keep earlier values and crossings frozen.
 
 ## What was knowable
 
