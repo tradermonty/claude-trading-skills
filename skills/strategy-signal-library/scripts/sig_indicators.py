@@ -55,9 +55,13 @@ def _measure(feature, window):
 def _rsi(gain, loss):
     if gain == loss:
         return 50.0
+    # Even (100 * gain) / gain can land one float above or below 100.
+    # Preserve the catalog endpoint for both the seed and later updates.
+    if loss == 0:
+        return 100.0
     numerator, total = 100.0 * gain, gain + loss
     if math.isfinite(numerator) and math.isfinite(total):
-        return numerator / total
+        return min(100.0, numerator / total)
     # A finite price change can overflow when scaled to a percentage.
     return 100.0 / (1.0 + loss / gain)
 
