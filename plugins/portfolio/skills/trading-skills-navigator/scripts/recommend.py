@@ -537,6 +537,18 @@ _SHADOW_MONITORING_TERMS = (
     "フォワードテストの監視",
 )
 
+_AI_JUDGMENT_TERMS = (
+    "ai-judgment-backtester",
+    "ai judgment backtester",
+    "backtest ai judgment",
+    "backtest jev judgment",
+    "ai判定をバックテスト",
+    "ai判定のバックテスト",
+    "jevの判定をバックテスト",
+    "jev判定をバックテスト",
+    "jev判定のバックテスト",
+)
+
 _GENETIC_SEARCH_TERMS = (
     "genetic-strategy-search",
     "genetic strategy search",
@@ -602,6 +614,7 @@ PERSONAS: tuple[Persona, ...] = (
         name="strategy-researcher",
         any_terms=(
             *_SHADOW_MONITORING_TERMS,
+            *_AI_JUDGMENT_TERMS,
             *_GENETIC_SEARCH_TERMS,
             *_SIGNAL_LIBRARY_TERMS,
             "backtest",
@@ -1859,6 +1872,12 @@ def _build_honest_gap_suggestions(
         skill = skills_by_id.get(matched.standalone_skill)
         if not skill or skill["status"] == "deprecated":
             return [], f"{matched.standalone_skill} is unavailable in the loaded metadata."
+        if matched.standalone_skill == "ai-judgment-backtester":
+            return [_skill_suggestion(skill)], (
+                "Use ai-judgment-backtester offline to compare recorded AI judgments with "
+                "the original rules and a feature-only ranking. Keep costs, capital and "
+                "execution rules fixed. Report missing observations separately."
+            )
         if matched.standalone_skill == "genetic-strategy-search":
             return [_skill_suggestion(skill)], (
                 "Use genetic-strategy-search to compare rule evolution with random search "
@@ -1924,7 +1943,7 @@ def _wants_saved_positions_input(norm: str) -> bool:
 
 
 def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
-    """Prioritize forward observation, then rule search, then signal checks."""
+    """Prioritize forward observation before standalone replay, search and signal checks."""
     if any(term in norm for term in _SHADOW_MONITORING_TERMS):
         return replace(
             persona,
@@ -1935,6 +1954,14 @@ def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
             "prior human approval and a registered plan. Run scripts/research_shadow.py "
             "from the repository. This offline review never places or authorizes orders."
         )
+    if any(term in norm for term in _AI_JUDGMENT_TERMS):
+        return replace(
+            persona,
+            primary=None,
+            gap_category="strategy-research",
+            standalone_skill="ai-judgment-backtester",
+            rationale="compare recorded AI judgments with paired intraday baselines after costs",
+        ), None
     if any(term in norm for term in _GENETIC_SEARCH_TERMS):
         return replace(
             persona,

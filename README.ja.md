@@ -326,6 +326,7 @@ portfolio パックには、仮説エクスポート時に必要な `edge-candid
 
 | スキル | サマリ | 依存 | 運用ロール | ステータス |
 |---|---|---|---|---|
+| **AI Judgment Backtester** (`ai-judgment-backtester`) | Replay intraday choices under the same capital limits, costs and execution rules. Compare recorded AI judgments with the original rules and a feature-only ranking. | `local_calculation` —, `user_input` **required** | research_only | experimental |
 | **AI Trade Opportunity Ranker** (`ai-trade-opportunity-ranker`) | Rank a watchlist or shortlist independently for four intraday setups. Compare the original order with each review list using recorded answers or optional Jev judgments. | `user_input` **required**, `jev` optional | research_only | experimental |
 | **Backtest Expert** (`backtest-expert`) | Expert guidance for systematic backtesting of trading strategies. | `user_input` **required** | workflow_step | production |
 | **Blind Backtest Replication** (`blind-backtest-replication`) | Compare a frozen independent implementation with the author’s backtest after all reviewers submit. Identify the first mismatch and export A1 replay evidence. | `local_calculation` —, `user_input` **required** | research_only | experimental |

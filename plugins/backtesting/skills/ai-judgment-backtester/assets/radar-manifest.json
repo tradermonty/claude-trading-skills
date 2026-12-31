@@ -1,0 +1,40 @@
+{
+  "plan": {
+    "schema_version": "1.0",
+    "mode": "simulation",
+    "strategy": "rebound",
+    "watchlist": ["BREAK", "BOUNCE", "STALE", "EMPTY"],
+    "sessions": [{
+      "session_id": "2025-01-10",
+      "open": "2025-01-10T14:30:00Z",
+      "close": "2025-01-10T21:00:00Z",
+      "cutoffs": ["2025-01-10T14:35:15Z"]
+    }],
+    "versions": {
+      "model": "jev-1.16.0",
+      "rubric_id": "6c5ca856f716356111dba3f042baaf9f998729000f013657f79aacfd7cc27c72",
+      "template_version": "radar-jev-1",
+      "feature_version": "completed-numeric-1",
+      "rules": "rank-gates-1",
+      "features": "range-position-v1"
+    },
+    "min_fit": 65,
+    "cadence_seconds": 60,
+    "review_ms": 100,
+    "delay_ms": 100,
+    "slots": 5,
+    "allocation_usd": 1000,
+    "initial_capital": 10000,
+    "fee_bps": 1,
+    "slippage_bps": 1,
+    "hold_seconds": 60,
+    "resolution": "quote"
+  },
+  "cycles": [{"snapshot": "state.json", "ranking": "rank.json"}],
+  "observations": [
+    {"symbol": "BREAK", "at": "2025-01-10T14:35:16Z", "bid": 101, "ask": 101.1},
+    {"symbol": "BOUNCE", "at": "2025-01-10T14:35:16Z", "bid": 49, "ask": 49.1},
+    {"symbol": "BREAK", "at": "2025-01-10T14:36:16Z", "bid": 103, "ask": 103.1},
+    {"symbol": "BOUNCE", "at": "2025-01-10T14:36:16Z", "bid": 47, "ask": 47.1}
+  ]
+}

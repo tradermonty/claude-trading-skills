@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全102個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全103個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -46,6 +46,7 @@ permalink: /ja/skill-catalog/
 
 | スキル | 運用ロール | standalone の理由 |
 |---|---|---|
+| `ai-judgment-backtester` | `research_only` | — |
 | `ai-trade-opportunity-ranker` | `research_only` | — |
 | `backtest-expert` | `workflow_step` | — |
 | `blind-backtest-replication` | `research_only` | — |
@@ -266,6 +267,7 @@ permalink: /ja/skill-catalog/
 | **Edge Signal Aggregator** | edge-candidate-agent、theme-detector、sector-analyst、institutional-flow-trackerの出力を重み付け・重複排除・矛盾処理して確信度順ダッシュボードを生成 | <span class="badge badge-free">API不要</span> |
 | **[Signal Postmortem]({{ '/ja/skills/signal-postmortem/' | relative_url }})** | エッジパイプラインやスクリーナーのシグナル結果を記録・分析。TRUE_POSITIVE/FALSE_POSITIVE/REGIME_MISMATCH分類、edge-signal-aggregatorへのウェイトフィードバック、スキル改善バックログ生成 | <span class="badge badge-optional">FMP任意</span> |
 | **[Intraday Market State Builder]({{ '/ja/skills/intraday-market-state-builder/' | relative_url }})** | 指定時刻までに受信したデータで監視銘柄の値動きと出来高を再現し、更新の遅れや欠損を銘柄ごとに示します。 | <span class="badge badge-free">API不要</span> |
+| **[AI Judgment Backtester]({{ '/ja/skills/ai-judgment-backtester/' | relative_url }})** | 元のルール、特徴量だけの順位付け、保存済みのAI判定を同じ条件で再生し、銘柄選択とタイミングが費用控除後の損益に与える影響を比較します。 | <span class="badge badge-free">API不要</span> |
 | **[AI Trade Opportunity Ranker]({{ '/ja/skills/ai-trade-opportunity-ranker/' | relative_url }})** | 監視銘柄や絞り込み済みの候補を4つの戦略ごとに順位付けし、上位に入った銘柄、上位から外れた銘柄、判定できなかった銘柄を確認します。 | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">Jev任意</span> |
 | **[Rebound Episode Analyzer]({{ '/ja/skills/rebound-episode-analyzer/' | relative_url }})** | 同じ下落局面で繰り返し出たシグナルをまとめ、初回だけ買う場合と買い増す場合を同じ資金上限で比べます。回復まで観測できた期間を監査用に出力します。 | <span class="badge badge-free">API不要</span> |
 | **[Residual Edge Analyzer]({{ '/ja/skills/residual-edge-analyzer/' | relative_url }})** | 戦略のリターン系列を、宣言したベースライン・エクスポージャーと残差エッジに分解。HAC推定を用いたOLSアトリビューション、ローリング安定性、代替ベースライン感応度、レジーム別内訳を出力し、市場・モメンタム・セクターへの連動を超えた独自アルファの有無を判定 | <span class="badge badge-free">API不要</span> |
@@ -348,6 +350,7 @@ permalink: /ja/skill-catalog/
 - **[Strategy Portfolio Analyzer]({{ '/ja/skills/strategy-portfolio-analyzer/' | relative_url }})** - 候補の資金調達が複数戦略の配分に与える影響を、現金とパッシブの対照と比べる
 - **[Portfolio Complement Search]({{ '/ja/skills/portfolio-complement-search/' | relative_url }})** - 試行数と資金の振り替え方を先に決め、ポートフォリオに追加する戦略の候補を絞る
 - **[Intraday Market State Builder]({{ '/ja/skills/intraday-market-state-builder/' | relative_url }})** - 遅れて届いた約定や訂正を反映する前の監視リストを確認する
+- **[AI Judgment Backtester]({{ '/ja/skills/ai-judgment-backtester/' | relative_url }})** - 保有枠をそろえ、コストと判定の遅れを含めてもAI判定に効果があるかを調べる
 - **[AI Trade Opportunity Ranker]({{ '/ja/skills/ai-trade-opportunity-ranker/' | relative_url }})** - 反発候補30銘柄から先にチャートを確認する5銘柄を選ぶ
 - **[Rebound Episode Analyzer]({{ '/ja/skills/rebound-episode-analyzer/' | relative_url }})** - 反発戦略を裏付ける下落局面の数と買い増しの効果を確認する
 - **[Blind Backtest Replication]({{ '/ja/skills/blind-backtest-replication/' | relative_url }})** - 独立した初回提出と凍結した作者の結果を照合する
@@ -388,6 +391,7 @@ permalink: /ja/skill-catalog/
 | Strategy Research Journal | - | - | - |
 | Strategy Robustness Tester | - | - | - |
 | Strategy Signal Library | - | - | - |
+| AI Judgment Backtester | - | - | - |
 | AI Trade Opportunity Ranker | - | - | - |
 | Genetic Strategy Search | - | - | - |
 | Backtest Expert | - | - | - |
