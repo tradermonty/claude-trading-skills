@@ -1,7 +1,7 @@
 {
   "name": "trading-skills-backtesting",
   "version": "0.1.0",
-  "description": "Backtest, edge research, and strategy design skills. Part of Claude Trading Skills (28 skills bundled from skills/).",
+  "description": "Backtest, edge research, and strategy design skills. Part of Claude Trading Skills (29 skills bundled from skills/).",
   "author": {
     "name": "tradermonty",
     "url": "https://github.com/tradermonty"
@@ -46,6 +46,7 @@
     "./skills/strategy-pivot-designer",
     "./skills/strategy-portfolio-analyzer",
     "./skills/strategy-research-journal",
+    "./skills/strategy-robustness-tester",
     "./skills/trading-strategy-auditor"
   ],
   "interface": {

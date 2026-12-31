@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-28T16:24:33Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 98 | 64 | 18 | 3 | 93 | 93 | 0 |
+| 99 | 64 | 18 | 3 | 94 | 94 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -27,7 +27,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 
 - Aggregate coverage target: 75.0%
 - Aggregate coverage floor: 75.0%
-- Executable skills with tests: 100.0% (93/93)
+- Executable skills with tests: 100.0% (94/94)
 - Allowed failures: 0 (target 0)
 
 ## End-to-end replay
@@ -43,7 +43,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 53 |
+| offline (no external data source) | 54 |
 
 ## Beta pipeline
 
@@ -156,6 +156,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | production | yes | yes | 94.1% |
 | **Strategy Portfolio Analyzer** (`strategy-portfolio-analyzer`) | beta | yes | yes | 94.5% |
 | **Strategy Research Journal** (`strategy-research-journal`) | beta | yes | yes | 92.0% |
+| **Strategy Robustness Tester** (`strategy-robustness-tester`) | other (experimental) | yes | yes | not yet measured |
 | **Technical Analyst** (`technical-analyst`) | production | yes | yes | 79.5% |
 | **Theme Detector** (`theme-detector`) | production | yes | yes | 86.7% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | production | yes | yes | 72.9% |

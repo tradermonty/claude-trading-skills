@@ -1794,6 +1794,30 @@
       "timeframe": "research"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Strategy Robustness Tester",
+      "id": "strategy-robustness-tester",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Compare reruns of a frozen strategy after small parameter changes, delayed fills, price noise and randomized entry timing. Check the baseline and flag missing trials before exporting sensitivity evidence.",
+      "timeframe": "research"
+    },
+    {
       "category": "trade-planning",
       "difficulty": "intermediate",
       "display_name": "Technical Analyst",

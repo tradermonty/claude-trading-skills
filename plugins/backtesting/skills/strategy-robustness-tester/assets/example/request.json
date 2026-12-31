@@ -1,0 +1,40 @@
+{
+  "baseline_sha256": "3a80ccabcb1a4c2407b68984de9d88612eab90c5538adc5508117c7c74ecbbe5",
+  "calendar": "fictional",
+  "calendar_sha256": "18e7457bd6c8003adf52791eb9ed8a82b9794f0e7aa3c71565b6e9a82c64d120",
+  "capital": 100000,
+  "cell_id": "rbc-1b5e8cd12c03067a07ec9122",
+  "comparator_series_id": "benchmark",
+  "comparator_sha256": "eb3dcd8583121a0bc7a3bc8f91095a69c3eabc6e6818a2b707c2151dad61aefc",
+  "cost_basis": "net",
+  "costs": {
+    "fee_bps": 2,
+    "slippage_bps": 3
+  },
+  "currency": "USD",
+  "data_cutoff": "2024-09-10",
+  "data_sha256": "61bdecffbd9b8737c2b0fa1c67ca040ab86b0b15d43fb4ec5ee7eaed3d75f041",
+  "decision_clock": "close",
+  "direction": "higher",
+  "fill_clock": "next_open",
+  "fold": "development",
+  "period": {
+    "end": "2024-09-10",
+    "start": "2024-01-02"
+  },
+  "plan_sha256": "de7b33747702a8997612f8ebb916181f7efc6805abf9c124bd52b50863326c73",
+  "price_basis": "synthetic",
+  "primary_metric": "total_return",
+  "request_sha256": "4f0e8c27406dcf24e7bd230118f7fc6c3286ef7e8c43fc6349db38f9b59859af",
+  "rule_sha256": "d3a59b217498ea6ce9f7dcc9eed5e7d0496f96b43f3c89bce509c20e0290aaac",
+  "run_id": "demo-1396",
+  "runner_version": "demo-ma-v1",
+  "schema": "strategy_evaluation_request",
+  "schema_version": "1.0",
+  "seed": 0,
+  "strategy_version": "1.0",
+  "trial_id": "rbt-1b5e8cd12c03067a07ec9122",
+  "variant": {
+    "kind": "baseline"
+  }
+}
