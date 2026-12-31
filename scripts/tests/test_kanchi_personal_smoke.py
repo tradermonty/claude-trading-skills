@@ -274,6 +274,7 @@ def test_weekly_digest_separates_open_trims_from_closed_pnl(tmp_path, skill):
             "thesis_id": f"th_{ticker.lower()}_gm_20260701_0001",
             "ticker": ticker,
             "status": status,
+            "position": {"shares": 10},
             "status_history": [
                 {"status": "PARTIALLY_CLOSED", "at": "2026-07-01", "realized_pnl": realized}
             ],

@@ -570,6 +570,15 @@ _GENETIC_SEARCH_TERMS = (
     "遺伝的探索",
 )
 
+_TRADE_MONITOR_TERMS = (
+    "trade-signal-monitor",
+    "trade signal monitor",
+    "intraday watchlist changes",
+    "監視銘柄の候補の変化",
+    "監視リストで候補の変化",
+    "日中の候補の期限切れ",
+)
+
 _SIGNAL_LIBRARY_TERMS = (
     "strategy-signal-library",
     "strategy signal library",
@@ -620,6 +629,7 @@ PERSONAS: tuple[Persona, ...] = (
             *_SHADOW_MONITORING_TERMS,
             *_SEQUENCE_TERMS,
             *_GENETIC_SEARCH_TERMS,
+            *_TRADE_MONITOR_TERMS,
             *_SIGNAL_LIBRARY_TERMS,
             "backtest",
             "back-test",
@@ -1882,6 +1892,12 @@ def _build_honest_gap_suggestions(
                 "research journal. Check status before resuming. Final holdout access requires "
                 "explicit release of one frozen request. No observation or trading starts."
             )
+        if matched.standalone_skill == "trade-signal-monitor":
+            return [_skill_suggestion(skill)], (
+                "Use trade-signal-monitor with intraday snapshots and ranked or rules-only "
+                "decisions. It tracks arrivals and expiry offline for human review. "
+                "It sends no live alerts or orders."
+            )
         if matched.standalone_skill == "genetic-strategy-search":
             return [_skill_suggestion(skill)], (
                 "Use genetic-strategy-search to compare rule evolution with random search "
@@ -1973,6 +1989,14 @@ def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
             gap_category="strategy-research",
             standalone_skill="genetic-strategy-search",
             rationale="compare genetic and random searches for daily rules on equal budgets",
+        ), None
+    if any(term in norm for term in _TRADE_MONITOR_TERMS):
+        return replace(
+            persona,
+            primary=None,
+            gap_category="strategy-research",
+            standalone_skill="trade-signal-monitor",
+            rationale="track changes and expiry for intraday review candidates",
         ), None
     if any(term in norm for term in _SIGNAL_LIBRARY_TERMS):
         return replace(

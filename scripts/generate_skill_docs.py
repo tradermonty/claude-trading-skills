@@ -49,6 +49,7 @@ HAND_WRITTEN = frozenset(
         "position-sizer",
         "blind-backtest-replication",
         "ai-trade-opportunity-ranker",
+        "trade-signal-monitor",
         "intraday-market-state-builder",
         "lookahead-bias-tester",
         "execution-feasibility-analyzer",

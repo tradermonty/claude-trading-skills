@@ -167,6 +167,7 @@ testpaths = [
     "skills/theme-detector/scripts/tests",
     "skills/trade-hypothesis-ideator/scripts/tests",
     "skills/trade-performance-coach/scripts/tests",
+    "skills/trade-signal-monitor/scripts/tests",
     "skills/trader-memory-core/scripts/tests",
     "skills/trading-skills-navigator/scripts/tests",
     "skills/strategy-research-journal/scripts/tests",

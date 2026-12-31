@@ -533,6 +533,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--input"),
         )
     ],
+    "trade-signal-monitor": [
+        SmokeContract(
+            "skills/trade-signal-monitor/scripts/monitor_signals.py",
+            ("--help",),
+            expect_out=("usage:", "--demo"),
+        )
+    ],
     "trader-memory-core": [
         SmokeContract(
             "skills/trader-memory-core/scripts/trader_memory_cli.py",
