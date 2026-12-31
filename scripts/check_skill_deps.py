@@ -371,6 +371,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--watch-weeks"),
         )
     ],
+    "portfolio-ledger-reconciler": [
+        SmokeContract(
+            "skills/portfolio-ledger-reconciler/scripts/reconcile_ledger.py",
+            ("--help",),
+            expect_out=("usage:", "--manifest", "--output-dir"),
+        )
+    ],
     # check_alpaca_connection.py stays out: it starts a live broker probe at once.
     "portfolio-manager": [
         SmokeContract(

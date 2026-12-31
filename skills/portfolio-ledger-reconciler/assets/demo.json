@@ -1,0 +1,100 @@
+{
+  "schema": "portfolio_ledger/1.0",
+  "currency": "USD",
+  "price_basis": "unadjusted",
+  "cash_policy": "settled_only",
+  "opening": {"settled_cash": 400, "positions": {"DEMO": 1}},
+  "days": [
+    {
+      "date": "2025-02-03", "marks": {"DEMO": 100},
+      "snapshot": {
+        "settled_cash": 400, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 400, "dividend_receivable": 0, "positions": {"DEMO": 1},
+        "fractions": {}, "market_value": 100, "nav": 500
+      }
+    },
+    {
+      "date": "2025-02-04", "marks": {"DEMO": 100},
+      "snapshot": {
+        "settled_cash": 400, "pending_proceeds": 0, "pending_obligations": 201,
+        "spendable_cash": 199, "dividend_receivable": 0, "positions": {"DEMO": 3},
+        "fractions": {}, "market_value": 300, "nav": 499
+      }
+    },
+    {
+      "date": "2025-02-05", "marks": {"DEMO": 50},
+      "snapshot": {
+        "settled_cash": 199, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 199, "dividend_receivable": 0, "positions": {"DEMO": 6},
+        "fractions": {}, "market_value": 300, "nav": 499
+      }
+    },
+    {
+      "date": "2025-02-06", "marks": {"DEMO": 49},
+      "snapshot": {
+        "settled_cash": 199, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 199, "dividend_receivable": 6, "positions": {"DEMO": 6},
+        "fractions": {}, "market_value": 294, "nav": 499
+      }
+    },
+    {
+      "date": "2025-02-07", "marks": {"DEMO": 49},
+      "snapshot": {
+        "settled_cash": 199, "pending_proceeds": 195, "pending_obligations": 0,
+        "spendable_cash": 199, "dividend_receivable": 6, "positions": {"DEMO": 2},
+        "fractions": {}, "market_value": 98, "nav": 498
+      }
+    },
+    {
+      "date": "2025-02-10", "marks": {"DEMO": 49},
+      "snapshot": {
+        "settled_cash": 400, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 400, "dividend_receivable": 0, "positions": {"DEMO": 2},
+        "fractions": {}, "market_value": 98, "nav": 498
+      }
+    },
+    {
+      "date": "2025-02-11", "marks": {"DEMO": 49},
+      "snapshot": {
+        "settled_cash": 500, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 500, "dividend_receivable": 0, "positions": {"DEMO": 2},
+        "fractions": {}, "market_value": 98, "nav": 598
+      }
+    },
+    {
+      "date": "2025-02-12", "marks": {"DEMO": 196},
+      "snapshot": {
+        "settled_cash": 500, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 500, "dividend_receivable": 0, "positions": {},
+        "fractions": {"DEMO": 0.5}, "market_value": 98, "nav": 598
+      }
+    },
+    {
+      "date": "2025-02-13", "marks": {},
+      "snapshot": {
+        "settled_cash": 598, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 598, "dividend_receivable": 0, "positions": {},
+        "fractions": {}, "market_value": 0, "nav": 598
+      }
+    },
+    {
+      "date": "2025-02-14", "marks": {},
+      "snapshot": {
+        "settled_cash": 596, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 596, "dividend_receivable": 0, "positions": {},
+        "fractions": {}, "market_value": 0, "nav": 596
+      }
+    }
+  ],
+  "events": [
+    {"id": "buy-two", "date": "2025-02-04", "type": "fill", "instrument": "DEMO", "side": "buy", "quantity": 2, "price": 100, "fees": 1, "settlement_date": "2025-02-05", "sequence": 1},
+    {"id": "split-two", "date": "2025-02-05", "type": "split", "instrument": "DEMO", "numerator": 2, "denominator": 1},
+    {"id": "div-six", "date": "2025-02-06", "type": "dividend", "instrument": "DEMO", "per_share": 1, "payment_date": "2025-02-10"},
+    {"id": "sell-four", "date": "2025-02-07", "type": "fill", "instrument": "DEMO", "side": "sell", "quantity": 4, "price": 49, "fees": 1, "settlement_date": "2025-02-10", "sequence": 1},
+    {"id": "pay-six", "date": "2025-02-10", "type": "dividend_payment", "source_id": "div-six", "amount": 6},
+    {"id": "deposit", "date": "2025-02-11", "type": "flow", "amount": 100},
+    {"id": "reverse-four", "date": "2025-02-12", "type": "split", "instrument": "DEMO", "numerator": 1, "denominator": 4, "payment_date": "2025-02-13"},
+    {"id": "pay-half", "date": "2025-02-13", "type": "cash_in_lieu", "source_id": "reverse-four", "amount": 98},
+    {"id": "service", "date": "2025-02-14", "type": "fee", "amount": 2}
+  ]
+}

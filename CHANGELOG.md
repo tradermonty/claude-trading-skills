@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `portfolio-ledger-reconciler` (experimental) — Rebuild daily balances from fills, settlement dates and corporate actions. Trace the first difference from independent snapshots and flag missing evidence, including unpaid fractional entitlements. (#1365)
 - `trading-strategy-auditor` — A7 can now remove each crisis window or the top 1 through K contributing episodes from both series. The report compares Sharpe ratios and shows whether the strategy still meets its drawdown limit and minimum improvement target. (#1338)
 - Promote Trade Performance Coach after rechecking its six applicable verification axes. Stockbee Setup Fluency Trainer remains in beta with a new JSON output schema and per-symbol price coverage in update reports (Refs #196).
 

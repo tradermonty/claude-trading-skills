@@ -1,0 +1,62 @@
+{
+  "schema": "portfolio_ledger/1.0",
+  "currency": "USD",
+  "price_basis": "unadjusted",
+  "cash_policy": "settled_only",
+  "opening": {"settled_cash": 1000, "positions": {}},
+  "days": [
+    {
+      "date": "2025-01-06", "marks": {"DEMO": 100},
+      "snapshot": {
+        "settled_cash": 1000, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 1000, "dividend_receivable": 0, "positions": {},
+        "fractions": {}, "market_value": 0, "nav": 1000
+      }
+    },
+    {
+      "date": "2025-01-07", "marks": {"DEMO": 101},
+      "snapshot": {
+        "settled_cash": 800, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 800, "dividend_receivable": 0, "positions": {"DEMO": 2},
+        "fractions": {}, "market_value": 202, "nav": 1002
+      }
+    },
+    {
+      "date": "2025-01-08", "marks": {"DEMO": 102},
+      "snapshot": {
+        "settled_cash": 800, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 800, "dividend_receivable": 0, "positions": {"DEMO": 2},
+        "fractions": {}, "market_value": 204, "nav": 1004
+      }
+    },
+    {
+      "date": "2025-01-09", "marks": {"DEMO": 103},
+      "snapshot": {
+        "settled_cash": 800, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 800, "dividend_receivable": 0, "positions": {"DEMO": 2},
+        "fractions": {}, "market_value": 206, "nav": 1006
+      }
+    },
+    {
+      "date": "2025-01-10", "marks": {"DEMO": 104},
+      "snapshot": {
+        "settled_cash": 800, "pending_proceeds": 0, "pending_obligations": 0,
+        "spendable_cash": 800, "dividend_receivable": 0, "positions": {"DEMO": 2},
+        "fractions": {}, "market_value": 208, "nav": 1008
+      }
+    }
+  ],
+  "events": [],
+  "fill_export": {
+    "path": "fills.csv",
+    "sha256": "f99004d39ee7c8f327b5dcc0e3c58befe228511fda22bc63eabbb20f1dc569af",
+    "rows": [
+      {
+        "id": "entry",
+        "instrument": "DEMO",
+        "sequence": 1,
+        "settlement_date": "2025-01-07"
+      }
+    ]
+  }
+}

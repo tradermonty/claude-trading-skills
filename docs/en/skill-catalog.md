@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 94 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 95 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -101,6 +101,7 @@ A comprehensive catalog of all 94 Claude Trading Skills organized by category. B
 | `pair-trade-screener` | `standalone` | Screens and analyzes pair-trade candidates as a self-contained tool. |
 | `parabolic-short-trade-planner` | `standalone` | Runs its own screening and conditional short-planning lifecycle. |
 | `pead-screener` | `workflow_step` | — |
+| `portfolio-ledger-reconciler` | `research_only` | — |
 | `portfolio-manager` | `workflow_step` | — |
 | `position-sizer` | `workflow_step` | — |
 | `pre-trade-discipline-gate` | `workflow_step` | — |
@@ -264,6 +265,7 @@ A comprehensive catalog of all 94 Claude Trading Skills organized by category. B
 | **[Blind Backtest Replication]({{ '/en/skills/blind-backtest-replication/' | relative_url }})** | Compare a frozen independent implementation with the author’s backtest after all reviewers submit. Identify the first mismatch and export A1 replay evidence. | <span class="badge badge-free">No API</span> |
 | **[Lookahead Bias Tester]({{ '/en/skills/lookahead-bias-tester/' | relative_url }})** | Check whether removing or changing future data alters earlier decisions, orders or NAV. Report untested inputs and export A2 perturbation evidence. | <span class="badge badge-free">No API</span> |
 | **[Execution Feasibility Analyzer]({{ '/en/skills/execution-feasibility-analyzer/' | relative_url }})** | Replay orders against available prices, cash and settlement dates. Compare feasible fills with idealized results and export a ledger and A4 fills. | <span class="badge badge-free">No API</span> |
+| **[Portfolio Ledger Reconciler]({{ '/en/skills/portfolio-ledger-reconciler/' | relative_url }})** | Rebuild daily cash, holdings and NAV from recorded fills, settlements and corporate actions. Trace the first discrepancy against independent snapshots to the relevant events. | <span class="badge badge-free">No API</span> |
 | **[Strategy Ablation Analyzer]({{ '/en/skills/strategy-ablation-analyzer/' | relative_url }})** | Measure each rule's contribution to net returns and drawdowns. Check interactions and compare against holding cash or matching market exposure. | <span class="badge badge-free">No API</span> |
 | **[Forward Test Designer]({{ '/en/skills/forward-test-designer/' | relative_url }})** | Plans a forward test before it starts. Estimates the independent trades and calendar time needed, checks false alarms and power with a seeded simulation, and fixes looks and stop rules in a hashed plan. Never starts observation or trades. Experimental | <span class="badge badge-free">No API</span> |
 | **[Trading Strategy Auditor]({{ '/en/skills/trading-strategy-auditor/' | relative_url }})** | Audits a completed backtest before forward testing: binds evidence files to the run by SHA-256, recomputes metrics from dated NAV or return series, and ends with one research disposition (INVALID_BACKTEST, INSUFFICIENT_EVIDENCE, ARCHIVE, HOLD, SHADOW_REVIEW_CANDIDATE). Beta; SHADOW_REVIEW_CANDIDATE needs complete, predeclared evidence, so most runs end INSUFFICIENT_EVIDENCE or HOLD, and it never authorizes live trading | <span class="badge badge-free">No API</span> |
@@ -345,6 +347,7 @@ A comprehensive catalog of all 94 Claude Trading Skills organized by category. B
 - **[Blind Backtest Replication]({{ '/en/skills/blind-backtest-replication/' | relative_url }})** -- Compare blinded submissions against a frozen reference run
 - **[Lookahead Bias Tester]({{ '/en/skills/lookahead-bias-tester/' | relative_url }})** -- Test earlier decisions against changes to future inputs
 - **[Execution Feasibility Analyzer]({{ '/en/skills/execution-feasibility-analyzer/' | relative_url }})** -- Check whether orders could be funded and filled
+- **[Portfolio Ledger Reconciler]({{ '/en/skills/portfolio-ledger-reconciler/' | relative_url }})** -- Trace the first cash, holdings or NAV discrepancy in a simulated account
 - **[Strategy Ablation Analyzer]({{ '/en/skills/strategy-ablation-analyzer/' | relative_url }})** -- Compare a strategy with and without each rule under the same capital and cost assumptions
 - **[Forward Test Designer]({{ '/en/skills/forward-test-designer/' | relative_url }})** -- Work out how long a forward test must run and when to stop
 - **[Strategy Research Journal]({{ '/en/skills/strategy-research-journal/' | relative_url }})** -- Keep an append-only record of every trial, revision, rejection and holdout view
@@ -406,6 +409,7 @@ A comprehensive catalog of all 94 Claude Trading Skills organized by category. B
 | Pair Trade Screener | Required | -- | -- |
 | Parabolic Short Trade Planner | Required | -- | Optional |
 | PEAD Screener | Required | -- | -- |
+| Portfolio Ledger Reconciler | -- | -- | -- |
 | Portfolio Manager | -- | -- | Optional |
 | Position Sizer | -- | -- | -- |
 | Pre-Trade Discipline Gate | -- | -- | -- |

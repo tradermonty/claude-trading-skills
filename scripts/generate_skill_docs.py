@@ -44,6 +44,7 @@ HAND_WRITTEN = frozenset(
         "finviz-screener",
         "market-breadth-analyzer",
         "market-news-analyst",
+        "portfolio-ledger-reconciler",
         "position-sizer",
         "blind-backtest-replication",
         "lookahead-bias-tester",

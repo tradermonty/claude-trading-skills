@@ -1160,6 +1160,30 @@
       "timeframe": "event-driven"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Portfolio Ledger Reconciler",
+      "id": "portfolio-ledger-reconciler",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Rebuild daily cash, holdings and NAV from recorded fills, settlements and corporate actions. Trace the first discrepancy against independent snapshots to the relevant events.",
+      "timeframe": "research"
+    },
+    {
       "category": "core-portfolio",
       "difficulty": "intermediate",
       "display_name": "Portfolio Manager",

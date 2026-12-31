@@ -54,6 +54,7 @@ options-strategy-advisor,smoke,black_scholes.py --help,,unavailable,
 pair-trade-screener,smoke,analyze_spread.py --help,,unavailable,
 parabolic-short-trade-planner,smoke,screen_parabolic.py --help + generate_pre_market_plan.py --help,,unavailable,
 pead-screener,smoke,screen_pead.py --help,,unavailable,
+portfolio-ledger-reconciler,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 portfolio-manager,smoke,review_csv.py --help,test_portfolio_offline_long_short,excluded-personal,
 position-sizer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 pre-trade-discipline-gate,smoke,check_pre_trade_discipline.py --help,test_gate_journals_over_budget_order,excluded-personal,
