@@ -1291,6 +1291,33 @@ skills:
   outputs:
   - flow_analysis_report
   workflows: []
+- id: ai-trade-opportunity-ranker
+  display_name: AI Trade Opportunity Ranker
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Rank a watchlist or shortlist independently for four intraday setups. Compare the
+    original order with each review list using recorded answers or optional Jev judgments.
+  timeframe: event-driven
+  difficulty: advanced
+  integrations:
+  - id: user_input
+    type: local_file
+    requirement: required
+  - id: jev
+    type: web
+    requirement: optional
+    note: Offline replay by default. Optional Jev inference uses TYPESAFE_API_KEY only with --jev
+  inputs:
+  - intraday_market_snapshot
+  - strategy_criteria
+  - recorded_answers_or_jev
+  outputs:
+  - symbol_strategy_matrix
+  - strategy_review_rankings
+  - judgment_history
+  workflows: []
 - id: intraday-market-state-builder
   display_name: Intraday Market State Builder
   category: strategy-research

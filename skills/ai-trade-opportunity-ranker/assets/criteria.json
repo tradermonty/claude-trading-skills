@@ -1,0 +1,21 @@
+{
+  "version": "fictional-1.0",
+  "strategies": {
+    "vcp": {
+      "instructions": "Review a pre-screened VCP breakout. Favor a completed five-minute close above the pivot with volume expansion and a close near the session high. Wait if the move fades toward the pivot. Reject an exhausted extension or loss of support.",
+      "minimum_fit": 70
+    },
+    "rebound": {
+      "instructions": "Assess recovery after a decline. Look for a path down to the low and successive higher closes, especially a reclaim of VWAP. Wait for follow-through after a single bounce. Reject continuing lower lows or an immediate reversal.",
+      "minimum_fit": 65
+    },
+    "momentum": {
+      "instructions": "Look for continuation through a series of rising closes near the session high, supported by relative volume and positive market-relative strength where available. Wait on a pause. Reject an isolated spike that falls back through VWAP.",
+      "minimum_fit": 70
+    },
+    "pullback": {
+      "instructions": "Look for a controlled retreat from a prior high, stabilization near VWAP and a renewed rise. Wait if the retreat is still in progress. Reject a sharp breakdown or a straight advance without a pullback.",
+      "minimum_fit": 65
+    }
+  }
+}

@@ -326,6 +326,7 @@ The detailed catalog below is **auto-generated** from `skills-index.yaml` by `sc
 
 | Skill | Summary | Integrations | Role | Status |
 |---|---|---|---|---|
+| **AI Trade Opportunity Ranker** (`ai-trade-opportunity-ranker`) | Rank a watchlist or shortlist independently for four intraday setups. Compare the original order with each review list using recorded answers or optional Jev judgments. | `user_input` **required**, `jev` optional | research_only | experimental |
 | **Backtest Expert** (`backtest-expert`) | Expert guidance for systematic backtesting of trading strategies. | `user_input` **required** | workflow_step | production |
 | **Blind Backtest Replication** (`blind-backtest-replication`) | Compare a frozen independent implementation with the author’s backtest after all reviewers submit. Identify the first mismatch and export A1 replay evidence. | `local_calculation` —, `user_input` **required** | research_only | experimental |
 | **Cross-Sectional Edge Miner** (`cross-sectional-edge-miner`) | Compare three equity signals with momentum on matched historical cohorts using rank IC, quintiles, next-open returns, costs and overlap-aware intervals. | `csv_input` **required** | research_only | experimental |

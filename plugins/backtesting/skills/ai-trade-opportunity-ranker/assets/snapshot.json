@@ -1,0 +1,271 @@
+{
+  "schema_version": "1.0",
+  "mode": "simulation",
+  "run_id": "demo-open-01",
+  "watchlist_revision": "r1",
+  "session_id": "2025-01-10",
+  "basis": "raw",
+  "source": "fictional",
+  "feed_coverage": "synthetic",
+  "max_bar_age_s": 90,
+  "max_quote_age_s": 10,
+  "flow_window_s": 60,
+  "rvol_sessions": 2,
+  "as_of": "2025-01-10T14:35:15Z",
+  "session_open": "2025-01-10T14:30:00Z",
+  "session_close": "2025-01-10T21:00:00Z",
+  "benchmark": "INDEX",
+  "rows": [
+    {
+      "symbol": "BREAK",
+      "status": "ok",
+      "issues": [],
+      "plan": {
+        "frozen_at": "2025-01-08T21:05:00Z",
+        "flags": [
+          "vcp"
+        ],
+        "pivot": 100,
+        "stop": 97,
+        "max_entry": 102
+      },
+      "bars": {
+        "last_1m": {
+          "timestamp": "2025-01-10T14:35:00Z",
+          "received_at": "2025-01-10T14:35:01Z",
+          "complete": true,
+          "open": 100,
+          "high": 101,
+          "low": 100,
+          "close": 101,
+          "volume": 300
+        },
+        "last_5m": {
+          "timestamp": "2025-01-10T14:35:00Z",
+          "received_at": "2025-01-10T14:35:01Z",
+          "complete": true,
+          "open": 98,
+          "high": 101,
+          "low": 98,
+          "close": 101,
+          "volume": 700
+        },
+        "partial_1m": {
+          "timestamp": "2025-01-10T14:35:10Z",
+          "received_at": "2025-01-10T14:35:10Z",
+          "complete": false,
+          "open": 101,
+          "high": 101.5,
+          "low": 101,
+          "close": 101.5,
+          "volume": 120
+        },
+        "partial_5m": {
+          "timestamp": "2025-01-10T14:35:10Z",
+          "received_at": "2025-01-10T14:35:10Z",
+          "complete": false,
+          "open": 101,
+          "high": 101.5,
+          "low": 101,
+          "close": 101.5,
+          "volume": 120
+        }
+      },
+      "features": {
+        "last": 101,
+        "path": [
+          98,
+          99,
+          99,
+          100,
+          101
+        ],
+        "high": 101,
+        "low": 98,
+        "range_pct": 3.061224489795918,
+        "return_pct": 3.0612244897959107,
+        "pivot_distance_pct": 1.0000000000000009,
+        "vwap": 99.61904761904762,
+        "rvol": 2.0,
+        "relative_return_pct": 2.0612244897959098
+      },
+      "flow": {
+        "quote_status": "ok",
+        "quote_at": "2025-01-10T14:35:08Z",
+        "quote_received_at": "2025-01-10T14:35:08Z",
+        "spread_usd": 0.1,
+        "spread_bps": 9.900990099009901,
+        "trade_at": "2025-01-10T14:35:10Z",
+        "trade_received_at": "2025-01-10T14:35:10Z",
+        "trade_count": 2,
+        "trades_per_min": 2.0,
+        "signed_volume": 20,
+        "unknown_volume": 10,
+        "method": "quote_midpoint"
+      },
+      "bar_age_s": 15.0
+    },
+    {
+      "symbol": "BOUNCE",
+      "status": "ok",
+      "issues": [],
+      "plan": null,
+      "bars": {
+        "last_1m": {
+          "timestamp": "2025-01-10T14:35:00Z",
+          "received_at": "2025-01-10T14:35:01Z",
+          "complete": true,
+          "open": 47,
+          "high": 49,
+          "low": 47,
+          "close": 49,
+          "volume": 100
+        },
+        "last_5m": {
+          "timestamp": "2025-01-10T14:35:00Z",
+          "received_at": "2025-01-10T14:35:01Z",
+          "complete": true,
+          "open": 50,
+          "high": 50,
+          "low": 45,
+          "close": 49,
+          "volume": 500
+        },
+        "partial_1m": null,
+        "partial_5m": null
+      },
+      "features": {
+        "last": 49,
+        "path": [
+          49,
+          47,
+          45,
+          47,
+          49
+        ],
+        "high": 50,
+        "low": 45,
+        "range_pct": 10.0,
+        "return_pct": -2.0000000000000018,
+        "pivot_distance_pct": null,
+        "vwap": 47.46666666666667,
+        "rvol": 1.0,
+        "relative_return_pct": -3.0000000000000027
+      },
+      "flow": {
+        "quote_status": "missing",
+        "quote_at": null,
+        "quote_received_at": null,
+        "spread_usd": null,
+        "spread_bps": null,
+        "trade_at": null,
+        "trade_received_at": null,
+        "trade_count": null,
+        "trades_per_min": null,
+        "signed_volume": null,
+        "unknown_volume": null,
+        "method": "quote_midpoint"
+      },
+      "bar_age_s": 15.0
+    },
+    {
+      "symbol": "STALE",
+      "status": "stale",
+      "issues": [
+        "rvol_unavailable",
+        "old_bar"
+      ],
+      "plan": null,
+      "bars": {
+        "last_1m": {
+          "timestamp": "2025-01-10T14:31:00Z",
+          "received_at": "2025-01-10T14:31:01Z",
+          "complete": true,
+          "open": 100,
+          "high": 100,
+          "low": 100,
+          "close": 100,
+          "volume": 100
+        },
+        "last_5m": null,
+        "partial_1m": null,
+        "partial_5m": {
+          "timestamp": "2025-01-10T14:31:00Z",
+          "received_at": "2025-01-10T14:31:01Z",
+          "complete": false,
+          "open": 100,
+          "high": 100,
+          "low": 100,
+          "close": 100,
+          "volume": 100
+        }
+      },
+      "features": {
+        "last": 100,
+        "path": [
+          100
+        ],
+        "high": 100,
+        "low": 100,
+        "range_pct": 0.0,
+        "return_pct": 0.0,
+        "pivot_distance_pct": null,
+        "vwap": 100.0,
+        "rvol": null,
+        "relative_return_pct": null
+      },
+      "flow": {
+        "quote_status": "missing",
+        "quote_at": null,
+        "quote_received_at": null,
+        "spread_usd": null,
+        "spread_bps": null,
+        "trade_at": null,
+        "trade_received_at": null,
+        "trade_count": null,
+        "trades_per_min": null,
+        "signed_volume": null,
+        "unknown_volume": null,
+        "method": "quote_midpoint"
+      },
+      "bar_age_s": 255.0
+    },
+    {
+      "symbol": "EMPTY",
+      "status": "missing",
+      "issues": [
+        "no_completed_bar"
+      ],
+      "plan": null,
+      "bars": {
+        "last_1m": null,
+        "last_5m": null,
+        "partial_1m": null,
+        "partial_5m": null
+      },
+      "features": null,
+      "flow": {
+        "quote_status": "missing",
+        "quote_at": null,
+        "quote_received_at": null,
+        "spread_usd": null,
+        "spread_bps": null,
+        "trade_at": null,
+        "trade_received_at": null,
+        "trade_count": null,
+        "trades_per_min": null,
+        "signed_volume": null,
+        "unknown_volume": null,
+        "method": "quote_midpoint"
+      },
+      "bar_age_s": null
+    }
+  ],
+  "coverage": {
+    "ok": 2,
+    "missing": 1,
+    "stale": 1,
+    "invalid": 0
+  },
+  "snapshot_id": "ce0d2b522165edea2f4deccf67ed08e5819672e5b7661177880cad3f2089274e"
+}

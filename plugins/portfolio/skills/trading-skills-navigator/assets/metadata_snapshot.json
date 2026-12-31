@@ -4,6 +4,30 @@
     {
       "category": "strategy-research",
       "difficulty": "advanced",
+      "display_name": "AI Trade Opportunity Ranker",
+      "id": "ai-trade-opportunity-ranker",
+      "integrations": [
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        },
+        {
+          "id": "jev",
+          "requirement": "optional",
+          "type": "web"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Rank a watchlist or shortlist independently for four intraday setups. Compare the original order with each review list using recorded answers or optional Jev judgments.",
+      "timeframe": "event-driven"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
       "display_name": "Backtest Expert",
       "id": "backtest-expert",
       "integrations": [

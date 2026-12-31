@@ -48,6 +48,7 @@ HAND_WRITTEN = frozenset(
         "portfolio-ledger-reconciler",
         "position-sizer",
         "blind-backtest-replication",
+        "ai-trade-opportunity-ranker",
         "intraday-market-state-builder",
         "lookahead-bias-tester",
         "execution-feasibility-analyzer",
@@ -310,6 +311,8 @@ def api_badges(api_info: dict | None) -> str:
         has_required = True
     elif "Optional" in alpaca:
         badges.append('<span class="badge badge-optional">Alpaca Optional</span>')
+    if "TYPESAFE_API_KEY" in api_info.get("notes", ""):
+        badges.append('<span class="badge badge-optional">Jev Optional</span>')
 
     if not badges:
         badges.append('<span class="badge badge-free">No API</span>')
@@ -347,6 +350,8 @@ def api_badges_ja(api_info: dict | None) -> str:
         has_required = True
     elif "Optional" in alpaca:
         badges.append('<span class="badge badge-optional">Alpaca任意</span>')
+    if "TYPESAFE_API_KEY" in api_info.get("notes", ""):
+        badges.append('<span class="badge badge-optional">Jev任意</span>')
 
     if not badges:
         badges.append('<span class="badge badge-free">API不要</span>')
@@ -875,6 +880,7 @@ generated: true
 def _title_case(slug: str) -> str:
     """Convert slug to title case, preserving known acronyms."""
     acronyms = {
+        "ai": "AI",
         "us": "US",
         "vcp": "VCP",
         "canslim": "CANSLIM",
