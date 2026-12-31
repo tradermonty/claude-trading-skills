@@ -135,6 +135,7 @@ The script writes two artifacts to `--output-dir` and prints a one-line summary 
 
 - `references/VALIDATION.md` — validation status, evidence boundary, and reproduction requirements.
 - `references/crypto_regime_methodology.md` — full scoring rationale, every threshold table, the offline snapshot JSON schema, and the live data-source endpoint list.
+- `references/funding_unavailable_example.md` — an offline worked example showing why a single venue's funding figure and a stablecoin lending rate cannot fill a missing Binance funding batch.
 - `scripts/crypto_regime_analyzer.py` — CLI orchestrator (entry point).
 - `scripts/data_client.py` — CoinGecko/Binance fetchers, per-day cache, dominance history accumulator, offline loader.
 - `scripts/binance_payloads.py` — selected funding batch and cache validation.
