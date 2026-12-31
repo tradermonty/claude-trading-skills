@@ -25,7 +25,7 @@ import json
 import logging
 import sys
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -54,6 +54,26 @@ ALPACA_DATA_SOURCE = "alpaca_v2_stocks_bars"
 FIXTURE_DATA_SOURCE = "fixture"
 
 
+def _iso_date_arg(value: str) -> str:
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be YYYY-MM-DD") from exc
+    if parsed.isoformat() != value:
+        raise argparse.ArgumentTypeError("must be zero-padded YYYY-MM-DD")
+    return value
+
+
+def _aware_datetime_arg(value: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be an ISO 8601 datetime") from exc
+    if parsed.tzinfo is None:
+        raise argparse.ArgumentTypeError("must include a timezone offset")
+    return parsed
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="Parabolic Short — Phase 3 intraday trigger monitor (one-shot)",
@@ -73,11 +93,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--output-prefix", default="parabolic_short_intraday")
     p.add_argument(
         "--as-of",
+        type=_iso_date_arg,
         default=None,
         help="YYYY-MM-DD; default = ET session date for --now-et (or now if omitted).",
     )
     p.add_argument(
         "--now-et",
+        type=_aware_datetime_arg,
         default=None,
         help=(
             "ISO 8601 datetime (with offset) overriding 'right now'. Used by tests "
@@ -101,15 +123,6 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--alpaca-feed", default="iex", choices=["iex", "sip"])
     p.add_argument("--verbose", action="store_true")
     return p
-
-
-def _resolve_now_et(args: argparse.Namespace) -> datetime:
-    if args.now_et:
-        ts = datetime.fromisoformat(args.now_et)
-        if ts.tzinfo is None:
-            raise SystemExit("--now-et must include a timezone offset")
-        return ts
-    return now_et()
 
 
 def _market_status(ts_now_et: datetime) -> str:
@@ -241,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
     if not flat_plans:
         logger.warning("No actionable plans found in %s", args.plans_json)
 
-    ts_now_et = _resolve_now_et(args)
+    ts_now_et = args.now_et or now_et()
     as_of = args.as_of or session_date_for(ts_now_et)
     market_status = _market_status(ts_now_et)
 
