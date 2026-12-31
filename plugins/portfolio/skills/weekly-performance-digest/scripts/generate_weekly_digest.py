@@ -157,6 +157,18 @@ def calculate_pnl(thesis: dict) -> tuple[float | None, float | None]:
     return _get(thesis, "outcome", "pnl_dollars"), _get(thesis, "outcome", "pnl_pct")
 
 
+def position_dollars(thesis: dict) -> float | None:
+    """Realized P&L of the whole position, or None when it is unknown.
+
+    A thesis closed without a recorded quantity carries the P&L of one share in
+    ``pnl_dollars``. That gives the sign but not an amount.
+    """
+    position = _get(thesis, "position") or {}
+    if not (position.get("shares") or position.get("quantity")):
+        return None
+    return calculate_pnl(thesis)[0]
+
+
 def calculate_holding_days(thesis: dict) -> int | None:
     """Holding period in days: outcome.holding_days, else exit - entry actual_date."""
     explicit = _get(thesis, "outcome", "holding_days")
@@ -196,6 +208,7 @@ def calculate_r_multiple(thesis: dict) -> float | None:
 # Aggregation
 # --------------------------------------------------------------------------- #
 def _pnl_value(thesis: dict) -> float | None:
+    """P&L for its sign only: it may be dollars, dollars per share or percent."""
     dollars, pct = calculate_pnl(thesis)
     return dollars if dollars is not None else pct
 
@@ -212,6 +225,7 @@ def calculate_metrics(theses: list[dict]) -> dict:
         "profit_factor": None,
         "total_realized_pnl": 0.0,
         "total_realized_pnl_pct": 0.0,
+        "trades_without_dollar_pnl": 0,
     }
     metrics = {
         "avg_winner": None,
@@ -239,22 +253,28 @@ def calculate_metrics(theses: list[dict]) -> dict:
     mfe_vals: list[float] = []
 
     for thesis in theses:
-        dollars, pct = calculate_pnl(thesis)
-        value = dollars if dollars is not None else pct
+        dollars = position_dollars(thesis)
+        if dollars is None:
+            summary["trades_without_dollar_pnl"] += 1
+        else:
+            pnl_dollars_all.append(dollars)
+        value = _pnl_value(thesis)
         if value is None:
             continue
-        pnl_dollars_all.append(dollars if dollars is not None else 0.0)
+        _, pct = calculate_pnl(thesis)
         if pct is not None:
             pnl_pct_all.append(pct)
         hold = calculate_holding_days(thesis)
         if value > 0:
             summary["winners"] += 1
-            winners.append(value)
+            if dollars is not None:
+                winners.append(dollars)
             if hold is not None:
                 win_hold.append(hold)
         elif value < 0:
             summary["losers"] += 1
-            losers.append(value)
+            if dollars is not None:
+                losers.append(dollars)
             if hold is not None:
                 loss_hold.append(hold)
         else:
@@ -274,9 +294,9 @@ def calculate_metrics(theses: list[dict]) -> dict:
 
     total = summary["total_trades"]
     summary["win_rate"] = round(summary["winners"] / total, 4) if total else 0.0
-    summary["total_realized_pnl"] = round(sum(pnl_dollars_all), 2)
+    summary["total_realized_pnl"] = round(sum(pnl_dollars_all), 2) if pnl_dollars_all else None
     summary["total_realized_pnl_pct"] = round(sum(pnl_pct_all), 4)
-    summary["expectancy"] = round(statistics.mean(pnl_dollars_all), 2) if pnl_dollars_all else 0.0
+    summary["expectancy"] = round(statistics.mean(pnl_dollars_all), 2) if pnl_dollars_all else None
     gross_profit = sum(winners)
     gross_loss = abs(sum(losers))
     if gross_loss > 0:
@@ -342,12 +362,12 @@ def analyze_patterns(theses: list[dict]) -> dict:
 
 
 def _lesson_row(thesis: dict) -> dict:
-    dollars, pct = calculate_pnl(thesis)
+    _, pct = calculate_pnl(thesis)
     return {
         "thesis_id": thesis.get("thesis_id"),
         "ticker": thesis.get("ticker"),
         "thesis_type": thesis.get("thesis_type"),
-        "pnl_dollars": dollars,
+        "pnl_dollars": position_dollars(thesis),
         "pnl_pct": pct,
         "holding_days": calculate_holding_days(thesis),
         "r_multiple": calculate_r_multiple(thesis),
@@ -357,15 +377,23 @@ def _lesson_row(thesis: dict) -> dict:
     }
 
 
+def _by_size(theses: list[dict]) -> list[dict]:
+    """Largest result first: known dollar amounts, then the others by percent."""
+
+    def size(thesis: dict) -> tuple[bool, float]:
+        dollars = position_dollars(thesis)
+        if dollars is not None:
+            return True, abs(dollars)
+        return False, abs(calculate_pnl(thesis)[1] or 0.0)
+
+    return sorted(theses, key=size, reverse=True)
+
+
 def extract_lessons(theses: list[dict], top_n: int = DEFAULT_TOP_N) -> dict:
     """Top winners/losers (by pnl) plus simple process-improvement insights."""
     decided = [t for t in theses if _pnl_value(t) is not None]
-    winners = sorted(
-        (t for t in decided if _pnl_value(t) > 0),
-        key=lambda t: _pnl_value(t),
-        reverse=True,
-    )
-    losers = sorted((t for t in decided if _pnl_value(t) < 0), key=lambda t: _pnl_value(t))
+    winners = _by_size([t for t in decided if _pnl_value(t) > 0])
+    losers = _by_size([t for t in decided if _pnl_value(t) < 0])
 
     improvements: list[str] = []
     patterns = analyze_patterns(theses)
@@ -403,6 +431,13 @@ def _fmt_num(value: float | None) -> str:
     return f"{value:.2f}" if value is not None else "n/a"
 
 
+def _fmt_result(row: dict) -> str:
+    """Dollars, or the percentage when the amount is unknown (pnl_pct is in points)."""
+    if row["pnl_dollars"] is None and row["pnl_pct"] is not None:
+        return f"{row['pnl_pct']:.2f}%"
+    return _fmt_money(row["pnl_dollars"])
+
+
 def generate_markdown_report(digest: dict, from_date: str, to_date: str) -> str:
     summary = digest["summary"]
     metrics = digest["metrics"]
@@ -424,6 +459,11 @@ def generate_markdown_report(digest: dict, from_date: str, to_date: str) -> str:
     lines.append(f"- Win rate: **{_fmt_pct(summary['win_rate'])}**")
     lines.append(f"- Expectancy: **{_fmt_money(summary['expectancy'])}** per trade")
     lines.append(f"- Total realized P&L: **{_fmt_money(summary['total_realized_pnl'])}**")
+    if summary["trades_without_dollar_pnl"]:
+        lines.append(
+            f"- Trades without a dollar P&L (no share count or outcome recorded): "
+            f"**{summary['trades_without_dollar_pnl']}**, not included in any dollar figure"
+        )
     if partial.get("count"):
         lines.append(
             f"- Partial trims (open positions, informational): "
@@ -481,7 +521,7 @@ def generate_markdown_report(digest: dict, from_date: str, to_date: str) -> str:
         for row in lessons["top_wins"]:
             lines.append(
                 f"- **{row['ticker']}** ({row['thesis_type']}): "
-                f"{_fmt_money(row['pnl_dollars'])} — {row.get('lessons_learned') or 'n/a'}"
+                f"{_fmt_result(row)} — {row.get('lessons_learned') or 'n/a'}"
             )
     else:
         lines.append("- None")
@@ -492,7 +532,7 @@ def generate_markdown_report(digest: dict, from_date: str, to_date: str) -> str:
         for row in lessons["top_losses"]:
             lines.append(
                 f"- **{row['ticker']}** ({row['thesis_type']}): "
-                f"{_fmt_money(row['pnl_dollars'])} — {row.get('lessons_learned') or 'n/a'}"
+                f"{_fmt_result(row)} — {row.get('lessons_learned') or 'n/a'}"
             )
     else:
         lines.append("- None")
