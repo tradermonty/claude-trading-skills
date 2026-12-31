@@ -8,6 +8,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
+from functools import partial
 
 import spa_csv as CSV
 import spa_engine as E
@@ -19,6 +20,7 @@ import spa_render as RN
 import spa_risk as K
 import spa_series as S
 import spa_summary as SM
+import spa_timing as T
 
 SCHEMA = "strategy_portfolio_analysis_report"
 SCHEMA_VERSION = "1.0"
@@ -69,7 +71,7 @@ def _vector(weights, sleeve_ids):
     return [weights[s] for s in sleeve_ids]
 
 
-def _simulate_all(model, trail):
+def _simulate_all(model, trail, include_timing):
     ids = model.sleeve_ids
     rets = [model.returns[s] for s in ids]
     nav_paths = {i: model.nav_paths[s] for i, s in enumerate(ids) if s in model.nav_paths}
@@ -78,22 +80,35 @@ def _simulate_all(model, trail):
         model.rebalance, model.dates, model.calendar, set(model.explained)
     )
     by_id = {s["id"]: s for s in model.scenarios}
+    fixed_id = None
+    if include_timing and model.allocation_timing:
+        fixed_id = model.allocation_timing["fixed_scenario_id"]
+    run = partial(
+        E.run_scenario,
+        returns=rets,
+        fees=fees,
+        schedule=schedule,
+        capital=model.capital,
+        funding=model.costs["initial_funding"],
+        rel_tol=model.tolerances["reconciliation_rel"],
+        nav_paths=nav_paths,
+    )
     sims = {}
     for sc in model.scenarios:
         parent = by_id[sc["parent"]]["weights"] if sc["parent"] else None
-        sims[sc["id"]] = E.run_scenario(
+        sims[sc["id"]] = run(
             _vector(sc["weights"], ids),
             _vector(parent, ids) if parent else None,
-            rets,
-            fees,
-            schedule,
-            model.capital,
-            model.costs["initial_funding"],
-            model.tolerances["reconciliation_rel"],
-            record=trail,
-            nav_paths=nav_paths,
+            record=trail or sc["id"] == fixed_id,
         )
-    return sims, sorted(schedule)
+    timing, files = None, {}
+    if fixed_id is not None:
+        # All three paths start from the same holdings. A base comparator
+        # already holds its target, so its own opening trade is zero.
+        source = by_id[fixed_id]["parent"] or fixed_id
+        funding_weights = _vector(by_id[source]["weights"], ids)
+        timing, files = T.analyze(model, sims[fixed_id], funding_weights, run, fees)
+    return sims, sorted(schedule), timing, files
 
 
 def _fee_vector(model):
@@ -376,11 +391,13 @@ def _scenario_rows(model, sims, trail):
     return metrics, cov, means
 
 
-def build_analysis(model, audit_trail="always", generated_at=None):
+def build_analysis(model, audit_trail="always", generated_at=None, *, include_timing=True):
     """Simulate and evaluate every scenario. ``audit_trail``: always, never or skipped."""
     an = Analysis(model)
     model.placeholders = RD.Placeholders()  # one numbering per report
-    sims, schedule = _simulate_all(model, audit_trail == "always")
+    sims, schedule, timing, timing_files = _simulate_all(
+        model, audit_trail == "always", include_timing
+    )
     an.sims = sims
     metrics, cov, means = _scenario_rows(model, sims, audit_trail == "always")
     ids = model.sleeve_ids
@@ -437,7 +454,10 @@ def build_analysis(model, audit_trail="always", generated_at=None):
         )
     an.selected = selected
     an.report = _assemble(model, rows, pairs, holdings, schedule, audit_trail, generated_at)
+    if timing is not None:
+        an.report["allocation_timing"] = timing
     an.files = _files(model, an, pairs, rolling, holdings, audit_trail)
+    an.files.update(timing_files)
     return an
 
 

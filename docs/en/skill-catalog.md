@@ -10,7 +10,7 @@ permalink: /en/skill-catalog/
 # Skill Catalog
 {: .no_toc }
 
-A comprehensive catalog of all 98 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
+A comprehensive catalog of all 99 Claude Trading Skills organized by category. Badge indicators show API requirements at a glance.
 {: .fs-6 .fw-300 }
 
 > Use English skill names ("CANSLIM", "VCP", "FinViz", etc.) for best search results on this page.
@@ -102,6 +102,7 @@ A comprehensive catalog of all 98 Claude Trading Skills organized by category. B
 | `pair-trade-screener` | `standalone` | Screens and analyzes pair-trade candidates as a self-contained tool. |
 | `parabolic-short-trade-planner` | `standalone` | Runs its own screening and conditional short-planning lifecycle. |
 | `pead-screener` | `workflow_step` | — |
+| `portfolio-complement-search` | `research_only` | — |
 | `portfolio-ledger-reconciler` | `research_only` | — |
 | `portfolio-manager` | `workflow_step` | — |
 | `position-sizer` | `workflow_step` | — |
@@ -208,6 +209,7 @@ A comprehensive catalog of all 98 Claude Trading Skills organized by category. B
 | **Stanley Druckenmiller Investment** | Encodes Druckenmiller's macro positioning philosophy: liquidity analysis, asymmetric risk/reward, conviction sizing, and loss-cutting discipline | <span class="badge badge-free">No API</span> |
 | **Strategy Pivot Designer** | Detects backtest stagnation and generates structurally different pivot proposals. 4 deterministic triggers, 3 pivot techniques across 8 strategy archetypes | <span class="badge badge-free">No API</span> |
 | **[Strategy Portfolio Analyzer]({{ '/en/skills/strategy-portfolio-analyzer/' | relative_url }})** | Compares explicit, fully funded, long-only allocations of one capital across strategies: a candidate funded from named sources, same-capital cash and passive alternatives, leave-one-out and a fixed grid. Reports returns-based and holdings-based redundancy separately, risk contributions, signed metric differences, crisis benefit versus normal-period drag and limit breaches. Never optimizes weights or authorizes trading. Beta. Exports one A10 pair for the auditor; the journal export arrives later | <span class="badge badge-free">No API</span> |
+| **[Portfolio Complement Search]({{ '/en/skills/portfolio-complement-search/' | relative_url }})** | Compare adding one strategy at a time with keeping the original portfolio, holding cash or funding a passive alternative. See which combinations of candidate, funding source and weight reduced drawdown or improved Sharpe after costs, and why others were excluded. Experimental. | <span class="badge badge-free">No API</span> |
 
 ---
 
@@ -349,6 +351,7 @@ A comprehensive catalog of all 98 Claude Trading Skills organized by category. B
 - **[manifoldbt Backtester]({{ '/en/skills/manifoldbt-backtester/' | relative_url }})** -- Executes a strategy spec and produces the metrics backtest-expert scores
 - **Strategy Pivot Designer** -- Generate new approaches when optimization stalls
 - **[Strategy Portfolio Analyzer]({{ '/en/skills/strategy-portfolio-analyzer/' | relative_url }})** -- Compare what funding a candidate does to a multi-strategy portfolio, against cash and passive controls
+- **[Portfolio Complement Search]({{ '/en/skills/portfolio-complement-search/' | relative_url }})** -- Shortlist additions to a portfolio under a fixed trial budget and funding rules
 - **[Intraday Market State Builder]({{ '/en/skills/intraday-market-state-builder/' | relative_url }})** -- Check what the watchlist showed before a late trade or correction arrived
 - **[Rebound Episode Analyzer]({{ '/en/skills/rebound-episode-analyzer/' | relative_url }})** -- Check how many declines support a rebound strategy and what add-ons contributed
 - **[Blind Backtest Replication]({{ '/en/skills/blind-backtest-replication/' | relative_url }})** -- Compare blinded submissions against a frozen reference run
@@ -418,6 +421,7 @@ A comprehensive catalog of all 98 Claude Trading Skills organized by category. B
 | Pair Trade Screener | Required | -- | -- |
 | Parabolic Short Trade Planner | Required | -- | Optional |
 | PEAD Screener | Required | -- | -- |
+| Portfolio Complement Search | -- | -- | -- |
 | Portfolio Ledger Reconciler | -- | -- | -- |
 | Portfolio Manager | -- | -- | Optional |
 | Position Sizer | -- | -- | -- |

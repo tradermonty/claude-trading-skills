@@ -1186,6 +1186,30 @@
     {
       "category": "strategy-research",
       "difficulty": "advanced",
+      "display_name": "Portfolio Complement Search",
+      "id": "portfolio-complement-search",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Test one addition at a time against the same portfolio, cash and passive alternatives. Track every allocation and shortlist candidates for independent evaluation after costs.",
+      "timeframe": "research"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
       "display_name": "Portfolio Ledger Reconciler",
       "id": "portfolio-ledger-reconciler",
       "integrations": [

@@ -121,12 +121,15 @@ def simulate(
     rel_tol=RECON_REL,
     *,
     nav_paths=None,
+    target_changes=None,
 ):
-    """Simulate one fixed-weight policy and reconcile every date.
+    """Simulate one policy and reconcile every date.
 
     ``returns[i][t-1]`` is sleeve i's return on return date t (t = 1..T). Weights are target
     weights; ``schedule`` holds the t values that rebalance back to them at the close.
     ``nav_paths`` maps sleeve indices to observed NAVs, including the aligned anchor.
+    Optional ``target_changes`` replaces the target at validated rebalance closes. A new
+    target persists until superseded. Pass the anchor target separately as ``weights``.
     """
     n = len(weights)
     horizon = len(returns[0])
@@ -175,6 +178,9 @@ def simulate(
         if record:
             rows.append(_row(t, DRIFT_PHASE, v, [0.0] * n, 0.0, pre, pre, 0.0))
         if t in schedule and t < horizon:
+            # A change at this close cannot affect the return that just ended.
+            if target_changes is not None:
+                weights = target_changes.get(t, weights)
             trades = [weights[i] * pre - drifted[i] for i in range(n)]
             k = _cost(fees, trades)
             nav_now = pre - k
@@ -234,6 +240,7 @@ def run_scenario(
     record=False,
     *,
     nav_paths=None,
+    target_changes=None,
 ):
     """Simulate a scenario with incremental costs, and again with every cost set to zero.
 
@@ -242,11 +249,29 @@ def run_scenario(
     """
     parent = parent_weights if funding == "from_parent" else None
     with_costs = simulate(
-        weights, returns, fees, schedule, capital, parent, record, rel_tol, nav_paths=nav_paths
+        weights,
+        returns,
+        fees,
+        schedule,
+        capital,
+        parent,
+        record,
+        rel_tol,
+        nav_paths=nav_paths,
+        target_changes=target_changes,
     )
     zero = [0.0] * len(fees)
     before = simulate(
-        weights, returns, zero, schedule, capital, parent, False, rel_tol, nav_paths=nav_paths
+        weights,
+        returns,
+        zero,
+        schedule,
+        capital,
+        parent,
+        False,
+        rel_tol,
+        nav_paths=nav_paths,
+        target_changes=target_changes,
     )
     with_costs["nav_before_costs"] = before["nav"]
     with_costs["net_returns"] = net_returns(with_costs["nav"])

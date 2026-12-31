@@ -1,0 +1,51 @@
+{
+  "schema": "portfolio_complement_search",
+  "schema_version": "1.0",
+  "base_manifest": "base.json",
+  "revision_id": "example-rev-1",
+  "predeclared": true,
+  "candidates": [
+    "buffer",
+    "clone",
+    "costly"
+  ],
+  "amounts": [
+    0.05,
+    0.1
+  ],
+  "funding": [
+    {
+      "id": "balanced",
+      "donors": [
+        "equity",
+        "bond"
+      ],
+      "split": "pro_rata"
+    },
+    {
+      "id": "equity-only",
+      "donors": [
+        "equity"
+      ],
+      "split": "equal"
+    }
+  ],
+  "trial_cap": 12,
+  "screen": {
+    "minimum_days": 126,
+    "required_comparisons": [
+      "base",
+      "cash_alternative",
+      "passive_alternative"
+    ],
+    "min_sharpe_gain": 0.0,
+    "max_drawdown_increase": 0.0,
+    "exclude_clones": true,
+    "order": [
+      "sharpe",
+      "max_drawdown"
+    ],
+    "tie_break": "scenario_id",
+    "shortlist_size": 2
+  }
+}

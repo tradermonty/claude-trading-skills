@@ -1815,6 +1815,37 @@ skills:
   workflows:
   - earnings-weekly
   - stockbee-ep-daily
+- id: portfolio-complement-search
+  display_name: Portfolio Complement Search
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Test one addition at a time against the same portfolio, cash and passive alternatives.
+    Track every allocation and shortlist candidates for independent evaluation after costs.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library with strategy-portfolio-analyzer installed alongside this skill
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Base portfolio, dated net series, candidate pool, funding rules and search limits
+  inputs:
+  - strategy_portfolio_analysis_manifest
+  - strategy_net_series
+  - portfolio_complement_search
+  outputs:
+  - portfolio_complement_plan
+  - portfolio_comparison_table
+  - portfolio_complement_results
+  - journal_events
+  - portfolio_complement_frozen_scenario
+  - auditor_a10_pair
+  workflows: []
 - id: portfolio-ledger-reconciler
   display_name: Portfolio Ledger Reconciler
   category: strategy-research
