@@ -66,6 +66,7 @@ pre-trade-discipline-gate,smoke,check_pre_trade_discipline.py --help,test_gate_j
 quant-method-selector,excluded,no script,,unavailable,No executable script for a CLI smoke.
 rebound-episode-analyzer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 relative-strength-ranker,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
+research-sequence-runner,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.
 residual-edge-analyzer,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 scenario-analyzer,excluded,no script,,unavailable,No executable script for a CLI smoke.
 sector-analyst,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
@@ -90,6 +91,7 @@ technical-analyst,smoke,check_weekly_price_action.py --help,,unavailable,
 theme-detector,smoke,theme_detector.py --help,,unavailable,
 trade-hypothesis-ideator,smoke,run_hypothesis_ideator.py --help,test_ideator_extracts_fictional_journal_evidence + test_ideator_recomputes_priority_from_fictional_card,excluded-personal,
 trade-performance-coach,smoke,review_trade_performance.py --help,test_coach_offline_rule_violation,excluded-personal,
+trade-signal-monitor,excluded,ineligible,,unavailable,No required third-party dependency for the nightly runner.
 trader-memory-core,smoke,trader_memory_cli.py --help,test_memory_manual_ingest_persists_idea,excluded-personal,
 trading-skills-navigator,smoke,recommend.py --help,,unavailable,
 trading-strategy-auditor,excluded,ineligible,,unavailable,Declared help command is outside nightly dependency scope.

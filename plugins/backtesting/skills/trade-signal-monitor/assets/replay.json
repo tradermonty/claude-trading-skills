@@ -1,0 +1,16 @@
+{
+  "session_id": "2025-01-10",
+  "session_close": "2025-01-10T21:00:00Z",
+  "bar_expires_at": "2025-01-10T14:36:00Z",
+  "quote_ttl_s": 10,
+  "initial_priority": [2, 7, 11, 19, 27],
+  "updates": [
+    {"as_of": "2025-01-10T14:35:05Z", "timing": "wait", "fit": 68},
+    {"as_of": "2025-01-10T14:35:10Z", "timing": "now", "fit": 85},
+    {"as_of": "2025-01-10T14:35:15Z", "timing": "now", "fit": 90},
+    {"as_of": "2025-01-10T14:35:20Z", "timing": "now", "fit": 90, "priority": [27, 2, 7, 11, 19]},
+    {"as_of": "2025-01-10T14:35:25Z", "timing": "now", "fit": 90},
+    {"as_of": "2025-01-10T14:35:30Z", "timing": "now", "fit": 90}
+  ],
+  "clock_at": "2025-01-10T14:35:40Z"
+}

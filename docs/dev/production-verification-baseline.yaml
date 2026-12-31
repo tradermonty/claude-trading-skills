@@ -1059,12 +1059,12 @@ skills:
   overrides:
     unit_tests:
       value: passed
-      rationale: "Single executable script generate_weekly_digest.py has schema 1.0 and report type assertions, JSON trade count readback, Markdown sections, empty and same-day boundaries, the default 7-day window at its first and last day, month end, year end and leap day, and invalid or inverted date rejection without publishing a report."
+      rationale: "Single executable script generate_weekly_digest.py has schema 1.0 and report type assertions, JSON trade count readback, Markdown sections, empty and same-day boundaries, the default 7-day window at its first and last day, month end, year end and leap day, invalid or inverted date rejection without publishing a report, and dollar metrics that leave out trades closed without a recorded share or contract count."
       evidence:
-      - inputs_sha256: 4dfc479266d62f1e4b493298a090ef8d9a6a00b52894b0951bbbfb381063048c  # pragma: allowlist secret
+      - inputs_sha256: 55093b2cf4c89dd2d7ca434ebb6fd7c7a915a6d2e30117e886a82a59cbfab257  # pragma: allowlist secret
       - command: python3 scripts/ci_test_matrix.py install --check weekly-performance-digest && python3 scripts/ci_test_matrix.py run weekly-performance-digest
-      - result: "Both commands exited 0 with Python 3.11.18. 52 tests passed, none skipped."
+      - result: "Both commands exited 0 with Python 3.11.15. 62 tests passed, none skipped."
       - tests: skills/weekly-performance-digest/scripts/tests/test_generate_weekly_digest.py
-      - assessed_commit: f6009f354a08fd3587591b07bad780f4896fa7b7  # pragma: allowlist secret
-      - assessed_change: "Assessed with this change applied to that commit: the default start is 6 days before --to-date; regressions in TestDefaultWindow."
-      - assessed_date: '2026-12-25'
+      - assessed_commit: ea1884fcbc4ee3bb361b64a5415e20ff813e27b9  # pragma: allowlist secret
+      - assessed_change: "Assessed with this change applied to that commit: trades without a share count stay out of the dollar metrics; regressions in TestTradesWithoutShareCount."
+      - assessed_date: '2026-12-31'

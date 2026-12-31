@@ -4,6 +4,9 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `research-sequence-runner` (experimental) — Resume offline research from verified stages, review rejected candidates and require explicit release for one final evaluation. Keep the auditor’s decision and missing evidence visible. (#1399)
+- `trade-signal-monitor` (experimental) — Keep an intraday watchlist in registration order, review new candidates by strategy and expire stale decisions even when updates stop. Replay changes offline with ranked or rules-only inputs. (#1374)
+- `weekly-performance-digest` — Expectancy, profit factor, total P&L and winner/loser sizes now use only trades whose dollar result is known. A trade closed without a share count is stored with the P&L of one share, and that number was added to the results of whole positions. Such trades still count as wins or losses, and the new `trades_without_dollar_pnl` field says how many there are.
 - `ai-trade-opportunity-ranker` (experimental) — Rank an intraday watchlist for four setups and see which candidates moved into or out of each review list. Replay recorded judgments offline or opt in to Jev. (#1373)
 - `ai-judgment-backtester` (experimental) — Replay recorded AI judgments, feature-only rankings and original rules under the same capital and execution constraints. Inspect after-cost differences, missed opportunities and incomplete evidence offline. (#1375)
 - `genetic-strategy-search` (experimental) — Compare genetic and random searches for daily rules using the same trial budget, dates and costs. Inspect failed trials and see how frozen finalists perform on separate validation data. (#1398)

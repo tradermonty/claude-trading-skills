@@ -303,6 +303,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--api-key"),
         )
     ],
+    "research-sequence-runner": [
+        SmokeContract(
+            "skills/research-sequence-runner/scripts/sequence.py",
+            ("--help",),
+            expect_out=("usage:", "plan", "run", "status", "resume"),
+        )
+    ],
     "genetic-strategy-search": [
         SmokeContract(
             "skills/genetic-strategy-search/scripts/search.py",
@@ -531,6 +538,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             "skills/trade-performance-coach/scripts/review_trade_performance.py",
             ("--help",),
             expect_out=("usage:", "--input"),
+        )
+    ],
+    "trade-signal-monitor": [
+        SmokeContract(
+            "skills/trade-signal-monitor/scripts/monitor_signals.py",
+            ("--help",),
+            expect_out=("usage:", "--demo"),
         )
     ],
     "trader-memory-core": [

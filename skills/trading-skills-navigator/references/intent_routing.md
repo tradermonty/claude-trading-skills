@@ -343,6 +343,10 @@ category, `suggested_skills` = that category's non-deprecated skills
 `note` stating the workflow manifest is deferred. Exit code is still `0` — an
 honest gap is a successful, honest recommendation.
 
+For persona #2, route “resume an overnight study” and “戦略研究を再開” to
+`research-sequence-runner`. Preserve the priority of explicit forward
+observation requests. A resumed study requires the same plan and journal.
+
 For persona #2, suggest `genetic-strategy-search` for genetic versus random
 rule search, or `strategy-signal-library` for historical point-in-time checks.
 Each is a standalone experimental research skill. Suggest only the matching

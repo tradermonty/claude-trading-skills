@@ -8,22 +8,26 @@ computed over **CLOSED theses only**, selected by `exit.actual_date` within the 
 - A trade is a **winner** when `outcome.pnl_dollars > 0`, a **loser** when `< 0`, and
   **breakeven** when `== 0`.
 - When `pnl_dollars` is absent, `pnl_pct` is used as a fallback signal of sign.
+- A dollar amount is **known** when `pnl_dollars` is present and `position.shares` or
+  `position.quantity` is recorded. Without a count, `pnl_dollars` is the P&L of one share:
+  it gives the sign, but it is not added to amounts for whole positions. These trades are
+  counted in `trades_without_dollar_pnl`.
 
 ## Headline metrics
 
 | Metric | Formula |
 |---|---|
 | Win rate | `winners / total_trades` |
-| Expectancy | `mean(pnl_dollars)` across all closed trades (avg P&L per trade) |
+| Expectancy | `mean(pnl_dollars)` across closed trades with a known amount; `null` when there are none |
 | Profit factor | `gross_profit / abs(gross_loss)`; `null` when there are no losers (undefined) |
-| Total realized P&L | `sum(pnl_dollars)` |
-| Avg / largest winner | `mean` / `max` of winning `pnl_dollars` |
-| Avg / largest loser | `mean` / `min` of losing `pnl_dollars` |
+| Total realized P&L | `sum(pnl_dollars)` across the same trades; `null` when there are none |
+| Avg / largest winner | `mean` / `max` of winning `pnl_dollars` (known amounts) |
+| Avg / largest loser | `mean` / `min` of losing `pnl_dollars` (known amounts) |
 | Avg holding days (W/L) | `mean(holding_days)` for winners and losers separately |
 
 `expectancy` can also be reasoned about as
 `(avg_win × win_rate) + (avg_loss × loss_rate)`; the script computes it directly as the
-mean P&L per trade, which is equivalent.
+mean P&L per trade, which is equivalent when every trade has a known amount.
 
 ## R-multiple
 

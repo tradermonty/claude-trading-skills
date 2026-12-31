@@ -10,7 +10,7 @@ permalink: /ja/skill-catalog/
 # スキル一覧
 {: .no_toc }
 
-全103個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
+全105個のClaude Trading Skillsをカテゴリ別に紹介します。各スキルのAPI要件バッジで、利用に必要な外部サービスをすぐに確認できます。
 {: .fs-6 .fw-300 }
 
 > 検索は英語スキル名（"CANSLIM", "VCP", "FinViz"等）での検索を推奨します。日本語の部分一致検索は制限があります。
@@ -113,6 +113,7 @@ permalink: /ja/skill-catalog/
 | `quant-method-selector` | `research_only` | — |
 | `rebound-episode-analyzer` | `research_only` | — |
 | `relative-strength-ranker` | `standalone` | Ranks an explicitly dated complete universe on demand before optional setup screening. |
+| `research-sequence-runner` | `research_only` | — |
 | `residual-edge-analyzer` | `research_only` | — |
 | `scenario-analyzer` | `workflow_step` | — |
 | `sector-analyst` | `workflow_step` | — |
@@ -137,6 +138,7 @@ permalink: /ja/skill-catalog/
 | `theme-detector` | `workflow_step` | — |
 | `trade-hypothesis-ideator` | `workflow_step` | — |
 | `trade-performance-coach` | `workflow_step` | — |
+| `trade-signal-monitor` | `research_only` | — |
 | `trader-memory-core` | `workflow_step` | — |
 | `trading-skills-navigator` | `standalone` | Acts as the direct user on-ramp that recommends, but does not join, workflows. |
 | `trading-strategy-auditor` | `workflow_step` | — |
@@ -269,6 +271,7 @@ permalink: /ja/skill-catalog/
 | **[Intraday Market State Builder]({{ '/ja/skills/intraday-market-state-builder/' | relative_url }})** | 指定時刻までに受信したデータで監視銘柄の値動きと出来高を再現し、更新の遅れや欠損を銘柄ごとに示します。 | <span class="badge badge-free">API不要</span> |
 | **[AI Judgment Backtester]({{ '/ja/skills/ai-judgment-backtester/' | relative_url }})** | 元のルール、特徴量だけの順位付け、保存済みのAI判定を同じ条件で再生し、銘柄選択とタイミングが費用控除後の損益に与える影響を比較します。 | <span class="badge badge-free">API不要</span> |
 | **[AI Trade Opportunity Ranker]({{ '/ja/skills/ai-trade-opportunity-ranker/' | relative_url }})** | 監視銘柄や絞り込み済みの候補を4つの戦略ごとに順位付けし、上位に入った銘柄、上位から外れた銘柄、判定できなかった銘柄を確認します。 | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">Jev任意</span> |
+| **[Trade Signal Monitor]({{ '/ja/skills/trade-signal-monitor/' | relative_url }})** | 監視銘柄を登録順に保ちながら、日中の戦略ごとに、新たに候補に入った銘柄、残った銘柄、有効期限が切れた銘柄を確認します。 | <span class="badge badge-free">API不要</span> |
 | **[Rebound Episode Analyzer]({{ '/ja/skills/rebound-episode-analyzer/' | relative_url }})** | 同じ下落局面で繰り返し出たシグナルをまとめ、初回だけ買う場合と買い増す場合を同じ資金上限で比べます。回復まで観測できた期間を監査用に出力します。 | <span class="badge badge-free">API不要</span> |
 | **[Residual Edge Analyzer]({{ '/ja/skills/residual-edge-analyzer/' | relative_url }})** | 戦略のリターン系列を、宣言したベースライン・エクスポージャーと残差エッジに分解。HAC推定を用いたOLSアトリビューション、ローリング安定性、代替ベースライン感応度、レジーム別内訳を出力し、市場・モメンタム・セクターへの連動を超えた独自アルファの有無を判定 | <span class="badge badge-free">API不要</span> |
 | **[Cross-Sectional Edge Miner]({{ '/ja/skills/cross-sectional-edge-miner/' | relative_url }})** | 個別株の3つの選別指標を同じ時点の単純モメンタムと比較し、順位相関・五分位別収益・売買費用の影響を測定 | <span class="badge badge-free">API不要</span> |
@@ -282,6 +285,7 @@ permalink: /ja/skill-catalog/
 | **[Strategy Robustness Tester]({{ '/ja/skills/strategy-robustness-tester/' | relative_url }})** | 戦略のパラメータを少し変えたり、約定を遅らせたりしたときに、同じベンチマークに対する優位性が逆転するかを調べます。価格にノイズを加えた場合やエントリー時点を無作為に変えた場合も比較し、未検証の条件を示します。試験版です。 | <span class="badge badge-free">API不要</span> |
 | **[Strategy Signal Library]({{ '/ja/skills/strategy-signal-library/' | relative_url }})** | 判断時点で入手できた日足データを使い、6種類の指標を検証します。高値更新や出来高の条件、指標の交差を判定し、データ不足や到着遅れで判定できない理由も示します。試験版です。 | <span class="badge badge-free">API不要</span> |
 | **[Genetic Strategy Search]({{ '/ja/skills/genetic-strategy-search/' | relative_url }})** | 同じ日足の条件・取引コスト・試行回数の上限で遺伝的探索とランダム探索を比較します。失敗した試行も記録し、選んだ候補を固定して別の期間で検証します。試験版です。 | <span class="badge badge-free">API不要</span> |
+| **[Research Sequence Runner]({{ '/ja/skills/research-sequence-runner/' | relative_url }})** | 検証済みの段階から研究を再開し、固定した候補だけを最終評価に回します。監査に不足している証拠も記録します。試験版です。 | <span class="badge badge-free">API不要</span> |
 | **[Forward Test Designer]({{ '/ja/skills/forward-test-designer/' | relative_url }})** | フォワードテストを始める前に計画を作ります。必要な独立した取引数と期間を見積もり、誤検出率と検出力を乱数シード固定のシミュレーションで確かめ、中間確認の時期と終了条件をハッシュ付きの計画に残します。観測や発注は始めません。 | <span class="badge badge-free">API不要</span> |
 | **[Start Date Risk Analyzer]({{ '/ja/skills/start-date-risk-analyzer/' | relative_url }})** | 運用開始月ごとに3・6・12か月後の純損益、最大ドローダウン、元本回復までの期間を比較します。継続運用中の戦略の履歴と新規口座ごとの再現結果を分けて集計します。試験版です。 | <span class="badge badge-free">API不要</span> |
 | **[Trading Strategy Auditor]({{ '/ja/skills/trading-strategy-auditor/' | relative_url }})** | 完了したバックテストをフォワードテストの前に監査。証拠ファイルを SHA-256 で実行に結び付け、日次の NAV またはリターン系列から指標を再計算し、研究上の処分を 1 つ出力する（INVALID_BACKTEST、INSUFFICIENT_EVIDENCE、ARCHIVE、HOLD、SHADOW_REVIEW_CANDIDATE）。ベータ版。SHADOW_REVIEW_CANDIDATE には完全で事前宣言された証拠が必要なため、実行の多くは INSUFFICIENT_EVIDENCE か HOLD で終わる。実取引は承認しない | <span class="badge badge-free">API不要</span> |
@@ -352,6 +356,7 @@ permalink: /ja/skill-catalog/
 - **[Intraday Market State Builder]({{ '/ja/skills/intraday-market-state-builder/' | relative_url }})** - 遅れて届いた約定や訂正を反映する前の監視リストを確認する
 - **[AI Judgment Backtester]({{ '/ja/skills/ai-judgment-backtester/' | relative_url }})** - 保有枠をそろえ、コストと判定の遅れを含めてもAI判定に効果があるかを調べる
 - **[AI Trade Opportunity Ranker]({{ '/ja/skills/ai-trade-opportunity-ranker/' | relative_url }})** - 反発候補30銘柄から先にチャートを確認する5銘柄を選ぶ
+- **[Trade Signal Monitor]({{ '/ja/skills/trade-signal-monitor/' | relative_url }})** - 新たに確認対象になった銘柄と、データの更新が止まり候補から外れた銘柄を見分ける
 - **[Rebound Episode Analyzer]({{ '/ja/skills/rebound-episode-analyzer/' | relative_url }})** - 反発戦略を裏付ける下落局面の数と買い増しの効果を確認する
 - **[Blind Backtest Replication]({{ '/ja/skills/blind-backtest-replication/' | relative_url }})** - 独立した初回提出と凍結した作者の結果を照合する
 - **[Lookahead Bias Tester]({{ '/ja/skills/lookahead-bias-tester/' | relative_url }})** - 将来の入力を変えて過去の判定への影響を調べる
@@ -361,6 +366,7 @@ permalink: /ja/skill-catalog/
 - **[Strategy Robustness Tester]({{ '/ja/skills/strategy-robustness-tester/' | relative_url }})** - 条件を少し変えると、同じベンチマークに対する戦略の優位性が逆転するか調べる
 - **[Strategy Signal Library]({{ '/ja/skills/strategy-signal-library/' | relative_url }})** - 判断時点で入手できたデータだけで日足の条件が成立したか確かめる
 - **[Genetic Strategy Search]({{ '/ja/skills/genetic-strategy-search/' | relative_url }})** - 同じ試行回数の上限で、日足ルールの遺伝的探索とランダム探索を比較する
+- **[Research Sequence Runner]({{ '/ja/skills/research-sequence-runner/' | relative_url }})** - 最終評価を重複させず、中断した検証を再開する
 - **[Forward Test Designer]({{ '/ja/skills/forward-test-designer/' | relative_url }})** - フォワードテストに必要な期間と終了条件を決める
 - **[Start Date Risk Analyzer]({{ '/ja/skills/start-date-risk-analyzer/' | relative_url }})** - 運用開始月によって、初年度に損失が出た割合や元本回復までの期間がどう変わるかを調べる
 - **[Strategy Research Journal]({{ '/ja/skills/strategy-research-journal/' | relative_url }})** - 全試行、改訂、却下、ホールドアウト閲覧を追記専用で記録
@@ -394,6 +400,7 @@ permalink: /ja/skill-catalog/
 | AI Judgment Backtester | - | - | - |
 | AI Trade Opportunity Ranker | - | - | - |
 | Genetic Strategy Search | - | - | - |
+| Research Sequence Runner | - | - | - |
 | Backtest Expert | - | - | - |
 | Breadth Chart Analyst | - | - | - |
 | Breakout Breadth Analyzer | 任意 | - | - |
@@ -474,6 +481,7 @@ permalink: /ja/skill-catalog/
 | Theme Detector | 任意 | 推奨 | - |
 | Trade Hypothesis Ideator | - | - | - |
 | Trade Performance Coach | - | - | - |
+| Trade Signal Monitor | - | - | - |
 | Trader Memory Core | 任意 | - | - |
 | Trading Skills Navigator | - | - | - |
 | Uptrend Analyzer | - | - | - |

@@ -537,6 +537,22 @@ _SHADOW_MONITORING_TERMS = (
     "フォワードテストの監視",
 )
 
+_SEQUENCE_TERMS = (
+    "research-sequence-runner",
+    "research sequence",
+    "resume a research",
+    "resume my research",
+    "resume an overnight study",
+    "resume my overnight study",
+    "resume a strategy study",
+    "resume interrupted research",
+    "研究シーケンス",
+    "戦略研究を再開",
+    "中断した研究を再開",
+    "検証を途中から再開",
+    "夜間の戦略検証を再開",
+)
+
 _AI_JUDGMENT_TERMS = (
     "ai-judgment-backtester",
     "ai judgment backtester",
@@ -564,6 +580,15 @@ _GENETIC_SEARCH_TERMS = (
     "evolve daily rules",
     "遺伝的アルゴリズム",
     "遺伝的探索",
+)
+
+_TRADE_MONITOR_TERMS = (
+    "trade-signal-monitor",
+    "trade signal monitor",
+    "intraday watchlist changes",
+    "監視銘柄の候補の変化",
+    "監視リストで候補の変化",
+    "日中の候補の期限切れ",
 )
 
 _SIGNAL_LIBRARY_TERMS = (
@@ -614,8 +639,10 @@ PERSONAS: tuple[Persona, ...] = (
         name="strategy-researcher",
         any_terms=(
             *_SHADOW_MONITORING_TERMS,
+            *_SEQUENCE_TERMS,
             *_AI_JUDGMENT_TERMS,
             *_GENETIC_SEARCH_TERMS,
+            *_TRADE_MONITOR_TERMS,
             *_SIGNAL_LIBRARY_TERMS,
             "backtest",
             "back-test",
@@ -1872,6 +1899,18 @@ def _build_honest_gap_suggestions(
         skill = skills_by_id.get(matched.standalone_skill)
         if not skill or skill["status"] == "deprecated":
             return [], f"{matched.standalone_skill} is unavailable in the loaded metadata."
+        if matched.standalone_skill == "research-sequence-runner":
+            return [_skill_suggestion(skill)], (
+                "Use research-sequence-runner with the backtesting bundle and an existing "
+                "research journal. Check status before resuming. Final holdout access requires "
+                "explicit release of one frozen request. No observation or trading starts."
+            )
+        if matched.standalone_skill == "trade-signal-monitor":
+            return [_skill_suggestion(skill)], (
+                "Use trade-signal-monitor with intraday snapshots and ranked or rules-only "
+                "decisions. It tracks arrivals and expiry offline for human review. "
+                "It sends no live alerts or orders."
+            )
         if matched.standalone_skill == "ai-judgment-backtester":
             return [_skill_suggestion(skill)], (
                 "Use ai-judgment-backtester offline to compare recorded AI judgments with "
@@ -1943,7 +1982,7 @@ def _wants_saved_positions_input(norm: str) -> bool:
 
 
 def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
-    """Prioritize forward observation before standalone replay, search and signal checks."""
+    """Prioritize forward observation, then rule search, then signal checks."""
     if any(term in norm for term in _SHADOW_MONITORING_TERMS):
         return replace(
             persona,
@@ -1954,6 +1993,14 @@ def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
             "prior human approval and a registered plan. Run scripts/research_shadow.py "
             "from the repository. This offline review never places or authorizes orders."
         )
+    if any(term in norm for term in _SEQUENCE_TERMS):
+        return replace(
+            persona,
+            primary=None,
+            gap_category="strategy-research",
+            standalone_skill="research-sequence-runner",
+            rationale="resume offline research with a single final holdout release",
+        ), None
     if any(term in norm for term in _AI_JUDGMENT_TERMS):
         return replace(
             persona,
@@ -1969,6 +2016,14 @@ def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
             gap_category="strategy-research",
             standalone_skill="genetic-strategy-search",
             rationale="compare genetic and random searches for daily rules on equal budgets",
+        ), None
+    if any(term in norm for term in _TRADE_MONITOR_TERMS):
+        return replace(
+            persona,
+            primary=None,
+            gap_category="strategy-research",
+            standalone_skill="trade-signal-monitor",
+            rationale="track changes and expiry for intraday review candidates",
         ), None
     if any(term in norm for term in _SIGNAL_LIBRARY_TERMS):
         return replace(

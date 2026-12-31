@@ -1435,6 +1435,30 @@
     {
       "category": "strategy-research",
       "difficulty": "advanced",
+      "display_name": "Research Sequence Runner",
+      "id": "research-sequence-runner",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Resume an offline strategy study from verified results, track exclusions and freeze one candidate before releasing a final evaluation to a trusted runner. Review missing audit evidence.",
+      "timeframe": "research"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
       "display_name": "Residual Edge Analyzer",
       "id": "residual-edge-analyzer",
       "integrations": [
@@ -1997,6 +2021,30 @@
       },
       "status": "production",
       "summary": "Review closed trades, partial exits, and monthly aggregates for process adherence, risk discipline, execution quality, and evidence-based trading behavior patterns, then produce next-session operating rules.",
+      "timeframe": "event-driven"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Trade Signal Monitor",
+      "id": "trade-signal-monitor",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Track intraday setups by symbol and strategy in watchlist order. See which candidates just appeared, which persisted and which expired while the feed was silent.",
       "timeframe": "event-driven"
     },
     {
