@@ -185,9 +185,11 @@ skills:
   - id: local_calculation
     type: calculation
     requirement: not_required
-    note: Pure calculation on a user-supplied price CSV; works offline
+    note: Offline price CSV calculations. Asymmetric research also uses dated strategy NAV and a declared next open.
   inputs:
   - price_history_csv
+  - strategy_nav_csv
+  - prior_weight
   - target_volatility
   - cap
   - band
@@ -195,6 +197,7 @@ skills:
   - target_weight
   - rebalance_decision
   - trade_quantity
+  - asymmetric_weight_comparison
   workflows: []
 - id: backtest-expert
   display_name: Backtest Expert

@@ -12,7 +12,7 @@ generated: false
 # Volatility Target Sizer
 {: .no_toc }
 
-Compute a volatility-targeted holding weight and the trade quantity needed to reach it, from a price CSV you supply. The skill does sizing arithmetic only: realized volatility, a target weight, a cap, a no-trade band, an optional trend multiplier, and a fixed-weight portfolio mode. It is not a trading signal. Target volatility, cap, band and lookback are your inputs.
+Calculate a holding weight and trade quantity for a single asset or a fixed-weight portfolio from your price CSV. For research, compare a rule that uses benchmark volatility to raise exposure and strategy volatility to reduce it. You choose the targets, lookbacks, cap and band.
 {: .fs-6 .fw-300 }
 
 <span class="badge badge-free">No API</span>
@@ -43,8 +43,8 @@ Volatility Target Sizer turns a price history into a holding weight that aims at
 - Records where every parameter came from, so no number is mistaken for a tool default
 
 **Key capabilities:**
-- Two modes: `single` (one asset) and `portfolio` (your fixed weights, scaled by the portfolio's own realized volatility)
-- Required parameters with no defaults: `--target-vol`, `--cap`, `--band`, `--lookback`, `--periods-per-year`, `--band-mode`
+- `single` sizes one asset and `portfolio` scales your fixed weights by the portfolio's own realized volatility. Both require `--target-vol`, `--cap`, `--band`, `--lookback`, `--periods-per-year` and `--band-mode`.
+- `asymmetric` compares two volatility estimates for research only. Example 10 lists its separate inputs and decision rule.
 - Optional trend multiplier (`--trend-sma`, `--trend-multiplier`, `--trend-delay-sessions`) and post-band multiplier
 - Quantities rounded toward zero, whole shares by default, `--fractional --share-precision N` as in Position Sizer
 - Signal at the close, execution at the next open; `--as-of` never reads later rows
@@ -56,9 +56,10 @@ Volatility Target Sizer turns a price history into a holding weight that aims at
 
 - **API Key:** None. The skill does not use the network.
 - **Python 3.9+:** Standard library only. No extra packages.
-- **A price CSV:** a header row, one date column (ISO `YYYY-MM-DD`, ascending, no duplicates) and one price column. Use split- and dividend-adjusted closes. The tool cannot see whether prices are adjusted; you declare it with `--price-adjustment`, and an undeclared value is reported as `unknown` with a warning.
+- **Single asset.** Supply a CSV with a header row, one date column (ISO `YYYY-MM-DD`, ascending, no duplicates) and one price column. Use split- and dividend-adjusted closes. Declare the adjustment with `--price-adjustment`. The tool cannot verify it and warns if the value is `unknown`.
 - **Wide CSV for portfolio mode:** a date column plus one column per asset, named by the symbols you pass in `--weights`.
-- **Parameters you decide:** target volatility, cap, band, lookback, periods per year and band mode. See `references/parameter_guidance.md` in the skill for the questions behind each one.
+- **Asymmetric research.** Supply benchmark closes and strategy net asset values (NAV) in separate CSVs with matching dates.
+- **Parameters you decide.** Choose target volatility, cap, band, lookback and periods per year. For `single` and `portfolio`, also select a band mode. See `references/parameter_guidance.md` in the skill.
 
 > The bundled `assets/sample_prices_synthetic.csv` is generated data. It is not the price history of any real instrument, and it is used only for the examples and the tests.
 {: .tip }
@@ -90,6 +91,8 @@ On the synthetic sample (signal date 2025-03-21) the report shows a realized ann
 ---
 
 ## 4. How It Works
+
+The steps below describe single-asset sizing. Example 7 covers portfolio scaling and example 10 covers the asymmetric research rule.
 
 1. **Read and validate the CSV.** Dates must be ISO, ascending and unique. Prices must be finite and greater than zero. Any problem stops the run before a file is written.
 2. **Cut at `--as-of`.** Rows after that date are dropped without being read into the calculation. Without it the last row is the signal date.
@@ -283,11 +286,34 @@ python3 skills/volatility-target-sizer/scripts/volatility_target_sizer.py single
   --output-dir reports/
 ```
 
+### Example 10 — Asymmetric exposure for research
+
+Use adjusted benchmark closes (`date,close`) and strategy NAV (`date,nav`). Use `--nav-basis unitized` for NAV per unit with external deposits and withdrawals already neutralized. Use `--nav-basis no-external-flows` only if the history has no external cash flows.
+
+```bash
+python3 skills/volatility-target-sizer/scripts/volatility_target_sizer.py asymmetric \
+  --benchmark-csv benchmark.csv --strategy-csv strategy.csv --nav-basis unitized \
+  --as-of 2026-03-02 --next-open 2026-03-03T09:30:00-05:00 --prior-weight 0.75 \
+  --benchmark-lookback 20 --strategy-lookback 60 --periods-per-year 252 \
+  --benchmark-target-vol 0.12 --strategy-target-vol 0.10 \
+  --cap 1 --band 0.05 --output-dir reports/
+```
+
+Every option shown except `--output-dir` is required. Both files must have identical, ascending, unique dates through and including `--as-of`. This example needs at least 61 aligned rows for 60 returns. Gaps exceeding five calendar days in either window stop the run unless you change the limit with `--max-gap-days`. The calculation uses data through the close. Supply the next session's opening time with its UTC offset as the effective time.
+
+Each series uses its own lookback and target with the `single` posted-target calculation. Both start from `--prior-weight` and apply the cap before the band, without multipliers. Only moves strictly greater than `band + 1e-9` qualify.
+
+1. Use the strategy weight if it qualifies for a decrease, even when the benchmark also qualifies for an increase.
+2. Otherwise use the benchmark weight if it qualifies for an increase.
+3. Otherwise keep the prior weight.
+
+For example, with the prior weight of 75% and a five-point band above, a benchmark candidate of 90% and a strategy candidate of 60% give a final weight of 60%. The JSON and Markdown reports show the branch, reason and both single-series comparisons. This research mode produces no orders.
+
 ---
 
 ## 6. Understanding the Output
 
-The skill writes `volatility_target_sizer_<single|portfolio>_<signal date>.json` and `.md` to `--output-dir`. A second run for the same date adds a time suffix; it does not overwrite. The Markdown report opens with the disclaimer and a statement that every parameter value was supplied by you.
+For `single` and `portfolio`, the skill writes `volatility_target_sizer_<single|portfolio>_<signal date>.json` and `.md` to `--output-dir`. A second run for the same date adds a time suffix to avoid overwriting. The Markdown report opens with the disclaimer and a statement that every parameter value was supplied by you. See example 10 for the `asymmetric` report.
 
 ### Key JSON Fields
 
@@ -390,7 +416,7 @@ In `posted-target` mode trades follow target updates, not the gap to your holdin
 
 ### CLI Arguments
 
-Common to both modes unless noted.
+This table covers `single` and `portfolio`. Use the arguments in example 10 for `asymmetric`.
 
 | Argument | Required | Default | Description |
 |----------|----------|---------|-------------|
