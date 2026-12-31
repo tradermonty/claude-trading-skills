@@ -1,10 +1,7 @@
-"""Deterministic workflow contract replay harness (Issue #294, coverage 14/14).
+"""Deterministic workflow contract replay harness (Issue #294).
 
-The harness executes real offline CLIs for the Stockbee fluency, 20% study,
-trade-memory, market-regime, monthly-performance-review, core-portfolio,
-kanchi-dividend-weekly, shapiro-contrarian, stockbee-ep-daily, swing-opportunity-daily,
-multi-asset-opportunity-daily, and strategy-research-pipeline workflows. Human decisions
-and fixture-backed native API evidence are reported separately from full skill
+The harness executes offline CLIs for the workflows in replay-coverage.yaml.
+Human decisions and fixture-backed native API evidence are reported separately from full skill
 execution. Golden outputs are comparison targets only and are never used as
 replay inputs.
 """

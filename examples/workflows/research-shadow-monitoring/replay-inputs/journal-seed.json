@@ -1,0 +1,42 @@
+[
+  {
+    "type": "family_declared",
+    "payload": {
+      "family_id": "shadow-family",
+      "name": "Fictional timing family",
+      "mechanism": "A scheduled entry after a fictional price signal."
+    }
+  },
+  {
+    "type": "hypothesis_declared",
+    "payload": {
+      "family_id": "shadow-family",
+      "hypothesis_id": "shadow-entry",
+      "name": "Fictional entry timing"
+    }
+  },
+  {
+    "type": "revision_declared",
+    "payload": {
+      "revision_id": "demo-1336-revision",
+      "hypothesis_id": "shadow-entry",
+      "content": {
+        "hypothesis": "The fictional entry rule earns more per trade than the benchmark over the same days.",
+        "mechanism": "A scheduled entry after a fictional price signal.",
+        "falsifier": "The final planned review excludes the worthwhile effect.",
+        "objective": {
+          "primary_metric": "paired_net_return",
+          "direction": "higher_is_better"
+        }
+      }
+    }
+  },
+  {
+    "type": "frozen",
+    "payload": {
+      "decision_id": "shadow-freeze",
+      "revision_id": "demo-1336-revision",
+      "reason": "Freeze the fictional entry rule before observation."
+    }
+  }
+]

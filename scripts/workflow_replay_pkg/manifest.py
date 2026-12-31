@@ -37,7 +37,7 @@ def coverage_errors(workflow_ids: set[str], coverage: Mapping[str, Any]) -> list
 
     if set(deferred) != FROZEN_DEFERRED_WORKFLOWS:
         errors.append(
-            "deferred workflows must match the frozen coverage 14/14 deferred set; "
+            "deferred workflows must match the frozen deferred set. "
             f"expected {sorted(FROZEN_DEFERRED_WORKFLOWS)}, got {sorted(deferred)}"
         )
     for workflow_id, entry in deferred.items():
@@ -289,6 +289,10 @@ def validate_spec(repo_root: Path, spec_path: Path) -> dict[str, Any]:
         },
         "core_portfolio_snapshot": {"holdings_snapshot"},
         "portfolio_holdings_review": {"holdings_csv", "review_context"},
+        "shadow_audit": {"shadow_manifest"},
+        "shadow_registration": {"shadow_manifest"},
+        "shadow_review": {"shadow_manifest"},
+        "shadow_record": {"human_review", "journal_seed"},
         "core_portfolio_allocation": {"memory_snapshot", "allocation_decision"},
         "core_portfolio_dividend": {"dividend_enrichment"},
         "core_portfolio_rebalance": {

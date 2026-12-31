@@ -1,0 +1,149 @@
+schema_version: 1
+id: research-shadow-monitoring
+display_name: Research Shadow Monitoring
+display_name_ja: 研究用シャドー観測
+cadence: daily
+estimated_minutes: 15
+target_users:
+  - strategy-researcher
+difficulty: advanced
+api_profile: no-api-basic
+
+when_to_run: >-
+  After each scheduled session, compare local, timestamped observations with a
+  frozen forward test plan. Check whether observation ran, which evidence is
+  missing and whether a planned review is due.
+when_to_run_ja: >-
+  観測予定の各取引日が終わったら、手元の時刻付き記録と事前に固定したフォワードテスト計画を照合する。
+  観測の実施状況、証拠の欠落、計画上の評価時点に達したかを確認する。
+when_not_to_run: >-
+  Do not count rehearsals or retrospective imports as formal observations.
+  This offline research workflow never starts a scheduler, contacts a broker,
+  places orders or authorizes paper or live trading.
+when_not_to_run_ja: >-
+  リハーサルや事後に取り込んだ記録を正式な観測に数えない。
+  オフラインの研究専用で、定期処理の起動、証券会社への接続、発注、模擬売買や実売買の承認は行わない。
+
+required_skills:
+  - trading-strategy-auditor
+  - strategy-research-journal
+  - forward-test-designer
+optional_skills: []
+
+manual_inputs:
+  - id: audit_report
+    required: true
+    used_by_steps: [1]
+    schema_ref: skills/trading-strategy-auditor/references/report-schema.md
+    description: >-
+      Supply the original audit.json for the frozen strategy. Read the disposition and all blockers.
+    description_ja: >-
+      固定した戦略の元の audit.json を用意し、判定とすべての阻害要因を確認する。
+  - id: forward_plan
+    required: true
+    used_by_steps: [2, 3]
+    schema_ref: skills/forward-test-designer/references/contract.md
+    description: >-
+      Supply plan.json prepared before observation and its journal-event.json for registration.
+      Retain the original plan and hash across sessions.
+    description_ja: >-
+      観測前に作成した plan.json と事前登録用の journal-event.json を用意する。
+      各回の照合には元の計画とハッシュを使う。
+  - id: shadow_manifest
+    required: true
+    used_by_steps: [2, 3]
+    schema_ref: docs/dev/research-shadow-monitoring.md
+    description: >-
+      Combine the original audit and plan with journal evidence, approval, the calendar,
+      observation records, risk metrics and review cutoff in one local JSON file.
+      Keep real inputs and run files private.
+    description_ja: >-
+      元の監査報告と計画、研究日誌の証拠、承認、取引カレンダー、観測記録、
+      リスク指標と評価の基準時点を手元の JSON ファイルにまとめる。
+      実際の入力と実行結果は公開しない。
+
+artifacts:
+  - id: strategy_audit_report
+    produced_by_step: 1
+    required: true
+  - id: registered_forward_plan
+    produced_by_step: 2
+    required: true
+  - id: session_log
+    produced_by_step: 3
+    required: true
+  - id: exception_report
+    produced_by_step: 3
+    required: true
+  - id: review_summary
+    produced_by_step: 3
+    required: true
+  - id: journal_note
+    produced_by_step: 3
+    required: true
+  - id: review_record
+    produced_by_step: 4
+    required: true
+
+steps:
+  - step: 1
+    name: Read the frozen strategy audit
+    name_ja: 固定した戦略の監査結果を読む
+    skill: trading-strategy-auditor
+    produces: [strategy_audit_report]
+    decision_gate: false
+  - step: 2
+    name: Confirm approval and the registered plan
+    name_ja: 人による承認と計画の事前登録を確認する
+    skill: strategy-research-journal
+    consumes: [strategy_audit_report]
+    produces: [registered_forward_plan]
+    depends_on: [1]
+    decision_gate: true
+    decision_question: >-
+      Is the audit SHADOW_REVIEW_CANDIDATE with no blockers? Did a human approve observation
+      and was the plan note appended before the start for this revision, strategy version,
+      data version, calendar and plan hash? If any answer is unknown or no, stop formal observation.
+    decision_question_ja: >-
+      監査判定は SHADOW_REVIEW_CANDIDATE で阻害要因はないか。観測開始前に人が承認し、
+      研究日誌の改訂、戦略とデータの版、取引カレンダー、計画ハッシュに対応する計画メモを追記したか。
+      一つでも不明または未達なら正式な観測を止める。
+  - step: 3
+    name: Reconcile sessions and review planned looks
+    name_ja: 取引日ごとの記録を照合して計画に従い評価する
+    skill: forward-test-designer
+    consumes: [registered_forward_plan]
+    produces: [session_log, exception_report, review_summary, journal_note]
+    depends_on: [2]
+    decision_gate: false
+  - step: 4
+    name: Record the human review and unresolved incidents
+    name_ja: 人による確認結果と未解決の問題を記録する
+    skill: strategy-research-journal
+    consumes: [session_log, exception_report, review_summary, journal_note]
+    produces: [review_record]
+    depends_on: [3]
+    decision_gate: true
+    decision_question: >-
+      Which session first differs, what evidence is still missing and what should be checked next?
+      Honor risk stops and record the research result, operating status, unresolved incidents
+      and any amendment in the journal. No result authorizes trading.
+    decision_question_ja: >-
+      最初に差が出た取引日はいつか。何の証拠が不足し、次に何を確認するか。
+      リスク上限による停止を守り、研究結果、運用状況、未解決の問題、計画変更を日誌に記録する。
+      どの結果も売買を承認するものではない。
+
+manual_review:
+  - Append the plan note once before the start. Check the journal timestamp on later runs. Preserve previous versions and corrections.
+  - Run scripts/research_shadow.py locally with --manifest and the same --output-dir for this plan. Compare the planned and actual start. Distinguish a missing session from a complete session with no signal.
+  - Check sessions.json and exceptions.json against the calendar and original evidence. Compare signal and event IDs, simulated fills, outcomes and any recorded balances. Keep missed, unfilled, open and closed signals distinct. Count independent events separately.
+  - Read summary.json and summary.md with the prior looks_tested. Keep operating objectives separate from research findings. Never estimate effects between looks or extend the window to reach a target.
+  - Review journal-note.json before appending it. Do not repeat an entry or consume another look when replaying identical inputs.
+manual_review_ja:
+  - 観測開始前に計画メモを一度だけ追記し、次回以降は日誌の記録時刻を確認する。旧版と訂正履歴を残す。
+  - 手元で scripts/research_shadow.py に --manifest を渡し、同じ計画では毎回同じ --output-dir を指定する。予定開始日と実際の開始日を照合し、観測漏れとシグナルのなかった観測完了日を区別する。
+  - sessions.json と exceptions.json を取引カレンダーと元の記録に照らす。シグナルと事象の ID、模擬約定、損益、残高の記録を比較する。見逃し、未約定、未決済、決済済みを区別し、独立した事象の件数は別に数える。
+  - 前回の looks_tested とともに summary.json と summary.md を確認する。運用目標と研究結果を分け、予定した評価時点の間に効果を推定したり、目標達成のために観測期間を延ばしたりしない。
+  - journal-note.json を確認してから追記する。同じ入力の再実行では記録を重複させず、評価回数も増やさない。
+
+journal_destination: strategy-research-journal

@@ -24,7 +24,13 @@ from .registry import EXECUTORS
 
 
 def _prompt_text(workflow: Mapping[str, Any], variant: str) -> str:
-    if variant == "required-only":
+    if workflow["id"] == "research-shadow-monitoring":
+        optional_text = (
+            "Run all four required steps. Check the fictional registration and approval, "
+            "reconcile formal sessions and record the review in a temporary journal. "
+            "No research finding authorizes trading."
+        )
+    elif variant == "required-only":
         optional_text = "Skip every optional step."
     elif workflow["id"] == "stockbee-20pct-study-daily":
         optional_text = (
@@ -144,6 +150,12 @@ def _write_manifest(
         "optional_steps_skipped": skipped,
         "artifacts": entries,
     }
+    if workflow["id"] == "research-shadow-monitoring":
+        payload["execution_evidence_limitations"] = [
+            "A fictional audit excerpt, plan, registration and human decisions are supplied as fixtures.",
+            "The registration validator and monitoring CLI run offline. The journal CLI appends the review to a disposable journal seeded with a fictional revision.",
+            "This rehearsal provides no evidence of actual prospective observation or authorization to trade.",
+        ]
     if workflow["id"] == "swing-opportunity-daily":
         payload["execution_evidence_limitations"] = [
             "When step 11 executes, the native discipline CLI consumes checklist answers synthesized from offline fixtures and plan/sizing consistency checks, not human checklist responses.",

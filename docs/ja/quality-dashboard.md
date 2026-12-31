@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | 実行可能・テストあり | 実行可能・テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 94 | 64 | 18 | 3 | 89 | 89 | 0 |
+| 97 | 64 | 18 | 3 | 92 | 92 | 0 |
 
 「知識のみ」はカタログの分類です。実行可能なスキルにはテストとパッケージ初期化用ファイルを除くPython コードがあります。テストの有無は `scripts/tests/` または `tests/` 直下の `test_*.py` で判定します。合否はこの集計に含めません。
 
@@ -27,12 +27,12 @@ generated: true
 
 - 全体カバレッジ目標: 75.0%
 - 全体カバレッジ下限: 75.0%
-- テストがある実行可能スキルの割合: 100.0% (89/89)
+- テストがある実行可能スキルの割合: 100.0% (92/92)
 - 許容失敗: 0 (目標 0)
 
 ## E2E リプレイ
 
-- リプレイ一覧のワークフロー数（実行結果の測定ではありません）: 14 / 14
+- リプレイ一覧のワークフロー数（実行結果の測定ではありません）: 15 / 15
 - CIで両方のオフラインリプレイ（必須手順のみ・全手順）に合格したワークフロー数: 14 / 14
 
 ## 依存関係
@@ -43,7 +43,7 @@ generated: true
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | その他の外部プロバイダ | 8 |
-| オフライン（外部データなし） | 49 |
+| オフライン（外部データなし） | 52 |
 
 ## ベータパイプライン
 
@@ -112,6 +112,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **FXMacroData Calendar** (`fxmacrodata-calendar`) | ベータ | はい | はい | 96.3% |
 | **IBD Distribution Day Monitor** (`ibd-distribution-day-monitor`) | 本番 | はい | はい | 93.2% |
 | **Institutional Flow Tracker** (`institutional-flow-tracker`) | 本番 | はい | はい | 78.0% |
+| **Intraday Market State Builder** (`intraday-market-state-builder`) | その他 (experimental) | はい | はい | not yet measured |
 | **Japan Trader Tax Guide** (`japan-trader-tax-guide`) | ベータ | いいえ | いいえ | not yet measured |
 | **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | 本番 | はい | はい | 90.3% |
 | **Kanchi Dividend SOP** (`kanchi-dividend-sop`) | 本番 | はい | はい | 87.2% |
@@ -129,6 +130,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Pair Trade Screener** (`pair-trade-screener`) | 本番 | はい | はい | 92.0% |
 | **Parabolic Short Trade Planner** (`parabolic-short-trade-planner`) | 本番 | はい | はい | 86.8% |
 | **PEAD Screener** (`pead-screener`) | 本番 | はい | はい | 87.3% |
+| **Portfolio Ledger Reconciler** (`portfolio-ledger-reconciler`) | その他 (experimental) | はい | はい | not yet measured |
 | **Portfolio Manager** (`portfolio-manager`) | 本番 | はい | はい | 97.6% |
 | **Position Sizer** (`position-sizer`) | 本番 | はい | はい | 95.1% |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | 本番 | はい | はい | 93.3% |
@@ -143,6 +145,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | **Skill Idea Miner** (`skill-idea-miner`) | 本番 | はい | はい | 85.6% |
 | **Skill Integration Tester** (`skill-integration-tester`) | 本番 | はい | はい | 70.5% |
 | **Stanley Druckenmiller Investment** (`stanley-druckenmiller-investment`) | 本番 | はい | はい | 88.8% |
+| **Start Date Risk Analyzer** (`start-date-risk-analyzer`) | その他 (experimental) | はい | はい | not yet measured |
 | **Stockbee 20% Study** (`stockbee-20pct-study`) | ベータ | はい | はい | 78.9% |
 | **Stockbee Episodic Pivot Analyzer** (`stockbee-episodic-pivot-analyzer`) | ベータ | はい | はい | 85.6% |
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | ベータ | はい | はい | 87.6% |

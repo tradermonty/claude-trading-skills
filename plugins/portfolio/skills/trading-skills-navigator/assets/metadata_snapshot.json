@@ -687,7 +687,7 @@
         }
       ],
       "operational_role": {
-        "type": "research_only"
+        "type": "workflow_step"
       },
       "status": "experimental",
       "summary": "Plan a forward test before it starts. Estimate the independent trades and calendar time needed to detect a worthwhile effect, check error rates with a seeded simulation and fix looks and stop rules.",
@@ -791,6 +791,30 @@
       "status": "production",
       "summary": "Use this skill to track institutional investor ownership changes and portfolio flows using 13F filings data.",
       "timeframe": "research"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Intraday Market State Builder",
+      "id": "intraday-market-state-builder",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Reconstruct a watchlist from data received by a chosen cutoff. Separate closed and partial bars, flag stale or missing observations and estimate trade flow from quotes.",
+      "timeframe": "event-driven"
     },
     {
       "category": "dividend-income",
@@ -1160,6 +1184,30 @@
       "timeframe": "event-driven"
     },
     {
+      "category": "strategy-research",
+      "difficulty": "advanced",
+      "display_name": "Portfolio Ledger Reconciler",
+      "id": "portfolio-ledger-reconciler",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Rebuild daily cash, holdings and NAV from recorded fills, settlements and corporate actions. Trace the first discrepancy against independent snapshots to the relevant events.",
+      "timeframe": "research"
+    },
+    {
       "category": "core-portfolio",
       "difficulty": "intermediate",
       "display_name": "Portfolio Manager",
@@ -1449,6 +1497,30 @@
     {
       "category": "strategy-research",
       "difficulty": "advanced",
+      "display_name": "Start Date Risk Analyzer",
+      "id": "start-date-risk-analyzer",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Compare losses, drawdowns and recovery across starting months over 3, 6 and 12 months. Separate ongoing strategy history from independent new-account replays and flag missing observations.",
+      "timeframe": "research"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
       "display_name": "Stockbee 20% Study",
       "id": "stockbee-20pct-study",
       "integrations": [
@@ -1691,7 +1763,7 @@
         }
       ],
       "operational_role": {
-        "type": "research_only"
+        "type": "workflow_step"
       },
       "status": "beta",
       "summary": "Keep an offline append-only journal of hypotheses, revisions, trials, rejections and holdout access across backtest rounds; counts attempts transparently and never authorizes trading.",
@@ -1840,7 +1912,7 @@
         }
       ],
       "operational_role": {
-        "type": "research_only"
+        "type": "workflow_step"
       },
       "status": "beta",
       "summary": "Audit a completed backtest by binding evidence files to the run, recomputing metrics from dated series, and ending with one research disposition; never authorizes live trading.",
@@ -2399,6 +2471,24 @@
       "target_users": [
         "long-term-investor",
         "beginner"
+      ]
+    },
+    {
+      "api_profile": "no-api-basic",
+      "cadence": "daily",
+      "difficulty": "advanced",
+      "display_name": "Research Shadow Monitoring",
+      "estimated_minutes": 15,
+      "id": "research-shadow-monitoring",
+      "optional_skills": [],
+      "prerequisite_workflows": [],
+      "required_skills": [
+        "trading-strategy-auditor",
+        "strategy-research-journal",
+        "forward-test-designer"
+      ],
+      "target_users": [
+        "strategy-researcher"
       ]
     },
     {

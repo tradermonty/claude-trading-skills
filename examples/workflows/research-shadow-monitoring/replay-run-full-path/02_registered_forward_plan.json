@@ -1,0 +1,22 @@
+{
+  "approval": {
+    "audit_sha256": "9801c11261858c602baa6de44b47392309d5c10aec3827f36231e50402f27e2c",
+    "calendar_sha256": "b9baba9a9f7a380394c5785fda5c285833ff4d0d728ab551be07f6413ddc63ca",
+    "decision": "observe_only",
+    "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3",
+    "recorded_at": "2026-01-07T15:00:00Z",
+    "reviewer": "fictional-reviewer"
+  },
+  "binding": {
+    "audit_run_id": "run-unit-001",
+    "data_version": "fictional-signals-v1",
+    "deadline_exclusive": "2026-01-26",
+    "intended_start": "2026-01-12",
+    "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3",
+    "registration_sha256": "73f08f6f5b1a7fbdcb1795ef56bc7b41f94bda505fa7d29b8bb2efcd2eec30ba",
+    "revision_id": "demo-1336-revision",
+    "strategy_version": "1.0.0"
+  },
+  "journal_note_id": "ftd-f9ec5fadf14a8c4579055c36",
+  "registered_at": "2026-01-06T17:00:00Z"
+}

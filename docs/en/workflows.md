@@ -27,6 +27,7 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 | [`monthly-performance-review`](#monthly-performance-review) — Monthly Performance Review | monthly | 90 | no-api-basic | intermediate |
 | [`multi-asset-opportunity-daily`](#multi-asset-opportunity-daily) — Multi-Asset Opportunity Daily | daily | 45 | mixed | intermediate |
 | [`portfolio-holdings-review`](#portfolio-holdings-review) — Offline Holdings Review | weekly | 15 | no-api-basic | beginner |
+| [`research-shadow-monitoring`](#research-shadow-monitoring) — Research Shadow Monitoring | daily | 15 | no-api-basic | advanced |
 | [`shapiro-contrarian`](#shapiro-contrarian) — Shapiro COT Contrarian | weekly | 60 | fmp-required | advanced |
 | [`stockbee-20pct-study-daily`](#stockbee-20pct-study-daily) — Stockbee 20% Study Daily | daily | 30 | mixed | advanced |
 | [`stockbee-ep-daily`](#stockbee-ep-daily) — Stockbee EP Daily | daily | 40 | mixed | advanced |
@@ -522,6 +523,73 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 - Read JSON and Markdown limitations. Gross holdings weights are not account exposure and do not authorize trading.
 - Do not call broker tools, place orders, write trader-memory records, or bypass the full workflow's reconciliation gate.
 - Keep personal inputs and reports local; bundled replay inputs are fictional.
+
+---
+
+## Research Shadow Monitoring {#research-shadow-monitoring}
+
+**`research-shadow-monitoring`** · daily · ~15 min · no-api-basic · advanced
+
+**When to run:** After each scheduled session, compare local, timestamped observations with a frozen forward test plan. Check whether observation ran, which evidence is missing and whether a planned review is due.
+
+**When NOT to run:** Do not count rehearsals or retrospective imports as formal observations. This offline research workflow never starts a scheduler, contacts a broker, places orders or authorizes paper or live trading.
+
+**Required skills:** `trading-strategy-auditor`, `strategy-research-journal`, `forward-test-designer`
+
+**Optional skills:** (none)
+
+**Manual input contracts:**
+
+| Input | Required | Used by steps | Schema reference | Description |
+|---|---|---|---|---|
+| `audit_report` | yes | 1 | `skills/trading-strategy-auditor/references/report-schema.md` | Supply the original audit.json for the frozen strategy. Read the disposition and all blockers. |
+| `forward_plan` | yes | 2, 3 | `skills/forward-test-designer/references/contract.md` | Supply plan.json prepared before observation and its journal-event.json for registration. Retain the original plan and hash across sessions. |
+| `shadow_manifest` | yes | 2, 3 | `docs/dev/research-shadow-monitoring.md` | Combine the original audit and plan with journal evidence, approval, the calendar, observation records, risk metrics and review cutoff in one local JSON file. Keep real inputs and run files private. |
+
+**Artifacts:**
+
+| Artifact | Produced by step | Required | Downstream hints |
+|---|---|---|---|
+| `strategy_audit_report` | 1 | yes | — |
+| `registered_forward_plan` | 2 | yes | — |
+| `session_log` | 3 | yes | — |
+| `exception_report` | 3 | yes | — |
+| `review_summary` | 3 | yes | — |
+| `journal_note` | 3 | yes | — |
+| `review_record` | 4 | yes | — |
+
+**Steps:**
+
+**Step 1: Read the frozen strategy audit** → `trading-strategy-auditor`
+
+- produces: `strategy_audit_report`
+
+**Step 2: Confirm approval and the registered plan** (decision gate) → `strategy-research-journal`
+
+- consumes: `strategy_audit_report`
+- produces: `registered_forward_plan`
+- **Decision:** Is the audit SHADOW_REVIEW_CANDIDATE with no blockers? Did a human approve observation and was the plan note appended before the start for this revision, strategy version, data version, calendar and plan hash? If any answer is unknown or no, stop formal observation.
+
+**Step 3: Reconcile sessions and review planned looks** → `forward-test-designer`
+
+- consumes: `registered_forward_plan`
+- produces: `session_log`, `exception_report`, `review_summary`, `journal_note`
+
+**Step 4: Record the human review and unresolved incidents** (decision gate) → `strategy-research-journal`
+
+- consumes: `session_log`, `exception_report`, `review_summary`, `journal_note`
+- produces: `review_record`
+- **Decision:** Which session first differs, what evidence is still missing and what should be checked next? Honor risk stops and record the research result, operating status, unresolved incidents and any amendment in the journal. No result authorizes trading.
+
+**Manual review:**
+
+- Append the plan note once before the start. Check the journal timestamp on later runs. Preserve previous versions and corrections.
+- Run scripts/research_shadow.py locally with --manifest and the same --output-dir for this plan. Compare the planned and actual start. Distinguish a missing session from a complete session with no signal.
+- Check sessions.json and exceptions.json against the calendar and original evidence. Compare signal and event IDs, simulated fills, outcomes and any recorded balances. Keep missed, unfilled, open and closed signals distinct. Count independent events separately.
+- Read summary.json and summary.md with the prior looks_tested. Keep operating objectives separate from research findings. Never estimate effects between looks or extend the window to reach a target.
+- Review journal-note.json before appending it. Do not repeat an entry or consume another look when replaying identical inputs.
+
+**Journal destination:** `strategy-research-journal`
 
 ---
 

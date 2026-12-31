@@ -1,0 +1,23 @@
+{
+  "type": "note",
+  "source": {
+    "kind": "manual_entry",
+    "tool": "research-shadow-monitoring",
+    "tool_version": "1.0"
+  },
+  "payload": {
+    "note_id": "shadow-3ef15b656c2aa8fff62aba2f",
+    "target_id": "demo-1336-revision",
+    "text": "Shadow review 2026-01-14T23:59:59Z KEEP_COLLECTING. Operating objectives UNMET. Unresolved incidents 0. Research only.",
+    "extra": {
+      "plan_sha256": "f9ec5fadf14a8c4579055c36230a95422bdf5160b3ae21fe22817159aec9b0c3",
+      "summary_sha256": "3ef15b656c2aa8fff62aba2f622c2946e10c139c5188105a2c0499222581604d",
+      "previous_summary_sha256": null,
+      "looks_tested": 0,
+      "exceptions_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "incident_count": 0,
+      "correction_reason": null,
+      "amends": null
+    }
+  }
+}

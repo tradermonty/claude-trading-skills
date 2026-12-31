@@ -1,0 +1,27 @@
+{
+  "artifact_sha256": {
+    "exception_report.canonical": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "journal_note.canonical": "071c4c422a1e960eae693fa00fc2d7e60d9cf9bf2f6a31f25c9e393b8ff787a4",
+    "review_summary.canonical": "c71ce8fec0678540a22d6f2c2b5e32dfdf5566a1d13b1f906fb2a3480d68e5af",
+    "review_summary.markdown": "7154898c093061a170febd380f75bc88dbc95b9214cd7af5511d501a52d440fe",
+    "session_log.canonical": "9fca26edeb2a94f6153cb91a2c95996bdc22d909421d898b2029e7d36f48cfc9"
+  },
+  "first_discrepancy": null,
+  "human_review": {
+    "decision": "record_research_only",
+    "fictional": true,
+    "incident_count": 0,
+    "input_sha256": "de1c041667f2dc9a41eeb78a539d667838c3bdf33509df6c8e5119a65e4affd5",
+    "next_check": "Check the next scheduled session and the open signal. Do not test the effect between planned looks.",
+    "operating_state": "UNMET",
+    "research_state": "KEEP_COLLECTING",
+    "reviewer": "fictional-reviewer"
+  },
+  "receipt": {
+    "journal": "disposable",
+    "note_id": "shadow-3ef15b656c2aa8fff62aba2f",
+    "revision_id": "demo-1336-revision",
+    "seq": 6
+  },
+  "trade_authorization": "NOT_AUTHORIZED"
+}

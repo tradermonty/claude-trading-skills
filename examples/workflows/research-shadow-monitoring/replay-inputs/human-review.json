@@ -1,0 +1,10 @@
+{
+  "fictional": true,
+  "reviewer": "fictional-reviewer",
+  "decision": "record_research_only",
+  "input_sha256": "de1c041667f2dc9a41eeb78a539d667838c3bdf33509df6c8e5119a65e4affd5",
+  "research_state": "KEEP_COLLECTING",
+  "operating_state": "UNMET",
+  "incident_count": 0,
+  "next_check": "Check the next scheduled session and the open signal. Do not test the effect between planned looks."
+}

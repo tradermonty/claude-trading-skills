@@ -168,3 +168,19 @@ def test_review_errors(plan, simple):
         check(plan, good, sha="0" * 64)
     with pytest.raises(ValueError, match="has no look"):
         check(make_plan(simple(history__spread=None)), good)
+
+
+@pytest.mark.parametrize("drawdown, state", [(0, "REPAIR_DATA"), (100, "STOP_RISK_LIMIT")])
+def test_unresolved_session_never_consumes_a_look(plan, drawdown, state):
+    review = {
+        "schema": "forward_test_review/1.0",
+        "plan_sha256": plan["plan_sha256"],
+        "as_of": "2026-02-15",
+        "looks_tested": 0,
+        "records": rows(50, 9),
+        "metrics": {"drawdown_percent": drawdown},
+    }
+    result = make_review(plan, review, incomplete_sessions=True)
+    assert result["research_state"] == state
+    assert result["looks_tested"] == 0
+    assert result["test"] is None

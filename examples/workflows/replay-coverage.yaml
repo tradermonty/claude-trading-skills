@@ -31,6 +31,11 @@ covered:
     variants:
       - required-only
       - full-path
+  research-shadow-monitoring:
+    spec: research-shadow-monitoring/replay.yaml
+    variants:
+      - required-only
+      - full-path
   shapiro-contrarian:
     spec: shapiro-contrarian/replay.yaml
     variants:
@@ -72,6 +77,5 @@ covered:
       - required-only
       - full-path
 
-# Frozen Coverage 14/14 baseline. All canonical workflows ship both replay
-# variants; a newly introduced workflow must do the same.
+# All canonical workflows ship both replay variants, including new workflows.
 deferred: {}

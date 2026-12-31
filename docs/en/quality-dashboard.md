@@ -19,7 +19,7 @@ Snapshot as of: `2026-12-28T16:24:33Z`
 
 | Total | production | beta | Knowledge-only | Executable | Executable with tests | Executable without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 94 | 64 | 18 | 3 | 89 | 89 | 0 |
+| 97 | 64 | 18 | 3 | 92 | 92 | 0 |
 
 Knowledge-only is a catalog label. Executable skills contain Python code outside tests and package initializers. Test presence counts files matching `test_*.py` in `scripts/tests/` or `tests/`, regardless of test results.
 
@@ -27,12 +27,12 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 
 - Aggregate coverage target: 75.0%
 - Aggregate coverage floor: 75.0%
-- Executable skills with tests: 100.0% (89/89)
+- Executable skills with tests: 100.0% (92/92)
 - Allowed failures: 0 (target 0)
 
 ## End-to-end replay
 
-- Workflows listed in replay inventory (not an execution measurement): 14 / 14
+- Workflows listed in replay inventory (not an execution measurement): 15 / 15
 - Workflows passing both offline replays in CI (required-only and full-path): 14 / 14
 
 ## Dependencies
@@ -43,7 +43,7 @@ Knowledge-only is a catalog label. Executable skills contain Python code outside
 | FINVIZ | 4 |
 | ALPACA | 2 |
 | other external provider | 8 |
-| offline (no external data source) | 49 |
+| offline (no external data source) | 52 |
 
 ## Beta pipeline
 
@@ -112,6 +112,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **FXMacroData Calendar** (`fxmacrodata-calendar`) | beta | yes | yes | 96.3% |
 | **IBD Distribution Day Monitor** (`ibd-distribution-day-monitor`) | production | yes | yes | 93.2% |
 | **Institutional Flow Tracker** (`institutional-flow-tracker`) | production | yes | yes | 78.0% |
+| **Intraday Market State Builder** (`intraday-market-state-builder`) | other (experimental) | yes | yes | not yet measured |
 | **Japan Trader Tax Guide** (`japan-trader-tax-guide`) | beta | no | no | not yet measured |
 | **Kanchi Dividend Review Monitor** (`kanchi-dividend-review-monitor`) | production | yes | yes | 90.3% |
 | **Kanchi Dividend SOP** (`kanchi-dividend-sop`) | production | yes | yes | 87.2% |
@@ -129,6 +130,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Pair Trade Screener** (`pair-trade-screener`) | production | yes | yes | 92.0% |
 | **Parabolic Short Trade Planner** (`parabolic-short-trade-planner`) | production | yes | yes | 86.8% |
 | **PEAD Screener** (`pead-screener`) | production | yes | yes | 87.3% |
+| **Portfolio Ledger Reconciler** (`portfolio-ledger-reconciler`) | other (experimental) | yes | yes | not yet measured |
 | **Portfolio Manager** (`portfolio-manager`) | production | yes | yes | 97.6% |
 | **Position Sizer** (`position-sizer`) | production | yes | yes | 95.1% |
 | **Pre-Trade Discipline Gate** (`pre-trade-discipline-gate`) | production | yes | yes | 93.3% |
@@ -143,6 +145,7 @@ Days since the current beta period began on main, through the snapshot date (UTC
 | **Skill Idea Miner** (`skill-idea-miner`) | production | yes | yes | 85.6% |
 | **Skill Integration Tester** (`skill-integration-tester`) | production | yes | yes | 70.5% |
 | **Stanley Druckenmiller Investment** (`stanley-druckenmiller-investment`) | production | yes | yes | 88.8% |
+| **Start Date Risk Analyzer** (`start-date-risk-analyzer`) | other (experimental) | yes | yes | not yet measured |
 | **Stockbee 20% Study** (`stockbee-20pct-study`) | beta | yes | yes | 78.9% |
 | **Stockbee Episodic Pivot Analyzer** (`stockbee-episodic-pivot-analyzer`) | beta | yes | yes | 85.6% |
 | **Stockbee Exhaustion Hammer Screener** (`stockbee-exhaustion-hammer-screener`) | beta | yes | yes | 87.6% |

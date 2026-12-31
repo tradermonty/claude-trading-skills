@@ -104,12 +104,20 @@ def test_skills_index_entry():
     assert block, "strategy-research-journal missing from skills-index.yaml"
     body = block.group(1)
     assert "category: strategy-research" in body and "status: beta" in body
-    assert "type: research_only" in body
+    assert "type: workflow_step" in body and "timeframe: research" in body
+    assert body.split("  workflows:\n")[-1].strip() == "- research-shadow-monitoring"
 
 
-def test_workflows_unchanged():
-    for path in (REPO / "workflows").glob("*.yaml"):
-        assert "strategy-research-journal" not in path.read_text(), path.name
+def test_only_offline_shadow_workflow_uses_journal():
+    linked = {
+        path.stem
+        for path in (REPO / "workflows").glob("*.yaml")
+        if "strategy-research-journal" in path.read_text()
+    }
+    assert linked == {"research-shadow-monitoring"}
+    shadow = (REPO / "workflows" / "research-shadow-monitoring.yaml").read_text()
+    assert "api_profile: no-api-basic" in shadow
+    assert "journal_destination: strategy-research-journal" in shadow
 
 
 def test_guides_exist_in_both_languages():

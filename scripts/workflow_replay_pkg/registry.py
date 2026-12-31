@@ -59,6 +59,12 @@ from .steps_multi_asset import (
     _multi_theme,
 )
 from .steps_portfolio_holdings import _portfolio_holdings_review
+from .steps_research_shadow import (
+    _shadow_audit,
+    _shadow_record,
+    _shadow_registration,
+    _shadow_review,
+)
 from .steps_shapiro import _shapiro_gate, _shapiro_journal, _shapiro_manual, _shapiro_size
 from .steps_stockbee_fluency import (
     _manual_lessons,
@@ -102,6 +108,14 @@ from .steps_twenty_pct import (
 
 EXECUTORS: dict[str, ExecutorRegistration] = {
     "portfolio_holdings_review": ExecutorRegistration("native_cli", _portfolio_holdings_review),
+    "shadow_audit": ExecutorRegistration("manual_contract", _shadow_audit),
+    "shadow_registration": ExecutorRegistration(
+        "composite", _shadow_registration, ("manual_contract", "native_api")
+    ),
+    "shadow_review": ExecutorRegistration("native_cli", _shadow_review),
+    "shadow_record": ExecutorRegistration(
+        "composite", _shadow_record, ("manual_contract", "native_cli")
+    ),
     "strategy_research_detect_initial": ExecutorRegistration(
         "native_cli", _strategy_research_detect_initial
     ),

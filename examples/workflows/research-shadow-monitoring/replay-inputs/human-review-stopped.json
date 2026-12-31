@@ -1,0 +1,10 @@
+{
+  "fictional": true,
+  "reviewer": "fictional-reviewer",
+  "decision": "record_research_only",
+  "input_sha256": "47124f183843665d08d61df3e323ff7fd137e71498b50e2c0f8bf0012f329159",
+  "research_state": "STOP_RISK_LIMIT",
+  "operating_state": "UNMET",
+  "incident_count": 0,
+  "next_check": "Stop the test and review the drawdown breach. Do not collect another look or promote this strategy."
+}

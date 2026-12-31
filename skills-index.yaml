@@ -1107,7 +1107,7 @@ skills:
   category: strategy-research
   status: experimental
   operational_role:
-    type: research_only
+    type: workflow_step
   summary: Plan a forward test before it starts. Estimate the independent trades and calendar time needed
     to detect a worthwhile effect, check error rates with a seeded simulation and fix looks and stop rules.
   timeframe: research
@@ -1127,7 +1127,8 @@ skills:
   outputs:
   - forward_test_plan
   - forward_test_review
-  workflows: []
+  workflows:
+  - research-shadow-monitoring
 - id: ftd-detector
   display_name: FTD Detector
   category: market-regime
@@ -1257,6 +1258,33 @@ skills:
   - fund_universe
   outputs:
   - flow_analysis_report
+  workflows: []
+- id: intraday-market-state-builder
+  display_name: Intraday Market State Builder
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Reconstruct a watchlist from data received by a chosen cutoff. Separate closed and
+    partial bars, flag stale or missing observations and estimate trade flow from quotes.
+  timeframe: event-driven
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Ordered watchlist, session schedule, cutoff and timestamped observations
+  inputs:
+  - ordered_watchlist
+  - session_schedule
+  - decision_cutoff
+  - timestamped_observations
+  outputs:
+  - intraday_market_snapshot
   workflows: []
 - id: japan-trader-tax-guide
   display_name: Japan Trader Tax Guide
@@ -1787,6 +1815,34 @@ skills:
   workflows:
   - earnings-weekly
   - stockbee-ep-daily
+- id: portfolio-ledger-reconciler
+  display_name: Portfolio Ledger Reconciler
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Rebuild daily cash, holdings and NAV from recorded fills, settlements and corporate actions.
+    Trace the first discrepancy against independent snapshots to the relevant events.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Opening balances, dated events, unadjusted prices and independent daily snapshots
+  inputs:
+  - opening_balances
+  - ledger_events
+  - unadjusted_marks
+  - daily_snapshots
+  outputs:
+  - daily_portfolio_ledger
+  - discrepancy_report
+  workflows: []
 - id: portfolio-manager
   display_name: Portfolio Manager
   category: core-portfolio
@@ -2160,6 +2216,32 @@ skills:
   - druckenmiller_synthesis_report
   workflows:
   - multi-asset-opportunity-daily
+- id: start-date-risk-analyzer
+  display_name: Start Date Risk Analyzer
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Compare losses, drawdowns and recovery across starting months over 3, 6 and 12 months.
+    Separate ongoing strategy history from independent new-account replays and flag missing observations.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Local manifest with a calendar, start dates and fees, plus dated NAV or return CSVs for each scenario
+  inputs:
+  - start_date_risk_manifest
+  - strategy_net_series
+  - optional_new_account_replays
+  outputs:
+  - start_date_risk_report
+  workflows: []
 - id: stockbee-20pct-study
   display_name: Stockbee 20% Study
   category: strategy-research
@@ -2440,7 +2522,7 @@ skills:
   category: strategy-research
   status: beta
   operational_role:
-    type: research_only
+    type: workflow_step
   summary: Keep an offline append-only journal of hypotheses, revisions, trials, rejections and holdout
     access across backtest rounds; counts attempts transparently and never authorizes trading.
   timeframe: research
@@ -2461,7 +2543,8 @@ skills:
   - research_journal_snapshot
   - revision_diff
   - strategy_trial_ledger
-  workflows: []
+  workflows:
+  - research-shadow-monitoring
 - id: technical-analyst
   display_name: Technical Analyst
   category: trade-planning
@@ -2694,7 +2777,7 @@ skills:
   category: strategy-research
   status: beta
   operational_role:
-    type: research_only
+    type: workflow_step
   summary: Audit a completed backtest by binding evidence files to the run, recomputing metrics from
     dated series, and ending with one research disposition; never authorizes live trading.
   timeframe: research
@@ -2717,7 +2800,8 @@ skills:
   outputs:
   - strategy_audit_report
   - research_disposition
-  workflows: []
+  workflows:
+  - research-shadow-monitoring
 - id: uptrend-analyzer
   display_name: Uptrend Analyzer
   category: market-regime
