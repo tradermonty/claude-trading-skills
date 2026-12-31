@@ -147,8 +147,8 @@ class Snapshot:
         if intervals and all(iv.end for iv in intervals):
             last = max(iv.end for iv in intervals)
             if start <= last < end:
-                outcome = master.get("terminal_outcome") if not day else None
-                return last, "exit", outcome or None
+                # A later delisting does not supersede an in-period membership exit.
+                return last, "exit", master.get("terminal_outcome") or None
         return None, None, None
 
     def context(self, key):
@@ -268,8 +268,11 @@ class Pair:
                 and (field.startswith("raw_") or self.same_adjustment)
             )
             values = [p.get(field) for p in prices]
+            # Only closes have a counterpart on both schemas. Do not report the
+            # other basis's open/high/low as gaps in the provider's data.
             if (
                 self.sides[0].adjustment != self.sides[1].adjustment
+                and (not compatible or not field.endswith("_close"))
                 and None in values
                 and any(values)
             ):

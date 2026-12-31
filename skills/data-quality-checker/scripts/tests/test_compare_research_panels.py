@@ -235,3 +235,43 @@ def test_disjoint_sessions_and_missing_declarations(tmp_path):
     del a["manifest"]["source"]["provider"]
     with pytest.raises(gate.PanelInputError):
         comparison.compare_panels(save(tmp_path, a, b))
+
+
+def test_membership_exit_before_later_delisting_preserves_outcome(tmp_path):
+    a, b, c = snapshot(), snapshot("South"), snapshot("East")
+    for spec in (a, b):
+        spec["master"][-1].update(delisting_date="2026-03-09", terminal_outcome="continues_trading")
+        last = spec["observations"][11]
+        for day in SESSIONS[3:]:
+            spec["observations"].append(dict(last, date=day, available_at=f"{day}T22:00:00Z"))
+    report = comparison.compare_panels(save(tmp_path, a, b, c))
+    assert not any(s["blocking_reasons"] for s in report["snapshots"])
+    ab, ac, _ = report["pairs"]
+    assert ab["first_divergence"] is None
+    assert ab["affected_sessions"] == []
+    assert ab["fields"]["terminal_outcome"] == {"eligible": 1, "exact": 1}
+    assert ac["fields"]["terminal_outcome"] == {"eligible": 1, "unmatched_event": 1}
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_mixed_primary_bases_distinguish_missing_extra_closes(tmp_path, reverse):
+    a, b = snapshot(), snapshot("South")
+    b["manifest"]["corporate_actions"].update(
+        price_adjustment="raw",
+        total_return=False,
+        adjusted_close_basis="split_and_dividend_adjusted",
+    )
+    paths = save(tmp_path, a, b, fields=OBS_FIELDS)
+    pair = comparison.compare_panels(paths[::-1] if reverse else paths)["pairs"][0]
+    for prefix in ("raw", "adjusted"):
+        assert pair["fields"][f"{prefix}_close"] == {"eligible": 18, "missing": 18}
+        assert f"{prefix}_close" not in pair["incompatible_fields"]
+        for field in ("open", "high", "low"):
+            assert pair["fields"][f"{prefix}_{field}"] == {"eligible": 18, "incompatible_basis": 18}
+    assert len(pair["discrepancies"]) == 36
+
+    # A raw panel with no declared adjusted basis still cannot corroborate adjusted prices.
+    del b["manifest"]["corporate_actions"]["adjusted_close_basis"]
+    pair = comparison.compare_panels(save(tmp_path, a, b, fields=OBS_FIELDS))["pairs"][0]
+    assert pair["fields"]["adjusted_close"]["incompatible_basis"] == 18
+    assert pair["fields"]["raw_close"]["missing"] == 18
