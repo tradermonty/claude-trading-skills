@@ -102,6 +102,35 @@ python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py export-
 
 The export writes `base_portfolio.csv`, `portfolio_with_candidate.csv` and `manifest_fragment.json`. It is refused, with exit 2, for an unknown scenario, the base, a generated control, a parent that is not the base, or a base that already holds the candidate. A defensive check also confirms the pair shares capital, currency, rebalance, cost model and dates. Merge the fragment into an audit manifest that carries your own claim. The export never writes a claim and never says the pair passed an audit. See `references/auditor-export.md`.
 
+### Do both strategies lose on the same days?
+
+Run the fictional example from the repository root.
+
+<!-- exec: offline -->
+```bash
+python3 skills/strategy-portfolio-analyzer/scripts/portfolio_analyzer.py analyze \
+  --manifest skills/strategy-portfolio-analyzer/assets/examples/joint-activity/manifest.json \
+  --output-dir reports/
+```
+
+Each strategy took risk alone on 16 days. Both took risk on eight other days, with matching returns on all eight. Read the results in `analysis.md` or under `redundancy.activity` in `analysis.json`.
+
+| Sample | Sessions | Pearson correlation | Both lost | B lost given A lost | A lost given B lost |
+|---|---:|---:|---:|---:|---:|
+| All dates | 40 | 1/3 | 4/40 | 4/12 | 4/12 |
+| Both active | 8 | 1 | 4/8 | 4/4 | 4/4 |
+
+The same four joint losses account for 10% of all days and 50% of shared days. A shared day can include trades at different times. Eight observations give little evidence about future diversification.
+
+To use your own records, add an optional `activity` object to the manifest. Set `path` and `sha256` for one CSV with the exact header `start_date,date,strategy_id,active`. Set `interval` to `previous_aligned_close_to_close` and `definition` to `any_gross_exposure`. Each interval begins just after the previous aligned close (`start_date`) and includes the current close (`date`).
+
+- Use `1` for any nonzero gross exposure outside cash, including an intraday round trip with a flat return. Use `0` only if the strategy stayed idle throughout.
+- Supply at most one row per date and strategy. Use `unknown` or omit the row if only a closing snapshot is available. Portfolio weights and returns cannot establish activity.
+- Set `fixed_before_outcomes` to `true` if both the activity definition and the minimum sample size were set before seeing results. Otherwise use `false` to flag a retrospective analysis.
+- `minimum_observations` (integer from 2 to 200,000, default 2) applies to the two activity correlations. The report distinguishes too few observations from zero variance. Loss frequencies remain available whenever their denominator is positive.
+
+Check that the counts for both active, A only, B only, both idle and unknown add up to all aligned dates. If either flag is missing, the date counts as unknown and stays in the full sample. The comparison keeps net returns as supplied, including idle cash income, and excludes pairs involving the separate cash sleeve. The existing full-period analysis stays unchanged.
+
 ## 6. Understanding the Output
 
 - `analysis.md`: the lead summary covers predeclared scenarios only, in this order: what changed, what overlaps, cash and passive comparison, crisis benefit and normal-period drag, limit breaches, missing evidence.

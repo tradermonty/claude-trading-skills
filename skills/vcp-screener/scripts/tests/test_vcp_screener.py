@@ -12,6 +12,7 @@ import tempfile
 from unittest import mock
 
 import pytest
+from calculators.pattern_classifier import is_strict_vcp
 from calculators.pivot_proximity_calculator import calculate_pivot_proximity
 from calculators.relative_strength_calculator import calculate_relative_strength
 from calculators.trend_template_calculator import calculate_trend_template
@@ -3344,39 +3345,27 @@ class TestPhase5StrictMode:
         """Strict mode: invalid VCP should be excluded (valid_vcp=False)."""
         # Stock with valid_vcp=False and correct execution_state
         stock = _make_stock(valid_vcp=False, execution_state="Pre-breakout")
-        # strict filtering is: valid_vcp AND execution_state in (Pre-breakout, Breakout)
-        strict_ok = stock.get("valid_vcp", False) and stock.get("execution_state") in (
-            "Pre-breakout",
-            "Breakout",
-        )
+        # Strict requires valid structure, active state and dry-up evidence.
+        strict_ok = is_strict_vcp(stock)
         assert strict_ok is False
 
     def test_strict_requires_pre_breakout_or_breakout(self):
         """Strict mode: Extended/Overextended states should be excluded."""
         for state in ("Extended", "Overextended", "Early-post-breakout", "Damaged", "Invalid"):
             stock = _make_stock(valid_vcp=True, execution_state=state)
-            strict_ok = stock.get("valid_vcp", False) and stock.get("execution_state") in (
-                "Pre-breakout",
-                "Breakout",
-            )
+            strict_ok = is_strict_vcp(stock)
             assert strict_ok is False, f"Expected strict to exclude state={state}"
 
     def test_strict_passes_pre_breakout_with_valid_vcp(self):
         """Strict mode: valid_vcp=True + Pre-breakout should pass."""
         stock = _make_stock(valid_vcp=True, execution_state="Pre-breakout")
-        strict_ok = stock.get("valid_vcp", False) and stock.get("execution_state") in (
-            "Pre-breakout",
-            "Breakout",
-        )
+        strict_ok = is_strict_vcp(stock)
         assert strict_ok is True
 
     def test_strict_passes_breakout_with_valid_vcp(self):
         """Strict mode: valid_vcp=True + Breakout should pass."""
         stock = _make_stock(valid_vcp=True, execution_state="Breakout")
-        strict_ok = stock.get("valid_vcp", False) and stock.get("execution_state") in (
-            "Pre-breakout",
-            "Breakout",
-        )
+        strict_ok = is_strict_vcp(stock)
         assert strict_ok is True
 
 

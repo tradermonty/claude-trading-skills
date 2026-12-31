@@ -34,7 +34,7 @@ from _price_bars import find_bar_gaps, read_price
 from _report_provenance import capture  # noqa: E402
 from calculators.breakout_today_calculator import calculate_breakout_today, calculate_early_entry
 from calculators.execution_state import compute_execution_state
-from calculators.pattern_classifier import classify_pattern
+from calculators.pattern_classifier import classify_pattern, is_strict_vcp
 from calculators.pivot_proximity_calculator import calculate_pivot_proximity
 from calculators.relative_strength_calculator import (
     calculate_relative_strength,
@@ -332,7 +332,7 @@ def parse_arguments():
         action="store_true",
         help=(
             "Minervini strict mode: only include stocks with valid_vcp=True AND "
-            "execution_state in ('Pre-breakout', 'Breakout')"
+            "execution_state in ('Pre-breakout', 'Breakout') AND dry-up ratio <= 0.70"
         ),
     )
 
@@ -624,6 +624,12 @@ def analyze_stock(
         breakout_volume=vol_result.get("breakout_volume_detected", False),
         max_sma200_extension=max_sma200_extension,
     )
+    validation = vcp_result.get("validation") or {}
+    if validation.get("tail_invalidated"):
+        # A recovered quote cannot restore a base whose low broke after it formed.
+        if exec_state_result["state"] != "Invalid":
+            exec_state_result["state"] = "Damaged"
+        exec_state_result["reasons"].extend(validation["issues"])
     execution_state = exec_state_result["state"]
 
     # 7. Pattern Classifier
@@ -947,12 +953,7 @@ def _filter_report_candidates(results, args):
     # Apply strict mode filter if requested
     if args.strict:
         total_before = len(results)
-        results = [
-            r
-            for r in results
-            if r.get("valid_vcp", False)
-            and r.get("execution_state") in ("Pre-breakout", "Breakout")
-        ]
+        results = [r for r in results if is_strict_vcp(r)]
         print(f"  Strict mode filter: {total_before} -> {len(results)} candidates")
         print()
 

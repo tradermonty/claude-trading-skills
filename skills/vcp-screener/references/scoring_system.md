@@ -156,6 +156,14 @@ These axes are computed independently and then combined through **State Caps**.
 | `Breakout` | Price 0-3% above pivot with breakout volume confirmation (1.5x+ avg) |
 | `Pre-breakout` | Price below pivot — ideal entry zone |
 
+A detected prefix is not a current base if a later observed daily low breaches the final
+contraction low, even if the quote has since recovered. A completed omitted contraction
+within the original base ceiling that exceeds the configured tightening ratio also
+invalidates the prefix. When selected, an invalidated tail yields `valid_vcp=False`,
+`validation.tail_invalidated=True`, a dated issue, and `Damaged` (or the more restrictive
+`Invalid`) execution state. An independently qualified new base can supersede it. No future
+bars are used in historical as-of scans.
+
 ### State Caps
 
 Each execution state imposes a maximum allowable rating regardless of composite score:
@@ -233,7 +241,13 @@ A stock is classified as `entry_ready=True` when all of the following conditions
 **CLI mode:**
 - `--mode all` (default): Shows both sections
 - `--mode prebreakout`: Shows only entry_ready=True stocks
-- `--strict`: Minervini strict mode — only includes stocks with `valid_vcp=True` AND `execution_state in (Pre-breakout, Breakout)`
+- `--strict`: requires `valid_vcp=True`, `execution_state in (Pre-breakout, Breakout)`,
+  and a finite reported dry-up ratio between 0 and 0.70 inclusive. Missing volume evidence
+  fails. The Finviz strict list, setup-candidate table's Strict VCP flag, and strict recall
+  benchmark share this predicate (the benchmark also uses its own pivot-distance band).
+  The broad setup and Focus List rules are independent; strict is not the same as
+  `entry_ready` or the Textbook rating. The 0.70 gate is a precision rule, not a calibrated
+  return forecast. The previous structure-only recall figures are not directly comparable.
 
 ## Pre-Filter Criteria (Phase 1)
 

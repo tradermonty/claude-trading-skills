@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 
+import spa_activity_load as AL
 import spa_check as C
 import spa_io
 import spa_scenarios as SC
@@ -38,6 +39,7 @@ KNOWN_TOP = {
     "grids",
     "selection",
     "holdings",
+    "activity",
     "sector_exposures",
     "stress_windows",
     "risk_limits",
@@ -458,6 +460,9 @@ def _load(path):
     SL.load_series(chk, model, base_dir, budget)
     _extras(chk, m, model, base_dir, budget, {s["id"] for s in strategies})
     _scenarios(chk, m, model)
+    model.activity = None
+    if "activity" in m:
+        model.activity = AL.read_activity(chk, m["activity"], base_dir, budget, model)
     _finish(chk, m, model)
     if chk.errors:
         return None, chk.errors

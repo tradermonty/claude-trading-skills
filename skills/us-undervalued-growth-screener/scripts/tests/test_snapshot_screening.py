@@ -18,7 +18,18 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import estimate_snapshot as SNAP  # noqa: E402
+import pipeline_snapshot  # noqa: E402
 import run_pipeline as PIPELINE  # noqa: E402
+
+# The fixture's August quotes precede its first forecast period, 2026-12-31.
+AS_OF = datetime(2026, 8, 29, 17, tzinfo=timezone.utc)
+
+
+def _run_snapshot_cli(args: list[str]) -> int:
+    # The CLI preflight obtains its own wall clock for the current-only guard.
+    with mock.patch.object(pipeline_snapshot, "datetime", wraps=datetime) as clock:
+        clock.now.return_value = AS_OF
+        return PIPELINE.main(args)
 
 
 def _listing(symbol: str, index: int) -> dict:
@@ -363,7 +374,7 @@ class VerifiedSnapshotBundleTests(unittest.TestCase):
         self.assertEqual(verdict["verification_binding"]["shard_sha256"]["0"], expected_sha)
 
     def test_verified_rows_and_digest_come_from_one_verified_read(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             snapshot_dir = _build_snapshot(Path(tmp), now=now)
             bundle = SNAP.load_verified_snapshot(
@@ -380,7 +391,7 @@ class VerifiedSnapshotBundleTests(unittest.TestCase):
             )
 
     def test_tampered_shard_returns_no_consumable_rows(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             snapshot_dir = _build_snapshot(Path(tmp), now=now)
             path = SNAP.shard_path(snapshot_dir, 0)
@@ -394,7 +405,7 @@ class VerifiedSnapshotBundleTests(unittest.TestCase):
             self.assertEqual(bundle["rows"], [])
 
     def test_malformed_json_shard_returns_failed_verdict_with_actual_sha(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         payload = b'{"broken"\n'
         with tempfile.TemporaryDirectory() as tmp:
             snapshot_dir = _build_snapshot(Path(tmp), now=now)
@@ -409,7 +420,7 @@ class VerifiedSnapshotBundleTests(unittest.TestCase):
             )
 
     def test_invalid_utf8_shard_returns_failed_verdict_with_actual_sha(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         payload = b"\xff\n"
         with tempfile.TemporaryDirectory() as tmp:
             snapshot_dir = _build_snapshot(Path(tmp), now=now)
@@ -424,7 +435,7 @@ class VerifiedSnapshotBundleTests(unittest.TestCase):
             )
 
     def test_non_object_shard_row_returns_failed_verdict_with_actual_sha(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         payload = b"[]\n"
         with tempfile.TemporaryDirectory() as tmp:
             snapshot_dir = _build_snapshot(Path(tmp), now=now)
@@ -439,7 +450,7 @@ class VerifiedSnapshotBundleTests(unittest.TestCase):
             )
 
     def test_unreadable_shard_returns_failed_verdict_with_null_sha(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             snapshot_dir = _build_snapshot(Path(tmp), now=now)
             path = SNAP.shard_path(snapshot_dir, 0)
@@ -457,7 +468,7 @@ class VerifiedSnapshotBundleTests(unittest.TestCase):
             )
 
     def test_subset_enumeration_proof_is_rejected(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             snapshot_dir = _build_snapshot(Path(tmp), now=now, count=8, enumeration_row_count=9)
             bundle = SNAP.load_verified_snapshot(
@@ -472,7 +483,7 @@ class VerifiedSnapshotBundleTests(unittest.TestCase):
             )
 
     def test_gapped_enumeration_bands_are_rejected(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             snapshot_dir = _build_snapshot(
                 Path(tmp),
@@ -488,7 +499,7 @@ class VerifiedSnapshotBundleTests(unittest.TestCase):
             self.assertFalse(bundle["verdict"]["ready_for_screening"])
 
     def test_old_normalization_basis_is_rejected_even_with_fresh_retrieval(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         old = (now - timedelta(days=30)).isoformat()
         with tempfile.TemporaryDirectory() as tmp:
             snapshot_dir = _build_snapshot(Path(tmp), now=now)
@@ -590,7 +601,7 @@ class FullSnapshotStageTests(unittest.TestCase):
         )
 
     def test_liquidity_budget_exhaustion_persists_progress_after_partial_work(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             snapshot_dir = _build_snapshot(root, now=now)
@@ -620,7 +631,7 @@ class FullSnapshotStageTests(unittest.TestCase):
             self.assertFalse((output / "audit" / "broad-screen-audit.json").exists())
 
     def test_quality_probe_budget_exhaustion_persists_progress_after_partial_work(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             snapshot_dir = _build_snapshot(root, now=now)
@@ -649,7 +660,7 @@ class FullSnapshotStageTests(unittest.TestCase):
             self.assertEqual(before, self._snapshot_bytes(snapshot_dir))
 
     def test_quality_probe_actual_eps_budget_exhaustion_keeps_current_partial_row(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             snapshot_dir = _build_snapshot(root, now=now)
@@ -685,7 +696,7 @@ class FullSnapshotStageTests(unittest.TestCase):
             self.assertFalse(rows[interrupted]["quality_probe_complete"])
 
     def test_zero_progress_budget_exhaustion_is_still_fail_closed(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             snapshot_dir = _build_snapshot(root, now=now)
@@ -710,7 +721,7 @@ class FullSnapshotStageTests(unittest.TestCase):
             self.assertEqual(len(diagnostic["progress"]["interrupted_symbols"]), 1)
 
     def test_packet_budget_exhaustion_invalidates_nested_selection_and_keeps_packets(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             snapshot_dir = _build_snapshot(root, now=now)
@@ -788,7 +799,7 @@ class FullSnapshotStageTests(unittest.TestCase):
             )
 
     def test_full_snapshot_rejects_reused_output_directory(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             snapshot_dir = _build_snapshot(root, now=now)
@@ -814,7 +825,7 @@ class FullSnapshotStageTests(unittest.TestCase):
             self.assertEqual(sentinel.read_text(), '{"status":"ready_for_underwriting"}\n')
 
     def test_complete_current_snapshot_emits_consistent_marketwide_audit(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             snapshot_dir = _build_snapshot(root, now=now)
@@ -879,7 +890,7 @@ class FullSnapshotStageTests(unittest.TestCase):
             )
 
     def test_historical_as_of_is_rejected_before_enrichment(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         historical = now - timedelta(days=30)
         with tempfile.TemporaryDirectory() as tmp:
             snapshot_dir = _build_snapshot(Path(tmp), now=historical)
@@ -892,7 +903,7 @@ class FullSnapshotStageTests(unittest.TestCase):
                 )
 
     def test_snapshot_scope_must_cover_current_screen_request(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         config = self._config()
         config["min_market_cap"] = 100_000_000
         config["max_market_cap"] = 100_000_000_000
@@ -907,7 +918,7 @@ class FullSnapshotStageTests(unittest.TestCase):
                 )
 
     def test_fifty_name_pool_is_not_silently_limited_to_forty(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         config = self._config()
         config["full_snapshot_pool_size"] = 50
         config["exact_liquidity_limit"] = 40
@@ -933,7 +944,7 @@ class FullSnapshotStageTests(unittest.TestCase):
             self.assertEqual(len(result.summary["selected_symbols"]), 5)
 
     def test_liquidity_failures_backfill_until_target_is_reached(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         config = self._config()
         config["full_snapshot_pool_size"] = 50
         with tempfile.TemporaryDirectory() as tmp:
@@ -960,7 +971,7 @@ class FullSnapshotStageTests(unittest.TestCase):
             self.assertEqual(result.summary["ranking_scope"], "final_marketwide")
 
     def test_all_symbols_classified_no_estimates_is_marketwide_no_candidates(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             snapshot_dir = _build_snapshot(
@@ -989,13 +1000,13 @@ class FullSnapshotStageTests(unittest.TestCase):
             self.assertEqual(result.summary["snapshot_classification_totals"]["no_estimates"], 3)
 
     def test_cli_invalid_snapshot_creates_no_cache_raw_or_run_tree(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             output = root / "reports"
             cache = root / "cache" / "fmp.sqlite3"
             raw = root / "raw"
-            rc = PIPELINE.main(
+            rc = _run_snapshot_cli(
                 [
                     "--stage",
                     "screen-full-snapshot",
@@ -1017,7 +1028,7 @@ class FullSnapshotStageTests(unittest.TestCase):
             self.assertFalse(raw.exists())
 
     def test_cli_malformed_shard_fails_before_creating_output_state(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             snapshot_dir = _build_snapshot(root, now=now)
@@ -1032,7 +1043,7 @@ class FullSnapshotStageTests(unittest.TestCase):
             raw = root / "raw"
             stdout = io.StringIO()
             with redirect_stdout(stdout):
-                rc = PIPELINE.main(
+                rc = _run_snapshot_cli(
                     [
                         "--stage",
                         "screen-full-snapshot",
@@ -1057,14 +1068,14 @@ class FullSnapshotStageTests(unittest.TestCase):
             self.assertFalse(raw.exists())
 
     def test_cli_historical_collection_basis_is_rejected_before_side_effects(self) -> None:
-        now = datetime.now(timezone.utc).replace(microsecond=0)
+        now = AS_OF
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             output = root / "reports"
             cache = root / "cache" / "fmp.sqlite3"
             raw = root / "raw"
             snapshot = root / "snapshot"
-            rc = PIPELINE.main(
+            rc = _run_snapshot_cli(
                 [
                     "--stage",
                     "collect-estimates",

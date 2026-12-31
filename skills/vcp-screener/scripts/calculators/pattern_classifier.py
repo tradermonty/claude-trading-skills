@@ -16,6 +16,28 @@ Pattern Types (priority order, first match wins):
 
 from typing import Optional
 
+STRICT_DRY_UP_MAX = 0.70
+
+
+def is_strict_vcp(result: dict) -> bool:
+    """Shared live strict eligibility; structure alone is not an active setup.
+
+    Compare the reported dry-up ratio, rejecting missing, boolean, negative or
+    non-finite evidence. The wider setup tier is independent of this filter.
+    """
+    volume = result.get("volume_pattern")
+    if not isinstance(volume, dict):
+        return False
+    ratio = volume.get("dry_up_ratio")
+    return (
+        result.get("valid_vcp") is True
+        and result.get("execution_state") in ("Pre-breakout", "Breakout")
+        and volume.get("data_available") is not False
+        and not volume.get("error")
+        and type(ratio) in (int, float)
+        and 0 <= ratio <= STRICT_DRY_UP_MAX
+    )
+
 
 def classify_pattern(
     valid_vcp: bool,
@@ -76,7 +98,7 @@ def classify_pattern(
     textbook = (
         num_contractions >= 3
         and (final_contraction_depth is None or final_contraction_depth <= 10.0)
-        and (dry_up_ratio is not None and dry_up_ratio <= 0.7)
+        and (dry_up_ratio is not None and dry_up_ratio <= STRICT_DRY_UP_MAX)
         and execution_state == "Pre-breakout"
     )
 

@@ -4,8 +4,8 @@
 For each (symbol, entry_date) in references/minervini_2021_usic_entries.csv, run
 ``screen_vcp.analyze_stock`` as of each of the ``--window`` sessions before the entry
 (the entry day itself is excluded, so nothing after the prior close is used). An entry
-counts as recalled when, on any of those sessions, the result is a VCP (``valid_vcp`` or
-``vcp_candidate``) and the close sits between ``--below``% under and ``--above``% over the
+counts as recalled when, on any of those sessions, the result passes the same strict
+eligibility as the live screener (valid structure, active state, dry-up <= 0.70) and the close sits between ``--below``% under and ``--above``% over the
 pivot.
 
 Prices come from FMP at run time; nothing is cached in the repository.
@@ -27,6 +27,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from _report_provenance import capture, documented  # noqa: E402
+from calculators.pattern_classifier import is_strict_vcp
 
 DEFAULT_ENTRIES = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
@@ -66,8 +67,8 @@ def evaluate_entry(
 ) -> dict:
     """Judge one entry. ``history`` and ``spy_history`` are newest-first daily bars.
 
-    Two tiers are reported: ``status`` for the strict VCP (``valid_vcp`` or
-    ``vcp_candidate`` near the strict pivot, 60+ bars) and ``setup_status`` for the broader
+    Two tiers are reported: ``status`` for the strict VCP (shared live strict
+    eligibility near the pivot, 60+ bars) and ``setup_status`` for the broader
     ``setup_candidate`` tier (VCP variant or cup/cheat at its pivot, 30+ bars).
     """
     if not history:
@@ -119,7 +120,7 @@ def evaluate_entry(
         vp = res.get("vcp_pattern") or {}
         pivot = vp.get("pivot_price")
         dist = (h[0]["close"] / pivot - 1) * 100 if pivot else None
-        is_vcp = bool(res.get("valid_vcp") or res.get("vcp_candidate"))
+        is_vcp = is_strict_vcp(res)
         near = dist is not None and -below_pct <= dist <= above_pct
         if len(h) >= MIN_BARS and is_vcp and near:
             hits.append(d)
@@ -139,6 +140,7 @@ def evaluate_entry(
                 "date": d,
                 "valid_vcp": bool(res.get("valid_vcp")),
                 "vcp_candidate": bool(res.get("vcp_candidate")),
+                "strict_eligible": is_vcp,
                 "setup_candidate": bool(sc.get("candidate")),
                 "setup_type": sc.get("setup_type"),
                 "entry_zone": sc.get("entry_zone"),
@@ -187,6 +189,8 @@ def _render_md(results: list[dict], summary: dict, args) -> str:
         "",
         f"- Generated: {datetime.now().isoformat(timespec='seconds')}",
         f"- Window: {args.window} sessions before entry; candidate band: -{args.below}% to +{args.above}% of pivot",
+        "- Strict eligibility: valid structure, Pre-breakout/Breakout state, and dry-up ratio <= 0.70. "
+        "Results are not directly comparable to the former structure-only recall benchmark.",
         f"- Recalled: {summary['candidate']} of {summary['evaluable']} evaluable entries "
         f"({summary['total']} total; {summary['insufficient_data']} insufficient history, {summary['no_data']} no data)",
     ]

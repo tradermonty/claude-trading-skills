@@ -55,7 +55,14 @@ python3 skills/vcp-screener/scripts/screen_vcp.py --universe-us --output-dir rep
 
 ### Strict Mode (Minervini pure setup)
 
-Only return stocks with `valid_vcp=True` AND `execution_state` in `(Pre-breakout, Breakout)`:
+Only return stocks with `valid_vcp=True`, `execution_state` in `(Pre-breakout, Breakout)`,
+and a finite reported volume dry-up ratio (Zone B / 50-day average) of at most **0.70**.
+The same eligibility rule applies to the Finviz strict list and the setup table; a true
+`valid_vcp` by itself does not qualify. Missing or unmeasurable volume does not pass.
+A later daily low below the final contraction low invalidates the old base even if price
+recovers; completed omitted contractions within the original base ceiling must continue
+contracting. A new valid base may qualify independently. These checks use the observed
+lookback only, including in historical as-of analyses:
 
 ```bash
 python3 skills/vcp-screener/scripts/screen_vcp.py --strict --output-dir reports/
@@ -133,7 +140,7 @@ python3 skills/vcp-screener/scripts/screen_vcp.py \
 | `--lookback-days` | 120 | 30-365 | Longer = finds older patterns |
 | `--max-sma200-extension` | 50.0% | — | SMA200 distance threshold for Overextended state and penalty |
 | `--wide-and-loose-threshold` | 15.0% | — | Final contraction depth above which wide-and-loose flag triggers |
-| `--strict` | off | — | Minervini strict mode: only Pre-breakout or Breakout with valid VCP |
+| `--strict` | off | — | Strict mode: valid VCP, Pre-breakout/Breakout, dry-up ratio <= 0.70 |
 
 ### Step 2: Review Results
 
@@ -198,7 +205,8 @@ entries (2010-2026) the early trigger fired within one session of 52 entries ver
 days; post-breakout performance was not measured. Malformed bars in the window make the
 trigger unavailable (not triggered) instead of guessing.
 
-**Finviz links.** The JSON report has `finviz_urls` with `strict_vcp` (score order) and
+**Finviz links.** The JSON report has `finviz_urls` with `strict_vcp` (shared strict
+eligibility above, score order) and
 `setup_candidates` (rank order) lists of chart-view screener URLs, split into 50 symbols
 per URL. The Markdown report lists them under "Finviz Charts" and the console prints
 them. Offer these links so the user can check the charts.
@@ -300,7 +308,7 @@ observations export names rows without a symbol `<unidentified row N>`.
 - `references/scoring_system.md` - Scoring thresholds and component weights
 - `references/fmp_api_endpoints.md` - API endpoints and rate limits
 - `references/minervini_setup_taxonomy.md` - Minervini's setup names (VCP as a trait, cup with handle, cheat, double bottom, IPO base) and the thresholds used by the setup-candidate tier
-- `references/minervini_2021_usic_entries.csv` - Minervini's published 2021 entries, used by `scripts/eval_minervini_recall.py` (reports strict-VCP and setup-tier recall)
+- `references/minervini_2021_usic_entries.csv` - Minervini's published 2021 entries, used by `scripts/eval_minervini_recall.py` (reports strict-VCP and setup-tier recall; results using the stricter rule are not directly comparable to the older structure-only benchmark)
 
 ### Optional local evaluation archive / 全銘柄の判定記録
 

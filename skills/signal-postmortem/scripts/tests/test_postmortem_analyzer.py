@@ -12,6 +12,7 @@ from postmortem_analyzer import (
     generate_improvement_backlog,
     generate_summary,
     generate_weight_feedback,
+    load_postmortems,
 )
 
 
@@ -403,3 +404,71 @@ class TestIntegration:
         assert len(feedback["skill_adjustments"]) >= 0  # May or may not have adjustments
         assert len(backlog) >= 0  # May or may not have issues
         assert len(summary) > 100  # Should have substantial content
+
+
+class TestLoadPostmortems:
+    """Tests for load_postmortems defensive handling of malformed inputs."""
+
+    @pytest.mark.parametrize("payload", [[], "not-an-object", 42, None, True])
+    def test_skips_non_object_json_files_with_warning(self, tmp_path, capsys, payload):
+        """A non-object JSON file warns and is skipped without aborting valid loads."""
+        fixed_now = datetime(2026, 4, 1, 12, 0, 0)
+        valid = {
+            "postmortem_id": "pm_valid",
+            "source_skill": "vcp-screener",
+            "outcome_category": "TRUE_POSITIVE",
+            "recorded_at": "2026-03-20T10:00:00Z",
+        }
+        (tmp_path / "pm_bad.json").write_text(json.dumps(payload), encoding="utf-8")
+        (tmp_path / "pm_valid.json").write_text(json.dumps(valid), encoding="utf-8")
+
+        loaded = load_postmortems(str(tmp_path), days_back=90, now=fixed_now)
+        stderr = capsys.readouterr().err
+
+        assert loaded == [valid]
+        assert "Warning:" in stderr
+        assert "pm_bad.json" in stderr
+
+    @pytest.mark.parametrize(
+        "recorded_at", [12345, ["2026-03-20T10:00:00Z"], True, {"ts": "2026-03-20"}]
+    )
+    def test_non_string_recorded_at_does_not_abort_loading(self, tmp_path, recorded_at):
+        """A truthy non-string recorded_at is ignored for cutoff without raising AttributeError."""
+        fixed_now = datetime(2026, 4, 1, 12, 0, 0)
+        non_string_rec = {
+            "postmortem_id": "pm_nonstr",
+            "source_skill": "vcp-screener",
+            "outcome_category": "TRUE_POSITIVE",
+            "recorded_at": recorded_at,
+        }
+        stale_rec = {
+            "postmortem_id": "pm_stale",
+            "source_skill": "vcp-screener",
+            "outcome_category": "TRUE_POSITIVE",
+            "recorded_at": "2025-01-01T00:00:00Z",
+        }
+        (tmp_path / "pm_nonstr.json").write_text(json.dumps(non_string_rec), encoding="utf-8")
+        (tmp_path / "pm_stale.json").write_text(json.dumps(stale_rec), encoding="utf-8")
+
+        loaded = load_postmortems(str(tmp_path), days_back=90, now=fixed_now)
+
+        assert loaded == [non_string_rec]
+
+    def test_malformed_json_file_still_warns_and_loads_valid(self, tmp_path, capsys):
+        """A syntax-invalid JSON file warns and does not block valid records."""
+        fixed_now = datetime(2026, 4, 1, 12, 0, 0)
+        valid = {
+            "postmortem_id": "pm_ok",
+            "source_skill": "vcp-screener",
+            "outcome_category": "TRUE_POSITIVE",
+            "recorded_at": "2026-03-25T10:00:00Z",
+        }
+        (tmp_path / "pm_broken.json").write_text("{invalid json", encoding="utf-8")
+        (tmp_path / "pm_ok.json").write_text(json.dumps(valid), encoding="utf-8")
+
+        loaded = load_postmortems(str(tmp_path), days_back=90, now=fixed_now)
+        stderr = capsys.readouterr().err
+
+        assert loaded == [valid]
+        assert "Warning:" in stderr
+        assert "pm_broken.json" in stderr
