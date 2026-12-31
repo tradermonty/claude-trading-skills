@@ -38,17 +38,17 @@ The VCP Screener automates detection of Mark Minervini's Volatility Contraction 
 - Provides precise trade setups with pivot points, stop-loss levels, and risk percentages
 - Separates entry-ready stocks from those still forming (developing patterns)
 - Surfaces the bases Minervini actually buys, not only textbook VCPs: on his 2021 championship entries the
-  strict VCP found none, the broader setup-candidate tier found 15 of 20
+  former structure-only VCP benchmark found none, the broader setup-candidate tier found 15 of 20 (historical results, not re-estimated for #1381)
 - Tells you what to read first (Focus List) and what broke out today (Breakouts Today)
 
-**What a run gives you (2026-11-30 close, all US-listed stocks):**
+**What a run gives you (historical 2026-11-30 close example, all US-listed stocks; counts predate #1381):**
 
 | Section | What it is | Count |
 |---|---|---|
 | Breakouts Today | Closed above a tight pause or the setup pivot on >= 1.4x volume | 24 |
 | Focus List | Setup candidates that are strong (12-month RS top half), near the pivot (-5% to +3%) and shallow (base <= 8%) | 54 |
 | Setup Candidates | Relaxed VCP, cup with handle / cheat, or short base within -8% to +3% of the pivot | 246 |
-| Strict VCP | Names that pass the original `valid_vcp` check, listed as a Finviz link under "Finviz Charts" | 7 |
+| Strict VCP | Valid intact VCP, Pre-breakout/Breakout state, observed dry-up ratio <= 0.70; see "Finviz Charts" | 7 (former rule) |
 | Quick Scan / Section A / Section B | The full ranked list by composite score (all analyzed names, split by `entry_ready`), with trade setups | top `--top` |
 
 **3-Phase Pipeline:**
@@ -261,7 +261,10 @@ Read the report top-down:
 3. **Setup Candidates** -- the full watchlist in rank order, for names the focus rule left out.
 4. **Quick Scan, Section A and Section B** -- every analyzed name by composite score with trade setups, split by
    `entry_ready`. Strict VCPs are not a separate section: open the "Strict VCP" link under Finviz Charts, or run with
-   `--strict` to keep only `valid_vcp` names in these sections.
+   `--strict` to keep only valid intact VCPs in Pre-breakout or Breakout state with reported dry-up ratio <= 0.70
+   in these sections. This is the same predicate as the Strict VCP column and Finviz link. Missing volume cannot pass.
+   A later daily low below the final contraction low or an omitted expanding contraction within the original
+   base ceiling invalidates the old base even after recovery. A new valid base may qualify independently.
 
 On 2026-11-30, ADPT and FENC left the setup table because they broke out (+4.6% and +4.8% above the pivot) and
 appeared under Breakouts Today instead; CME appeared as an early break of a 3-day pause ($314.58) on 1.74x volume.
@@ -368,7 +371,7 @@ in a "Setup Candidates (broader tier)" table. The tier is wider than `valid_vcp`
 cup with handle / cheat pause whose close is within -8% to +3% of its pivot. Minervini treats
 volatility contraction as a trait inside many named bases, so this tier surfaces bases he actually
 bought that the strict VCP misses. On his 2021 US Investing Championship entries it recalls 15 of 20
-judgeable entries (the strict VCP recalls 0 of 17). It is a watchlist, not a buy signal, and it does
+judgeable entries (the former structure-only benchmark recalled 0 of 17; these figures predate #1381). It is a watchlist, not a buy signal, and it does
 not change `valid_vcp`, the composite score or the execution state.
 
 A third type, `short_base`, catches a 2-4 week base right after a power move (>= 20% advance,
@@ -481,7 +484,7 @@ Stocks with minimal price movement (average true range < 1% of price) are filter
 | `--no-require-valid-vcp` | No | `false` | Do not require valid_vcp for entry-ready |
 | `--max-sma200-extension` | No | `50.0` | Max % above SMA200 before Overextended state |
 | `--wide-and-loose-threshold` | No | `15.0` | Final contraction depth % for wide-and-loose flag |
-| `--strict` | No | `false` | Strict mode: requires 3+ contractions, 7+ days each, ratio 0.60 |
+| `--strict` | No | `false` | Valid VCP, Pre-breakout/Breakout, dry-up <= 0.70; contraction tuning is separate |
 
 ### Scoring Components
 

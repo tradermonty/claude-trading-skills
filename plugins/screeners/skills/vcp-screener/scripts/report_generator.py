@@ -15,6 +15,7 @@ import re
 from typing import Optional
 
 from _report_provenance import documented
+from calculators.pattern_classifier import is_strict_vcp
 from calculators.setup_rank_calculator import (
     breakouts_today,
     focus_candidates,
@@ -398,7 +399,7 @@ def _setup_candidates_section(results: list[dict]) -> list[str]:
             f"| {rank if rank is not None else '-'} | "
             f"{r.get('symbol', '?')} | {sc.get('setup_type') or '-'} | {sc.get('entry_zone') or '-'} | "
             f"{f'${pivot:.2f}' if pivot else 'N/A'} | {f'{dist:+.1f}%' if dist is not None else 'N/A'} | "
-            f"{'yes' if r.get('valid_vcp') else 'no'} | {'yes' if sc.get('young_stock') else 'no'} |"
+            f"{'yes' if is_strict_vcp(r) else 'no'} | {'yes' if sc.get('young_stock') else 'no'} |"
         )
     lines.extend(["", "---", ""])
     return lines
@@ -425,6 +426,10 @@ def _format_stock_entry(rank: int, stock: dict) -> list[str]:
         f"**State:** {execution_state} | "
         f"**Type:** {pattern_type}"
     )
+
+    validation = (stock.get("vcp_pattern") or {}).get("validation") or {}
+    if validation.get("tail_invalidated"):
+        lines.append("**Broken base:** " + _md("; ".join(validation["issues"])))
 
     # Basic info
     price = stock.get("price", 0) or 0
@@ -464,7 +469,7 @@ def _format_stock_entry(rank: int, stock: dict) -> list[str]:
     vol = stock.get("volume_pattern", {})
     vol_score = vol.get("score", 0)
     dry_up = vol.get("dry_up_ratio")
-    dry_up_str = f"Dry-up: {dry_up:.2f}" if dry_up is not None else "N/A"
+    dry_up_str = f"Dry-up: {dry_up:.3f}" if dry_up is not None else "N/A"
     lines.append(f"| Volume Pattern | {vol_score:.0f}/100 | {dry_up_str} |")
 
     # Pivot Proximity

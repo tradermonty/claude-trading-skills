@@ -54,6 +54,8 @@ def test_evaluate_entry_counts_candidate_near_pivot():
         hit = historical[0]["date"] == "2021-10-03"
         return {
             "valid_vcp": hit,
+            "execution_state": "Pre-breakout",
+            "volume_pattern": {"dry_up_ratio": 0.5},
             "vcp_pattern": {"pivot_price": close * 1.02},
             "trend_template": {"raw_score": 100},
         }
@@ -70,6 +72,8 @@ def test_evaluate_entry_rejects_far_from_pivot_and_reports_reason():
     def fake_analyze(symbol, historical, quote, sp500_history, **kw):
         return {
             "valid_vcp": True,
+            "execution_state": "Pre-breakout",
+            "volume_pattern": {"dry_up_ratio": 0.5},
             "vcp_pattern": {"pivot_price": historical[0]["close"] * 1.5, "error": None},
             "trend_template": {"raw_score": 100},
         }
@@ -79,20 +83,22 @@ def test_evaluate_entry_rejects_far_from_pivot_and_reports_reason():
     assert res["sessions_checked"] == 5
 
 
-def test_vcp_candidate_field_also_counts():
+def test_legacy_vcp_candidate_field_does_not_override_strict_eligibility():
     hist = _bars(300)
 
     def fake_analyze(symbol, historical, quote, sp500_history, **kw):
         return {
             "valid_vcp": False,
             "vcp_candidate": True,
+            "execution_state": "Pre-breakout",
+            "volume_pattern": {"dry_up_ratio": 0.5},
             "vcp_pattern": {"pivot_price": historical[0]["close"]},
             "trend_template": {},
         }
 
     assert (
         ev.evaluate_entry("XYZ", "2021-10-05", hist, hist, analyze=fake_analyze)["status"]
-        == "candidate"
+        == "no_signal"
     )
 
 
@@ -208,6 +214,8 @@ def test_strict_eligibility_is_per_session():
     def fake(symbol, historical, quote, sp500_history, **kw):
         return {
             "valid_vcp": True,
+            "execution_state": "Pre-breakout",
+            "volume_pattern": {"dry_up_ratio": 0.5},
             "vcp_pattern": {"pivot_price": historical[0]["close"]},
             "trend_template": {},
         }

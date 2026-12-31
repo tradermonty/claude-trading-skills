@@ -52,7 +52,8 @@ def calculate_vcp_pattern(
     Detect Volatility Contraction Pattern in price data.
 
     Uses ATR-based ZigZag swing detection with fallback to fixed-window method.
-    Tries multiple starting highs (multi-start) and selects the best pattern.
+    Tries multiple starting highs (multi-start), rejects broken right-hand tails,
+    and selects the best still-valid pattern.
 
     Args:
         historical_prices: Daily OHLCV data (most recent first), need 30+ days
@@ -130,10 +131,15 @@ def calculate_vcp_pattern(
     # Try top 3 swing highs as starting points, pick the best pattern
     sorted_highs = sorted(swing_highs, key=lambda x: x[1], reverse=True)
     best_contractions = []
-    best_score = -1
-    best_valid = False
+    best_key = (False, False, -1, 0)
+    best_validation = {"valid": False}
 
-    for start_high in sorted_highs[:3]:
+    # Keep the normal top-three search. If a previously valid base had its
+    # tail broken, the decline that breached it may itself be T1 of a new
+    # lower base. Include peaks after the old final low, even before the breach.
+    starts = sorted_highs[:3]
+    queued = {idx for idx, _ in starts}
+    for start_high in starts:
         candidate = _build_contractions_from(
             start_high,
             swing_highs,
@@ -145,17 +151,37 @@ def calculate_vcp_pattern(
         )
         if len(candidate) >= min_contractions:
             v = _validate_vcp(candidate, n, min_contractions, t1_depth_min, contraction_ratio)
+            if v["valid"]:
+                broken = _check_candidate_tail(
+                    candidate,
+                    highs,
+                    lows,
+                    dates,
+                    swing_highs,
+                    swing_lows,
+                    min_contraction_days,
+                    contraction_ratio,
+                )
+                if broken is not None:
+                    _, reason = broken
+                    v["valid"] = False
+                    v["tail_invalidated"] = True
+                    v["issues"].append(reason)
+                    for new_start in sorted_highs:
+                        if new_start[0] > candidate[-1]["low_idx"] and new_start[0] not in queued:
+                            starts.append(new_start)
+                            queued.add(new_start[0])
             s = _score_vcp(candidate, v)
         else:
             v = {"valid": False}
             s = 0
-        # Compare: valid first, then score, then length as tiebreaker
-        key = (int(v.get("valid", False)), s, len(candidate))
-        best_key = (int(best_valid), best_score, len(best_contractions))
+        # A valid new base wins. Otherwise, retain evidence of a broken base
+        # ahead of prefixes that never qualified, then rank by score and length.
+        key = (v["valid"], v.get("tail_invalidated", False), s, len(candidate))
         if key > best_key:
+            best_key = key
             best_contractions = candidate
-            best_score = s
-            best_valid = v.get("valid", False)
+            best_validation = v
 
     contractions = best_contractions
 
@@ -176,8 +202,9 @@ def calculate_vcp_pattern(
             "error": f"Fewer than {min_contractions} contractions found",
         }
 
-    # Step C: Validate VCP
-    validation = _validate_vcp(contractions, n, min_contractions, t1_depth_min, contraction_ratio)
+    # Step C: Retain the validation used to select this candidate, including
+    # the right-hand tail; re-validating only the prefix would revive it.
+    validation = best_validation
 
     # Pivot price = high of the last contraction
     pivot_price = _get_pivot_price(contractions, highs, swing_highs)
@@ -608,6 +635,60 @@ def _validate_vcp(
         "contraction_ratios": [round(r, 3) for r in contraction_ratios],
         "t1_depth": t1_depth,
     }
+
+
+def _check_candidate_tail(
+    contractions: list[dict],
+    highs: list[float],
+    lows: list[float],
+    dates: list[str],
+    swing_highs: list[tuple[int, float]],
+    swing_lows: list[tuple[int, float]],
+    min_contraction_days: int,
+    contraction_ratio: float,
+) -> Optional[tuple[int, str]]:
+    """Reject a valid prefix if the observed bars after its last low broke it.
+
+    Use raw lows, including incomplete/too-short swings, rather than only the
+    rounded reported swing price or the latest close. A recovery does not erase
+    a breach. Also inspect completed omitted swings (e.g. after the four-swing
+    cap) within the original base ceiling: their depth must keep contracting.
+    After a move above H1, subsequent higher bases are not part of this base.
+    """
+    last = contractions[-1]
+    last_idx = last["low_idx"]
+    last_low = lows[last_idx]
+    for idx in range(last_idx + 1, len(lows)):
+        if lows[idx] < last_low:
+            return idx, (
+                f"Final contraction low breached on {dates[idx]}: "
+                f"${lows[idx]:.2f} < ${last_low:.2f}"
+            )
+
+    ceiling = highs[contractions[0]["high_idx"]]
+    previous_depth = last["depth_pct"]
+    for high_idx, high in swing_highs:
+        if high_idx <= last_idx:
+            continue
+        if high > ceiling:
+            break
+        next_low = next(((idx, low) for idx, low in swing_lows if idx > high_idx), None)
+        if next_low is None:
+            break
+        low_idx, low = next_low
+        if low_idx - high_idx < min_contraction_days:
+            continue
+        depth = round((high - low) / high * 100, 2)
+        # Allow floating-point noise at the inclusive threshold; depths are
+        # rounded to two decimals, just as in the primary contraction builder.
+        if depth > previous_depth * contraction_ratio + 1e-10:
+            return low_idx, (
+                f"Omitted contraction expanded on {dates[low_idx]}: "
+                f"{depth:.2f}% vs {previous_depth:.2f}% "
+                f"(need ratio <= {contraction_ratio})"
+            )
+        previous_depth = depth
+    return None
 
 
 def _compute_wide_and_loose(contractions: list[dict], threshold: float) -> bool:

@@ -175,14 +175,14 @@ main で現在のベータ期間が始まった日から集計日までの経過
 
 | 入力 | 測定コミット | 測定 / 実行更新日時 | 出典 |
 |---|---|---|---|
-| catalog | bb99b25cc901c7cdfbe4e4b42fd1929903c86119 | 2026-12-28T16:24:33Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| catalog | not-yet-measured | not-yet-measured | not-yet-measured |
 | per\_skill\_coverage\_pct | d35b19f2edc9db0d9d435b5b5215f402e63a2cda | 2026-12-28T16:03:54Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/52330226087/artifacts/18063254691 |
 | beta\_since | bb99b25cc901c7cdfbe4e4b42fd1929903c86119 | 2026-12-28T16:24:33Z | skills-index.yaml (first-parent Git history) |
 | dual\_axis\_score\_distribution | not-yet-measured | not-yet-measured | not-yet-measured |
 | open\_high\_severity\_issues | not applicable (live issue state) | 2026-12-28T16:24:33Z | https://github.com/tradermonty/claude-trading-skills/issues |
 | last\_successful\_ci\_timestamp | d35b19f2edc9db0d9d435b5b5215f402e63a2cda | 2026-12-28T16:03:54Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/52330226087 |
 | drift\_status | 05039e40bbe6eb0ffd0f676e669a7101f54c8100 | 2026-12-28T16:24:06Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/52334985338 |
-| production\_verification\_declarations | bb99b25cc901c7cdfbe4e4b42fd1929903c86119 | 2026-12-28T16:24:33Z | skills-index.yaml; config/ci-test-policy.yaml; examples/workflows/replay-coverage.yaml |
+| production\_verification\_declarations | not-yet-measured | not-yet-measured | skills-index.yaml |
 | executed\_smoke\_count | 9d63d606f18b5c76aaf521597ddaa461a88db3d5 | 2026-12-28T06:30:25Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/52238971924/artifacts/18028475316 |
 | workflow\_replay | 05039e40bbe6eb0ffd0f676e669a7101f54c8100 | 2026-12-28T16:24:06Z | https://github.com/tradermonty/claude-trading-skills/actions/runs/52334985338/artifacts/18065099584 |
 | latest\_successful\_live\_sample | not-yet-measured | not-yet-measured | not-yet-measured |
@@ -198,7 +198,7 @@ main で現在のベータ期間が始まった日から集計日までの経過
 | end\_to\_end\_replay | 5 | 33 | 26 |
 | financial\_logic\_review | 1 | 62 | 1 |
 | instruction\_contract | 5 | 59 | 0 |
-| security\_review | 18 | 46 | 0 |
+| security\_review | 17 | 47 | 0 |
 | unit\_tests | 17 | 44 | 3 |
 | workflow\_contract | 5 | 33 | 26 |
 
