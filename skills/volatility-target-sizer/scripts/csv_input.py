@@ -47,7 +47,9 @@ def resolve_input_path(path: str) -> tuple[str, str]:
     return path, "path"
 
 
-def _load(path: str) -> tuple[bytes, list[dict[str, str]], list[str], str]:
+def _load(
+    path: str, *, strict_date_column: str | None = None, as_of: str | None = None
+) -> tuple[bytes, list[dict[str, str]], list[str], str]:
     path, source = resolve_input_path(path)
     if not os.path.isfile(path):
         raise SizingError(f"Price CSV not found: {os.path.basename(path) or path}")
@@ -72,6 +74,11 @@ def _load(path: str) -> tuple[bytes, list[dict[str, str]], list[str], str]:
     reader.fieldnames = header
     rows = []
     for rec in reader:
+        # DictReader puts surplus cells under None. Discarding them can turn 1,045 into 1.
+        if strict_date_column and (None in rec or None in rec.values()):
+            day = parse_iso_date(rec.get(strict_date_column) or "")
+            if as_of is None or day <= as_of:
+                raise SizingError(f"CSV row width differs from header on {day}")
         rows.append({k: (v if v is not None else "") for k, v in rec.items() if k is not None})
     return raw, rows, header, source
 
@@ -122,7 +129,12 @@ INTRADAY_COLUMNS = frozenset({"open", "high", "low"})
 
 
 def read_single_csv(
-    path: str, date_column: str, price_column: str, as_of: str | None = None
+    path: str,
+    date_column: str,
+    price_column: str,
+    as_of: str | None = None,
+    *,
+    strict: bool = False,
 ) -> tuple[list[str], list[float], dict[str, object]]:
     """Read dates and closes. Dates are always validated for the whole file; prices are
     validated only for rows dated on or before `as_of`, so later rows cannot affect success."""
@@ -131,8 +143,12 @@ def read_single_csv(
             f"--price-column {price_column!r} is an intraday column; the tool is close-based "
             "(signal at the close, execution at the next open). Use a closing-price column."
         )
-    raw, rows, header, source = _load(path)
+    raw, rows, header, source = _load(
+        path, strict_date_column=date_column if strict else None, as_of=as_of
+    )
     _need_columns(header, [date_column, price_column])
+    if strict and not rows:
+        raise SizingError("Price CSV contains no data rows", code="INSUFFICIENT_DATA")
     all_dates = [parse_iso_date(r[date_column], "date") for r in rows]
     _check_dates([d for d in all_dates if as_of is None or d <= as_of])
     dates: list[str] = []
@@ -140,6 +156,8 @@ def read_single_csv(
     for rec, d in zip(rows, all_dates):
         if as_of is not None and d > as_of:
             continue
+        if strict and "_" in rec[price_column]:
+            raise SizingError(f"Invalid numeric separator in {price_column} on {d}")
         dates.append(d)
         closes.append(parse_price(rec[price_column], d, price_column))
     if not dates:
