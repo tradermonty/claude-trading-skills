@@ -237,6 +237,45 @@ def test_batch_keeps_signals_without_a_direction_out_of_the_figures(monkeypatch,
     ]
 
 
+def test_invalid_directions_do_not_overwrite_records_or_affect_accuracy(monkeypatch, tmp_path):
+    missing = signal(0)
+    del missing["predicted_direction"]
+    rows = [
+        missing,
+        signal(1, predicted_direction="LONG"),
+        signal(2, predicted_direction=None),
+        signal(3, predicted_direction="SHORT"),
+        signal(4, predicted_direction="OTHER"),
+    ]
+    source = tmp_path / "signals.json"
+    write_json(source, rows)
+    records = tmp_path / "postmortems"
+    prior = records / "pm_sig_4.json"
+    write_json(prior, {"source_skill": "archive", "outcome_category": "TRUE_POSITIVE"})
+    original = prior.read_bytes()
+    lookups = []
+
+    def prices(ticker, *args):
+        lookups.append(ticker)
+        return {"2026-09-07": 110.0}
+
+    monkeypatch.setattr(recorder, "fetch_price_data", prices)
+    monkeypatch.setenv("FMP_API_KEY", "fictional-key")
+    cli(monkeypatch, recorder, "--signals-file", source, "--output-dir", tmp_path)
+
+    assert lookups == ["FICTION1", "FICTION3"]
+    assert prior.read_bytes() == original
+    assert {p.stem for p in records.iterdir()} == {"pm_sig_1", "pm_sig_3", "pm_sig_4"}
+    batch = read_json(tmp_path / "postmortem_batch_2026-10-04_120000.json")
+    assert (batch["processed"], batch["skipped"]) == (2, 3)
+    assert [row["signal_id"] for row in batch["postmortems"]] == ["sig_1", "sig_3"]
+    metrics = analyzer.calculate_skill_metrics(analyzer.load_postmortems(records))
+    result = metrics["fictional-breakout"]
+    assert result["sample_size"] == 2
+    assert (result["true_positive"], result["false_positive"]) == (1, 1)
+    assert result["accuracy"] == 0.5
+
+
 @pytest.mark.parametrize("args,days", [((), 90), (("--days-back", 45), 45)])
 def test_weight_feedback_records_the_period_used(monkeypatch, tmp_path, args, days):
     output = tmp_path / "analysis"
@@ -299,6 +338,96 @@ def test_list_ready_uses_fixed_cutoff_and_does_not_record(monkeypatch, tmp_path,
     assert "sig_0:" in captured.out and "sig_2:" in captured.out
     assert "sig_1:" not in captured.out
     assert "Error reading" in captured.err
+    assert not list(output.rglob("*.json"))
+
+
+def test_batch_warnings_identify_each_skipped_signal(monkeypatch, tmp_path, capsys):
+    source = tmp_path / "signals.json"
+    rows = [
+        signal(0, signal_date="2026-01- 1"),
+        signal(1, signal_date="2026-01- 1"),
+        signal(2, signal_date=20260101),
+        signal(3, signal_date=None),
+        signal(4, ticker="", notes="private marker"),
+    ]
+    write_json(source, rows)
+
+    with pytest.raises(SystemExit) as stopped:
+        cli(monkeypatch, recorder, "--signals-file", source, "--output-dir", tmp_path)
+    assert stopped.value.code == 1
+    errors = capsys.readouterr().err
+    assert "private marker" not in errors
+    warnings = [line for line in errors.splitlines() if "signal_id=" in line]
+    assert len(warnings) == len(rows)
+    for warning, row in zip(warnings, rows):
+        assert f"signal_id={row['signal_id']} skipped" in warning
+
+
+def test_batch_rejects_noncanonical_dates_before_lookup(monkeypatch, tmp_path, capsys):
+    source = tmp_path / "signals.json"
+    dates = ["2026-01- 1", "2024-02-29", "2026-1-01", "2026-01-1", "2026-02-29"]
+    write_json(source, [signal(i, signal_date=day) for i, day in enumerate(dates)])
+    records = tmp_path / "postmortems"
+    prior = records / "pm_sig_0.json"
+    write_json(prior, {"outcome_notes": "Keep this earlier observation"})
+    original = prior.read_bytes()
+    lookups = []
+
+    def prices(ticker, start, end, api_key):
+        lookups.append((ticker, start))
+        return {"2024-03-05": 110.0, "2026-01-06": 110.0}
+
+    monkeypatch.setattr(recorder, "fetch_price_data", prices)
+    monkeypatch.setenv("FMP_API_KEY", "fictional-key")
+    cli(monkeypatch, recorder, "--signals-file", source, "--output-dir", tmp_path)
+
+    assert lookups == [("FICTION1", "2024-02-29")]
+    assert capsys.readouterr().err.count("Invalid signal date") == 4
+    assert prior.read_bytes() == original
+    assert {p.stem for p in records.iterdir()} == {"pm_sig_0", "pm_sig_1"}
+    batch = read_json(tmp_path / "postmortem_batch_2026-10-04_120000.json")
+    assert (batch["processed"], batch["skipped"]) == (1, 4)
+    assert [row["signal_id"] for row in batch["postmortems"]] == ["sig_1"]
+
+
+@pytest.mark.parametrize(
+    "bad_date",
+    [20260901, "2026-02-30", True, ["2026-09-01"], None, "2026-01- 1", "2026-1-01", "2026-01-1"],
+)
+def test_list_ready_skips_bad_dates_and_continues_in_same_file(
+    monkeypatch, tmp_path, capsys, bad_date
+):
+    source = tmp_path / "signals"
+    rows = [signal(0), signal(1, signal_date=bad_date), signal(2)]
+    write_json(source / "mixed.json", {"signals": rows})
+    output = tmp_path / "reports"
+
+    cli(monkeypatch, recorder, "--list-ready", "--signals-dir", source, "--output-dir", output)
+
+    captured = capsys.readouterr()
+    assert "Found 2 signals" in captured.out
+    assert "sig_0:" in captured.out and "sig_2:" in captured.out
+    assert "sig_1:" not in captured.out
+    assert "Warning:" in captured.err and "mixed.json" in captured.err and "row 2" in captured.err
+    assert read_json(source / "mixed.json") == {"signals": rows}
+    assert not list(output.rglob("*.json"))
+
+
+def test_list_ready_skips_malformed_rows_and_files(monkeypatch, tmp_path, capsys):
+    source = tmp_path / "signals"
+    write_json(source / "invalid.json", {"signals": None})
+    write_json(source / "scalar.json", 20260901)
+    (source / "broken.json").write_bytes(b"\xff")
+    write_json(source / "rows.json", [None, signal(3), signal(4, signal_date=20260901)])
+    output = tmp_path / "reports"
+
+    cli(monkeypatch, recorder, "--list-ready", "--signals-dir", source, "--output-dir", output)
+
+    captured = capsys.readouterr()
+    assert "sig_3:" in captured.out and "sig_4:" not in captured.out
+    assert "broken.json" in captured.err
+    assert "invalid.json" in captured.err and "scalar.json" in captured.err
+    assert "rows.json" in captured.err and "row 1" in captured.err and "row 3" in captured.err
     assert not list(output.rglob("*.json"))
 
 

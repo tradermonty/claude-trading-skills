@@ -124,8 +124,10 @@ Use `study.json` with exactly the fields in the example.
 - `results.json` and `report.md` separate completion from evidence. Fold metrics
   use 252 sessions per year, sample volatility, zero risk-free rate and positive
   drawdown magnitude. Undefined ratios are null. Bucket summaries use reference R.
-  Mean deployed risk includes zero fills. Compare it separately from exposure and
-  simultaneous open risk. `risk_gap_pct_points` reports Ridge minus each of fixed,
+  Average the recorded decimal risk percentages, including zero fills, without
+  rounding before comparison. A gap exactly at the tolerance passes this check.
+  Compare mean deployed risk separately from exposure and simultaneous open
+  risk. `risk_gap_pct_points` reports Ridge minus each of fixed,
   rule and matched. Gate each comparison on the absolute gap divided by that
   control's mean risk. A zero denominator or a gap above `risk_tolerance` makes
   the comparison inconclusive.

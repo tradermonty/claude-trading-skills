@@ -42,7 +42,7 @@ Alternatively, pass the key via command line with `--api-key YOUR_KEY`. Without 
 Gather closed or matured signal records. Each record should include:
 - `signal_id`: Unique identifier (1–200 ASCII letters, digits, underscores, dots or hyphens, starting with a letter or digit). Batch recording skips missing or invalid IDs and all occurrences of duplicate IDs, ignoring case to avoid filename collisions. Reuse the same ID on a later run to update the record.
 - `ticker`: Stock symbol
-- `signal_date`: Date signal was generated
+- `signal_date`: A calendar date in `YYYY-MM-DD` format, such as `"2026-01-01"`. Batch recording and `--list-ready` warn and skip rows with numeric dates, spaces, missing zero padding or impossible dates. The listing identifies the file and row. Skipped dates never trigger a price lookup.
 - `predicted_direction`: LONG or SHORT
 - `source_skill`: Which skill generated the signal
 - `entry_price`: Price at signal generation (required for manual recording; batch may fetch it)

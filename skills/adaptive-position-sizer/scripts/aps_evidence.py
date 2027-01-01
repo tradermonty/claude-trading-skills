@@ -24,6 +24,11 @@ def sharpe(returns):
     return math.sqrt(252 / variance) * mean
 
 
+def _risk_fraction(value):
+    """Use the recorded decimal value, preserving already exact means."""
+    return value if isinstance(value, Fraction) else Fraction(str(value))
+
+
 def performance(daily, decisions):
     returns = [d["net_return"] for d in daily]
     wealth = peak = 1.0
@@ -33,6 +38,8 @@ def performance(daily, decisions):
         peak = max(peak, wealth)
         drawdown = max(drawdown, 1 - wealth / peak)
     growth = wealth ** (252 / len(returns)) - 1
+    # Converting a float mean after aggregation can move it across the tolerance.
+    total_risk = sum(_risk_fraction(row["effective_risk_pct"]) for row in decisions)
     return {
         "sessions": len(daily),
         "signals": len(decisions),
@@ -41,7 +48,7 @@ def performance(daily, decisions):
         "cagr": growth,
         "max_drawdown": drawdown,
         "calmar": growth / drawdown if drawdown else None,
-        "risk_pct": fmean(row["effective_risk_pct"] for row in decisions) if decisions else 0,
+        "risk_pct": total_risk / len(decisions) if decisions else Fraction(0),
         "peak_open_risk_pct": max(day["open_risk_pct"] for day in daily),
         "peak_exposure_pct": max(day["peak_exposure_pct"] for day in daily),
         "mean_exposure_pct": fmean(day["exposure_pct"] for day in daily),
@@ -154,10 +161,10 @@ def decide(metrics, interval, config, coverage, varied, *, constant_feasible=Fal
         problems.append("low_model_coverage")
     if interval["lower"] is None or any(m["sharpe"] is None for m in metrics.values()):
         problems.append("undefined_inference")
-    risk = Fraction(str(model["risk_pct"]))
-    tolerance = Fraction(str(config["risk_tolerance"]))
+    risk = _risk_fraction(model["risk_pct"])
+    tolerance = _risk_fraction(config["risk_tolerance"])
     for key in CONTROLS:
-        control = Fraction(str(metrics[key]["risk_pct"]))
+        control = _risk_fraction(metrics[key]["risk_pct"])
         if not control or abs(risk - control) > control * tolerance:
             problems.append(f"risk_mismatch_{key}")
     if problems:
