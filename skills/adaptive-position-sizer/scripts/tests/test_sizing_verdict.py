@@ -15,22 +15,28 @@ from aps_replay import replay
 EXAMPLE = Path(__file__).resolve().parents[2] / "assets" / "example"
 
 
-def _study(tmp_path, *, capped=False, small_rule=False):
-    """Keep the example's training history. Price the fixed holdout independently."""
+def _study_files(tmp_path):
     folder = shutil.copytree(EXAMPLE, tmp_path / "study")
     path = folder / "study.json"
     config = json.loads(path.read_text(encoding="utf-8"))
     config["strategy"].update(version="pair.v2", entry="Quoted entries", stop="Recorded stops")
-    config.update(rule_low=91 if small_rule else 0, rule_high=99 if small_rule else 100)
-    if capped:
-        config["max_position_pct"] = 11
-    path.write_text(json.dumps(config), encoding="utf-8")
+    config.update(rule_low=0, rule_high=100)
 
     def read(name):
         with (folder / name).open(encoding="utf-8", newline="") as stream:
             return list(csv.DictReader(stream))
 
     signals, outcomes, reference = map(read, ("signals.csv", "outcomes.csv", "reference.csv"))
+    return folder, config, signals, outcomes, reference
+
+
+def _study(tmp_path, *, capped=False, small_rule=False):
+    """Keep the example's training history. Price the fixed holdout independently."""
+    folder, config, signals, outcomes, reference = _study_files(tmp_path)
+    if small_rule:
+        config.update(rule_low=91, rule_high=99)
+    if capped:
+        config["max_position_pct"] = 11
     exits = {row["signal_id"]: row for row in outcomes}
     start = config["folds"][-1]
     nav = Decimal(config["capital"])
@@ -59,6 +65,13 @@ def _study(tmp_path, *, capped=False, small_rule=False):
             nav += shares * (price - entry - fees)
         day["nav"] = str(nav)
 
+    orders, marks, result, runs = _evaluate(folder, config, signals, outcomes, reference)
+    assert result["interval"]["lower"] > 0
+    return config, [s for s in orders if s["decision_at"][:10] >= start], marks, result, runs
+
+
+def _evaluate(folder, config, signals, outcomes, reference):
+    (folder / "study.json").write_text(json.dumps(config), encoding="utf-8")
     for name, rows in (("signals", signals), ("outcomes", outcomes), ("reference", reference)):
         with (folder / f"{name}.csv").open("w", encoding="utf-8", newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
@@ -68,8 +81,7 @@ def _study(tmp_path, *, capped=False, small_rule=False):
     plan, orders, marks, ref = load_study(folder)
     result, runs = evaluate(plan, orders, marks, ref)
     assert result["reference_max_error"] == 0
-    assert result["interval"]["lower"] > 0
-    return config, [s for s in orders if s["decision_at"][:10] >= start], marks, result, runs
+    return orders, marks, result, runs
 
 
 def test_intermediate_constant_reproduces_all_fills_and_daily_accounts(tmp_path):
@@ -102,6 +114,47 @@ def test_comparison_requires_rule_risk_parity(tmp_path):
     assert result["decision"] == "INCONCLUSIVE"
     assert "risk_mismatch_rule" in result["reasons"]
     assert result["risk_gap_pct_points"]["rule"] == pytest.approx(model - rule)
+
+
+@pytest.mark.parametrize("tolerance", [0.099999, 0.1, 0.100001])
+def test_holdout_mean_risk_at_inclusive_boundary(tmp_path, tolerance):
+    folder, config, signals, outcomes, reference = _study_files(tmp_path)
+    config.update(base_risk_pct=0.2, fee_per_share=0, slippage_bps=0, risk_tolerance=tolerance)
+    start = config["folds"][-1]
+    # Alternate NAV between 100,000 and 100,200, then break even for eight
+    # high-strength entries. Ridge risks 0.2% 32 times and 0.3% eight times.
+    for i, (signal, outcome) in enumerate(zip(signals[-40:], outcomes[-40:])):
+        up = i % 4 < 2
+        signal["strength"] = "50" if i < 32 else "90"
+        signal["stop"] = "95" if up or i >= 32 else "94.99"
+        outcome["exit_price"] = "100" if i >= 32 else "102.5" if up else "97.5"
+
+    # Reprice both periods at the new fixed risk with no fees.
+    nav = Decimal(config["capital"])
+    for j, day in enumerate(reference):
+        if day["date"] == start:
+            nav = Decimal(config["capital"])
+        opening = nav
+        for i in (2 * j, 2 * j + 1):
+            entry = Decimal(signals[i]["entry"])
+            shares = opening * Decimal(".002") // (entry - Decimal(signals[i]["stop"]))
+            nav += shares * (Decimal(outcomes[i]["exit_price"]) - entry)
+        day["nav"] = str(nav)
+
+    _, _, result, _ = _evaluate(folder, config, signals, outcomes, reference)
+    metrics = result["folds"][start]
+    assert all(metrics[key]["risk_pct"] == 0.2 for key in CONTROLS)
+    assert metrics["ridge"]["risk_pct"] == 0.22
+    assert result["risk_gap_pct_points"] == dict.fromkeys(CONTROLS, 0.02)
+    assert json.loads(json.dumps(result)) == result
+    assert result["interval"]["lower"] == 0
+    if tolerance < 0.1:
+        assert result["decision"] == "INCONCLUSIVE"
+        assert set(result["reasons"]) == {f"risk_mismatch_{key}" for key in CONTROLS}
+    else:
+        assert result["decision"] == "KEEP_FIXED"
+        assert "uncertain_sharpe_gain" in result["reasons"]
+        assert not any(reason.startswith("risk_mismatch_") for reason in result["reasons"])
 
 
 def test_same_opportunities_can_advance_against_risk_matched_rule(tmp_path):
