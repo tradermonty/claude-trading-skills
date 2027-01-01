@@ -100,6 +100,13 @@ def buckets(signals, predictions):
     }
 
 
+def _report_metrics(policies):
+    """Convert exact risk means to JSON numbers only for output."""
+    return {
+        name: {**stats, "risk_pct": float(stats["risk_pct"])} for name, stats in policies.items()
+    }
+
+
 def sensitivities(signals, sessions, marks, c, predictions, ridge_rows):
     def compare(rows, factor):
         result = {}
@@ -107,7 +114,7 @@ def sensitivities(signals, sessions, marks, c, predictions, ridge_rows):
             sizes = multipliers(policy, rows, predictions)
             orders, days = replay(rows, sessions, marks, c, sizes, cost_factor=factor)
             result[policy] = performance(days, orders)
-        return result
+        return _report_metrics(result)
 
     best = max(
         (row for row in ridge_rows if row["realized_pnl"] > 0),
@@ -184,13 +191,13 @@ def evaluate(plan, signals, marks, reference):
         status="COMPLETE" if c["complete_opportunities"] else "CONDITIONAL_ONLY",
         decision=verdict,
         reasons=reasons,
-        folds=folds,
+        folds={date: _report_metrics(stats) for date, stats in folds.items()},
         interval=interval,
         model_coverage=coverage,
         constant_multiplier=bounds,
         buckets=buckets(final, predictions),
         risk_gap_pct_points={
-            key: metrics["ridge"]["risk_pct"] - metrics[key]["risk_pct"] for key in CONTROLS
+            key: float(metrics["ridge"]["risk_pct"] - metrics[key]["risk_pct"]) for key in CONTROLS
         },
         shuffle=shuffle(final, dates, marks, c, predictions, metrics["ridge"]["sharpe"]),
         sensitivity=sensitivities(final, dates, marks, c, predictions, ridge_rows),
