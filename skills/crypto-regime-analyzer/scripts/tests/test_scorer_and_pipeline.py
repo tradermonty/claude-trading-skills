@@ -30,6 +30,26 @@ def test_weight_redistribution_on_missing_component():
     assert "funding" not in result["effective_weights"]
 
 
+def test_four_components_at_minimum_weight_are_scored():
+    keys = ("btc_trend", "dominance", "drawdown_vol", "momentum_thrust")
+    result = calculate_composite_score({key: _comp(70) for key in keys})
+    assert result["components_available"] == 4
+    assert result["available_weight"] == 0.65
+    assert set(result["effective_weights"]) == set(keys)
+    assert result["score"] == 70.0
+    assert result["zone"] == "NEUTRAL"
+
+
+def test_four_components_below_minimum_weight_are_unknown():
+    keys = ("alt_breadth", "dominance", "funding", "momentum_thrust")
+    result = calculate_composite_score({key: _comp(70) for key in keys})
+    assert result["components_available"] == 4
+    assert result["available_weight"] == 0.60
+    assert result["effective_weights"] == {}
+    assert result["score"] is None
+    assert result["zone"] == "UNKNOWN"
+
+
 def test_zone_boundaries():
     for score, zone in [
         (95, "RISK_ON"),

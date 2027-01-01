@@ -6,7 +6,7 @@ Scoring rationale, thresholds, and data schemas for `crypto-regime-analyzer`.
 
 1. **BTC-anchored.** Bitcoin trend structure carries the largest weight (25%) because alt regimes rarely stay risk-on while BTC's primary trend is broken. Alt breadth and dominance are interpreted *conditionally* on BTC trend.
 2. **Contrarian at extremes, trend-following in the middle.** Funding, drawdown, and momentum components give small contrarian bumps at washout extremes (near-total negative momentum, >65% drawdown with vol expansion, negative funding) because those readings historically coincide with improving forward returns — while remaining trend-respecting in normal ranges.
-3. **Degrade, never fail.** Every component reports `data_available`; missing components have weight proportionally redistributed, mirroring `market-breadth-analyzer`.
+3. **Check coverage before redistributing weights.** Count only components with `data_available: true`. If fewer than four remain or their original weight totals less than 65%, report `UNKNOWN` with a null score and empty effective weights.
 4. **Free and keyless.** All live data comes from CoinGecko public + Binance public futures endpoints. Thresholds are heuristics chosen for interpretability, not backtest-optimized parameters — treat them as documented defaults to be revisited, not edge claims.
 
 ## Component Details

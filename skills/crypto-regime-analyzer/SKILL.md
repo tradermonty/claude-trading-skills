@@ -135,7 +135,7 @@ The script writes two artifacts to `--output-dir` and prints a one-line summary 
 
 - `references/VALIDATION.md` — validation status, evidence boundary, and reproduction requirements.
 - `references/crypto_regime_methodology.md` — full scoring rationale, every threshold table, the offline snapshot JSON schema, and the live data-source endpoint list.
-- `references/funding_unavailable_example.md` — an offline worked example showing why a single hourly BTC rate and a stablecoin lending rate cannot fill a missing Binance funding batch.
+- `references/funding_unavailable_example.md` — two offline examples showing when missing funding leads to weight redistribution and when insufficient coverage produces `UNKNOWN`.
 - `scripts/crypto_regime_analyzer.py` — CLI orchestrator (entry point).
 - `scripts/data_client.py` — CoinGecko/Binance fetchers, per-day cache, dominance history accumulator, offline loader.
 - `scripts/binance_payloads.py` — selected funding batch and cache validation.
@@ -145,7 +145,7 @@ The script writes two artifacts to `--output-dir` and prints a one-line summary 
 
 ## Known Limitations
 
-- **Dominance history accumulates locally.** CoinGecko's free tier only exposes *current* dominance, so the client stores one observation per run-day in the cache dir. The dominance component reports `data_available: false` until 31 daily observations exist (weight is redistributed until then). Seed it faster via `--input-json`.
+- **Dominance history accumulates locally.** CoinGecko's free tier only exposes *current* dominance, so the client stores one observation per run-day in the cache dir. The dominance component reports `data_available: false` until 31 daily observations exist (its weight is redistributed only if the coverage minimums are met). Seed it faster via `--input-json`.
 - **Funding is best-effort.** If Binance's endpoint is unreachable (geo-restrictions, outage), the component is skipped gracefully.
 - **Universe is top-N by market cap** with stablecoins and wrapped/staked assets excluded; it is not a fixed index, so composition drifts with the market.
 - Thresholds are heuristic and documented in the methodology reference; they are conservative defaults, not backtested optima.
