@@ -298,6 +298,11 @@ class State:
                 out |= self.families_of(ident, seen)
         return out
 
+    def in_scope(self, ident, families):
+        """Whether an entity belongs in a view of ``families``. One with no family always does."""
+        related = self.families_of(ident)
+        return not related or bool(related & families)
+
     def trials_of_family(self, fam_id):
         return [t for t in self.of_kind("trial") if self.family_of_trial(t["id"]) == fam_id]
 

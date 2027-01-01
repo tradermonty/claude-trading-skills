@@ -664,14 +664,10 @@ def next_question(view, families, findings, blockers):
     state = view.state
     scope = {f["family_id"] for f in families}
 
-    def in_scope(ident):
-        related = state.families_of(ident)
-        return not related or bool(related & scope)
-
     open_q = [
         q
         for q in state.of_kind("question")
-        if in_scope(q["id"])
+        if state.in_scope(q["id"], scope)
         and not any(r["payload"]["question_id"] == q["id"] for r in state.of_kind("resolution"))
     ]
     contaminated = [
@@ -683,7 +679,7 @@ def next_question(view, families, findings, blockers):
     legacy = [
         r
         for r in effective_rejections(state)
-        if r["payload"]["category"] == "legacy_unrecorded" and in_scope(r["id"])
+        if r["payload"]["category"] == "legacy_unrecorded" and state.in_scope(r["id"], scope)
     ]
     candidates = {
         "integrity": "torn_tail" if view.journal.torn else None,
@@ -751,7 +747,7 @@ def _timeline(view, family_id):
     for ev in view.events[: view.last_seq]:
         rec = state.events[ev["event_id"]]
         entity = rec["entity"]
-        if family_id and family_id not in state.families_of(entity or ""):
+        if family_id and not state.in_scope(entity, {family_id}):
             continue
         out.append(
             {
@@ -781,7 +777,7 @@ def _corrections(view, family_id):
         if ev["supersedes"] is None:
             continue
         rec = state.events[ev["event_id"]]
-        if family_id and family_id not in state.families_of(rec["entity"] or ""):
+        if family_id and not state.in_scope(rec["entity"], {family_id}):
             continue
         out.append(
             {

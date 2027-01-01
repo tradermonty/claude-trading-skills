@@ -8,6 +8,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 - `adaptive-position-sizer` (experimental) — Replay the same stock signals with fixed risk, a simple rule and a model trained on earlier trades. Compare Sharpe and drawdown after costs, and check how much risk each approach actually took. (#1421)
 - `signal-postmortem` skips malformed dates before price lookup and still writes the batch summary. `--list-ready` reports the file and row. Both paths require a valid `YYYY-MM-DD` string. (#1415)
 - `signal-postmortem` now rejects missing or unsupported predictions in direct Python calls to `create_postmortem_record` and `classify_outcome`. Batch recording continues to skip those rows without replacing saved results. (#1414)
+- `strategy-research-journal` — A snapshot for one family now lists records that belong to no family, such as a question without a target, in its timeline and corrections. The question was already offered as the next question, with no entry for when it was opened. (#1416)
 
 - `trade-signal-monitor` — A delayed ranking can no longer keep a symbol active past a newer market data deadline, including after a restart. (#1409)
 - `edge-candidate-agent` — Same-day news reactions for one symbol now get separate research tickets, including ties. The first ticket keeps its ID. Later tickets use suffixes such as `_2` and `_3` in both the daily report and the coverage audit. (#1413)
