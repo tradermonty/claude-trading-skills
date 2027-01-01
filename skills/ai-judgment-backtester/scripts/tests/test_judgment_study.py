@@ -180,6 +180,42 @@ def test_outage_after_claim_does_not_erase_a_paired_session():
     r = evaluate(data)
     assert r["arms"]["ai"]["rows"][61]["reason"] == "episode_already_attempted"
     assert r["comparisons"]["ai_vs_features"]["days"][1]["delta"] == 0
+    metrics = r["arms"]["ai"]["metrics"]
+    assert metrics["unavailable_decisions"] == 2
+    assert metrics["eligible_coverage"] == pytest.approx(34 / 36)
+
+
+def test_repeated_judgments_count_even_when_orders_are_suppressed():
+    data = example()
+    data["plan"]["sessions"] = data["plan"]["sessions"][1:2]
+    data["cycles"] = data["cycles"][1:3]
+    day = data["cycles"][0]["session_id"]
+    data["observations"] = [q for q in data["observations"] if q["at"].startswith(day)]
+    for i in (1, 6):
+        data["cycles"][0]["candidates"][i]["judgment"]["timing"] = "now"
+        data["cycles"][1]["candidates"][i]["judgment"].update(
+            status="abstained", timing=None, fit=None
+        )
+    arms = evaluate(data)["arms"]
+    for name in ("selection_only", "timing_only", "ai"):
+        stats = arms[name]["metrics"]
+        assert stats["eligible"] == 4 and stats["selected"] == 2
+        assert stats["exclusions"]["episode_already_attempted"] == 2
+        assert stats["abstention_rate"] == 0.5
+        assert stats["latency_ms"]["count"] == 4
+    assert arms["features"]["metrics"]["latency_ms"]["count"] == 0
+
+
+def test_timing_diagnostics_include_judgments_outside_the_fixed_cohort():
+    data = example()
+    data["cycles"][0]["candidates"][-1]["judgment"].update(
+        status="abstained", timing=None, fit=None
+    )
+    timing = evaluate(data)["arms"]["timing_only"]
+    assert timing["rows"][29]["reason"] == "outside_fixed_cohort"
+    assert not timing["rows"][29]["selected"]
+    assert timing["metrics"]["latency_ms"]["count"] == 36
+    assert timing["metrics"]["abstention_rate"] == pytest.approx(2 / 36)
 
 
 def test_speed_without_eligible_extra_cuts_is_inconclusive():

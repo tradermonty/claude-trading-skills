@@ -144,6 +144,11 @@ marks that day's evidence incomplete. Its observed cash path continues.
   signed extremes from zero relative to entry cost for completed fills.
   Missing intrabar moves remain unknown. Latency measures cutoff to
   availability, including recorded failures, with nearest-rank p95.
+- AI response diagnostics include every eligible row, including observations
+  after an attempt and names outside the fixed cohort. A late or unavailable
+  answer sets `answer_missing` and counts against `eligible_coverage` and
+  toward `unavailable_decisions`. Where the policy already precludes an
+  order, that outage alone leaves the day's paired outcome intact.
 - Selected-only diagnostics use known outcomes. Completed-trade statistics
   exclude unfilled attempts. Check `entry_fill_rate` separately when exits
   are unresolved. Neither diagnostic replaces the paired portfolio result.

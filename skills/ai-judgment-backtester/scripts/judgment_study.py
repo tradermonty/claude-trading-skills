@@ -50,6 +50,7 @@ def _opportunity(cycle, candidate, index, release, primary):
         exclusions=candidate["reasons"],
         latency_ms=None,
         abstained=False,
+        answer_missing=False,
     )
 
 
@@ -84,16 +85,21 @@ def _vcp_signal(row, signal, release, opening):
             row["reason"] = "vcp_expired"
 
 
-def _gate(row, policy, answer, release, threshold):
+def _observe(row, answer, release):
+    """Capture response diagnostics independently of any right to try an order."""
     available = instant(answer["available_at"])
-    status = answer["status"]
+    status = "late" if available > release else answer["status"]
     row["latency_ms"] = (available - instant(row["as_of"])).total_seconds() * 1000
-    if available > release:
-        row.update(reason="late", missing=True)
-    elif status in UNAVAILABLE:
+    row["answer_missing"] = status in UNAVAILABLE
+    row["abstained"] = status == "abstained"
+    return status
+
+
+def _gate(row, policy, answer, status, threshold):
+    if row["answer_missing"]:
         row.update(reason=status, missing=True)
-    elif status == "abstained":
-        row.update(reason="abstained", abstained=True)
+    elif row["abstained"]:
+        row["reason"] = "abstained"
     elif policy != "selection_only" and answer["timing"] != "now":
         row["reason"] = answer["timing"]
     elif policy != "selection_only" and answer["fit"] < threshold:
@@ -105,11 +111,15 @@ def _gate(row, policy, answer, release, threshold):
 
 def _rank_cycle(plan, cycle, primary, policy, claimed, cohort, opening):
     release = instant(cycle["as_of"]) + timedelta(milliseconds=plan["review_ms"])
+    uses_ai = policy not in ("rules", "features", "fixed_features", "features_fast", "vcp_5m")
     rows = []
     for index, source in enumerate(cycle["candidates"]):
         row = _opportunity(cycle, source, index, release, primary)
         row["score"] = row["feature_score"] if policy not in ("rules", "vcp_5m") else None
         rows.append(row)
+        if uses_ai and row["eligible"]:
+            answer = source["judgment_flow" if policy == "ai_flow" else "judgment"]
+            status = _observe(row, answer, release)
         if row["reason"]:
             continue
         if cohort is not None and row["symbol"] not in cohort:
@@ -121,9 +131,8 @@ def _rank_cycle(plan, cycle, primary, policy, claimed, cohort, opening):
             continue
         if policy == "vcp_5m":
             _vcp_signal(row, source.get("vcp"), release, opening)
-        elif policy not in ("rules", "features", "fixed_features", "features_fast"):
-            answer = source["judgment_flow" if policy == "ai_flow" else "judgment"]
-            _gate(row, policy, answer, release, plan["min_fit"])
+        elif uses_ai:
+            _gate(row, policy, answer, status, plan["min_fit"])
         if not row["reason"] and release >= instant(row["expires_at"]):
             row["reason"] = "expired_before_review"
     # Sort only on evidence available by the common release. Stable sort breaks
