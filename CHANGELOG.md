@@ -9,6 +9,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 - `trade-signal-monitor` — A delayed ranking can no longer keep a symbol active past a newer market data deadline, including after a restart. (#1409)
 - `edge-candidate-agent` — Same-day news reactions for one symbol now get separate research tickets, including ties. The first ticket keeps its ID. Later tickets use suffixes such as `_2` and `_3` in both the daily report and the coverage audit. (#1413)
 - `research-sequence-runner` — Compare validation thresholds and reported final improvement before rounding. Check the evidence for a final result before recording a score so a corrected reply can use the same holdout request. (#1411)
+- `edge-candidate-agent` — When the research limit cuts off a repeated same-day observation, the coverage audit assigns it a distinct ID. The first observation keeps its original ticket ID and ranking. (#1339)
 - `ai-judgment-backtester` — Keep rule and feature comparisons independent of late AI processing, mark stale observations as incomplete and count repeated judgments without placing another simulated order. (#1412)
 - `crypto-regime-analyzer` — Compare two offline snapshots to see when missing funding triggers weight redistribution and when insufficient data produces `UNKNOWN`. (#1403, #1406)
 - `research-sequence-runner` (experimental) — Resume offline research from verified stages, review rejected candidates and require explicit release for one final evaluation. Keep the auditor’s decision and missing evidence visible. (#1399)

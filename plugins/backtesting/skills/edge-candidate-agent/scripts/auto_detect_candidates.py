@@ -306,8 +306,7 @@ def build_coverage_report(
     omitted.sort(key=lambda item: (item["hypothesis_type"], item["candidate_id"]))
 
     selected = [event for event in events if event["outcome"] == OUTCOME_SELECTED]
-    # Mirror write_outputs before validating presented IDs. Omitted observations
-    # do not consume a filename, and the original audit events stay unchanged.
+    # Reserve the actual filenames before numbering any omitted observations.
     counts: dict[str, int] = {}
     selected = [
         {**event, "candidate_id": _research_ticket_id(event["candidate_id"], counts)}
@@ -317,6 +316,14 @@ def build_coverage_report(
     ]
     expected_ids = sorted({event["candidate_id"] for event in selected})
     collisions = _export_collisions(selected)
+
+    # Same-ID omissions remain in rank order after the stable sort above.
+    # Continue the selected sequence so each has the ID it would receive if
+    # the merge cap were raised. Only the report copies change.
+    for item in omitted:
+        if item["stage"] == "research_merge" and item["reason"] == OUTCOME_OMITTED:
+            item["candidate_id"] = _research_ticket_id(item["candidate_id"], counts)
+
     if presented_ids is None:
         # No evidence either way: null, not a list that reads as "all missed".
         presentation = {

@@ -305,8 +305,26 @@ NEWS_AAA = "edge_auto_news_reaction_aaa_20260220"
 NEWS_BBB = "edge_auto_news_reaction_bbb_20260220"
 
 
-def run_news(monkeypatch, ohlcv, tmp_path, symbols, *argv, audit=True, second=0.11):
-    """Run with two news reactions of the target day, so both fill --top-research-n 2."""
+@pytest.mark.parametrize("limit", [0, 1, 2])
+def test_omitted_research_ids_continue_selected_numbering(limit):
+    ranked = [
+        {"symbol": "AAA", "hypothesis_type": "news_reaction", "priority_score": 90.0}
+        for _ in range(3)
+    ]
+    audit = adc.SelectionAudit(AS_OF)
+    adc.record_research_merge(audit, ranked, limit)
+    ids = [NEWS_AAA, f"{NEWS_AAA}_2", f"{NEWS_AAA}_3"]
+    report = adc.build_coverage_report(audit, [], ids[:limit])
+    assert report["exports"]["expected_ids"] == ids[:limit]
+    assert [item["candidate_id"] for item in report["omitted"]] == ids[limit:]
+    assert report["reconciliation_ok"] is True
+    assert adc.build_coverage_report(audit, [], ids[:limit]) == report
+    with pytest.raises(adc.AutoDetectError, match="not tickets"):
+        adc.build_coverage_report(audit, [], [ids[limit]])
+
+
+def run_news(monkeypatch, ohlcv, tmp_path, symbols, *argv, audit=True, second=0.11, limit=2):
+    """Run with two news reactions of the target day and a shared research cap."""
     news = tmp_path / "news.csv"
     news.write_text(
         "symbol,timestamp,reaction_1d\n"
@@ -317,7 +335,7 @@ def run_news(monkeypatch, ohlcv, tmp_path, symbols, *argv, audit=True, second=0.
     rc = run_main(
         monkeypatch,
         *("--ohlcv", str(ohlcv), "--output-dir", str(out), "--news-reactions", str(news)),
-        *("--top-n", "0", "--top-research-n", "2"),
+        *("--top-n", "0", "--top-research-n", str(limit)),
         *(["--coverage-audit"] if audit else []),
         *argv,
     )
@@ -370,6 +388,27 @@ def test_same_symbol_news_keeps_both_observations(
     assert summary["selected"] == summary["tickets_written"] == len(on_disk)
     assert summary["reconciliation_ok"] is True
     assert not any("Ticket overwritten" in line for line in report)
+
+
+def test_news_omission_id_matches_ticket_when_merge_cap_is_raised(monkeypatch, ohlcv, tmp_path):
+    # The sector candidate ranks between the two same-day reactions.
+    rc, out = run_news(monkeypatch, ohlcv, tmp_path, ["AAA", "AAA"], second=-0.02)
+    assert rc == 0
+    coverage = json.loads((out / "coverage_audit.json").read_text())
+    (omitted,) = [row for row in coverage["omitted"] if row["hypothesis_type"] == "news_reaction"]
+    assert NEWS_AAA in ticket_ids(out)
+    assert omitted["candidate_id"] not in ticket_ids(out)
+    assert omitted["reason"] == "omitted_cap"
+
+    larger = tmp_path / "larger"
+    larger.mkdir()
+    rc, expanded = run_news(monkeypatch, ohlcv, larger, ["AAA", "AAA"], second=-0.02, limit=3)
+    assert rc == 0
+    ticket = expanded / "tickets" / "research_only" / f"{omitted['candidate_id']}.yaml"
+    payload = yaml.safe_load(ticket.read_text())
+    assert payload["id"] == omitted["candidate_id"] == f"{NEWS_AAA}_2"
+    assert payload["priority_score"] == omitted["score"]
+    assert payload["observation"]["reaction_direction"] == "down"
 
 
 def test_distinct_selections_reconcile_with_the_files(monkeypatch, ohlcv, tmp_path):
