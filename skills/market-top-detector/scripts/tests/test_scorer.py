@@ -105,6 +105,33 @@ class TestCompositeScore:
         assert result["weakest_warning"]["component"] == "distribution_days"
         assert result["composite_score"] == 70.0
 
+    def test_correlation_discount_requires_both_available_components(self):
+        scores = dict.fromkeys(COMPONENT_WEIGHTS, 50)
+        scores.update(distribution_days=95, defensive_rotation=90)
+        for only in ("defensive_rotation", "distribution_days"):
+            availability = {key: key == only for key in scores}
+            result = calculate_composite_score(scores, availability)
+            assert result["composite_score"] == scores[only]
+            assert result["zone"] == "Critical (Very High Risk)"
+            assert result["correlation_adjustment"] == []
+            assert result["component_scores"]["defensive_rotation"]["adjusted_score"] == 90
+
+    def test_correlation_discount_survives_redistribution_when_both_available(self):
+        scores = dict.fromkeys(COMPONENT_WEIGHTS, 50)
+        scores.update(distribution_days=80, defensive_rotation=90)
+        availability = {key: key in ("distribution_days", "defensive_rotation") for key in scores}
+        result = calculate_composite_score(scores, availability)
+        assert result["composite_score"] == 77.0  # (80 * 25 + 72 * 15) / 40
+        assert len(result["correlation_adjustment"]) == 1
+        assert result["component_scores"]["defensive_rotation"]["adjusted_score"] == 72
+
+    def test_no_available_component_has_no_correlation_adjustment_or_effective_weight(self):
+        scores = dict.fromkeys(COMPONENT_WEIGHTS, 90)
+        result = calculate_composite_score(scores, dict.fromkeys(scores, False))
+        assert result["composite_score"] is None
+        assert result["correlation_adjustment"] == []
+        assert all(part["effective_weight"] == 0 for part in result["component_scores"].values())
+
 
 class TestDataQuality:
     """Test data quality tracking."""

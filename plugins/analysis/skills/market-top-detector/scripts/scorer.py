@@ -106,11 +106,6 @@ def calculate_composite_score(
     if data_availability is None:
         data_availability = {}
 
-    # Apply correlation adjustment
-    corr_result = _apply_correlation_adjustment(component_scores)
-    adjusted_scores = corr_result["adjusted_scores"]
-    correlation_adjustment = corr_result["adjustments"]
-
     # Build effective weights once: redistribute from unavailable to available
     available_weight = 0.0
     for key, weight in COMPONENT_WEIGHTS.items():
@@ -122,6 +117,12 @@ def calculate_composite_score(
         if data_availability.get(key, True):
             effective_weights[key] = weight / available_weight if available_weight > 0 else weight
 
+    # An unavailable placeholder must not trigger a discount on a usable score.
+    available_scores = {k: v for k, v in component_scores.items() if k in effective_weights}
+    corr_result = _apply_correlation_adjustment(available_scores)
+    adjusted_scores = corr_result["adjusted_scores"]
+    correlation_adjustment = corr_result["adjustments"]
+
     # Calculate weighted composite using adjusted scores and effective weights
     composite = 0.0
     for key in effective_weights:
@@ -131,8 +132,6 @@ def calculate_composite_score(
     composite = round(composite, 1)
 
     # Identify strongest and weakest from available components only
-    available_scores = {k: v for k, v in component_scores.items() if k in effective_weights}
-
     if available_scores:
         strongest_warning = max(available_scores, key=available_scores.get)
         weakest_warning = min(available_scores, key=available_scores.get)
@@ -222,6 +221,13 @@ def calculate_composite_score(
                 "score": component_scores.get(k, 0),
                 "adjusted_score": adjusted_scores.get(k, component_scores.get(k, 0)),
                 "weight": w,
+                # Complete reports already carry the applied weight. Keep the
+                # existing workflow replay format when no redistribution occurs.
+                **(
+                    {"effective_weight": effective_weights.get(k, 0.0)}
+                    if available_count < total_components
+                    else {}
+                ),
                 "weighted_contribution": round(adjusted_scores.get(k, 0) * effective_weights[k], 1)
                 if k in effective_weights
                 else 0.0,

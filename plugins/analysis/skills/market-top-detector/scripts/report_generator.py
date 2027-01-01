@@ -144,14 +144,19 @@ def generate_markdown_report(analysis: dict, output_file: str):
         comp = composite.get("component_scores", {}).get(key, {})
         detail = components.get(key, {})
         signal = detail.get("signal", "N/A")
-        if detail.get("data_available") is False or (composite.get("data_available") is False):
+        if (
+            detail.get("data_available") is False
+            or composite.get("data_available") is False
+            or comp.get("effective_weight") == 0
+        ):
             extra_column = " N/A |" if has_delta else ""
             lines.append(
                 f"| {i} | **{comp.get('label', key)}** | N/A | N/A |{extra_column} 0.0 | UNAVAILABLE: {signal} |"
             )
             continue
         score_val = comp.get("score", 0)
-        weight_pct = f"{comp.get('weight', 0) * 100:.0f}%"
+        weight = comp.get("effective_weight", comp.get("weight", 0))
+        weight_pct = f"{weight * 100:.2f}".rstrip("0").rstrip(".") + "%"
         contribution = comp.get("weighted_contribution", 0)
         bar = _score_bar(score_val)
 
@@ -470,7 +475,10 @@ def generate_markdown_report(analysis: dict, output_file: str):
     lines.append(
         "Additional components (Breadth, Technical, Sentiment) provide confirmation signals."
     )
-    lines.append("Composite score is a weighted average of all 6 components (0-100 scale).")
+    lines.append(
+        "The composite uses available components on a 0–100 scale. "
+        "The table shows their weights after redistributing any missing components’ weights."
+    )
     lines.append("")
     lines.append("For detailed methodology, see `references/market_top_methodology.md`.")
     lines.append("")
