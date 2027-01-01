@@ -293,6 +293,11 @@ def process_signal(
         return None
 
     # Calculate date range for price fetching
+    if not isinstance(signal_date, str):
+        print(
+            "Warning: signal_date must be a date string (YYYY-MM-DD); row skipped", file=sys.stderr
+        )
+        return None
     try:
         sig_dt = datetime.strptime(signal_date, "%Y-%m-%d")
     except ValueError:
