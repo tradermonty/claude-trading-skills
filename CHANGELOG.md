@@ -4,6 +4,8 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `signal-postmortem` skips rows with a numeric signal date instead of stopping before the batch summary is written.
+
 - `trade-signal-monitor` — A delayed ranking can no longer keep a symbol active past a newer market data deadline, including after a restart. (#1409)
 - `research-sequence-runner` — Compare validation thresholds and reported final improvement before rounding. Check the evidence for a final result before recording a score so a corrected reply can use the same holdout request. (#1411)
 - `ai-judgment-backtester` — Keep rule and feature comparisons independent of late AI processing, mark stale observations as incomplete and count repeated judgments without placing another simulated order. (#1412)
