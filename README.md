@@ -22,7 +22,7 @@ The project follows a **first for self, open for others** stance: it is built fi
 
 📖 **Documentation site:** <https://tradermonty.github.io/claude-trading-skills/>
 
-**Project vision:** [`PROJECT_VISION.md`](PROJECT_VISION.md)
+**Project vision:** [`PROJECT_VISION.md`](PROJECT_VISION.md) · [Community guide for workflow recipes and postmortems](docs/dev/community.md)
 
 日本語版READMEは[`README.ja.md`](README.ja.md)をご覧ください。
 

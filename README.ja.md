@@ -22,7 +22,7 @@ Claude Trading Skills は、個人投資家・トレーダーの投資判断と�
 
 📖 **ドキュメントサイト:** <https://tradermonty.github.io/claude-trading-skills/>
 
-**プロジェクトビジョン:** [`PROJECT_VISION.ja.md`](PROJECT_VISION.ja.md)
+**プロジェクトビジョン:** [`PROJECT_VISION.ja.md`](PROJECT_VISION.ja.md) · [ワークフローの共有と振り返りのガイド](docs/dev/community.md)
 
 English README is available at [`README.md`](README.md).
 
