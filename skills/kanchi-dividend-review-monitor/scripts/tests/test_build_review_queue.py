@@ -599,9 +599,10 @@ def test_main_reports_bad_holding_without_creating_reports(tmp_path, monkeypatch
         {"ticker": None},
         {"ticker": "  "},
         {"ticker": 123},
+        {"ticker": "\ud800"},
         {"ticker": "DEMO", "cashflow": {"fcf": 1e-300, "dividends_paid": 1e200}},
     ],
-    ids=["missing", "null", "blank", "numeric", "ratio-overflow"],
+    ids=["missing", "null", "blank", "numeric", "surrogate", "ratio-overflow"],
 )
 def test_invalid_later_row_preserves_both_queue_files(tmp_path, monkeypatch, capsys, bad_row):
     source = tmp_path / "input.json"

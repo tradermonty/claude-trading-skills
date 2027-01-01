@@ -631,6 +631,10 @@ def build_report(payload: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(ticker, str) or not ticker.strip():
             raise ValueError(f"holdings[{index}].ticker must be a nonblank string.")
         try:
+            ticker.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError(f"holdings[{index}].ticker must be valid UTF-8.") from None
+        try:
             results.append(evaluate_holding(holding))
         except ValueError as exc:
             raise ValueError(f"holdings[{index}]: {exc}") from exc
@@ -672,6 +676,8 @@ def main() -> int:
         report = build_report(payload)
         # Finish strict serialization before either file can replace a previous report.
         report_json = json.dumps(report, indent=2, ensure_ascii=True, allow_nan=False)
+        json_bytes = (report_json + "\n").encode("utf-8")
+        markdown_bytes = (render_markdown(report) + "\n").encode("utf-8")
     except ValueError as exc:
         print(f"Invalid input: {exc}", file=sys.stderr)
         return 1
@@ -688,7 +694,7 @@ def main() -> int:
         output_path = output_dir / f"review_queue_{date_suffix}.json"
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(report_json + "\n", encoding="utf-8")
+    output_path.write_bytes(json_bytes)
 
     if args.markdown:
         markdown_path = Path(args.markdown)
@@ -696,7 +702,7 @@ def main() -> int:
         markdown_path = output_dir / f"review_queue_{date_suffix}.md"
 
     markdown_path.parent.mkdir(parents=True, exist_ok=True)
-    markdown_path.write_text(render_markdown(report) + "\n", encoding="utf-8")
+    markdown_path.write_bytes(markdown_bytes)
 
     print(f"Wrote JSON report: {output_path}")
     print(f"Wrote markdown report: {markdown_path}")
