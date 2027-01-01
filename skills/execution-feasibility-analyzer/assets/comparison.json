@@ -1,0 +1,127 @@
+{
+  "schema": "execution_comparison/1.0",
+  "conditions": [
+    {
+      "id": "same-quote",
+      "a": {
+        "delay_seconds": 0,
+        "settled_cash": 1000,
+        "skip_order_ids": [],
+        "fixed_fee": {
+          "amount": 0,
+          "dates": [],
+          "charge_ids": [],
+          "included": false,
+          "paid_by": "external"
+        }
+      },
+      "b": {
+        "delay_seconds": 30,
+        "settled_cash": 1000,
+        "skip_order_ids": [],
+        "fixed_fee": {
+          "amount": 0,
+          "dates": [],
+          "charge_ids": [],
+          "included": false,
+          "paid_by": "external"
+        }
+      }
+    },
+    {
+      "id": "external",
+      "a": {
+        "delay_seconds": 0,
+        "settled_cash": 1000,
+        "skip_order_ids": [],
+        "fixed_fee": {
+          "amount": 0,
+          "dates": [],
+          "charge_ids": [],
+          "included": false,
+          "paid_by": "external"
+        }
+      },
+      "b": {
+        "delay_seconds": 30,
+        "settled_cash": 1000,
+        "skip_order_ids": [],
+        "fixed_fee": {
+          "amount": 2,
+          "dates": [
+            "2025-01-07",
+            "2025-01-10"
+          ],
+          "charge_ids": [
+            "jan07",
+            "jan10"
+          ],
+          "included": false,
+          "paid_by": "external"
+        }
+      }
+    },
+    {
+      "id": "missed",
+      "a": {
+        "delay_seconds": 0,
+        "settled_cash": 1000,
+        "skip_order_ids": [
+          "entry"
+        ],
+        "fixed_fee": {
+          "amount": 0,
+          "dates": [],
+          "charge_ids": [],
+          "included": false,
+          "paid_by": "external"
+        }
+      },
+      "b": {
+        "delay_seconds": 30,
+        "settled_cash": 1000,
+        "skip_order_ids": [],
+        "fixed_fee": {
+          "amount": 2,
+          "dates": [
+            "2025-01-07",
+            "2025-01-10"
+          ],
+          "charge_ids": [
+            "jan07",
+            "jan10"
+          ],
+          "included": false,
+          "paid_by": "external"
+        }
+      }
+    },
+    {
+      "id": "unknown",
+      "a": {
+        "delay_seconds": 0,
+        "settled_cash": 1000,
+        "skip_order_ids": [],
+        "fixed_fee": {
+          "amount": 0,
+          "dates": [],
+          "charge_ids": [],
+          "included": false,
+          "paid_by": "external"
+        }
+      },
+      "b": {
+        "delay_seconds": 90,
+        "settled_cash": 1000,
+        "skip_order_ids": [],
+        "fixed_fee": {
+          "amount": 0,
+          "dates": [],
+          "charge_ids": [],
+          "included": false,
+          "paid_by": "external"
+        }
+      }
+    }
+  ]
+}

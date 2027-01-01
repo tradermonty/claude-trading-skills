@@ -148,7 +148,7 @@ def _orders(plan, sessions):
             require(row["reserve_price"] is None, "a sell reserves shares only")
 
 
-def load_plan(path: Path):
+def _document(path: Path):
     require(path.is_file() and path.stat().st_size <= 16 * 1024**2, "expected a file up to 16 MiB")
     raw = path.read_bytes()
     plan = json.loads(
@@ -157,6 +157,11 @@ def load_plan(path: Path):
         parse_constant=Decimal,
         object_pairs_hook=_unique,
     )
+    return plan, sha256(raw).hexdigest()
+
+
+def load_plan(path: Path):
+    plan, digest = _document(path)
     _fields(
         plan,
         "schema run_id strategy_version currency priority base_strategies account costs "
@@ -182,4 +187,51 @@ def load_plan(path: Path):
     sessions = _calendars(plan)
     _quotes(plan["quotes"], sessions)
     _orders(plan, sessions)
-    return plan, sha256(raw).hexdigest()
+    return plan, digest
+
+
+def _identifiers(values):
+    require(isinstance(values, list), "expected an array of identifiers")
+    for value in values:
+        _identifier(value)
+    require(len(values) == len(set(values)), "duplicate identifier")
+    return set(values)
+
+
+def _scenario(row, order_ids, charge_dates):
+    _fields(row, "settled_cash delay_seconds skip_order_ids fixed_fee")
+    _number(row["settled_cash"])
+    _number(row["delay_seconds"], integer=True, maximum=86400)
+    require(_identifiers(row["skip_order_ids"]) <= order_ids, "unknown skipped order")
+    fee = row["fixed_fee"]
+    _fields(fee, "amount dates charge_ids included paid_by")
+    # Raw orders/tape cannot establish which embedded payments have already been made.
+    require(fee["included"] is False, "use inputs before fixed fees, never deduct embedded fees")
+    require(fee["paid_by"] in ("external", "internal"), "declare who pays the fee")
+    _number(fee["amount"])
+    ids = _identifiers(fee["charge_ids"])
+    dates = fee["dates"]
+    require(isinstance(dates, list) and len(dates) == len(ids), "one ID per charge date")
+    require(
+        all(isinstance(d, str) and d in charge_dates for d in dates),
+        "expected post-anchor session dates",
+    )
+    require(dates == sorted(set(dates)), "charge dates must be unique and increasing")
+    require(bool(dates) == bool(fee["amount"]), "supply explicit dates for a positive fee only")
+
+
+def load_conditions(path: Path, plan):
+    data, digest = _document(path)
+    _fields(data, "schema conditions")
+    require(data["schema"] == "execution_comparison/1.0", "expected execution_comparison/1.0")
+    rows = data["conditions"]
+    require(isinstance(rows, list) and 1 <= len(rows) <= 32, "supply 1 to 32 conditions")
+    order_ids = {order["id"] for order in plan["orders"]}
+    dates = {s["close"][:10] for s in plan["sessions"][1:]}
+    require(len(order_ids) * len(rows) <= 100000, "too many paired orders")
+    for row in rows:
+        _fields(row, "id a b")
+        _scenario(row["a"], order_ids, dates)
+        _scenario(row["b"], order_ids, dates)
+    _identifiers([row["id"] for row in rows])
+    return rows, digest

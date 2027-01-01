@@ -50,3 +50,9 @@ Each path starts from the same positions, cash and calendar. `base` replays just
 ## Reproduce an opening gap
 
 Copy the demo, give it a new run ID, set settled cash to 210 and the first ask to 110. The fixed two-share intent reserves 200, needs 220 at the open and fails with `cash_at_fill` and a 10 USD shortfall. Cash stays 210 throughout. The reference profit is 8 USD and the feasible increment is zero. Removing all quotes instead leaves execution unresolved and the retained fraction null.
+
+## Paired studies
+
+For two execution methods on the same tape, use the optional
+[paired comparison](comparison.md). It preserves the four replay paths and
+charges fixed costs at the close on explicitly supplied dates.

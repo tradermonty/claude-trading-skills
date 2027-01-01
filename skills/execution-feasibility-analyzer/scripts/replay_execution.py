@@ -11,8 +11,9 @@ from decimal import localcontext
 from hashlib import sha256
 from pathlib import Path
 
+from execution_comparison import compare, render_comparison
 from execution_inputs import load_plan, require
-from execution_replay import replay
+from execution_replay import UNRESOLVED, replay
 
 FILL_HEADER = "date,symbol,side,quantity,price,fees,decision_date"
 UNSUPPORTED = ("timestamp_trace", "price_availability", "capacity", "borrow", "financing")
@@ -114,17 +115,8 @@ def _report(plan, digest, paths):
     metrics = {key: path.summary() for key, path in paths.items()}
     ideal = metrics["ideal"]["net_return"] - metrics["ideal_base"]["net_return"]
     realized = metrics["feasible"]["net_return"] - metrics["base"]["net_return"]
-    blockers = {
-        "missing_capacity",
-        "missing_quote",
-        "inconsistent_ideal_sale",
-        "noncausal_sizing",
-        "missing_sizing_price",
-        "execution_too_early",
-        "interest_over_limit",
-    }
     gaps = sorted(
-        {reason for m in metrics.values() for reason in m["reasons"] if reason in blockers}
+        {reason for m in metrics.values() for reason in m["reasons"] if reason in UNRESOLVED}
     )
     comparison = {
         "ideal_increment": ideal,
@@ -183,11 +175,32 @@ def analyze(manifest: Path, out: Path):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--manifest", type=Path)
+    source.add_argument(
+        "--demo", choices=("single", "comparison"), help="Use packaged fictional data"
+    )
+    parser.add_argument("--comparison", type=Path, help="Paired execution scenarios (optional)")
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.demo:
+        if args.comparison is not None:
+            parser.error("--demo cannot be combined with --comparison")
+        assets = Path(__file__).resolve().parents[1] / "assets"
+        args.manifest = assets / "demo.json"
+        if args.demo == "comparison":
+            args.comparison = assets / "comparison.json"
     try:
-        analyze(args.manifest, args.output_dir)
+        if args.comparison is None:
+            analyze(args.manifest, args.output_dir)
+        else:
+            report = compare(args.manifest, args.comparison)
+            out = args.output_dir
+            out.mkdir(parents=True, exist_ok=True)
+            require(not out.is_symlink() and not any(out.iterdir()), "use a fresh output directory")
+            _json(out / "report.json", report)
+            with (out / "report.md").open("x", encoding="utf-8") as stream:
+                stream.write(render_comparison(report))
     except (ValueError, OSError, ArithmeticError, RecursionError) as exc:
         print(f"execution replay failed: {exc}", file=sys.stderr)
         return 2

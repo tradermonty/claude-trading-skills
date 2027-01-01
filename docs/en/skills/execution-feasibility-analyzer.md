@@ -39,10 +39,10 @@ Run from the repository root with Python and a fresh output directory. The examp
 
 ## 3. Quick start
 
-<!-- exec: offline -->
+<!-- exec: offline ci -->
 ```bash
 python3 skills/execution-feasibility-analyzer/scripts/replay_execution.py \
-  --manifest skills/execution-feasibility-analyzer/assets/demo.json \
+  --demo single \
   --output-dir reports/execution-demo
 ```
 
@@ -57,6 +57,25 @@ On January 7 the feasible path spends 200 and retains 800 in cash. Two shares ma
 ## 6. Reading the result
 
 Trace orders and reservations in `events.json`. Compare `feasible.csv`, `base.csv` and the idealized paths. The retained fraction compares incremental returns only when the ideal increment is positive and comparable.
+
+### Compare submission delays and fees
+
+Use the same frozen orders and quotes for each pair. Supply the delays, opening cash, missed order IDs and charge dates separately.
+
+<!-- exec: offline ci -->
+```bash
+python3 skills/execution-feasibility-analyzer/scripts/replay_execution.py \
+  --demo comparison \
+  --output-dir reports/execution-pairs
+```
+
+For local inputs replace `--demo comparison` with `--manifest orders.json --comparison cases.json`. For a single run use just `--manifest orders.json`.
+
+The fictional order is submitted one minute before the open. A 30-second delay gives the same fill and the same ending wealth of USD 1,008. Two outside payments of USD 2 reduce B to USD 1,004. If A misses the order, A ends at USD 1,000 and B finishes ahead. With a 90-second delay B has no eligible quote and its result is unavailable.
+
+In `report.md`, read each observation in order. In `report.json`, compare the original order counts, matched quantities and controls for delay, cash, missed orders and fees. An internal payment reduces cash after that day’s trades. An external one affects participant wealth only. Never deduct embedded costs twice or infer a break-even point between cases.
+
+[Paired input and output rules](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/execution-feasibility-analyzer/references/comparison.md)
 
 ## 7. Good practice
 
