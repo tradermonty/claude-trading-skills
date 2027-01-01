@@ -36,6 +36,16 @@ one exit per ID, including otherwise eligible trades the original account missed
 | `marks.csv` | `date,symbol,close`. Unique positive closing prices for every session from entry through the day before exit. No forward filling. Header only is valid for intraday trades. |
 | `reference.csv` | `date,nav`. Independently calculated positive fixed-policy NAV on every session, in order, including idle days. **Start the final account flat at initial capital** on the last fold date. |
 
+Symbols and sectors are case-insensitive ASCII identifiers. The reader uppercases
+them for exposure limits and mark lookup. It rejects conflicting sectors for a
+symbol and duplicate daily marks after normalization. Signal IDs remain case-sensitive.
+
+A funded exit requires an executable price observable at `exit_at`. The account
+settles that fill then, even when the outcome becomes usable for training later
+at `label_at`. If the price was unavailable at the stated exit, the input does
+not meet this contract. For a zero fill, the hypothetical exit price is used only
+for outcome analysis and eligible training labels. It never revalues another lot.
+
 Feature names use lowercase letters, digits and underscores with an initial letter.
 Enter a numeric value and its actual availability time together or leave both blank.
 Features published after the decision invalidate the study. Do not use revised
@@ -77,8 +87,9 @@ Use `study.json` with exactly the fields in the example.
    on the calibration scores at those cutoffs, fixed for that fold. It can equal
    1×. No policy normalizes against future exposures.
 4. Start separate cash-funded accounts. Process timestamps in order, exits first,
-   then ascending priority and signal ID. Use each event's price for that symbol
-   and prior marks for other open symbols. Use closing marks only after that day's
+   then ascending priority and signal ID. Mark the symbol on each observable entry
+   quote and funded exit. Keep prior marks for other symbols until the next
+   observation. Use closing marks only after that day's
    events. Round shares down after applying stop-risk, remaining open initial risk,
    symbol, sector and all-in entry cash caps. Charge costs once per actual leg.
    A trading block always wins. Account limits constrain new entries. A later gap or
@@ -95,7 +106,8 @@ Use `study.json` with exactly the fields in the example.
 - `plan.json` fingerprints the strategy, configuration and input files. Archive that
   digest outside the study. Editing either a plan or the original files requires a
   new trial. A digest alone cannot prove preregistration or that a holdout was unused.
-- `decisions.csv` contains all policies and IDs, model cutoff date, score, thresholds,
+- `decisions.csv` contains all policies and IDs, decision, exit and label timestamps,
+  model cutoff date, score, thresholds,
   fallback, multiplier, account balance, planned and effective risk, share counts,
   limiting constraint, costs, realized P&L and reference R. The latter outcomes are
   strictly for attribution. For an arithmetic check, use `account_size`, `entry`,
@@ -104,14 +116,28 @@ Use `study.json` with exactly the fields in the example.
   `risk_shares` floor. A blank handoff means skip the check. Final shares can be
   smaller due to cash or concentration limits. Never use a preview as an order.
 - Each `daily_<policy>.csv` gives date, period, cash, NAV, net return, peak open
-  initial risk, peak and closing exposure, two-way turnover and costs. Split by
+  initial risk, peak and closing exposure, two-way turnover and costs. Track the
+  dollar and percentage peaks independently at the open, after each event including
+  fees and after closing marks. These are peaks over observed events only. Split by
   period before charting NAV. Use daily net returns for paired analysis. Do not
   interpret the holdout funding reset as a gain or loss.
 - `results.json` and `report.md` separate completion from evidence. Fold metrics
   use 252 sessions per year, sample volatility, zero risk-free rate and positive
   drawdown magnitude. Undefined ratios are null. Bucket summaries use reference R.
   Mean deployed risk includes zero fills. Compare it separately from exposure and
-  simultaneous open risk.
+  simultaneous open risk. `risk_gap_pct_points` reports Ridge minus each of fixed,
+  rule and matched. Gate each comparison on the absolute gap divided by that
+  control's mean risk. A zero denominator or a gap above `risk_tolerance` makes
+  the comparison inconclusive.
+- `constant_multiplier` checks whether one positive multiplier could have produced
+  every Ridge holdout fill, including fallbacks and misses. For base risk dollars
+  B (`base_risk_dollars`), stop distance d (`risk_per_share`) and q shares, the
+  interval starts at q × d / B, inclusive. It ends at (q + 1) × d / B, exclusive,
+  unless q equals the independent ceiling (`capacity_shares`). A capped fill
+  imposes no upper bound, represented by null. Matching earlier fills preserves
+  cash, NAV and capacity for the next decision. Intersect the intervals exactly
+  before rounding bounds for display. If `feasible` is true, the allocation
+  cannot establish incremental value. Never tune sizing to that holdout range.
 - Resample the same circular blocks of daily returns for Ridge and fixed. Use
   percentile endpoints 2.5% and 97.5% of paired Sharpe differences. Require at
   least two blocks of data and 95% valid draws. The interval is conditional on the

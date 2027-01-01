@@ -205,3 +205,45 @@ def test_exit_loss_can_raise_remaining_risk_before_recovery():
     # Selling 900 BBB shares cuts NAV by 45,000 while AAA still risks 500.
     assert days[0]["open_risk"] == 509
     assert days[0]["open_risk_pct"] == pytest.approx(500 * 100 / 55000)
+
+
+@pytest.mark.parametrize("blocked", [True, False])
+@pytest.mark.parametrize("hypothetical_price", [96, 120])
+def test_unfilled_exit_cannot_mark_another_lot(blocked, hypothetical_price):
+    # A 10% cap leaves no room for a second AAA order, even without a block.
+    missed = dict(
+        BASE,
+        signal_id="skipped",
+        blocked=blocked,
+        decision_at=DAYS[0] + "T15:00:00Z",
+        exit_at=DAYS[0] + "T15:30:00Z",
+        label_at=DAYS[0] + "T19:30:00Z",
+        exit_price=hypothetical_price,
+    )
+    later = dict(SECOND, decision_at=DAYS[0] + "T16:00:00Z")
+    rows, daily = run([BASE, missed, later], {"max_position_pct": 25 if blocked else 10})
+    assert [row["shares"] for row in rows] == [100, 0, 100]
+    assert rows[2]["account_size"] == 100000
+    assert daily[0]["open_risk_pct"] == 1
+
+
+def test_funded_exit_price_is_observable_before_label_matures():
+    filled = dict(
+        BASE,
+        signal_id="filled",
+        decision_at=DAYS[0] + "T15:00:00Z",
+        exit_at=DAYS[0] + "T15:30:00Z",
+        label_at=DAYS[0] + "T19:30:00Z",
+        exit_price=120,
+    )
+    later = dict(SECOND, decision_at=DAYS[0] + "T16:00:00Z")
+    rows, _ = run([BASE, filled, later], {"max_position_pct": 25})
+    # The earlier exit realizes $2,000 and marks the other 100 shares up by $2,000.
+    assert rows[2]["account_size"] == 104000
+    assert rows[2]["shares"] == 104
+
+
+def test_direct_replay_cannot_split_symbol_cap_by_case():
+    alias = dict(SECOND, symbol="aaa", sector="x")
+    rows, _ = run([BASE, alias], {"max_position_pct": 10})
+    assert [row["shares"] for row in rows] == [100, 0]

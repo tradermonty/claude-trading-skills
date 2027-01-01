@@ -39,6 +39,8 @@ python3 skills/adaptive-position-sizer/scripts/adaptive.py evaluate --study skil
 
 Check baseline parity and data coverage first. Compare actual risk, drawdown and paired uncertainty before interpreting net Sharpe. Inspect fallback rows, simultaneous opportunities, higher costs and dependence on the largest winner.
 
+Require comparable mean deployed risk against all three controls, including the simple rule. Check `constant_multiplier.feasible` before attributing an improvement to Ridge. If one fixed multiplier reproduces every holdout fill, retain fixed sizing whenever the evidence is otherwise conclusive.
+
 ## Output Format
 
 Read `report.md` and `results.json` for the decision and reasons. Use `decisions.csv` and dated account series to audit sizes and carry. A forward-test candidate needs independent evaluation. Inconclusive evidence cannot justify a change. This offline experiment issues no orders or live recommendations.

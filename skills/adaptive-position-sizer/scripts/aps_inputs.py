@@ -151,6 +151,12 @@ def timestamp(value):
     return value
 
 
+def _exposure_key(value, name):
+    """Validate raw ASCII before folding symbol and sector aliases."""
+    require(IDENTIFIER.fullmatch(value), f"invalid {name}")
+    return value.upper()
+
+
 def read_signals(files, c):
     columns = SIGNAL + [col for key in c["features"] for col in (key, key + "_at")]
     sessions = set(c["sessions"])
@@ -159,8 +165,9 @@ def read_signals(files, c):
     for s in rows(files["signals.csv"], columns, "signals"):
         sid = s["signal_id"]
         require(sid not in data, "duplicate signal ID")
-        for key in ("signal_id", "symbol", "sector"):
-            require(IDENTIFIER.fullmatch(s[key]), f"invalid {key}")
+        require(IDENTIFIER.fullmatch(sid), "invalid signal_id")
+        for key in ("symbol", "sector"):
+            s[key] = _exposure_key(s[key], key)
         require(sectors.setdefault(s["symbol"], s["sector"]) == s["sector"], "conflicting sector")
         decision = timestamp(s["decision_at"])
         require(decision[:10] in sessions, "decision outside calendar")
@@ -213,7 +220,7 @@ def load_study(folder: Path, plan_path=None):
     dates = {day: i for i, day in enumerate(sessions)}
     marks = {}
     for row in rows(files["marks.csv"], ["date", "symbol", "close"], "marks"):
-        key = row["date"], row["symbol"]
+        key = row["date"], _exposure_key(row["symbol"], "symbol")
         require(key[0] in dates and key not in marks, "invalid or duplicate mark")
         marks[key] = number(row["close"], "close", 0)
         require(marks[key] > 0, "nonpositive mark")

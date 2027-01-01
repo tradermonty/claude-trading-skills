@@ -5,11 +5,13 @@ from __future__ import annotations
 import math
 import random
 from collections import defaultdict
+from fractions import Fraction
 from statistics import fmean, quantiles
 
 from aps_replay import replay
 
-POLICIES = ("fixed", "rule", "matched", "ridge")
+CONTROLS = ("fixed", "rule", "matched")
+POLICIES = (*CONTROLS, "ridge")
 
 
 def sharpe(returns):
@@ -114,7 +116,29 @@ def shuffle(signals, sessions, marks, config, predictions, observed):
     }
 
 
-def decide(metrics, interval, config, coverage, varied):
+def constant_multiplier(rows):
+    """Intersect the exact multiplier intervals that reproduce the holdout book.
+
+    With all preceding fills matched, NAV and the non-multiplier caps are the
+    same at the next decision. At capacity there is no upper bound, even on
+    a tie. A zero fill below capacity still imposes a strict upper bound.
+    """
+    lower, upper = Fraction(0), None
+    for row in rows:
+        step = Fraction(row["risk_per_share"]) / Fraction(row["base_risk_dollars"])
+        shares = row["shares"]
+        lower = max(lower, shares * step)
+        if shares < row["capacity_shares"]:
+            limit = (shares + 1) * step
+            upper = limit if upper is None else min(upper, limit)
+    return {
+        "feasible": upper is None or lower < upper,
+        "lower_inclusive": float(lower),
+        "upper_exclusive": None if upper is None else float(upper),
+    }
+
+
+def decide(metrics, interval, config, coverage, varied, *, constant_feasible=False):
     """Insufficient evidence takes precedence over failure to improve."""
     model = metrics["ridge"]
     problems = []
@@ -130,19 +154,23 @@ def decide(metrics, interval, config, coverage, varied):
         problems.append("low_model_coverage")
     if interval["lower"] is None or any(m["sharpe"] is None for m in metrics.values()):
         problems.append("undefined_inference")
-    for key in ("fixed", "matched"):
-        control = metrics[key]["risk_pct"]
-        if not control or abs(model["risk_pct"] / control - 1) > config["risk_tolerance"]:
+    risk = Fraction(str(model["risk_pct"]))
+    tolerance = Fraction(str(config["risk_tolerance"]))
+    for key in CONTROLS:
+        control = Fraction(str(metrics[key]["risk_pct"]))
+        if not control or abs(risk - control) > control * tolerance:
             problems.append(f"risk_mismatch_{key}")
     if problems:
         return "INCONCLUSIVE", problems
-    if not varied:
+    if constant_feasible:
         problems.append("constant_multiplier")
+    elif not varied:
+        problems.append("insufficient_size_variation")
     if interval["lower"] <= 0:
         problems.append("uncertain_sharpe_gain")
     if model["max_drawdown"] > metrics["fixed"]["max_drawdown"]:
         problems.append("deeper_drawdown")
-    for key in ("fixed", "matched", "rule"):
+    for key in CONTROLS:
         if model["sharpe"] - metrics[key]["sharpe"] <= config["min_sharpe_gain"]:
             problems.append(f"no_increment_over_{key}")
     return ("KEEP_FIXED" if problems else "FORWARD_TEST_CANDIDATE"), problems

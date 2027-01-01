@@ -58,10 +58,14 @@ Check `decisions.csv` for rounding, skipped orders and binding constraints. Comp
 Copy the example outside the repository. In `study.json`, specify session dates, costs, risk limits, model settings and the final holdout before evaluating performance. Save the plan digest separately.
 
 - `signals.csv` records every eligible opportunity, its priority, planned entry and stop, and when each feature became available.
-- `outcomes.csv` separates exit prices and the time outcomes became known from information used at entry.
+- `outcomes.csv` records the price observable at a funded exit (`exit_at`) and when the result becomes usable for training (`label_at`). A missed trade's hypothetical exit never sets the price of another holding.
 - `marks.csv` supplies closing prices for open positions. The intraday example has no overnight holdings, so it needs only the header.
 - `reference.csv` contains the dated account values from the original fixed-risk study. Resolve any mismatch before interpreting a difference.
 
 ## 4. Interpret the result
+
+The runner treats `AAA` and `aaa` as one symbol for limits and closing marks. Sector limits also ignore case. Signal IDs remain case-sensitive.
+
+If mean risk differs from any control by more than the relative tolerance, including the simple rule, the result is `INCONCLUSIVE`. If `constant_multiplier.feasible` is true, one fixed multiplier reproduces all Ridge holdout fills after rounding and caps. That result cannot qualify for forward testing.
 
 Review the paired Sharpe interval, drawdown, costs and sensitivity to removing the largest winner in `results.json`. A completed replay can still favor fixed sizing. Treat an inconclusive comparison as unresolved. A promising result is a candidate for a separate forward test. For an individual share calculation, use [Position Sizer]({{ '/en/skills/position-sizer/' | relative_url }}).

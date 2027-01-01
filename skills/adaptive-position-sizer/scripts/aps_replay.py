@@ -109,12 +109,12 @@ class _Account:
         return value
 
     def exit(self, signal):
-        price = _d(signal["exit_price"])
-        # The price observation is common to all policies, even for a missed fill.
-        self.prices[signal["symbol"]] = price
         position = self.book.pop(signal["signal_id"], None)
         if position is None:
+            # A hypothetical exit is a label, not an observable mark on another lot.
             return
+        price = _d(signal["exit_price"])
+        self.prices[position.symbol] = price
         proceeds = price * position.shares
         fee = self.costs.charge(price, position.shares)
         if self.cash + proceeds < fee:
@@ -127,7 +127,11 @@ class _Account:
         position.row["realized_pnl"] = float(proceeds - fee - position.basis)
 
     def enter(self, signal, multiplier):
-        key, symbol, sector = signal["signal_id"], signal["symbol"], signal["sector"]
+        key, symbol, sector = (
+            signal["signal_id"],
+            signal["symbol"].upper(),
+            signal["sector"].upper(),
+        )
         entry, stop = _d(signal["entry"]), _d(signal["stop"])
         self.prices[symbol] = entry
         nav = self.nav()
@@ -196,6 +200,10 @@ class _Account:
             "risk_shares": risk_shares,
             "rounded_down": budget % distance != 0,
             "shares": shares,
+            # Preserve the exact floor inputs for the fixed-multiplier diagnostic.
+            "base_risk_dollars": str(capacities["base_risk_pct"]),
+            "risk_per_share": str(distance),
+            "capacity_shares": ceiling,
             "base_shares_same_book": base_shares,
             "high_shares_same_book": high_shares,
             "initial_risk": float(initial_risk),
@@ -234,7 +242,7 @@ def _events(signals, sessions):
 
 
 def replay(signals, sessions, marks, config, multipliers, cost_factor=1.0):
-    """Return one decision per opportunity and marked daily results including idle sessions."""
+    """Replay validated signals and canonical (date, uppercase symbol) marks from load_study."""
     events = _events(signals, sessions)
     limits = {
         key: _d(config[key])

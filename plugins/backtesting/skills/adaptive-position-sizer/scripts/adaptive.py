@@ -10,7 +10,15 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import fmean
 
-from aps_evidence import POLICIES, decide, paired_interval, performance, shuffle
+from aps_evidence import (
+    CONTROLS,
+    POLICIES,
+    constant_multiplier,
+    decide,
+    paired_interval,
+    performance,
+    shuffle,
+)
 from aps_inputs import load_study
 from aps_model import predict
 from aps_replay import replay
@@ -64,6 +72,7 @@ def enrich(policy, rows, signals, predictions):
             symbol=signal["symbol"],
             decision_at=signal["decision_at"],
             exit_at=signal["exit_at"],
+            label_at=signal["label_at"],
             reference_net_r=signal["net_r"],
             fold=p["fold"],
             score=p["score"],
@@ -167,7 +176,10 @@ def evaluate(plan, signals, marks, reference):
     active = [row for row in ridge_rows if not row["ridge_fallback"]]
     coverage = len(active) / len(final) if final else 0.0
     interval = paired_interval(runs["fixed"][1][-len(dates) :], runs["ridge"][1][-len(dates) :], c)
-    verdict, reasons = decide(metrics, interval, c, coverage, varied_sizes(active))
+    bounds = constant_multiplier(ridge_rows)
+    verdict, reasons = decide(
+        metrics, interval, c, coverage, varied_sizes(active), constant_feasible=bounds["feasible"]
+    )
     result.update(
         status="COMPLETE" if c["complete_opportunities"] else "CONDITIONAL_ONLY",
         decision=verdict,
@@ -175,10 +187,10 @@ def evaluate(plan, signals, marks, reference):
         folds=folds,
         interval=interval,
         model_coverage=coverage,
+        constant_multiplier=bounds,
         buckets=buckets(final, predictions),
         risk_gap_pct_points={
-            key: metrics["ridge"]["risk_pct"] - metrics[key]["risk_pct"]
-            for key in ("fixed", "matched")
+            key: metrics["ridge"]["risk_pct"] - metrics[key]["risk_pct"] for key in CONTROLS
         },
         shuffle=shuffle(final, dates, marks, c, predictions, metrics["ridge"]["sharpe"]),
         sensitivity=sensitivities(final, dates, marks, c, predictions, ridge_rows),
@@ -215,11 +227,20 @@ def report(result):
             "|---|---:|---:|---:|---:|---:|---:|",
         ]
     )
-    for name, p in result["folds"][result["holdout_start"]].items():
+    holdout = result["folds"][result["holdout_start"]]
+    for name, p in holdout.items():
         lines.append(
             f"| {name} | {show(p['sharpe'])} | {p['max_drawdown']:.2%} | "
             f"{p['cagr']:.2%} | {p['risk_pct']:.3f}% | {p['missed']} | ${p['costs']:.2f} |"
         )
+    bounds = result["constant_multiplier"]
+    if bounds["feasible"] and holdout["ridge"]["signals"] > holdout["ridge"]["missed"]:
+        lines.extend(["", "A single fixed multiplier reproduces every Ridge holdout fill."])
+        lower, upper = bounds["lower_inclusive"], bounds["upper_exclusive"]
+        # An exact nonempty interval can collapse when displayed as floats.
+        if upper is None or lower < upper:
+            limit = "∞" if upper is None else str(upper)
+            lines.append(f"The approximate range is [{lower}, {limit}) for attribution only.")
     ci, sim = result["interval"], result["shuffle"]
     lines.extend(
         [
