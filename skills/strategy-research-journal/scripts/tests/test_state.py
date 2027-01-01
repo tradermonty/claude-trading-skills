@@ -377,3 +377,110 @@ def test_merge_repeated_open_ended_periods():
     last = {"start": "9999-12-31", "end": "9999-12-31"}
     prior = {"start": "2020-01-01", "end": "9999-12-30"}
     assert merge_periods([last, prior, last]) == [{"start": prior["start"], "end": last["end"]}]
+
+
+@pytest.mark.parametrize("family", [None, jf.FAMILY, "f2"])
+def test_question_scope_across_corrections_and_resolution(tmp_path, family):
+    other = jf.ev("family_declared", {"family_id": "f2", "name": "Reversal", "mechanism": "bounce"})
+    shared = {"question_id": "q1", "text": "Which costs?"}
+    local = {"question_id": "q2", "text": "Which universe?", "target_id": jf.HYP}
+    jdir = make(
+        tmp_path,
+        [
+            other,
+            jf.ev("question_opened", shared, "ev-global"),
+            jf.ev("question_opened", local, "ev-local"),
+        ],
+    )
+    before = snap(jdir, family=family)
+    assert before["next_question"]["detail"] == "q1"
+    expected = ["ev-global"] if family == "f2" else ["ev-global", "ev-local"]
+    assert [e["event_id"] for e in before["timeline"] if e["type"] == "question_opened"] == expected
+
+    put(
+        jdir,
+        jf.ev(
+            "question_opened",
+            dict(shared, text="Which fees apply?"),
+            "ev-global-fix",
+            supersedes="ev-global",
+            correction_reason="Clarify costs",
+        ),
+        jf.ev(
+            "question_opened",
+            dict(local, text="Which equity universe?"),
+            "ev-local-fix",
+            supersedes="ev-local",
+            correction_reason="Clarify universe",
+        ),
+        jf.ev("question_resolved", {"question_id": "q1", "resolution": "All fees"}, "ev-answer"),
+    )
+    after = snap(jdir, family=family)
+    fixes = [event_id + "-fix" for event_id in expected]
+    assert [e["event_id"] for e in after["corrections"]] == fixes
+    assert [
+        e["event_id"] for e in after["timeline"] if e["type"].startswith("question_")
+    ] == expected + fixes + ["ev-answer"]
+    if family == "f2":
+        assert after["next_question"]["code"] != "open_question"
+    else:
+        assert after["next_question"]["detail"] == "q2"
+
+    historical = snap(jdir, family=family, as_of=before["as_of"])
+    for key in ("timeline", "corrections", "next_question"):
+        assert historical[key] == before[key]
+
+
+def test_open_question_query_respects_family_scope(tmp_path):
+    jdir = make(
+        tmp_path,
+        [
+            jf.ev(
+                "family_declared", {"family_id": "f2", "name": "Reversal", "mechanism": "bounce"}
+            ),
+            jf.ev("question_opened", {"question_id": "q1", "text": "Which fees?"}),
+            jf.ev(
+                "question_opened", {"question_id": "q2", "text": "Which data?", "target_id": "f2"}
+            ),
+        ],
+    )
+    journal = store.read_journal(jdir)
+    for family, expected in ((None, ["q1", "q2"]), (jf.FAMILY, ["q1"]), ("f2", ["q1", "q2"])):
+        result = views.run_query(journal, family=family, open_questions=True)
+        assert [q["question_id"] for q in result["open_questions"]] == expected
+
+
+def test_question_made_global_keeps_earlier_targeted_text_scoped(tmp_path):
+    jdir = make(
+        tmp_path,
+        [
+            jf.ev(
+                "family_declared", {"family_id": "f2", "name": "Reversal", "mechanism": "bounce"}
+            ),
+            jf.ev("note", {"note_id": "n1", "text": "Research note", "target_id": jf.HYP}),
+            jf.ev(
+                "question_opened",
+                {"question_id": "q1", "text": "Check note", "target_id": "n1"},
+                "ev-local",
+            ),
+        ],
+    )
+    before = snap(jdir, family="f2")
+    put(
+        jdir,
+        jf.ev(
+            "question_opened",
+            {"question_id": "q1", "text": "Check fees"},
+            "ev-shared",
+            supersedes="ev-local",
+            correction_reason="Applies to all families",
+        ),
+    )
+    other = snap(jdir, family="f2")
+    assert other["next_question"]["detail"] == "q1"
+    assert [e["event_id"] for e in other["timeline"] if e["type"] == "question_opened"] == [
+        "ev-shared"
+    ]
+    assert [e["event_id"] for e in other["corrections"]] == ["ev-shared"]
+    assert not {"journal_initialized", "note"} & {e["type"] for e in other["timeline"]}
+    assert snap(jdir, family="f2", as_of=before["as_of"])["timeline"] == before["timeline"]

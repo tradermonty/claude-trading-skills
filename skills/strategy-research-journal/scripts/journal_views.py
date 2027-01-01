@@ -660,20 +660,29 @@ def _first(items):
     return items[0] if items else None
 
 
+def _in_scope(state, ident, scope):
+    """Questions without a family, including their answers, belong in every scope."""
+    if scope is None:
+        return True
+    related = state.families_of(ident)
+    if related:
+        return not related.isdisjoint(scope)
+    return state.ents[ident]["kind"] in ("question", "resolution")
+
+
+def _open_questions(state, scope):
+    done = {r["payload"]["question_id"] for r in state.of_kind("resolution")}
+    return [
+        q
+        for q in state.of_kind("question")
+        if q["id"] not in done and _in_scope(state, q["id"], scope)
+    ]
+
+
 def next_question(view, families, findings, blockers):
     state = view.state
     scope = {f["family_id"] for f in families}
-
-    def in_scope(ident):
-        related = state.families_of(ident)
-        return not related or bool(related & scope)
-
-    open_q = [
-        q
-        for q in state.of_kind("question")
-        if in_scope(q["id"])
-        and not any(r["payload"]["question_id"] == q["id"] for r in state.of_kind("resolution"))
-    ]
+    open_q = _open_questions(state, scope)
     contaminated = [
         f
         for f in findings
@@ -683,7 +692,7 @@ def next_question(view, families, findings, blockers):
     legacy = [
         r
         for r in effective_rejections(state)
-        if r["payload"]["category"] == "legacy_unrecorded" and in_scope(r["id"])
+        if r["payload"]["category"] == "legacy_unrecorded" and _in_scope(state, r["id"], scope)
     ]
     candidates = {
         "integrity": "torn_tail" if view.journal.torn else None,
@@ -745,13 +754,27 @@ def _backdated(rec) -> bool:
     return delta.total_seconds() > 24 * 3600
 
 
+def _event_in_scope(state, ev, rec, family_id):
+    if family_id is None:
+        return True
+    if not _in_scope(state, rec["entity"], {family_id}):
+        return False
+    # A correction may broaden a question's scope. Keep the earlier targeted
+    # text and correction reasons within the scope of their original target.
+    if rec["superseded_by"] and ev["type"] in ("question_opened", "question_resolved"):
+        target = ev["payload"].get("target_id") or ev["payload"].get("question_id")
+        related = state.families_of(target)
+        return not related or family_id in related
+    return True
+
+
 def _timeline(view, family_id):
     state = view.state
     out = []
     for ev in view.events[: view.last_seq]:
         rec = state.events[ev["event_id"]]
         entity = rec["entity"]
-        if family_id and family_id not in state.families_of(entity or ""):
+        if not _event_in_scope(state, ev, rec, family_id):
             continue
         out.append(
             {
@@ -781,7 +804,7 @@ def _corrections(view, family_id):
         if ev["supersedes"] is None:
             continue
         rec = state.events[ev["event_id"]]
-        if family_id and family_id not in state.families_of(rec["entity"] or ""):
+        if not _event_in_scope(state, ev, rec, family_id):
             continue
         out.append(
             {
@@ -923,7 +946,7 @@ def run_query(
         out["legacy_unrecorded"] = [r for r in items if r["category"] == "legacy_unrecorded"]
     elif open_questions:
         out["query"] = "open_questions"
-        done = {r["payload"]["question_id"] for r in state.of_kind("resolution")}
+        scope = {fam_scope} if fam_scope is not None else None
         out["open_questions"] = [
             {
                 "question_id": q["id"],
@@ -931,8 +954,7 @@ def run_query(
                 "target_id": q["payload"].get("target_id"),
                 "recorded_at": q["recorded_at"],
             }
-            for q in state.of_kind("question")
-            if q["id"] not in done
+            for q in _open_questions(state, scope)
         ]
     elif trial:
         out["query"] = "trial"
