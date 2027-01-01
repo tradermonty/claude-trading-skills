@@ -185,3 +185,23 @@ def test_exit_fees_cannot_borrow_cash_against_another_position():
                 "fee_per_order": 1,
             },
         )
+
+
+def test_peak_open_risk_uses_closing_equity_on_the_same_day():
+    held = dict(BASE, exit_at=DAYS[1] + "T14:30:00Z")
+    _, days = run([held], marks={(DAYS[0], "AAA"): 96})
+    assert days[0]["nav"] == 99600
+    assert days[0]["open_risk_pct"] == pytest.approx(500 * 100 / 99600)
+
+
+def test_peak_open_risk_includes_entry_fee_before_same_day_exit():
+    _, days = run([BASE], {"fee_per_order": 10})
+    assert days[0]["open_risk_pct"] == pytest.approx(500 * 100 / 99990)
+
+
+def test_exit_loss_can_raise_remaining_risk_before_recovery():
+    early = dict(SECOND, stop=99.99, exit_price=50, exit_at=DAYS[0] + "T16:00:00Z")
+    _, days = run([BASE, early])
+    # Selling 900 BBB shares cuts NAV by 45,000 while AAA still risks 500.
+    assert days[0]["open_risk"] == 509
+    assert days[0]["open_risk_pct"] == pytest.approx(500 * 100 / 55000)

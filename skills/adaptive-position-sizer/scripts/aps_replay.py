@@ -207,7 +207,7 @@ class _Account:
         }
         if shares:
             self.book[key] = _Position(symbol, sector, shares, amount + fee, initial_risk, fee, row)
-        return row, self.heat * 100 / nav
+        return row
 
     def close(self, day, marks):
         for symbol in {position.symbol for position in self.book.values()}:
@@ -257,12 +257,14 @@ def replay(signals, sessions, marks, config, multipliers, cost_factor=1.0):
             peak_exposure = account.exposure() * 100 / opening
             for _, entering, _, key, signal in sorted(events[day]):
                 if entering:
-                    row, heat_pct = account.enter(signal, multipliers[key])
-                    decisions.append(row)
-                    peak, peak_pct = max(peak, account.heat), max(peak_pct, heat_pct)
+                    decisions.append(account.enter(signal, multipliers[key]))
                 else:
                     account.exit(signal)
-                peak_exposure = max(peak_exposure, account.exposure() * 100 / account.nav())
+                # Fees and realized losses can raise the ratio even as dollar risk falls.
+                nav = account.nav()
+                peak = max(peak, account.heat)
+                peak_pct = max(peak_pct, account.heat * 100 / nav)
+                peak_exposure = max(peak_exposure, account.exposure() * 100 / nav)
             closing = account.close(day, marks)
             daily.append(
                 {
@@ -271,7 +273,7 @@ def replay(signals, sessions, marks, config, multipliers, cost_factor=1.0):
                     "cash": float(account.cash),
                     "net_return": float(closing / opening - 1),
                     "open_risk": float(peak),
-                    "open_risk_pct": float(peak_pct),
+                    "open_risk_pct": float(max(peak_pct, account.heat * 100 / closing)),
                     "exposure_pct": float(account.exposure() * 100 / closing),
                     "peak_exposure_pct": float(
                         max(peak_exposure, account.exposure() * 100 / closing)
