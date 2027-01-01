@@ -264,6 +264,19 @@ def manual_postmortem(signals_file, signal_id, exit_price, exit_date, outcome_no
     return record
 
 
+def _parse_signal_date(value, location: str = "row") -> Optional[datetime]:
+    """Use the same row-level date checks for batch recording and --list-ready."""
+    if not isinstance(value, str):
+        reason = "signal_date must be a date string (YYYY-MM-DD)"
+    else:
+        try:
+            return datetime.strptime(value, "%Y-%m-%d")
+        except ValueError:
+            reason = "Invalid signal date (expected YYYY-MM-DD)"
+    print(f"Warning: {reason}; {location} skipped", file=sys.stderr)
+    return None
+
+
 def process_signal(
     signal: dict,
     holding_periods: list,
@@ -293,15 +306,8 @@ def process_signal(
         return None
 
     # Calculate date range for price fetching
-    if not isinstance(signal_date, str):
-        print(
-            "Warning: signal_date must be a date string (YYYY-MM-DD); row skipped", file=sys.stderr
-        )
-        return None
-    try:
-        sig_dt = datetime.strptime(signal_date, "%Y-%m-%d")
-    except ValueError:
-        print(f"Warning: Invalid signal date: {signal_date}", file=sys.stderr)
+    sig_dt = _parse_signal_date(signal_date)
+    if sig_dt is None:
         return None
 
     if not holding_periods or any(type(p) is not int or p <= 0 for p in holding_periods):
@@ -375,19 +381,25 @@ def list_ready_signals(signals_dir: str, min_days: int = 5) -> list:
 
     for json_file in signals_path.glob("*.json"):
         try:
-            with open(json_file) as f:
+            with open(json_file, encoding="utf-8") as f:
                 data = json.load(f)
-
-            signals = data if isinstance(data, list) else data.get("signals", [])
-
-            for signal in signals:
-                signal_date = signal.get("signal_date", "")
-                if signal_date:
-                    sig_dt = datetime.strptime(signal_date, "%Y-%m-%d")
-                    if sig_dt <= cutoff_date:
-                        ready.append(signal)
-        except (json.JSONDecodeError, KeyError) as e:
+        except (OSError, UnicodeError, json.JSONDecodeError) as e:
             print(f"Warning: Error reading {json_file}: {e}", file=sys.stderr)
+            continue
+
+        signals = data.get("signals", []) if isinstance(data, dict) else data
+        if not isinstance(signals, list):
+            print(f"Warning: Expected a signal list in {json_file}; file skipped", file=sys.stderr)
+            continue
+
+        for row, signal in enumerate(signals, start=1):
+            location = f"{json_file.name} row {row}"
+            if not isinstance(signal, dict):
+                print(f"Warning: Expected a signal object; {location} skipped", file=sys.stderr)
+                continue
+            sig_dt = _parse_signal_date(signal.get("signal_date"), location)
+            if sig_dt is not None and sig_dt <= cutoff_date:
+                ready.append(signal)
 
     return ready
 

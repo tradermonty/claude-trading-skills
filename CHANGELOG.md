@@ -4,7 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
-- `signal-postmortem` skips rows with a numeric signal date instead of stopping before the batch summary is written.
+- `signal-postmortem` skips invalid signal dates when recording a batch or listing ready signals. The batch summary is still written, and `--list-ready` identifies the file and row so you can correct the input. (#1415)
 
 - `trade-signal-monitor` — A delayed ranking can no longer keep a symbol active past a newer market data deadline, including after a restart. (#1409)
 - `edge-candidate-agent` — Same-day news reactions for one symbol now get separate research tickets, including ties. The first ticket keeps its ID. Later tickets use suffixes such as `_2` and `_3` in both the daily report and the coverage audit. (#1413)

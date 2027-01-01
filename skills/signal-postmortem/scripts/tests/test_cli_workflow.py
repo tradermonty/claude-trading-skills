@@ -302,6 +302,44 @@ def test_list_ready_uses_fixed_cutoff_and_does_not_record(monkeypatch, tmp_path,
     assert not list(output.rglob("*.json"))
 
 
+@pytest.mark.parametrize("bad_date", [20260901, "2026-02-30", True, ["2026-09-01"], None])
+def test_list_ready_skips_bad_dates_and_continues_in_same_file(
+    monkeypatch, tmp_path, capsys, bad_date
+):
+    source = tmp_path / "signals"
+    rows = [signal(0), signal(1, signal_date=bad_date), signal(2)]
+    write_json(source / "mixed.json", {"signals": rows})
+    output = tmp_path / "reports"
+
+    cli(monkeypatch, recorder, "--list-ready", "--signals-dir", source, "--output-dir", output)
+
+    captured = capsys.readouterr()
+    assert "Found 2 signals" in captured.out
+    assert "sig_0:" in captured.out and "sig_2:" in captured.out
+    assert "sig_1:" not in captured.out
+    assert "Warning:" in captured.err and "mixed.json" in captured.err and "row 2" in captured.err
+    assert read_json(source / "mixed.json") == {"signals": rows}
+    assert not list(output.rglob("*.json"))
+
+
+def test_list_ready_skips_malformed_rows_and_files(monkeypatch, tmp_path, capsys):
+    source = tmp_path / "signals"
+    write_json(source / "invalid.json", {"signals": None})
+    write_json(source / "scalar.json", 20260901)
+    (source / "broken.json").write_bytes(b"\xff")
+    write_json(source / "rows.json", [None, signal(3), signal(4, signal_date=20260901)])
+    output = tmp_path / "reports"
+
+    cli(monkeypatch, recorder, "--list-ready", "--signals-dir", source, "--output-dir", output)
+
+    captured = capsys.readouterr()
+    assert "sig_3:" in captured.out and "sig_4:" not in captured.out
+    assert "broken.json" in captured.err
+    assert "invalid.json" in captured.err and "scalar.json" in captured.err
+    assert "rows.json" in captured.err and "row 1" in captured.err and "row 3" in captured.err
+    assert not list(output.rglob("*.json"))
+
+
 @pytest.mark.parametrize(
     "args,message",
     [
