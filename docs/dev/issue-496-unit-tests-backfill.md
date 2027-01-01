@@ -1,10 +1,43 @@
 # Production unit-test evidence for issue #496
 
-## Assessment on 2026-12-19
+## Assessment on 2027-01-01
+
+The production index has 64 skills. The 61 with executable helpers now have
+18 unit-test passes and 43 documented gaps. The three knowledge skills have
+no executable helpers. The earlier inventory predates the promotion of
+`trade-performance-coach` and the reset of `edge-candidate-agent`.
+
+The two reviews used the fixtures at `e81bdfc7` and the matrix rows on
+Python 3.12.16. The [baseline](production-verification-baseline.yaml) records
+the full commit and fingerprints.
+
+| Skill | Tests passed | Evidence in the skill's own tests |
+|---|---:|---|
+| kanchi-dividend-review-monitor | 51 | `test_saved_queue_matches_schema_and_preserves_gaps` reads the actual queue. It checks all four statuses, the bundled schema, the missing period and the sign of the payout. Invalid ticker identities and an overflowing ratio leave both previous files intact. |
+| kanchi-dividend-us-tax-accounting | 42 | `test_cli_writes_boundary_classifications_and_unknown_days` reads all seven columns from disk, checks the stock and REIT mappings and distinguishes missing holding days. An invalid later holding leaves the previous sheet intact. |
+
+Run both commands for each ID above to reproduce the tests offline.
+
+```bash
+python scripts/ci_test_matrix.py install --check SKILL_ID
+python scripts/ci_test_matrix.py run SKILL_ID
+```
+
+The separate instruction review covered both Kanchi commands, all four
+documented `drawdown-circuit-breaker` examples and the `scenario-analyzer`
+agent handoff. The scenario checks use local instructions and fixtures only.
+Seven of the 38 production skills referenced by workflows now have an
+instruction pass. The review also covered the Kanchi monitor's security
+checklist after the CLI changes. Of the 26 skills that read API keys,
+13 still lack a security pass. The collector tracks two more skills with
+declared integrations and no credential reader. The monitor passed and
+`edge-candidate-agent` remains unverified.
+
+## Historical assessment on 2026-12-19
 
 At `f081990fb2c65bd2a823ad5dc7addb09e3fd2f86`, 60 of 63 production skills had
 executable helpers. Four additional skills met the unit-test criteria. The index
-now records **16 passed, 44 not verified and 3 not applicable**. The twelve prior
+then recorded **16 passed, 44 not verified and 3 not applicable**. The twelve prior
 passes retain their original assessment history. The input fingerprints introduced
 here track future changes from this revision. They do not renew past assessments.
 
@@ -50,7 +83,7 @@ refer to the skill's `scripts/tests/` directory unless a repository path is give
 | technical-analyst | `test_check_weekly_price_action.py` checks required fields and lookbacks. `test_generated_transport.py` and `test_price_bars_contract.py` cover retry exhaustion, redaction, missing prices and ordering. |
 | trader-memory-core | `test_export_memory_positions.py` and `test_issue847_index_consistency.py` check snapshot contents, remaining quantities after trims and rejection of inconsistent records. |
 
-### Remaining unit-test evidence
+## Remaining unit-test evidence
 
 Run `python3 scripts/backfill_unit_tests_evidence.py --skip-run` to inspect the
 candidate mappings. A missing name match can mean indirect coverage, and a missing
@@ -68,6 +101,7 @@ still needs verification. It makes no claim that those tests failed or are absen
 | dual-axis-skill-reviewer | Confirm the produced output schema in local fixtures. |
 | earnings-calendar | Confirm the produced output schema in local fixtures. |
 | economic-calendar-fetcher | Confirm the produced output schema in local fixtures. |
+| edge-candidate-agent | Reassess the ticket writer and selection coverage audit together. Confirm distinct same-symbol exports and reconcile file counts with the daily report. |
 | edge-concept-synthesizer | Confirm the produced output schema in local fixtures. Confirm failure handling on invalid input. |
 | edge-hint-extractor | Confirm the produced output schema in local fixtures. |
 | edge-pipeline-orchestrator | Confirm the produced output schema in local fixtures. |
@@ -78,9 +112,7 @@ still needs verification. It makes no claim that those tests failed or are absen
 | ftd-detector | Confirm the produced output schema in local fixtures. |
 | ibd-distribution-day-monitor | Confirm the produced output schema in local fixtures. |
 | institutional-flow-tracker | Confirm coverage of track_institution_portfolio.py. A name match cannot establish the behavior of a placeholder. |
-| kanchi-dividend-review-monitor | Confirm the produced output schema in local fixtures. |
 | kanchi-dividend-sop | Map tests to `thresholds.py`. Confirm the produced output schema in local fixtures. |
-| kanchi-dividend-us-tax-accounting | Check every emitted CSV header and column mapping in the planning sheet. |
 | market-environment-analysis | Confirm the produced output schema in local fixtures. |
 | market-top-detector | Map tests to `price_bar_utils.py`. Confirm the produced output schema in local fixtures. |
 | news-reaction-failure-analyzer | Reassess the generated transport and provenance helper after the #495 migration. The prior unit evidence predates that work. |

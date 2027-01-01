@@ -346,15 +346,15 @@ skills:
   profile: executable_workflow_trading
   overrides:
     instruction_contract:
-      value: not_verified
-      rationale: "The break-even sentence in circuit_breaker_framework.md changed after this assessment, and the documented CLI checks have not been repeated since. The previous evidence below is historical."
+      value: passed
+      rationale: "The four documented commands produce schema-valid decisions. Verified defaults, config precedence, ET cutoffs, session dates, exit codes and the halt on partial state. The loss, break-even, loss fixture confirms that a flat terminal result ends the streak."
       evidence:
-      - assessed_commit: 7127957cba316779e802dd9a7df0c1337d868899  # pragma: allowlist secret
-      - assessed_date: '2026-12-22'
-      - inputs_sha256: 28ead4301dc1c9993306c261fff2edb5c99844a39f55914464c2f33fe54cf8e4  # pragma: allowlist secret
-      - reviewed: "skills/drawdown-circuit-breaker/SKILL.md and references/circuit_breaker_framework.md against scripts/check_circuit_breaker.py, scripts/tests/test_instruction_contract.py and references/circuit-breaker-decision.schema.json under the same skill"
-      - command: python3 scripts/ci_test_matrix.py install --check drawdown-circuit-breaker && python3 scripts/ci_test_matrix.py run drawdown-circuit-breaker
-      - result: "Both commands exited 0 with Python 3.11.15. 134 tests passed, none skipped."
+      - assessed_commit: e81bdfc7f908ffedd5e34e62a4348c7647b3d08b  # pragma: allowlist secret
+      - assessed_date: '2027-01-01'
+      - inputs_sha256: 8be9fb7197f6962fcd22e73128e6c3d6cfe228ad8bb38d4d1bbab94ba23d4678  # pragma: allowlist secret
+      - reviewed: "skills/drawdown-circuit-breaker/SKILL.md and references/circuit_breaker_framework.md against scripts/check_circuit_breaker.py, scripts/tests/test_check_circuit_breaker.py, scripts/tests/test_instruction_contract.py and references/circuit-breaker-decision.schema.json under the same skill"
+      - command: "python scripts/ci_test_matrix.py install --check drawdown-circuit-breaker && python scripts/ci_test_matrix.py run drawdown-circuit-breaker"
+      - result: "134 passed on Python 3.12.16, exit 0. No skips."
     unit_tests:
       value: passed
       rationale: "CLI e2e asserts the persisted JSON decision and required keys from check_circuit_breaker.py, inclusive loss limits, and a halt on malformed YAML. Extreme thresholds publish no report. _market_calendar.py covers holidays, early closes, session boundaries and provider failure."
@@ -495,29 +495,38 @@ skills:
 - id: kanchi-dividend-review-monitor
   profile: executable_workflow_trading
   overrides:
+    unit_tests:
+      value: passed
+      rationale: "Single executable script build_review_queue.py has local CLI tests for all four statuses, JSON schema validation on disk, the T2 history gap and sign boundary, and failed batches preserving previous JSON and Markdown reports."
+      evidence:
+      - assessed_commit: d4b492708e8f1329cb1384ad0d4b59587d35a7ee  # pragma: allowlist secret
+      - assessed_date: '2027-01-01'
+      - inputs_sha256: 48b3c23eed0d350c1480dd0e91d3fa58144c1b472d94c2b0509bc227e5d9f8ed  # pragma: allowlist secret
+      - command: "python -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests"
+      - result: "52 passed on Python 3.11.15, exit 0. No skips."
+      - tests: "skills/kanchi-dividend-review-monitor/scripts/tests/test_build_review_queue.py"
     instruction_contract:
       value: passed
-      rationale: "The dividend triage trigger, local holdings input, partial data caveats, T1-T6 rules, paired output paths, failure exits and manual handoff match the CLI. The bundled review queue schema covers summary, status (OK/INSUFFICIENT_DATA/WARN/REVIEW), NOT_EVALUATED findings, actions and evidence; missing or non-finite trigger inputs keep a holding out of OK and negative dividends_paid is normalized to its magnitude. T4 ignores non-text items and preserves the existing missing-text reason. T5 requires nonblank trend strings. Invalid top-level and holding shapes fail before report creation. An unexpectedly empty portfolio requires an operator check."
+      rationale: "The local holdings instructions, T1-T6 triggers, partial data behavior, dated paths and manual review handoff match the queue CLI and referenced schema. Invalid identities and overflowing ratios stop publication. A missing list still requires the documented operator check."
       evidence:
-      - assessed_commit: b0f89fef0c0f267d01f3ea018f88116c6f5540b6  # pragma: allowlist secret
-      - assessed_date: '2026-12-22'
-      - inputs_sha256: cbc33fba518e43152031bbc869c1bdd68bfda4f625de73cbcb90ffd437f16fb9  # pragma: allowlist secret
+      - assessed_commit: d4b492708e8f1329cb1384ad0d4b59587d35a7ee  # pragma: allowlist secret
+      - assessed_date: '2027-01-01'
+      - inputs_sha256: eb6f91b463428f1090fd6595e40bebde94d715245342dfd6e61b384ba227a34c  # pragma: allowlist secret
       - reviewed: "skills/kanchi-dividend-review-monitor/SKILL.md against scripts/build_review_queue.py, references/input-schema.md, references/trigger-matrix.md and references/review-queue.schema.json under the same skill"
-      - command: python3 -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/kanchi-dividend-us-tax-accounting/scripts/tests skills/position-sizer/scripts/tests scripts/tests/test_kanchi_instruction_contract.py
-      - result: "283 passed on Python 3.12.10 with pytest 9.2.0, exit 0."
+      - command: "python -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/kanchi-dividend-us-tax-accounting/scripts/tests scripts/tests/test_kanchi_instruction_contract.py"
+      - result: "98 passed on Python 3.11.15, exit 0. No skips."
     security_review:
       value: passed
-      rationale: "Malformed JSON and non-object holdings fail before writing, with the holding index instead of its contents. Local JSON input only, standard library dependencies, no credential reader, network, or shell. Canonical dates are validated before forming default filenames. The operator controls output paths. T2 and T3 keep gaps without emitting raw filing text. Holdings and generated reports remain private operator data. Dependency declarations checked."
+      rationale: "Reviewed the local JSON boundary. Bad holding shapes, missing or unencodable ticker identities and non-finite report values stop publication. Row diagnostics omit holding contents. No network, credential access or shell calls. Only canonical dates form default filenames, and explicit paths are operator inputs. Reports contain private holdings. Runtime dependencies are standard library only."
       evidence:
-      - inputs_sha256: cbc33fba518e43152031bbc869c1bdd68bfda4f625de73cbcb90ffd437f16fb9  # pragma: allowlist secret
-      - reviewer: OpenAI Codex
-      - assessed_commit: b0f89fef0c0f267d01f3ea018f88116c6f5540b6  # pragma: allowlist secret
-      - assessed_date: '2026-12-22'
-      - reviewed_files: "Under skills/kanchi-dividend-review-monitor/ including requirements.txt, scripts/build_review_queue.py"
-      - checklist: docs/dev/security-review-checklist.md
-      - collector: python scripts/backfill_security_review.py --skill kanchi-dividend-review-monitor --reviewer-confirmed kanchi-dividend-review-monitor --assessed-commit b0f89fef0c0f267d01f3ea018f88116c6f5540b6  # pragma: allowlist secret
-      - checks: python scripts/check_skill_deps.py check (exit 0) and python -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests (44 passed)
-      - transport_tests: "Not applicable. The local standard-library CLI makes no network requests."
+      - assessed_commit: d4b492708e8f1329cb1384ad0d4b59587d35a7ee  # pragma: allowlist secret
+      - assessed_date: '2027-01-01'
+      - inputs_sha256: eb6f91b463428f1090fd6595e40bebde94d715245342dfd6e61b384ba227a34c  # pragma: allowlist secret
+      - reviewer: "OpenAI Codex"
+      - reviewed_files: "Under skills/kanchi-dividend-review-monitor/: requirements.txt, scripts/build_review_queue.py, SKILL.md, references/input-schema.md, references/trigger-matrix.md, references/review-queue.schema.json and scripts/tests/test_build_review_queue.py"
+      - checklist: "docs/dev/security-review-checklist.md"
+      - collector: "python scripts/backfill_security_review.py --skill kanchi-dividend-review-monitor --reviewer-confirmed kanchi-dividend-review-monitor --assessed-commit d4b492708e8f1329cb1384ad0d4b59587d35a7ee"  # pragma: allowlist secret
+      - checks: "Mechanical checks clean. No network calls. python scripts/check_skill_deps.py check exited 0. All 52 local tests passed, including preservation of both reports on invalid UTF-8."
 - id: kanchi-dividend-sop
   profile: executable_workflow_trading
   overrides:
@@ -530,16 +539,26 @@ skills:
 - id: kanchi-dividend-us-tax-accounting
   profile: executable_workflow_trading
   overrides:
+    unit_tests:
+      value: passed
+      rationale: "Single executable script build_tax_planning_sheet.py writes a seven-column CSV schema. Local tests check all header names and cell mappings, both holding-period boundaries, unknown days, matching Markdown and rejection of a malformed later row without replacing a previous sheet."
+      evidence:
+      - assessed_commit: e81bdfc7f908ffedd5e34e62a4348c7647b3d08b  # pragma: allowlist secret
+      - assessed_date: '2027-01-01'
+      - inputs_sha256: 642668736cc1c87fbe31532462b23dc88baebfa655f13a26a4ded59dc8ec8d3d  # pragma: allowlist secret
+      - command: "python scripts/ci_test_matrix.py install --check kanchi-dividend-us-tax-accounting && python scripts/ci_test_matrix.py run kanchi-dividend-us-tax-accounting"
+      - result: "42 passed on Python 3.12.16, exit 0. No skips."
+      - tests: "skills/kanchi-dividend-us-tax-accounting/scripts/tests/test_build_tax_planning_sheet.py"
     instruction_contract:
       value: passed
-      rationale: "The annual planning trigger, local holdings prerequisite, as-of date, CLI flags, failure exits and CSV and Markdown handoff match the generator. The annual memo is separate. No JSON or YAML output is produced. This checks the interface only, with no tax or financial correctness claim."
+      rationale: "Checked the annual planning trigger, local holdings input, CLI flags, date-specific paths, failure exits and handling of missing holding days. CSV and Markdown are the only CLI outputs. The annual memo is separate. This review covers the interface only."
       evidence:
-      - assessed_commit: fefef046c241db31938fd9b60a8d84fb0c40c906  # pragma: allowlist secret
-      - assessed_date: '2026-12-25'
-      - inputs_sha256: 930fc6291e5715662c685b8f3e2f6f5f40f958664cc3f3b029cd8f80dfc2b7ed  # pragma: allowlist secret
-      - reviewed: "Only the Japan guide cross-link changed since the prior assessment. Rechecked SKILL.md against scripts/build_tax_planning_sheet.py and references/input-schema.md under skills/kanchi-dividend-us-tax-accounting."
-      - command: python3 -m pytest -q skills/kanchi-dividend-us-tax-accounting/scripts/tests scripts/tests/test_kanchi_instruction_contract.py
-      - result: "46 passed on Python 3.12.10, exit 0."
+      - assessed_commit: e81bdfc7f908ffedd5e34e62a4348c7647b3d08b  # pragma: allowlist secret
+      - assessed_date: '2027-01-01'
+      - inputs_sha256: aa979be2bbfb433640878cfbddccf70b080c8065467d481f056683752fb12a9b  # pragma: allowlist secret
+      - reviewed: "skills/kanchi-dividend-us-tax-accounting/SKILL.md against scripts/build_tax_planning_sheet.py and references/input-schema.md under the same skill"
+      - command: "python -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/kanchi-dividend-us-tax-accounting/scripts/tests scripts/tests/test_kanchi_instruction_contract.py"
+      - result: "97 passed on Python 3.12.16, exit 0. No skips."
 - id: macro-regime-detector
   profile: executable_workflow_trading
   overrides:
@@ -778,6 +797,16 @@ skills:
 - id: scenario-analyzer
   profile: knowledge_standalone_trading
   overrides:
+    instruction_contract:
+      value: passed
+      rationale: "Reviewed the headline trigger, required tools, analyst and reviewer order, missing sources, invalid scenario weights, write failures and collision handling. The orchestrator saves one English Markdown report with the company lists and second opinion. There is no Python CLI or separate JSON or YAML output. Offline checks cover instructions, not live search or agent execution."
+      evidence:
+      - assessed_commit: e81bdfc7f908ffedd5e34e62a4348c7647b3d08b  # pragma: allowlist secret
+      - assessed_date: '2027-01-01'
+      - inputs_sha256: c71e9b2490b0df20d847402526e149fbf0cf4878df157d3f86c660b3790a706f  # pragma: allowlist secret
+      - reviewed: "skills/scenario-analyzer/SKILL.md and its three reference paths, commands/scenario-analyzer.md, agents/scenario-analyst.md, agents/strategy-reviewer.md, skills-index.yaml and workflows/multi-asset-opportunity-daily.yaml"
+      - command: "python scripts/ci_test_matrix.py install --check scenario-analyzer && python scripts/ci_test_matrix.py run scenario-analyzer"
+      - result: "6 passed on Python 3.12.16, exit 0. No skips."
     workflow_contract:
       value: not_verified
       rationale: The skill is referenced by a canonical workflow, but no complete skill handoff contract audit is recorded.

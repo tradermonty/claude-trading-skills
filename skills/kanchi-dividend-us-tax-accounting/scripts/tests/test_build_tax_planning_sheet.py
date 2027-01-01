@@ -183,11 +183,21 @@ def test_invalid_days_fail_cli_before_writing_reports(tmp_path, monkeypatch, cap
 def test_cli_writes_boundary_classifications_and_unknown_days(tmp_path, monkeypatch, capsys):
     holdings = [
         {"ticker": "C60", "security_type": "common", "hold_days_in_window": 60},
-        {"ticker": "C61", "security_type": "common", "hold_days_in_window": 61},
+        {
+            "ticker": "c61",
+            "security_type": "common",
+            "hold_days_in_window": 61,
+            "account_type": "taxable",
+        },
         {"ticker": "P90", "security_type": "preferred", "hold_days_in_window": 90},
         {"ticker": "P91", "security_type": "preferred", "hold_days_in_window": 91},
         {"ticker": "UNKNOWN"},
-        {"ticker": "REIT", "instrument_type": "reit", "hold_days_in_window": 200},
+        {
+            "ticker": "REIT",
+            "instrument_type": "reit",
+            "account_type": "ira",
+            "hold_days_in_window": 200,
+        },
         {"ticker": "BDC", "instrument_type": "bdc", "hold_days_in_window": 200},
     ]
     input_path = tmp_path / "input.json"
@@ -200,7 +210,36 @@ def test_cli_writes_boundary_classifications_and_unknown_days(tmp_path, monkeypa
     assert "Wrote markdown:" in captured.out
     assert "Wrote csv:" in captured.out
     with (output / "tax_planning_sheet_2026-11-01.csv").open(newline="") as handle:
-        rows = list(csv.DictReader(handle))
+        reader = csv.DictReader(handle)
+        required_fields = [
+            "ticker",
+            "instrument_type",
+            "account_type",
+            "hold_days_in_window",
+            "classification",
+            "location_hint",
+            "note",
+        ]
+        assert reader.fieldnames == required_fields
+        rows = list(reader)
+    assert list(rows[1].values()) == [
+        "C61",
+        "stock",
+        "taxable",
+        "61",
+        "qualified_likely",
+        "taxable_preferred",
+        "hold_days_in_window >= 61",
+    ]
+    assert list(rows[5].values()) == [
+        "REIT",
+        "reit",
+        "ira",
+        "200",
+        "ordinary_likely",
+        "tax_advantaged_preferred",
+        "distribution may include ordinary-income style components",
+    ]
     assert [row["classification"] for row in rows] == [
         "ordinary_likely",
         "qualified_likely",
@@ -218,7 +257,8 @@ def test_cli_writes_boundary_classifications_and_unknown_days(tmp_path, monkeypa
         ("P90", 90, "ordinary_likely"),
         ("P91", 91, "qualified_likely"),
     ):
-        assert f"| {ticker} | stock | unknown | {days} | {classification} |" in markdown
+        account = "taxable" if ticker == "C61" else "unknown"
+        assert f"| {ticker} | stock | {account} | {days} | {classification} |" in markdown
     assert "| UNKNOWN | stock | unknown |  | assumption_required |" in markdown
     assert "Confirm final classification" in markdown
 

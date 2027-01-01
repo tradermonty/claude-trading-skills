@@ -134,3 +134,25 @@ def test_date_price_unit_skills_do_not_claim_financial_review_is_not_applicable(
         "economic-calendar-fetcher",
     ):
         assert by_id[skill_id]["verification"]["financial_logic_review"] == "not_verified"
+
+
+def test_unit_evidence_register_covers_current_production_gaps() -> None:
+    """A promotion or stale evidence reset must also update the open review list."""
+    index = _load_yaml(ROOT / "skills-index.yaml")
+    expected = {
+        skill["id"]
+        for skill in index["skills"]
+        if skill["status"] == "production" and skill["verification"]["unit_tests"] == "not_verified"
+    }
+    register = (ROOT / "docs/dev/issue-496-unit-tests-backfill.md").read_text(encoding="utf-8")
+    section = register.split("## Remaining unit-test evidence\n", 1)[1].split("\n## ", 1)[0]
+    documented = []
+    for row in section.splitlines():
+        if not row.startswith("|"):
+            continue
+        skill_id, note = row.strip("|").split("|", 1)
+        if skill_id.strip() == "Skill" or not skill_id.strip(" -:"):
+            continue
+        assert note.strip(), skill_id
+        documented.append(skill_id.strip())
+    assert sorted(documented) == sorted(expected)

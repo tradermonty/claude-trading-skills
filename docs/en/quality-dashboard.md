@@ -208,9 +208,9 @@ Counts use the current production entries in skills-index.yaml. The generator do
 | empirical\_validation | 0 | 55 | 9 |
 | end\_to\_end\_replay | 5 | 33 | 26 |
 | financial\_logic\_review | 1 | 62 | 1 |
-| instruction\_contract | 5 | 59 | 0 |
+| instruction\_contract | 7 | 57 | 0 |
 | security\_review | 15 | 49 | 0 |
-| unit\_tests | 16 | 45 | 3 |
+| unit\_tests | 18 | 43 | 3 |
 | workflow\_contract | 5 | 33 | 26 |
 
 ## Runtime metrics (snapshot)

@@ -85,7 +85,7 @@ python3 skills/kanchi-dividend-review-monitor/scripts/build_review_queue.py \
 The script maps each ticker to `OK/INSUFFICIENT_DATA/WARN/REVIEW` based on T1-T6.
 Expect `review_queue_YYYYMMDD.json` and `.md` in `--output-dir` (default `reports/`). The date comes from `as_of`. The optional `--output` and `--markdown` override their respective paths. Use distinct paths and a fresh directory for each run to avoid overwriting a same-date review.
 
-Check exit status before using either file. A usage error exits 2. Invalid JSON, a non-list `holdings` or an I/O failure exits 1 and may leave a partial pair. Stop on failure. On success compare `summary` with the input count and inspect `results` against `references/review-queue.schema.json`. Report any missing inputs. Each finding carries `NOT_EVALUATED`, `WARN` or `REVIEW`. An `OK` row means every trigger was evaluated on usable inputs and none fired; a `NOT_EVALUATED` finding names the missing or non-finite input and keeps the holding out of `OK`.
+Check exit status before using either file. A usage error exits 2. Invalid JSON, a non-list `holdings`, an absent, blank or non-string `ticker`, or a non-finite output value (including an overflowing payout ratio) exits 1 before either file is written. An I/O failure exits 1 and may leave a partial pair. Stop on failure. On success compare `summary` with the input count and inspect `results` against `references/review-queue.schema.json`. Report any missing inputs. Each finding carries `NOT_EVALUATED`, `WARN` or `REVIEW`. An `OK` row means every trigger was evaluated on usable inputs and none fired; a `NOT_EVALUATED` finding names the missing or non-finite input and keeps the holding out of `OK`.
 
 ### 3) Prioritize and deduplicate
 

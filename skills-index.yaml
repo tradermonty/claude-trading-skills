@@ -597,7 +597,7 @@ skills:
   category: trade-planning
   status: production
   verification:
-    instruction_contract: not_verified
+    instruction_contract: passed
     unit_tests: passed
     workflow_contract: not_verified
     end_to_end_replay: not_verified
@@ -1428,7 +1428,7 @@ skills:
   status: production
   verification:
     instruction_contract: passed
-    unit_tests: not_verified
+    unit_tests: passed
     workflow_contract: not_verified
     end_to_end_replay: not_verified
     data_provenance: not_verified
@@ -1491,7 +1491,7 @@ skills:
   status: production
   verification:
     instruction_contract: passed
-    unit_tests: not_verified
+    unit_tests: passed
     workflow_contract: not_verified
     end_to_end_replay: not_verified
     data_provenance: not_verified
@@ -2180,7 +2180,7 @@ skills:
   status: production
   knowledge_only: true
   verification:
-    instruction_contract: not_verified
+    instruction_contract: passed
     unit_tests: not_applicable
     workflow_contract: not_verified
     end_to_end_replay: not_verified
@@ -2204,7 +2204,6 @@ skills:
   outputs:
   - scenario_report
   - stock_picks
-  - review_yaml
   workflows:
   - multi-asset-opportunity-daily
 - id: sector-analyst
