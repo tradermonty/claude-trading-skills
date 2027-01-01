@@ -8,6 +8,7 @@ from copy import deepcopy
 from monitor_inputs import STRATEGIES, digest, instant, normalize, stamp
 
 VERSION = "1.0"
+MAX_MARKET_LIMITS = 100
 # Changes to the comparison basis require a new monitor. Run IDs may change by session.
 BASIS = (
     "mode",
@@ -226,6 +227,7 @@ class Monitor:
         self.recent = []
         self.retired = []
         self.latest = None
+        self.market_limits = {}
         self.revision_at = None
 
     def _record(self, cell, events):
@@ -337,8 +339,6 @@ class Monitor:
     def _apply(self, reading, source, clock, events):
         old = self.rows[reading["symbol"]].get(reading["strategy"], {})
         if old:
-            if old.get("trigger") and instant(source["as_of"]) < instant(old["trigger"]["as_of"]):
-                return
             # An initial shortlist can be followed by a broad result at the same cutoff.
             fill_gap = (
                 old["candidate_id"] is None
@@ -372,6 +372,34 @@ class Monitor:
                 _hide(cell, "STALE", "expired")
             self._record(cell, events)
 
+    def _remember_limit(self, symbol, market, source):
+        """Keep only deadlines that can bind a delayed assessment."""
+        history = self.market_limits.setdefault(symbol, {"limits": []})
+        limits = history["limits"]
+        deadline = instant(market["expires_at"])
+        # A newer, equally strict limit supersedes all looser ones before it.
+        while limits and instant(limits[-1]["expires_at"]) >= deadline:
+            limits.pop()
+        limits.append(dict(expires_at=market["expires_at"], source=source))
+        if len(limits) > MAX_MARKET_LIMITS:
+            history["floor"] = limits.pop(0)["source"]["as_of"]
+
+    def _review_window(self, symbol, cutoff, clock):
+        """Return whether to process a decision and its earliest subsequent market cap."""
+        history = self.market_limits.get(symbol)
+        if not history:
+            return True, None
+        if "floor" in history and cutoff < instant(history["floor"]):
+            # An older limit was evicted. Never infer freshness across that gap.
+            return False, None
+        limits = history["limits"]
+        while limits and instant(limits[0]["source"]["as_of"]) <= cutoff:
+            limits.pop(0)
+        if not limits:
+            del self.market_limits[symbol]
+            return True, None
+        return clock < instant(limits[0]["expires_at"]), limits[0]
+
     def update(self, snapshot, decisions, now):
         """Accept a matching pair at the caller's receipt time. No timers or inference."""
         frame = normalize(snapshot, decisions)
@@ -389,19 +417,34 @@ class Monitor:
         elif action == "revise":
             self._revise(frame, events)
         source = _subset(frame, ORIGIN)
-        if instant(frame["as_of"]) > instant(self.latest):
+        cutoff = instant(frame["as_of"])
+        delayed = cutoff < instant(self.latest)
+        if delayed and self.market_limits is None:
+            # Legacy checkpoint without the market evidence needed to fill a gap.
+            return events
+        if action in ("start", "revise") or self.market_limits is None:
+            self.market_limits = {}
+        if not delayed:
             self.latest = frame["as_of"]
-        included = set()
+        included = {reading["symbol"] for reading in frame["matrix"]}
+        windows = {symbol: self._review_window(symbol, cutoff, clock) for symbol in included}
         for reading in frame["matrix"]:
-            included.add(reading["symbol"])
-            self._apply(reading, source, clock, events)
+            allowed, _ = windows[reading["symbol"]]
+            if allowed:
+                self._apply(reading, source, clock, events)
         for symbol, market in frame["market"].items():
             if symbol in included:
+                # Preserve the original decision deadline in the entry event, then
+                # apply the later market limit to the live view and expiry event.
+                _, limit = windows[symbol]
+                if limit is not None:
+                    self._cap_deadline(symbol, limit, limit["source"], clock, events)
                 continue
             if not self.rows[symbol] or market["status"] != "ok":
                 for missing in _unreviewed(dict(market, symbol=symbol), frame):
                     self._apply(missing, source, clock, events)
-            else:
+            elif not delayed:
+                self._remember_limit(symbol, market, source)
                 self._cap_deadline(symbol, market, source, clock, events)
         return deepcopy(events)
 
@@ -434,6 +477,7 @@ class Monitor:
             **self.context,
             "now": self.now,
             "latest_as_of": self.latest,
+            "market_limits": deepcopy(self.market_limits),
             "alert_eligible": False,
             "confirmations": self.confirmations,
             "revision_at": self.revision_at,
@@ -452,6 +496,7 @@ class Monitor:
         monitor = cls(view["watchlist_id"], view["confirmations"])
         monitor.now = view["now"]
         monitor.latest = view["latest_as_of"]
+        monitor.market_limits = deepcopy(view.get("market_limits"))
         monitor.revision_at = view["revision_at"]
         monitor.retired = list(view["retired_revisions"])
         monitor.context = _subset(

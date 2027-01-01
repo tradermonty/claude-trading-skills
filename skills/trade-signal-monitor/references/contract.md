@@ -107,7 +107,16 @@ confirmation. An omitted symbol retains its earlier assessment up to its own
 deadline. An explicit data failure invalidates it and a shorter market deadline
 can reduce its lifetime. Neither operation extends it. Compare observation
 cutoffs per symbol. A delayed broad update may fill lagging symbols without
-overwriting a newer short review. A duplicate cutoff cannot count twice.
+overwriting a newer short review. Market deadlines for omitted symbols
+persist in `market_limits` even when they leave an earlier deadline unchanged.
+A delayed decision must arrive before its own expiry and all applicable later
+market deadlines. The monitor retains up to 100 distinct binding limits per symbol.
+Decisions predating an evicted limit are ignored. The
+entry event retains the original decision deadline for matching against the
+ranker. The current view uses the earlier deadline and records the source
+of any reduction in `trigger`. After restoring a checkpoint without
+`market_limits`, the monitor ignores delayed frames until it sees a
+snapshot at or beyond its latest cutoff. A duplicate cutoff cannot count twice.
 An initial unreviewed placeholder may be filled by the matching broad result.
 
 Use a new revision and a newer broad snapshot when editing list order or

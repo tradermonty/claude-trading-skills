@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from monitor_engine import Monitor
+from monitor_store import step
 
 
 def ts(second):
@@ -194,6 +195,132 @@ def test_omission_can_reduce_but_never_extend_the_previous_deadline(remaining):
     expired = next(c for c in changes if c["strategy"] == "rebound" and c["symbol"] == "B")
     assert expired["kind"] == "expired"
     assert expired["trigger"]["snapshot_id"] == "run-r1-4"
+
+
+@pytest.mark.parametrize("deadline", [11, 12])
+def test_delayed_broad_decision_respects_latest_market_deadline_after_restart(tmp_path, deadline):
+    def submit(observation, receipt):
+        snapshot, decisions, _ = observation
+        return step(tmp_path, "watch", ts(receipt), snapshot=snapshot, decisions=decisions)
+
+    submit(frame(1), 1)
+    short = frame(4, subset=("A",))
+    short[0]["rows"][0]["expires_at"] = ts(deadline)
+    view, _ = submit(short, 4)
+    assert view["watchlist"][0]["strategies"]["rebound"]["expires_at"] == ts(11)
+
+    # B can gain a second confirmation, but never the delayed decision's full TTL.
+    view, events = submit(frame(3), 5)
+    assert view["rankings"]["rebound"] == ["B"]
+    assert sum(e["kind"] == "candidate_entered" for e in events) == 1
+    assert view["watchlist"][0]["strategies"]["rebound"]["expires_at"] == ts(deadline)
+    assert submit(frame(3), 5) == (view, [])
+
+    view, events = step(tmp_path, "watch", ts(deadline))
+    assert view["rankings"]["rebound"] == []
+    expired = [e for e in events if e["symbol"] == "B" and e["strategy"] == "rebound"]
+    assert [e["kind"] for e in expired] == ["expired"]
+    assert expired[0]["trigger"]["snapshot_id"] == short[0]["snapshot_id"]
+    assert not step(tmp_path, "watch", ts(deadline))[1]
+
+
+def test_delayed_decision_at_last_market_deadline_does_not_reenter():
+    m = Monitor("test", confirmations=1)
+    m.update(*frame(1))
+    s, d, now = frame(4, subset=("A",))
+    s["rows"][0]["expires_at"] = ts(11)
+    m.update(s, d, now)
+    s, d, _ = frame(3)
+    events = m.update(s, d, ts(11))
+    assert [e["kind"] for e in events if e["strategy"] == "rebound"] == ["expired"]
+    assert target(m)["state"] == "STALE"
+    assert not m.view()["rankings"]["rebound"]
+    assert not m.view()["recent"][0]["active"]
+
+    # A genuine new review can still rearm the symbol.
+    m.update(*frame(12))
+    assert m.view()["rankings"]["rebound"] == ["B"]
+    assert target(m)["expires_at"] == ts(22)
+
+
+@pytest.mark.parametrize(("cutoff", "deadline"), [(3, 11), (4.5, 15)])
+def test_consecutive_omissions_only_constrain_earlier_decisions(cutoff, deadline):
+    m = Monitor("test")
+    m.update(*frame(1))
+    s, d, now = frame(4, subset=("A",))
+    s["rows"][0]["expires_at"] = ts(11)
+    m.update(s, d, now)
+    m.update(*frame(5, subset=("A",)))
+    m = Monitor.restore(m.view())
+    s, d, _ = frame(cutoff)
+    s["rows"][0]["expires_at"] = ts(20)
+    m.update(s, d, ts(5.5))
+    assert target(m)["expires_at"] == ts(deadline)
+    assert m.view()["rankings"]["rebound"] == ["B"]
+    m.update(*frame(6))
+    assert target(m)["expires_at"] == ts(16)
+
+
+def test_market_limit_history_is_bounded_and_fails_closed_on_eviction(monkeypatch):
+    monkeypatch.setattr("monitor_engine.MAX_MARKET_LIMITS", 2)
+    m = Monitor("test")
+    m.update(*frame(1))
+    for t in (3, 4, 5):
+        m.update(*frame(t, subset=("A",)))
+    assert len(m.view()["market_limits"]["B"]["limits"]) == 2
+    m = Monitor.restore(m.view())
+    s, d, _ = frame(2)
+    assert m.update(s, d, ts(6)) == []
+    assert target(m)["as_of"] == ts(1)
+    s, d, _ = frame(3.5)
+    m.update(s, d, ts(7))
+    assert target(m)["as_of"] == ts(3.5)
+    assert m.view()["rankings"]["rebound"] == ["B"]
+
+
+def test_capped_confirmation_still_accepts_a_later_withdrawal():
+    m = Monitor("test")
+    m.update(*frame(1))
+    s, d, now = frame(4, subset=("A",))
+    s["rows"][0]["expires_at"] = ts(11)
+    m.update(s, d, now)
+    s, d, _ = frame(2)
+    m.update(s, d, ts(5))
+    assert m.view()["rankings"]["rebound"] == ["B"]
+    s, d, _ = frame(3, picked=())
+    m.update(s, d, ts(6))
+    assert not m.view()["rankings"]["rebound"]
+    assert target(m)["as_of"] == ts(3)
+    assert target(m)["expires_at"] == ts(11)
+
+
+def test_legacy_checkpoint_waits_for_new_snapshot_before_accepting_late_results():
+    m = Monitor("test")
+    m.update(*frame(1))
+    m.update(*frame(4, subset=("A",)))
+    saved = m.view()
+    saved.pop("market_limits", None)
+    m = Monitor.restore(saved)
+    s, d, _ = frame(3)
+    assert m.update(s, d, ts(5)) == []
+    assert target(m)["expires_at"] == ts(11)
+    m.update(*frame(6))
+    assert target(m)["expires_at"] == ts(16)
+
+
+def test_delayed_shortlist_does_not_supersede_newer_market_deadline():
+    m = Monitor("test", confirmations=1)
+    m.update(*frame(1))
+    s, d, now = frame(5, subset=("A",))
+    s["rows"][0]["expires_at"] = ts(12)
+    m.update(s, d, now)
+    s, d, _ = frame(4, subset=("A",))
+    s["rows"][0]["expires_at"] = ts(6)
+    m.update(s, d, ts(6))
+    assert target(m)["expires_at"] == ts(11)
+    s, d, _ = frame(3)
+    m.update(s, d, ts(7))
+    assert target(m)["expires_at"] == ts(12)
 
 
 def test_new_run_on_membership_change_records_both_origins():

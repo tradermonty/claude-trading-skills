@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `trade-signal-monitor` — A delayed ranking can no longer keep a symbol active past a newer market data deadline, including after a restart. (#1409)
 - `crypto-regime-analyzer` — Compare two offline snapshots to see when missing funding triggers weight redistribution and when insufficient data produces `UNKNOWN`. (#1403, #1406)
 - `research-sequence-runner` (experimental) — Resume offline research from verified stages, review rejected candidates and require explicit release for one final evaluation. Keep the auditor’s decision and missing evidence visible. (#1399)
 - `trade-signal-monitor` (experimental) — Keep an intraday watchlist in registration order, review new candidates by strategy and expire stale decisions even when updates stop. Replay changes offline with ranked or rules-only inputs. (#1374)
