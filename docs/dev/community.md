@@ -29,7 +29,7 @@ containing personal data. Check pasted logs and generated reports as well.
 
 ## Maintainer launch checklist
 
-1. Enable [Discussions](https://github.com/tradermonty/claude-trading-skills/discussions).
+1. Enable GitHub Discussions in the repository settings.
    Use question format for Q&A and open discussion for the other three categories.
 2. Pin the Welcome section and category table with absolute links to repository policies.
 3. Verify the public view, pinned post and categories while signed out.
