@@ -145,6 +145,7 @@ testpaths = [
     "skills/quant-method-selector/scripts/tests",
     "skills/rebound-episode-analyzer/scripts/tests",
     "skills/relative-strength-ranker/scripts/tests",
+    "skills/research-sequence-runner/scripts/tests",
     "skills/residual-edge-analyzer/scripts/tests",
     "skills/scenario-analyzer/scripts/tests",
     "skills/sector-analyst/scripts/tests",

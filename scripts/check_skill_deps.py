@@ -296,6 +296,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--api-key"),
         )
     ],
+    "research-sequence-runner": [
+        SmokeContract(
+            "skills/research-sequence-runner/scripts/sequence.py",
+            ("--help",),
+            expect_out=("usage:", "plan", "run", "status", "resume"),
+        )
+    ],
     "genetic-strategy-search": [
         SmokeContract(
             "skills/genetic-strategy-search/scripts/search.py",

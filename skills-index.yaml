@@ -2093,6 +2093,35 @@ skills:
   - signal_episode_map
   - auditor_episodes
   workflows: []
+- id: research-sequence-runner
+  display_name: Research Sequence Runner
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Resume an offline strategy study from verified results, track exclusions and freeze one
+    candidate before releasing a final evaluation to a trusted runner. Review missing audit evidence.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline Python standard library with the local backtesting skill bundle
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Sequence configuration, research journal, pinned data and trusted evaluation replies
+  inputs:
+  - sequence_configuration
+  - research_journal
+  - evaluation_results
+  outputs:
+  - sequence_status
+  - decision_log
+  - frozen_request
+  - audit_report
+  workflows: []
 - id: residual-edge-analyzer
   display_name: Residual Edge Analyzer
   category: strategy-research

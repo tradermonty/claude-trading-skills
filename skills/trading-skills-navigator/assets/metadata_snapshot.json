@@ -1411,6 +1411,30 @@
     {
       "category": "strategy-research",
       "difficulty": "advanced",
+      "display_name": "Research Sequence Runner",
+      "id": "research-sequence-runner",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Resume an offline strategy study from verified results, track exclusions and freeze one candidate before releasing a final evaluation to a trusted runner. Review missing audit evidence.",
+      "timeframe": "research"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
       "display_name": "Residual Edge Analyzer",
       "id": "residual-edge-analyzer",
       "integrations": [

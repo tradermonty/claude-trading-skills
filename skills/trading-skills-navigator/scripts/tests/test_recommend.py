@@ -216,6 +216,25 @@ def test_research_request_without_backtest_execution_has_no_capability_note(
 @pytest.mark.parametrize(
     "query",
     [
+        "research-sequence-runner",
+        "Resume an overnight study without reusing the holdout",
+        "Resume my research after a genetic search",
+        "中断した戦略研究を再開したい",
+        "夜間の戦略検証を再開",
+    ],
+)
+def test_research_sequence_route(repo_metadata, bundled_metadata, query):
+    result = recommend(query, repo_metadata)
+    assert result == recommend(query, bundled_metadata)
+    assert result["primary_workflow"] is None
+    assert result["operational_roles"] == {"research-sequence-runner": {"type": "research_only"}}
+    assert [s["id"] for s in result["suggested_skills"]] == ["research-sequence-runner"]
+    assert "explicit release" in result["note"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
         "genetic-strategy-search",
         "Genetic Strategy Search using point-in-time signals",
         "Compare genetic search with random search on a fixed trial budget",

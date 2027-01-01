@@ -1,0 +1,10 @@
+{
+  "completed": ["register", "explore", "validate", "freeze", "evaluate", "audit"],
+  "status": "AUDITED",
+  "candidate_id": "demo-ma",
+  "charged_runs": 4,
+  "holdout_viewed": true,
+  "disposition": "HOLD",
+  "human_review": false,
+  "trade_authorization": "NOT_AUTHORIZED"
+}
