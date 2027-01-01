@@ -22,15 +22,13 @@ Claude Trading Skills は、個人投資家・トレーダーの投資判断と�
 
 📖 **ドキュメントサイト:** <https://tradermonty.github.io/claude-trading-skills/>
 
-**プロジェクトビジョン:** [`PROJECT_VISION.ja.md`](PROJECT_VISION.ja.md)
+**プロジェクトビジョン:** [`PROJECT_VISION.ja.md`](PROJECT_VISION.ja.md) · [ワークフローの共有と振り返りのガイド](docs/dev/community.md)
 
 English README is available at [`README.md`](README.md).
 
 ## 環境ごとの始め方
 
 - **ブラウザで試す**　Claude の [TraderMonty Research](docs/ja/getting-started.md#claude-web-app-で試す-tradermonty-research-プラグイン) で米国株の分析、ニュースの整理、調査手法の選定ができます。スクリプト、Python、API キーは不要です。「Microsoft の直近の決算で利益率はどう変わった？ 今後のリスクは？」と聞いてみてください。プラグインや[ソース版](directory/edition.json)の18か月シナリオ分析が見つからない場合は、[`.skill` を個別にアップロード](#claudeウェブアプリで使う場合)できます。
-
-- **コミュニティ** [GitHub Discussions](https://github.com/tradermonty/claude-trading-skills/discussions) でワークフローのレシピやポストモーテムを共有しましょう（グラウンドルール: 投資助言・個別売買推奨・利益保証の禁止）。
 
 - **市場データの API キーなしで試す**　[架空データでリスクを点検する実習](docs/ja/offline-quickstart.md)は、Python `>=3.11.5,<3.14` と `uv` で環境を整えた後、オフラインで実行できます。[入門用の5スキル](#api-キー不要の入口)のうち、騰落状況と上昇トレンドを調べる2つは公開 CSV をダウンロードします。
 
