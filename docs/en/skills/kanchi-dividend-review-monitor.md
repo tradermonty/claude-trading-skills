@@ -95,6 +95,8 @@ python3 skills/kanchi-dividend-review-monitor/scripts/build_review_queue.py \
 The script maps each ticker to `OK/INSUFFICIENT_DATA/WARN/REVIEW` based on T1-T6.
 Output files are saved to the specified directory with dated filenames (e.g., `review_queue_20260227.json` and `.md`).
 
+Supply a nonblank string `ticker` for each holding. If a ticker is missing or invalid, or the payout ratio overflows, the CLI exits 1 before writing either report. Correct the indicated row and rerun.
+
 Check the input holdings count before reading the queue. A missing list can look like an empty portfolio. T6 uses the supplied dividend policy flags. After a successful exit, compare both files with the original holdings and check the JSON against the bundled `references/review-queue.schema.json`. The CLI does not create tickets.
 
 ### 3) Prioritize and deduplicate

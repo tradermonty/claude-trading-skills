@@ -2204,7 +2204,6 @@ skills:
   outputs:
   - scenario_report
   - stock_picks
-  - review_yaml
   workflows:
   - multi-asset-opportunity-daily
 - id: sector-analyst

@@ -590,3 +590,101 @@ def test_main_reports_bad_holding_without_creating_reports(tmp_path, monkeypatch
     assert main() == 1
     assert "holdings[0] must be an object" in capsys.readouterr().err
     assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    "bad_row",
+    [
+        {},
+        {"ticker": None},
+        {"ticker": "  "},
+        {"ticker": 123},
+        {"ticker": "DEMO", "cashflow": {"fcf": 1e-300, "dividends_paid": 1e200}},
+    ],
+    ids=["missing", "null", "blank", "numeric", "ratio-overflow"],
+)
+def test_invalid_later_row_preserves_both_queue_files(tmp_path, monkeypatch, capsys, bad_row):
+    source = tmp_path / "input.json"
+    payload = {"as_of": "2026-01-15", "holdings": [_complete_clean_holding(), bad_row]}
+    source.write_text(json.dumps(payload), encoding="utf-8")
+    output = tmp_path / "out"
+    output.mkdir()
+    for suffix in ("json", "md"):
+        (output / f"review_queue_20260115.{suffix}").write_text("previous", encoding="utf-8")
+    monkeypatch.setattr(
+        sys, "argv", ["build_review_queue.py", "--input", str(source), "--output-dir", str(output)]
+    )
+
+    assert main() == 1
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert "holdings[1]" in captured.err
+    field = "ratio" if "cashflow" in bad_row else "ticker"
+    assert field in captured.err
+    assert {path.name: path.read_text(encoding="utf-8") for path in output.iterdir()} == {
+        "review_queue_20260115.json": "previous",
+        "review_queue_20260115.md": "previous",
+    }
+
+
+def test_nonfinite_passthrough_evidence_cannot_publish_invalid_json(tmp_path, monkeypatch, capsys):
+    # A newer upstream version is tolerated, but its value can reach T6 evidence.
+    source = tmp_path / "input.json"
+    source.write_text(
+        '{"holdings":[{"ticker":"DEMO","schema_version":1e500,"dividend":{"freeze_flag":true}}]}',
+        encoding="utf-8",
+    )
+    output = tmp_path / "out"
+    monkeypatch.setattr(
+        sys, "argv", ["build_review_queue.py", "--input", str(source), "--output-dir", str(output)]
+    )
+    assert main() == 1
+    assert "Invalid input" in capsys.readouterr().err
+    assert not output.exists()
+
+
+def test_saved_queue_matches_schema_and_preserves_gaps(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from jsonschema import Draft202012Validator
+
+    warn = _complete_clean_holding()
+    warn["ticker"] = " demo "
+    warn["cashflow"] = {"fcf": 100, "dividends_paid": -120, "coverage_ratio_history": [1.2, None]}
+    review = _complete_clean_holding()
+    review["ticker"] = "ALERT"
+    review["filings"] = {"recent_text": "Item 4.02"}
+    source = tmp_path / "input.json"
+    payload = {
+        "as_of": "2026-01-15",
+        "holdings": [_complete_clean_holding(), warn, review, {"ticker": "PARTIAL"}],
+    }
+    source.write_text(json.dumps(payload), encoding="utf-8")
+    output = tmp_path / "out"
+    monkeypatch.setattr(
+        sys, "argv", ["build_review_queue.py", "--input", str(source), "--output-dir", str(output)]
+    )
+    assert main() == 0
+    schema_path = Path(__file__).resolve().parents[2] / "references/review-queue.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    report = json.loads((output / "review_queue_20260115.json").read_text(encoding="utf-8"))
+    validator.validate(report)
+    assert report["summary"] == {"OK": 1, "INSUFFICIENT_DATA": 1, "WARN": 1, "REVIEW": 1}
+    assert [(row["ticker"], row["status"]) for row in report["results"]] == [
+        ("CLEAN", "OK"),
+        ("DEMO", "WARN"),
+        ("ALERT", "REVIEW"),
+        ("PARTIAL", "INSUFFICIENT_DATA"),
+    ]
+    (finding,) = report["results"][1]["findings"]
+    assert finding["trigger"] == "T2"
+    assert finding["evidence"]["coverage_ratio_history"] == [1.2, None]
+    assert finding["evidence"]["current_ratio"] == 1.2
+    assert finding["evidence"]["dividends_paid_sign_normalized"] is True
+    assert "| ALERT | REVIEW | T4 |" in (output / "review_queue_20260115.md").read_text(
+        encoding="utf-8"
+    )
+    report["results"][0]["ticker"] = ""
+    assert not validator.is_valid(report)

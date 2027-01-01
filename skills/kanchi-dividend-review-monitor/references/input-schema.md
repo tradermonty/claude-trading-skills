@@ -15,6 +15,8 @@ Use this normalized JSON schema for `build_review_queue.py`.
 
 ## Holding Object
 
+Each holding must have a nonblank string `ticker`. The CLI trims whitespace and uppercases it. An invalid ticker or a payout ratio outside the finite numeric range stops the entire batch before either report is written. Correct the row identified by its zero-based index and rerun.
+
 ```json
 {
   "ticker": "ABC",

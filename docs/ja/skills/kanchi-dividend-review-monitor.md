@@ -94,6 +94,8 @@ python3 skills/kanchi-dividend-review-monitor/scripts/build_review_queue.py \
 スクリプトは各ティッカーをT1-T6に基づいて `OK/INSUFFICIENT_DATA/WARN/REVIEW` にマッピングします。
 出力ファイルは日付付きファイル名で指定ディレクトリに保存されます（例: `review_queue_20260227.json` と `.md`）。
 
+各保有銘柄の `ticker` には空白以外の文字を含む文字列を指定します。銘柄コードが未指定または不正な場合や、配当支払額の比率が計算できる範囲を超えた場合は、どちらのファイルも更新せずに終了コード 1 を返します。エラーに示された行を修正して再実行してください。
+
 実行前に保有銘柄数を確認してください。`holdings` が欠落しても空の一覧として処理されます。T6は入力された配当方針フラグで判定します。正常終了後、JSONを同梱の `references/review-queue.schema.json` と照合し、両ファイルの件数を入力と比較してください。チケットは別途作成します。
 
 ### 3) 優先順位付けと重複排除

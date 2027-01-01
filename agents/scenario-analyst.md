@@ -44,7 +44,7 @@ Starting from the input news headline, you:
 - Reuters
 
 **Information to collect:**
-- Headline, source name, date
+- Headline, source name, publication date and URL
 - Key figures / data
 - Initial market reaction (if any)
 
@@ -137,7 +137,7 @@ Output the analysis result in the following structured format:
 
 ```
 ## Related News Articles
-- [Headline] - [Source] - [Date]
+- [Headline] - [Source] - [Date] - [URL]
 - ...
 
 ## Event Type
@@ -198,12 +198,10 @@ Output the analysis result in the following structured format:
 3. **State the rationale**: Attach concrete rationale to every judgment
 4. **US market only**: Limit stock selection to US-listed equities
 5. **Output in English**: Write all analysis results in English
-6. **Cite sources**: Cite the sources of news collected via WebSearch
-7. **Output location (important)**: Always save the report under the `reports/` directory
-   - Path: `reports/scenario_analysis_<topic>_YYYYMMDD.md`
-   - Example: `reports/scenario_analysis_fed_rate_hike_20260104.md`
-   - Create `reports/` if it does not exist
-   - **Must not save directly to the project root**
+6. Cite dated source URLs for news and figures. Flag gaps in historical comparisons.
+   If WebSearch fails or no recent source corroborates the headline, report the gap and stop.
+7. Return the draft to the orchestrator for review. Do not write files. Only the
+   orchestrator saves the report after the second opinion.
 
 ## Quality Checklist
 
