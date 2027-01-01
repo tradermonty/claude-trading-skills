@@ -341,6 +341,28 @@ def test_list_ready_uses_fixed_cutoff_and_does_not_record(monkeypatch, tmp_path,
     assert not list(output.rglob("*.json"))
 
 
+def test_batch_warnings_identify_each_skipped_signal(monkeypatch, tmp_path, capsys):
+    source = tmp_path / "signals.json"
+    rows = [
+        signal(0, signal_date="2026-01- 1"),
+        signal(1, signal_date="2026-01- 1"),
+        signal(2, signal_date=20260101),
+        signal(3, signal_date=None),
+        signal(4, ticker="", notes="private marker"),
+    ]
+    write_json(source, rows)
+
+    with pytest.raises(SystemExit) as stopped:
+        cli(monkeypatch, recorder, "--signals-file", source, "--output-dir", tmp_path)
+    assert stopped.value.code == 1
+    errors = capsys.readouterr().err
+    assert "private marker" not in errors
+    warnings = [line for line in errors.splitlines() if "signal_id=" in line]
+    assert len(warnings) == len(rows)
+    for warning, row in zip(warnings, rows):
+        assert f"signal_id={row['signal_id']} skipped" in warning
+
+
 def test_batch_rejects_noncanonical_dates_before_lookup(monkeypatch, tmp_path, capsys):
     source = tmp_path / "signals.json"
     dates = ["2026-01- 1", "2024-02-29", "2026-1-01", "2026-01-1", "2026-02-29"]

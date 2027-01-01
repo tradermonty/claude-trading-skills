@@ -273,7 +273,7 @@ def manual_postmortem(signals_file, signal_id, exit_price, exit_date, outcome_no
     return record
 
 
-def _parse_signal_date(value, location: str = "row") -> Optional[datetime]:
+def _parse_signal_date(value, location: str) -> Optional[datetime]:
     """Use the same row-level date checks for batch recording and --list-ready."""
     try:
         return canonical_date(value)
@@ -300,9 +300,11 @@ def process_signal(
     ticker = signal.get("ticker", "")
     signal_date = signal.get("signal_date", "")
     entry_price = signal.get("entry_price", 0.0)
+    signal_id = signal.get("signal_id")
+    location = f"signal_id={signal_id}" if valid_signal_id(signal_id) else "row"
 
     if not ticker or not signal_date:
-        print("Warning: Signal missing ticker or date; row skipped", file=sys.stderr)
+        print(f"Warning: Signal missing ticker or date; {location} skipped", file=sys.stderr)
         return None
 
     # As in manual_postmortem: an unknown direction can be neither right nor wrong.
@@ -316,7 +318,7 @@ def process_signal(
         return None
 
     # Calculate date range for price fetching
-    sig_dt = _parse_signal_date(signal_date)
+    sig_dt = _parse_signal_date(signal_date, location)
     if sig_dt is None:
         return None
 
