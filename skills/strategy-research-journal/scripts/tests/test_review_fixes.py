@@ -761,6 +761,30 @@ def test_r09_scoped_timeline_has_the_familys_own_decisions_views_and_rejections(
     assert "rej-f2" not in items and "rej-both" in items
 
 
+@pytest.mark.parametrize("scope", [None, jf.FAMILY, "f2"])
+def test_untargeted_question_stays_in_every_scope_until_resolved(tmp_path, scope):
+    path = tmp_path / "log"
+    opened = jf.ev("question_opened", dict(question_id="q1", text="Costs?"), "ev-q1")
+    reworded = corrected(opened, "fix-q1", "Wording")
+    reworded["payload"]["text"] = "Which costs apply?"
+    make(path, jf.declarations() + second_family() + [opened, reworded])
+    before = snap(path, family=scope)
+    assert [e["event_id"] for e in before["timeline"] if e["entity_id"] == "q1"] == [
+        "ev-q1",
+        "fix-q1",
+    ]
+    assert [c["event_id"] for c in before["corrections"]] == ["fix-q1"]
+    assert before["next_question"]["detail"] == "q1"
+
+    add(path, jf.ev("question_resolved", dict(question_id="q1", resolution="10 bp"), "ev-done"))
+    after = snap(path, family=scope)
+    assert "ev-done" in [e["event_id"] for e in after["timeline"]]
+    assert after["next_question"]["detail"] != "q1"
+    earlier = snap(path, family=scope, as_of=before["as_of"])
+    for key in ("timeline", "corrections", "next_question"):
+        assert earlier[key] == before[key]
+
+
 def test_r09_one_relation_helper_resolves_every_kind(tmp_path):
     path = tmp_path / "log"
     two_family_journal(path)
