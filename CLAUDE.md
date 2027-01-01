@@ -241,6 +241,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 |-------|---------|--------------|--------|-------|
 | **AI Judgment Backtester** | ❌ Not used | ❌ Not used | ❌ Not used | Offline comparison of recorded decisions and subsequent execution observations |
 | **AI Trade Opportunity Ranker** | ❌ Not used | ❌ Not used | ❌ Not used | Offline replay by default. Optional Jev inference uses TYPESAFE_API_KEY only with --jev |
+| **Adaptive Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | Offline replay with the Python standard library; Study settings, timestamped signals and features, fills, session marks and a fixed-risk reference |
 | **Backtest Expert** | ❌ Not used | ❌ Not used | ❌ Not used | User provides strategy parameters |
 | **Blind Backtest Replication** | ❌ Not used | ❌ Not used | ❌ Not used | Offline Python standard library; Frozen study plan, reviewer and author files, submission records |
 | **Breadth Chart Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | Chart screenshot input |

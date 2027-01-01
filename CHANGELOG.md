@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `adaptive-position-sizer` (experimental) — Replay the same stock signals with fixed risk, a simple rule and a model trained on earlier trades. Compare Sharpe and drawdown after costs, and check how much risk each approach actually took. (#1421)
 - `signal-postmortem` skips rows with a numeric signal date instead of stopping before the batch summary is written.
 
 - `trade-signal-monitor` — A delayed ranking can no longer keep a symbol active past a newer market data deadline, including after a restart. (#1409)

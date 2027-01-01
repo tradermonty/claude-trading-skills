@@ -48,6 +48,7 @@ HAND_WRITTEN = frozenset(
         "portfolio-ledger-reconciler",
         "position-sizer",
         "blind-backtest-replication",
+        "adaptive-position-sizer",
         "ai-judgment-backtester",
         "ai-trade-opportunity-ranker",
         "trade-signal-monitor",

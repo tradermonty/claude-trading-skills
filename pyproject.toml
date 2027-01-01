@@ -80,6 +80,7 @@ addopts = "--import-mode=importlib -p scripts.pytest_firstparty_warnings"
 # Keep aligned with scripts.ci_test_matrix.discover (guarded by root pytest tests).
 testpaths = [
     "scripts/tests",
+    "skills/adaptive-position-sizer/scripts/tests",
     "skills/ai-judgment-backtester/scripts/tests",
     "skills/ai-trade-opportunity-ranker/scripts/tests",
     "skills/backtest-expert/scripts/tests",

@@ -1291,6 +1291,37 @@ skills:
   outputs:
   - flow_analysis_report
   workflows: []
+- id: adaptive-position-sizer
+  display_name: Adaptive Position Sizer
+  category: strategy-research
+  status: experimental
+  operational_role:
+    type: research_only
+  summary: Test whether varying risk per trade improves Sharpe after costs without deepening drawdowns.
+    Replay the same stock signals with fixed risk, a simple rule and Ridge regression.
+  timeframe: research
+  difficulty: advanced
+  integrations:
+  - id: local_calculation
+    type: calculation
+    requirement: not_required
+    note: Offline replay with the Python standard library
+  - id: user_input
+    type: local_file
+    requirement: required
+    note: Study settings, timestamped signals and features, fills, session marks and a fixed-risk reference
+  inputs:
+  - sizing_study
+  - eligible_signals
+  - execution_history
+  - session_marks
+  - fixed_risk_reference
+  outputs:
+  - sizing_plan
+  - sizing_decisions
+  - daily_net_series
+  - sizing_comparison
+  workflows: []
 - id: ai-judgment-backtester
   display_name: AI Judgment Backtester
   category: strategy-research

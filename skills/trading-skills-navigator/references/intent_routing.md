@@ -347,6 +347,11 @@ For persona #2, route “resume an overnight study” and “戦略研究を再�
 `research-sequence-runner`. Preserve the priority of explicit forward
 observation requests. A resumed study requires the same plan and journal.
 
+For persona #2, “adaptive position sizing” and “機械学習でポジションサイズを調整”
+route to `adaptive-position-sizer` alone for offline research. Keep
+`setup_bundle` empty. Ordinary share counts and calculator IDs stay with
+persona #19. An explicit request to monitor a forward test takes priority.
+
 For persona #2, suggest `genetic-strategy-search` for genetic versus random
 rule search, or `strategy-signal-library` for historical point-in-time checks.
 Each is a standalone experimental research skill. Suggest only the matching
