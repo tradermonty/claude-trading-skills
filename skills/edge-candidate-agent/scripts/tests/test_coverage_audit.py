@@ -10,6 +10,7 @@ from datetime import date
 
 import auto_detect_candidates as adc
 import pytest
+import yaml
 
 AS_OF = date(2026, 2, 20)
 
@@ -304,19 +305,20 @@ NEWS_AAA = "edge_auto_news_reaction_aaa_20260220"
 NEWS_BBB = "edge_auto_news_reaction_bbb_20260220"
 
 
-def run_news(monkeypatch, ohlcv, tmp_path, symbols, *argv):
+def run_news(monkeypatch, ohlcv, tmp_path, symbols, *argv, audit=True, second=0.11):
     """Run with two news reactions of the target day, so both fill --top-research-n 2."""
     news = tmp_path / "news.csv"
     news.write_text(
         "symbol,timestamp,reaction_1d\n"
         f"{symbols[0]},2026-02-20T12:00:00Z,0.12\n"
-        f"{symbols[1]},2026-02-20T13:00:00Z,0.11\n"
+        f"{symbols[1]},2026-02-20T13:00:00Z,{second}\n"
     )
     out = tmp_path / "out"
     rc = run_main(
         monkeypatch,
         *("--ohlcv", str(ohlcv), "--output-dir", str(out), "--news-reactions", str(news)),
-        *("--top-n", "0", "--top-research-n", "2", "--coverage-audit"),
+        *("--top-n", "0", "--top-research-n", "2"),
+        *(["--coverage-audit"] if audit else []),
         *argv,
     )
     return rc, out
@@ -326,25 +328,48 @@ def ticket_ids(out):
     return sorted(path.stem for path in (out / "tickets").rglob("*.yaml"))
 
 
-def test_two_selections_with_one_ticket_id_fail_reconciliation(monkeypatch, ohlcv, tmp_path):
-    rc, out = run_news(monkeypatch, ohlcv, tmp_path, ["AAA", "AAA"])
+@pytest.mark.parametrize("audit", [False, True])
+@pytest.mark.parametrize(("second", "score"), [(0.11, 84.17), (-0.12, 90.0)])
+def test_same_symbol_news_keeps_both_observations(
+    monkeypatch, ohlcv, tmp_path, audit, second, score
+):
+    ids = [NEWS_AAA, f"{NEWS_AAA}_2"]
+    presented = tmp_path / "presented"
+    presented.write_text(json.dumps(ids))
+    args = ["--presented-ids", str(presented)] if audit else []
+    rc, out = run_news(
+        monkeypatch, ohlcv, tmp_path, ["AAA", "AAA"], *args, audit=audit, second=second
+    )
     assert rc == 0
-    coverage = json.loads((out / "coverage_audit.json").read_text())
-    exports = coverage["exports"]
     on_disk = ticket_ids(out)
+    assert [key for key in on_disk if "news_reaction" in key] == ids
+    report = (out / "daily_report.md").read_text().splitlines()
+    for key, reaction, priority in zip(ids, [0.12, second], [90.0, score]):
+        ticket = yaml.safe_load((out / "tickets" / "research_only" / f"{key}.yaml").read_text())
+        assert ticket["id"] == key
+        assert ticket["priority_score"] == priority
+        assert ticket["observation"]["abs_reaction_1d"] == abs(reaction)
+        assert ticket["observation"]["reaction_direction"] == ("up" if reaction > 0 else "down")
+        assert report.count(f"- {key} | news_reaction | score={priority} | symbol=AAA") == 1
 
-    assert on_disk.count(NEWS_AAA) == 1
-    assert exports["written_ids"] == on_disk
-    # Scores by hand: 0.12/0.12*70+20 = 90 and 0.11/0.12*70+20 = 84.17.
-    assert exports["collisions"] == [
-        {"candidate_id": NEWS_AAA, "selected": 2, "scores": [90.0, 84.17]}
-    ]
-    assert coverage["reconciliation_ok"] is False
-    manifest = json.loads((out / "run_manifest.json").read_text())["coverage"]
-    assert manifest["reconciliation_ok"] is False
-    assert manifest["selected"] == len(on_disk) + 1
-    assert manifest["tickets_written"] == len(on_disk)
-    assert "Ticket overwritten" in (out / "daily_report.md").read_text()
+    manifest = json.loads((out / "run_manifest.json").read_text())
+    assert manifest["research_ticket_count"] == 2
+    assert manifest["exportable_ticket_count"] + 2 == len(on_disk)
+    audit_path = out / "coverage_audit.json"
+    if not audit:
+        assert not audit_path.exists()
+        assert "coverage" not in manifest
+        return
+
+    coverage = json.loads(audit_path.read_text())
+    assert coverage["exports"]["expected_ids"] == coverage["exports"]["written_ids"] == on_disk
+    assert coverage["exports"]["collisions"] == []
+    assert coverage["presentation"]["presented_ids"] == ids
+    assert coverage["reconciliation_ok"] is True
+    summary = manifest["coverage"]
+    assert summary["selected"] == summary["tickets_written"] == len(on_disk)
+    assert summary["reconciliation_ok"] is True
+    assert not any("Ticket overwritten" in line for line in report)
 
 
 def test_distinct_selections_reconcile_with_the_files(monkeypatch, ohlcv, tmp_path):
