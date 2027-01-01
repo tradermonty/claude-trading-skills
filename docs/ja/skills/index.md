@@ -23,6 +23,7 @@ permalink: /ja/skills/
 
 | スキル | 概要 | API |
 |--------|------|-----|
+| [AI Judgment Backtester]({{ '/ja/skills/ai-judgment-backtester/' | relative_url }}) ★ | Compare recorded AI judgments with the original rules and a feature-only ranking after costs | <span class="badge badge-free">API不要</span> |
 | [AI Trade Opportunity Ranker]({{ '/ja/skills/ai-trade-opportunity-ranker/' | relative_url }}) ★ | Prioritize intraday charts for human review by strategy from a Trade Radar snapshot or pre-screened shortlist | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">Jev任意</span> |
 | [Backtest Expert]({{ '/ja/skills/backtest-expert/' | relative_url }}) ★ | Expert guidance for systematic backtesting of trading strategies | <span class="badge badge-free">API不要</span> |
 | [Blind Backtest Replication]({{ '/ja/skills/blind-backtest-replication/' | relative_url }}) ★ | Prepare separate reviewer and author bundles, freeze each independent backtest submission before opening results,... | <span class="badge badge-free">API不要</span> |

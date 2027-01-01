@@ -216,6 +216,43 @@ def test_research_request_without_backtest_execution_has_no_capability_note(
 @pytest.mark.parametrize(
     "query",
     [
+        "ai-judgment-backtester",
+        "Use AI Judgment Backtester without an API key",
+        "Backtest Jev judgments against a feature-only ranking",
+        "Can I backtest AI judgments on point-in-time signals?",
+        "AI判定をバックテストして費用控除後の結果を比較したい",
+        "Jevの判定をバックテストしたい",
+        "Jev判定をバックテストして、元のルールと比較して",
+    ],
+)
+def test_ai_judgment_backtester_is_offline_standalone_research(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert result == recommend(query, bundled_metadata)
+    assert result["primary_workflow"] is None
+    assert result["honest_gap"] is True
+    assert not any(result["setup_bundle"].values())
+    assert [s["id"] for s in result["suggested_skills"]] == ["ai-judgment-backtester"]
+    assert result["operational_roles"] == {"ai-judgment-backtester": {"type": "research_only"}}
+    assert "offline" in result["note"]
+    assert "feature-only" in result["note"]
+
+
+def test_ai_judgment_backtester_respects_forward_observation_and_missing_metadata(
+    repo_metadata: dict[str, Any],
+) -> None:
+    query = "Monitor my forward test after AI Judgment Backtester"
+    assert recommend(query, repo_metadata)["primary_workflow"]["id"] == "research-shadow-monitoring"
+    skills = [s for s in repo_metadata["skills"] if s["id"] != "ai-judgment-backtester"]
+    result = recommend("ai-judgment-backtester", {**repo_metadata, "skills": skills})
+    assert result["suggested_skills"] == []
+    assert "unavailable" in result["note"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
         "research-sequence-runner",
         "Resume an overnight study without reusing the holdout",
         "Resume my research after a genetic search",

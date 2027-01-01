@@ -4,6 +4,30 @@
     {
       "category": "strategy-research",
       "difficulty": "advanced",
+      "display_name": "AI Judgment Backtester",
+      "id": "ai-judgment-backtester",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Replay intraday choices under the same capital limits, costs and execution rules. Compare recorded AI judgments with the original rules and a feature-only ranking.",
+      "timeframe": "research"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
       "display_name": "AI Trade Opportunity Ranker",
       "id": "ai-trade-opportunity-ranker",
       "integrations": [

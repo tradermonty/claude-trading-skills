@@ -553,6 +553,18 @@ _SEQUENCE_TERMS = (
     "夜間の戦略検証を再開",
 )
 
+_AI_JUDGMENT_TERMS = (
+    "ai-judgment-backtester",
+    "ai judgment backtester",
+    "backtest ai judgment",
+    "backtest jev judgment",
+    "ai判定をバックテスト",
+    "ai判定のバックテスト",
+    "jevの判定をバックテスト",
+    "jev判定をバックテスト",
+    "jev判定のバックテスト",
+)
+
 _GENETIC_SEARCH_TERMS = (
     "genetic-strategy-search",
     "genetic strategy search",
@@ -628,6 +640,7 @@ PERSONAS: tuple[Persona, ...] = (
         any_terms=(
             *_SHADOW_MONITORING_TERMS,
             *_SEQUENCE_TERMS,
+            *_AI_JUDGMENT_TERMS,
             *_GENETIC_SEARCH_TERMS,
             *_TRADE_MONITOR_TERMS,
             *_SIGNAL_LIBRARY_TERMS,
@@ -1898,6 +1911,12 @@ def _build_honest_gap_suggestions(
                 "decisions. It tracks arrivals and expiry offline for human review. "
                 "It sends no live alerts or orders."
             )
+        if matched.standalone_skill == "ai-judgment-backtester":
+            return [_skill_suggestion(skill)], (
+                "Use ai-judgment-backtester offline to compare recorded AI judgments with "
+                "the original rules and a feature-only ranking. Keep costs, capital and "
+                "execution rules fixed. Report missing observations separately."
+            )
         if matched.standalone_skill == "genetic-strategy-search":
             return [_skill_suggestion(skill)], (
                 "Use genetic-strategy-search to compare rule evolution with random search "
@@ -1981,6 +2000,14 @@ def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
             gap_category="strategy-research",
             standalone_skill="research-sequence-runner",
             rationale="resume offline research with a single final holdout release",
+        ), None
+    if any(term in norm for term in _AI_JUDGMENT_TERMS):
+        return replace(
+            persona,
+            primary=None,
+            gap_category="strategy-research",
+            standalone_skill="ai-judgment-backtester",
+            rationale="compare recorded AI judgments with paired intraday baselines after costs",
         ), None
     if any(term in norm for term in _GENETIC_SEARCH_TERMS):
         return replace(
