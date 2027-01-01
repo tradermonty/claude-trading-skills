@@ -4,6 +4,30 @@
     {
       "category": "strategy-research",
       "difficulty": "advanced",
+      "display_name": "Adaptive Position Sizer",
+      "id": "adaptive-position-sizer",
+      "integrations": [
+        {
+          "id": "local_calculation",
+          "requirement": "not_required",
+          "type": "calculation"
+        },
+        {
+          "id": "user_input",
+          "requirement": "required",
+          "type": "local_file"
+        }
+      ],
+      "operational_role": {
+        "type": "research_only"
+      },
+      "status": "experimental",
+      "summary": "Test whether varying risk per trade improves Sharpe after costs without deepening drawdowns. Replay the same stock signals with fixed risk, a simple rule and Ridge regression.",
+      "timeframe": "research"
+    },
+    {
+      "category": "strategy-research",
+      "difficulty": "advanced",
       "display_name": "AI Judgment Backtester",
       "id": "ai-judgment-backtester",
       "integrations": [

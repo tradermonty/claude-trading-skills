@@ -18,7 +18,7 @@ concrete recommendation: which **workflow** to run, which **skillset**
 (skills-index category) it belongs to, the **API requirement**, and the
 **setup path** for Claude Web App or Claude Code.
 
-A new user faces 105 skills + 15 workflows with no router. This skill is that
+A new user faces 106 skills + 15 workflows with no router. This skill is that
 router. It is **deterministic** — a Python recommender (`scripts/recommend.py`)
 consumes the repo metadata; this SKILL.md narrates the result conversationally.
 
@@ -132,6 +132,10 @@ Parse the JSON and explain, in the user's language:
   `trade-hypothesis-ideator` as a separate, optional skill to invoke directly.
   Keep the workflow recommendation and setup bundle unchanged. This option
   does not run a backtest, export strategy YAML, or place orders.
+- **Adaptive sizing research** — for `adaptive-position-sizer`, ask for
+  historical signals, dated features, fills, session marks and the fixed-risk
+  reference. Explain how to compare sizing policies offline while keeping the
+  strategy unchanged. Keep live order sizing outside this study.
 - **AI judgment replay** — when `suggested_skills` includes
   `ai-judgment-backtester`, ask for the frozen comparison plan and recorded
   data. Explain the differences after costs versus rules and a feature-only

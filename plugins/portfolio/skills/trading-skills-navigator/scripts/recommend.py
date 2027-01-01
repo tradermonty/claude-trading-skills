@@ -504,6 +504,11 @@ class Persona:
     def matches(self, q: str, raw: str | None = None) -> bool:
         if self.name == "dividend-long-term-investor" and "my portfolio" in q:
             q = _without_sizing_risk_budget(q)
+        if self.name == "position-sizing-calculator":
+            # An adaptive study name contains a calculator name. Keep any
+            # separate calculator request visible in the routing diagnostics.
+            for term in _ADAPTIVE_SIZING_TERMS:
+                q = q.replace(term, " ")
         if (
             self.name == "position-sizing-calculator"
             and _has_option_intent(q)
@@ -551,6 +556,19 @@ _SEQUENCE_TERMS = (
     "中断した研究を再開",
     "検証を途中から再開",
     "夜間の戦略検証を再開",
+)
+
+_ADAPTIVE_SIZING_TERMS = (
+    "adaptive-position-sizer",
+    "adaptive position sizer",
+    "adaptive position sizing",
+    "ml position sizing",
+    "machine learning position sizing",
+    "機械学習でポジションサイズ",
+    "機械学習によるポジションサイズ",
+    "動的ポジションサイズ",
+    "動的ロット管理",
+    "ロット管理に機械学習",
 )
 
 _AI_JUDGMENT_TERMS = (
@@ -640,6 +658,7 @@ PERSONAS: tuple[Persona, ...] = (
         any_terms=(
             *_SHADOW_MONITORING_TERMS,
             *_SEQUENCE_TERMS,
+            *_ADAPTIVE_SIZING_TERMS,
             *_AI_JUDGMENT_TERMS,
             *_GENETIC_SEARCH_TERMS,
             *_TRADE_MONITOR_TERMS,
@@ -1911,6 +1930,12 @@ def _build_honest_gap_suggestions(
                 "decisions. It tracks arrivals and expiry offline for human review. "
                 "It sends no live alerts or orders."
             )
+        if matched.standalone_skill == "adaptive-position-sizer":
+            return [_skill_suggestion(skill)], (
+                "Use adaptive-position-sizer offline to compare fixed and variable risk "
+                "per trade on the same signals. Supply dated features, fills, session "
+                "marks and a fixed-risk reference. This study does not size a live order."
+            )
         if matched.standalone_skill == "ai-judgment-backtester":
             return [_skill_suggestion(skill)], (
                 "Use ai-judgment-backtester offline to compare recorded AI judgments with "
@@ -2000,6 +2025,14 @@ def _research_goal(persona: Persona, norm: str) -> tuple[Persona, str | None]:
             gap_category="strategy-research",
             standalone_skill="research-sequence-runner",
             rationale="resume offline research with a single final holdout release",
+        ), None
+    if any(term in norm for term in _ADAPTIVE_SIZING_TERMS):
+        return replace(
+            persona,
+            primary=None,
+            gap_category="strategy-research",
+            standalone_skill="adaptive-position-sizer",
+            rationale="compare fixed and adaptive risk per trade while keeping signals unchanged",
         ), None
     if any(term in norm for term in _AI_JUDGMENT_TERMS):
         return replace(

@@ -216,6 +216,44 @@ def test_research_request_without_backtest_execution_has_no_capability_note(
 @pytest.mark.parametrize(
     "query",
     [
+        "adaptive-position-sizer",
+        "Use Adaptive Position Sizer without an API key",
+        "Backtest adaptive position sizing against fixed risk",
+        "Can ML position sizing improve Sharpe after costs?",
+        "機械学習でポジションサイズを調整した効果を検証したい",
+        "動的ロット管理をバックテストしたい",
+    ],
+)
+def test_adaptive_sizing_routes_to_research_only(
+    repo_metadata: dict[str, Any], bundled_metadata: dict[str, Any], query: str
+) -> None:
+    result = recommend(query, repo_metadata)
+    assert result == recommend(query, bundled_metadata)
+    assert result["primary_workflow"] is None
+    assert result["honest_gap"] is True
+    assert result["skillset"]["id"] == "strategy-research"
+    assert not any(result["setup_bundle"].values())
+    assert [s["id"] for s in result["suggested_skills"]] == ["adaptive-position-sizer"]
+    assert "position-sizing-calculator" not in result["routing_diagnostics"]["candidate_personas"]
+    assert result["operational_roles"] == {"adaptive-position-sizer": {"type": "research_only"}}
+    assert "offline" in result["note"]
+    assert "fixed" in result["note"]
+
+
+def test_adaptive_sizing_preserves_other_intents(repo_metadata: dict[str, Any]) -> None:
+    query = "Monitor my forward test after adaptive-position-sizer"
+    assert recommend(query, repo_metadata)["primary_workflow"]["id"] == "research-shadow-monitoring"
+    result = recommend("Use position-sizer to calculate how many shares to buy", repo_metadata)
+    assert [s["id"] for s in result["suggested_skills"]] == ["position-sizer"]
+    skills = [s for s in repo_metadata["skills"] if s["id"] != "adaptive-position-sizer"]
+    result = recommend("adaptive-position-sizer", {**repo_metadata, "skills": skills})
+    assert result["suggested_skills"] == []
+    assert "unavailable" in result["note"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
         "ai-judgment-backtester",
         "Use AI Judgment Backtester without an API key",
         "Backtest Jev judgments against a feature-only ranking",

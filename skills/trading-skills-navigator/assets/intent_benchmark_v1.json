@@ -370,6 +370,78 @@
       "ambiguous_case_ids": [
         "amb-earn-ja"
       ]
+    },
+    {
+      "fingerprint": "[1,\"strategy-researcher\",\"adaptive position sizer\",18,\"position-sizing-calculator\",\"position size\",\"later_in_earlier\"]",
+      "winner": "strategy-researcher",
+      "rationale": "A study of adaptive risk takes priority over an individual share calculation.",
+      "ambiguous_case_ids": [
+        "amb-adaptive-en",
+        "amb-adaptive-ja"
+      ]
+    },
+    {
+      "fingerprint": "[1,\"strategy-researcher\",\"adaptive position sizing\",18,\"position-sizing-calculator\",\"position sizing\",\"later_in_earlier\"]",
+      "winner": "strategy-researcher",
+      "rationale": "A study of adaptive risk takes priority over an individual share calculation.",
+      "ambiguous_case_ids": [
+        "amb-adaptive-en",
+        "amb-adaptive-ja"
+      ]
+    },
+    {
+      "fingerprint": "[1,\"strategy-researcher\",\"adaptive-position-sizer\",18,\"position-sizing-calculator\",\"position-sizer\",\"later_in_earlier\"]",
+      "winner": "strategy-researcher",
+      "rationale": "A study of adaptive risk takes priority over an individual share calculation.",
+      "ambiguous_case_ids": [
+        "amb-adaptive-en",
+        "amb-adaptive-ja"
+      ]
+    },
+    {
+      "fingerprint": "[1,\"strategy-researcher\",\"machine learning position sizing\",18,\"position-sizing-calculator\",\"position sizing\",\"later_in_earlier\"]",
+      "winner": "strategy-researcher",
+      "rationale": "A study of adaptive risk takes priority over an individual share calculation.",
+      "ambiguous_case_ids": [
+        "amb-adaptive-en",
+        "amb-adaptive-ja"
+      ]
+    },
+    {
+      "fingerprint": "[1,\"strategy-researcher\",\"ml position sizing\",18,\"position-sizing-calculator\",\"position sizing\",\"later_in_earlier\"]",
+      "winner": "strategy-researcher",
+      "rationale": "A study of adaptive risk takes priority over an individual share calculation.",
+      "ambiguous_case_ids": [
+        "amb-adaptive-en",
+        "amb-adaptive-ja"
+      ]
+    },
+    {
+      "fingerprint": "[1,\"strategy-researcher\",\"動的ポジションサイズ\",18,\"position-sizing-calculator\",\"ポジションサイズ\",\"later_in_earlier\"]",
+      "winner": "strategy-researcher",
+      "rationale": "A study of adaptive risk takes priority over an individual share calculation.",
+      "ambiguous_case_ids": [
+        "amb-adaptive-en",
+        "amb-adaptive-ja"
+      ]
+    },
+    {
+      "fingerprint": "[1,\"strategy-researcher\",\"機械学習でポジションサイズ\",18,\"position-sizing-calculator\",\"ポジションサイズ\",\"later_in_earlier\"]",
+      "winner": "strategy-researcher",
+      "rationale": "A study of adaptive risk takes priority over an individual share calculation.",
+      "ambiguous_case_ids": [
+        "amb-adaptive-en",
+        "amb-adaptive-ja"
+      ]
+    },
+    {
+      "fingerprint": "[1,\"strategy-researcher\",\"機械学習によるポジションサイズ\",18,\"position-sizing-calculator\",\"ポジションサイズ\",\"later_in_earlier\"]",
+      "winner": "strategy-researcher",
+      "rationale": "A study of adaptive risk takes priority over an individual share calculation.",
+      "ambiguous_case_ids": [
+        "amb-adaptive-en",
+        "amb-adaptive-ja"
+      ]
     }
   ],
   "cases": [
@@ -6620,6 +6692,52 @@
       "tags": [
         "issue-1361",
         "historical-research"
+      ]
+    },
+    {
+      "id": "amb-adaptive-en",
+      "language": "en",
+      "label": "ambiguous",
+      "query": "Compare adaptive-position-sizer with position-sizer on identical signals",
+      "target_persona": "strategy-researcher",
+      "expected_candidate_personas": [
+        "strategy-researcher",
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "strategy-researcher",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "neighbor_of": "position-sizing-calculator",
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "ambiguous",
+        "shadowing"
+      ]
+    },
+    {
+      "id": "amb-adaptive-ja",
+      "language": "ja",
+      "label": "ambiguous",
+      "query": "機械学習でポジションサイズを変える場合と固定リスクの株数計算を比較したい",
+      "target_persona": "strategy-researcher",
+      "expected_candidate_personas": [
+        "strategy-researcher",
+        "position-sizing-calculator"
+      ],
+      "expected_selected_persona": "strategy-researcher",
+      "expected_primary_workflow": null,
+      "expected_honest_gap": true,
+      "expected_no_api_path": null,
+      "neighbor_of": "position-sizing-calculator",
+      "base_id": null,
+      "transformation": null,
+      "tags": [
+        "gold",
+        "ambiguous",
+        "shadowing"
       ]
     }
   ]
