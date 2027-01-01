@@ -224,6 +224,13 @@ def _reconciles(counts: dict[str, int]) -> bool:
     )
 
 
+def _research_ticket_id(base_id: str, counts: dict[str, int]) -> str:
+    """Number repeated IDs in final rank order, keeping the first ID unchanged."""
+    occurrence = counts.get(base_id, 0) + 1
+    counts[base_id] = occurrence
+    return base_id if occurrence == 1 else f"{base_id}_{occurrence}"
+
+
 def _export_collisions(selected: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Selected candidates that share one ticket id, so only one file can survive."""
     scores: dict[str, list[float | None]] = {}
@@ -299,6 +306,15 @@ def build_coverage_report(
     omitted.sort(key=lambda item: (item["hypothesis_type"], item["candidate_id"]))
 
     selected = [event for event in events if event["outcome"] == OUTCOME_SELECTED]
+    # Mirror write_outputs before validating presented IDs. Omitted observations
+    # do not consume a filename, and the original audit events stay unchanged.
+    counts: dict[str, int] = {}
+    selected = [
+        {**event, "candidate_id": _research_ticket_id(event["candidate_id"], counts)}
+        if event["stage"] == "research_merge"
+        else event
+        for event in selected
+    ]
     expected_ids = sorted({event["candidate_id"] for event in selected})
     collisions = _export_collisions(selected)
     if presented_ids is None:
@@ -1703,7 +1719,11 @@ def scan_news_reaction_candidates(
 
     day["abs_reaction"] = day["reaction_1d"].abs()
     out: list[dict[str, Any]] = []
-    for _, row in day.sort_values("abs_reaction", ascending=False).head(max(top_n, 0)).iterrows():
+    for _, row in (
+        day.sort_values("abs_reaction", ascending=False, kind="stable")
+        .head(max(top_n, 0))
+        .iterrows()
+    ):
         reaction = float(row["reaction_1d"])
         score = clamp(abs(reaction) / 0.12, 0.0, 1.0) * 70.0 + 20.0
         out.append(
@@ -1890,6 +1910,7 @@ def write_outputs(
         )
         exportable_paths.append(ticket_path)
 
+    counts: dict[str, int] = {}
     for idx, ticket_seed in enumerate(research_tickets, start=1):
         payload = build_ticket_payload(
             candidate=ticket_seed,
@@ -1898,6 +1919,7 @@ def write_outputs(
             rank=idx,
             market_summary=market_summary,
         )
+        payload["id"] = _research_ticket_id(payload["id"], counts)
         ticket_path = research_dir / f"{payload['id']}.yaml"
         ticket_path.write_text(
             yaml.safe_dump(payload, sort_keys=False, allow_unicode=False), encoding="utf-8"
