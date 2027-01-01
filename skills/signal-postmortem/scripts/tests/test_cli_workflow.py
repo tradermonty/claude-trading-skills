@@ -237,6 +237,45 @@ def test_batch_keeps_signals_without_a_direction_out_of_the_figures(monkeypatch,
     ]
 
 
+def test_invalid_directions_do_not_overwrite_records_or_affect_accuracy(monkeypatch, tmp_path):
+    missing = signal(0)
+    del missing["predicted_direction"]
+    rows = [
+        missing,
+        signal(1, predicted_direction="LONG"),
+        signal(2, predicted_direction=None),
+        signal(3, predicted_direction="SHORT"),
+        signal(4, predicted_direction="OTHER"),
+    ]
+    source = tmp_path / "signals.json"
+    write_json(source, rows)
+    records = tmp_path / "postmortems"
+    prior = records / "pm_sig_4.json"
+    write_json(prior, {"source_skill": "archive", "outcome_category": "TRUE_POSITIVE"})
+    original = prior.read_bytes()
+    lookups = []
+
+    def prices(ticker, *args):
+        lookups.append(ticker)
+        return {"2026-09-07": 110.0}
+
+    monkeypatch.setattr(recorder, "fetch_price_data", prices)
+    monkeypatch.setenv("FMP_API_KEY", "fictional-key")
+    cli(monkeypatch, recorder, "--signals-file", source, "--output-dir", tmp_path)
+
+    assert lookups == ["FICTION1", "FICTION3"]
+    assert prior.read_bytes() == original
+    assert {p.stem for p in records.iterdir()} == {"pm_sig_1", "pm_sig_3", "pm_sig_4"}
+    batch = read_json(tmp_path / "postmortem_batch_2026-10-04_120000.json")
+    assert (batch["processed"], batch["skipped"]) == (2, 3)
+    assert [row["signal_id"] for row in batch["postmortems"]] == ["sig_1", "sig_3"]
+    metrics = analyzer.calculate_skill_metrics(analyzer.load_postmortems(records))
+    result = metrics["fictional-breakout"]
+    assert result["sample_size"] == 2
+    assert (result["true_positive"], result["false_positive"]) == (1, 1)
+    assert result["accuracy"] == 0.5
+
+
 @pytest.mark.parametrize("args,days", [((), 90), (("--days-back", 45), 45)])
 def test_weight_feedback_records_the_period_used(monkeypatch, tmp_path, args, days):
     output = tmp_path / "analysis"

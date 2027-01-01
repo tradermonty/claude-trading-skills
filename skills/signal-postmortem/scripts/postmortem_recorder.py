@@ -19,6 +19,8 @@ from typing import Optional
 
 from postmortem_fmp_client import fetch_price_rows, price_data_session
 
+VALID_DIRECTIONS = ("LONG", "SHORT")
+
 
 def get_fmp_api_key() -> Optional[str]:
     """Get FMP API key from environment or return None."""
@@ -101,7 +103,12 @@ def classify_outcome(
 
     Returns one of: TRUE_POSITIVE, FALSE_POSITIVE, FALSE_POSITIVE_SEVERE,
                     REGIME_MISMATCH, NEUTRAL
+
+    Raises ValueError if the signal has no valid direction.
     """
+    if predicted_direction not in VALID_DIRECTIONS:
+        raise ValueError("predicted_direction must be LONG or SHORT")
+
     # Check for regime mismatch
     if regime_at_signal != regime_at_exit and regime_at_exit != "UNKNOWN":
         if predicted_direction == "LONG" and return_pct < -0.02:
@@ -143,7 +150,7 @@ def create_postmortem_record(
     signal_id = signal.get("signal_id", "unknown")
     ticker = signal.get("ticker", "")
     signal_date = signal.get("signal_date", "")
-    predicted_direction = signal.get("predicted_direction", "LONG")
+    predicted_direction = signal.get("predicted_direction")
     source_skill = signal.get("source_skill", "unknown")
     entry_price = signal.get("entry_price", 0.0)
     regime_at_signal = signal.get("regime", "UNKNOWN")
@@ -239,7 +246,7 @@ def manual_postmortem(signals_file, signal_id, exit_price, exit_date, outcome_no
     for name in ("ticker", "source_skill"):
         if not isinstance(signal.get(name), str) or not signal[name].strip():
             raise ValueError("Saved signal requires ticker and source_skill")
-    if signal.get("predicted_direction") not in ("LONG", "SHORT"):
+    if signal.get("predicted_direction") not in VALID_DIRECTIONS:
         raise ValueError("Saved signal predicted_direction must be LONG or SHORT")
     if "regime" in signal and not isinstance(signal["regime"], str):
         raise ValueError("Saved signal regime must be text")
@@ -297,7 +304,7 @@ def process_signal(
 
     # As in manual_postmortem: an unknown direction can be neither right nor wrong.
     direction = signal.get("predicted_direction")
-    if direction not in ("LONG", "SHORT"):
+    if direction not in VALID_DIRECTIONS:
         print(
             f"Warning: predicted_direction for {ticker} on {signal_date} must be LONG or SHORT, "
             f"got {direction!r}; signal skipped",
