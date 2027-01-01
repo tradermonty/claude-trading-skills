@@ -1,6 +1,6 @@
 ---
 name: execution-feasibility-analyzer
-description: Replay frozen long-only order intents against timestamped quotes, shared cash and separate settlement calendars. Explain rejected or partial fills and compare net performance with an idealized reference and a base strategy. Use for offline research into opening gaps, slippage, capacity and funding conflicts. Does not send orders or provide trading recommendations.
+description: Replay frozen long-only order intents against timestamped quotes, shared cash and separate settlement calendars. Explain rejected or partial fills and compare net performance with an idealized reference and a base strategy. Compare submission delays, missed orders and recurring fees offline. Does not send orders or provide trading recommendations.
 ---
 
 # Execution Feasibility Analyzer
@@ -25,7 +25,7 @@ Use Python 3.9 or later with the standard library. The example needs no network,
 
 ### 1. Freeze the inputs
 
-Start from [the fictional demo](assets/demo.json). Confirm the timestamps, settlement days, strategy priority, base orders, funding limits and costs with the researcher. Include a closing anchor before the first execution day. Each order has a fixed integer quantity. Supply a separate frozen manifest and distinct run ID for each alternative timing or sizing rule. Keep the original, including rejected orders.
+Start from [the fictional demo](assets/demo.json). Confirm the timestamps, settlement days, strategy priority, base orders, funding limits and costs with the researcher. Include a closing anchor before the first execution day. Each order has a fixed integer quantity. Use a new manifest and run ID for changed decisions or sizing. For delivery delays on unchanged decisions, use the paired comparison below. Keep the original, including rejected orders.
 
 ### 2. Run a local replay
 
@@ -53,3 +53,23 @@ python3 skills/trading-strategy-auditor/scripts/audit.py \
 ```
 
 This small fixture tests ingestion and A4. It has insufficient history for a research conclusion. The auditor cannot verify timestamp traces, price availability, capacity, borrowing or financing from daily fills. Keep these probes `NOT_TESTED` and show separate replay findings. Neither report authorizes trading.
+
+## Optional paired comparison
+
+To compare delays, missing submissions, opening cash or recurring fees, hold the
+original order ledger and quote tape fixed. Read the [comparison rules](references/comparison.md)
+and use [the fictional conditions](assets/comparison.json) alongside the same manifest.
+
+```bash
+python3 skills/execution-feasibility-analyzer/scripts/replay_execution.py \
+  --manifest skills/execution-feasibility-analyzer/assets/demo.json \
+  --comparison skills/execution-feasibility-analyzer/assets/comparison.json \
+  --output-dir reports/execution-pairs
+```
+
+For packaged examples, replace the input flags with `--demo comparison` or `--demo single`.
+Read every condition in `report.md`. Inspect `report.json` for order IDs, unmatched
+quantities, missing evidence, funding gaps and controls. Explain how internal
+charges affect later cash and how outside payments reduce participant wealth.
+Report ties, unavailable observations and reversals without interpolating a
+break-even point. Use the single replay above for the separate auditor handoff.

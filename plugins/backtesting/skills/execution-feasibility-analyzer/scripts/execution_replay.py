@@ -10,9 +10,20 @@ from decimal import Decimal
 from execution_inputs import require
 
 ZERO = Decimal(0)
+UNRESOLVED = frozenset(
+    {
+        "missing_capacity",
+        "missing_quote",
+        "inconsistent_ideal_sale",
+        "noncausal_sizing",
+        "missing_sizing_price",
+        "execution_too_early",
+        "interest_over_limit",
+    }
+)
 
 
-def _events(plan, ideal, base_only):
+def _events(plan, ideal, base_only, skipped):
     """Resolve observation times only. Price, liquidity and funding enter at event time."""
     sessions = {s["open"][:10]: s for s in plan["sessions"]}
     days = {day: i for i, day in enumerate(sessions)}
@@ -43,6 +54,8 @@ def _events(plan, ideal, base_only):
             reason = "missing_sizing_price"
         elif days[day] - days[sized[:10]] < plan["minimum_lag_sessions"]:
             reason = "execution_too_early"
+        if not reason and order["id"] in skipped:
+            reason = "missed_submission"
         events[day].append((submit, 0, key, order, reason))
         if reason:
             continue
@@ -79,18 +92,21 @@ class Account:
         self.quotes = {(q["symbol"], q["at"]): q for q in plan["quotes"]}
         self.consumed = Counter()
         self.fees = self.interest = self.traded = self.net_traded = ZERO
+        self.internal_fees = ZERO
         self.history = []
         self.fills = []
         self.series = []
         self.issues = []
         self.peak = self.drawdown = ZERO
         self.max_debt = ZERO
+        self.halted = None
 
     def record(self, at, event, order=None, problem=None, **details):
         due = sum(self.pending.values(), ZERO)
         # Cross-check capital against signed fill notionals, independent of settlement.
         require(
-            self.cash + due == self.initial_cash + self.net_traded - self.interest - self.fees,
+            self.cash + due
+            == self.initial_cash + self.net_traded - self.interest - self.fees - self.internal_fees,
             "cash reconciliation failed",
         )
         require(
@@ -139,7 +155,8 @@ class Account:
 
     def reserve(self, at, order, problem):
         if problem:
-            self.record(at, "rejected", order, problem)
+            event = "unsubmitted" if problem == "missed_submission" else "rejected"
+            self.record(at, event, order, problem)
             return
         symbol, qty = order["symbol"], order["quantity"]
         if order["side"] == "buy":
@@ -240,7 +257,7 @@ class Account:
         require(index < len(days), f"settlement calendar ends too early for {trade_day}")
         return days[index]
 
-    def close(self, session):
+    def close(self, session, charge=None):
         require(
             not self.live and self.reserved == 0 and not any(self.locked.values()),
             "unreleased reservations at close",
@@ -250,19 +267,42 @@ class Account:
             if qty:
                 require(symbol in session["marks"], f"missing closing mark at {session['close']}")
                 nav += qty * session["marks"][symbol]
-        require(nav > 0, "non-positive NAV cannot be exported")
+        if nav <= 0:
+            self.halted = "nonpositive_nav"
+            self.record(session["close"], "halt", problem=self.halted, nav=nav)
+        elif charge:
+            # Closing deduction follows all fills. It changes future reservations and interest.
+            charge_id, amount = charge
+            debit = min(nav, amount)
+            gap = self._shortfall(debit)
+            if gap and not self.ideal:
+                # Do not create a fictitious loan to pay an unfunded bill.
+                self.halted = "fixed_fee_over_limit"
+                debit = ZERO
+            self.cash -= debit
+            self.internal_fees += debit
+            nav -= debit
+            self.record(
+                session["close"],
+                "fixed_fee",
+                problem=self.halted,
+                charge_id=charge_id,
+                charge=debit,
+                shortfall=gap,
+            )
         turnover = self.traded / self.series[-1][1] if self.series else ZERO
         self.traded = ZERO
         self.series.append((session["close"][:10], nav, turnover))
         self.peak = max(self.peak, nav)
-        self.drawdown = max(self.drawdown, 1 - nav / self.peak)
+        if self.peak:
+            self.drawdown = max(self.drawdown, 1 - nav / self.peak)
         self.record(session["close"], "close", nav=nav)
 
     def summary(self):
         gaps = [row["shortfall"] for row in self.issues if row.get("shortfall")]
         counts = Counter(row["event"] for row in self.history)
         return {
-            "net_return": self.series[-1][1] / self.series[0][1] - 1,
+            "net_return": self.series[-1][1] / self.series[0][1] - 1 if self.series[0][1] else None,
             "max_drawdown": self.drawdown,
             "turnover": sum(row[2] for row in self.series),
             "fees": self.fees,
@@ -277,9 +317,10 @@ class Account:
         }
 
 
-def replay(plan, *, ideal, base_only):
+def replay(plan, *, ideal, base_only, skipped=(), internal_charges=None, comparison=False):
     account = Account(plan, ideal)
-    events = _events(plan, ideal, base_only)
+    events = _events(plan, ideal, base_only, set(skipped))
+    charges = internal_charges or {}
     last = None
     for session in plan["sessions"]:
         day = session["open"][:10]
@@ -295,6 +336,12 @@ def replay(plan, *, ideal, base_only):
                 account.reserve(at, order, action)
             else:
                 account.match(at, order, action)
-        account.close(session)
+        account.close(session, charges.get(day))
+        if account.halted == "nonpositive_nav":
+            require(comparison, "non-positive NAV cannot be exported")
+        elif account.series[-1][1] == 0:
+            account.halted = "depleted"
+        if account.halted:
+            break
         last = current
     return account

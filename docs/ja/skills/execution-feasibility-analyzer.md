@@ -39,10 +39,10 @@ generated: false
 
 ## 3. 実行例
 
-<!-- exec: offline -->
+<!-- exec: offline ci -->
 ```bash
 python3 skills/execution-feasibility-analyzer/scripts/replay_execution.py \
-  --manifest skills/execution-feasibility-analyzer/assets/demo.json \
+  --demo single \
   --output-dir reports/execution-demo
 ```
 
@@ -57,6 +57,25 @@ python3 skills/execution-feasibility-analyzer/scripts/replay_execution.py \
 ## 6. 結果の読み方
 
 `events.json` で注文と資金拘束を追い、`feasible.csv` と `base.csv` を理論条件の系列と比較します。理論上の上乗せが正で比較可能な場合に限り、何割を維持できたかを計算します。
+
+### 発注遅延と定額費用の比較
+
+注文と気配値は同じものを使います。遅延秒数、開始時の現金、送信しなかった注文ID、固定費の請求日を条件ごとに指定します。
+
+<!-- exec: offline ci -->
+```bash
+python3 skills/execution-feasibility-analyzer/scripts/replay_execution.py \
+  --demo comparison \
+  --output-dir reports/execution-pairs
+```
+
+手元のデータで比較するときは `--demo comparison` を `--manifest orders.json --comparison cases.json` に置き換えます。単独実行では `--manifest orders.json` のみを指定します。
+
+架空の注文は寄り付きの60秒前に送信します。30秒遅れても同じ価格で約定し、両者の最終資産は1,008ドルです。Bが口座外で2ドルずつ2回支払うと、費用控除後の資産は1,004ドルです。Aが注文を送信できなかった条件ではAが1,000ドルとなり、順位が逆転します。90秒遅れたBは到着後の気配値がないため比較できません。
+
+`report.md` で全条件を確認し、`report.json` で当初の注文数、両者の約定数量、遅延・資金・未送信・固定費を個別に変えた場合の差を追えます。口座内の費用は請求日の取引終了後に現金を減らし、翌日以降の余力に影響します。口座外で払うと取引余力は変わりません。費用の二重計上を避け、観測した条件の間に損益分岐点を推定しないでください。
+
+[比較用の入力と出力の仕様（英語）](https://github.com/tradermonty/claude-trading-skills/blob/main/skills/execution-feasibility-analyzer/references/comparison.md)
 
 ## 7. 運用上の注意
 
