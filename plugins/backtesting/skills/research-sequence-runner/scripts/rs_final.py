@@ -5,8 +5,9 @@ from __future__ import annotations
 import math
 import statistics
 from datetime import date, timedelta
+from decimal import Decimal, localcontext
 
-from rs_common import digest, require
+from rs_common import PATH_PRECISION, digest, net_path, require
 from rs_plan import keys, number
 
 DENIED = "NOT_AUTHORIZED"
@@ -92,17 +93,6 @@ def _series(rows, expected):
     return values
 
 
-def _path(rates):
-    peak = nav = 1.0
-    depth = 0.0
-    for value in rates:
-        nav *= 1 + value
-        require(math.isfinite(nav) and nav > 0, "Invalid wealth path")
-        peak = max(peak, nav)
-        depth = max(depth, 1 - nav / peak)
-    return nav - 1, depth
-
-
 def _score(claim, result):
     expected = list(dates(claim))
     net = _series(result["net"], expected)
@@ -117,20 +107,23 @@ def _score(claim, result):
         number(value, -1e12, 1e12, key)
     if not net:
         return {}, None
-    total, depth = _path(net)
-    metrics = {"total_return": total, "max_drawdown": depth}
-    if comparator:
-        metrics["improvement"] = total - _path(comparator)[0]
-    # Preserve discrepancies in reported total return or drawdown for the
-    # auditor. Improvement has no equivalent reported-metric comparison.
-    for key in metrics.keys() & reported.keys() & {"improvement"}:
-        require(
-            abs(reported[key] - metrics[key]) <= claim["checks"]["tolerance"],
-            "Reported final metric differs from dated series",
-        )
+    with localcontext() as ctx:
+        ctx.prec = PATH_PRECISION
+        total, depth = net_path(net)
+        metrics = {"total_return": total, "max_drawdown": depth}
+        if comparator:
+            improvement = total - net_path(comparator)[0]
+            metrics["improvement"] = improvement
+            # The auditor checks the reported return and drawdown separately.
+            if "improvement" in reported:
+                error = Decimal(str(reported["improvement"])) - improvement
+                require(
+                    abs(error) <= Decimal(str(claim["checks"]["tolerance"])),
+                    "Reported final metric differs from dated series",
+                )
     std = statistics.stdev(net) if len(net) > 1 else 0
     sharpe = statistics.mean(net) * math.sqrt(252) / std if std > 1e-15 else None
-    return metrics, sharpe
+    return {key: float(value) for key, value in metrics.items()}, sharpe
 
 
 def verify(requested, reply):

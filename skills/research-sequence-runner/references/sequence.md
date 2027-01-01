@@ -59,6 +59,10 @@ Return one object with these exact fields through `resume --result`.
 - On completion supply [dated net returns and evidence](audit.md). Both arrays contain decimal values after costs. A missing series is an empty array. Partial or shifted rows fail reconciliation. Optional values inside `metrics` are `total_return`, positive depth `max_drawdown` and `improvement`. The runner computes the journal statistics from dated rows. Missing evidence stays visible.
 - Add `result_sha256` last using the object digest convention. Compare with the local example response for field names. Never use the example generator for real research.
 
+The runner compounds dated returns at 34-digit decimal precision for the validation limits and the final improvement check. It applies the declared absolute tolerance before converting metrics to JSON numbers. At zero tolerance, omit the optional improvement if you cannot report it exactly.
+
+The runner checks the submitted evidence against the frozen claim before recording the final score. If the bundle contains evidence from a different run or version, the original request stays open and the journal retains its single view. Recover the correct response to that request from the evaluator without rerunning the holdout.
+
 ## Resume and reconciliation
 
 Start with `status --work-dir DIR` after any interruption. Keep the original sequence file, study data, journal and work directory in place. Local paths are stored in the private plan. A new nonce identifies each plan. The code fingerprint covers the Python version and the reviewed sibling scripts.
