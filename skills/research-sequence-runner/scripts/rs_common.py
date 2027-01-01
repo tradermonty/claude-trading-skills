@@ -8,9 +8,11 @@ import json
 import math
 import os
 import sys
+from decimal import Decimal
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+PATH_PRECISION = 34  # Match strategy-robustness-tester's compounded paths.
 SKILLS = Path(__file__).resolve().parents[2]
 ADAPTERS = (
     "research-sequence-runner",
@@ -27,6 +29,18 @@ ADAPTERS = (
 def require(ok, msg):
     if not ok:
         raise ValueError(msg)
+
+
+def net_path(rates):
+    """Keep compounding and the caller's limit comparisons in one decimal context."""
+    peak = nav = Decimal(1)
+    depth = Decimal(0)
+    for rate in rates:
+        nav *= 1 + Decimal(str(rate))
+        require(math.isfinite(float(nav)) and nav > 0, "Invalid wealth path")
+        peak = max(peak, nav)
+        depth = max(depth, 1 - nav / peak)
+    return nav - 1, depth
 
 
 def canonical(obj):

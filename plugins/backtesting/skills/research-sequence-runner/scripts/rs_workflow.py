@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import rs_journal
-from rs_audit import audit
+from rs_audit import audit, build_manifest
 from rs_common import read, require, save, write
 from rs_explore import explore
 from rs_final import DENIED, freeze, request, verify
@@ -186,14 +186,22 @@ def _winner(state):
     return state.saved["validate"]["candidates"][0]
 
 
+def _verified_final(state, raw):
+    measured = verify(read(state.root / "request.json"), raw)
+    if measured["evidence"]:
+        # Validate the full bundle before publishing a receipt or scoring the
+        # trial. The journal ledger is only available after acknowledgement.
+        with TemporaryDirectory(dir=state.root) as tmp:
+            build_manifest(state.cfg, _winner(state), measured, None, Path(tmp))
+    return measured
+
+
 def _evaluate(state, release, result):
     path = state.root / "request.json"
     if state.phase == "RELEASED":
         if result is None:
             return False
-        raw = read(result)
-        measured = verify(read(path), raw)
-        state.save_result(measured)
+        state.save_result(_verified_final(state, read(result)))
         return True
     if release is None:
         return False
@@ -235,9 +243,7 @@ def _advance(state, release, result, replies):
                 raw.pop("sharpe")
                 raw["metrics"] = raw.pop("reported_metrics")
                 raw["result_sha256"] = raw.pop("source_sha256")
-            require(
-                pending == verify(read(root / "request.json"), raw), "Invalid saved final reply"
-            )
+            require(pending == _verified_final(state, raw), "Invalid saved final reply")
         state.accept_pending()
     elif state.phase == "STARTED":
         return False

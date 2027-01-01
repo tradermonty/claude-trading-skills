@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from judgment_import import load_radar
@@ -428,6 +429,91 @@ def test_expiration_at_publication_preserves_common_opportunities(tmp_path, tria
         assert study["cycles"][0]["candidates"][i]["judgment"]["status"] == "expired"
         assert arms["features"][i]["selected"]
         assert arms["ai"][i]["reason"] == "late" and not arms["ai"][i]["selected"]
+
+
+@pytest.mark.parametrize("include_shortlist", [True, False])
+@pytest.mark.parametrize("block", [None, "expired", "stale"])
+def test_late_ranker_start_preserves_only_real_opportunities(
+    tmp_path, originals, monkeypatch, block, include_shortlist
+):
+    from judgment_plan import instant
+    from judgment_study import evaluate
+
+    monkeypatch.syspath_prepend(str(RANKER / "scripts"))
+    import rank_engine
+
+    # Recreate the producer's observation clock locally, without any model calls.
+    snap = dict(originals[0], mode="observation", rows=originals[0]["rows"][:1])
+    snap.pop("snapshot_id")
+    snap["snapshot_id"] = digest(snap)
+    candidate = dict(symbol="BREAK", candidate_id="a", source_rank=1)
+    if block:
+        candidate["strategy_exclusions"] = {"rebound": [block]}
+    screen = dict(snapshot_id=snap["snapshot_id"], candidates=[candidate])
+    rubric = json.loads((RANKER / "assets/criteria.json").read_text())
+    clock = Mock()
+    clock.now.return_value = instant("2025-01-10T14:35:17Z")
+    monkeypatch.setattr(rank_engine, "datetime", clock)
+    adapter = Mock()
+    rank = rank_engine.rank(snap, rubric, adapter, ttl=1, shortlist=screen)
+    adapter.assert_not_called()
+    for name, item in (("state.json", snap), ("rank.json", rank), ("screen.json", screen)):
+        (tmp_path / name).write_text(json.dumps(item))
+    data = manifest(snap, rank)
+    data["plan"]["mode"] = "recorded"
+    if include_shortlist:
+        data["cycles"][0]["shortlist"] = "screen.json"
+    elif block != "stale":
+        # The same matrix entry can mean a screening rule or a late start.
+        with pytest.raises(ValueError, match="original shortlist"):
+            read(tmp_path, data)
+        return
+    data["observations"] = [
+        dict(symbol="BREAK", at="2025-01-10T14:35:15.500000Z", bid=100, ask=101),
+        dict(symbol="BREAK", at="2025-01-10T14:36:16Z", bid=102, ask=103),
+    ]
+    study = read(tmp_path, data)
+    row = study["cycles"][0]["candidates"][0]
+    result = evaluate(study)
+    if block:
+        assert not row["eligible"] and row["reasons"] == [block]
+        assert all(arm["daily"][0]["evidence_complete"] for arm in result["arms"].values())
+        return
+    assert row["eligible"] and row["judgment"]["status"] == "expired"
+    for name in ("features", "rules"):
+        assert result["arms"][name]["metrics"]["filled"] == 1
+    assert result["arms"]["ai"]["rows"][0]["missing"]
+    assert result["comparisons"]["ai_vs_features"]["paired_days"] == 0
+
+
+@pytest.mark.parametrize("age", [{"max_bar_age_s": 15}, {"max_quote_age_s": 7}])
+def test_market_window_at_cutoff_is_stale_even_if_builder_says_ok(tmp_path, age):
+    from judgment_study import evaluate
+
+    replay = json.loads((BUILDER / "assets/replay.json").read_text())
+    replay.update(watchlist=["BREAK"], **age)
+    replay["events"] = [e for e in replay["events"] if e["symbol"] in ("BREAK", "INDEX")]
+    path = tmp_path / "replay.json"
+    path.write_text(json.dumps(replay))
+    snap = run(BUILDER / "scripts/build_intraday_snapshot.py", "--input", path)
+    assert snap["rows"][0]["status"] == "ok"
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps(snap))
+    ranks = run(
+        RANKER / "scripts/rank_opportunities.py",
+        "--snapshot",
+        state,
+        "--recorded",
+        RANKER / "assets/recorded.json",
+    )
+    assert "stale" in ranks["matrix"][0]["reasons"]
+    (tmp_path / "rank.json").write_text(json.dumps(ranks))
+    study = read(tmp_path, manifest(snap, ranks))
+    row = study["cycles"][0]["candidates"][0]
+    assert not row["eligible"] and row["data_status"] == "stale"
+    result = evaluate(study)
+    assert all(arm["metrics"]["missing"] == 1 for arm in result["arms"].values())
+    assert result["comparisons"]["ai_vs_features"]["paired_days"] == 0
 
 
 def test_vcp_publication_delay_never_moves_the_review_clock(tmp_path, vcp_case):

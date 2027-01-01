@@ -186,7 +186,8 @@ def _window(snap, row):
     return max(receipts), expires
 
 
-def _cell(cell, row, window, ranks, source):
+def _validate_cell(cell, row, window, ranks, source):
+    """Check the raw decision and identify expiry due solely to a late start."""
     status = cell["status"]
     if (
         status not in OUTCOMES
@@ -210,6 +211,7 @@ def _cell(cell, row, window, ranks, source):
     expires = _utc(cell["expires_at"])
     _positive(cell["source_rank"])
     _label(cell["candidate_id"])
+    blocked = []
     if source is not None:
         if any(source[k] != cell[k] for k in ("candidate_id", "source_rank")):
             raise ValueError("candidate identity mismatch")
@@ -249,6 +251,16 @@ def _cell(cell, row, window, ranks, source):
         or cell["timing"] not in (None, "abstain")
     ):
         raise ValueError("unavailable assessment cannot be ranked")
+    # At startup the ranker reports expiry as an exclusion. A supplied
+    # screening rule with the same label must still exclude all arms.
+    return (
+        status == "excluded"
+        and row["status"] == "ok"
+        and cell["reasons"] == ["expired"]
+        and not blocked
+        and not cell["missing_inputs"]
+        and cutoff < expires <= _utc(cell["decision_at"])
+    )
 
 
 def _rankings(ranks, matrix):
@@ -289,7 +301,7 @@ def _rankings(ranks, matrix):
         raise ValueError("inconsistent matrix coverage")
 
 
-def _matrix(snap, ranks, shortlist):
+def _matrix(snap, ranks, shortlist, study_strategy):
     rows = {row["symbol"]: row for row in snap["rows"]}
     if ranks["scope"] == "watchlist" and ranks["shortlist_id"] is None and shortlist is None:
         source = {s: dict(candidate_id=s, source_rank=i) for i, s in enumerate(rows, 1)}
@@ -307,17 +319,19 @@ def _matrix(snap, ranks, shortlist):
         raise ValueError("invalid source scope")
     windows = {s: _window(snap, row) for s, row in rows.items()}
     pairs, ids, identities = {}, {}, {}
+    late_starts = []
     for cell in ranks["matrix"]:
         symbol, strategy = key = cell["symbol"], cell["strategy"]
         if symbol not in rows or strategy not in STRATEGIES or key in pairs:
             raise ValueError("unknown or duplicate matrix cell")
-        _cell(
+        if _validate_cell(
             cell,
             rows[symbol],
             windows[symbol],
             ranks,
             source[symbol] if source is not None else None,
-        )
+        ):
+            late_starts.append(key)
         cid = cell["candidate_id"]
         identity = cid, cell["source_rank"]
         if (
@@ -330,7 +344,14 @@ def _matrix(snap, ranks, shortlist):
     if len(pairs) != len(cohort) * len(STRATEGIES):
         raise ValueError("incomplete matrix")
     _rankings(ranks, [pairs[s, st] for s in rows if s in cohort for st in STRATEGIES])
-    return pairs
+    # Normalize only after verifying the original ranking and coverage counts.
+    for key in late_starts:
+        if key[1] != study_strategy:
+            continue
+        if source is None:
+            raise ValueError("supply the original shortlist to distinguish expiry from screening")
+        pairs[key] = dict(pairs[key], status="expired")
+    return pairs, windows
 
 
 def _vcp_time(value):
@@ -528,8 +549,8 @@ def _cycle(root, entry, plan, events):
     snap, ranks = (_read(root, entry[k]) for k in ("snapshot", "ranking"))
     header = _origin(snap, ranks, plan)
     shortlist = _read(root, entry["shortlist"]) if "shortlist" in entry else None
-    pairs = _matrix(snap, ranks, shortlist)
     strategy = plan["strategy"]
+    pairs, windows = _matrix(snap, ranks, shortlist, strategy)
     signals = entry.get("vcp", {})
     published = entry.get("vcp_available_at", {})
     if (
@@ -545,6 +566,10 @@ def _cycle(root, entry, plan, events):
     for i, row in enumerate(snap["rows"], 1):
         symbol = row["symbol"]
         c = _candidate(row, pairs.get((symbol, strategy)), i, header)
+        # The builder may report "ok" at equality. Apply the ranker's
+        # exclusive market deadline, independent of plan expiry and screening.
+        if c["data_status"] == "ok" and windows[symbol][1] <= _utc(header["as_of"]):
+            c["data_status"] = "stale"
         if strategy == "vcp":
             c["max_entry"] = (row["plan"] or {}).get("max_entry")
             signal = _read(root, signals[symbol]) if symbol in signals else None

@@ -66,7 +66,7 @@ and monitor events cannot supply this history.
 | --- | --- |
 | `cycles[].snapshot` | One version 1.0 point-in-time snapshot from intraday-market-state-builder (#1372). The importer checks the snapshot digest, completed bar times and receipt times. |
 | `cycles[].ranking` | One version 1.0 ai-trade-opportunity-ranker (#1373) result for that snapshot. Use the full four-strategy matrix, including exclusions. Split a history file into one JSON object per cycle first. |
-| `cycles[].shortlist` | Optional original shortlist passed to #1373. Supply it to verify its digest, membership, source ranks, hard exclusions and plan expiries. Without it, shortlist membership can only be inferred from the matrix. |
+| `cycles[].shortlist` | Original shortlist passed to #1373. Required for an ambiguous expiry in the strategy under study, otherwise optional. Supply it to verify its digest, membership, source ranks, hard exclusions and plan expiries. |
 | `cycles[].episode_id` | Optional stable label linking observations of the same setup within a session. |
 | `events` | Optional path to trade-signal-monitor (#1374) event JSONL covering only the supplied snapshots. Include all strategies. Each event needs its original content ID and clocks. Changes are joined by snapshot, candidate, symbol and strategy for audit only. They never move a decision or create a fill. |
 | `cycles[].vcp` | Optional map from symbol to a five-minute signal file for the VCP strategy. |
@@ -85,8 +85,15 @@ and monitor events cannot supply this history.
   revisions must be stable within each session.
 - Rules use the supplied pre-screen rank, breaking ties in watchlist order.
   Hard exclusions and names outside the shortlist stay in the audit.
-  A timeout, abstention or expiry at publication leaves the pre-assessment
-  opportunity in place. AI availability starts at matrix publication.
+  A timeout, abstention or expiry during ranking leaves the pre-assessment
+  opportunity in place. This includes a ranker that starts after the
+  candidate expires. The importer records that judgment as `expired` if
+  expiry was the sole exclusion and occurred after the cutoff but no later
+  than the decision. For a shortlist ranking, the importer then requires
+  the original shortlist to rule out a custom screening code called
+  `expired`. AI availability starts at matrix publication.
+  A market input that expires at the cutoff is already stale, even when
+  the snapshot still reports `ok`. This makes the session incomplete.
 - The importer requires `versions.features` to be `range-position-v1`.
   The feature score is 100 times the last completed close's distance above
   the low divided by the completed high-low range, or 50 for a flat range.

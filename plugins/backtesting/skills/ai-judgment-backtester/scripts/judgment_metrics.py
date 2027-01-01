@@ -16,6 +16,12 @@ def _mean(values):
     return fmean(values) if values else None
 
 
+def _unavailable(row):
+    # Later outages count against response coverage even if an earlier
+    # attempt has already fixed that symbol's portfolio outcome.
+    return row["missing"] or row["answer_missing"]
+
+
 def metrics(book):
     rows = book["rows"]
     eligible = [r for r in rows if r["eligible"]]
@@ -31,13 +37,13 @@ def metrics(book):
         "eligible": len(eligible),
         "complete_days": len(days),
         "missing": missing,
-        "eligible_coverage": _ratio(sum(not r["missing"] for r in eligible), len(eligible)),
+        "eligible_coverage": _ratio(sum(not _unavailable(r) for r in eligible), len(eligible)),
         "selected": len(orders),
         "filled": len(held),
         "abstention_rate": _ratio(sum(r["abstained"] for r in eligible), len(eligible)),
         "fill_rate": _ratio(len(held), len(orders)),
         "entry_fill_rate": _ratio(sum(o["entry_at"] is not None for o in orders), len(orders)),
-        "unavailable_decisions": sum(r["missing"] and not r["selected"] for r in rows),
+        "unavailable_decisions": sum(_unavailable(r) and not r["selected"] for r in rows),
         "exclusions": dict(Counter(r["reason"] for r in rows if not r["selected"])),
         "unfilled": dict(Counter(a["reason"] for a in orders if a["status"] != "filled")),
         "complete_day_net": scored if days else None,

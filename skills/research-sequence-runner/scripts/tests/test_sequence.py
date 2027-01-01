@@ -17,7 +17,7 @@ import rs_journal
 import rs_store
 import rs_workflow
 import sequence
-from rs_common import digest, parse, read, sha, write
+from rs_common import digest, parse, read, sha, sibling, write
 from rs_final import IDENTITY, dates
 from rs_plan import STAGES, validate_plan
 from rs_store import State, exclusive
@@ -199,6 +199,94 @@ def test_no_survivors(study):
     assert summary["charged_runs"] == 3 and not summary["holdout_viewed"]
     assert dispatch("resume", work) == summary
     assert not (work / "freeze.json").exists() and not views(study)
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "tolerance", "reasons"),
+    [
+        (0.009999, 0, 1e-6, []),
+        (0.01, 0, 0, ["min_return", "min_improvement"]),
+        (0.2, -0.1, 0, ["max_drawdown"]),
+    ],
+)
+def test_validation_uses_dated_paths_at_thresholds(study, first, second, tolerance, reasons):
+    cfg = read(study / "sequence.json")
+    cfg["checks"].update(
+        min_return=0.01, min_improvement=0.01, max_drawdown=0.1, tolerance=tolerance
+    )
+    path = study / "inputs/study.json"
+    spec = read(path)
+    spec["runner_version"] = "external-v1"
+    for baseline, comparator in zip(spec["baseline"], spec["comparator"]):
+        baseline[1] = comparator[1] = 0
+    spec["baseline"][0][1], spec["baseline"][1][1] = first, second
+    write(path, spec)
+    cfg["inputs"]["study.json"] = sha(path)
+    cfg["quality"]["inputs_sha256"] = digest(cfg["inputs"])
+    write(study / "sequence.json", cfg)
+    work = study / "work"
+    start(study)
+    assert dispatch("run", work)["status"] == "WAITING_FOR_INPUT"
+    requests = read(work / "validation-requests.json")["requests"][spec["run_id"]]
+    make_result = sibling("strategy-robustness-tester", "srt_plan").make_result
+    replies = []
+    for request in requests:
+        rows = [[day, value, 0, 1, 0] for day, value in spec["baseline"]]
+        # Only the last stress path crosses the limit, below report precision.
+        if reasons and request == requests[-1]:
+            rows[2][1] = -1e-19
+        replies.append(make_result(request, {"rows": rows, "round_trips": 0, "missed_fills": 0}))
+    write(study / "replies.json", {spec["run_id"]: replies[::-1]})
+    info = dispatch("resume", work, replies=study / "replies.json")
+    assert info["status"] == ("NO_SURVIVORS" if reasons else "WAITING_FOR_RELEASE")
+    decision = read(work / "validate.json")["data"]["decisions"][0]
+    assert decision["reasons"] == [requests[-1]["cell_id"] + ":" + key for key in reasons]
+    assert not views(study)
+
+
+def test_exact_final_improvement_is_compared_before_float_conversion(study):
+    cfg = read(study / "sequence.json")
+    cfg["checks"]["tolerance"] = 0
+    write(study / "sequence.json", cfg)
+    response = release(study)
+    data = read(response)
+    data["net"] = [[day, 0] for day, _ in data["comparator"]]
+    data["net"][0][1] = 0.01
+    data["net"][1][1] = -1e-19
+    data["metrics"] = {"improvement": 0.01}
+    write(response, fingerprint(data))
+    with pytest.raises(ValueError, match="Reported final metric"):
+        dispatch("resume", study / "work", result=response)
+    data["net"][1][1] = 0
+    write(response, fingerprint(data))
+    assert dispatch("resume", study / "work", result=response)["status"] == "AUDITED"
+    assert len(views(study)) == 1
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        {"replay": {"run_id": "another-run", "strategy_version": "v1"}},
+        {"perturbation": {"run_id": "demo-run", "strategy_version": "v2"}},
+        {"sensitivity": {}},
+    ],
+)
+def test_invalid_evidence_never_commits_final_result(study, evidence):
+    response = release(study)
+    work = study / "work"
+    original = read(response)
+    before = log(study)
+    write(response, fingerprint({**original, "evidence": evidence}))
+    with pytest.raises(ValueError):
+        dispatch("resume", work, result=response)
+    assert log(study) == before
+    assert not (work / "evaluate.json").exists() and not (work / "audit").exists()
+    assert dispatch("status", work)["status"] == "WAITING_FOR_INPUT"
+    original["evidence"]["fills"] = "date,symbol,side,quantity,price,fees,decision_date\n"
+    write(response, fingerprint(original))
+    assert dispatch("resume", work, result=response)["status"] == "AUDITED"
+    assert (work / "audit/fills.csv").read_text() == original["evidence"]["fills"]
+    assert len(views(study)) == 1
 
 
 @pytest.mark.parametrize("kind", ["failed", "missing", "summary"])

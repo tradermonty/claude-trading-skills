@@ -424,8 +424,8 @@ def _summary(report, manifest, manifest_sha):
     }
 
 
-def audit(cfg, winner, result, ledger, out):
-    """Run the installed auditor. Its exit status only indicates report production."""
+def build_manifest(cfg, winner, result, ledger, out):
+    """Bind the evaluator's evidence to the winner before recording a score."""
     require(not out.is_symlink(), "Unsafe audit output")
     require(
         result["status"] == "completed"
@@ -447,6 +447,15 @@ def audit(cfg, winner, result, ledger, out):
     }
     try:
         _assemble(cfg, out, manifest, winner, result, ledger)
+    except (KeyError, AttributeError, IndexError, TypeError, StopIteration, csv.Error) as exc:
+        raise ValueError("Malformed final evidence or audit response") from exc
+    return manifest
+
+
+def audit(cfg, winner, result, ledger, out):
+    """Run the installed auditor. Its exit status only indicates report production."""
+    manifest = build_manifest(cfg, winner, result, ledger, out)
+    try:
         write(out / "manifest.json", manifest)
         auditor = sibling("trading-strategy-auditor", "audit")
         text, _, _, _ = auditor.build_outputs(str(out / "manifest.json"))

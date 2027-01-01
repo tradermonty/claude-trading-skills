@@ -4,8 +4,20 @@ from __future__ import annotations
 
 import math
 import statistics
+from decimal import Decimal, localcontext
 
-from rs_common import content, digest, parse, read, require, sha, sibling, write
+from rs_common import (
+    PATH_PRECISION,
+    content,
+    digest,
+    net_path,
+    parse,
+    read,
+    require,
+    sha,
+    sibling,
+    write,
+)
 
 ROBUSTNESS = "strategy-robustness-tester"
 GENETIC = "genetic-strategy-search"
@@ -112,7 +124,7 @@ def _replies(item, plan, external, gs):
     return replies
 
 
-def _reasons(report, checks):
+def _reasons(report, checks, comparator, replies):
     if report["status"] != "COMPLETE" or report["baseline_match"] is not True:
         return [report["status"], *report["warnings"]]
     # Random timing is a control, not another candidate. Out-of-domain neighbors
@@ -134,15 +146,23 @@ def _reasons(report, checks):
     ):
         return ["no_feasible_stress_test"]
     reasons = []
-    eps = checks["tolerance"]
-    for cell in tests:
-        metrics = cell["metrics"]
-        if metrics["total_return"] + eps < checks["min_return"]:
-            reasons.append(cell["cell_id"] + ":min_return")
-        if metrics["max_drawdown"] > checks["max_drawdown"] + eps:
-            reasons.append(cell["cell_id"] + ":max_drawdown")
-        if not cell["meets_minimum"] or cell["improvement"] + eps < checks["min_improvement"]:
-            reasons.append(cell["cell_id"] + ":min_improvement")
+    # The tester validates cell bindings, but its JSON metrics have already
+    # been rounded to floats. Apply the sequence's own limits to dated paths.
+    received = {r["cell_id"]: r["payload"] for r in replies}
+    limits = {key: Decimal(str(value)) for key, value in checks.items()}
+    eps = limits["tolerance"]
+    with localcontext() as ctx:
+        ctx.prec = PATH_PRECISION
+        control, _ = net_path(row[1] for row in comparator)
+        for cell in tests:
+            key = cell["cell_id"]
+            total, depth = net_path(row[1] for row in received[key]["rows"])
+            if total + eps < limits["min_return"]:
+                reasons.append(key + ":min_return")
+            if depth > limits["max_drawdown"] + eps:
+                reasons.append(key + ":max_drawdown")
+            if not cell["meets_minimum"] or total - control + eps < limits["min_improvement"]:
+                reasons.append(key + ":min_improvement")
     return reasons
 
 
@@ -172,7 +192,7 @@ def _score(cfg, item, plan, path, replies):
     report["evidence"] = sibling(ROBUSTNESS, "srt_evidence").write_evidence(path, plan, report)
     write(path / "robustness.json", report)
     events = _journal_events(path, replies)
-    reasons = _reasons(report, cfg["checks"])
+    reasons = _reasons(report, cfg["checks"], plan["study"]["comparator"], replies)
     decision = {
         "candidate_id": item["candidate_id"],
         "scenario_id": item["params"].get("scenario_id"),
