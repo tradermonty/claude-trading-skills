@@ -100,7 +100,10 @@ only inventories files. Copying the hash alone does not establish a pass.
 If an automated improvement only stages files under the skill, a change to these
 inputs will stop at strict validation. Carry the change into a manually reviewed PR
 with the corresponding evidence update or reset in the baseline and index.
-See the [December assessment](issue-496-unit-tests-backfill.md) for examples and remaining gaps.
+See the [unit-test inventory](issue-496-unit-tests-backfill.md) for examples.
+When adding or resetting a production declaration, include a short note for any
+unverified helper in the remaining evidence table. Remove the row when the
+skill passes. The baseline test compares the table with the index.
 
 For `instruction_contract: passed`, strict validation also checks the files
 shipped to users, including SKILL.md, references and templates. `IDX017`
