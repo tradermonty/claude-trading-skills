@@ -499,34 +499,34 @@ skills:
       value: passed
       rationale: "Single executable script build_review_queue.py has local CLI tests for all four statuses, JSON schema validation on disk, the T2 history gap and sign boundary, and failed batches preserving previous JSON and Markdown reports."
       evidence:
-      - assessed_commit: e81bdfc7f908ffedd5e34e62a4348c7647b3d08b  # pragma: allowlist secret
+      - assessed_commit: d4b492708e8f1329cb1384ad0d4b59587d35a7ee  # pragma: allowlist secret
       - assessed_date: '2027-01-01'
-      - inputs_sha256: 878c6b37c828fe05e1c87372fc382612e62f2a45d264f6bad77ffa8a8eb2cbf9  # pragma: allowlist secret
-      - command: "python scripts/ci_test_matrix.py install --check kanchi-dividend-review-monitor && python scripts/ci_test_matrix.py run kanchi-dividend-review-monitor"
-      - result: "51 passed on Python 3.12.16, exit 0. No skips."
+      - inputs_sha256: 48b3c23eed0d350c1480dd0e91d3fa58144c1b472d94c2b0509bc227e5d9f8ed  # pragma: allowlist secret
+      - command: "python -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests"
+      - result: "52 passed on Python 3.11.15, exit 0. No skips."
       - tests: "skills/kanchi-dividend-review-monitor/scripts/tests/test_build_review_queue.py"
     instruction_contract:
       value: passed
       rationale: "The local holdings instructions, T1-T6 triggers, partial data behavior, dated paths and manual review handoff match the queue CLI and referenced schema. Invalid identities and overflowing ratios stop publication. A missing list still requires the documented operator check."
       evidence:
-      - assessed_commit: e81bdfc7f908ffedd5e34e62a4348c7647b3d08b  # pragma: allowlist secret
+      - assessed_commit: d4b492708e8f1329cb1384ad0d4b59587d35a7ee  # pragma: allowlist secret
       - assessed_date: '2027-01-01'
-      - inputs_sha256: 754f19f30381a6b4e96e81a62be1deb45db5dfbe8d0cbfb7621a48178f6fdf08  # pragma: allowlist secret
+      - inputs_sha256: eb6f91b463428f1090fd6595e40bebde94d715245342dfd6e61b384ba227a34c  # pragma: allowlist secret
       - reviewed: "skills/kanchi-dividend-review-monitor/SKILL.md against scripts/build_review_queue.py, references/input-schema.md, references/trigger-matrix.md and references/review-queue.schema.json under the same skill"
       - command: "python -m pytest -q skills/kanchi-dividend-review-monitor/scripts/tests skills/kanchi-dividend-us-tax-accounting/scripts/tests scripts/tests/test_kanchi_instruction_contract.py"
-      - result: "97 passed on Python 3.12.16, exit 0. No skips."
+      - result: "98 passed on Python 3.11.15, exit 0. No skips."
     security_review:
       value: passed
-      rationale: "Reviewed the local JSON boundary. Bad holding shapes, missing ticker identities and non-finite report values stop publication. Row diagnostics omit holding contents. No network, credential access or shell calls. Only canonical dates form default filenames, and explicit paths are operator inputs. Reports contain private holdings. Runtime dependencies are standard library only."
+      rationale: "Reviewed the local JSON boundary. Bad holding shapes, missing or unencodable ticker identities and non-finite report values stop publication. Row diagnostics omit holding contents. No network, credential access or shell calls. Only canonical dates form default filenames, and explicit paths are operator inputs. Reports contain private holdings. Runtime dependencies are standard library only."
       evidence:
-      - assessed_commit: e81bdfc7f908ffedd5e34e62a4348c7647b3d08b  # pragma: allowlist secret
+      - assessed_commit: d4b492708e8f1329cb1384ad0d4b59587d35a7ee  # pragma: allowlist secret
       - assessed_date: '2027-01-01'
-      - inputs_sha256: 754f19f30381a6b4e96e81a62be1deb45db5dfbe8d0cbfb7621a48178f6fdf08  # pragma: allowlist secret
+      - inputs_sha256: eb6f91b463428f1090fd6595e40bebde94d715245342dfd6e61b384ba227a34c  # pragma: allowlist secret
       - reviewer: "OpenAI Codex"
       - reviewed_files: "Under skills/kanchi-dividend-review-monitor/: requirements.txt, scripts/build_review_queue.py, SKILL.md, references/input-schema.md, references/trigger-matrix.md, references/review-queue.schema.json and scripts/tests/test_build_review_queue.py"
       - checklist: "docs/dev/security-review-checklist.md"
-      - collector: "python scripts/backfill_security_review.py --skill kanchi-dividend-review-monitor --reviewer-confirmed kanchi-dividend-review-monitor --assessed-commit e81bdfc7f908ffedd5e34e62a4348c7647b3d08b"  # pragma: allowlist secret
-      - checks: "Mechanical checks clean. No network calls. python scripts/check_skill_deps.py check exited 0. The skill matrix row passed all 51 tests."
+      - collector: "python scripts/backfill_security_review.py --skill kanchi-dividend-review-monitor --reviewer-confirmed kanchi-dividend-review-monitor --assessed-commit d4b492708e8f1329cb1384ad0d4b59587d35a7ee"  # pragma: allowlist secret
+      - checks: "Mechanical checks clean. No network calls. python scripts/check_skill_deps.py check exited 0. All 52 local tests passed, including preservation of both reports on invalid UTF-8."
 - id: kanchi-dividend-sop
   profile: executable_workflow_trading
   overrides:
