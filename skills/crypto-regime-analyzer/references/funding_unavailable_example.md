@@ -1,16 +1,26 @@
-# Worked example: funding unavailable, outside rates kept out
+# Worked examples: funding unavailable
 
-A reader of the daily composite can see a missing funding component next to
-rates that look related in another dashboard. This example shows why those
-observations cannot fill the missing input. It uses invented values and runs
-entirely offline. It does not change the scorer.
+Both offline snapshots have an empty `funding` object. To tell whether the
+scorer redistributed the missing weight, check how many components remain
+and how much of the **original** model weight they represent. Both minimums
+must hold: **at least four components and at least 65% of the weight**.
 
-## 1. Generate a snapshot with only funding missing
+| Fictional snapshot | Available | Original weight | Effective weights | Score | Zone |
+| --- | ---: | ---: | --- | ---: | --- |
+| A. Only funding missing | 5/6 | 85% | Five weights, normalized | `93.2` | `RISK_ON` |
+| B. Two BTC closes, no other data | 0/6 | 0% | `{}` | `null` | `UNKNOWN` |
 
-Run these commands from the repository root. The example uses Python's
-standard library to generate 365 BTC closes, 200 closes for each of five
-altcoins and 31 daily dominance observations. The empty `funding` object
-represents an unavailable batch.
+## 1. Run both snapshots offline
+
+Run from the repository root. For an extracted package, run from the directory
+containing `scripts/` and `assets/` and omit the `skills/crypto-regime-analyzer/`
+prefix in both examples. Each run writes `crypto_regime.json` and
+`crypto_regime.md` to its own directory.
+
+### A. Only funding missing
+
+The generator creates 365 daily BTC closes, 200 closes for each of five
+altcoins and 31 daily dominance observations. No external rates are used.
 
 ```bash
 mkdir -p reports/funding-unavailable
@@ -20,27 +30,36 @@ python3 skills/crypto-regime-analyzer/scripts/crypto_regime_analyzer.py \
   --output-dir reports/funding-unavailable
 ```
 
-The directory `reports/funding-unavailable/` will contain the snapshot,
-`crypto_regime.json` and `crypto_regime.md`. For an extracted skill package,
-run from the directory containing `scripts/` and `assets/` and omit the
-`skills/crypto-regime-analyzer/` prefix from both Python paths.
+### B. Insufficient coverage
 
-## 2. Read the status into a short audit note
+The original two-close input is saved in `assets/examples/insufficient_coverage.json`.
+It contains only `BTC: [45000.0, 45210.5]` in `series`, with no dominance
+observations or funding rates. The CLI accepts the file, but none of the
+six components has enough data to contribute.
 
-From `crypto_regime.json`, copy three things and change nothing else:
+```bash
+python3 skills/crypto-regime-analyzer/scripts/crypto_regime_analyzer.py \
+  --input-json skills/crypto-regime-analyzer/assets/examples/insufficient_coverage.json \
+  --output-dir reports/insufficient-coverage
+```
 
-- `components.funding.data_available` — `false` for an empty batch, because the
-  component needs the latest 8h rate of at least two tracked USDT perps.
-- `composite.effective_weights` — the `funding` key is absent. The five available
-  components carry 85% of the original weight. After redistribution, BTC trend
-  has weight `0.2941` instead of `0.25`.
-- `composite.score` and `composite.zone` — quote them as reported. Do not
-  recompute them.
+## 2. Copy the result into a short audit note
 
-For this fictional snapshot, the note should say **funding unavailable**,
-score `93.2`, zone `RISK_ON`. With fewer than four components or less than
-65% of the original weight, the score would be `null`, the zone `UNKNOWN`
-and the effective weights empty. In that case, report the coverage gap.
+In both reports, `components.funding.data_available` is `false`. The component
+needs the latest 8h rate for at least two tracked USDT perpetual contracts.
+The absence of a `funding` key in `composite.effective_weights` alone does
+not establish that redistribution took place.
+
+- **A — funding unavailable.** Five components retain 85% of the original
+  weight. The scorer redistributes the missing 15% proportionally. For example,
+  BTC trend goes from `0.25` to `0.2941`. Record `93.2` and `RISK_ON`.
+- **B — funding unavailable, insufficient coverage.** Record `0/6` and `0%`.
+  No weights are redistributed. Preserve `score: null`, `zone: UNKNOWN` and
+  `effective_weights: {}`. A missing score must stay null.
+
+Use `composite.components_available`, `composite.available_weight`,
+`composite.effective_weights`, `composite.score` and `composite.zone` from
+the JSON. The Markdown component table displays the original model weights.
 
 ## 3. Classify the two outside observations
 

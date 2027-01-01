@@ -4,6 +4,7 @@ All notable changes to this repository are recorded here in [Keep a Changelog](h
 
 ## [Unreleased]
 
+- `crypto-regime-analyzer` — Compare two offline snapshots to see when missing funding triggers weight redistribution and when insufficient data produces `UNKNOWN`. (#1403, #1406)
 - `research-sequence-runner` (experimental) — Resume offline research from verified stages, review rejected candidates and require explicit release for one final evaluation. Keep the auditor’s decision and missing evidence visible. (#1399)
 - `trade-signal-monitor` (experimental) — Keep an intraday watchlist in registration order, review new candidates by strategy and expire stale decisions even when updates stop. Replay changes offline with ranked or rules-only inputs. (#1374)
 - `weekly-performance-digest` — Expectancy, profit factor, total P&L and winner/loser sizes now use only trades whose dollar result is known. A trade closed without a share count is stored with the P&L of one share, and that number was added to the results of whole positions. Such trades still count as wins or losses, and the new `trades_without_dollar_pnl` field says how many there are.
