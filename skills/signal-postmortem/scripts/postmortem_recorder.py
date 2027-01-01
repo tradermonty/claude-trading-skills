@@ -19,6 +19,8 @@ from typing import Optional
 
 from postmortem_fmp_client import fetch_price_rows, price_data_session
 
+VALID_DIRECTIONS = ("LONG", "SHORT")
+
 
 def get_fmp_api_key() -> Optional[str]:
     """Get FMP API key from environment or return None."""
@@ -101,7 +103,12 @@ def classify_outcome(
 
     Returns one of: TRUE_POSITIVE, FALSE_POSITIVE, FALSE_POSITIVE_SEVERE,
                     REGIME_MISMATCH, NEUTRAL
+
+    Raises ValueError if the signal has no valid direction.
     """
+    if predicted_direction not in VALID_DIRECTIONS:
+        raise ValueError("predicted_direction must be LONG or SHORT")
+
     # Check for regime mismatch
     if regime_at_signal != regime_at_exit and regime_at_exit != "UNKNOWN":
         if predicted_direction == "LONG" and return_pct < -0.02:
@@ -137,13 +144,16 @@ def create_postmortem_record(
     *,
     classification_return: Optional[float] = None,
 ) -> dict:
-    """
-    Create a postmortem record for a signal.
+    """Create a record for an explicit LONG or SHORT prediction.
+
+    An omitted or empty signal date leaves holding_days at zero. A supplied
+    date must be a valid YYYY-MM-DD string, even for direct Python callers.
     """
     signal_id = signal.get("signal_id", "unknown")
     ticker = signal.get("ticker", "")
     signal_date = signal.get("signal_date", "")
-    predicted_direction = signal.get("predicted_direction", "LONG")
+    sig_dt = canonical_date(signal_date) if signal_date != "" else None
+    predicted_direction = signal.get("predicted_direction")
     source_skill = signal.get("source_skill", "unknown")
     entry_price = signal.get("entry_price", 0.0)
     regime_at_signal = signal.get("regime", "UNKNOWN")
@@ -160,9 +170,8 @@ def create_postmortem_record(
 
     # Calculate holding days
     holding_days = 0
-    if signal_date and exit_date:
+    if sig_dt is not None and exit_date:
         try:
-            sig_dt = datetime.strptime(signal_date, "%Y-%m-%d")
             exit_dt = datetime.strptime(exit_date, "%Y-%m-%d")
             holding_days = (exit_dt - sig_dt).days
         except ValueError:
@@ -239,7 +248,7 @@ def manual_postmortem(signals_file, signal_id, exit_price, exit_date, outcome_no
     for name in ("ticker", "source_skill"):
         if not isinstance(signal.get(name), str) or not signal[name].strip():
             raise ValueError("Saved signal requires ticker and source_skill")
-    if signal.get("predicted_direction") not in ("LONG", "SHORT"):
+    if signal.get("predicted_direction") not in VALID_DIRECTIONS:
         raise ValueError("Saved signal predicted_direction must be LONG or SHORT")
     if "regime" in signal and not isinstance(signal["regime"], str):
         raise ValueError("Saved signal regime must be text")
@@ -264,6 +273,20 @@ def manual_postmortem(signals_file, signal_id, exit_price, exit_date, outcome_no
     return record
 
 
+def _parse_signal_date(value, location: str) -> Optional[datetime]:
+    """Use the same row-level date checks for batch recording and --list-ready."""
+    try:
+        return canonical_date(value)
+    except ValueError:
+        reason = (
+            "Invalid signal date (expected YYYY-MM-DD)"
+            if isinstance(value, str)
+            else "signal_date must be a date string (YYYY-MM-DD)"
+        )
+        print(f"Warning: {reason}; {location} skipped", file=sys.stderr)
+        return None
+
+
 def process_signal(
     signal: dict,
     holding_periods: list,
@@ -277,14 +300,16 @@ def process_signal(
     ticker = signal.get("ticker", "")
     signal_date = signal.get("signal_date", "")
     entry_price = signal.get("entry_price", 0.0)
+    signal_id = signal.get("signal_id")
+    location = f"signal_id={signal_id}" if valid_signal_id(signal_id) else "row"
 
     if not ticker or not signal_date:
-        print(f"Warning: Signal missing ticker or date: {signal}", file=sys.stderr)
+        print(f"Warning: Signal missing ticker or date; {location} skipped", file=sys.stderr)
         return None
 
     # As in manual_postmortem: an unknown direction can be neither right nor wrong.
     direction = signal.get("predicted_direction")
-    if direction not in ("LONG", "SHORT"):
+    if direction not in VALID_DIRECTIONS:
         print(
             f"Warning: predicted_direction for {ticker} on {signal_date} must be LONG or SHORT, "
             f"got {direction!r}; signal skipped",
@@ -293,15 +318,8 @@ def process_signal(
         return None
 
     # Calculate date range for price fetching
-    if not isinstance(signal_date, str):
-        print(
-            "Warning: signal_date must be a date string (YYYY-MM-DD); row skipped", file=sys.stderr
-        )
-        return None
-    try:
-        sig_dt = datetime.strptime(signal_date, "%Y-%m-%d")
-    except ValueError:
-        print(f"Warning: Invalid signal date: {signal_date}", file=sys.stderr)
+    sig_dt = _parse_signal_date(signal_date, location)
+    if sig_dt is None:
         return None
 
     if not holding_periods or any(type(p) is not int or p <= 0 for p in holding_periods):
@@ -375,19 +393,25 @@ def list_ready_signals(signals_dir: str, min_days: int = 5) -> list:
 
     for json_file in signals_path.glob("*.json"):
         try:
-            with open(json_file) as f:
+            with open(json_file, encoding="utf-8") as f:
                 data = json.load(f)
-
-            signals = data if isinstance(data, list) else data.get("signals", [])
-
-            for signal in signals:
-                signal_date = signal.get("signal_date", "")
-                if signal_date:
-                    sig_dt = datetime.strptime(signal_date, "%Y-%m-%d")
-                    if sig_dt <= cutoff_date:
-                        ready.append(signal)
-        except (json.JSONDecodeError, KeyError) as e:
+        except (OSError, UnicodeError, json.JSONDecodeError) as e:
             print(f"Warning: Error reading {json_file}: {e}", file=sys.stderr)
+            continue
+
+        signals = data.get("signals", []) if isinstance(data, dict) else data
+        if not isinstance(signals, list):
+            print(f"Warning: Expected a signal list in {json_file}; file skipped", file=sys.stderr)
+            continue
+
+        for row, signal in enumerate(signals, start=1):
+            location = f"{json_file.name} row {row}"
+            if not isinstance(signal, dict):
+                print(f"Warning: Expected a signal object; {location} skipped", file=sys.stderr)
+                continue
+            sig_dt = _parse_signal_date(signal.get("signal_date"), location)
+            if sig_dt is not None and sig_dt <= cutoff_date:
+                ready.append(signal)
 
     return ready
 

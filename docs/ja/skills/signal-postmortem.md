@@ -98,6 +98,10 @@ python3 skills/signal-postmortem/scripts/postmortem_recorder.py \
 
 記録前に、保有期間が経過したシグナルを一覧します。
 
+`signal_date` は `"2026-01-01"` のように `YYYY-MM-DD` 形式の文字列で指定します。
+数値、空白を含む日付、月日がゼロ埋めされていない日付、存在しない日付は、一覧表示と一括記録のどちらでも警告を出してスキップします。
+一覧表示では該当ファイルと行番号を確認できます。一括記録では該当行の価格を照会せず、保存済みの結果も上書きしません。
+
 ```bash
 # 例: 5日以上経過したシグナルを一覧する
 python3 skills/signal-postmortem/scripts/postmortem_recorder.py \

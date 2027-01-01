@@ -35,6 +35,11 @@ class TestCalculateReturn:
 class TestClassifyOutcome:
     """Tests for classify_outcome function."""
 
+    @pytest.mark.parametrize("change", [0.0, 0.1, -0.1])
+    def test_invalid_direction_cannot_be_scored_even_as_neutral(self, change):
+        with pytest.raises(ValueError, match="predicted_direction must be LONG or SHORT"):
+            classify_outcome("OTHER", change, "RISK_ON", "RISK_OFF")
+
     def test_true_positive_long(self):
         """Test TRUE_POSITIVE classification for LONG signal with positive return."""
         result = classify_outcome(
@@ -109,6 +114,25 @@ class TestClassifyOutcome:
 
 class TestCreatePostmortemRecord:
     """Tests for create_postmortem_record function."""
+
+    @pytest.mark.parametrize(
+        "fields",
+        [
+            {},
+            {"predicted_direction": None},
+            {"predicted_direction": "OTHER"},
+            {"direction": "SHORT"},
+        ],
+    )
+    def test_direct_record_creation_requires_an_explicit_prediction(self, fields):
+        with pytest.raises(ValueError, match="predicted_direction must be LONG or SHORT"):
+            create_postmortem_record(fields, {"5d": 0.1}, 110.0, "2026-01-06")
+
+    @pytest.mark.parametrize("date", [20260101, "2026-01- 1", "2026-1-1", "2026-02-29"])
+    def test_direct_record_rejects_malformed_signal_date(self, date):
+        signal = {"predicted_direction": "LONG", "signal_date": date}
+        with pytest.raises(ValueError, match="YYYY-MM-DD"):
+            create_postmortem_record(signal, {"5d": 0.1}, 110.0, "2026-01-06")
 
     def test_basic_postmortem_creation(self):
         """Test basic postmortem record creation."""
